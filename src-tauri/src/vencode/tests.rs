@@ -6,6 +6,7 @@ fn encode_set_out_of_range_goes_back_to_default() {
         dir: "  D:\\แปลงแล้ว ".into(),
         jobs: 0,
         priority: "realtime".into(),
+        ..EncodeSet::default()
     }
     .sanitized();
     assert_eq!(s.dir, "D:\\แปลงแล้ว", "ตัดช่องว่างหัวท้าย ที่อยู่ไม่เปลี่ยน");

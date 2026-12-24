@@ -2,6 +2,7 @@
 import type { DdOption } from "../../components/dropdown/types";
 import type { EncodeItem, MyPreset, VideoEncodeSpec } from "../api";
 import { ENCODE_PRESETS } from "./data";
+import { exeDefaults, withExe } from "./exeDefault";
 import { sameSpec } from "./same";
 
 /** ค่าหนึ่งชุดพร้อมที่มา · preset ว่างคือแก้จากชุดแล้ว ชื่อยังบอกว่าแก้จากชุดไหน */
@@ -13,9 +14,16 @@ const EDITED = "แก้จาก ";
 /** ชุดที่ชื่อเดียวกันอยู่คนละกลุ่มมีสามคู่ จำกลุ่มไว้ในชื่อด้วยจึงหาชุดเดิมเจอตัวเดียว */
 const fullName = (p: Known) => `${p.group} ${p.name}`;
 
+/** ชุดของโปรแกรมพร้อมตัวเข้ารหัสตั้งต้น คิดใหม่เมื่อค่าตั้งต้นเปลี่ยน */
+let ours: { by: ReturnType<typeof exeDefaults>; list: Known[] } | null = null;
+function programPresets(): Known[] {
+  const by = exeDefaults();
+  if (ours?.by !== by) ours = { by, list: ENCODE_PRESETS.map((p) => ({ ...p, spec: withExe(p.spec) })) };
+  return ours.list;
+}
 export const allPresets = (mine: MyPreset[]): Known[] => [
   ...mine.map((p) => ({ ...p, group: MINE, note: "" })),
-  ...ENCODE_PRESETS,
+  ...programPresets(),
 ];
 
 /** ค่าหลักของชุดท้ายแถว เช่น crf 20 10 บิต MKV คนรู้ค่าไม่ต้องเลือกแล้วค่อยดู */
@@ -45,6 +53,25 @@ export function withSpec(c: Chosen, spec: VideoEncodeSpec, mine: MyPreset[]): Ch
   const from = originOf(c, mine);
   if (from && sameSpec(from.spec, spec)) return { ...fromPreset(from), spec };
   return { spec, preset: "", presetName: from ? EDITED + fullName(from) : c.presetName || "ตั้งเอง" };
+}
+
+/** ตัวเข้ารหัสที่ชุดนี้ใช้ตอนนี้ · ชุดของฉันกับค่าที่แก้แล้วได้ undefined เพราะบอกตัวของมันเองไว้แล้ว */
+const presetExe = (c: Chosen): string | undefined => {
+  const p = programPresets().find((x) => x.id === c.preset);
+  return p && (p.spec.video.exe ?? "");
+};
+/** เลือกชุดของโปรแกรมไว้ ไม่จดว่าใช้ตัวไหน เปลี่ยนค่าตั้งต้นทีหลังไฟล์ใหม่จึงตาม
+    ค่าที่เอามาจากไฟล์ที่แปลงแล้วใช้ตัวอื่นอยู่ จดไว้ ไม่งั้นได้คนละตัวกับไฟล์นั้นเงียบ ๆ */
+export function looseExe(c: Chosen): Chosen {
+  if (presetExe(c) !== (c.spec.video.exe ?? "")) return c;
+  const { exe: _same, ...video } = c.spec.video;
+  return { ...c, spec: { ...c.spec, video } };
+}
+/** ชุดของโปรแกรมด้วยตัวตั้งต้นของตอนนี้ */
+export function followExe(c: Chosen): Chosen {
+  const exe = presetExe(c);
+  if (exe === undefined || exe === (c.spec.video.exe ?? "")) return c;
+  return { ...c, spec: { ...c.spec, video: { ...c.spec.video, exe } } };
 }
 
 /** ชุดที่แผนตั้งให้เป็นค่าตั้งต้นของโปรแกรม */

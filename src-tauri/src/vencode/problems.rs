@@ -5,6 +5,7 @@
 use super::args::{VideoJob, known};
 use super::codecs::{Codec, making};
 use super::containers::{self, Container};
+use super::exe::check::{check_exe, check_keys};
 use super::picture::Borders;
 use super::problems_device::check_device;
 use super::problems_params::check_params;
@@ -44,6 +45,10 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
             return f.0;
         }
     };
+    // ไม่มีตัวเข้ารหัสให้ใช้ ข้ออื่นไล่ไม่ได้
+    if !check_exe(&mut f, job, codec) {
+        return f.0;
+    }
     check_box(&mut f, job, src, codec, container);
     check_cut(&mut f, job, src, codec);
     if codec.is_copy() {
@@ -54,7 +59,10 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
     }
     let video = VideoJob::new(job, src);
     match &video {
-        Ok(v) if !codec.is_copy() => check_picture(&mut f, job, v),
+        Ok(v) if !codec.is_copy() => {
+            check_picture(&mut f, job, v);
+            check_keys(&mut f, v);
+        }
         Ok(_) => {}
         Err(e) => f.block(format_field(codec, job, src), e.as_str()),
     }

@@ -29,6 +29,7 @@ import {
   IcWatch,
   Swap,
 } from "../../components/icons";
+import { IcCodec } from "../../components/icons/guide";
 import { type TrackPanel } from "../../lib/trackPanel";
 import tpUnder from "../../assets/track-panel/under.png";
 import tpDialog from "../../assets/track-panel/dialog.png";
@@ -139,6 +140,8 @@ export const SET_GROUPS: { title: string; items: { id: string; label: string; ic
     items: [
       { id: "tools", label: "เครื่องมือเบื้องหลัง", icon: <IcSettings /> },
       { id: "encoders", label: "ตัวแปลงเสียง", icon: <IcMix /> },
+      // exe ของ x264 x265 SVT-AV1 aomenc rav1e ที่เพิ่มเอง (แผน encode ชั้น 3.2)
+      { id: "vencoders", label: "ตัวเข้ารหัสวิดีโอ", icon: <IcCodec size={18} /> },
       { id: "log", label: "บันทึกการใช้งาน", icon: <IcFile /> },
       { id: "hotkeys", label: "คีย์ลัด", icon: <IcKeyboard /> },
       // เลือกข้อที่ขึ้นในเมนูคลิกขวาของแต่ละจุด (BUGS ข้อ 164.5)

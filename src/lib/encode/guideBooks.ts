@@ -44,6 +44,7 @@ export const BASICS: GuideBook = {
     partOf("ภาพ", e("bits", "hdr", "size")),
     partOf("เสียงที่แปลง", e("codec.eac3", "codec.pcm")),
     partOf("คิว", e("know", "jobs", "priority", "after")),
+    partOf("ตัวเข้ารหัสต้นฉบับ", e("exe.list", "exe.pick")),
     partOf("ชั้นไฟล์ที่แปลง", e("shelf.saved", "shelf.kbps", "shelf.covers")),
     ...(ADVANCED.length ? [partOf("หน้าตั้งค่าละเอียด", ADVANCED)] : []),
   ],

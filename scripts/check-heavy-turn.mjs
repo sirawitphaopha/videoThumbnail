@@ -124,6 +124,7 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
     utimesSync(ticket, new Date(0), new Date(0));
     heavy("ก", 100);
     check("บัตรของตัวที่ปิดไปแล้วไม่ขวางคิว", await wrote("จบ ก"), lines());
+    check("เก็บบัตรนั้นทิ้งให้ด้วย", !existsSync(ticket));
   }
   for (const kid of kids) if (kid.exitCode === null) kid.kill();
   rmSync(join(tmpdir(), name), { recursive: true, force: true });
@@ -151,6 +152,7 @@ async function red() {
     ["เทสก่อน commit ไม่ได้คิวก่อน", "lib/heavy-turn.mjs", "${first ? 0 : 1}-", "1-"],
     ["งานข้างในเข้าคิวซ้ำ", "lib/heavy-turn.mjs", "process.env.MS_HEAVY_TURN = NAME;", ""],
     ["บัตรเก่าขวางคิว", "lib/heavy-turn.mjs", "!!at && Date.now() - at.mtimeMs < GONE", "!!at"],
+    ["บัตรเก่าค้างในคิว", "lib/heavy-turn.mjs", "if (!waiting) rmSync(ticket, { force: true });", ""],
     ["ไม่บอกว่ารอใคร", "lib/heavy-turn.mjs", "if (line !== told) tell(", "if (false) tell("],
     ["คอมห้องยารอคิวด้วย", "heavy-guard.mjs", '&& !opts.includes("--no-wait")', ""],
     ["ตัวรันเทสไม่ถือคิว", "test/level.mjs", "if (!plan) await takeTurn(", "if (false) await takeTurn("],

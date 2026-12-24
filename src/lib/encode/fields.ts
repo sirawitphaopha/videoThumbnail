@@ -22,6 +22,8 @@ export type EncodeField = {
   unit?: string;
   /** คำพิเศษที่รับนอกจากค่าปกติ เช่น -1 อัตโนมัติ */
   words?: FieldChoice[];
+  /** ชื่อของรายการคำพิเศษ ไม่ตั้งใช้คำว่า คำพิเศษ */
+  wordsName?: string;
   choices?: FieldChoice[];
   /** เลือกได้หลายตัว คั่นด้วยจุลภาค */
   many?: boolean;

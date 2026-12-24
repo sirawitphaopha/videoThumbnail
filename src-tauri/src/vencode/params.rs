@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 use super::codecs::Codec;
+use super::grain;
 use super::pieces::{Line, Piece};
 
 #[derive(Deserialize)]
@@ -228,26 +229,27 @@ pub fn add(
     field_of: &dyn Fn(&str) -> String,
 ) {
     let mut joined = vec![];
+    let pair = |key: &str, value: &str| format!("{key}={}", escape(value));
     for (name, value) in params {
+        let value = grain::sent(value);
         match route(codec, name) {
-            Route::Joined(key) => joined.push((name.as_str(), key, value.as_str())),
-            Route::Option(option) => line.from(&field_of(name), [option, value.clone()]),
-            Route::Switch(option, fixed) if is_on(value) => {
+            Route::Joined(key) => joined.push((name.as_str(), pair(&key, &value))),
+            Route::Option(option) => line.from(&field_of(name), [option, value.into()]),
+            Route::Switch(option, fixed) if is_on(&value) => {
                 line.from(&field_of(name), [option, fixed]);
             }
             Route::Switch(..) | Route::Never(_) => {}
         }
     }
-    joined.extend(more.iter().map(|(n, v)| (*n, (*n).to_string(), *v)));
+    joined.extend(more.iter().map(|(n, v)| (*n, pair(n, v))));
     let Some(flag) = codec.params_flag.filter(|_| !joined.is_empty()) else {
         return;
     };
     let mut spans = vec![];
-    for (name, key, value) in joined {
+    for (name, text) in joined {
         if !spans.is_empty() {
             spans.push(Piece::new(":", ""));
         }
-        let text = format!("{key}={}", escape(value));
         spans.push(Piece::new(text, field_of(name)));
     }
     line.own([flag.to_string()]);
@@ -270,8 +272,15 @@ fn escape(value: &str) -> String {
     out
 }
 
-/// แยกค่าที่พิมพ์เพิ่มเองเป็นคำ เครื่องหมายคำพูดครอบค่าที่มีเว้นวรรคได้
+/// แยกค่าที่พิมพ์เพิ่มเองของ ffmpeg
 pub fn split_extra(text: &str) -> Result<Vec<String>, String> {
+    let words = split_words(text)?;
+    check_extra(&words)?;
+    Ok(words)
+}
+
+/// แยกข้อความเป็นคำ เครื่องหมายคำพูดครอบค่าที่มีเว้นวรรคได้
+pub fn split_words(text: &str) -> Result<Vec<String>, String> {
     let mut words = vec![];
     let mut word = String::new();
     let mut quote = None;
@@ -299,7 +308,6 @@ pub fn split_extra(text: &str) -> Result<Vec<String>, String> {
     if started || !word.is_empty() {
         words.push(word);
     }
-    check_extra(&words)?;
     Ok(words)
 }
 

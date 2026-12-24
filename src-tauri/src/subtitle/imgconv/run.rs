@@ -26,7 +26,7 @@ pub(super) fn run(
     cmd.env("APPDATA", cfg)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = spawn_quiet(cmd).map_err(|e| format!("เปิด {label} ไม่ได้ {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("เปิด {label} ไม่ได้ {e}"))?;
     crate::app::winutil::kill_with_app(&child);
     let out = child.stdout.take().ok_or("อ่านผลของตัวแปลงไม่ได้")?;
     let mut err = child.stderr.take().ok_or("อ่านผลของตัวแปลงไม่ได้")?;

@@ -42,13 +42,18 @@ impl Line {
     }
 
     /// อาร์กิวเมนต์ที่ส่งให้เครื่องมือ
-    pub fn words(self) -> Vec<String> {
+    pub fn words(&self) -> Vec<String> {
         self.0.iter().map(|spans| whole(spans)).collect()
     }
 
     /// ชิ้นของข้อความคำสั่ง ต่อกันตรง ๆ ได้ข้อความเดียวกับ command_text · ชิ้นที่มีช่องไม่มีเว้นวรรคหรือตัวคั่นเกินหัวท้าย
     pub fn pieces(&self, tool: &str) -> Vec<Piece> {
-        let mut out = vec![Piece::new(tool, "")];
+        self.after(Piece::new(tool, ""))
+    }
+
+    /// ชิ้นของคำสั่งที่ชื่อเครื่องมือมาจากช่องบนจอด้วย
+    pub fn after(&self, tool: Piece) -> Vec<Piece> {
+        let mut out = vec![tool];
         for spans in &self.0 {
             let raw = whole(spans);
             let shown = quoted(&raw);
@@ -80,7 +85,7 @@ fn whole(spans: &[Piece]) -> String {
 }
 
 /// ข้อความของอาร์กิวเมนต์ตัวเดียวแบบเดียวกับในคำสั่งที่คัดลอกได้
-fn quoted(arg: &str) -> String {
+pub(super) fn quoted(arg: &str) -> String {
     let text = command_text("", std::slice::from_ref(&arg.to_string()));
     text.strip_prefix(' ').unwrap_or(&text).to_string()
 }

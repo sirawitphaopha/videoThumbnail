@@ -33,6 +33,8 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     // จำนวนสำเนาคลังที่เก็บตามค่าตั้ง ก่อนคลังบันทึกครั้งแรก (BUGS ข้อ 487.2)
     if let Ok(s) = settings.current.lock() {
         app::library::snapshots::set_keep(s.snapshot_hours, s.snapshot_days);
+        // ตัวเข้ารหัสที่ผู้ใช้เพิ่มไว้ คิวที่ค้างอาจเลือกตัวพวกนี้อยู่
+        crate::vencode::exe::keep(&s.encode.exes);
     }
     let lib = app::library::library_path(app.handle())?;
     let library = app::library::LibraryStore::load(lib);

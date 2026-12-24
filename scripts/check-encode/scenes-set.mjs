@@ -248,6 +248,15 @@ async function estimate(t) {
       (await t.count("[data-enc-start][aria-disabled=true], [data-enc-start][disabled]")) === 1 &&
         (await t.text("[data-enc-why-not]")).length > 5,
     );
+    const why = await t.enc(() => {
+      const box = document.querySelector("[data-enc-why-not]"),
+        link = box.querySelector("button"),
+        tall = Math.round(box.getBoundingClientRect().height),
+        foot = Math.round(document.querySelector(".enc-foot").getBoundingClientRect().height);
+      return { tall, foot, full: link.title };
+    });
+    t.check("เหตุผลข้างปุ่มเริ่มไม่ชนขอบแถบ เหลือที่ว่างอย่างน้อย 8 px", why.foot - why.tall >= 8, why);
+    t.check("ชี้แล้วเห็นเหตุเต็ม", /สีจะซีด/.test(why.full), why.full);
     t.check("ซับ ASS ใน MP4 บอกว่าสีกับตำแหน่งหาย", /ซับ ASS/.test(await t.text("[data-enc-problems]")));
     await t.shot("ข้อห้าม-HDR");
     await t.tap("[data-enc-tostop]");

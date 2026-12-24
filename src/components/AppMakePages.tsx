@@ -1,6 +1,8 @@
 /* หน้าของระบบ encode ฉาก และเทียบเฟรม ต่อปุ่มเข้ากับคำสั่งเปลี่ยนหน้า (BUGS ข้อ 1065) · คู่กับ AppPages.tsx AppToolPages.tsx
    โหลดหน้าจริงตอนเปิดครั้งแรก ไม่ถ่วงตอนเปิดโปรแกรม */
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { requestSettingsSec } from "../lib/drives";
+import { setExeSettings } from "../lib/encode/exes";
 import type { AppNav } from "../lib/useAppNav";
 import { galleryGo } from "../pages/gallery/galleryGo";
 import GalleryPage from "../pages/gallery/GalleryPage";
@@ -17,6 +19,14 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
   const { make, trail } = nav;
   const late = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
   const guide = () => trail.send("encguide");
+  // หน้าต่างตั้งค่าละเอียดเปิดได้ทั้งจากหน้า encode และหน้าฉาก พาไปเพิ่มตัวเข้ารหัสด้วยทางเดียวกัน (แผน encode ชั้น 3.2)
+  useEffect(() => {
+    setExeSettings(() => {
+      requestSettingsSec("vencoders");
+      nav.setPage("settings");
+    });
+    return () => setExeSettings(null);
+  });
   /** ชั้นไฟล์ที่แปลงมีสองหน้า รายการที่ส่งมาเปิดไปเข้าหน้าของคลังมันเอง */
   const made = (adult: boolean) => (
     <EncodeShelfPage

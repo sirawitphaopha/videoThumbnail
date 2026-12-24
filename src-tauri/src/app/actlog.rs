@@ -66,6 +66,7 @@ const NOISY: &[&str] = &[
     "venc_preview",
     "venc_command_parts",
     "venc_gpu",
+    "venc_exe_list",
 ];
 
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ
@@ -124,6 +125,8 @@ const WATCH: &[(&str, &str)] = &[
     ("venc_my_preset_delete", "ลบชุดค่า encode"),
     ("venc_my_preset_import", "นำเข้าชุดค่า encode"),
     ("venc_my_preset_export", "ส่งออกชุดค่า encode"),
+    ("venc_exe_add", "เพิ่มตัวเข้ารหัสวิดีโอและลองก่อนรับ"),
+    ("venc_exe_remove", "เอาตัวเข้ารหัสวิดีโอออกจากรายชื่อ ไม่ลบไฟล์"),
     ("venc_shelf_put", "ขึ้นชั้นหรือเอาไฟล์ที่แปลงลงจากชั้นของคลังหนัง"),
     ("venc_shelf_forget", "เอารายการไฟล์ที่แปลงออก ไม่ลบไฟล์"),
     ("venc_shelf_trash", "ส่งไฟล์ที่แปลงลงถังขยะ"),

@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use super::args::{Pass, VideoJob};
 use super::source::{self, AudioTrack, SourceInfo, VideoTrack};
 use super::spec::{EncodeJob, EncodeResult, EncodeSpec, VideoSpec};
 use super::timing::Rational;
@@ -32,6 +33,13 @@ pub(super) fn ffmpeg(args: &str, inputs: &[&Path], out: &Path) {
         "{a:?}\n{}",
         String::from_utf8_lossy(&r.stderr)
     );
+}
+
+impl VideoJob<'_> {
+    /// คำทั้งหมดของคำสั่งที่ ffmpeg เข้ารหัสเอง ไม่แยกว่ามาจากช่องไหน
+    pub(super) fn args(&self, pass: Pass, kbps: u32, out: &str) -> Vec<String> {
+        self.line(pass, kbps, out).words()
+    }
 }
 
 /// ภาพสองวินาที 48 เฟรม พร้อมเสียงหนึ่งแทร็ก · pix คือรูปแบบภาพ

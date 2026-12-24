@@ -1,6 +1,6 @@
 /* ข้อความที่บอกว่าไฟล์จะออกมาเป็นอะไร และค่าที่ใช้กับทั้งคิว (BUGS ข้อ 1069) */
 import { expect, it } from "vitest";
-import type { AudioRule, EncodeItem, EncodeSource, VideoEncodeSpec } from "../api";
+import type { AudioRule, EncodeItem, EncodeSource, EncodeTable, VideoEncodeSpec } from "../api";
 import { ENCODE_PRESETS } from "./data";
 import { audioNow, limitTexts, longText, outRows, savedPercent, soundText, sourceLine, withPick } from "./describe";
 import { mergeEdit, withEdits } from "./overlay";
@@ -79,6 +79,18 @@ it("แถวสรุปเทียบของเดิมกับของ�
   expect(rows.subs).toMatchObject({ now: "1 แทร็ก" });
   expect(rows.fonts).toMatchObject({ old: "—", now: "—", none: true });
   expect(sourceLine(source)).toBe("H.264 1920 × 1080 8 บิต");
+});
+
+it("ชื่อตัวเข้ารหัสตัดเฉพาะชนิดภาพที่ซ้ำทั้งคำ ชื่อที่มีชนิดภาพอยู่ในตัวต้องครบ", () => {
+  const name = (id: string, label: string, format: string) => {
+    const spec = { ...HQ.spec, video: { ...HQ.spec.video, encoder: id } },
+      table = { codecs: [{ id, label, format }], containers: [] } as unknown as EncodeTable;
+    return outRows(spec, table, item("ก")).find((r) => r.field === "video")?.now;
+  };
+  expect(name("svt-av1", "SVT-AV1", "AV1")).toBe("AV1 SVT-AV1");
+  expect(name("hevc_nvenc", "NVENC H.265", "H.265")).toBe("H.265 NVENC");
+  expect(name("x265", "x265", "H.265")).toBe("H.265 x265");
+  expect(name("vp9", "VP9", "VP9")).toBe("VP9");
 });
 
 it("ข้อจำกัดของเว็บเตือนเมื่อยาวเกินหรือเฟรมเรตต่ำ ช่วงที่ตัดนับเฉพาะช่วงนั้น", () => {

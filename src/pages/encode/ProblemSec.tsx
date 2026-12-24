@@ -4,12 +4,13 @@ import { CardIcon, Phr } from "../../components/ui";
 import type { EncodeProblem } from "../../lib/api";
 import { CHECK_MAX } from "../../lib/encode/checks";
 import { limitTexts } from "../../lib/encode/describe";
+import { openExeSettings } from "../../lib/encode/exes";
 import { ENCODE_PRESETS } from "../../lib/encode/data";
 import { originOf } from "../../lib/encode/presets";
 import { tip } from "../../lib/tips";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
-import { IbTick, IcInfo, IcRefresh } from "../../components/icons";
+import { IbTick, IcInfo, IcRefresh, IcSettings } from "../../components/icons";
 
 type Line = EncodeProblem & { titles: string[] };
 export type Found = { lines: Line[]; blocks: number; left: number; total: number };
@@ -54,6 +55,12 @@ export default function ProblemSec({ found }: { found: Found }) {
             <CardIcon kind={p.block ? "bad" : "warn"} />
             <span>
               <Phr>{p.text}</Phr>
+              {p.field === "video.exe" && (
+                <button type="button" className="enc-link" onClick={openExeSettings} data-enc-exe-settings>
+                  <IcSettings size={13} />
+                  ไปหน้าตั้งค่า
+                </button>
+              )}
               {total > 1 && (
                 <small title={p.titles.join("\n")}>
                   {p.titles.length === total

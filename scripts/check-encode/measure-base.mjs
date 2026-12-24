@@ -22,6 +22,7 @@ export function installSee() {
   /** ข้อความที่ตาเห็นของทุกชิ้นที่ตรง css · ตัดอักษรที่มองไม่เห็นซึ่งใส่ไว้คุมจุดตัดบรรทัดออก ไม่งั้นค้นคำไทยไม่เจอ */
   const said = (css) =>
     [...document.querySelectorAll(css)]
+      .filter(seen)
       .map((e) => e.innerText)
       .join("\n")
       .replace(/[\u200b\u2060\u00ad]/g, "")

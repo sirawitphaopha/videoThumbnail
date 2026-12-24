@@ -6,14 +6,14 @@ use serde::{Deserialize, Serialize};
 use super::args::{Pass, VideoJob};
 use super::codecs::Quality;
 use super::filters::Pace;
-use super::proc::{self, End, Progress};
+use super::proc::{self, End};
 use super::rest::Rest;
 use super::run::Work;
 use super::scratch::Scratch;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
 use super::tracks::{self, Tracks, converted_codec};
-use super::{Ctx, Step, card_turn, look, setup, source};
+use super::{Ctx, Step, card_turn, exe, look, setup, source};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::scene::{SceneJob, coded};
 
@@ -251,6 +251,7 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);
     let v = VideoJob::new(job, &src).map_err(tool)?;
+    exe::confirm(&v, cx, "ไฟล์ต้นฉบับไม่ถูกแตะ")?;
     let secs = out_secs(&src, job.cut);
     let t = tracks::resolve(job, &src, v.container);
     let other = known_bytes(&src, &t, job.cut);
@@ -303,18 +304,14 @@ fn try_spot(
     let out = scratch
         .file(&format!("partial-try{i}.{ext}"))
         .map_err(tool)?;
-    let args: Vec<OsString> = part
-        .args(Pass::Single, kbps, &out.to_string_lossy())
-        .into_iter()
-        .map(OsString::from)
-        .collect();
-    let mut p = Progress::default();
+    let to = out.to_string_lossy();
+    let order = part.order(Pass::Single, kbps, &to);
     let Some(_turn) = card_turn::wait(part.codec, cx) else {
         return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
     };
     let t0 = std::time::Instant::now();
-    let end = proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |l| {
-        if p.read(l) {
+    let ran = order
+        .run(cx, scratch, &mut |p| {
             let done = (p.secs / (spot[1] - spot[0]).max(0.1)).min(1.0);
             (cx.emit)(Step {
                 phase: "กำลังลองคาดขนาด".into(),
@@ -323,14 +320,13 @@ fn try_spot(
                 fps: Some(p.fps),
                 bytes: 0,
             });
-        }
-    })
-    .map_err(tool)?;
-    match end {
+        })
+        .map_err(tool)?;
+    let p = ran.progress;
+    match ran.end {
         End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
         End::Failed(f) => {
-            let own = super::why::of_failure(part.codec, &f).unwrap_or(f.why);
-            return Err(tool(own.line()));
+            return Err(tool(order.why(f).line()));
         }
         End::Done(_) => {}
     }

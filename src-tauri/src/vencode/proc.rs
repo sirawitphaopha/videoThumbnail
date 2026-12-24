@@ -31,7 +31,7 @@ pub struct Log {
 }
 
 impl Log {
-    fn add(&mut self, line: String) {
+    pub(super) fn add(&mut self, line: String) {
         let bad = line.contains("[error]") || line.contains("[fatal]");
         if bad && !is_time_note(&line) {
             self.error_count += 1;
@@ -80,7 +80,7 @@ pub struct Failure {
 }
 
 impl Failure {
-    fn of(tool: &str, log: &Log, status: &ExitStatus) -> Self {
+    pub(super) fn of(tool: &str, log: &Log, status: &ExitStatus) -> Self {
         let lines = log.causes();
         Self {
             why: explain_fail(tool, &tool_lines(&lines.join("\n")), Some(status)),
@@ -116,7 +116,7 @@ pub enum End {
 
 /// สูงสุดเท่าเครื่องมืออื่นของโปรแกรม ห้ามสูงกว่า · ตัวเข้ารหัสกินทุกคอร์ ถ้าสูงกว่าแล้วตัวอื่นไม่ได้คิวซีพียูเลย
 /// วัดตอนเข้ารหัสสี่เรื่อง ffprobe ที่ใช้ซีพียู 0.3 วินาทีรอ 58 วินาทีจนหมดเวลา งานล้มทั้งที่ภาพเข้ารหัสเสร็จแล้ว
-fn priority_class(name: &str) -> u32 {
+pub(super) fn priority_class(name: &str) -> u32 {
     match name {
         "normal" => BELOW_NORMAL_PRIORITY_CLASS,
         _ => IDLE_PRIORITY_CLASS,

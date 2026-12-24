@@ -174,6 +174,14 @@ export const CASES = [
     ),
     want: "กดแล้วครบทุกอย่างที่เห็น",
   },
+  {
+    name: "ช่องเมนูเตี้ยลงแล้วไม่เลื่อนตาม",
+    file: "src/components/Sidebar.tsx",
+    from: "size.observe(box);",
+    to: "",
+    scene: "เมนูซ้าย",
+    want: "เห็นเต็มปุ่ม",
+  },
 ];
 
 export const redAll = () => proveRed("scripts/check-encode-shelf.mjs", CASES);

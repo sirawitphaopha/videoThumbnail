@@ -1,6 +1,7 @@
 /* ของที่ถาม Rust ครั้งเดียวแล้วใช้ทั้งหน้า ตารางตัวเข้ารหัส ชุดของฉัน ไดรฟ์ และค่าที่ใช้กับทั้งคิว (BUGS ข้อ 1069) */
 import { useSyncExternalStore } from "react";
 import { myPresetApi, vencodeApi, vencQueueApi, type EncodeDrive, type EncodeTable, type MyPreset } from "../api";
+import { withExe } from "./exeDefault";
 import { loadBase, saveBase, type Chosen } from "./presets";
 
 type Got<T> = { data: T | null; error: string | null };
@@ -50,14 +51,21 @@ export function setBase(c: Chosen) {
   saveBase(c);
   baseSubs.forEach((f) => f());
 }
-export const baseNow = () => base;
+/** ที่จดไว้ไม่ได้บอกว่าเข้ารหัสด้วยตัวไหน ได้ตัวตั้งต้นของตอนนี้ */
+const resolved = (c: Chosen): Chosen => {
+  const spec = withExe(c.spec);
+  return spec === c.spec ? c : { ...c, spec };
+};
+export const baseNow = () => resolved(base);
 export const useBase = () =>
-  useSyncExternalStore(
-    (cb) => {
-      baseSubs.add(cb);
-      return () => {
-        baseSubs.delete(cb);
-      };
-    },
-    () => base,
+  resolved(
+    useSyncExternalStore(
+      (cb) => {
+        baseSubs.add(cb);
+        return () => {
+          baseSubs.delete(cb);
+        };
+      },
+      () => base,
+    ),
   );

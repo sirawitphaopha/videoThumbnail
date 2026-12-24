@@ -229,6 +229,8 @@
         "encode-fields",
         "encode-adv",
         "encode-adv-live",
+        "encode-exe",
+        "encode-exe-live",
         "encode-shelf",
         "encode-shelf-live",
         "encode-guide",

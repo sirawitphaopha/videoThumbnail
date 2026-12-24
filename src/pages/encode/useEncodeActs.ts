@@ -11,6 +11,7 @@ import {
   type EncodeItem,
   type QueueProblem,
 } from "../../lib/api";
+import { refreshExes } from "../../lib/encode/exes";
 import { flushEdits } from "../../lib/encode/queue";
 import { encodeDrives } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
@@ -73,7 +74,9 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
       const problem = problemOf(e, "เริ่มคิวไม่ได้");
       // กดหยุดเองระหว่างเตรียม ไม่ใช่ข้อผิดพลาด
       if (problem.kind !== "cancelled") setRefused({ problem, open: true });
+      // เหตุที่เริ่มไม่ได้อาจเป็นที่ว่าง หรือไฟล์ของตัวเข้ารหัสที่หายไประหว่างเปิดคิวค้างไว้
       void encodeDrives.refresh();
+      void refreshExes();
       return false;
     } finally {
       setBusy(null);

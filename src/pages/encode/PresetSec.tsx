@@ -7,14 +7,16 @@ import { allPresets, originOf, presetOptions } from "../../lib/encode/presets";
 import { myPresets } from "../../lib/encode/shared";
 import { tip } from "../../lib/tips";
 import { pickPresetFile, pickPresetSave } from "./pick";
+import ExePick from "./exe/ExePick";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
 import { IcUpload } from "../../components/icons/encode";
 import { groupMark } from "./marks";
 
 export default function PresetSec({ pg }: { pg: EncodePg }) {
-  const { target, mine, choose, setDlg, acts, pullOwn } = pg,
+  const { target, mine, choose, setSpec, dlg, setDlg, acts, pullOwn } = pg,
     { chosen, mixed, own } = target,
+    { video } = chosen.spec,
     from = mixed ? null : originOf(chosen, mine),
     edited = !mixed && !chosen.preset,
     my = mine.find((p) => p.id === chosen.preset);
@@ -75,6 +77,15 @@ export default function PresetSec({ pg }: { pg: EncodePg }) {
             <Phr>{from.note}</Phr>
           </p>
         )
+      )}
+      {!mixed && (
+        <ExePick
+          codec={video.encoder}
+          id={video.exe ?? ""}
+          onChange={(exe) => setSpec((s) => ({ ...s, video: { ...s.video, exe } }))}
+          // หน้าต่างตั้งค่าละเอียดมีช่องเดียวกัน เปิดอยู่แล้วชื่อนี้หมายถึงช่องในหน้าต่าง
+          data-adv-exe={dlg?.kind === "adv" ? undefined : ""}
+        />
       )}
       <div className="enc-links">
         {edited && from && (

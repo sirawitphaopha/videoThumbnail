@@ -36,6 +36,15 @@ export const pickAdvFile = async (name: string) => (await ask({ title: `เล�
 export const pickEncodedVideo = async () =>
   (await ask({ title: "เลือกหนังที่จะดึงค่ามาใช้", filters: [{ name: "ไฟล์หนัง", extensions: MOVIE_EXT }] }))[0] ?? null;
 
+/** ตัวเข้ารหัสต้นฉบับ (แผน encode ชั้น 3.2) */
+export const pickEncoderExe = async () =>
+  (
+    await ask({
+      title: "เลือก exe ของ x264 x265 SVT-AV1 aomenc หรือ rav1e",
+      filters: [{ name: "โปรแกรม", extensions: ["exe"] }],
+    })
+  )[0] ?? null;
+
 export async function pickPresetSave(name: string): Promise<string | null> {
   const given = forTest();
   if (given) return given[0] ?? null;

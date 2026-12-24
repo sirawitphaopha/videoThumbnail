@@ -339,7 +339,9 @@ pub fn set_settings(
     }
     let next: Settings =
         serde_json::from_value(merged).map_err(|e| format!("ค่าที่ส่งมาผิดชนิด: {e}"))?;
-    let next = next.sanitize();
+    let mut next = next.sanitize();
+    // รายชื่อตัวเข้ารหัสเขียนทาง venc_exe_add กับ venc_exe_remove เท่านั้น หน้าจอที่จำรายชื่อเก่าส่งก้อน encode มาทับไม่ได้
+    next.encode.exes.clone_from(&cur.encode.exes);
     store.save(&next)?;
     // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1 · รวมโฟลเดอร์คลังหนังผู้ใหญ่ข้อ 20.8)
     let rewatch = cur.folders != next.folders

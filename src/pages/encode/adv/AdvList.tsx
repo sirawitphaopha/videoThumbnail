@@ -1,7 +1,7 @@
 /* รายการช่องของแท็บที่เปิดอยู่ (BUGS ข้อ 1075) · VVenC มีสามร้อยกว่าค่า วาดของในแถวเฉพาะแถวใกล้จอ (lib/nearRows.ts)
    แถวไกลเป็นกล่องเปล่าสูงเท่ากันพอดี จึงพาไปถึงแถวไหนก็ตรงตั้งแต่ครั้งแรก */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { IbTick, IcInfo, IcRefresh } from "../../../components/icons";
+import { IbTick, IcInfo, IcRefresh, IcSettings } from "../../../components/icons";
 import { scrollQuiet } from "../../../components/ovbar/ovCalc";
 import { CardIcon, Phr, Skel } from "../../../components/ui";
 import { boxIn } from "../../../lib/encode/describe";
@@ -74,6 +74,7 @@ function Rows({ adv }: { adv: Adv }) {
       reset: (f) => now.current.reset(f),
       grid: (f) => now.current.setOver({ kind: "matrix", name: f.name }),
       goto: (name) => now.current.find.goto(name),
+      swap: (f) => now.current.swapFor(f),
     }),
     [],
   );
@@ -155,7 +156,8 @@ function Notes({ adv }: { adv: Adv }) {
     why = codec.hardware ? gpuWhy(gpu.list, codec.id) : null,
     was = mine?.spec.container ?? pg.target.chosen.spec.container,
     label = (id: string) => (id === "raw" ? "วิดีโอล้วน" : (boxIn(pg.table, id)?.label ?? id.toUpperCase()));
-  const other = about("encoder");
+  const other = about("encoder"),
+    exeBad = about("exe")[0];
   return (
     <>
       {why && (
@@ -180,6 +182,18 @@ function Notes({ adv }: { adv: Adv }) {
           <CardIcon kind="info" />
           <div>
             <Phr>{`${label(was)} ใส่ภาพ ${codec.format} ไม่ได้ จึงเปลี่ยนกล่องไฟล์เป็น ${label(spec.container)} ให้`}</Phr>
+          </div>
+        </div>
+      )}
+      {exeBad && (
+        <div className="stat bad" data-adv-exe-bad>
+          <CardIcon kind="bad" />
+          <div>
+            <Phr>{exeBad.text}</Phr>
+            <button type="button" className="enc-link" onClick={adv.toSettings} data-adv-exe-settings>
+              <IcSettings size={13} />
+              ไปหน้าตั้งค่า
+            </button>
           </div>
         </div>
       )}

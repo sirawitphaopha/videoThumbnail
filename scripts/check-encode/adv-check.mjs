@@ -43,7 +43,10 @@ export function valuesOf(id, params) {
   return { ...d.base, ...d.speed[speed], ...d.tune[tune], ...d.pair[`${speed}/${tune}`], ...params };
 }
 
-function params(job, add) {
+/** ช่องที่ ffmpeg ส่งให้ไม่ได้ เปิดเมื่อเลือกตัวต้นฉบับ · การ์ดจอกับ vvenc ไม่มีตัวต้นฉบับให้เลือก exe จึงว่างเสมอ */
+const opened = (field, exe) => field.use === "yes" || (!!exe && field.later === "encoder");
+
+function params(job, add, exe) {
   const { encoder, params: set } = job.spec.video,
     fields = fieldsOf(encoder),
     now = valuesOf(encoder, set);
@@ -51,11 +54,12 @@ function params(job, add) {
     const field = fields.get(name),
       say = (block, text) => add(`params.${name}`, block, `${name} ${text}`);
     if (!field) {
+      if (exe?.adds.includes(name)) continue;
       if (fields.size) say(true, `ใช้ไม่ได้ ${codecOf(encoder).label} ไม่มีค่าชื่อนี้`);
       continue;
     }
     const bad = wrong(field, value);
-    if (field.use !== "yes") say(true, `ใช้ไม่ได้ ${field.why}`);
+    if (!opened(field, exe)) say(true, `ใช้ไม่ได้ ${field.why}`);
     else if (bad) say(true, bad);
     else if (field.limit?.value === value && Number(now[field.limit.name]) > field.limit.max)
       say(true, `เป็น ${value} ได้เมื่อ ${field.limit.name} ไม่เกิน ${field.limit.max}`);
@@ -127,12 +131,12 @@ function zones(job, src, add) {
   if (odd) say(`ช่วงที่เริ่ม ${clock(odd.from)} ${odd.mode === "qp" ? "QP รับจำนวนเต็มตั้งแต่ 0 ถึง 51" : "ตัวคูณต้องมากกว่า 0"}`);
 }
 
-/** size คือขนาดภาพของไฟล์ใหม่ */
-export function advProblems(job, src, size) {
+/** size คือขนาดภาพของไฟล์ใหม่ · exe ตัวต้นฉบับที่งานเลือก ไม่มีคือตัวที่แนบ */
+export function advProblems(job, src, size, exe = null) {
   const found = [],
     add = (field, block, text) => found.push({ field, block, text });
   if (!codecOf(job.spec.video.encoder)) return found;
-  params(job, add);
+  params(job, add, exe);
   extra(job, add);
   device(job, src, size, add);
   zones(job, src, add);

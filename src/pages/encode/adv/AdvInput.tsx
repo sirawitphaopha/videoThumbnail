@@ -18,6 +18,8 @@ export type AdvActs = {
   /** เปิดหน้าต่างแก้ตาราง */
   grid: (f: AdvField) => void;
   goto: (name: string) => void;
+  /** สลับไปตัวเข้ารหัสที่มีค่านี้ */
+  swap: (f: AdvField) => void;
 };
 type Props = { s: RowState; act: AdvActs; speed: boolean };
 const nameOf = (f: AdvField) => f.label ?? f.name;
@@ -107,7 +109,7 @@ function Control({ s, act }: Omit<Props, "speed">) {
     case "file":
       return (
         <>
-          <TextBox s={s} onType={type} bad={bad}>
+          <TextBox s={word ? { ...s, text: "" } : s} onType={type} bad={bad}>
             <button
               type="button"
               className="icon-btn"
@@ -226,11 +228,11 @@ function Words({ s: { field: f, text, used }, act, bare }: Omit<Props, "speed"> 
         <Dropdown
           stretch
           portal
-          label={`คำพิเศษของ ${nameOf(f)}`}
+          label={`${f.wordsName ?? "คำพิเศษ"} ของ ${nameOf(f)}`}
           value={on?.value ?? ""}
           options={words.map((w) => ({ ...w, icon: wordMark(w.label) }))}
           icon={wordMark(on?.label ?? "อัตโนมัติ")}
-          display={() => on?.label ?? "คำพิเศษ"}
+          display={() => on?.label ?? f.wordsName ?? "คำพิเศษ"}
           onChange={flip}
         />
       </span>

@@ -7,9 +7,11 @@
 //! ปรับภาพ (BUGS ข้อ 1074) look/ หาขอบดำกับภาพสลับเส้น filters/ กราฟตัวกรอง setup.rs วัดเวลากับเตรียมของ burn.rs script.rs ซับที่ฝัง preview.rs ภาพก่อนกับหลัง
 //! ตั้งค่าละเอียด (BUGS ข้อ 1075) advanced.rs คำสั่งของหน้าต่าง fields.rs ช่องทุกช่อง pieces.rs คำสั่งที่รู้ว่าแต่ละตัวมาจากช่องไหน rate.rs คุมคุณภาพ parse/ อ่านคำสั่งของคนอื่น gpu.rs ลองการ์ดจอ
 //! zones.rs ช่วงเวลาเป็นเฟรม devices.rs levels.rs เครื่องเล่นปลายทางกับระดับที่ภาพต้องใช้ problems_*.rs ข้อที่ขัดกันแยกตามเรื่อง card_turn.rs การ์ดที่ทำได้ทีละงาน
+//! ตัวเข้ารหัสต้นฉบับแทน ffmpeg อยู่ exe/ (BUGS ข้อ 1154) order.rs คำสั่งหนึ่งรอบไม่ว่าจะใช้ตัวไหน
 //! ชั้นไฟล์ที่แปลงแล้วอยู่ shelf/ (BUGS ข้อ 1105) อ่านรายการจาก history.rs
 //! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง slots.rs เลขงานที่กำลังทำ (BUGS ข้อ 1069)
 //! ตอนทำ run.rs เดินทีละขั้น video_stage.rs เข้ารหัสภาพ rest.rs sound.rs args.rs mux.rs mux_mkv.rs verify.rs · proc.rs เรียกเครื่องมือ scratch.rs โฟลเดอร์ชั่วคราว meter.rs ความคืบหน้า why.rs เหตุที่ล้ม
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -26,9 +28,11 @@ pub mod codecs;
 pub mod containers;
 mod devices;
 mod encoder_name;
+pub mod exe;
 mod fields;
 mod filters;
 mod gpu;
+mod grain;
 pub mod history;
 mod levels;
 pub mod look;
@@ -36,6 +40,7 @@ mod meter;
 pub mod mine;
 mod mux;
 mod mux_mkv;
+mod order;
 mod params;
 mod parse;
 pub mod picture;
@@ -73,6 +78,7 @@ mod why;
 mod zones;
 
 /// ของรอบตัวที่งานหนึ่งงานใช้ · คำสั่ง Tauri กับเทสสร้างก้อนนี้เอง เครื่องยนต์ไม่รู้จัก Tauri
+#[derive(Clone, Copy)]
 pub struct Ctx<'a> {
     pub tools: &'a Path,
     /// โฟลเดอร์ชั่วคราวของโปรแกรม
@@ -117,6 +123,10 @@ pub struct EncodeSet {
     pub jobs: u8,
     /// "idle" ให้โปรแกรมอื่นใช้เครื่องก่อน (ตั้งต้น) | "normal" แบ่งเครื่องเท่ากับงานอื่นของโปรแกรม
     pub priority: String,
+    /// ตัวเข้ารหัสที่ผู้ใช้เพิ่มเองและลองผ่านแล้ว เขียนผ่าน venc_exe_add กับ venc_exe_remove เท่านั้น
+    pub exes: Vec<exe::EncoderExe>,
+    /// ตัวตั้งต้นของแต่ละชนิด เช่น x265 กับเลขใน exes · ไม่มีชนิดนั้นคือตัวที่แนบ
+    pub exe_default: BTreeMap<String, String>,
 }
 
 impl Default for EncodeSet {
@@ -125,6 +135,8 @@ impl Default for EncodeSet {
             dir: String::new(),
             jobs: 1,
             priority: "idle".into(),
+            exes: vec![],
+            exe_default: BTreeMap::new(),
         }
     }
 }

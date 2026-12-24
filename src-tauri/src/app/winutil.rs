@@ -7,7 +7,7 @@
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Once, OnceLock};
 
 use windows_sys::Win32::Foundation::{HANDLE, HWND};
 
@@ -53,6 +53,20 @@ static JOB: OnceLock<usize> = OnceLock::new();
 /// ผูกเครื่องมือที่เพิ่งเปิดไว้กับโปรแกรม โปรแกรมปิดเมื่อไหร่ เครื่องมือตายตาม
 pub fn kill_with_app(child: &std::process::Child) -> bool {
     unsafe { AssignProcessToJobObject(tool_job(), child.as_raw_handle() as HANDLE) != 0 }
+}
+
+/// เครื่องมือที่ขาด dll หรือล้มกลางทาง Windows ต้องไม่เด้งกล่องข้อผิดพลาดขึ้นจอ รหัสจบบอกเหตุอยู่แล้ว
+/// ลูกได้โหมดนี้ติดไปตอนเกิด ตั้งครั้งเดียวก่อนเปิดตัวแรก (แผน encode ชั้น 3.2 ผู้ใช้ชี้ x265.exe ที่ไม่มี dll ข้างตัว)
+pub fn no_error_boxes() {
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX, SetErrorMode,
+    };
+    static SET: Once = Once::new();
+    SET.call_once(|| {
+        unsafe {
+            SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX)
+        };
+    });
 }
 
 /// เปิดโปรแกรมเล่นหนังที่ผู้ใช้ดูเอง ขอแยกออกจาก Job Object ของโปรเซสแม่ก่อน

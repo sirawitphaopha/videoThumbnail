@@ -8,7 +8,7 @@ use super::codecs::{self, Codec};
 use super::spec::EncodeSpec;
 
 mod cli;
-mod colors;
+pub(super) mod colors;
 pub mod embedded;
 mod embedded_step;
 mod ffmpeg;

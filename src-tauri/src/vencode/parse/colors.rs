@@ -150,6 +150,17 @@ pub fn color(tag: Tag, value: &str) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
+/// เลขใน H.273 ของชื่อแบบ ffmpeg · ช่วงสีไม่มีเลข
+pub fn code(tag: Tag, name: &str) -> Option<u8> {
+    let codes = match tag {
+        Tag::Primaries => PRIMARIES,
+        Tag::Transfer => TRANSFER,
+        Tag::Matrix => MATRIX,
+        Tag::Range => return None,
+    };
+    codes.iter().find(|(_, n)| *n == name).map(|(c, _)| *c)
+}
+
 /// รูปแบบภาพที่คำสั่งบอก
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pixels {

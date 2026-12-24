@@ -1,14 +1,13 @@
 //! ขั้นเข้ารหัสภาพของงานหนึ่งงาน ทุกรอบที่ต้องทำ ลดบิตเรตเมื่อเกินขนาด และทำใหม่เมื่อเฟรมหาย (BUGS ข้อ 1068 1074)
-//! แยกจาก run.rs ที่เรียงลำดับทั้งงาน · ชั้นหลังเปลี่ยนตัวเข้ารหัสหรือแบ่งท่อนได้ที่ไฟล์นี้ไฟล์เดียว
-use std::ffi::OsString;
+//! แยกจาก run.rs ที่เรียงลำดับทั้งงาน · ใช้ ffmpeg หรือตัวต้นฉบับ order.rs เป็นคนแยก ที่นี่ไม่ต้องรู้
 use std::path::{Path, PathBuf};
 
 use super::args::{Pass, VideoJob};
-use super::proc::{self, End, Log, Progress};
+use super::proc::{End, Log, Progress};
 use super::run::Work;
 use super::spec::EncodeJob;
 use super::timing::{self, Timing};
-use super::{card_turn, encoder_name, problems, size, why};
+use super::{card_turn, encoder_name, problems, size};
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพที่เข้ารหัสเสร็จ ยังไม่ได้รวมกับเสียงและซับ
@@ -103,7 +102,10 @@ fn picture(
         let damaged = source_notes(w, &log, &p)? && !w.video.codec.is_copy();
         return Ok(Some(Picture {
             damaged,
-            encoder: encoder_name::of(w.video.codec, &log, &out),
+            encoder: match &w.video.engine {
+                Some(engine) => engine.exe.title(),
+                None => encoder_name::of(w.video.codec, &log, &out),
+            },
             path: out,
             frames: p.frame,
             secs: p.secs,
@@ -141,8 +143,9 @@ fn one_pass(
     (out, commands): (&Path, &mut Vec<String>),
 ) -> Result<(Progress, Log), ApplyProblem> {
     let bad = |why: Vec<String>| fail("tool", "เข้ารหัสภาพไม่สำเร็จ", why);
-    let args = v.args(pass, kbps, &out.to_string_lossy());
-    commands.push(w.readable("ffmpeg", &args));
+    let to = out.to_string_lossy();
+    let order = v.order(pass, kbps, &to);
+    commands.push(w.scratch.readable(&order.text()));
     let phase = if w.video.codec.is_copy() {
         "กำลังคัดลอกภาพ".to_string()
     } else if n > 1 {
@@ -152,24 +155,20 @@ fn one_pass(
     };
     let weight = w.meter.pass(pass);
     w.meter.show(&phase, weight, 0.0, None, 0);
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-    let mut p = Progress::default();
     let Some(_turn) = card_turn::wait(w.video.codec, w.cx) else {
         return Err(w.stopped());
     };
-    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |l| {
-        if p.read(l) {
+    let ran = order
+        .run(w.cx, w.scratch, &mut |p| {
             let part = p.secs / w.secs.max(0.1);
             w.meter.show(&phase, weight, part, Some(p.fps), p.bytes);
-        }
-    })
-    .map_err(|e| bad(vec![e, w.untouched.into()]))?;
-    match end {
+        })
+        .map_err(|e| bad(vec![e, w.untouched.into()]))?;
+    commands.extend(ran.after);
+    let p = ran.progress;
+    match ran.end {
         End::Cancelled => Err(w.stopped()),
-        End::Failed(f) => {
-            let own = why::of_failure(w.video.codec, &f).unwrap_or(f.why);
-            Err(bad(vec![own.line(), w.untouched.into()]))
-        }
+        End::Failed(f) => Err(bad(vec![order.why(f).line(), w.untouched.into()])),
         // จบแบบไม่มีภาพสักเฟรม บอกตามที่ ffmpeg พูด ไม่พูดอะไรเลยจึงเหลือแค่ต้นฉบับ
         End::Done(log) if p.frame == 0 && pass.writes_video() => {
             let said = log.errors.into_iter().next();

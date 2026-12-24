@@ -8,7 +8,8 @@ import { useSetBase } from "./useSetBase";
 import { useSetChecks } from "./useSetChecks";
 import { setBits } from "./setBits";
 import SetNav from "./SetNav";
-import { SecGroup, WarmSections } from "./SecCard";
+import SecCard, { SecGroup, WarmSections } from "./SecCard";
+import ExeCard from "../encode/exe/ExeCard";
 import SetCardsFiles from "./SetCardsFiles";
 import SetCardsLinkAv from "./SetCardsLinkAv";
 import SetCardsShelf from "./SetCardsShelf";
@@ -79,6 +80,11 @@ export default function SettingsPage() {
           </SecGroup>
           <SecGroup ids={["encoders", "graph", "types"]} sec={c1.sec}>
             <SetCardsMedia pg={pg} />
+          </SecGroup>
+          <SecGroup ids={["vencoders"]} sec={c1.sec}>
+            <SecCard id="vencoders" sec={c1.sec}>
+              <ExeCard shown={c1.sec === "vencoders"} />
+            </SecCard>
           </SecGroup>
           <SecGroup ids={["playback"]} sec={c1.sec}>
             <SetPlayback pg={pg} />

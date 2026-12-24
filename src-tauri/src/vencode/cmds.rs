@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::args::VideoJob;
 use super::codecs::{self, CodecTable};
 use super::look::{self, EncodeLook};
-use super::pieces::Line;
+use super::order::Shown;
 use super::presets::{self, Preset};
 use super::preview::{self as shots, EncodeShot, Shelf};
 use super::queue::{Queue, Sources};
@@ -18,7 +18,7 @@ use super::size::Estimate;
 use super::slots::{self, LOOK, SHOT, Slot, Turn};
 use super::source::{self, SourceInfo};
 use super::spec::{EncodeJob, EncodeResult, Problem};
-use super::{Ctx, Step, command_text, problems, problems_params, size};
+use super::{Ctx, Step, problems, problems_params, size};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::lock::LockExt;
 
@@ -26,6 +26,13 @@ use crate::app::lock::LockExt;
 struct Progress<'a> {
     id: &'a str,
     step: Step,
+}
+
+/// ส่งความคืบหน้าของงานเลขนี้ให้หน้าจอ
+pub(super) fn reporter(app: &AppHandle, id: &str) -> impl Fn(Step) {
+    move |step| {
+        let _ = app.emit("venc-progress", Progress { id, step });
+    }
 }
 
 /// ที่อยู่ที่ทุกงานใช้
@@ -112,15 +119,12 @@ pub async fn venc_command(app: AppHandle, job: EncodeJob) -> Result<String, Stri
 
 /// ข้อความคำสั่งทุกรอบ
 pub(super) fn preview(job: &EncodeJob, src: &SourceInfo) -> Result<String, String> {
-    let lines = planned_lines(job, src)?;
-    let texts = lines
-        .into_iter()
-        .map(|l| command_text("ffmpeg", &l.words()));
-    Ok(texts.collect::<Vec<_>>().join("\n"))
+    let runs: Vec<_> = planned(job, src)?.into_iter().map(|run| run.text).collect();
+    Ok(runs.join("\n"))
 }
 
 /// คำสั่งทุกรอบก่อนเริ่มงาน · บิตเรตของโหมดตั้งขนาดเป็นค่าที่คาด งานจริงคิดใหม่จากขนาดเสียงที่แปลงแล้ว
-pub(super) fn planned_lines(job: &EncodeJob, src: &SourceInfo) -> Result<Vec<Line>, String> {
+pub(super) fn planned(job: &EncodeJob, src: &SourceInfo) -> Result<Vec<Shown>, String> {
     let mut v = VideoJob::new(job, src)?;
     v.art = super::burn::planned(&v, job);
     let t = super::tracks::resolve(job, src, v.container);
@@ -128,7 +132,7 @@ pub(super) fn planned_lines(job: &EncodeJob, src: &SourceInfo) -> Result<Vec<Lin
     let out = format!("partial-video.{}", v.stage_box().0);
     Ok(v.plan()
         .into_iter()
-        .map(|p| v.line(p, kbps, &out))
+        .map(|p| v.order(p, kbps, &out).shown())
         .collect())
 }
 
@@ -172,9 +176,7 @@ pub async fn venc_look(
     let turn = Turn::new(&id, LOOK);
     light(move || {
         let slot = turn.take().ok_or_else(replaced)?;
-        let emit = |step: Step| {
-            let _ = app.emit("venc-progress", Progress { id: &id, step });
-        };
+        let emit = reporter(&app, &id);
         aside(
             &app,
             "idle",
@@ -252,7 +254,7 @@ fn replaced() -> ApplyProblem {
     crate::app::finish::cancelled("มีคำสั่งใหม่กว่าแล้ว", None)
 }
 
-async fn light<T: Send + 'static>(
+pub(super) async fn light<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, ApplyProblem> + Send + 'static,
 ) -> Result<T, ApplyProblem> {
     tauri::async_runtime::spawn_blocking(work)
@@ -261,7 +263,7 @@ async fn light<T: Send + 'static>(
 }
 
 /// งานเบาที่ทิ้งได้ ไม่นับเป็นงานของโปรแกรม ปิดโปรแกรมแล้วเลิกเลยโดยไม่ถาม
-fn aside<T>(
+pub(super) fn aside<T>(
     app: &AppHandle,
     priority: &str,
     stop: &(dyn Fn() -> bool + Sync),
@@ -334,9 +336,7 @@ fn run_here<T>(
     }
     let at = Places::of(app).map_err(failed)?;
     let stop = || slot.stop.load(Ordering::SeqCst) || jobs.cancelled() || stop();
-    let emit = |step: Step| {
-        let _ = app.emit("venc-progress", Progress { id: &slot.id, step });
-    };
+    let emit = reporter(app, &slot.id);
     work(
         &job,
         &Ctx {

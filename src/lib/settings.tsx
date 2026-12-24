@@ -8,6 +8,7 @@ import { setUserKeys } from "./keymap";
 import { keepSame } from "./keepSame";
 import { setActressAliases, setAliasNoMerge, setRomajiStyle } from "./actressAlias";
 import { setNameReader } from "./nameReaders";
+import { setExeDefaults } from "./encode/exeDefault";
 import { SEED_VER, setTagConfig, upgradeTags, type TagGroup } from "./tagGroups";
 import tagSeed from "./tagSeed.json";
 
@@ -59,6 +60,8 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
   setActressAliases(settings?.javActressAliases);
   // ตัวแปลงชื่อนักแสดงที่เลือก (BUGS ข้อ 954)
   setNameReader(settings?.javNameReader);
+  // ตัวเข้ารหัสตั้งต้นของแต่ละชนิด ส่งให้ชุดตั้งต้นของหน้า encode (แผน encode ชั้น 3.2)
+  setExeDefaults(settings?.encode?.exeDefault);
   // ตัวสะกดอักษรโรมันของชื่อนักแสดง (BUGS ข้อ 520)
   setRomajiStyle(settings?.javRomajiStyle);
   // คู่ชื่อสลับที่สั่งแยก (BUGS ข้อ 518)

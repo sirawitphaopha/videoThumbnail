@@ -9,6 +9,13 @@ all-features = false
 confidence-threshold = 0.9
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD", "BSL-1.0", "CC0-1.0", "Unicode-3.0", "Unlicense", "MPL-2.0", "IJG", "GPL-3.0-or-later"]
 
+# av1-grain ไม่ได้เขียนชื่อสัญญาใน Cargo.toml ไฟล์ LICENSE มีสองฉบับ BSD-2-Clause กับ Alliance for Open Media Patent License 1.0 ฉบับหลังให้สิทธิ์สิทธิบัตรเพิ่ม (BUGS ข้อ 1159)
+# เลขท้ายคือลายนิ้วมือของไฟล์ เนื้อสัญญาเปลี่ยนเมื่อไหร่ต้องอ่านใหม่
+[[licenses.clarify]]
+crate = "av1-grain"
+expression = "BSD-2-Clause"
+license-files = [{ path = "LICENSE", hash = 0xa48af28d }]
+
 # รุ่นซ้ำเตือนอย่างเดียว ส่วนใหญ่ crate อื่นดึงมา แก้เองไม่ได้ · ตัวที่แก้ไม่ได้ใส่ใน skip พร้อมเหตุผล
 [bans]
 multiple-versions = "warn"

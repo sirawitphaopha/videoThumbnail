@@ -21,6 +21,14 @@ export const CASES = [
     want: "ปุ่มเริ่มกดไม่ได้",
   },
   {
+    name: "เหตุผลยาวจนชนขอบแถบล่าง",
+    file: `${P}startBlock.ts`,
+    from: "const LONG = 60;",
+    to: "const LONG = 600;",
+    scene: "คาดขนาด",
+    want: "ไม่ชนขอบแถบ",
+  },
+  {
     name: "ส่งต้นฉบับลงถังขยะโดยไม่ถาม",
     file: `${P}QueueList.tsx`,
     from: 'if (item) now.current.setDlg({ kind: "trash", item });',

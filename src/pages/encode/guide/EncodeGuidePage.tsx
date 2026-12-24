@@ -77,6 +77,7 @@ const PART: Record<string, typeof IcInfo> = {
   ภาพ: IbFilm,
   เสียงที่แปลง: IcGraph,
   คิว: IcLayers,
+  ตัวเข้ารหัสต้นฉบับ: IcCodec,
   ชั้นไฟล์ที่แปลง: IcArchive,
   หน้าตั้งค่าละเอียด: IbProps,
   ภาพรวม: IcAdjust,

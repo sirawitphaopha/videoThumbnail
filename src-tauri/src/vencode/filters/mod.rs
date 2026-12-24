@@ -89,6 +89,11 @@ impl Picture<'_> {
         (!turned && gone.any()).then_some(gone)
     }
 
+    /// ความกว้างของหนึ่งจุดภาพเทียบกับความสูงในไฟล์ใหม่ · DVD ไม่เท่ากัน
+    pub fn pixel_ratio(&self) -> f64 {
+        self.shape().canvas.sar
+    }
+
     /// ผืนที่ซับกับข้อความวาดลง ขนาดที่เห็นบนจอ ยังไม่รวมขอบที่เติม
     pub fn canvas(&self) -> Size {
         self.shape().canvas.on_screen()

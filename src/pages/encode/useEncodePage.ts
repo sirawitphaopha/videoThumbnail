@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ENCODE_SET_DEFAULT, type EncodeItem, type EncodeSet, type EncodeSpec, type MyPreset } from "../../lib/api";
 import { useChecks } from "../../lib/encode/checks";
+import { useFreshExes } from "../../lib/encode/exes";
 import { hideResume, setEditFail, useEncodeQueue } from "../../lib/encode/queue";
 import { driveOf, encodeDrives, encodeTable, myPresets } from "../../lib/encode/shared";
 import type { EncodeReq } from "../../lib/encodeBus";
+import { usePageActive } from "../../lib/pageActive";
 import { useSettings } from "../../lib/settings";
 import { startBlock } from "./startBlock";
 import { useEncodeActs } from "./useEncodeActs";
@@ -35,6 +37,7 @@ export function useEncodePage({ req, onConsumed }: { req: EncodeReq | null; onCo
   const { settings, update } = useSettings();
   const set: EncodeSet = settings?.encode ?? ENCODE_SET_DEFAULT;
   const saveSet = (patch: Partial<EncodeSet>) => update({ encode: { ...set, ...patch } });
+  useFreshExes(usePageActive());
 
   const items = queue?.items ?? NO_ITEMS;
   const table = encodeTable.use().data;

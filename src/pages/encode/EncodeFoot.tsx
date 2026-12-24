@@ -115,7 +115,12 @@ function Total({ pg }: { pg: EncodePg }) {
     return (
       <div className={"enc-total" + (block.go ? " bad" : "")} data-enc-why-not>
         {block.go ? (
-          <button type="button" className="enc-link bad" title="ไปที่เรื่องนี้" onClick={() => select.only(block.go!)}>
+          <button
+            type="button"
+            className="enc-link bad"
+            title={block.full ?? "ไปที่เรื่องนี้"}
+            onClick={() => select.only(block.go!)}
+          >
             <IcWarn size={14} />
             {block.text}
           </button>
@@ -192,7 +197,7 @@ function Buttons({ pg }: { pg: EncodePg }) {
       </div>
     );
   const wait = acts.busy === "start",
-    why = block?.text ?? (wait ? "กำลังเช็กที่ว่างกับค่าที่ตั้ง" : undefined);
+    why = block?.full ?? block?.text ?? (wait ? "กำลังเช็กที่ว่างกับค่าที่ตั้ง" : undefined);
   return (
     <div className="enc-go">
       {wait && (

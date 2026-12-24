@@ -29,14 +29,14 @@ const sample = (path) => {
 };
 
 /** ทำโค้ดพังเฉพาะในชุดที่รวม ไฟล์จริงไม่ถูกแตะ · หาจุดไม่เจอหรือเจอหลายจุดหยุดทันที ไม่งั้นพิสูจน์อะไรไม่ได้ */
-const breaker = ({ file, from, to, css }) => {
+const breaker = ({ css, file = css && "src/styles/encode.css", from, to }) => {
   let hits = 0;
   return {
     name: "break-on-purpose",
     enforce: "pre",
     transform(code, id) {
       const path = id.split("?")[0].replaceAll("\\", "/");
-      if (css && path.endsWith("src/styles/encode.css")) {
+      if (css && path.endsWith(file)) {
         hits++;
         return `${code}\n${css}`;
       }
@@ -46,7 +46,7 @@ const breaker = ({ file, from, to, css }) => {
       return parts.join(to);
     },
     buildEnd() {
-      if (hits !== 1) this.error(`จุดที่จะทำพังใน ${file ?? "encode.css"} เจอ ${hits} จุด ต้องเจอจุดเดียว`);
+      if (hits !== 1) this.error(`จุดที่จะทำพังใน ${file} เจอ ${hits} จุด ต้องเจอจุดเดียว`);
     },
   };
 };

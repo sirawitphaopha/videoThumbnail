@@ -2,8 +2,10 @@
 import type { EncodeItem } from "../../lib/api";
 import type { Checks } from "../../lib/encode/checks";
 
-/** go เรื่องที่ต้องไปแก้ กดเหตุผลแล้วเลือกเรื่องนั้นให้ */
-export type StartBlock = { text: string; go?: string };
+/** go เรื่องที่ต้องไปแก้ กดเหตุผลแล้วเลือกเรื่องนั้นให้ · full เหตุเต็มเมื่อ text ย่อไว้ ขึ้นตอนชี้ */
+export type StartBlock = { text: string; go?: string; full?: string };
+/** ยาวกว่านี้เกินสองบรรทัดของแถบล่างที่จอ 1280 (BUGS ข้อ 1154) */
+const LONG = 60;
 
 export function startBlock(p: {
   items: EncodeItem[];
@@ -23,8 +25,11 @@ export function startBlock(p: {
     }),
     first = stuck[0];
   if (!first) return null;
-  return {
-    text: stuck.length > 1 ? `${stuck.length} เรื่องตั้งค่าไว้ใช้ด้วยกันไม่ได้` : first.why.text,
-    go: first.it.id,
-  };
+  const go = first.it.id,
+    { text, field } = first.why;
+  if (stuck.length > 1) return { text: `${stuck.length} เรื่องตั้งค่าไว้ใช้ด้วยกันไม่ได้`, go };
+  // เหตุเต็มอ่านได้ในแผงขวาเมื่อกดไปที่เรื่องนั้น หรือชี้ค้างไว้
+  if (field === "video.exe") return { text: "ตัวเข้ารหัสที่เลือกไว้ใช้ไม่ได้", go, full: text };
+  if (text.length > LONG) return { text: "ค่าที่ตั้งไว้ใช้ด้วยกันไม่ได้", go, full: text };
+  return { text, go };
 }

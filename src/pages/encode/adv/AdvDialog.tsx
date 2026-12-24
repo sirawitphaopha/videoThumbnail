@@ -93,11 +93,12 @@ function Title({ adv: { pg, mine } }: { adv: Adv }) {
 }
 
 function Acts({ adv }: { adv: Adv }) {
-  const { mine, origin, codec, base, stuck, changedAll, close, resetAll, setOver, apply, busy, find, typed } = adv,
+  const { mine, origin, codec, base, exe, stuck, changedAll, close, resetAll, setOver, apply, busy, find, typed } = adv,
     same = origin && origin.spec.video.encoder === codec.id,
     to = same || mine ? `ค่าของชุด ${mine?.name ?? origin?.name ?? ""}` : `ค่าตั้งต้นของ ${codec.label}`,
-    // ค่าที่พิมพ์เองกับช่วงเวลาไม่ได้เป็นแถว แต่คืนได้เหมือนกัน
-    clean = !changedAll && adv.video.extra === base.extra && !adv.zones.length;
+    sameExe = exe.id === (base.exe ?? ""),
+    // ตัวเข้ารหัส ค่าที่พิมพ์เอง กับช่วงเวลาไม่ได้เป็นแถว แต่คืนได้เหมือนกัน
+    clean = !changedAll && sameExe && adv.video.extra === base.extra && !adv.zones.length;
   const saveWhy = Object.keys(typed).length ? "แก้ค่าที่ใส่ผิดก่อน จึงบันทึกเป็นชุดได้" : null;
   return (
     <>
@@ -139,7 +140,8 @@ function Acts({ adv }: { adv: Adv }) {
           </button>
         ) : (
           <span data-adv-state>
-            {changedAll ? `ต่างจาก${to} ${changedAll} ค่า` : `ตรงกับ${to}`}
+            {changedAll ? `ต่างจาก${to} ${changedAll} ค่า` : sameExe ? `ตรงกับ${to}` : `ค่าตรงกับ${to}`}
+            {!sameExe && ` ${changedAll ? "และ" : "แต่"}ใช้ตัวเข้ารหัสคนละตัว`}
             {adv.zones.length > 0 && ` แยกไว้ ${adv.zones.length} ช่วงเวลา`}
           </span>
         )}
@@ -164,7 +166,8 @@ function Acts({ adv }: { adv: Adv }) {
 }
 
 /** แก้ค้างไว้แล้วกดปิด */
-function Leave({ adv: { changedAll, leave, setOver } }: { adv: Adv }) {
+function Leave({ adv: { changedAll, leave, over, setOver } }: { adv: Adv }) {
+  const settings = over?.kind === "leave" && over.settings;
   return (
     <Dialog
       open
@@ -174,7 +177,7 @@ function Leave({ adv: { changedAll, leave, setOver } }: { adv: Adv }) {
       title={titled(<IbTools size={17} />, "ปิดโดยไม่ใช้ค่าที่แก้")}
       actions={
         <>
-          <button type="button" className="btn btn-danger" onClick={leave} data-adv-leave-go>
+          <button type="button" className="btn btn-danger" onClick={() => leave(settings)} data-adv-leave-go>
             <IbTrash size={15} />
             ทิ้งค่าที่แก้
           </button>
@@ -187,7 +190,7 @@ function Leave({ adv: { changedAll, leave, setOver } }: { adv: Adv }) {
     >
       <div className="enc-dlg" data-enc-dlg="adv-leave">
         <p>{changedAll ? `แก้ไว้ ${changedAll} ค่าและยังไม่ได้กดใช้` : "มีของที่แก้ไว้และยังไม่ได้กดใช้"}</p>
-        <p>ปิดแล้วค่าในคิวจะเหมือนก่อนเปิดหน้าต่างนี้</p>
+        <p>{settings ? "ไปหน้าตั้งค่าแล้วค่าในคิว" : "ปิดแล้วค่าในคิว"}จะเหมือนก่อนเปิดหน้าต่างนี้</p>
       </div>
     </Dialog>
   );

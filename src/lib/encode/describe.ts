@@ -76,6 +76,13 @@ export type OutRow = { field: OutField; old: string; now: string; why?: string; 
 
 const count = (n: number, unit: string) => (n ? `${n} ${unit}` : NONE);
 
+/** ชื่อตัวเข้ารหัสที่ไม่ซ้ำชนิดภาพ NVENC H.265 เหลือ NVENC · ตัดเฉพาะทั้งคำ SVT-AV1 ต้องอยู่ครบ */
+const besides = ({ label, format }: EncodeCodec) =>
+  label
+    .split(" ")
+    .filter((word) => word !== format)
+    .join(" ");
+
 /** ค่าใหม่ที่ไม่ต้องรู้ต้นฉบับ */
 function plan(spec: VideoEncodeSpec, table: EncodeTable | null) {
   const codec = codecIn(table, spec.video.encoder),
@@ -97,9 +104,7 @@ export function outRows(spec: VideoEncodeSpec, table: EncodeTable | null, it: En
   // ความเร็วที่เป็นคำอ่านรู้เรื่องเอง (slow) ที่เป็นเลขต้องบอกชื่อค่า (preset 4)
   const pace = codec?.speedParam ? spec.video.params[codec.speedParam] : undefined,
     speed = pace && /^\d/.test(pace) ? `${codec?.speedParam} ${pace}` : pace;
-  const format = codec
-    ? [codec.format, codec.label.replace(codec.format, "").trim(), speed].filter(Boolean).join(" ")
-    : spec.video.encoder;
+  const format = codec ? [codec.format, besides(codec), speed].filter(Boolean).join(" ") : spec.video.encoder;
   return [
     {
       field: "container",

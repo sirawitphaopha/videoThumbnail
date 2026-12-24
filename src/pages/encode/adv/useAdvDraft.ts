@@ -12,7 +12,7 @@ import {
   type AdvField,
 } from "../../../lib/encode/advFields";
 import { codecIn } from "../../../lib/encode/describe";
-import { sameSpec } from "../../../lib/encode/same";
+import { defaultExe } from "../../../lib/encode/exeDefault";
 
 /** typed ข้อความที่พิมพ์แล้วยังใช้ไม่ได้ กุญแจคือชื่อช่อง */
 type Kept = { video: VideoSpec; typed: Record<string, string> };
@@ -72,14 +72,17 @@ export function useAdvDraft(start: VideoEncodeSpec, preset: VideoSpec, table: En
     unset: (f: AdvField) => put((now) => ({ video: writeField(now.video, f, ""), typed: without(now.typed, f.name) })),
     reset: (f: AdvField) =>
       put((now) => ({ video: resetField(now.video, base, f), typed: without(now.typed, f.name) })),
+    /** เข้ารหัสด้วยตัวที่แนบหรือตัวที่เพิ่มเอง ค่าที่ตัวใหม่ไม่มียังจำไว้ */
+    setExe: (exe: string) => put((now) => ({ ...now, video: { ...now.video, exe } })),
     setExtra: (extra: string) => put((now) => ({ ...now, video: { ...now.video, extra } })),
     resetAll: () => put(() => ({ video: base, typed: {} })),
     /** ค่าที่อ่านจากคำสั่งหรือจากไฟล์ อาจเป็นคนละตัวเข้ารหัสกับที่เปิดอยู่ */
     take: (next: VideoSpec) => {
-      setKept((all) => ({ ...all, [next.encoder]: { video: next, typed: {} } }));
+      // ตัวที่เพิ่มเองใช้ได้กับชนิดของมันชนิดเดียว เปลี่ยนชนิดแล้วใช้ตัวตั้งต้นของชนิดใหม่
+      const exe = next.encoder === encoder ? video.exe : defaultExe(next.encoder);
+      setKept((all) => ({ ...all, [next.encoder]: { video: { ...next, exe }, typed: {} } }));
       setEncoder(next.encoder);
     },
-    dirty: !sameSpec(spec, start) || Object.keys(typed).length > 0,
   };
 }
 export type AdvDraft = ReturnType<typeof useAdvDraft>;

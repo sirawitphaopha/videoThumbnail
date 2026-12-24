@@ -91,6 +91,53 @@ const everyKind = {
   },
 };
 
+/** เลือก ISO แล้วโปรแกรมทำตารางให้ ตัวที่แนบส่งให้ aom ได้ ส่วน SVT-AV1 ต้องสลับไปตัวต้นฉบับ (BUGS ข้อ 1159) */
+const grain = {
+  name: "ตารางเกรนจากค่า ISO",
+  weight: 15,
+  sim: { seed, exes: ["svt"] },
+  async run(t) {
+    await t.open(0);
+    await t.full(true);
+    const pick = async (codec, name, iso) => {
+      const row = `${WIN} ${UI.row(name)}`;
+      await t.reach(UI.row(name));
+      await t.page.click(`${row} [data-adv-words] .dd`);
+      await t.page.waitForSelector(MENU);
+      t.same(`${codec} มี ISO ให้เลือกเจ็ดค่า`, (await options(t)).filter((o) => o.text.startsWith("ISO")).length, 7);
+      await t.option(`ISO ${iso}`);
+      await t.settled();
+      t.same(`${codec} ค่าที่เลือกลงงาน`, (await t.lastJob()).spec.video.params[name], `iso:${iso}`);
+      t.check(`${codec} ปุ่มขึ้นค่าที่เลือก`, (await t.text(`${row} [data-adv-words]`)).includes(`ISO ${iso}`));
+      t.same(`${codec} ช่องไฟล์ว่าง ไม่ขึ้นคำภายใน`, await t.page.inputValue(`${row} ${IN.box} input`), "");
+      const line = await t.text(UI.cmd);
+      t.check(`${codec} คำสั่งใช้ตารางของค่า ISO นั้น`, line.includes(`partial-grain-iso${iso}.tbl`), line);
+    };
+    await t.codec("aom");
+    await t.tab("main");
+    await pick("aom", "film-grain-table", "800");
+    await t.shot("ตารางเกรน-aom", DLG);
+    await t.codec("svt-av1");
+    await t.tab("main");
+    const swap = `${WIN} ${UI.row("fgs-table")} [data-adv-switch]`;
+    await t.reach(UI.row("fgs-table"));
+    t.same("SVT-AV1 ที่แนบใช้ตารางไม่ได้ มีปุ่มสลับตัว", await t.count(swap), 1);
+    await t.page.click(swap);
+    await t.settled();
+    t.check("กดแล้วเป็นตัวต้นฉบับ", !!(await t.lastJob()).spec.video.exe);
+    await pick("SVT-AV1", "fgs-table", "3200");
+    await t.shot("ตารางเกรน-svt", DLG);
+    await t.page.click(`${WIN} [data-adv-exe] .dd`);
+    await t.page.waitForSelector(MENU);
+    await t.option("ffmpeg");
+    await t.settled();
+    const { exe, params } = (await t.lastJob()).spec.video;
+    t.same("กลับไปตัวที่แนบ ตารางเกรนไม่ไปกับงาน", [exe, params["fgs-table"]], ["", undefined]);
+    t.check("แต่ค่าที่เลือกไว้ยังเห็นอยู่", (await t.text(`${WIN} ${UI.row("fgs-table")}`)).includes("3200"));
+    await t.cancel();
+  },
+};
+
 const device = {
   name: "เครื่องเล่นปลายทาง",
   weight: 20,
@@ -262,4 +309,4 @@ const plainEncoders = {
   },
 };
 
-export const ownScenes = [everyKind, device, extraWords, ownRows, plainEncoders];
+export const ownScenes = [everyKind, grain, device, extraWords, ownRows, plainEncoders];

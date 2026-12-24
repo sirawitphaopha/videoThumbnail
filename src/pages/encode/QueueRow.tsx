@@ -7,8 +7,11 @@ import { IcFilmRoll, IcInterlace } from "../../components/icons/encode";
 import { CardIcon, Phr, Skel } from "../../components/ui";
 import type { EncodeItem, EncodeTable } from "../../lib/api";
 import { sourceLine, targetLine } from "../../lib/encode/describe";
+import { exeById, exeTitle } from "../../lib/encode/exeList";
+import { useExes } from "../../lib/encode/exes";
 import { barsOf, scanFix } from "../../lib/encode/filters";
 import { filtersOf } from "../../lib/encode/filtersOff";
+import { exeMark } from "./exe/exeMarks";
 import RowActs, { type RowDo } from "./RowActs";
 import RowStatus from "./RowStatus";
 import RowThumb from "./RowThumb";
@@ -128,7 +131,26 @@ function Hints({ it }: { it: EncodeItem }) {
           {film ? "ฟิล์ม" : "สลับเส้น"}
         </span>
       )}
+      {it.job.spec.video.exe && <ExeHint id={it.job.spec.video.exe} />}
     </>
+  );
+}
+
+/** เรื่องนี้เลือกตัวเข้ารหัสที่เพิ่มเองไว้ ใช้ไม่ได้แล้วบอกตั้งแต่ในแถว (แผน encode ชั้น 3.2) */
+function ExeHint({ id }: { id: string }) {
+  const { list } = useExes(),
+    own = exeById(list, id);
+  if (!list) return null;
+  const why = own ? own.why : "ตัวเข้ารหัสที่เลือกไว้ไม่อยู่ในรายชื่อแล้ว";
+  return (
+    <span
+      className={"enc-hint" + (why ? " bad" : "")}
+      title={why || `เข้ารหัสด้วย ${exeTitle(own!.exe)}`}
+      data-enc-hint="exe"
+    >
+      {exeMark(own?.state ?? "gone", 12)}
+      {own?.exe.name ?? "ไม่มีตัวเข้ารหัส"}
+    </span>
   );
 }
 

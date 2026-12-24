@@ -16,7 +16,7 @@ use super::source::{self, SourceInfo};
 use super::spec::{EncodeJob, EncodeResult, EncodeSpec};
 use super::tracks::{self, Tracks};
 use super::verify::{self, Expected};
-use super::{Ctx, look, problems, setup, size, sound, video_stage};
+use super::{Ctx, exe, look, problems, setup, size, sound, video_stage};
 use crate::app::finish::{ApplyProblem, cancelled, fail, free_name};
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::scene::{SceneJob, coded};
@@ -74,6 +74,7 @@ pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
     refuse(job, &src, &untouched)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);
     let mut video = VideoJob::new(job, &src).map_err(other)?;
+    exe::confirm(&video, cx, &untouched)?;
     let tracks = tracks::resolve(job, &src, video.container);
     let (dir, stem) = place(job, &src).map_err(other)?;
     let need = size::need_bytes(&video, job, &tracks, cx.expect);

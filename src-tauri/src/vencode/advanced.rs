@@ -4,7 +4,7 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use super::cmds::{blocking, planned_lines};
+use super::cmds::{blocking, planned};
 use super::gpu::{self, GpuState};
 use super::parse::embedded::{self, Embedded};
 use super::parse::{self, Parsed};
@@ -19,10 +19,11 @@ pub struct CommandParts {
 }
 
 pub(super) fn parts(job: &EncodeJob, src: &SourceInfo) -> Result<CommandParts, String> {
-    let lines = planned_lines(job, src)?;
-    Ok(CommandParts {
-        runs: lines.iter().map(|l| l.pieces("ffmpeg")).collect(),
-    })
+    let runs = planned(job, src)?
+        .into_iter()
+        .map(|run| run.pieces)
+        .collect();
+    Ok(CommandParts { runs })
 }
 
 /// คำสั่งเดียวกับ venc_command ตัดเป็นชิ้นตามช่องบนจอ

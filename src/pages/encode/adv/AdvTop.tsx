@@ -1,4 +1,5 @@
-/* แถบบนของหน้าต่างตั้งค่าละเอียด ตัวเข้ารหัส ค้นหา ดูเฉพาะที่แก้ และสวิตช์ Show Advanced Settings กับห้าแท็บ (BUGS ข้อ 1075 · รายงานข้อ 15.1) */
+/* แถบบนของหน้าต่างตั้งค่าละเอียด ตัวเข้ารหัส ค้นหา ดูเฉพาะที่แก้ และสวิตช์ Show Advanced Settings กับห้าแท็บ (BUGS ข้อ 1075 · รายงานข้อ 15.1)
+   เข้ารหัสด้วยตัวที่แนบหรือตัวที่เพิ่มเอง อยู่ท้ายแถวแท็บ เปลี่ยนแล้วค่าที่ปรับได้ในแท็บข้างล่างเปลี่ยนตาม (แผน encode ชั้น 3.2) */
 import Dropdown from "../../../components/Dropdown";
 import type { DdOption } from "../../../components/dropdown/types";
 import { IbBack, IbNext, IcFilter, IcInfo, IcRefresh } from "../../../components/icons";
@@ -10,6 +11,7 @@ import { Switch } from "../../../components/ui";
 import type { EncodeCodec, EncodeGpu, EncodeTable } from "../../../lib/api";
 import { gpuWhy, tryGpu, useGpu } from "../../../lib/encode/gpu";
 import { tip } from "../../../lib/tips";
+import ExePick from "../exe/ExePick";
 import { TAB } from "./advMarks";
 import type { Adv } from "./useAdv";
 import { TABS } from "./useAdvFind";
@@ -169,6 +171,7 @@ export function AdvTabs({ adv }: { adv: Adv }) {
           {adv.codec.label} มีแค่แท็บ Main ค่าอื่นพิมพ์เพิ่มเองได้ข้างล่าง
         </span>
       )}
+      <ExePick codec={adv.codec.id} id={adv.exe.id} onChange={adv.setExe} data-adv-exe="" />
     </div>
   );
 }

@@ -22,6 +22,8 @@ const NAMED = Object.fromEntries(
 export const fieldsOf = (id) => NAMED[id] ?? new Map();
 
 /** ค่าหนึ่งส่งทางไหน ตรงกับ route() ใน vencode/params.rs · joined ช่องรวม option ตัวเลือกของ ffmpeg fixed ค่าตายตัวใส่เมื่อเปิด */
+/** คำของค่า ISO เป็นชื่อไฟล์ตารางเกรนในโฟลเดอร์ทำงาน (vencode/grain.rs · BUGS ข้อ 1159) */
+export const sent = (value) => value.replace(/^iso:(\d+)$/, "partial-grain-iso$1.tbl");
 export function routeOf(codec, name) {
   if (!codec.paramsFlag) return { option: name === "profile" ? "-profile:v" : `-${name}` };
   if (name === codec.speedParam) return { option: `-${name}` };

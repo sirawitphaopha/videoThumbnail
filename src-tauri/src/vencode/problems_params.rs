@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use super::codecs::Codec;
+use super::exe::{self, Engine};
 use super::fields::{InUse, Kind, Usable};
 use super::problems::Found;
 use super::spec::{EncodeJob, Problem};
@@ -20,25 +21,53 @@ enum Trouble {
 pub(super) fn check_params(f: &mut Found, job: &EncodeJob, codec: &Codec) {
     let set = &job.spec.video;
     let now = InUse::of(codec, set);
+    // เลือกตัวที่ใช้ไม่ได้ check_exe บอกไปแล้ว
+    let engine = exe::chosen(codec, set).ok().flatten();
     for (name, value) in &set.params {
         let field = format!("params.{name}");
-        match trouble(codec, now.as_ref(), name, value) {
+        match trouble(codec, engine.as_ref(), now.as_ref(), (name, value)) {
             Some(Trouble::Wrong(why)) => f.block(&field, format!("{name} {why}")),
             Some(Trouble::Idle(why)) => f.tell(&field, format!("{name} {why}")),
             None => {}
         }
     }
-    check_extra(f, job, codec, now.as_ref());
+    match &engine {
+        Some(engine) => {
+            if let Err(why) = exe::params::extra(engine, &set.extra) {
+                f.block("video.extra", why);
+            }
+        }
+        None => check_extra(f, job, codec, now.as_ref()),
+    }
 }
 
-fn trouble(codec: &Codec, now: Option<&InUse>, name: &str, value: &str) -> Option<Trouble> {
+fn trouble(
+    codec: &Codec,
+    engine: Option<&Engine>,
+    now: Option<&InUse>,
+    (name, value): (&str, &str),
+) -> Option<Trouble> {
     let banned = |why: &str| Some(Trouble::Wrong(format!("ใช้ไม่ได้ {why}")));
     let field = now.and_then(|n| n.field(name));
-    // เหตุในข้อมูลช่องเขียนให้คนอ่าน บอกก่อนเหตุทางเทคนิคของการส่งค่า
-    if let Some(field) = field.filter(|f| f.usable != Usable::Yes) {
-        return banned(&field.why);
-    }
-    if let Some(why) = params::why_not(codec, name) {
+    if let Some(engine) = engine {
+        // ตัวต้นฉบับรับค่าได้มากกว่าตัวที่แนบ เหตุที่ ffmpeg ส่งไม่ได้จึงไม่เกี่ยว
+        if let Some(why) = exe::params::why_not(engine, name) {
+            let owner = exe::owner(codec, name);
+            return banned(&owner.map_or(why, |o| format!("มีเฉพาะใน {o}")));
+        }
+        if let Some(why) = exe::check::refuses(engine, now, name, value) {
+            return Some(Trouble::Wrong(why));
+        }
+    } else if let Some(field) = field.filter(|f| f.usable != Usable::Yes) {
+        // เหตุในข้อมูลช่องเขียนให้คนอ่าน บอกก่อนเหตุทางเทคนิคของการส่งค่า
+        return if field.needs_exe() && exe::offered(codec) {
+            Some(Trouble::Wrong("ใช้ไม่ได้กับตัวที่แนบ ต้องใช้ตัวต้นฉบับ".into()))
+        } else {
+            banned(&field.why)
+        };
+    } else if let Some(owner) = exe::owner(codec, name) {
+        return banned(&format!("มีเฉพาะใน {owner}"));
+    } else if let Some(why) = params::why_not(codec, name) {
         return banned(&why);
     }
     let (now, field) = (now?, field?);

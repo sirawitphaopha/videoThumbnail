@@ -26,12 +26,15 @@ const open = () =>
     door.listen(DOOR, () => done(door));
   });
 
-/** มีบัตรที่ยังไม่หมดอายุอยู่หน้าเราไหม ชื่อบัตรเรียงตามลำดับคิว */
+/** มีบัตรที่ยังไม่หมดอายุอยู่หน้าเราไหม ชื่อบัตรเรียงตามลำดับคิว · ของตัวที่ปิดไปแล้วเก็บทิ้งให้ */
 const ahead = (mine) =>
   readdirSync(QUEUE).some((name) => {
     if (name >= mine) return false;
-    const at = statSync(join(QUEUE, name), { throwIfNoEntry: false });
-    return !!at && Date.now() - at.mtimeMs < GONE;
+    const ticket = join(QUEUE, name),
+      at = statSync(ticket, { throwIfNoEntry: false }),
+      waiting = !!at && Date.now() - at.mtimeMs < GONE;
+    if (!waiting) rmSync(ticket, { force: true });
+    return waiting;
   });
 
 export function holder() {

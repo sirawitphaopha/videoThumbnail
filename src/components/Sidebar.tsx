@@ -81,15 +81,23 @@ export default function Sidebar({
   const items = navItems({ shelfCount, adultCount, recentCount, actressCount, checkCount, linkCount });
 
   // เมนูยาวเกินหน้าต่าง เปิดหน้าที่ปุ่มอยู่นอกช่อง (กดจากหน้าอื่นหรือเมาส์เลื่อนไปแล้ว) เลื่อนปุ่มนั้นเข้ามาให้เห็น (BUGS ข้อ 1065)
+  // ช่องเตี้ยลงทีหลังก็เลื่อนให้อีกรอบ เช่นบรรทัดพื้นที่ใต้เมนูเพิ่งอ่านเสร็จหรือย่อหน้าต่าง ไม่งั้นปุ่มโดนตัดครึ่ง (BUGS ข้อ 1154)
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const box = list.current,
-      on = box?.querySelector<HTMLElement>(".nav.on");
-    if (!box || !on) return;
-    const b = box.getBoundingClientRect(),
-      r = on.getBoundingClientRect();
-    if (r.top < b.top) scrollQuiet(box, box.scrollTop - (b.top - r.top) - 8);
-    else if (r.bottom > b.bottom) scrollQuiet(box, box.scrollTop + (r.bottom - b.bottom) + 8);
+    const box = list.current;
+    if (!box) return;
+    const see = () => {
+      const on = box.querySelector<HTMLElement>(".nav.on");
+      if (!on) return;
+      const b = box.getBoundingClientRect(),
+        r = on.getBoundingClientRect();
+      if (r.top < b.top) scrollQuiet(box, box.scrollTop - (b.top - r.top) - 8);
+      else if (r.bottom > b.bottom) scrollQuiet(box, box.scrollTop + (r.bottom - b.bottom) + 8);
+    };
+    see();
+    const size = new ResizeObserver(see);
+    size.observe(box);
+    return () => size.disconnect();
   }, [page]);
 
   const showTip = (e: React.SyntheticEvent<HTMLElement>, text: string) => {

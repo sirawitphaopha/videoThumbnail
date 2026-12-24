@@ -2,7 +2,9 @@
    ตั้งให้ทั้งคิว ให้เรื่องที่เลือก หรือแก้ชุดของฉัน · กดใช้จึงส่งเข้าคิวหรือเขียนลงชุด */
 import { useEffect, useMemo, useState } from "react";
 import { myPresetApi, type EncodeJob, type EncodeProblem, type EncodeTable, type MyPreset } from "../../../lib/api";
-import { advRows, readField } from "../../../lib/encode/advFields";
+import { advRows, readField, type AdvField } from "../../../lib/encode/advFields";
+import { openExeSettings } from "../../../lib/encode/exes";
+import { sentVideo } from "../../../lib/encode/exeFields";
 import { encodeFields, type EncodeFields, type FieldTab } from "../../../lib/encode/fields";
 import { originOf } from "../../../lib/encode/presets";
 import { sameSpec } from "../../../lib/encode/same";
@@ -12,6 +14,7 @@ import type { AdvHost } from "../dialogHosts";
 import { plainKey, rowStates } from "./advRowState";
 import { useAdvCommand, useAdvProblems } from "./useAdvCommand";
 import { useAdvDraft } from "./useAdvDraft";
+import { useAdvExe } from "./useAdvExe";
 import { useAdvFind } from "./useAdvFind";
 
 /** ข้อมูลช่องที่โหลดแล้ว เปิดหน้าต่างครั้งต่อไปหรือสลับกลับมาขึ้นทันที */
@@ -47,9 +50,15 @@ function useFields(id: string) {
 
 /** หน้าต่างที่ซ้อนอยู่บนหน้าต่างนี้ · path ไฟล์ที่จะดึงค่า ไม่มีคือวางเป็นข้อความ */
 export type AdvOver =
-  { kind: "matrix"; name: string } | { kind: "paste"; path: string | null } | { kind: "save" } | { kind: "leave" };
+  | { kind: "matrix"; name: string }
+  | { kind: "paste"; path: string | null }
+  | { kind: "save" }
+  /** settings ปิดแล้วไปเพิ่มตัวเข้ารหัสในหน้าตั้งค่า */
+  | { kind: "leave"; settings?: boolean };
 
 const count = (n: number, unit: string) => `${n} ${unit}`;
+/** ข้อความจาก Rust ขึ้นต้นด้วยชื่อค่าอยู่แล้วบ้าง ไม่ใส่ซ้ำ */
+const named = (name: string, why: string) => (why.startsWith(name) ? why : `${name} ${why}`);
 
 export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
   const { target } = pg;
@@ -62,12 +71,13 @@ export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
     );
   const origin = originOf(from, pg.mine),
     draft = useAdvDraft(start, (mine ? start : (origin?.spec ?? start)).video, table),
-    { codec, video, base, typed, spec } = draft;
+    { codec, video, base } = draft;
 
   const fields = useFields(codec.id),
     data = fields.data ?? null,
     ready = fields.data !== undefined,
-    rows = useMemo(() => (ready ? advRows(codec, data) : []), [ready, codec, data]),
+    given = useMemo(() => (ready ? advRows(codec, data) : []), [ready, codec, data]),
+    { rows, spec, typed, exe } = useAdvExe(draft, given),
     find = useAdvFind(rows);
 
   // เรื่องที่ใช้ถามคำสั่งกับข้อที่ขัดกัน แก้ชุดอยู่ใช้เรื่องไหนในคิวก็ได้เป็นตัวอย่าง
@@ -93,15 +103,17 @@ export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
 
   const wrong = states.filter((s) => s.kind === "bad" && s.why),
     badZones = zoneBad.filter(Boolean).length,
-    // ข้อที่ไม่ได้อยู่ในแถวไหน ตัวเข้ารหัส ค่าที่พิมพ์เอง และช่วงเวลา
-    loose = problems.filter((p) => p.block && ["encoder", "extra", "zones"].includes(plainKey(p.field)));
+    // ข้อที่ไม่ได้อยู่ในแถวไหน ตัวเข้ารหัส ค่าที่พิมพ์เอง และช่วงเวลา · ตัวที่ไฟล์หายอาจกลับมา จึงใช้ค่านี้ได้ ตัวที่เอาออกจากรายชื่อแล้วต้องเลือกใหม่
+    lost = exe.all.length > 0 && !exe.all.some((x) => x.exe.id === exe.id),
+    places = ["encoder", "extra", "zones", ...(lost ? ["exe"] : [])],
+    loose = problems.filter((p) => p.block && places.includes(plainKey(p.field)));
   /** กดใช้ไม่ได้เพราะอะไร name คือแถวแรกที่ต้องแก้ */
   const stuck: { text: string; name: string | null } | null = wrong[0]
     ? {
         text:
           wrong.length > 1
             ? `ใช้ไม่ได้ ${count(wrong.length, "ค่า")}`
-            : `${wrong[0].field.label ?? wrong[0].field.name} ${wrong[0].why}`,
+            : named(wrong[0].field.label ?? wrong[0].field.name, wrong[0].why ?? ""),
         name: wrong[0].field.name,
       }
     : badZones
@@ -111,10 +123,16 @@ export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
         : null;
 
   const zonesDirty = !!single && !sameSpec(zonesOf(zones), single.job.zones ?? []);
-  const dirty = draft.dirty || zonesDirty;
+  // ชุดหรือเรื่องที่เปิดมามีค่าที่ตัวเข้ารหัสไม่มีอยู่แล้ว ไม่นับว่าแก้ค้าง
+  const dirty =
+    zonesDirty || Object.keys(typed).length > 0 || !sameSpec(spec, { ...start, video: sentVideo(start.video, rows) });
   const [over, setOver] = useState<AdvOver | null>(null),
     [busy, setBusy] = useState(false);
-  const leave = () => pg.setDlg(null);
+  const leave = (settings = false) => {
+    pg.setDlg(null);
+    if (settings) openExeSettings();
+  };
+  const close = (settings = false) => (dirty ? setOver({ kind: "leave", settings }) : leave(settings));
 
   /** ใช้กับคิว หรือเขียนลงชุดที่กำลังแก้ */
   const apply = async () => {
@@ -144,6 +162,9 @@ export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
     mine,
     origin,
     ...draft,
+    spec,
+    typed,
+    exe,
     data,
     ready,
     failed: fields.failed,
@@ -168,8 +189,15 @@ export function useAdv(pg: AdvHost, table: EncodeTable, mine: MyPreset | null) {
     busy,
     apply,
     /** แก้ค้างไว้ถามก่อน ไม่ได้แก้อะไรปิดเลย */
-    close: () => (dirty ? setOver({ kind: "leave" }) : leave()),
+    close: () => close(),
     leave,
+    toSettings: () => close(true),
+    /** ค่านี้ใช้กับตัวที่เลือกอยู่ไม่ได้ ไปตัวที่ใช้ได้ หรือไปเพิ่มในหน้าตั้งค่า */
+    swapFor: ({ name, swap }: AdvField) => {
+      if (!swap?.title) return close(true);
+      draft.setExe(swap.id);
+      find.goto(name);
+    },
     resetAll: () => {
       draft.resetAll();
       if (single) setZones([]);

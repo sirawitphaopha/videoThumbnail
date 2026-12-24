@@ -6,16 +6,12 @@
 //! - BDSup2Sub++ ชุดนี้เป็นโปรแกรมคอนโซล (ชนิด 3 ในหัวไฟล์ PE) ตัวรับคำสั่งเรียก AllocConsole ทุกครั้ง · เปิดด้วย CREATE_NO_WINDOW (tool_command)
 //!   จึงมีคอนโซลที่มองไม่เห็นอยู่แล้ว AllocConsole ไม่สร้างหน้าต่างใหม่
 //! - ถ้าไม่ส่ง -o โปรแกรมเปิดหน้าต่างแบบ GUI แทน (main.cpp execCLI คืน false) · คำสั่งจากที่นี่ส่งไฟล์ต้นทางกับ -o ทุกครั้ง
-//! - โปรแกรมพังกับไฟล์บางไฟล์ (เช่น VobSub ตัวอย่างของ ffmpeg ที่ MPlayer ทำ ล้มด้วย 0xC0000005 ที่แพ็กเก็ตที่ 5) · ตั้ง SetErrorMode ก่อนเปิด
-//!   Windows จะไม่ขึ้นกล่องโปรแกรมหยุดทำงาน แล้วบอกให้ลอง Subtitle Edit แทน
+//! - โปรแกรมพังกับไฟล์บางไฟล์ (เช่น VobSub ตัวอย่างของ ffmpeg ที่ MPlayer ทำ ล้มด้วย 0xC0000005 ที่แพ็กเก็ตที่ 5) · tool_command ปิดกล่องข้อผิดพลาดไว้แล้ว
+//!   Windows จึงไม่ขึ้นกล่องโปรแกรมหยุดทำงาน แล้วบอกให้ลอง Subtitle Edit แทน
 //! - ค่าตั้งของ BDSup2Sub++ อยู่ที่ %APPDATA%\bdsup2sub++ · ตั้ง APPDATA เป็นโฟลเดอร์ของโปรแกรมเอง ไม่ปนกับค่าตั้งของคนที่ใช้ตัวหน้าต่าง
 //!
 //! ไฟล์ต้นทางถูกอ่านอย่างเดียว · ซับในหนังดึงออกมาเป็นไฟล์ชั่วคราวก่อน (MKV ใช้ mkvextract ไฟล์อื่นใช้ ffmpeg เฉพาะ PGS)
 //! ผลทำในโฟลเดอร์ชั่วคราวข้างปลายทาง ตรวจแล้วย้ายแบบไม่เขียนทับ (rename::move_no_replace) · ปลายทางมีอยู่แล้วตอบ exists
-#![allow(
-    unsafe_code,
-    reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
-)]
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -32,19 +28,6 @@ static STOP: AtomicBool = AtomicBool::new(false);
 
 pub fn bdsup_exe(tools: &Path) -> PathBuf {
     tools.join("bdsup2sub").join("bdsup2sub++.exe")
-}
-
-/// ปิดกล่อง โปรแกรมหยุดทำงาน ของ Windows ชั่วคราวระหว่างเปิดโปรแกรมลูก (ลูกได้โหมดนี้ติดไปตอนเกิด) แล้วคืนค่าเดิม
-fn spawn_quiet(mut cmd: std::process::Command) -> std::io::Result<std::process::Child> {
-    use windows_sys::Win32::System::Diagnostics::Debug::{
-        SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX, SetErrorMode,
-    };
-    let old = unsafe {
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX)
-    };
-    let r = cmd.spawn();
-    unsafe { SetErrorMode(old) };
-    r
 }
 
 /// แปลง · แยกจากคำสั่งของหน้าจอ เทสเรียกตรงได้ · progress (ภาพที่ทำแล้ว, ทั้งหมด)

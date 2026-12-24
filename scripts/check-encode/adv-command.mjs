@@ -1,7 +1,8 @@
 // คำสั่ง ffmpeg ของ Rust จำลอง ตัดเป็นชิ้นพร้อมชื่อช่อง แทน venc_command_parts กับ venc_command (BUGS ข้อ 1075)
 // ลำดับกับรูปแบบตาม vencode/args.rs params.rs · ตัวกรองภาพกับเวลาเขียนย่อ ไม่มีช่องไหนในหน้าต่างนี้คุม
 // ต่อ text ทุกชิ้นติดกันตรง ๆ ได้คำสั่งเดิม เว้นวรรคกับ : เป็นชิ้นที่ field ว่าง (1.4-Rust.md)
-import { codecOf, fieldsOf, routeOf } from "./adv-data.mjs";
+import { codecOf, fieldsOf, routeOf, sent } from "./adv-data.mjs";
+import { pipeParts } from "./exe-command.mjs";
 
 const HEAD = "-hide_banner -nostdin -nostats -loglevel level+info -progress pipe:1 -n";
 const quote = (word) => (/[\s"]/.test(word) ? `"${word.replaceAll('"', '\\"')}"` : word);
@@ -67,7 +68,7 @@ function paramParts(codec, job, src) {
     options = [],
     joined = [];
   for (const name of Object.keys(video.params).sort()) {
-    const value = video.params[name],
+    const value = sent(video.params[name]),
       way = routeOf(codec, name);
     if (way.joined) joined.push({ text: `${way.joined}=${escape(value)}`, field: name });
     else if (way.fixed) options.push(...(isOn(value) ? [{ text: `${way.option} ${way.fixed}`, field: name }] : []));
@@ -90,8 +91,8 @@ function paramParts(codec, job, src) {
   return [...options.map((p) => [p]), ...(joined.length ? [last] : [])];
 }
 
-/** หนึ่งรายการต่อหนึ่งรอบ */
-export function commandParts(job, source) {
+/** หนึ่งรายการต่อหนึ่งรอบ · exe ตัวต้นฉบับที่งานเลือก ไม่มีคือ ffmpeg ที่แนบ */
+export function commandParts(job, source, exe = null) {
   const codec = codecOf(job.spec.video.encoder),
     { video, container } = job.spec,
     src = source.video;
@@ -100,13 +101,19 @@ export function commandParts(job, source) {
     ? { 1: [0], 2: [1, 2], 3: [1, 3, 2] }[Math.max(1, Math.min(video.rate.passes, codec.passes))]
     : [0];
   // หนึ่งรายการคือหนึ่งคำหรือหนึ่งคู่ตัวเลือกกับค่า คั่นกันด้วยเว้นวรรค
-  const body = [
-    [own(`ffmpeg ${HEAD} -i ${quote(job.src)} -map 0:0 -an -sn -dn -map_metadata -1 -map_chapters -1`)],
-    [
-      video.hdr === "sdr" && src.hdr
-        ? { text: "-vf setpts=PTS-STARTPTS,zscale=t=linear,tonemap=mobius,zscale=t=bt709", field: "hdr" }
-        : own("-vf setpts=PTS-STARTPTS"),
+  const head = [
+      [own(`ffmpeg ${HEAD} -i ${quote(job.src)} -map 0:0 -an -sn -dn -map_metadata -1 -map_chapters -1`)],
+      [
+        video.hdr === "sdr" && src.hdr
+          ? { text: "-vf setpts=PTS-STARTPTS,zscale=t=linear,tonemap=mobius,zscale=t=bt709", field: "hdr" }
+          : own("-vf setpts=PTS-STARTPTS"),
+      ],
     ],
+    bound = (bind) => boundTo(codec, bind);
+  if (exe)
+    return passes.map((pass) => pipeParts({ head, pixels: pixels(codec, video, src), job, source, exe, pass, bound }));
+  const body = [
+    ...head,
     [{ text: `-c:v ${codec.lib}`, field: "encoder" }],
     ...rateParts(codec, video.rate).map((p) => [p]),
     [{ text: `-pix_fmt ${pixels(codec, video, src)}`, field: video.chroma && !video.bits ? "chroma" : "bits" }],

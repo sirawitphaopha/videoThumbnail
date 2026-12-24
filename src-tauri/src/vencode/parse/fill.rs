@@ -1,8 +1,9 @@
 //! เติมค่าที่อ่านได้ลงช่องที่เดียว ใช้ไม่ได้ลง left พร้อมเหตุผล (BUGS ข้อ 1075)
 use super::super::codecs::{self, Codec, chroma_label};
+use super::super::exe::{self, Engine};
 use super::super::fields::{self, Field, Fields, Kind, Usable};
-use super::super::params;
 use super::super::spec::EncodeSpec;
+use super::super::{grain, params};
 use super::colors::{self, Pixels, Tag};
 use super::names;
 use super::rates::{Asked, Rates, Unit, kbps};
@@ -53,6 +54,7 @@ impl Fill {
             return;
         }
         v.encoder = codec.id.into();
+        v.exe.clear();
         v.params.clear();
         v.extra.clear();
         v.rate.crf = codec.crf.default;
@@ -137,6 +139,16 @@ impl Fill {
             None if name == "lossless" && value != Some("0") => {
                 self.rates.exact = Some(shown.into());
             }
+            // ค่าที่ mod เพิ่มเอง ชื่อต้องตรงกับที่อ่านจาก help ของตัวที่เลือกไว้
+            None if self.engine().is_some_and(|e| e.exe.adds(name)) => {
+                let value = value.unwrap_or("1");
+                if value.contains(['/', '\\', ':']) {
+                    return self.leave(shown, PATH_WHY);
+                }
+                self.take(name, value);
+                let set = &mut self.spec.video.params;
+                set.insert(name.into(), value.into());
+            }
             None => {
                 let why = format!("{} ไม่มีค่าชื่อนี้", self.codec.label);
                 self.leave(shown, &why);
@@ -144,14 +156,23 @@ impl Fill {
         }
     }
 
+    /// ตัวเข้ารหัสต้นฉบับที่เลือกไว้ รับค่าได้มากกว่าตัวที่แนบ
+    fn engine(&self) -> Option<Engine> {
+        exe::chosen(self.codec, &self.spec.video).ok().flatten()
+    }
+
     fn put(&mut self, field: &'static Field, value: String, shown: &str) {
-        if field.usable != Usable::Yes {
+        let value = grain::word_of(&value).unwrap_or(value);
+        let engine = self.engine().filter(|_| field.needs_exe());
+        if field.usable != Usable::Yes && engine.is_none() {
             self.leave(shown, &field.why);
         } else if !field.bind.is_empty() {
             self.bind(field, &value, shown);
         } else if field.kind == Kind::File && !field.is_word(&value) {
             self.leave(shown, PATH_WHY);
-        } else if let Some(why) = params::why_not(self.codec, &field.name) {
+        } else if let Some(why) = params::why_not(self.codec, &field.name)
+            && engine.is_none()
+        {
             self.leave(shown, &why);
         } else if let Some(why) = field.bad(&value) {
             self.leave(shown, &why);
@@ -305,6 +326,10 @@ impl Fill {
 
     /// ค่าที่ชื่อคือตัวเลือกของ ffmpeg ตรง ๆ และรู้แล้วว่าปลอดภัย · ตัวที่มีช่องรวมลงช่องพิมพ์เพิ่ม ตัวที่ไม่มีลง params
     pub fn plain(&mut self, name: &str, value: &str) {
+        if self.engine().is_some() {
+            let shown = format!("-{name} {value}");
+            return self.leave(&shown, "เป็นตัวเลือกของ ffmpeg ตัวเข้ารหัสต้นฉบับไม่รู้จัก");
+        }
         let v = &mut self.spec.video;
         if self.codec.params_flag.is_none() {
             v.params.insert(name.into(), value.into());

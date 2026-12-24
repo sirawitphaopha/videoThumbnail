@@ -19,6 +19,8 @@ export type RowState = {
   depth: number;
   /** ข้อความในช่อง ว่างคือไม่ได้ตั้ง */
   text: string;
+  /** ตั้งไว้แต่ตัวเข้ารหัสที่เลือกอยู่ไม่มีค่านี้ จึงไม่ส่งไป */
+  held: string;
   /** ค่าดิบที่ตัวเข้ารหัสใช้เมื่อไม่ตั้ง ไม่รู้แน่คือว่าง */
   used: string;
   /** ค่านั้นเป็นคำที่คนอ่าน */
@@ -80,9 +82,10 @@ export function rowStates({ rows, data, codec, video, base, typed, problems }: I
       field,
       depth,
       text: wrong ?? set,
+      held: field.swap ? (wrong ?? set) : "",
       used: field.bind ? "" : (used[field.name] ?? ""),
       shown: sayDefault(field, used[field.name]),
-      changed: wrong !== undefined || !sameValue(field, set, from),
+      changed: !field.swap && (wrong !== undefined || !sameValue(field, set, from)),
       unsettable: !field.bind && from !== "",
       off: idle ? "idle" : parent,
       why: why[0],

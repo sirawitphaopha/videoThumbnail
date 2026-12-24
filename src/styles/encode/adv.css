@@ -208,8 +208,8 @@
   font-size: 13px;
   line-height: 1.45;
 }
-/* ข้อความในแถวเป็นวลีสั้นสองบรรทัด กระจายแบบย่อหน้าแล้วถ่าง */
-.enc-dlg.adv :is(.adv-def, .adv-say, .adv-why, .adv-more) {
+/* ข้อความในแถวเป็นวลีสั้นสองบรรทัด กระจายแบบย่อหน้าแล้วถ่าง · คำสั่งที่มีที่อยู่ exe ยาวก็ถ่างแบบเดียวกัน */
+.enc-dlg.adv :is(.adv-def, .adv-say, .adv-why, .adv-more, .adv-cmd > div) {
   text-align: start;
   text-wrap: pretty;
 }

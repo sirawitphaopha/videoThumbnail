@@ -86,8 +86,8 @@ export const CASES = [
   {
     name: "แก้ค้างไว้แล้วปิดโดยไม่ถาม",
     file: `${A}useAdv.ts`,
-    from: '(dirty ? setOver({ kind: "leave" }) : leave())',
-    to: "leave()",
+    from: '(dirty ? setOver({ kind: "leave", settings }) : leave(settings))',
+    to: "leave(settings)",
     scene: "ยกเลิกกับ Esc",
     want: "ทำไม่จบ",
   },
@@ -128,7 +128,7 @@ export const CASES = [
   {
     name: "วางคำสั่งแล้วช่องไม่เติม",
     file: `${A}useAdvDraft.ts`,
-    from: "setKept((all) => ({ ...all, [next.encoder]: { video: next, typed: {} } }));",
+    from: "setKept((all) => ({ ...all, [next.encoder]: { video: { ...next, exe }, typed: {} } }));",
     to: "",
     scene: "วางคำสั่ง",
     want: "ช่องเติมครบ",

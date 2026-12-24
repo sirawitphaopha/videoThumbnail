@@ -13,6 +13,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::app::long_path::mkv_arg;
+use crate::app::winutil::no_error_boxes;
 
 /// ไม่ให้หน้าต่างดำของเครื่องมือเด้งขึ้นมาทุกครั้งที่เรียก
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -78,6 +79,7 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
+    no_error_boxes();
     let mut cmd = Command::new(dir.join(format!("{name}.exe")));
     if name.starts_with("mkv") {
         cmd.args(args.into_iter().map(|a| mkv_arg(a.as_ref())));

@@ -4,6 +4,7 @@
 import type { EncodeCodec, VideoSpec } from "../api";
 import { BINDS, MODE_NAME, resetBind } from "./advBinds";
 import { COLOR_CHOICES } from "./colorTags";
+import { defaultExe } from "./exeDefault";
 import {
   ENCODE_DEVICES,
   badValue,
@@ -18,6 +19,10 @@ export type AdvField = Omit<EncodeField, "choices"> & {
   label?: string;
   own?: boolean;
   tipId?: string;
+  /** ค่าที่ตัวเข้ารหัสที่เพิ่มเองมีเพิ่ม ไม่อยู่ในคู่มือของโปรแกรม (exeFields.ts) */
+  added?: boolean;
+  /** ตัวที่เลือกอยู่ไม่มีค่านี้ สลับไปตัวนี้แล้วใช้ได้ · id ว่างคือยังไม่มีในเครื่อง */
+  swap?: { id: string; title: string };
   choices?: (FieldChoice & { group?: string })[];
 };
 export type AdvRow = { field: AdvField; depth: number };
@@ -325,8 +330,8 @@ export function sayDefault(f: AdvField, known: string | undefined): string {
   return !f.def || f.def.startsWith("แล้วแต่") ? "ตามความเร็วที่เลือก" : sayValue(f, f.def);
 }
 
-/** ชุดในโปรแกรมกับชุดรุ่นเก่าไม่มีช่องเครื่องเล่นปลายทาง แต่ Rust ส่งมาให้ครบเสมอ */
-export const whole = (v: VideoSpec): VideoSpec => ({ ...v, device: v.device ?? "" });
+/** ชุดในโปรแกรมกับชุดรุ่นเก่าไม่มีช่องเครื่องเล่นปลายทางกับตัวเข้ารหัสที่เพิ่มเอง แต่ Rust ส่งมาให้ครบเสมอ */
+export const whole = (v: VideoSpec): VideoSpec => ({ ...v, device: v.device ?? "", exe: v.exe ?? "" });
 
 /** ค่าเริ่มต้นเมื่อสลับไปตัวเข้ารหัสที่ชุดไม่ได้ใช้ · เลข crf ของแต่ละตัวคนละมาตรา จึงเริ่มที่ค่ากลางของตัวนั้น ที่เหลือตามชุดเท่าที่ตัวนั้นรับ */
 export function freshVideo(codec: EncodeCodec, from: VideoSpec): VideoSpec {
@@ -337,6 +342,7 @@ export function freshVideo(codec: EncodeCodec, from: VideoSpec): VideoSpec {
   return {
     ...whole(from),
     encoder: codec.id,
+    exe: defaultExe(codec.id),
     rate: {
       ...rate,
       mode: codec.rates.includes(rate.mode) ? rate.mode : (codec.rates[0] ?? "crf"),

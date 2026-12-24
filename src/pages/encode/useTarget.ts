@@ -1,7 +1,7 @@
 /* กำลังตั้งค่าให้ใคร ทั้งคิว เรื่องเดียว หลายเรื่อง หรือไฟล์ที่จะเพิ่ม และแก้ค่าของกลุ่มนั้น (BUGS ข้อ 1069)
    ตั้งทั้งคิวเปลี่ยนเฉพาะเรื่องที่ใช้ค่าร่วมกัน เรื่องที่ตั้งเองไว้ต่างหากไม่โดนทับ มีปุ่มให้เอาค่านี้ไปทับเอง */
 import type { AudioRule, EncodeEdit, EncodeItem, MyPreset, TrackPick, VideoEncodeSpec } from "../../lib/api";
-import { chosenOf, fromPreset, wholeQueue, withSpec, type Chosen } from "../../lib/encode/presets";
+import { chosenOf, followExe, fromPreset, looseExe, wholeQueue, withSpec, type Chosen } from "../../lib/encode/presets";
 import { editItems } from "../../lib/encode/queue";
 import { sameSpec } from "../../lib/encode/same";
 import { baseNow, setBase, useBase } from "../../lib/encode/shared";
@@ -51,7 +51,7 @@ export function useTarget(items: EncodeItem[], picked: EncodeItem[], mine: MyPre
   const write = (c: Chosen, list = target.items) => {
     // ชุดจำกัดขนาดให้ Rust เก็บเสียงแทร็กเดียว ย้ายไปชุดอื่นต้องคืนทุกแทร็ก ไม่งั้นเสียงที่เหลือหายเงียบ ๆ
     const backTracks = target.chosen.spec.video.rate.mode === "size" && c.spec.video.rate.mode !== "size";
-    if (whole) setBase(c);
+    if (whole) setBase(looseExe(c));
     editItems({ ids: list.map((x) => x.id), ...c, ...(backTracks ? { tracks: [] } : {}) });
   };
   const setSpec = (patch: (s: VideoEncodeSpec) => VideoEncodeSpec) =>
@@ -91,8 +91,12 @@ export function useTarget(items: EncodeItem[], picked: EncodeItem[], mine: MyPre
     },
     /** เอาค่าของทั้งคิวไปทับเรื่องที่ตั้งเองไว้ */
     pullOwn: () => write(target.chosen, [...target.items, ...target.own]),
-    /** ค่าที่ไฟล์ใหม่จะได้ ตรงกับที่เห็นตอนตั้งทั้งคิว */
-    forNew: (): Chosen => (whole ? target.chosen : baseNow()),
+    /** ค่าที่ไฟล์ใหม่จะได้ ตรงกับที่เห็นตอนตั้งทั้งคิว · ชุดเดียวกับที่จดไว้ต่างกันได้แค่ตัวเข้ารหัส เรื่องในคิวใช้ตัวเดิม ไฟล์ใหม่ใช้ตามที่จด */
+    forNew: (): Chosen => {
+      const base = baseNow(),
+        same = target.chosen.preset !== "" && target.chosen.preset === base.preset;
+      return !whole || same ? base : followExe(target.chosen);
+    },
   };
 }
 export type TargetTools = ReturnType<typeof useTarget>;

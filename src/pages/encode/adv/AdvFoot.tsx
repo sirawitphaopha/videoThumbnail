@@ -79,7 +79,7 @@ export default function AdvFoot({ adv }: { adv: Adv }) {
           value={video.extra}
           onChange={setExtra}
           label="พิมพ์ค่าเพิ่มเอง"
-          placeholder="ตัวเลือกของ ffmpeg เช่น -g 240"
+          placeholder={adv.exe.id ? "ชื่อเต็มขึ้นต้นด้วยขีดคู่ เช่น --keyint 240" : "ตัวเลือกของ ffmpeg เช่น -g 240"}
           err={!!extraBad?.block}
           title={extraBad?.text}
           inputProps={{ "data-adv-extra": "" }}
@@ -134,8 +134,9 @@ function Part({ p, adv }: { p: CommandPart; adv: Adv }) {
       </span>
     );
   const go = () => {
-    // สามอย่างนี้ไม่ได้เป็นแถวในรายการ
+    // สี่อย่างนี้ไม่ได้เป็นแถวในรายการ
     if (p.field === "encoder") document.querySelector<HTMLElement>("[data-adv-codec] .dd")?.focus();
+    else if (p.field === "exe") document.querySelector<HTMLElement>("[data-adv-exe] .dd")?.focus();
     else if (p.field === "extra") document.querySelector<HTMLElement>("[data-adv-extra]")?.focus();
     else find.goto(p.field);
   };
@@ -143,7 +144,7 @@ function Part({ p, adv }: { p: CommandPart; adv: Adv }) {
   return (
     <span
       className={"adv-chip" + (edited ? " mine" : "")}
-      title={`ไปที่ช่อง ${p.field}`}
+      title={p.field === "exe" ? "ไปที่ช่องเข้ารหัสด้วย" : `ไปที่ช่อง ${p.field}`}
       data-adv-chip={p.field}
       {...kb(go)}
     >

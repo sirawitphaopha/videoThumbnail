@@ -59,6 +59,8 @@ pub struct VideoSpec {
     pub keys_at_chapters: bool,
     /// แก้ป้ายสีอย่างเดียว ไม่แปลงภาพ ช่องว่างคือตามต้นฉบับ (ข้อ 7.5.5)
     pub color: ColorTag,
+    /// เลขของตัวเข้ารหัสต้นฉบับที่ผู้ใช้เพิ่มเอง (exe/) · ว่างคือตัวที่แนบใน ffmpeg
+    pub exe: String,
     /// เครื่องเล่นปลายทางใน devices.json ใช้เตือนอย่างเดียว ไม่เปลี่ยนคำสั่ง · ว่างคือไม่เจาะจง (ข้อ 15.1.2)
     pub device: String,
 }
@@ -75,6 +77,7 @@ impl Default for VideoSpec {
             hdr: "keep".into(),
             keys_at_chapters: false,
             color: ColorTag::default(),
+            exe: String::new(),
             device: String::new(),
         }
     }

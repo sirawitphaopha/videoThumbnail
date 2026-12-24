@@ -104,6 +104,9 @@ pub struct Field {
     pub usable: Usable,
     #[serde(default)]
     pub why: String,
+    /// encoder คือใช้ได้เมื่อเลือกตัวเข้ารหัสต้นฉบับ (exe/)
+    #[serde(default)]
+    later: String,
     /// ชื่ออีกแบบของค่าเดียวกัน
     #[serde(default)]
     pub same: String,
@@ -254,6 +257,11 @@ impl Span {
 }
 
 impl Field {
+    /// ค่าที่ตัวที่แนบรับไม่ได้ ต้องใช้ตัวเข้ารหัสต้นฉบับ
+    pub fn needs_exe(&self) -> bool {
+        self.later == "encoder"
+    }
+
     /// ค่าพิเศษที่ข้ามการตรวจช่วง
     pub fn is_word(&self, value: &str) -> bool {
         self.words.iter().any(|w| w.value == value)
@@ -361,6 +369,11 @@ impl<'a> InUse<'a> {
                     .unwrap_or_default()
             }
         }
+    }
+
+    /// ค่าที่ตัวเข้ารหัสใช้เองกับความเร็วและ tune นี้ ไม่รู้ได้ None
+    pub fn usual(&self, name: &str) -> Option<&str> {
+        self.usual.get(name).map(String::as_str)
     }
 
     pub fn number(&self, name: &str) -> Option<f64> {

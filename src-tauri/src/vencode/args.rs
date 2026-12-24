@@ -5,6 +5,7 @@
 use super::chapters;
 use super::codecs::{Codec, Format, Quality, find, making};
 use super::containers::{self, Container};
+use super::exe::{self, Engine};
 use super::filters::{Art, Clock, Pace, Picture};
 use super::pieces::{Line, Piece, mark};
 use super::size::out_secs;
@@ -53,6 +54,8 @@ pub struct VideoJob<'a> {
     /// เวลาจริงของทุกเฟรมในต้นฉบับ มีเฉพาะเมื่อต้องนับจริงถึงจะรู้ว่าช่วงเวลาตรงกับเฟรมไหน (setup.rs)
     pub frame_times: Vec<f64>,
     pub codec: &'static Codec,
+    /// ตัวเข้ารหัสต้นฉบับที่ผู้ใช้เลือก ไม่มีคือตัวที่แนบ
+    pub engine: Option<Engine>,
     pub container: &'static Container,
     pub format: Format,
     pub timing: Timing,
@@ -92,6 +95,7 @@ impl<'a> VideoJob<'a> {
             zones: &job.zones,
             frame_times: vec![],
             codec,
+            engine: exe::chosen(codec, &job.spec.video)?,
             container,
             format,
             clock: Clock {
@@ -180,16 +184,12 @@ impl<'a> VideoJob<'a> {
             && self.spec.video.color.range.is_empty()
     }
 
-    /// อาร์กิวเมนต์ของรอบหนึ่ง · kbps คือบิตเรตที่คิดแล้วของโหมด bitrate กับ size · out คือไฟล์ปลายทางของรอบสุดท้าย
-    pub fn args(&self, pass: Pass, kbps: u32, out: &str) -> Vec<String> {
-        self.line(pass, kbps, out).words()
-    }
-
-    /// อาร์กิวเมนต์ชุดเดียวกัน พร้อมช่องบนจอที่แต่ละตัวมาจาก
+    /// อาร์กิวเมนต์ของรอบหนึ่ง พร้อมช่องบนจอที่แต่ละตัวมาจาก · kbps คือบิตเรตที่คิดแล้วของโหมด bitrate กับ size · out คือไฟล์ปลายทางของรอบสุดท้าย
     pub fn line(&self, pass: Pass, kbps: u32, out: &str) -> Line {
         let mut a = Line::default();
         a.own(head());
         a.own(self.input_args());
+        a.own(self.map_args());
         a.own(words("-an -sn -dn -map_metadata -1 -map_chapters -1"));
         if self.codec.is_copy() {
             a.from("encoder", words("-c:v copy"));
@@ -222,30 +222,39 @@ impl<'a> VideoJob<'a> {
     }
 
     /// อ่านต้นทาง
-    fn input_args(&self) -> Vec<String> {
+    pub(super) fn input_args(&self) -> Vec<String> {
         let mut a = self.cut_args();
         a.extend(["-i".into(), self.src.path.clone()]);
         if let Some(subs) = &self.art.images {
             a.extend(subs.input.iter().cloned());
-        } else {
-            a.extend(["-map".into(), format!("0:{}", self.src.video.stream)]);
         }
         a
     }
 
-    /// กราฟตัวกรอง · ฝังซับภาพต้องอ่านสองสตรีม ซึ่ง -vf ทำไม่ได้
-    fn graph_args(&self, a: &mut Line) {
-        let graph = self.graph();
-        let shown = self.graph_marks();
+    /// สตรีมภาพที่จะผ่าน -vf · กราฟแบบหลายสายหยิบสตรีมเอง
+    pub(super) fn map_args(&self) -> Vec<String> {
         if self.art.images.is_none() {
-            a.own(["-vf".into()]);
-            a.shared(mark(&graph, &shown));
-            return;
+            vec!["-map".into(), format!("0:{}", self.src.video.stream)]
+        } else {
+            vec![]
         }
+    }
+
+    /// กราฟตัวกรอง · ฝังซับภาพต้องอ่านสองสตรีม ซึ่ง -vf ทำไม่ได้
+    pub(super) fn graph_args(&self, a: &mut Line) {
+        if self.art.images.is_some() {
+            return self.wide_graph_args("[done]", "[done]", a);
+        }
+        a.own(["-vf".into()]);
+        a.shared(mark(&self.graph(), &self.graph_marks()));
+    }
+
+    /// กราฟแบบหลายสาย · tail ต่อท้ายกราฟ out คือสายที่ส่งออกถัดไป
+    pub(super) fn wide_graph_args(&self, tail: &str, out: &str, a: &mut Line) {
         a.own(["-filter_complex".into()]);
-        let whole = format!("[0:{}]{graph}[done]", self.src.video.stream);
-        a.shared(mark(&whole, &shown));
-        a.own(words("-map [done]"));
+        let whole = format!("[0:{}]{}{tail}", self.src.video.stream, self.graph());
+        a.shared(mark(&whole, &self.graph_marks()));
+        a.own(["-map".into(), out.into()]);
     }
 
     /// ส่วนของกราฟที่มาจากช่องในหน้าตั้งค่า การแปลง HDR กับป้ายสี

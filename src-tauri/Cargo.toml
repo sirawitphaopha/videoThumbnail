@@ -5,7 +5,7 @@ version = "0.13.26"
 license = "GPL-3.0-or-later"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 
 [lib]
 name = "medikammer_lib"
@@ -17,6 +17,8 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
+# ตารางเกรนฟิล์มตามค่า ISO ให้ตัวเข้ารหัส AV1 (BUGS ข้อ 1159 · รายงาน encode ข้อ 10.14.15) · เอาเฉพาะส่วนสร้างตาราง
+av1-grain = { version = "0.5", default-features = false, features = ["create"] }
 # unstable เปิดหลายหน้าเว็บในหน้าต่างเดียว ใช้กับหน้าต่างเว็บแบบเบราว์เซอร์ แถบบนกับแท็บ (BUGS ข้อ 394.6 · src/app/javmeta/browser.rs)
 tauri = { version = "2.13.1", features = ["protocol-asset", "unstable"] }
 tauri-plugin-dialog = "2"

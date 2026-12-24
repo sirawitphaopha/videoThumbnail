@@ -11,6 +11,7 @@ import RuleSec from "./RuleSec";
 import TrackSec from "./TrackSec";
 import type { EncodePg } from "./useEncodePage";
 import { IbBack, IbProps } from "../../components/icons";
+import { IcCodec } from "../../components/icons/guide";
 
 export default function SetPane({ pg }: { pg: EncodePg }) {
   const { target } = pg,
@@ -34,6 +35,12 @@ export default function SetPane({ pg }: { pg: EncodePg }) {
             <CardIcon kind="info" />
             <div>
               <Phr>เรื่องนี้แปลงเสร็จแล้ว แก้ค่าแล้วจะกลับไปรอแปลงอีกรอบ ไฟล์ที่ได้ไปแล้วยังอยู่</Phr>
+              {one.result?.encoder && (
+                <span className="enc-made" data-enc-encoder>
+                  <IcCodec size={14} />
+                  <span>เข้ารหัสด้วย {one.result.encoder}</span>
+                </span>
+              )}
             </div>
           </div>
         )}

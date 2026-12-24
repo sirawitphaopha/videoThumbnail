@@ -22,8 +22,8 @@ export const EMBEDDED = {
 };
 
 const HOST = {
-  parts: (job, source) => ({ runs: commandParts(job, source) }),
-  line: (job, source) => commandParts(job, source).map(lineOf).join("\n"),
+  parts: (job, source, exe) => ({ runs: commandParts(job, source, exe) }),
+  line: (job, source, exe) => commandParts(job, source, exe).map(lineOf).join("\n"),
   parse: (text, spec) => parseText(text, spec),
   embedded: (file, spec) => {
     if (EMBEDDED[file]) return readEmbedded(EMBEDDED[file], spec);
@@ -65,26 +65,29 @@ export function simAdv(S) {
   };
   const baseSpec = () => S.fullSpec(S.presets.find((p) => p.id === S.seedPreset).spec);
 
+  /** ตัวเข้ารหัสต้นฉบับที่งานเลือก null คือตัวที่แนบ (sim-exe.mjs) */
+  const exeOf = (job) => S.exeOf?.(job) ?? null;
+  const keyOf = (job) => JSON.stringify([job, exeOf(job)]);
   /** ผลไล่ค่าละเอียดของแต่ละงาน ตัวไล่ค่าเดิมตอบทันที จึงถามฝั่ง node เก็บไว้ก่อนทุกครั้งที่จะใช้ */
   const known = new Map();
   const learn = async (job) => {
-    const key = JSON.stringify(job);
+    const key = keyOf(job);
     if (known.has(key)) return;
     const src = S.readSource(job.src);
-    known.set(key, await ask("check", job, src, S.outSize(job.spec, src, job.crop)));
+    known.set(key, await ask("check", job, src, S.outSize(job.spec, src, job.crop), exeOf(job)));
   };
   const plain = S.problems;
   S.problems = (job, src) =>
-    [...plain(job, src), ...(known.get(JSON.stringify(job)) ?? [])].sort((a, b) => Number(b.block) - Number(a.block));
+    [...plain(job, src), ...(known.get(keyOf(job)) ?? [])].sort((a, b) => Number(b.block) - Number(a.block));
 
   let cards = null;
   const { venc_check: check, venc_queue_start: start } = S.commands;
   const own = {
     venc_command_parts: async ({ job }) => {
       await wait(S.partsWaits.shift() ?? S.partsMs);
-      return ask("parts", job, S.readSource(job.src));
+      return ask("parts", job, S.readSource(job.src), exeOf(job));
     },
-    venc_command: ({ job }) => ask("line", job, S.readSource(job.src)),
+    venc_command: ({ job }) => ask("line", job, S.readSource(job.src), exeOf(job)),
     venc_parse: ({ text, spec }) => ask("parse", text, S.fullSpec(spec)),
     venc_embedded: async ({ path }) => {
       await wait(S.readMs);

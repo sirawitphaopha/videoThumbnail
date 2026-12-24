@@ -2,7 +2,7 @@
    ทุกแถวสูงเท่ากัน เหตุผลขึ้นแทนความหมายในที่เดิม แถวข้างล่างจึงไม่กระโดดตอนพิมพ์ผิด */
 import { memo } from "react";
 import InfoTip from "../../../components/InfoTip";
-import { IbUndo } from "../../../components/icons";
+import { IbSwap, IbUndo, IcPlus } from "../../../components/icons";
 import { IcNothing, IcWarn } from "../../../components/icons/encode";
 import { CardIcon, Phr } from "../../../components/ui";
 import type { Tip } from "../../../lib/codecAdv";
@@ -20,7 +20,7 @@ function fieldTip(f: AdvField, shown: string, book: string): Tip {
   return {
     ...t,
     o: [...parts, ...(t.o ?? []).filter(([, text]) => text)],
-    ...(!f.own && { guide: [book, f.name] }),
+    ...(!f.own && !f.added && { guide: [book, f.name] }),
   };
 }
 
@@ -42,7 +42,7 @@ export const rowMark = (f: AdvField) => ({ [f.own ? "data-adv-own" : "data-adv-f
 export const rowClass = (f: AdvField) => "adv-row" + (f.many ? " tall" : "");
 
 function Line({ s, act, book, lit, speed }: Props) {
-  const { field: f, depth, changed, off, why, kind, unsettable, text, shown } = s,
+  const { field: f, depth, changed, off, why, kind, shown, held } = s,
     name = f.label ?? f.name,
     usable = f.use === "yes";
   const reason = why && (
@@ -69,7 +69,30 @@ function Line({ s, act, book, lit, speed }: Props) {
         <span data-adv-name>{name}</span>
         <InfoTip title={name} tip={fieldTip(f, shown, book)} />
       </span>
-      {usable ? <AdvInput s={s} act={act} speed={speed} /> : <span className="adv-ctl">{reason}</span>}
+      {usable ? (
+        <AdvInput s={s} act={act} speed={speed} />
+      ) : (
+        <span className="adv-ctl">
+          {held && (
+            <code className="adv-held" data-elip title={`ตั้งไว้ ${held} ยังจำอยู่แต่ไม่ส่งไป`} data-adv-held>
+              {held.split("\\").pop()}
+            </code>
+          )}
+          {reason}
+        </span>
+      )}
+      {f.swap ? <Swap f={f} act={act} /> : <Usual s={s} act={act} name={name} />}
+      <span className="adv-say">{(usable && reason) || <Phr>{f.what}</Phr>}</span>
+    </div>
+  );
+}
+
+/** คืนค่า กับค่าที่ใช้เมื่อไม่ตั้ง */
+function Usual({ s, act, name }: Pick<Props, "s" | "act"> & { name: string }) {
+  const { field: f, changed, unsettable, text, shown } = s,
+    usable = f.use === "yes";
+  return (
+    <>
       <span className="adv-back">
         {changed ? (
           <button
@@ -102,7 +125,25 @@ function Line({ s, act, book, lit, speed }: Props) {
       <span className="adv-def" data-adv-default>
         <Phr>{shown}</Phr>
       </span>
-      <span className="adv-say">{(usable && reason) || <Phr>{f.what}</Phr>}</span>
-    </div>
+    </>
+  );
+}
+
+/** ตัวที่เลือกอยู่ไม่มีค่านี้ พาไปตัวที่มี */
+function Swap({ f, act }: { f: AdvField; act: AdvActs }) {
+  const { id = "", title = "" } = f.swap ?? {};
+  return (
+    <span className="adv-swap">
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        title={title ? `เข้ารหัสด้วย ${title} แทน ค่าอื่นที่ตั้งไว้ยังอยู่` : "ในเครื่องยังไม่มีตัวที่ใช้ค่านี้ได้ ไปเพิ่มที่หน้าตั้งค่า"}
+        onClick={() => act.swap(f)}
+        data-adv-switch={id}
+      >
+        {title ? <IbSwap size={14} /> : <IcPlus size={14} />}
+        {title ? "ใช้ตัวที่มีค่านี้" : "เพิ่มตัวเข้ารหัส"}
+      </button>
+    </span>
   );
 }

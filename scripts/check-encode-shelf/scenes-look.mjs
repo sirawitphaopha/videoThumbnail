@@ -230,6 +230,19 @@ async function hover(t) {
   });
 }
 
+/** ช่องเมนูเตี้ยลงทีหลัง ปุ่มของหน้าที่เปิดอยู่ยังเห็นเต็มปุ่ม ไม่โดนตัดครึ่ง (BUGS ข้อ 1154) */
+async function menu(t) {
+  for (const height of [760, 720, 680, 800]) {
+    await resize(t, 1280, height);
+    const gap = await t.enc(() => {
+      const box = document.querySelector("[data-navlist]").getBoundingClientRect(),
+        on = document.querySelector("[data-navlist] .nav.on").getBoundingClientRect();
+      return [on.top - box.top, box.bottom - on.bottom].map(Math.round);
+    });
+    t.check(`หน้าต่างสูง ${height} ปุ่มของหน้าที่เปิดอยู่เห็นเต็มปุ่ม`, Math.min(...gap) >= 0, gap);
+  }
+}
+
 export const lookScenes = [
   { name: "หน้าตาทั่วไป สว่าง", run: looks(false, "สว่าง"), sim: {} },
   { name: "หน้าตาทั่วไป มืด", run: looks(false, "มืด"), sim: { tone: "night" } },
@@ -237,4 +250,5 @@ export const lookScenes = [
   { name: "หน้าตาผู้ใหญ่ มืด", run: looks(true, "มืด"), adult: true, sim: { tone: "night" } },
   { name: "ของที่กาง", run: popups, sim: {} },
   { name: "สีตอนชี้", run: hover, sim: {} },
+  { name: "เมนูซ้าย", run: menu, sim: {}, adult: true },
 ];

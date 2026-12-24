@@ -93,6 +93,7 @@ const GROUP: Record<string, Mark> = {
   ลัดให้เร็วขึ้น: IcFlicker,
   เปลี่ยนขนาดระหว่างทาง: IbResample,
   "เครื่องมือของ AV1": IcSparkle,
+  ค่าของตัวที่เพิ่มเอง: IcCodec,
   ลดนอยส์ในตัวเข้ารหัส: IcGrain,
   ใช้ผลวิเคราะห์ซ้ำ: IbLoop,
   "ป้ายสีและ HDR": IcPalette,

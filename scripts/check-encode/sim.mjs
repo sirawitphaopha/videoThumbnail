@@ -12,6 +12,7 @@
 //   shots ทุกครั้งที่ขอภาพตัวอย่าง [{ id, at, job, state, answer }] · previewWaits = [800, 50] หน่วงคำตอบทีละครั้ง · previewLate = true ตัวเก่ายกเลิกไม่ทัน · previewFail = "เหตุผล"
 //   gpus ผลลองการ์ดจอ [{ id, ok, card, why }] gpuTries ลองไปกี่ครั้ง · partsWaits = [800, 50] หน่วงคำสั่งจริงทีละครั้ง · fails = { venc_parse: "เหตุผล" } ทำคำสั่งของชั้น 1.4 ให้ล้ม
 //   shelfList() ไฟล์ที่แปลงทั้งสองหน้า · shelfLoad(shelfMany(1000)) วางพันรายการ · shelfLoad(shelfKinds()) กลับไปครบทุกแบบ (sim-shelf.mjs) · shelfBroken = "เหตุผล" อ่าน encodes.json ไม่ได้
+//   ตัวเข้ารหัสต้นฉบับ exes: ["x265mod"] ที่เพิ่มไว้ก่อนเปิด · exeFiles.x265mod.path ให้กล่องเลือกไฟล์ · exeGone("x265mod") exeSwap exeBack ไฟล์หาย เปลี่ยนรุ่น กลับมา · exeHold = true ค้างขั้นที่ลองอยู่ (sim-exe.mjs)
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,6 +21,8 @@ import { still } from "../lib/still.mjs";
 import { GPUS, advHost, simAdv } from "./sim-adv.mjs";
 import { simCheck } from "./sim-check.mjs";
 import { simDraw } from "./sim-draw.mjs";
+import { EXES } from "./exe-files.mjs";
+import { simExe } from "./sim-exe.mjs";
 import { simFiles } from "./sim-files.mjs";
 import { simFilesPicture } from "./sim-files-picture.mjs";
 import { simItems } from "./sim-items.mjs";
@@ -131,6 +134,12 @@ const DEFAULTS = {
   /** ปกเต็มที่เก็บไว้ left ยังไม่ได้เก็บอีกกี่เรื่อง · unused ที่ไม่มีใครใช้แล้ว */
   coversFull: { dir: "D:\\Medikammer\\covers-full", count: 412, bytes: 486_300_000, left: 37, on: true, trouble: null },
   coversUnused: { count: 25, bytes: 30_100_000 },
+  /** ตัวเข้ารหัสต้นฉบับ exes ชื่อย่อใน exe-files.mjs ที่เพิ่มไว้ก่อนเปิด · exeMs ต่อหนึ่งขั้นของการลอง */
+  exeFiles: EXES,
+  exes: null,
+  exeDefault: null,
+  exeMs: 60,
+  exeHold: false,
   tick: 30,
   steps: 25,
   hold: null,
@@ -176,10 +185,14 @@ function install(S, parts) {
   });
 }
 
+/** หน้าจอรู้จักช่อง exe แล้ว · ยังไม่รู้จัก ต้องไม่ส่งช่องใหม่ไปให้ ไม่งั้นหน้าจอนับว่าค่าต่างจากชุด */
+const hasExe = () => /^\s*exe\??: string/m.test(readFileSync(join(ROOT, "src/lib/api/vencode.ts"), "utf8"));
+
 /** ใส่ Rust จำลองลงในหน้า เรียกก่อน page.goto */
 export async function encodeSim(page, options = {}) {
   const cfg = { ...DEFAULTS, ...options };
   delete cfg.url;
+  cfg.exeOn = !!cfg.exes || hasExe();
   cfg.settings = { encode: { ...DEFAULTS.settings.encode, ...options.encode } };
   const parts = [
     simFiles,
@@ -198,6 +211,7 @@ export async function encodeSim(page, options = {}) {
     simShelfKinds,
     simShelfMore,
     simShelf,
+    simExe,
   ]
     .map(String)
     .join(",\n");
@@ -223,6 +237,12 @@ export async function openShelf(page, { adult = false, ...options } = {}) {
   await page.goto(options.url ?? APP);
   await enterShelf(page, adult);
 }
+/** เปิดหัวข้อหนึ่งในหน้าตั้งค่า */
+export async function enterSettings(page, section) {
+  await still(page);
+  await page.click('[data-nav="settings"]');
+  await page.click(`[data-setnav="${section}"]`);
+}
 export async function enterShelf(page, adult = false) {
   await still(page);
   await page.click(`[data-nav="${adult ? "encadult" : "encshelf"}"]`);
@@ -246,9 +266,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const tone = process.argv.includes("--dark") ? "night" : null,
     adult = option("shelf") === "adult",
     shelf = adult || process.argv.includes("--shelf"),
-    many = Number(option("many", 0));
+    many = Number(option("many", 0)),
+    exes = option("exes")?.split(",").filter(Boolean) ?? null,
+    section = option("settings");
   if (shelf) await openShelf(page, { adult, tone });
-  else await openEncode(page, { seed, hold: 40, tone });
+  else await openEncode(page, { seed, hold: 40, tone, exes });
+  if (section) await enterSettings(page, section);
   if (many)
     await page.evaluate(([n, adult]) => window.__enc.shelfLoad(window.__enc.shelfMany(n, adult)), [many, adult]);
   await page.waitForTimeout(800);

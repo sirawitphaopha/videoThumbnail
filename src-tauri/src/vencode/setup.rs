@@ -9,7 +9,7 @@ use super::proc::{self, End};
 use super::scratch::Scratch;
 use super::source::{SourceInfo, frame_from};
 use super::spec::EncodeJob;
-use super::{Ctx, Step, burn, timing};
+use super::{Ctx, Step, burn, grain, timing};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 
 /// วัดนาฬิกาของงาน · ความยาวในหัวไฟล์รวมเสียงที่ยาวกว่าภาพ ใช้คิดจุดที่เริ่มมืดท้ายเรื่องไม่ได้
@@ -71,7 +71,7 @@ fn count_frames(v: &VideoJob, cx: &Ctx, scratch: &Scratch) -> Result<Vec<f64>, A
     Ok(times)
 }
 
-/// วัดเวลากับเตรียมซับ ฟอนต์ และข้อความ · window คือช่วงของต้นฉบับที่จะป้อน ไม่มีคือทั้งเรื่อง
+/// วัดเวลากับเตรียมซับ ฟอนต์ ข้อความ และตารางเกรน · window คือช่วงของต้นฉบับที่จะป้อน ไม่มีคือทั้งเรื่อง
 pub fn ready(
     v: &mut VideoJob,
     job: &EncodeJob,
@@ -92,5 +92,5 @@ pub fn ready(
         v.frame_times = count_frames(v, cx, scratch)?;
     }
     v.art = burn::prepare(v, job, cx, scratch, window)?;
-    Ok(())
+    grain::prepare(v, scratch.cwd()).map_err(|e| fail("tool", "เตรียมเกรนฟิล์มไม่ได้", vec![e]))
 }

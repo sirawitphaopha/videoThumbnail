@@ -100,6 +100,12 @@ async function going(t) {
         t.check(`${from} หน้า${title}เปิดไฟล์ที่แปลง ไม่ใช่ต้นฉบับ`, await t.until(hasPath, [at, path]));
         await t.go(false);
       });
+    await t.part(`เทียบเฟรม ${from}`, async () => {
+      const at = await press(id, "compare"),
+        { src } = await t.item(id);
+      t.same(`${from} เทียบเฟรมเปิดต้นฉบับคู่กับไฟล์ที่แปลง`, (await t.sent("cmp_open", at)).args.paths, [src, path]);
+      await t.go(false);
+    });
     await t.part(`ใช้ค่าชุดนี้ ${from}`, async () => {
       const { spec } = await t.enc((id) => window.__enc.commands.venc_shelf_more({ id }), id);
       await press(id, "use");

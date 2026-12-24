@@ -1,6 +1,8 @@
 /* ทางคุยของระบบ encode (src-tauri/src/vencode) · แผน docs/PLAN-2026-12-23-ระบบ-encode.md */
 import { call } from "./core";
+import type { EncoderExe } from "./vencExe";
 
+export * from "./vencExe";
 export * from "./vencShelf";
 
 /** ค่าตั้งของระบบ encode ช่อง encode ใน settings.json */
@@ -11,6 +13,10 @@ export type EncodeSet = {
   jobs: number;
   /** idle ให้โปรแกรมอื่นใช้เครื่องก่อน · normal แบ่งเครื่องเท่ากับงานอื่นของโปรแกรม */
   priority: "idle" | "normal";
+  /** ตัวเข้ารหัสต้นฉบับที่เพิ่มไว้ Rust เขียนคนเดียว หน้าจอส่งกลับไปเท่าเดิม */
+  exes?: EncoderExe[];
+  /** ตัวตั้งต้นของแต่ละชนิด ไม่มีหรือว่างคือตัวที่แนบ */
+  exeDefault?: Record<string, string>;
 };
 export const ENCODE_SET_DEFAULT: EncodeSet = { dir: "", jobs: 1, priority: "idle" };
 
@@ -37,6 +43,8 @@ export type VideoSpec = {
   color: ColorTag;
   /** เครื่องเล่นปลายทางใน devices.json ว่างหรือไม่มีคือไม่เจาะจง (BUGS ข้อ 1075) */
   device?: string;
+  /** ตัวเข้ารหัสที่เพิ่มเอง ว่างคือตัวที่แนบ · ไม่มีคือชุดของโปรแกรม ใช้ตัวที่ตั้งเป็นค่าตั้งต้น (lib/encode/presets.ts) */
+  exe?: string;
 };
 /** จุดภาพสี่ด้าน ใช้ทั้งขอบที่ตัดและขอบที่เติม */
 export type Edges = { top: number; bottom: number; left: number; right: number };
