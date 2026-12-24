@@ -8,6 +8,7 @@ import PresetSec from "./PresetSec";
 import ProblemSec, { problemsOf } from "./ProblemSec";
 import QualitySec from "./QualitySec";
 import RuleSec from "./RuleSec";
+import SpeedSec from "./segment/SpeedSec";
 import TrackSec from "./TrackSec";
 import type { EncodePg } from "./useEncodePage";
 import { IbBack, IbProps } from "../../components/icons";
@@ -60,6 +61,7 @@ export default function SetPane({ pg }: { pg: EncodePg }) {
           {!target.mixed && <PictureSec pg={pg} />}
           {!target.mixed && <OutSec pg={pg} it={one ?? alone} />}
           {!target.mixed && <QualitySec pg={pg} />}
+          <SpeedSec pg={pg} />
           {one ? <TrackSec pg={pg} it={one} /> : <RuleSec pg={pg} />}
         </div>
         <div ref={know}>

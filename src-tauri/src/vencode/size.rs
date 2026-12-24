@@ -1,21 +1,18 @@
 //! ขนาดไฟล์ คิดบิตเรตจากขนาดที่ตั้ง และคาดขนาดจากการลองเข้ารหัสจริง (BUGS ข้อ 1068 · รายงานข้อ 7.1.5 7.14.5 18.5.5)
 use std::ffi::OsString;
 
-use serde::{Deserialize, Serialize};
-
-use super::args::{Pass, VideoJob};
-use super::codecs::Quality;
+use super::args::VideoJob;
 use super::filters::Pace;
 use super::proc::{self, End};
 use super::rest::Rest;
 use super::run::Work;
-use super::scratch::Scratch;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
-use super::tracks::{self, Tracks, converted_codec};
-use super::{Ctx, Step, card_turn, exe, look, setup, source};
-use crate::app::finish::{ApplyProblem, cancelled, fail};
-use crate::scene::{SceneJob, coded};
+use super::tracks::{Tracks, converted_codec};
+use crate::app::finish::{ApplyProblem, fail};
+
+mod estimate;
+pub use estimate::{Estimate, estimate, quick_seconds};
 
 /// ภาพต่ำกว่านี้ไม่มีตัวเข้ารหัสไหนให้ภาพที่ดูรู้เรื่อง
 const MIN_KBPS: f64 = 24.0;
@@ -206,196 +203,6 @@ fn guess_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks) -> u64 {
         }
     };
     video as u64 + known_bytes(src, t, job.cut)
-}
-
-/// ขนาดกับเวลาที่คาดจากการลองจริง · คิวจำไว้ในไฟล์ (queue/)
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
-#[serde(default)]
-pub struct Estimate {
-    pub bytes: u64,
-    /// ช่วงที่น่าจะเป็น คิดจากความต่างของแต่ละช่วงที่ลอง
-    pub low: u64,
-    pub high: u64,
-    /// เฟรมต่อวินาทีของรอบที่ช้าสุด
-    pub fps: f64,
-    /// เวลาทั้งงานที่คาด วินาที
-    pub seconds: f64,
-}
-
-/// ลองกี่ช่วง ช่วงละกี่วินาที · เวลารวมเท่ากัน หลายช่วงสั้นแม่นกว่า วัดกับหนังจริงแปดเรื่อง สี่ช่วงช่วงละ 5 วินาที
-/// คลาดเฉลี่ย 9% มากสุด 18% แปดช่วงช่วงละ 2.5 วินาทีคลาดเฉลี่ย 5% มากสุด 13% (BUGS ข้อ 1162)
-const SPOTS: u32 = 8;
-const SPOT: f64 = 2.5;
-
-/// ช่วงที่ลอง เวลาเริ่มกับเวลาจบ · กลางของแต่ละส่วนที่ยาวเท่ากัน เรื่องสั้นลองทั้งเรื่อง
-pub(super) fn windows(from: f64, secs: f64) -> Vec<[f64; 2]> {
-    let n = f64::from(SPOTS);
-    if secs <= n * SPOT {
-        return vec![[from, from + secs]];
-    }
-    (0..SPOTS)
-        .map(|i| {
-            let mid = from + secs * (f64::from(i) + 0.5) / n;
-            [mid - SPOT / 2.0, mid + SPOT / 2.0]
-        })
-        .collect()
-}
-
-/// ค่าจริงน่าจะห่างจากที่คาดไม่เกินเท่านี้ · สองเท่าของความคลาดของค่าเฉลี่ย ลองหลายช่วงแล้วแคบลง
-fn margin(rates: &[f64], mean: f64) -> f64 {
-    // ลองทั้งเรื่องแล้วไม่ต้องเผื่อ
-    if rates.len() < 2 {
-        return 0.02 * mean;
-    }
-    let n = rates.len() as f64;
-    let squares: f64 = rates.iter().map(|r| (r - mean).powi(2)).sum();
-    2.0 * (squares / (n - 1.0) / n).sqrt()
-}
-
-struct Tried {
-    bytes: f64,
-    frames: f64,
-    took: f64,
-    secs: f64,
-}
-
-/// ลองเข้ารหัสหลายช่วงด้วยค่าเดียวกับงานจริง แล้วคูณขยายตามความยาว · ไม่เขียนอะไรข้างหนัง
-pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
-    if let Some(SceneJob::Join(join)) = &job.scene {
-        return coded::estimate(job, join, cx);
-    }
-    let tool = |e: String| fail("other", "คาดขนาดไม่ได้", vec![e]);
-    let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
-    look::settle_field(&mut src, &job.spec.picture.filters, cx);
-    let v = VideoJob::new(job, &src).map_err(tool)?;
-    exe::confirm(&v, cx, "ไฟล์ต้นฉบับไม่ถูกแตะ")?;
-    let secs = out_secs(&src, job.cut);
-    let t = tracks::resolve(job, &src, v.container);
-    let other = known_bytes(&src, &t, job.cut);
-    if v.codec.is_copy() {
-        let video = src
-            .video
-            .bitrate
-            .map_or(src.size, |b| (b as f64 * secs / 8.0) as u64);
-        let bytes = video + other;
-        return Ok(Estimate {
-            bytes,
-            low: bytes,
-            high: bytes,
-            fps: 0.0,
-            seconds: 0.0,
-        });
-    }
-    let kbps = planned_kbps(job, &src, &t).map_err(tool)?;
-    let scratch = Scratch::new(cx.work, "estimate", cx.work).map_err(tool)?;
-    let spots = windows(job.cut.map_or(0.0, |c| c[0]), secs);
-    let mut tried = vec![];
-    for (i, spot) in spots.iter().enumerate() {
-        // ช่วงที่ลองอยู่กลางเรื่อง ซับ เวลา และการเข้าออกจอดำต้องเหมือนตอนแปลงจริง
-        let mut part = v.clone();
-        setup::ready(&mut part, job, cx, &scratch, Some(*spot))?;
-        part.cut = Some(*spot);
-        part.clock.lead = (spot[0] - part.clock.origin).max(0.0);
-        tried.push(try_spot(
-            &part,
-            cx,
-            &scratch,
-            (i, spots.len()),
-            *spot,
-            kbps,
-        )?);
-    }
-    Ok(sum_up(&tried, &v, v.plan().len(), secs, other))
-}
-
-fn try_spot(
-    part: &VideoJob,
-    cx: &Ctx,
-    scratch: &Scratch,
-    (i, n): (usize, usize),
-    spot: [f64; 2],
-    kbps: u32,
-) -> Result<Tried, ApplyProblem> {
-    let tool = |e: String| fail("tool", "ลองเข้ารหัสไม่สำเร็จ", vec![e]);
-    let ext = part.stage_box().0;
-    let out = scratch
-        .file(&format!("partial-try{i}.{ext}"))
-        .map_err(tool)?;
-    let to = out.to_string_lossy();
-    let order = part.order(Pass::Single, kbps, &to);
-    let Some(_turn) = card_turn::wait(part.codec, cx) else {
-        return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
-    };
-    let t0 = std::time::Instant::now();
-    let ran = order
-        .run(cx, scratch, &mut |p| {
-            let done = (p.secs / (spot[1] - spot[0]).max(0.1)).min(1.0);
-            (cx.emit)(Step {
-                phase: "กำลังลองคาดขนาด".into(),
-                pct: (i as f64 + done) / n as f64 * 100.0,
-                eta: None,
-                fps: Some(p.fps),
-                bytes: 0,
-            });
-        })
-        .map_err(tool)?;
-    let p = ran.progress;
-    match ran.end {
-        End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
-        End::Failed(f) => {
-            return Err(tool(order.why(f).line()));
-        }
-        End::Done(_) => {}
-    }
-    let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
-    if p.frame == 0 {
-        return Err(tool(format!("ลองที่ {:.0} วินาทีแล้วไม่ได้ภาพ", spot[0])));
-    }
-    let pace = part.pace();
-    Ok(Tried {
-        bytes: bytes as f64,
-        frames: p.frame as f64,
-        took: t0.elapsed().as_secs_f64(),
-        secs: if pace.full {
-            p.frame as f64 / pace.avg.max(1.0)
-        } else {
-            // ลบเฟรมซ้ำแล้วนับจากเฟรมไม่ได้
-            p.secs.max(spot[1] - spot[0])
-        },
-    })
-}
-
-fn sum_up(tried: &[Tried], v: &VideoJob, rounds: usize, secs: f64, other: u64) -> Estimate {
-    let total = |f: fn(&Tried) -> f64| tried.iter().map(f).sum::<f64>();
-    let per_sec = total(|t| t.bytes) / total(|t| t.secs).max(0.01);
-    let rates: Vec<f64> = tried.iter().map(|t| t.bytes / t.secs.max(0.01)).collect();
-    let spread = margin(&rates, per_sec);
-    let size = |rate: f64| (rate.max(0.0) * secs) as u64 + other;
-    let fps = total(|t| t.frames) / total(|t| t.took).max(0.01);
-    let frames = secs * v.pace().avg.max(1.0);
-    // รอบแรกของการทำหลายรอบเร็วกว่ารอบจริง · ตรวจไฟล์ใหม่กับรวมไฟล์ใช้อีกราวหนึ่งในสิบ
-    let rounds = 1.0 + (rounds as f64 - 1.0) * 0.6;
-    let checks = if v.codec.quality == Quality::None {
-        1.4
-    } else {
-        1.1
-    };
-    let mut e = Estimate {
-        bytes: size(per_sec),
-        low: size(per_sec - spread),
-        high: size(per_sec + spread),
-        fps,
-        seconds: frames / fps.max(0.01) * rounds * checks,
-    };
-    let rate = &v.spec.video.rate;
-    if rate.mode == "size" {
-        // ขนาดถูกล็อกไว้แล้ว ที่ลองบอกได้แค่ความเร็ว
-        let limit = (rate.size_mb * 1e6) as u64;
-        e.bytes = e.bytes.min(limit);
-        e.low = e.low.min(e.bytes);
-        e.high = limit;
-    }
-    e
 }
 
 #[cfg(test)]

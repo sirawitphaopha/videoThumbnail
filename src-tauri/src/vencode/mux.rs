@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::args::{head, words};
+use super::dynamic::plan;
 use super::mux_mkv::{MkvIds, mkv_args};
 use super::proc::{self, End, Progress};
 use super::rest::{Rest, tag_args};
@@ -222,18 +223,32 @@ fn ffmpeg_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
     let v = &w.src.video.tag;
     a.extend(["-metadata:s:v:0".into(), format!("language={}", v.lang)]);
     a.extend(["-metadata:s:v:0".into(), format!("title={}", v.title)]);
+    let dolby = &w.src.video.dv;
+    let kept = plan::wanted(w.video).dv.is_some() || w.video.codec.is_copy();
     if w.video.apple_tag() {
-        a.extend(words("-tag:v:0 hvc1"));
+        // ภาพสีเฉพาะของ Dolby ใช้อีกชื่อ เครื่องที่ไม่มี Dolby Vision จะได้ไม่เปิดเป็นสีเพี้ยน
+        let own = kept && plan::own_colors(dolby);
+        a.extend(words(if own {
+            "-tag:v:0 dvh1"
+        } else {
+            "-tag:v:0 hvc1"
+        }));
+    }
+    let mut muxer = c.muxer;
+    if (kept && !dolby.is_empty()) || w.video.view.any() {
+        // ไม่บอก ffmpeg จะไม่จดโปรไฟล์ Dolby Vision กับป้ายสามมิติในหัวไฟล์
+        a.extend(words("-strict unofficial"));
+        if c.id == "mov" {
+            // ตัวเขียน mov ของ ffmpeg ทิ้งป้ายพวกนี้โดยไม่เตือน ใช้ตัวเขียน mp4 แล้วบอกยี่ห้อไฟล์เป็น QuickTime
+            muxer = "mp4";
+            a.extend(["-brand".into(), "qt  ".into()]);
+        }
     }
     if matches!(c.id, "mp4" | "mov") {
         // สารบัญอยู่หัวไฟล์ เว็บกับทีวีเริ่มเล่นได้โดยไม่ต้องโหลดทั้งไฟล์
         a.extend(words("-movflags +faststart"));
     }
-    a.extend([
-        "-f".into(),
-        c.muxer.into(),
-        out.to_string_lossy().to_string(),
-    ]);
+    a.extend(["-f".into(), muxer.into(), out.to_string_lossy().to_string()]);
     a
 }
 

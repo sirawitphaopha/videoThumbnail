@@ -65,7 +65,7 @@ fn share(e: &Encoded) -> Option<f64> {
         return None;
     }
     let (dots, sound) = seen(e)?;
-    let bits = e.result.size as f64 * 8.0 - sound * 1000.0 * seconds;
+    let bits = e.result.total() as f64 * 8.0 - sound * 1000.0 * seconds;
     let share = bits / (dots * frames) / per_dot(dots);
     (share.is_finite() && share > 0.0).then_some(share)
 }

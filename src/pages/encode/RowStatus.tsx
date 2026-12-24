@@ -5,6 +5,8 @@ import { estimateOf, useEstimates } from "../../lib/encode/estimates";
 import { useEncodeStep } from "../../lib/encode/queue";
 import { adjustedOf } from "../../lib/encode/filters";
 import Aimed, { LastRound } from "./score/Aimed";
+import SegmentBar, { SegmentCount } from "./segment/SegmentBar";
+import { countOf, keptOf } from "../../lib/encode/segments";
 import { fmtSize } from "../../lib/format";
 import { IbTrash, IcClock } from "../../components/icons";
 import { IcAdjust } from "../../components/icons/encode";
@@ -27,16 +29,29 @@ export function savedText(from: number, to: number): string {
 function Working({ it }: { it: EncodeItem }) {
   const step = useEncodeStep(it.id),
     pct = step?.pct ?? 0,
-    aiming = it.job.spec.video.rate.mode === "score" && !it.found;
+    aiming = it.job.spec.video.rate.mode === "score" && !it.found,
+    split = step?.segments,
+    // จำนวนท่อนบอกขั้นอยู่ในตัว ขึ้นคู่กับชื่อขั้นแล้วจอ 1280 ตัดชื่อขั้น
+    inParts = !!split && countOf(split.rows, "run") > 0;
   return (
     <div className="encrow-s work" data-enc-status>
-      <progress className="encbar" max={100} value={pct} aria-label="ความคืบหน้า" data-enc-bar />
+      {split ? (
+        <SegmentBar run={split} pct={pct} />
+      ) : (
+        <progress className="encbar" max={100} value={pct} aria-label="ความคืบหน้า" data-enc-bar />
+      )}
       <span className="encrow-nums">
         <b data-enc-pct>{Math.floor(pct)}%</b>
-        {phaseMark(step?.phase)}
-        <span data-elip data-enc-phase>
-          {step?.phase ?? "กำลังเริ่ม"}
-        </span>
+        {inParts ? (
+          <SegmentCount run={split} phase={step!.phase} />
+        ) : (
+          <>
+            {phaseMark(step?.phase)}
+            <span data-elip data-enc-phase>
+              {step?.phase ?? "กำลังเริ่ม"}
+            </span>
+          </>
+        )}
         {aiming && <LastRound it={it} />}
         {!aiming && step?.fps != null && (
           <span data-enc-fps>{step.fps < 10 ? step.fps.toFixed(1) : Math.round(step.fps)} fps</span>
@@ -77,7 +92,7 @@ export default function RowStatus({ it }: { it: EncodeItem }) {
           <Pill kind="warn" icon={stateMark("stop")}>
             หยุดแล้ว
           </Pill>
-          <span>ไฟล์ที่ทำค้างถูกลบ</span>
+          {!keptOf(it) && <span>ไฟล์ที่ทำค้างถูกลบ</span>}
         </>
       ) : (
         <Pill kind="wait" icon={!it.source ? stateMark("read") : step ? phaseMark(step.phase, 12) : stateMark("wait")}>
@@ -120,7 +135,9 @@ function Done({ it }: { it: EncodeItem }) {
         เสร็จ
       </Pill>
     );
-  const grew = r.size > r.srcSize;
+  const more = r.rest?.length ?? 0,
+    size = (r.rest ?? []).reduce((sum, f) => sum + f.size, r.size),
+    grew = size > r.srcSize;
   return (
     <>
       {r.damaged ? (
@@ -133,10 +150,11 @@ function Done({ it }: { it: EncodeItem }) {
         </Pill>
       )}
       <span>
-        {fmtSize(r.srcSize)} → {fmtSize(r.size)}
+        {fmtSize(r.srcSize)} → {fmtSize(size)}
+        {more > 0 && <span data-enc-pieces> แบ่งเป็น {more + 1} ไฟล์</span>}
       </span>
       <b className={grew ? "grew" : "saved"} data-enc-saved>
-        {savedText(r.srcSize, r.size)}
+        {savedText(r.srcSize, size)}
       </b>
       {r.found && <Aimed found={r.found} encoder={it.job.spec.video.encoder} />}
       {it.trashed && (

@@ -32,6 +32,11 @@ function watchButtons() {
     if (e.closest("[data-codec-panel], .dlg:has([data-encpic], [data-encadv]), .infotip, [data-lab-open]")) return null;
     // เลือกวิธีคุมกับช่องคะแนน check-encode-score.mjs กดครบแล้ว หาเรื่องที่คุ้ม check-encode-worth.mjs กดครบแล้ว
     if (e.closest("[data-enc-by], [data-enc-score], [data-worth-open], .dlg:has([data-worth])")) return null;
+    // แบ่งท่อน check-encode-segment.mjs กดครบแล้ว
+    if (e.closest("[data-enc-speed], [data-seg-resume], .dlg:has([data-enc-dlg=segdrop])")) return null;
+    // เปิดจากแผ่น แบ่งไฟล์ และป้ายภาพ check-encode-disc.mjs กดครบแล้ว
+    if (e.closest("[data-disc-open], [data-enc-out=split], [data-enc-out=view], .dlg:has([data-enc-dlg=disc])"))
+      return null;
     if (e.matches(".infob")) return `ⓘ ${e.dataset.info}`;
     for (let x = e; x && x !== document.body; x = x.parentElement)
       for (const { name, value } of x.attributes) {

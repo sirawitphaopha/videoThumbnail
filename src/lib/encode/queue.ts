@@ -191,6 +191,9 @@ const subStep = (cb: () => void) => {
 /** ความคืบหน้าของเรื่องเดียว เรื่องอื่นขยับไม่วาดใหม่ */
 export const useEncodeStep = (id: string | null) =>
   useSyncExternalStore(subStep, () => (id ? (steps[id] ?? null) : null));
+/** มีเรื่องที่กำลังทำแบบแบ่งท่อนไหม เปลี่ยนแค่ตอนเริ่มกับตอนจบ ปุ่มที่ใช้จึงไม่วาดใหม่ตามความคืบหน้า */
+export const useSplitting = (ids: string[]) =>
+  useSyncExternalStore(subStep, () => ids.some((id) => !!steps[id]?.segments));
 export const useCrfRounds = (id: string) => useSyncExternalStore(subStep, () => crfRoundsNow(id));
 /** ความคืบหน้ารวมของเรื่องที่ทำอยู่ เป็นจำนวนเรื่อง เช่น 1.4 */
 export const useWorkingPart = (ids: string[]) =>

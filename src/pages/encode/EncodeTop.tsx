@@ -4,7 +4,7 @@ import { LOW_FREE } from "../../lib/drives";
 import { fmtSize } from "../../lib/format";
 import { pickVideoFolders, pickVideos } from "./pick";
 import type { EncodePg } from "./useEncodePage";
-import { IcDrive, IcFound } from "../../components/icons/encode";
+import { IcDisc, IcDrive, IcFound } from "../../components/icons/encode";
 
 export default function EncodeTop({ pg }: { pg: EncodePg }) {
   const { acts, broken, drive, drives, set, setDlg } = pg;
@@ -12,7 +12,7 @@ export default function EncodeTop({ pg }: { pg: EncodePg }) {
     low = !!drive?.total && drive.free / drive.total < LOW_FREE,
     why = broken ? "อ่านคิวที่จำไว้ไม่ได้ จึงเพิ่มไฟล์ไม่ได้" : adding ? "กำลังเพิ่มไฟล์" : undefined;
   const add = async (pick: () => Promise<string[]>) => {
-    if (!why) await acts.add((await pick()).map((path) => ({ path })));
+    if (!why) await pg.bring(await pick());
   };
   return (
     <div className="enc-top">
@@ -37,6 +37,17 @@ export default function EncodeTop({ pg }: { pg: EncodePg }) {
       >
         <IcFolder size={15} />
         เพิ่มโฟลเดอร์
+      </button>
+      <button
+        type="button"
+        className={"btn btn-sm " + (why ? "btn-wait" : "btn-ghost")}
+        aria-disabled={!!why || undefined}
+        title={why ?? "โฟลเดอร์ Blu-ray DVD หรือไฟล์ ISO"}
+        onClick={() => !why && setDlg({ kind: "disc" })}
+        data-disc-open
+      >
+        <IcDisc size={15} />
+        จากแผ่น
       </button>
       <button
         type="button"

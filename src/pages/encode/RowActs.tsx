@@ -1,6 +1,8 @@
 /* ปุ่มของเรื่องหนึ่งในคิว มีเฉพาะที่ทำได้ในสภาพนั้น (BUGS ข้อ 1069) */
 import { IbCross, IbPlay, IbStop, IbTrash, IcExternal, IcFolder, IcRefresh } from "../../components/icons";
 import type { EncodeItem } from "../../lib/api";
+import { useSplitting } from "../../lib/encode/queue";
+import { keptOf } from "../../lib/encode/segments";
 
 export type RowDo = {
   start: (id: string) => void;
@@ -11,6 +13,8 @@ export type RowDo = {
   folder: (path: string) => void;
   /** เปิดหน้าต่างยืนยันก่อน ไม่ลบทันที */
   trash: (id: string) => void;
+  /** ลบท่อนที่เก็บไว้ เปิดหน้าต่างยืนยันก่อน */
+  dropSegments: (id: string) => void;
 };
 
 type Act = {
@@ -22,19 +26,21 @@ type Act = {
   bad?: boolean;
 };
 
-function actsOf(it: EncodeItem, d: RowDo): Act[] {
-  const remove: Act = {
-    mark: "data-enc-remove",
-    label: "เอาออกจากคิว ไฟล์ในเครื่องไม่ถูกแตะ",
-    icon: <IbCross size={14} />,
-    run: () => d.remove(it.id),
-    bad: true,
-  };
+/** split คือกำลังทำแบบแบ่งท่อน หยุดแล้วท่อนที่เสร็จไม่หาย */
+function actsOf(it: EncodeItem, d: RowDo, split: boolean): Act[] {
+  const kept = keptOf(it),
+    remove: Act = {
+      mark: "data-enc-remove",
+      label: kept ? "เอาออกจากคิว ท่อนที่เก็บไว้ถูกลบ ต้นฉบับไม่ถูกแตะ" : "เอาออกจากคิว ไฟล์ในเครื่องไม่ถูกแตะ",
+      icon: <IbCross size={14} />,
+      run: () => d.remove(it.id),
+      bad: true,
+    };
   if (it.state === "work")
     return [
       {
         mark: "data-enc-stopone",
-        label: "หยุดเรื่องนี้ทันที ไฟล์ที่ทำค้างจะถูกลบ",
+        label: split ? "หยุดเรื่องนี้ทันที ท่อนที่เสร็จแล้วเก็บไว้ทำต่อ" : "หยุดเรื่องนี้ทันที ไฟล์ที่ทำค้างจะถูกลบ",
         icon: <IbStop size={13} />,
         run: () => d.stop(it.id),
         bad: true,
@@ -72,7 +78,12 @@ function actsOf(it: EncodeItem, d: RowDo): Act[] {
   }
   if (it.state === "stop")
     return [
-      { mark: "data-enc-retry", label: "ให้กลับไปรอในคิว", icon: <IcRefresh size={14} />, run: () => d.retry(it.id) },
+      {
+        mark: "data-enc-retry",
+        label: kept ? "ให้กลับไปรอในคิว แล้วทำต่อจากท่อนที่เหลือ" : "ให้กลับไปรอในคิว",
+        icon: <IcRefresh size={14} />,
+        run: () => d.retry(it.id),
+      },
       remove,
     ];
   if (it.state === "wait" && it.source)
@@ -81,9 +92,10 @@ function actsOf(it: EncodeItem, d: RowDo): Act[] {
 }
 
 export default function RowActs({ it, doIt }: { it: EncodeItem; doIt: RowDo }) {
+  const split = useSplitting([it.id]);
   return (
     <div className="encrow-acts">
-      {actsOf(it, doIt).map((a) => (
+      {actsOf(it, doIt, split).map((a) => (
         <button
           key={a.mark}
           type="button"

@@ -1,10 +1,12 @@
 /* กำลังตั้งค่าให้ใคร ทั้งคิว เรื่องเดียว หลายเรื่อง หรือไฟล์ที่จะเพิ่ม และแก้ค่าของกลุ่มนั้น (BUGS ข้อ 1069)
    ตั้งทั้งคิวเปลี่ยนเฉพาะเรื่องที่ใช้ค่าร่วมกัน เรื่องที่ตั้งเองไว้ต่างหากไม่โดนทับ มีปุ่มให้เอาค่านี้ไปทับเอง */
 import type { AudioRule, EncodeEdit, EncodeItem, MyPreset, TrackPick, VideoEncodeSpec } from "../../lib/api";
+import type { SegmentMode } from "../../lib/api/segments";
 import { chosenOf, followExe, fromPreset, looseExe, wholeQueue, withSpec, type Chosen } from "../../lib/encode/presets";
 import { editItems } from "../../lib/encode/queue";
 import { sameSpec } from "../../lib/encode/same";
 import { baseNow, setBase, useBase } from "../../lib/encode/shared";
+import type { ViewSet } from "../../lib/encode/views";
 
 export type TargetKind = "new" | "all" | "one" | "many";
 export type Target = {
@@ -84,6 +86,9 @@ export function useTarget(items: EncodeItem[], picked: EncodeItem[], mine: MyPre
     setTracks: (it: EncodeItem, tracks: TrackPick[]) => editItems({ ids: [it.id], tracks }),
     /** ขอบ ซับที่ฝัง และช่วงเวลา เป็นของเรื่องนั้นเรื่องเดียว ไม่ไปกับชุด */
     setOwn: (it: EncodeItem, own: Pick<EncodeEdit, "crop" | "burn" | "zones">) => editItems({ ids: [it.id], ...own }),
+    /** วิธีแบ่งท่อนอยู่กับเรื่อง ไม่ไปกับชุด และไม่เปลี่ยนภาพที่ได้ */
+    setView: (view: ViewSet) => editItems({ ids: target.items.map((x) => x.id), view }),
+    setSegments: (segments: SegmentMode) => editItems({ ids: target.items.map((x) => x.id), segments }),
     /** แก้ค่าเฉพาะบางเรื่องของกลุ่ม ไม่เปลี่ยนค่าของทั้งคิว ไฟล์ที่เพิ่มทีหลังจึงไม่ได้ค่านี้ตาม */
     setSome: (list: EncodeItem[], patch: (s: VideoEncodeSpec) => VideoEncodeSpec) => {
       const [first] = list;

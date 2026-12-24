@@ -1,0 +1,69 @@
+/* แบ่งท่อน หัวข้อความเร็ว แถบหลายช่องของเรื่องที่กำลังทำ และท่อนที่เก็บไว้ทำต่อ (แผน encode ชั้น 5.1) */
+.seg-say {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 20px;
+  margin-top: 5px;
+}
+.seg-say > .skel {
+  margin: 4px 0;
+}
+.seg-line {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 20px;
+  text-align: start;
+  color: var(--txt3);
+}
+.seg-line > svg {
+  flex: none;
+  margin-top: 3px;
+}
+.seg-line.on {
+  color: var(--ok-ink);
+}
+.seg-line.cannot {
+  color: var(--warn-ink);
+}
+
+/* หนึ่งช่องคือหนึ่งท่อน */
+.segbar {
+  display: flex;
+  gap: 2px;
+}
+.encpage .segcell {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  border-radius: 1px;
+}
+.encpage .segcell::-webkit-progress-value {
+  border-radius: 0;
+}
+/* กำลังทำพื้นเข้มกว่าช่องที่รอ เห็นตั้งแต่เฟรมแรก */
+.encpage .segcell.run,
+.encpage .segcell.run::-webkit-progress-bar {
+  background: #eab4c5;
+}
+.encpage .segcell.bad,
+.encpage .segcell.bad::-webkit-progress-bar,
+.encpage .segcell.bad::-webkit-progress-value {
+  background: var(--bad-ink);
+}
+.seg-bad {
+  color: var(--bad-ink);
+}
+
+/* ใต้แถวของเรื่องที่หยุดกลางทาง */
+.encrow-why.seg-kept {
+  background: var(--info-soft);
+  color: var(--info-ink);
+}
+/* แถวที่เลือกพื้นชมพูเหมือนกัน ใช้พื้นหน้าต่างแทนแบบเดียวกับป้าย */
+.encrow.on .seg-kept {
+  background: var(--win);
+}

@@ -123,3 +123,34 @@ fn progress_is_read_one_block_at_a_time() {
     }
     assert_eq!(p, whole, "ค่าที่ยังไม่รู้ต้องไม่ล้างค่าเดิม");
 }
+
+/// H.266 งานสั้นบางครั้งออกมาว่างทั้งที่จบสำเร็จ ต้องทำใหม่เอง ไม่ทิ้งทั้งเรื่อง (BUGS ข้อ 1164)
+/// ให้ว่างแน่ทุกครั้งด้วยช่วงที่เลยท้ายหนัง แล้วนับรอบ · ตัวเข้ารหัสอื่นไม่เป็น ทำรอบเดียว
+#[test]
+fn an_empty_h266_is_made_again_and_others_are_not() {
+    let dir = TempDir::new("venc-empty");
+    for (encoder, want) in [("libvvenc", EMPTY_TRIES), ("libx264", 1)] {
+        let out = format!("{encoder}.mp4");
+        let line = format!(
+            "-hide_banner -nostdin -nostats -loglevel level+info -progress pipe:1 -n -f lavfi -i testsrc2=s=128x64:r=24:d=1 \
+             -vf trim=start=9,format=yuv420p10le -c:v {encoder} -f mp4 {out}"
+        );
+        let args: Vec<OsString> = line.split_whitespace().map(OsString::from).collect();
+        let mut rounds = 0;
+        let end = run(
+            &ctx(&tools(), "normal", &|| false),
+            dir.path(),
+            "ffmpeg",
+            &args,
+            &mut |l| rounds += usize::from(l == "progress=end"),
+        );
+        let Ok(End::Done(log)) = end else {
+            panic!("{encoder} ต้องจบสำเร็จ");
+        };
+        assert!(log.lines().any(|l| l.contains("nothing was encoded")));
+        assert_eq!(rounds, want, "{encoder}");
+        let made = dir.path().join(out);
+        let frames = crate::vencode::source::count_packets(&tools(), &made);
+        assert_eq!(frames, Ok(0), "{encoder} ไม่มีเฟรมคือศูนย์ ไม่ใช่อ่านไม่ได้");
+    }
+}

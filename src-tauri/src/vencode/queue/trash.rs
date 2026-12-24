@@ -67,25 +67,27 @@ fn check_item<'a>(
 
 /// ด่านที่ดูจากไฟล์จริง ทำติดกับตอนส่งลงถัง
 fn check_files(src: &Path, made: &EncodeResult) -> Result<(), &'static str> {
-    let new = Path::new(&made.path);
     let size = |file: &Path| {
         let meta = std::fs::metadata(file)
             .ok()
             .filter(std::fs::Metadata::is_file);
         meta.map(|m| m.len())
     };
-    match size(new) {
-        None => return Err("หาไฟล์ใหม่ไม่เจอ อาจถูกย้าย เปลี่ยนชื่อ หรือไดรฟ์ถอดออกอยู่"),
-        Some(0) => return Err("ไฟล์ใหม่ว่างเปล่า"),
-        Some(n) if n != made.size => return Err("ไฟล์ใหม่ขนาดไม่เท่าตอนแปลงเสร็จ อาจถูกแก้หรือเสีย"),
-        Some(_) => {}
+    // แบ่งเป็นหลายไฟล์ ต้องอยู่ครบทุกไฟล์
+    for (file, was) in made.files() {
+        match size(file) {
+            None => return Err("หาไฟล์ใหม่ไม่เจอ อาจถูกย้าย เปลี่ยนชื่อ หรือไดรฟ์ถอดออกอยู่"),
+            Some(0) => return Err("ไฟล์ใหม่ว่างเปล่า"),
+            Some(n) if n != was => return Err("ไฟล์ใหม่ขนาดไม่เท่าตอนแปลงเสร็จ อาจถูกแก้หรือเสีย"),
+            Some(_) => {}
+        }
     }
     match size(src) {
         None => return Err("หาไฟล์ต้นฉบับไม่เจอ"),
         Some(n) if n != made.src_size => return Err("ต้นฉบับขนาดไม่เท่าตอนแปลง อาจเป็นคนละไฟล์กับที่แปลง"),
         Some(_) => {}
     }
-    if same_file(src, new) {
+    if made.files().any(|(new, _)| same_file(src, new)) {
         return Err("ต้นฉบับกับไฟล์ใหม่เป็นไฟล์เดียวกัน");
     }
     if !drive_is_fixed(src) {

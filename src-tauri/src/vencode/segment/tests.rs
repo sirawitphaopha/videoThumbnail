@@ -1,0 +1,444 @@
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::testkit::*;
+use super::*;
+use crate::app::testkit::TempDir;
+use crate::vencode::Step;
+use crate::vencode::picture_kit::{ass_box, exact, ffv1};
+use crate::vencode::spec::EncodeResult;
+use crate::vencode::testkit::{ffmpeg, frame_hashes, hash, hdr10, listing, read, run};
+use crate::vencode::timing::shown_between;
+
+fn folder_of(out: &Path) -> PathBuf {
+    out.join(".encode.partial-1766570000000001")
+}
+
+/// เวลาของทุกเฟรมต้องเท่ากับที่ทำรวดเดียว MKV ปัดเป็นมิลลิวินาทีได้ แต่ห้ามคลาดสะสม
+fn worst_time(file: &str, frames: u32) -> Result<f64, String> {
+    let times = shown_between(&crate::app::testkit::tools(), Path::new(file), 0.0, 1e6)?;
+    if times.len() != frames as usize {
+        return Err(format!("เห็นเวลาแค่ {} เฟรม {times:?}", times.len()));
+    }
+    let first = times[0];
+    let off = |(n, t): (usize, &f64)| (t - first - n as f64 / FPS).abs();
+    Ok(times.iter().enumerate().map(off).fold(0.0, f64::max))
+}
+
+/// ตัวเข้ารหัสทุกตัวที่บอกว่าแบ่งได้ ต่อกลับแล้วเลขเฟรมครบทุกเลข เวลาไม่คลาดสะสม
+#[test]
+fn every_proven_encoder_joins_without_losing_a_frame() {
+    let dir = TempDir::new("venc-seg-all");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    let print = hash(&src);
+    let list = [
+        ("x264", "mkv"),
+        ("x264", "mp4"),
+        ("x265", "mkv"),
+        ("x265", "mp4"),
+        ("svt-av1", "mkv"),
+        ("svt-av1", "webm"),
+        ("aom", "mp4"),
+        ("rav1e", "mkv"),
+        ("vvenc", "mp4"),
+        ("vp9", "webm"),
+        ("ffv1", "mkv"),
+        ("x264", "ts"),
+    ];
+    let bad = crate::vencode::testkit::try_all(&list, |(encoder, container)| {
+        let what = format!("{encoder} {container}");
+        let out = TempDir::new("venc-seg-out");
+        let mut j = split_job(&src, out.path(), encoder, container);
+        if *encoder == "ffv1" {
+            j.spec.video.rate.mode = "lossless".into();
+        }
+        if matches!(*container, "webm" | "ts") {
+            j.spec.audio.mode = "none".into();
+        }
+        let made = run_split(&j, &two_seconds(), &|| false, &|_| {})
+            .map_err(|p| format!("{what} {} {:?}", p.title, p.detail))?;
+        let divided = made.commands.iter().filter(|c| c.contains("-frames:v"));
+        let divided = divided.count();
+        let told = odd(&made).is_empty() && !made.encoder.is_empty();
+        if made.frames != 240 || divided != 5 || !told {
+            return Err(format!("{what} {divided} ท่อน {made:?}"));
+        }
+        let got = numbers(Path::new(&made.path));
+        if got != (0..240).collect::<Vec<_>>() {
+            return Err(format!("{what} เลขเฟรมไม่ครบ {got:?}"));
+        }
+        let most = if matches!(*container, "mp4" | "ts") {
+            1e-4
+        } else {
+            0.0011
+        };
+        let off = worst_time(&made.path, 240).map_err(|e| format!("{what} {e}"))?;
+        if off > most {
+            return Err(format!("{what} เวลาคลาด {:.2} ms", off * 1000.0));
+        }
+        Ok(())
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert_eq!(hash(&src), print, "ต้นฉบับไม่ถูกแตะ");
+}
+
+/// หยุดเมื่อท่อนที่สองทำไปแล้วบางส่วน คืนรายการท่อนที่เห็นครั้งสุดท้าย
+fn stop_in_the_second(job: &EncodeJob) -> SegmentsNow {
+    let stop = AtomicBool::new(false);
+    let last = RefCell::new(None);
+    let p = run_split(
+        job,
+        &two_seconds(),
+        &|| stop.load(Ordering::SeqCst),
+        &|s: Step| {
+            if let Some(now) = s.segments {
+                if now.rows[0].state == SegmentState::Done && now.rows[1].at > 0 {
+                    stop.store(true, Ordering::SeqCst);
+                }
+                *last.borrow_mut() = Some(now);
+            }
+        },
+    )
+    .unwrap_err();
+    assert_eq!(p.kind, "cancelled", "{p:?}");
+    assert!(p.detail[0].contains("เก็บท่อนที่เสร็จไว้ 1 จาก 5 ท่อน"), "{p:?}");
+    last.into_inner().unwrap()
+}
+
+/// หมายเหตุที่ไม่ควรมี · หนังตัวอย่างเล็กมาก ไฟล์ใหม่ใหญ่กว่าต้นฉบับเป็นเรื่องปกติ
+fn odd(made: &EncodeResult) -> Vec<&String> {
+    let usual = "ไฟล์ใหม่ใหญ่กว่าต้นฉบับ";
+    made.notes
+        .iter()
+        .filter(|n| !n.starts_with(usual))
+        .collect()
+}
+
+/// ทำต่อจนจบ กับท่อนแรกที่ต้องทำในรอบนี้ นับจากหนึ่ง
+fn went_on(j: &EncodeJob) -> (EncodeResult, Option<usize>) {
+    let first: RefCell<Option<SegmentsNow>> = RefCell::default();
+    let made = run_split(j, &two_seconds(), &|| false, &|s: Step| {
+        let mut first = first.borrow_mut();
+        if first.is_none() {
+            *first = s.segments;
+        }
+    })
+    .unwrap();
+    let rows = first.into_inner().unwrap().rows;
+    let from = rows.iter().position(|r| r.state != SegmentState::Done);
+    (made, from.map(|n| n + 1))
+}
+
+/// งานที่ช้าพอให้หยุดกลางท่อนได้
+fn slow(src: &Path, out: &Path) -> EncodeJob {
+    let mut j = split_job(src, out, "x264", "mkv");
+    j.spec
+        .video
+        .params
+        .insert("preset".into(), "veryslow".into());
+    j
+}
+
+/// หยุดกลางท่อนที่สองแล้วทำต่อ ท่อนแรกไม่ถูกทำซ้ำ ได้ไฟล์ที่เลขเฟรมครบเท่าทำรวดเดียว
+#[test]
+fn stopping_mid_piece_goes_on_from_the_finished_ones() {
+    let dir = TempDir::new("venc-seg-stop");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "1280x720");
+    let j = slow(&src, dir.path());
+    let seen = stop_in_the_second(&j);
+    assert_eq!(seen.together, 1);
+    let left = listing(&folder_of(dir.path()));
+    assert_eq!(left, ["0001.mkv", "segments.json"], "ท่อนที่เขียนค้างต้องไม่เหลือ");
+    assert_eq!(listing(dir.path()).len(), 2, "ไม่มีโฟลเดอร์ชั่วคราวเหลือ");
+    let kept = kept(dir.path(), ID).unwrap();
+    assert_eq!((kept.done, kept.total, kept.next), (1, 5, Some(2)));
+    let first = folder_of(dir.path()).join("0001.mkv");
+    let before = std::fs::metadata(&first).unwrap().modified().unwrap();
+
+    let steps: RefCell<Vec<Step>> = RefCell::default();
+    let made = run_split(&j, &two_seconds(), &|| false, &|s| {
+        steps.borrow_mut().push(s)
+    })
+    .unwrap();
+    assert!(
+        made.notes.is_empty(),
+        "เรื่องปกติไม่ขึ้นเป็นคำเตือน {:?}",
+        made.notes
+    );
+    assert_every_number(Path::new(&made.path), 240, "ทำต่อ");
+    assert_eq!(
+        std::fs::metadata(&first).unwrap().modified().unwrap(),
+        before
+    );
+
+    let steps = steps.into_inner();
+    let split: Vec<_> = steps.iter().filter_map(|s| s.segments.as_ref()).collect();
+    assert_eq!(
+        split[0].rows[0],
+        SegmentRow {
+            state: SegmentState::Done,
+            frames: 48,
+            at: 48
+        }
+    );
+    assert!(split.last().unwrap().rows.iter().all(|r| r.at == r.frames));
+    assert!(steps.windows(2).all(|w| w[0].pct <= w[1].pct), "แถบถอยหลัง");
+    assert_eq!(steps.last().unwrap().pct, 100.0);
+
+    discard(dir.path(), ID).unwrap();
+    let mut whole = j.clone();
+    whole.segments = SegmentRule::Off;
+    let whole = self::made(&whole, &two_seconds());
+    assert_eq!(made.frames, whole.frames);
+    assert!((made.duration - whole.duration).abs() < 0.002);
+    assert!(whole.commands.iter().all(|c| !c.contains("-frames:v")));
+}
+
+/// ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยน เริ่มใหม่และบอกว่าเพราะอะไร ไม่เอาท่อนเก่ามาปน
+#[test]
+fn anything_changed_starts_over_with_the_reason() {
+    let dir = TempDir::new("venc-seg-change");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "1280x720");
+    let j = slow(&src, dir.path());
+    let book = folder_of(dir.path()).join("segments.json");
+    let again = |j: &EncodeJob, why: &str| {
+        let made = made(j, &two_seconds());
+        assert_eq!(made.notes, [format!("เริ่มทำใหม่ทั้งเรื่อง เพราะ{why}")]);
+        assert_every_number(Path::new(&made.path), 240, why);
+        discard(dir.path(), ID).unwrap();
+    };
+    stop_in_the_second(&j);
+    let mut other = j.clone();
+    other.spec.video.rate.crf = 30.0;
+    other
+        .spec
+        .video
+        .params
+        .insert("preset".into(), "ultrafast".into());
+    again(&other, "ค่าที่ตั้งไว้เปลี่ยนไปจากตอนที่ทำค้าง");
+
+    stop_in_the_second(&j);
+    let text = std::fs::read_to_string(&book).unwrap();
+    let old = text.replace("ffmpeg version", "ffmpeg version เก่า");
+    assert_ne!(old, text);
+    std::fs::write(&book, old).unwrap();
+    again(&j, "ตัวเข้ารหัสเป็นคนละรุ่นกับตอนที่ทำค้าง");
+
+    stop_in_the_second(&j);
+    let file = std::fs::File::options().write(true).open(&src).unwrap();
+    file.set_modified(std::time::SystemTime::now()).unwrap();
+    drop(file);
+    again(&j, "ไฟล์ต้นฉบับเปลี่ยนไปจากตอนที่ทำค้าง");
+}
+
+/// ไฟดับแล้วท่อนที่จดว่าเสร็จเหลือครึ่งไฟล์ หรือมีท่อนเขียนค้าง ทำท่อนนั้นใหม่ · รวมแล้วตรวจไม่ผ่าน ครั้งหน้าถอดดูทุกท่อน
+#[test]
+fn a_broken_piece_is_made_again() {
+    let dir = TempDir::new("venc-seg-broken");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    let j = split_job(&src, dir.path(), "x264", "mkv");
+    made(&j, &two_seconds());
+    let piece = |n: u32| folder_of(dir.path()).join(format!("{n:04}.mkv"));
+    let whole = std::fs::read(piece(2)).unwrap();
+    std::fs::write(piece(2), &whole[..whole.len() / 2]).unwrap();
+    std::fs::write(folder_of(dir.path()).join("0002.partial.mkv"), "ค้าง").unwrap();
+    let (again, from) = went_on(&j);
+    assert_eq!(from, Some(2));
+    assert_every_number(Path::new(&again.path), 240, "ท่อนขาดครึ่ง");
+
+    // ขนาดเท่าเดิมแต่เนื้อเสีย เห็นได้จากการถอดเท่านั้น
+    let mut spoiled = std::fs::read(piece(3)).unwrap();
+    let middle = spoiled.len() / 2;
+    spoiled[middle..middle + 400].fill(0x55);
+    std::fs::write(piece(3), &spoiled).unwrap();
+    let p = run_split(&j, &two_seconds(), &|| false, &|_| {}).unwrap_err();
+    assert_eq!(p.kind, "verify", "ไฟล์เสียต้องไม่หลุดออกไป {p:?}");
+    let (again, from) = went_on(&j);
+    assert_eq!(from, Some(3));
+    assert_every_number(Path::new(&again.path), 240, "ท่อนเนื้อเสีย");
+    let (last, from) = went_on(&j);
+    assert_eq!(
+        (from, odd(&last).len()),
+        (None, 0),
+        "เสร็จครบแล้ว รอบนี้ทำแค่รวมไฟล์"
+    );
+}
+
+/// ภาพทุกจุดเท่ากับทำรวดเดียว · ซับที่ฝัง รหัสเวลา จอดำเข้าออก ต้องนับเวลาต่อจากต้นเรื่อง ไม่ใช่ต้นท่อน
+#[test]
+fn every_pixel_equals_the_run_in_one_go() {
+    let dir = TempDir::new("venc-seg-pixels");
+    let film = "testsrc2=s=320x180:r=24000/1001:d=10";
+    let src = ffv1(dir.path(), "ต้น.mkv", film);
+    let ass = dir.path().join("ซับ.ass");
+    std::fs::write(&ass, ass_box(1.0, 7.3)).unwrap();
+    let logo = dir.path().join("โลโก้.png");
+    ffmpeg(
+        "-f lavfi -i color=red:s=40x40 -frames:v 1 -update 1",
+        &[],
+        &logo,
+    );
+    let logo = logo.to_string_lossy().replace('\\', "/");
+    let burn = crate::vencode::spec::Burn::File {
+        path: ass.to_string_lossy().into(),
+    };
+    let list = [
+        ("ไม่แตะภาพ", "{}".to_string(), None),
+        ("ซับที่ฝัง", "{}".into(), Some(burn.clone())),
+        (
+            "จอดำกับรหัสเวลา",
+            r#"{"fadeIn":2.5,"fadeOut":3,"text":{"value":"ลอง","timecode":true}}"#.into(),
+            None,
+        ),
+        (
+            "ทุกอย่างพร้อมกัน",
+            format!(
+                r#"{{"fadeOut":4,"deband":2,"noise":{{"kind":"nlmeans","level":1}},"logo":{{"path":"{logo}"}}}}"#
+            ),
+            Some(burn),
+        ),
+    ];
+    for (name, filters, burn) in list {
+        let mut j = exact(&src, dir.path(), &filters);
+        j.burn = burn;
+        j.name = "รวดเดียว".into();
+        let whole = run(&j).unwrap_or_else(|p| panic!("{name} {p:?}"));
+        j.segments = SegmentRule::On;
+        j.name = "ท่อน".into();
+        let parts = made(&j, &two_seconds());
+        assert!(odd(&parts).is_empty(), "{name} {:?}", parts.notes);
+        let split = |r: &EncodeResult| {
+            r.commands
+                .iter()
+                .filter(|c| c.contains("-frames:v"))
+                .count()
+        };
+        assert_eq!(split(&whole), 0, "{name}");
+        assert!(split(&parts) >= 4, "{name}");
+        let (a, b) = (
+            frame_hashes(Path::new(&whole.path)),
+            frame_hashes(Path::new(&parts.path)),
+        );
+        let off = a.iter().zip(&b).position(|(a, b)| a != b);
+        assert!(
+            a.len() == b.len() && off.is_none(),
+            "{name} เฟรมแรกที่ต่าง {off:?}"
+        );
+        discard(dir.path(), ID).unwrap();
+    }
+}
+
+/// ช่วงที่ตัดไว้ในคิวได้เฟรมชุดเดียวกับทำรวดเดียว และข้อมูล HDR10 ไม่หายตอนต่อท่อน
+#[test]
+fn a_trimmed_film_and_hdr_stay_the_same() {
+    let dir = TempDir::new("venc-seg-cut");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    let mut j = split_job(&src, dir.path(), "x264", "mkv");
+    j.cut = Some([20.0 / FPS, 200.0 / FPS]);
+    let parts = made(&j, &two_seconds());
+    let got = numbers(Path::new(&parts.path));
+    assert_eq!(got, (20..200).collect::<Vec<_>>());
+    discard(dir.path(), ID).unwrap();
+
+    let bright = hdr10(dir.path());
+    let mut j = split_job(&bright, dir.path(), "x265", "mkv");
+    j.spec.video.bits = 10;
+    let short = Split {
+        long: 0.4,
+        ..two_seconds()
+    };
+    let made = made(&j, &short);
+    assert!(odd(&made).is_empty(), "{:?}", made.notes);
+    let video = read(&made.path).video;
+    assert_eq!(
+        (video.hdr.as_str(), video.max_cll.as_str()),
+        ("hdr10", "1000,400")
+    );
+}
+
+/// ต้นฉบับเสียกลางเรื่อง ทำรวดเดียวแทนและบอกเหตุผล ครั้งหน้าไม่เสียเวลาแบ่งอีก
+#[test]
+fn a_damaged_film_goes_in_one_go() {
+    let dir = TempDir::new("venc-seg-damaged");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    spoil(&src);
+    let j = split_job(&src, dir.path(), "x264", "mkv");
+    for round in 1..=2 {
+        let divided = AtomicBool::new(false);
+        let made = run_split(&j, &two_seconds(), &|| false, &|s| {
+            divided.fetch_or(s.segments.is_some(), Ordering::SeqCst);
+        });
+        let made = made.unwrap();
+        assert_eq!(divided.into_inner(), round == 1, "รอบ {round}");
+        let told = "ต้นฉบับมีจุดเสีย จึงทำรวดเดียวโดยไม่แบ่งท่อน";
+        assert_eq!(made.notes[0], told, "รอบ {round}");
+        assert!(made.damaged, "รอบ {round} {made:?}");
+        assert!(made.commands.iter().all(|c| !c.contains("-frames:v")));
+        assert_eq!(kept(dir.path(), ID), None, "ไม่มีท่อนให้ทำต่อ");
+    }
+}
+
+/// อัตโนมัติ แบ่งเฉพาะงานที่คาดว่าเกินหนึ่งชั่วโมง · ปิดไว้ไม่แบ่ง · ไม่ได้มาจากคิวไม่แบ่ง
+#[test]
+fn auto_only_divides_long_work() {
+    let dir = TempDir::new("venc-seg-auto");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    let mut j = split_job(&src, dir.path(), "x264", "mkv");
+    let divided = |j: &EncodeJob, seconds| {
+        let split = Split {
+            seconds,
+            ..two_seconds()
+        };
+        let made = made(j, &split);
+        assert!(odd(&made).is_empty(), "{:?}", made.notes);
+        let yes = folder_of(dir.path()).exists();
+        discard(dir.path(), ID).unwrap();
+        yes
+    };
+    j.segments = SegmentRule::Auto;
+    assert!(!divided(&j, Some(3000.0)));
+    assert!(divided(&j, Some(4000.0)));
+    assert!(!divided(&j, None), "ลองช่วงสั้นแล้วรู้ว่างานนี้ไม่กี่วินาที");
+    j.segments = SegmentRule::Off;
+    assert!(!divided(&j, Some(4000.0)));
+    j.segments = SegmentRule::On;
+    run(&j).unwrap();
+    assert!(
+        !folder_of(dir.path()).exists(),
+        "ไม่มีเลขเรื่องในคิว ไม่มีใครดูแลท่อนที่ค้าง"
+    );
+}
+
+/// ความสว่างรายฉากของ Dolby Vision กับ HDR10+ ต้องอยู่ที่เฟรมเดิมทุกเฟรมหลังต่อท่อน
+#[test]
+fn scene_light_stays_on_its_frame_across_pieces() {
+    use crate::vencode::dynamic::testkit as light;
+    let dir = TempDir::new("venc-seg-light");
+    let sample = light::Sample {
+        // หกวินาทีครึ่ง ได้สามท่อน
+        frames: 156,
+        ..light::Sample::default()
+    };
+    let src = light::film(dir.path(), "ต้น", sample);
+    for (encoder, container) in [("x265", "mkv"), ("svt-av1", "mp4")] {
+        let out = TempDir::new("venc-seg-light-out");
+        let mut j = split_job(&src, out.path(), encoder, container);
+        j.spec.audio.mode = "none".into();
+        let steps: RefCell<Option<SegmentsNow>> = RefCell::default();
+        let made = run_split(&j, &two_seconds(), &|| false, &|s: Step| {
+            if s.segments.is_some() {
+                *steps.borrow_mut() = s.segments;
+            }
+        })
+        .unwrap_or_else(|p| panic!("{encoder} {p:?}"));
+        assert_eq!(
+            steps.into_inner().map(|s| s.rows.len()),
+            Some(3),
+            "{encoder}"
+        );
+        let got = light::seen(Path::new(&made.path));
+        assert_eq!(got.dv, light::rising(light::DV_FROM, 156), "{encoder}");
+        assert_eq!(got.plus, light::rising(light::PLUS_FROM, 156), "{encoder}");
+    }
+}

@@ -48,6 +48,9 @@ pub fn run(w: &Work, file: &Path, want: &Expected) -> Result<Checked, ApplyProbl
         return Err(bad(w, "ไฟล์ใหม่ไม่ตรงกับที่ตั้งไว้", why));
     }
     color_notes(w, &new);
+    if let Some(text) = w.video.view.missing(new.video.view) {
+        w.note(text.into());
+    }
     let frames = decode(w, file, want)?;
     Ok(Checked {
         duration: new.duration,
@@ -135,7 +138,7 @@ fn color_notes(w: &Work, new: &SourceInfo) {
     if !src.max_cll.is_empty() && v.max_cll.is_empty() {
         w.note("ค่า MaxCLL ไม่ติดไปไฟล์ใหม่".into());
     }
-    if src.hdr == "hdr10plus" && v.hdr != "hdr10plus" {
+    if src.plus && !v.plus && w.spec.video.hdr == "keep" {
         w.note("ข้อมูล HDR10+ รายฉากไม่ติดไป ไฟล์ใหม่เป็น HDR10".into());
     }
 }

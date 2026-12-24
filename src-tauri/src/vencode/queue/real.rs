@@ -15,11 +15,12 @@ use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::vencode::cmds::{Before, look_queued, run_queued, settings};
 use crate::vencode::look::EncodeLook;
+use crate::vencode::segment::{LONG, Split};
 use crate::vencode::size::{self, Estimate};
 use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult};
 use crate::vencode::target::{CrfFound, cmds::hunt_aloud};
-use crate::vencode::{EncodeSet, power, run, shelf};
+use crate::vencode::{Ctx, EncodeSet, power, run, shelf};
 
 pub struct Real(pub AppHandle);
 
@@ -71,7 +72,14 @@ impl Host for Real {
         before: Before,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem> {
-        let mut made = run_queued(&self.0, id, job, before, stop, run::encode)?;
+        let split = Split {
+            id,
+            seconds: before.seconds,
+            jobs: self.settings().jobs,
+            long: LONG,
+        };
+        let work = |job: &EncodeJob, cx: &Ctx| run::encode_split(job, cx, &split);
+        let mut made = run_queued(&self.0, id, job, before, stop, work)?;
         if let Err(why) = crate::scene::clip_made(&self.0, job, &made) {
             made.notes.push(why);
         }

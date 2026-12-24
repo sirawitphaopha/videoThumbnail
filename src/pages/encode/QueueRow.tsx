@@ -13,6 +13,9 @@ import { barsOf, scanFix } from "../../lib/encode/filters";
 import { filtersOf } from "../../lib/encode/filtersOff";
 import { exeMark } from "./exe/exeMarks";
 import RowActs, { type RowDo } from "./RowActs";
+import Kept from "./segment/Kept";
+import DynamicHint from "./dynamic/DynamicHint";
+import SegmentHint from "./segment/SegmentHint";
 import RowStatus from "./RowStatus";
 import RowThumb from "./RowThumb";
 
@@ -93,7 +96,9 @@ function QueueRow({ it, table, cover, selected, drop, dragged, onPick, onGrab, o
         </div>
         {it.source ? (
           <div className="encrow-io">
-            <span data-enc-from>{sourceLine(it.source)}</span>
+            <span data-elip title={sourceLine(it.source)} data-enc-from>
+              {sourceLine(it.source)}
+            </span>
             {ARROW}
             <b data-elip data-enc-to>
               {targetLine(it, table)}
@@ -107,6 +112,7 @@ function QueueRow({ it, table, cover, selected, drop, dragged, onPick, onGrab, o
       </div>
       <RowActs it={it} doIt={doIt} />
       <Why it={it} doIt={doIt} />
+      <Kept it={it} onDrop={doIt.dropSegments} />
     </div>
   );
 }
@@ -131,6 +137,8 @@ function Hints({ it }: { it: EncodeItem }) {
           {film ? "ฟิล์ม" : "สลับเส้น"}
         </span>
       )}
+      <DynamicHint it={it} />
+      <SegmentHint it={it} />
       {it.job.spec.video.exe && <ExeHint id={it.job.spec.video.exe} />}
     </>
   );

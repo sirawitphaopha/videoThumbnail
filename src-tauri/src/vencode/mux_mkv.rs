@@ -118,6 +118,7 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
     if w.video.hides_full_range() {
         a.extend(words("--color-range 0:2"));
     }
+    a.extend(w.video.view.mkv_args());
     a.push(p.video.to_string_lossy().to_string());
 
     let mut order = vec!["0:0".to_string()];

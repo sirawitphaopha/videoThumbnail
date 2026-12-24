@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::source::{AudioTrack, FLAGS, SourceInfo, SubTrack, TrackTag, VideoTrack};
 use super::timing::Rational;
+use super::view::View;
 use crate::app::outfile::duration_of;
 
 fn text(v: &Value, key: &str) -> String {
@@ -155,6 +156,7 @@ fn video_of(st: &Value, duration: f64) -> VideoTrack {
                 v.dv = format!("{p}.{base}");
             }
         }
+        v.view = View::read(side);
         add_frame_info(&mut v, side);
     }
     v
@@ -228,7 +230,6 @@ pub(super) fn canvas_of(st: &Value) -> Option<(u32, u32)> {
 
 /// ข้อมูลจอ MaxCLL HDR10+ และ Dolby Vision ที่ติดมากับเฟรมหรือหัวไฟล์
 pub(super) fn add_frame_info(v: &mut VideoTrack, side: &[Value]) {
-    let mut plus = false;
     for s in side {
         match s["side_data_type"].as_str().unwrap_or("") {
             "Mastering display metadata" if v.mastering.is_empty() => {
@@ -238,13 +239,13 @@ pub(super) fn add_frame_info(v: &mut VideoTrack, side: &[Value]) {
                 let n = |k: &str| s[k].as_u64().unwrap_or(0);
                 v.max_cll = format!("{},{}", n("max_content"), n("max_average"));
             }
-            t if t.contains("2094-40") => plus = true,
+            t if t.contains("2094-40") => v.plus = true,
             _ => {}
         }
     }
     if !v.dv.is_empty() {
         v.hdr = "dv".into();
-    } else if plus {
+    } else if v.plus {
         v.hdr = "hdr10plus".into();
     } else if v.hdr == "pq" && !v.mastering.is_empty() {
         v.hdr = "hdr10".into();

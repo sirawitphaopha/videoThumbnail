@@ -22,6 +22,9 @@ av1-grain = { version = "0.5", default-features = false, features = ["create"] }
 # คะแนนความเหมือนต้นฉบับสองแบบของห้องลองค่า (แผน encode ชั้น 4.2 · รายงานข้อ 10.14.14 10.14.19) · ไม่เปิดหลายเธรดในตัว โปรแกรมแบ่งเฟรมให้แต่ละเธรดเอง
 fast-ssim2 = { version = "0.10.1", features = ["hdr-pu"] }
 butteraugli = { version = "0.10", default-features = false, features = ["avx512", "imgref"] }
+# ข้อมูลความสว่างรายเฟรมของ Dolby Vision กับ HDR10+ อ่าน แปลงโปรไฟล์ 7 เป็น 8.1 แก้ขอบดำ (BUGS ข้อ 1169 · รายงาน encode ข้อ 18.6.2) · ของคนเขียน dovi_tool กับ hdr10plus_tool
+dolby_vision = "3.4.0"
+hdr10plus = "2.1.5"
 # unstable เปิดหลายหน้าเว็บในหน้าต่างเดียว ใช้กับหน้าต่างเว็บแบบเบราว์เซอร์ แถบบนกับแท็บ (BUGS ข้อ 394.6 · src/app/javmeta/browser.rs)
 tauri = { version = "2.13.1", features = ["protocol-asset", "unstable"] }
 tauri-plugin-dialog = "2"

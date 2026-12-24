@@ -1,6 +1,8 @@
 /* ทางคุยของระบบ encode (src-tauri/src/vencode) · แผน docs/PLAN-2026-12-23-ระบบ-encode.md */
 import type { AimedCrf, CrfFound, ScoreAim } from "./aim";
 import { call } from "./core";
+import type { ViewSeen, ViewSet } from "../encode/views";
+import type { SegmentMode, SegmentRun, SegmentsKept } from "./segments";
 import type { EncoderExe } from "./vencExe";
 
 export * from "./vencExe";
@@ -43,7 +45,8 @@ export type VideoSpec = {
   chroma: string;
   params: Record<string, string>;
   extra: string;
-  hdr: "keep" | "sdr";
+  /** hdr10 คือไม่เอา Dolby Vision กับ HDR10+ ไปด้วย */
+  hdr: "keep" | "hdr10" | "sdr";
   keysAtChapters: boolean;
   color: ColorTag;
   /** เครื่องเล่นปลายทางใน devices.json ว่างหรือไม่มีคือไม่เจาะจง (BUGS ข้อ 1075) */
@@ -114,6 +117,8 @@ export type VideoEncodeSpec = {
   chapters: boolean;
   fonts: boolean;
   cover: boolean;
+  /** แบ่งไฟล์ที่ได้ไม่ให้เกินไฟล์ละกี่ MB ไม่มีหรือ 0 คือไฟล์เดียว · MKV เท่านั้น */
+  splitMb?: number;
 };
 /** คุณภาพแยกช่วงเวลา วินาทีของต้นฉบับ · bitrate คือตัวคูณของบิตเรตปกติ */
 export type EncodeZone = { from: number; to: number; mode: "qp" | "bitrate"; value: number };
@@ -130,12 +135,18 @@ export type EncodeJob = {
   crop?: Edges | null;
   burn?: Burn | null;
   zones?: EncodeZone[];
+  /** ป้ายสามมิติกับ 360 องศาที่ตั้งเอง ไม่มีคือตามต้นฉบับ */
+  view?: ViewSet;
+  /** แบ่งท่อนไหม ไม่มีคือ auto · ไม่ไปกับชุดที่บันทึก (segments.ts) */
+  segments?: SegmentMode;
   /** งานจากหน้าฉาก Rust ใส่เอง หน้าจอส่งก้อนเดิมกลับไป */
   scene?: unknown;
 };
 export type EncodeResult = {
+  /** แบ่งไฟล์แล้วคือไฟล์แรก ขนาดก็ของไฟล์แรก ที่เหลืออยู่ rest */
   path: string;
   size: number;
+  rest?: { path: string; size: number }[];
   srcSize: number;
   duration: number;
   frames: number;
@@ -178,7 +189,14 @@ export type SourceVideo = {
   hdr: string;
   mastering: string;
   maxCll: string;
+  /** โปรไฟล์ Dolby Vision เช่น 8.1 */
   dv: string;
+  /** ชั้นเสริมของโปรไฟล์ 7 mel หรือ fel */
+  el: string;
+  /** ป้ายสามมิติกับ 360 องศา ว่างคือไม่มี */
+  view: ViewSeen;
+  /** มี HDR10+ รายฉาก อยู่คู่กับ Dolby Vision ได้ */
+  plus: boolean;
 };
 export type SourceAudio = TrackTag & {
   stream: number;
@@ -274,7 +292,15 @@ export type EncodePreset = { id: string; group: string; name: string; note: stri
 /** เหตุการณ์ venc-progress · pct ของทั้งงาน eta วินาทีที่เหลือ */
 export type EncodeProgress = {
   id: string;
-  step: { phase: string; pct: number; eta: number | null; fps: number | null; bytes: number };
+  step: {
+    phase: string;
+    pct: number;
+    eta: number | null;
+    fps: number | null;
+    bytes: number;
+    /** เรื่องที่ไม่แบ่งท่อนไม่มีช่องนี้ */
+    segments?: SegmentRun | null;
+  };
 };
 
 /** สภาพของเรื่องในคิว (queue/ ฝั่ง Rust · BUGS ข้อ 1069) · wait รอ work กำลังทำ stop หยุดเอง */
@@ -305,6 +331,8 @@ export type EncodeItem = {
   estimate: EncodeEstimate | null;
   /** ผลหา crf ที่ยังตรงกับค่าตอนนี้ ล้างเมื่อค่าเปลี่ยน */
   found?: CrfFound | null;
+  /** ท่อนที่เก็บไว้ทำต่อ มีเฉพาะเรื่องที่หยุด ล้ม หรือปิดโปรแกรมกลางทาง */
+  segments?: SegmentsKept | null;
   /** ส่งต้นฉบับลงถังขยะแล้ว */
   trashed: boolean;
   added: number;
@@ -338,6 +366,8 @@ export type EncodeEdit = {
   crop?: Edges | null;
   burn?: Burn | null;
   zones?: EncodeZone[];
+  view?: ViewSet;
+  segments?: SegmentMode;
 };
 /** ไดรฟ์ที่เขียนได้ app คือไดรฟ์ที่โปรแกรมอยู่ */
 export type EncodeDrive = { root: string; free: number; total: number; app: boolean };

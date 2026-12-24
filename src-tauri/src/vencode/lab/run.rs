@@ -170,6 +170,7 @@ impl Room<'_> {
             eta: eta(self.started, pct),
             fps: step.and_then(|s| s.fps),
             bytes: step.map_or(0, |s| s.bytes),
+            ..Step::default()
         });
     }
 

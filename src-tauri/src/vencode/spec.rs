@@ -2,10 +2,12 @@
 //! หน้าจอ ไฟล์ชุดของผู้ใช้ คิว ข้อมูลการเข้ารหัส และตัวสร้างคำสั่ง ใช้ก้อนเดียวกันทั้งหมด · ชนิดฝั่งหน้าจออยู่ src/lib/api/vencode.ts ต้องตรงกันทุกช่อง
 //! ช่องว่างหรือ 0 แปลว่าเท่าต้นฉบับหรือค่าตั้งต้นของตัวเข้ารหัส · ช่องใหม่มีค่าตั้งต้นเสมอ ไฟล์รุ่นเก่าเปิดได้
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 pub use super::picture::{Borders, Burn, PictureSpec};
+use super::segment::SegmentRule;
 use super::target::AimedCrf;
 use crate::compare::score::ScoreKind;
 use crate::scene::SceneJob;
@@ -24,6 +26,8 @@ pub struct EncodeSpec {
     /// ฟอนต์กับไฟล์แนบอื่น
     pub fonts: bool,
     pub cover: bool,
+    /// แบ่งไฟล์ที่ได้ไม่ให้เกินไฟล์ละกี่ MB (1 MB = 1,000,000 ไบต์) · 0 คือไฟล์เดียว · MKV เท่านั้น (split.rs)
+    pub split_mb: u32,
 }
 
 impl Default for EncodeSpec {
@@ -37,6 +41,7 @@ impl Default for EncodeSpec {
             chapters: true,
             fonts: true,
             cover: true,
+            split_mb: 0,
         }
     }
 }
@@ -223,8 +228,13 @@ pub struct EncodeJob {
     pub crop: Option<Borders>,
     /// ซับที่ฝังลงภาพ
     pub burn: Option<Burn>,
+    /// ป้ายสามมิติหรือ 360 องศาที่ตั้งเอง ชื่อตาม view.rs ว่างคือตามต้นฉบับ
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub view: String,
     /// คุณภาพแยกช่วงเวลา · แต่ละเรื่องเวลาไม่ตรงกัน จึงไม่ไปกับชุด
     pub zones: Vec<Zone>,
+    /// แบ่งหนังเป็นท่อนไหม เป็นเรื่องของเครื่องกับเวลา ไม่เกี่ยวกับภาพ จึงไม่ไปกับชุด
+    pub segments: SegmentRule,
     /// งานจากหน้าฉาก ตัดฉากเดียวหรือรวมหลายฉาก (scene/order.rs) · ไม่มีคือแปลงหนังตามปกติ
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene: Option<SceneJob>,
@@ -236,14 +246,31 @@ impl EncodeJob {
         self.spec.video.rate.mode == "score"
     }
 
-    /// งานเดิมด้วยค่าเดิม ผลที่ลองไว้ยังใช้ได้ · ชื่อกับโฟลเดอร์ปลายทางไม่เกี่ยวกับภาพ
+    /// งานเดิมด้วยค่าเดิม ผลที่ลองไว้ยังใช้ได้ · ชื่อ โฟลเดอร์ปลายทาง และการแบ่งท่อนไม่เกี่ยวกับภาพ
     pub fn same_work(&self, other: &Self) -> bool {
         let named = Self {
             name: other.name.clone(),
             out_dir: other.out_dir.clone(),
+            segments: other.segments,
             ..self.clone()
         };
         named == *other
+    }
+
+    /// ได้ไฟล์ภาพเดียวกัน ท่อนที่ทำไว้ยังใช้ต่อได้ · เสียงกับซับที่ไม่ได้ฝังทำใหม่ทุกครั้งอยู่แล้ว
+    pub fn same_picture(&self, other: &Self) -> bool {
+        let film = |j: &Self| {
+            (
+                j.cut,
+                j.crop,
+                j.burn.clone(),
+                j.zones.clone(),
+                j.view.clone(),
+            )
+        };
+        let (a, b) = (&self.spec, &other.spec);
+        (&a.video, &a.picture, &a.container) == (&b.video, &b.picture, &b.container)
+            && film(self) == film(other)
     }
 
     /// แปลงหนังทั้งเรื่อง ไม่ใช่แค่ช่วงหนึ่งหรือหลายฉากรวมกัน · ไม่ใช่แล้วไฟล์ใหม่แทนต้นฉบับไม่ได้
@@ -269,12 +296,23 @@ impl EncodeJob {
     }
 }
 
+/// ไฟล์ที่สองเป็นต้นไปของเรื่องที่แบ่งไฟล์
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct MadeFile {
+    pub path: String,
+    pub size: u64,
+}
+
 /// ไฟล์ที่แปลงเสร็จและตรวจผ่านแล้ว
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct EncodeResult {
+    /// แบ่งไฟล์แล้วคือไฟล์แรก ขนาดก็ของไฟล์แรก ที่เหลืออยู่ rest
     pub path: String,
     pub size: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rest: Vec<MadeFile>,
     pub src_size: u64,
     pub duration: f64,
     pub frames: u64,
@@ -291,6 +329,19 @@ pub struct EncodeResult {
     /// crf ที่หาให้กับคะแนนของฉากที่ลอง ไม่ใช่คะแนนที่วัดทั้งไฟล์ · ไม่ได้ตั้งคะแนนคือ None
     #[serde(skip_serializing_if = "Option::is_none")]
     pub found: Option<AimedCrf>,
+}
+
+impl EncodeResult {
+    /// ทุกไฟล์กับขนาด เรียงตามเรื่อง
+    pub fn files(&self) -> impl Iterator<Item = (&Path, u64)> {
+        let rest = self.rest.iter().map(|f| (Path::new(&f.path), f.size));
+        std::iter::once((Path::new(&self.path), self.size)).chain(rest)
+    }
+
+    /// ขนาดรวมทุกไฟล์
+    pub fn total(&self) -> u64 {
+        self.files().map(|(_, size)| size).sum()
+    }
 }
 
 /// ค่าที่ใช้ด้วยกันไม่ได้ หรือควรเตือนก่อนเริ่ม · field ชี้ช่องบนหน้าจอ เช่น container video.bits rate.crf

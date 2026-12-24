@@ -95,8 +95,12 @@ impl VideoJob<'_> {
             return vec![];
         };
         let fps = self.src.video.fps;
-        let start = timing::cut_start(from, fps);
-        let mut args = open_at(&self.src.tools, Path::new(&self.src.path), start);
+        let open = |at: f64| open_at(&self.src.tools, Path::new(&self.src.path), at);
+        if self.frames.is_some() {
+            // ท่อนจบด้วยจำนวนเฟรม จบด้วยเวลาแล้วขอบของสองท่อนขาดหรือซ้ำได้
+            return open((from - 0.5 / fps.max(1.0)).max(0.0));
+        }
+        let mut args = open(timing::cut_start(from, fps));
         let secs = timing::cut_secs(self.lands_on(from), to, fps);
         args.extend(["-t".into(), format!("{secs:.6}")]);
         args

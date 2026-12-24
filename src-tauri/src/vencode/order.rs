@@ -82,6 +82,11 @@ impl Order<'_> {
         }
     }
 
+    pub(super) fn ffmpeg_args(&self) -> Vec<OsString> {
+        let words = self.ffmpeg.words().into_iter();
+        words.map(OsString::from).collect()
+    }
+
     /// รันจนจบ on ได้ความคืบหน้า
     pub fn run(
         &self,
@@ -100,14 +105,8 @@ impl Order<'_> {
             };
             return round.run(cx, scratch, on);
         }
-        let args: Vec<OsString> = self
-            .ffmpeg
-            .words()
-            .into_iter()
-            .map(OsString::from)
-            .collect();
         let mut progress = Progress::default();
-        let end = proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |l| {
+        let end = proc::run(cx, scratch.cwd(), "ffmpeg", &self.ffmpeg_args(), &mut |l| {
             if progress.read(l) {
                 on(&progress);
             }

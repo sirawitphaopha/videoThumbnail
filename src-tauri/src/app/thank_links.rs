@@ -248,6 +248,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     ("knip.dev", "https://knip.dev/"),
     ("jscpd.dev", "https://jscpd.dev/"),
     (
+        "github.com/alexheretic/ab-av1",
+        "https://github.com/alexheretic/ab-av1",
+    ),
+    (
         "github.com/crate-ci/typos",
         "https://github.com/crate-ci/typos",
     ),

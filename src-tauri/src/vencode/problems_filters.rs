@@ -88,12 +88,6 @@ fn check_crop(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
             "ภาพสลับเส้นที่ยังไม่ได้แก้ ขอบบนต้องหารด้วยสี่ลงตัว ไม่งั้นสีของสองครึ่งภาพสลับกัน",
         );
     }
-    if !src.dv.is_empty() {
-        f.tell(
-            "crop",
-            "ตัดขอบแล้วข้อมูล Dolby Vision ไม่ตรงกับภาพอีกต่อไป ไฟล์ใหม่จะเหลือ HDR10",
-        );
-    }
 }
 
 fn check_pad(f: &mut Found, v: &VideoJob) {

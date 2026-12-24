@@ -16,6 +16,11 @@ async function ask(options: Record<string, unknown>): Promise<string[]> {
 export const pickVideos = () =>
   ask({ multiple: true, title: "เลือกไฟล์หนังที่จะแปลง", filters: [{ name: "ไฟล์หนัง", extensions: MOVIE_EXT }] });
 export const pickVideoFolders = () => ask({ multiple: true, directory: true, title: "เลือกโฟลเดอร์ที่มีไฟล์หนัง" });
+/** แผ่นหนัง (แผน encode ชั้น 5.3) */
+export const pickDiscFolder = async () =>
+  (await ask({ directory: true, title: "เลือกโฟลเดอร์หรือไดรฟ์ของแผ่น" }))[0] ?? null;
+export const pickDiscFile = async () =>
+  (await ask({ title: "เลือกไฟล์ ISO ของแผ่น", filters: [{ name: "ไฟล์ ISO", extensions: ["iso"] }] }))[0] ?? null;
 export const pickOutFolder = async () => (await ask({ directory: true, title: "เลือกโฟลเดอร์เก็บไฟล์ใหม่" }))[0] ?? null;
 export const pickPresetFile = async () =>
   (await ask({ title: "เลือกไฟล์ชุดค่า", filters: [{ name: "ชุดค่า encode", extensions: ["json"] }] }))[0] ?? null;

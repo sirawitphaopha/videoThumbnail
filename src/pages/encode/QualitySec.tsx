@@ -208,7 +208,12 @@ function Estimate({ pg }: { pg: EncodePg }) {
           ลองคาดขนาด
         </button>
       )}
-      <span className="enc-estout" data-enc-est-out role="status">
+      <span
+        className="enc-estout"
+        data-grew={(!trying && one?.est && one.est.bytes > one.x.source!.size) || undefined}
+        data-enc-est-out
+        role="status"
+      >
         {trying ? (
           <>
             กำลังลอง {trying.at} จาก {trying.all} เรื่อง

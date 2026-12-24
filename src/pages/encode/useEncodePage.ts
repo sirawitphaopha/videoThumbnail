@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ENCODE_SET_DEFAULT, type EncodeItem, type EncodeSet, type EncodeSpec, type MyPreset } from "../../lib/api";
 import { useChecks } from "../../lib/encode/checks";
+import { useDynamics } from "../../lib/encode/dynamic";
 import { useFreshExes } from "../../lib/encode/exes";
 import { hideResume, setEditFail, useEncodeQueue } from "../../lib/encode/queue";
+import { useSegmentPlans } from "../../lib/encode/segments";
 import { driveOf, encodeDrives, encodeTable, myPresets } from "../../lib/encode/shared";
 import type { EncodeReq } from "../../lib/encodeBus";
 import { usePageActive } from "../../lib/pageActive";
 import { useSettings } from "../../lib/settings";
 import { startBlock } from "./startBlock";
+import { discApi } from "../../lib/api/disc";
 import { useEncodeActs } from "./useEncodeActs";
 import { useFileDrop } from "./useFileDrop";
 import { useRowSelect } from "./useRowSelect";
@@ -21,6 +24,8 @@ export type Dlg =
   /** start ค้างคำสั่งเริ่มไว้ เลือกโฟลเดอร์เสร็จแล้วเริ่มต่อ */
   | { kind: "dir"; start?: { ids?: string[] } }
   | { kind: "trash"; item: EncodeItem }
+  /** ลบท่อนที่เก็บไว้ทำต่อ */
+  | { kind: "segdrop"; item: EncodeItem }
   | { kind: "save" }
   | { kind: "del"; preset: MyPreset }
   | { kind: "shutdown" }
@@ -30,6 +35,8 @@ export type Dlg =
   | { kind: "adv"; preset?: MyPreset }
   /** ห้องลองค่าจากหัวข้อคุณภาพ bind คือช่องที่ลอง */
   | { kind: "lab"; bind: string }
+  /** เปิดหนังจากแผ่น path คือแผ่นที่ลากมาหรือเลือกโฟลเดอร์แล้วเจอว่าเป็นแผ่น */
+  | { kind: "disc"; path?: string }
   /** หาเรื่องที่แปลงแล้วคุ้มในคลัง */
   | { kind: "worth" };
 
@@ -53,7 +60,10 @@ export function useEncodePage({ req, onConsumed }: { req: EncodeReq | null; onCo
   const [dlg, setDlg] = useState<Dlg | null>(null);
 
   const waiting = useMemo(() => items.filter((x) => x.state === "wait" && !x.bad), [items]);
-  const checks = useChecks([...new Set([...tools.target.items, ...waiting])]);
+  const asked = [...new Set([...tools.target.items, ...waiting])],
+    checks = useChecks(asked),
+    segments = useSegmentPlans(asked, set.jobs),
+    dynamic = useDynamics(asked);
   const broken = queue?.broken ?? null;
   const block = startBlock({ items, waiting, checks, broken, loaded: !!queue });
 
@@ -85,8 +95,15 @@ export function useEncodePage({ req, onConsumed }: { req: EncodeReq | null; onCo
     if (!set.dir) setDlg({ kind: "dir", start: { ids } });
     else await acts.start(ids);
   };
+  /** ไฟล์กับโฟลเดอร์จากผู้ใช้ · เป็นแผ่นต้องเลือกเรื่องก่อน เอาทุกไฟล์ในแผ่นเข้าคิวแล้วได้เมนูกับโลโก้เป็นร้อย */
+  const bring = async (paths: string[]) => {
+    const discs = paths.length ? await discApi.find(paths).catch(() => []) : [],
+      films = paths.filter((p) => !discs.includes(p));
+    if (films.length) await acts.add(films.map((path) => ({ path })));
+    if (discs[0]) setDlg({ kind: "disc", path: discs[0] });
+  };
   const over = useFileDrop((paths) => {
-    if (!broken) void acts.add(paths.map((path) => ({ path })));
+    if (!broken) void bring(paths);
   });
 
   return {
@@ -105,10 +122,13 @@ export function useEncodePage({ req, onConsumed }: { req: EncodeReq | null; onCo
     drive: driveOf(set.dir, drives.data),
     waiting,
     checks,
+    segments,
+    dynamic,
     block,
     dlg,
     setDlg,
     start,
+    bring,
     over,
     acts,
     select,

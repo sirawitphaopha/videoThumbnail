@@ -161,7 +161,7 @@ impl Hunt<'_> {
             pct,
             eta: eta(self.started, pct),
             fps: coding.map(|p| p.fps),
-            bytes: 0,
+            ..Step::default()
         });
     }
 

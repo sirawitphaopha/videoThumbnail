@@ -274,6 +274,9 @@
   color: var(--ok-ink);
   font-variant-numeric: tabular-nums;
 }
+.enc-estout[data-grew] {
+  color: var(--warn-ink);
+}
 .enc-estout b {
   color: var(--txt);
 }

@@ -15,6 +15,7 @@ use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::testkit::{TempDir, tools};
 use crate::vencode::cmds::Before;
 use crate::vencode::look::EncodeLook;
+use crate::vencode::segment::Split;
 use crate::vencode::size::Estimate;
 use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult, EncodeSpec};
@@ -59,6 +60,8 @@ pub struct World {
     pub slow_looks: AtomicBool,
     /// ใช้เครื่องยนต์จริงแทนของปลอม
     pub engine: AtomicBool,
+    /// เครื่องยนต์จริงแบ่งท่อนละกี่วินาที ศูนย์คือเท่าโปรแกรมจริง
+    pub long: AtomicUsize,
     /// เรื่องที่ทำคะแนนที่ตั้งไม่ได้
     cannot: Mutex<Vec<String>>,
     /// ที่รู้ก่อนเริ่มแปลงกับค่าที่ใช้แปลงจริง
@@ -186,7 +189,7 @@ impl Host for Fake {
     }
     fn encode(
         &self,
-        _id: &str,
+        id: &str,
         job: &EncodeJob,
         before: Before,
         stop: Stop,
@@ -198,7 +201,17 @@ impl Host for Fake {
         self.most_at_once.fetch_max(now, Ordering::SeqCst);
         self.note(format!("เริ่ม {name}"));
         let made = if self.engine.load(Ordering::SeqCst) {
-            really_encode(job, before.expect, &stop)
+            let long = match self.long.load(Ordering::SeqCst) {
+                0 => crate::vencode::segment::LONG,
+                secs => secs as f64,
+            };
+            let split = Split {
+                id,
+                seconds: before.seconds,
+                jobs: 200,
+                long,
+            };
+            really_encode(job, &split, before.expect, &stop)
         } else {
             while self.act_of(&name) == Act::Hold && !stop() {
                 std::thread::sleep(Duration::from_millis(1));
@@ -256,11 +269,12 @@ impl Host for Fake {
 
 fn really_encode(
     job: &EncodeJob,
+    split: &Split,
     expect: Option<u64>,
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Result<EncodeResult, ApplyProblem> {
     let work = TempDir::new("venc-queue-work");
-    run::encode(
+    run::encode_split(
         job,
         &Ctx {
             tools: &tools(),
@@ -271,6 +285,7 @@ fn really_encode(
             stop,
             emit: &|_| {},
         },
+        split,
     )
 }
 

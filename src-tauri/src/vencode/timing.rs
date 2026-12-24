@@ -194,12 +194,24 @@ pub fn shown_between(tools: &Path, path: &Path, from: f64, to: f64) -> Result<Ve
     Ok(all)
 }
 
+/// มีกี่เวลาที่ไม่ซ้ำกันทั้งไฟล์ · จำนวนเฟรมครบแต่เวลาซ้ำหรือหาย ภาพจะไม่ตรงเสียง
+pub fn count_times(tools: &Path, path: &Path) -> Result<u64, String> {
+    let text = shown_times(tools, path, "%+999999", whole_read(path))?.unwrap_or_default();
+    let mut all: Vec<f64> = runs_of(&text).into_iter().flatten().collect();
+    all.sort_by(f64::total_cmp);
+    all.dedup();
+    Ok(all.len() as u64)
+}
+
+/// อ่านหัวแพ็กเก็ตทั้งไฟล์ หนังบลูเรย์ 50 GB บนฮาร์ดดิสก์ใช้หลายนาที เผื่อที่ 20 MB ต่อวินาที
+fn whole_read(path: &Path) -> Duration {
+    let size = std::fs::metadata(path).map_or(0, |m| m.len());
+    PROBE_TIMEOUT + Duration::from_secs(size / 20_000_000)
+}
+
 /// เฟรมเรตของช่วงที่เร็วสุดทั้งเรื่อง อ่านหัวแพ็กเก็ตทั้งไฟล์ ใช้เฉพาะเมื่อสุ่มดูแล้วพลาด
 pub fn peak_of(tools: &Path, path: &Path) -> Result<Option<f64>, String> {
-    // อ่านทั้งไฟล์ หนังบลูเรย์ 50 GB บนฮาร์ดดิสก์ใช้หลายนาที เผื่อที่ 20 MB ต่อวินาที
-    let size = std::fs::metadata(path).map_or(0, |m| m.len());
-    let wait = PROBE_TIMEOUT + Duration::from_secs(size / 20_000_000);
-    let text = shown_times(tools, path, "%+999999", wait)?.unwrap_or_default();
+    let text = shown_times(tools, path, "%+999999", whole_read(path))?.unwrap_or_default();
     Ok(Sampled(runs_of(&text)).peak())
 }
 

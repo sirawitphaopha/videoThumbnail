@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use super::*;
 use crate::app::testkit::TempDir;
 use crate::vencode::shelf::testkit::{all_are, encoded, ids, text, write};
+use crate::vencode::spec::MadeFile;
 
 struct Nest {
     dir: TempDir,
@@ -115,6 +116,31 @@ fn trash_takes_only_the_encoded_file() {
         let src = n.at(&format!("{id}.ต้น.mkv"));
         assert_eq!(std::fs::read_to_string(src).unwrap(), format!("ต้นฉบับ {id}"));
     }
+}
+
+/// เรื่องที่แบ่งไฟล์ ลงถังครบทุกไฟล์ ไฟล์แรกไปท้ายสุด · ไฟล์ไหนถูกแก้หรือเป็นต้นฉบับของเรื่องอื่น ไม่ลบสักไฟล์
+#[test]
+fn every_piece_goes_together_or_not_at_all() {
+    let n = Nest::new("shelf-pieces");
+    let mut film = n.film("ก");
+    let second = n.at("ก-002.mkv");
+    std::fs::write(&second, "ท่อนสอง").unwrap();
+    film.result.rest = vec![MadeFile {
+        path: text(&second),
+        size: std::fs::metadata(&second).unwrap().len(),
+    }];
+    write(&n.file, vec![film.clone()]);
+    let done = n.trash(&["ก"], &[text(&second).to_uppercase()]).unwrap();
+    assert!(why(&done)[0].1.contains("ในคิวยังมี"), "{done:?}");
+    film.result.rest[0].size += 1;
+    write(&n.file, vec![film.clone()]);
+    let done = n.trash(&["ก"], &[]).unwrap();
+    assert!(why(&done)[0].1.contains("ขนาดไม่เท่า"), "{done:?}");
+    assert!(n.sent.borrow().is_empty());
+    film.result.rest[0].size -= 1;
+    write(&n.file, vec![film]);
+    assert!(n.trash(&["ก"], &[]).unwrap().refused.is_empty());
+    assert_eq!(*n.sent.borrow(), [second, n.at("ก.mkv")]);
 }
 
 /// ทุกด่าน พังทีละข้อ ไฟล์ต้องอยู่ที่เดิมและรายการยังอยู่ พร้อมเหตุผลของข้อนั้น

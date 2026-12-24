@@ -48,7 +48,7 @@ fn stopping_at_any_stage_leaves_nothing() {
     assert_eq!(hash(&src), print, "ไฟล์ต้นทางต้องไม่ถูกแตะแม้ไบต์เดียว");
     let left: Vec<_> = crate::app::inflight::pending()
         .into_iter()
-        .filter(|e| e.path.contains("ใหม่.partial"))
+        .filter(|e| e.path.starts_with(&*dir.path().to_string_lossy()))
         .collect();
     assert!(left.is_empty(), "ทะเบียนไฟล์ทำค้างยังจำอยู่ {left:?}");
 }

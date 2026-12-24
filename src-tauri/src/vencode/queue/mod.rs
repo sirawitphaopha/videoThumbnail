@@ -2,12 +2,14 @@
 //! store.rs ตัวคิวกับทางแก้ทุกทาง file.rs ไฟล์ encode-queue.json · intake.rs รับไฟล์กับอ่านเบื้องหลัง sources.rs ผลอ่านที่จำไว้
 //! looks.rs หาขอบดำกับภาพสลับเส้นเบื้องหลัง · edit.rs คำสั่งแก้รายการ langs.rs กฎภาษา · start.rs ตรวจก่อนเริ่ม space.rs ที่ว่าง run.rs เดินคิว notice.rs ข้อความแจ้งเตือน
 //! aim.rs หา crf ของเรื่องที่ตั้งคะแนนไว้ เป็นขั้นแรกก่อนแปลง (แผน encode ชั้น 4.3)
+//! parts.rs ท่อนที่เก็บไว้ทำต่อของแต่ละเรื่อง ไม่ให้เหลือค้างโดยไม่มีใครรู้ (BUGS ข้อ 1164)
 //! trash.rs ส่งต้นฉบับลงถังขยะ · host.rs ของนอกคิวที่คิวต้องใช้ ของจริงอยู่ real.rs เทสใส่ของปลอม · cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::look::EncodeLook;
 use super::power::After;
+use super::segment::SegmentsKept;
 use super::size::Estimate;
 use super::spec::{EncodeJob, EncodeResult};
 use super::target::CrfFound;
@@ -22,6 +24,7 @@ mod intake;
 mod langs;
 mod looks;
 mod notice;
+mod parts;
 mod real;
 mod run;
 mod sources;
@@ -106,6 +109,9 @@ pub struct EncodeItem {
     pub estimate: Option<Estimate>,
     /// ผลหา crf ที่ยังตรงกับค่าตอนนี้ ล้างพร้อม estimate
     pub found: Option<CrfFound>,
+    /// ท่อนที่เสร็จแล้วเก็บไว้ทำต่อ มีเฉพาะเรื่องที่หยุด ล้ม หรือปิดโปรแกรมกลางทาง
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segments: Option<SegmentsKept>,
     /// ส่งต้นฉบับลงถังขยะแล้ว
     pub trashed: bool,
     /// มิลลิวินาทีนับจาก 1970

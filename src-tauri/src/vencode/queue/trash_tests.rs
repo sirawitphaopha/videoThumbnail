@@ -4,7 +4,7 @@ use super::super::testkit::*;
 use super::*;
 use crate::scene::SceneJob;
 use crate::scene::coded::{JoinJob, Part};
-use crate::vencode::spec::EncodeJob;
+use crate::vencode::spec::{EncodeJob, MadeFile};
 
 /// คิวที่มีหนึ่งเรื่องแปลงเสร็จ ต้นฉบับกับไฟล์ใหม่มีอยู่จริง
 fn finished(tag: &str) -> (Bench, String, PathBuf, PathBuf) {
@@ -45,6 +45,27 @@ fn a_finished_film_can_be_trashed_once() {
     let why = b.queue.trash_source(&id).unwrap_err();
     assert!(why.detail[0].contains("ไปแล้ว"));
     assert_eq!(b.world.trashed.lock().unwrap().len(), 1);
+}
+
+/// แบ่งเป็นหลายไฟล์แล้วไฟล์ที่สองหาย ต้นฉบับเป็นที่เดียวที่มีครบ
+#[test]
+fn a_missing_piece_keeps_the_source() {
+    let (b, id, ..) = finished("venc-t-piece");
+    let second = b.dir.path().join("ใหม่-002.mkv");
+    let rest = MadeFile {
+        path: second.to_string_lossy().into(),
+        size: 3,
+    };
+    b.queue
+        .record(|g| g.items[0].result.as_mut().unwrap().rest = vec![rest])
+        .unwrap();
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("หาไฟล์ใหม่ไม่เจอ"), "{why:?}");
+    std::fs::write(&second, "กขค").unwrap();
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert!(why.detail[0].contains("ขนาดไม่เท่า"), "{why:?}");
+    std::fs::write(&second, "abc").unwrap();
+    b.queue.trash_source(&id).unwrap();
 }
 
 /// ชั้นไฟล์ที่แปลงบอกได้ว่าต้นฉบับอยู่ในถังขยะ ไม่ใช่หายไปเฉย ๆ (BUGS ข้อ 1105)

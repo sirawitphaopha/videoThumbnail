@@ -11,6 +11,7 @@ import {
   type EncodeItem,
   type QueueProblem,
 } from "../../lib/api";
+import { segmentApi } from "../../lib/api/segments";
 import { refreshExes } from "../../lib/encode/exes";
 import { flushEdits } from "../../lib/encode/queue";
 import { encodeDrives } from "../../lib/encode/shared";
@@ -95,6 +96,17 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
       });
     });
 
+  const dropSegments = (it: EncodeItem) =>
+    run("segments", "ลบท่อนที่เก็บไว้ไม่ได้", async () => {
+      await segmentApi.drop(it.id);
+      toast({
+        kind: "ok",
+        ms: 3000,
+        title: "ลบท่อนที่เก็บไว้แล้ว",
+        detail: it.segments ? `ได้ที่คืน ${fmtSize(it.segments.bytes)}` : undefined,
+      });
+    });
+
   return {
     busy,
     refused,
@@ -104,6 +116,7 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
     add,
     start,
     trash,
+    dropSegments,
     bad,
     toast,
     /** ไฟล์คิวเสีย อ่านอีกครั้ง หรือเก็บไฟล์เดิมไว้แล้วเริ่มคิวใหม่ */

@@ -16,6 +16,7 @@ import { CardIcon, Phr, Skel, dropClick } from "../../components/ui";
 import type { EncodeItem } from "../../lib/api";
 import { MOVIE_EXT } from "../../lib/api";
 import { reload } from "../../lib/encode/queue";
+import { keptOf } from "../../lib/encode/segments";
 import { pickVideos } from "./pick";
 import QueueList from "./QueueList";
 import type { EncodePg } from "./useEncodePage";
@@ -131,12 +132,14 @@ function QueueHead({ pg }: { pg: EncodePg }) {
 
 /** เปิดโปรแกรมมาแล้วมีเรื่องค้าง ไม่เริ่มเอง รอให้กด */
 function Resume({ pg }: { pg: EncodePg }) {
-  const why = pg.block?.text;
+  const why = pg.block?.text,
+    kept = pg.waiting.some(keptOf);
   return (
     <div className="enc-resume" role="status" data-enc-resume>
       <IcClock size={16} />
       <span>
-        <b>มีคิวค้างจากครั้งก่อน {pg.waiting.length} เรื่อง</b> เรื่องที่ทำค้างอยู่จะเริ่มใหม่ตั้งแต่ต้น
+        <b>มีคิวค้างจากครั้งก่อน {pg.waiting.length} เรื่อง</b>{" "}
+        {kept ? "เรื่องที่แบ่งท่อนไว้ทำต่อจากท่อนที่เหลือ" : "เรื่องที่ทำค้างอยู่จะเริ่มใหม่ตั้งแต่ต้น"}
       </span>
       <button
         type="button"

@@ -93,6 +93,9 @@ pub fn forget(file: &Path, ids: &[String]) -> Result<Done, String> {
     })
 }
 
+const CHANGED: &str =
+    "ไฟล์ขนาดไม่เท่าตอนแปลงเสร็จ อาจถูกแก้หรือเป็นคนละไฟล์กัน จึงไม่ลบให้ ตรวจดูแล้วลบเองใน Explorer ได้";
+
 /// ของนอกรายการที่ต้องดูก่อนลบ
 pub struct Bin<'a> {
     /// ไฟล์ที่คิวยังต้องใช้เป็นต้นฉบับ
@@ -109,7 +112,15 @@ pub fn trash(file: &Path, ids: &[String], bin: &Bin) -> Result<Done, String> {
     for e in picked(&all, ids) {
         let sent = check(e, &all, bin.needed)
             .map_err(String::from)
-            .and_then(|()| (bin.trash)(Path::new(&e.path)));
+            .and_then(|()| {
+                // ไฟล์แรกไปท้ายสุด ไฟล์อื่นลงถังไม่ได้ รายการยังชี้ไฟล์ที่มีอยู่ กดซ้ำได้
+                let mut files: Vec<&Path> = e.result.files().skip(1).map(|(f, _)| f).collect();
+                files.push(Path::new(&e.path));
+                files
+                    .into_iter()
+                    .filter(|f| f.exists())
+                    .try_for_each(bin.trash)
+            });
         match sent {
             Ok(()) => gone.push(e.id.clone()),
             Err(why) => refused.push(Refused::new(e, why)),
@@ -121,11 +132,13 @@ pub fn trash(file: &Path, ids: &[String], bin: &Bin) -> Result<Done, String> {
 
 fn check(e: &Encoded, all: &[Encoded], needed: &[String]) -> Result<(), &'static str> {
     let path = Path::new(&e.path);
-    let place = key(&e.path);
-    if all.iter().any(|other| key(&other.src) == place) {
+    // เรื่องที่แบ่งไฟล์ ทุกไฟล์ต้องไม่ใช่ต้นฉบับของใคร
+    let rest = e.result.rest.iter().map(|f| key(&f.path));
+    let places: Vec<String> = std::iter::once(key(&e.path)).chain(rest).collect();
+    if all.iter().any(|other| places.contains(&key(&other.src))) {
         return Err("ไฟล์นี้เป็นต้นฉบับของอีกเรื่องที่แปลงไว้ จึงไม่ลบให้");
     }
-    if needed.iter().any(|src| key(src) == place) {
+    if needed.iter().any(|src| places.contains(&key(src))) {
         return Err("ในคิวยังมีเรื่องที่ต้องใช้ไฟล์นี้เป็นต้นฉบับ");
     }
     let meta = std::fs::metadata(path)
@@ -133,9 +146,16 @@ fn check(e: &Encoded, all: &[Encoded], needed: &[String]) -> Result<(), &'static
         .filter(std::fs::Metadata::is_file);
     let size = meta.ok_or(NOT_THERE)?.len();
     if size != e.result.size {
-        return Err(
-            "ไฟล์ขนาดไม่เท่าตอนแปลงเสร็จ อาจถูกแก้หรือเป็นคนละไฟล์กัน จึงไม่ลบให้ ตรวจดูแล้วลบเองใน Explorer ได้",
-        );
+        return Err(CHANGED);
+    }
+    // ไฟล์ที่เหลือของเรื่องที่แบ่งไฟล์ · ไฟล์ที่ไม่อยู่แล้วไม่ต้องลบ
+    for (rest, was) in e.result.files().skip(1) {
+        if std::fs::metadata(rest).is_ok_and(|m| m.len() != was) {
+            return Err(CHANGED);
+        }
+        if rest.exists() && !not_in_use(rest) {
+            return Err("ไฟล์เปิดอยู่ในโปรแกรมอื่น ปิดก่อนแล้วลองใหม่");
+        }
     }
     // ชื่อต่างกันแต่เป็นไฟล์เดียวกันได้ (hard link ทางลัดของโฟลเดอร์) จึงดูเลขประจำไฟล์ · ไฟล์เดียวกันขนาดเท่ากันเสมอ ไม่ต้องเปิดทุกต้นฉบับ
     let me = file_id(path).ok_or("อ่านเลขประจำไฟล์ไม่ได้ จึงบอกไม่ได้ว่าเป็นไฟล์เดียวกับต้นฉบับไหม")?;

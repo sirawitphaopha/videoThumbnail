@@ -145,8 +145,44 @@ fn pump(
     })
 }
 
+/// วัดกับงานสั้น 48 เฟรมตอนเครื่องเต็ม ว่างราวหนึ่งในห้าครั้ง หกครั้งติดกันแทบไม่เกิด
+const EMPTY_TRIES: usize = 6;
+
 /// รันจนจบ on_line ได้ทุกบรรทัดของช่องผลปกติ · กดหยุดแล้วฆ่าเครื่องมือภายในหนึ่งในสิบวินาที
 pub fn run(
+    cx: &Ctx,
+    cwd: &Path,
+    tool: &str,
+    args: &[OsString],
+    on_line: &mut dyn FnMut(&str),
+) -> Result<End, String> {
+    for _ in 1..EMPTY_TRIES {
+        let end = once(cx, cwd, tool, args, on_line)?;
+        match &end {
+            End::Done(log) if came_out_empty(args, log) => clear_empty(cwd, args),
+            _ => return Ok(end),
+        }
+    }
+    once(cx, cwd, tool, args, on_line)
+}
+
+/// vvenc ใน ffmpeg 9.1 เครื่องเต็มแล้วงานที่สั้นกว่าราว 80 เฟรมบางครั้งไม่คืนเฟรมออกมาเลย ทั้งที่รับไปครบและจบรหัสสำเร็จ
+/// ทำใหม่แล้วได้ ลดเธรดไม่ช่วย (BUGS ข้อ 1164 · 24 ธ.ค. 2569)
+fn came_out_empty(args: &[OsString], log: &Log) -> bool {
+    args.iter().any(|a| a == "libvvenc") && log.lines().any(|l| l.contains("nothing was encoded"))
+}
+
+/// คำสั่งไม่เขียนทับไฟล์ใด ไฟล์ที่มีแต่หัวต้องเอาออกก่อนทำใหม่ · ffmpeg เพิ่งสร้างเองรอบนี้ ถ้ามีอยู่ก่อนมันไม่เริ่ม
+fn clear_empty(cwd: &Path, args: &[OsString]) {
+    if args.iter().any(|a| a == "-n")
+        && let Some(file) = args.last().map(|a| cwd.join(a))
+        && std::fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() < 4096)
+    {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+fn once(
     cx: &Ctx,
     cwd: &Path,
     tool: &str,

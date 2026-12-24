@@ -64,6 +64,7 @@ impl Queue {
             item.found = Some(found);
         }
         before.expect = item.estimate.as_ref().map(|e| e.high);
+        before.seconds = item.estimate.as_ref().map(|e| e.seconds);
         Ok(before)
     }
 }

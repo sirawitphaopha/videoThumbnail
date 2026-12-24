@@ -34,6 +34,7 @@ export function simItems(S) {
         crop: null,
         burn: null,
         zones: [],
+        segments: "auto",
       },
       preset: o.preset ?? "",
       presetName: o.presetName ?? "",
@@ -140,6 +141,8 @@ export function simItems(S) {
         // ขอบ ซับ และช่วงเวลา เป็นของเรื่องนั้นเรื่องเดียว null คือเลิกใช้ ไม่ส่งมาคือไม่แตะ
         for (const k of ["crop", "burn", "zones"]) if (own[k] !== undefined) item.job[k] = own[k];
         if (spec || tracks || ["crop", "burn", "zones"].some((k) => own[k] !== undefined)) item.estimate = null;
+        // ป้ายภาพไม่เปลี่ยนขนาดไฟล์
+        if (own.view !== undefined) item.job.view = own.view;
         if (item.state === "done") reset(item);
       }
       S.changed();

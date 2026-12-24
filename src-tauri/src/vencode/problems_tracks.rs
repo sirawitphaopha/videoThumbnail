@@ -7,6 +7,9 @@ use super::source::SourceInfo;
 use super::spec::EncodeJob;
 use super::tracks::{Tracks, audio_label, converted_codec, sub_label};
 
+/// เล็กกว่านี้ไฟล์เดียวอาจไม่พอสำหรับเฟรมหลักสองเฟรมของภาพ 4K
+const LEAST_SPLIT: u32 = 10;
+
 pub(super) fn check_tracks(
     f: &mut Found,
     job: &EncodeJob,
@@ -85,6 +88,22 @@ pub(super) fn check_tracks(
 }
 
 /// บท ฟอนต์ ปก ที่กล่องเก็บไม่ได้
+/// แบ่งไฟล์ทำได้เฉพาะ MKV ตัวแบ่งคือ mkvmerge
+pub(super) fn check_split(f: &mut Found, job: &EncodeJob, container: &Container) {
+    let each = job.spec.split_mb;
+    if each == 0 {
+        return;
+    }
+    if container.id != "mkv" {
+        f.block(
+            "splitMb",
+            format!("แบ่งไฟล์ได้เฉพาะ MKV ตอนนี้เลือก {}", container.label),
+        );
+    } else if each < LEAST_SPLIT {
+        f.block("splitMb", format!("แบ่งไฟล์ละน้อยกว่า {LEAST_SPLIT} MB ไม่ได้"));
+    }
+}
+
 pub(super) fn check_extras(f: &mut Found, job: &EncodeJob, src: &SourceInfo, c: &Container) {
     if c.id == "raw" {
         return;

@@ -1,0 +1,68 @@
+/* หน้าต่างเปิดหนังจากแผ่น (แผน encode ชั้น 5.3) · แถวของเรื่องใช้กรอบเดียวกับแถวไดรฟ์ */
+.disc-ask,
+.disc-dir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.disc-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.disc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.disc-title {
+  flex: none;
+  width: 100%;
+}
+.disc-long {
+  flex: none;
+  width: 118px;
+  font-variant-numeric: tabular-nums;
+}
+/* ช่องไฟแยกข้อมูลแต่ละอย่าง ไม่ใช้เครื่องหมายคั่น */
+.disc-facts {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+.disc-facts > * {
+  min-width: 0;
+}
+.disc-facts > [data-elip] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.disc-none {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.disc-out {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+}
+.disc-k {
+  color: var(--txt3);
+}
+.disc-go {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.disc-go progress {
+  width: 100%;
+}

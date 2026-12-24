@@ -156,7 +156,13 @@ pub fn source_trashed(file: &Path, src: &str) -> Result<(), String> {
 /// เปลี่ยนชื่อหรือย้ายไฟล์จากในโปรแกรม รายการตามไปที่ใหม่ ไม่งั้นขึ้นว่าหาไฟล์ไม่เจอและหลุดจากชั้น · คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
 /// คืนว่ามีรายการไหนตามไปไหม ไม่มีไม่เขียนไฟล์
 pub fn moved(file: &Path, pairs: &[(String, String)]) -> Result<bool, String> {
-    let places = |e: &Encoded| [key(&e.path), key(&e.src)];
+    let places = |e: &Encoded| {
+        let rest = e.result.rest.iter().map(|f| key(&f.path));
+        [key(&e.path), key(&e.src)]
+            .into_iter()
+            .chain(rest)
+            .collect::<Vec<_>>()
+    };
     let ours = |all: &[Encoded]| {
         let from: HashSet<String> = pairs.iter().map(|(from, _)| key(from)).collect();
         all.iter()
@@ -168,7 +174,11 @@ pub fn moved(file: &Path, pairs: &[(String, String)]) -> Result<bool, String> {
     }
     change(file, |all| {
         for (from, to) in pairs {
-            for path in all.iter_mut().flat_map(|e| [&mut e.path, &mut e.src]) {
+            let paths = all.iter_mut().flat_map(|e| {
+                let rest = e.result.rest.iter_mut().map(|f| &mut f.path);
+                [&mut e.path, &mut e.src].into_iter().chain(rest)
+            });
+            for path in paths {
                 if same_path(path, from) {
                     path.clone_from(to);
                 }
@@ -187,8 +197,9 @@ pub fn edited(file: &Path, path: &str, size: u64) -> Result<bool, String> {
     change(file, |all| {
         for e in all.iter_mut().filter(|e| stale(e)) {
             e.result.size = size;
+            let total = e.result.total();
             if let Some(after) = &mut e.after {
-                after.size = size;
+                after.size = total;
             }
         }
     })?;

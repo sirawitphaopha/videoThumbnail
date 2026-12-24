@@ -8,8 +8,10 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::args::words;
 use super::source_parse::{add_frame_info, canvas_of, number, parse};
 use super::timing::{self, Rational, Sampled};
+use super::view::View;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 use crate::video::seek::runway;
 
@@ -78,6 +80,12 @@ pub struct VideoTrack {
     pub max_cll: String,
     /// โปรไฟล์ Dolby Vision เช่น 8.1
     pub dv: String,
+    /// ชั้นเสริมของโปรไฟล์ 7 mel หรือ fel ว่างคือไม่มีหรืออ่านไม่ได้
+    pub el: String,
+    /// ป้ายหนังสามมิติกับวิดีโอ 360 องศา
+    pub view: View,
+    /// มีข้อมูล HDR10+ รายฉาก · อยู่คู่กับ Dolby Vision ได้ จึงดูจาก hdr อย่างเดียวไม่ได้
+    pub plus: bool,
     #[serde(skip)]
     pub rate: Rational,
     /// เฟรมต่อวินาทีของช่วงที่เร็วสุดเท่าที่สุ่มเจอ
@@ -170,6 +178,9 @@ pub fn read(tools: &Path, path: &Path) -> Result<SourceInfo, String> {
         v.first = frame.time;
         add_frame_info(v, &frame.side);
     }
+    if v.dv.starts_with("7.") {
+        v.el = super::dynamic::layer(tools, path, v.stream);
+    }
     let constant = seen.constant(v.rate);
     v.vfr = constant.is_none();
     v.rate = constant.unwrap_or_else(|| Rational::near(seen.fps().unwrap_or(v.avg_fps)));
@@ -197,6 +208,29 @@ fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
         ));
     }
     serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))
+}
+
+/// จำนวนเฟรมในไฟล์ อ่านแค่หัวแพ็กเก็ต ไม่ถอดภาพ
+pub(super) fn count_packets(tools: &Path, file: &Path) -> Result<u64, String> {
+    let mut args: Vec<OsString> =
+        words("-v error -select_streams V:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0")
+            .into_iter()
+            .map(OsString::from)
+            .collect();
+    args.push(file.into());
+    let said = run_tool_timeout(tools, "ffprobe", &args, PROBE_TIMEOUT)?;
+    if !tool_succeeded("ffprobe", &said.status) {
+        return Err(output_fail("ffprobe", &said, true));
+    }
+    let text = String::from_utf8_lossy(&said.stdout);
+    let number = text.trim().trim_end_matches(',');
+    // ไฟล์ที่มีแต่หัว ไม่มีเฟรมเลย ffprobe จบสำเร็จแต่ไม่ตอบอะไร
+    if number.is_empty() {
+        return Ok(0);
+    }
+    number
+        .parse()
+        .map_err(|_| format!("นับเฟรมในไฟล์ไม่ได้ ได้คำตอบว่า {number:?}"))
 }
 
 /// ผืนของไฟล์ซับภาพ อ่านไม่ได้คือไม่รู้

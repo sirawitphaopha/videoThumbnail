@@ -1,6 +1,7 @@
 //! เดินคิว (BUGS ข้อ 1069 · รายงานข้อ 18.2.7 18.7.4) · เธรดเดียวคอยหยิบ เรื่องละหนึ่งเธรดคอยทำ พร้อมกันตามค่าตั้ง
 //! เรื่องที่พังไม่หยุดคิว · ปิดโปรแกรมกลางทาง เรื่องที่ทำอยู่กลับเป็นรอ · ผู้ใช้สั่งหยุดเองเป็นหยุด
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -16,7 +17,7 @@ use crate::vencode::codecs;
 use crate::vencode::power::After;
 use crate::vencode::spec::EncodeResult;
 use crate::vencode::target::CrfFound;
-use crate::vencode::{card_turn, history};
+use crate::vencode::{card_turn, history, segment};
 
 /// ไม่มีอะไรเปลี่ยนก็ตื่นมาดูทุกเท่านี้ ค่าตั้งทำพร้อมกันกี่เรื่องอยู่นอกคิว เปลี่ยนแล้วไม่มีใครปลุก
 const LOOK: Duration = Duration::from_millis(300);
@@ -204,11 +205,14 @@ impl Queue {
             let item = g.item(&pick.id).filter(|i| i.state == EncodeState::Wait)?;
             item.state = EncodeState::Work;
             item.problem = None;
+            item.segments = None;
             let mut item = item.clone();
             // ใส่ในสำเนาเท่านั้น แปลงซ้ำวันหลังใช้โฟลเดอร์ที่ตั้งไว้ตอนนั้น
             item.job.out_dir.clone_from(&pick.folder);
             let stop = Arc::new(AtomicBool::new(false));
             g.active.insert(pick.id.clone(), stop.clone());
+            // จดก่อนลงมือ ไฟดับกลางเรื่องแล้วยังรู้ว่าท่อนอยู่ไหน
+            g.remember_parts(&pick.id, &pick.folder);
             Some(Turn { item, stop })
         })
     }
@@ -228,7 +232,10 @@ impl Queue {
             ))
         });
         match made {
-            Ok(made) => self.done(&mut item, made),
+            Ok(made) => {
+                self.done(&mut item, made);
+                self.drop_parts(std::slice::from_ref(&item.id));
+            }
             Err(why) => self.not_done(&item, why, stopped()),
         }
         // เอาออกหลังแจ้งเตือนแล้ว คิวจึงไม่บอกว่าจบก่อนแจ้งเตือนของเรื่องสุดท้าย · ล็อกเป็นพิษ เธรดเดินคิวหยุดเองแล้ว
@@ -250,7 +257,7 @@ impl Queue {
             g.tally.done += 1;
             // ตัดมาแค่ช่วงเดียว เทียบกับทั้งเรื่องไม่ได้
             if item.job.whole_film() {
-                g.tally.saved += made.src_size as i64 - made.size as i64;
+                g.tally.saved += made.src_size as i64 - made.total() as i64;
                 g.tally.damaged += u32::from(made.damaged);
             }
             if let Some(kept) = g.item(&item.id) {
@@ -274,12 +281,15 @@ impl Queue {
             (_, true) => EncodeState::Stop,
             _ => EncodeState::Fail,
         };
+        // งานที่ส่งให้ทำมีโฟลเดอร์จริงใส่มาแล้ว (take)
+        let segments = segment::kept(Path::new(&item.job.out_dir), &item.id);
         let saved = self.record(|g| {
             if state == EncodeState::Fail {
                 g.tally.failed += 1;
             }
             if let Some(kept) = g.item(&item.id) {
                 kept.state = state;
+                kept.segments = segments;
                 if state != EncodeState::Wait {
                     kept.finished = Some(crate::grab::now_ms());
                     kept.problem = Some(why.into());

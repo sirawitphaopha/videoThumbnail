@@ -52,7 +52,7 @@ fn item(e: &Encoded, around: &Around, seen: &HashMap<PathBuf, Away>) -> EncodedI
         movie: film.map(|f| f.id.clone()).or_else(|| e.movie.clone()),
         movie_here: film.is_some(),
         path: e.path.clone(),
-        size: e.result.size,
+        size: e.result.total(),
         here: away == Away::No,
         away,
         cover_aspect: cover.as_ref().and_then(|c| c.aspect),

@@ -10,7 +10,8 @@ use super::picture::Borders;
 use super::problems_device::check_device;
 use super::problems_params::check_params;
 use super::problems_picture::check_picture;
-use super::problems_tracks::{check_extras, check_size, check_tracks};
+use super::problems_tracks::{check_extras, check_size, check_split, check_tracks};
+use super::problems_view::check_view;
 use super::problems_zones::check_zones;
 use super::source::SourceInfo;
 use super::spec::{EncodeJob, Problem, Rate};
@@ -54,6 +55,12 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
     check_cut(&mut f, job, src, codec);
     if codec.is_copy() {
         check_copy(&mut f, job);
+        if src.video.codec == "vvc" && src.is_mkv() {
+            f.block(
+                "video.encoder",
+                "ffmpeg ที่แนบมาคัดลอกภาพ H.266 จาก MKV แล้วเวลาของเฟรมเพี้ยน เลือกตัวเข้ารหัสแทน",
+            );
+        }
     } else {
         check_rate(&mut f, job, codec);
         check_aim(&mut f, job, src);
@@ -71,10 +78,12 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
     check_zones(&mut f, job, codec, video.as_ref().ok());
     if let Ok(v) = &video {
         check_device(&mut f, v);
+        check_view(&mut f, job, v);
     }
     let t = tracks::resolve(job, src, container);
     check_tracks(&mut f, job, src, container, &t);
     check_extras(&mut f, job, src, container);
+    check_split(&mut f, job, container);
     if job.spec.video.rate.mode == "size" && codec.takes("size") {
         check_size(&mut f, job, src, &t);
     }

@@ -115,8 +115,8 @@ impl Facts {
             container: container(&e.path),
             codec: codec.map_or_else(String::new, |c| c.codec.into()),
             bits: e.spec.video.bits,
-            kbps: kbps(e.result.size, e.result.duration),
-            size: e.result.size,
+            kbps: kbps(e.result.total(), e.result.duration),
+            size: e.result.total(),
             ..Self::default()
         }
     }

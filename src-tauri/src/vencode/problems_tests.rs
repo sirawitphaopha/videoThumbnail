@@ -85,6 +85,18 @@ fn copying_follows_the_source_kind() {
         problems(&job("copy", "mkv"), &s).is_empty(),
         "MKV รับชนิดเก่าได้"
     );
+    // ffmpeg 9.1 ทำเวลาของเฟรมเพี้ยนเฉพาะต้นฉบับ MKV
+    let mut h266 = paper();
+    h266.video.codec = "vvc".into();
+    assert!(h266.is_mkv());
+    expect(
+        &job("copy", "mp4"),
+        &h266,
+        "video.encoder",
+        true,
+        "H.266 จาก MKV",
+    );
+    assert!(!problems(&job("x265", "mkv"), &h266).iter().any(|p| p.block));
     let mut j = job("copy", "mkv");
     j.spec.picture.short = 720;
     expect(&j, &s, "video.encoder", true, "คัดลอกภาพเดิมแก้ภาพ");
@@ -107,9 +119,16 @@ fn hdr_never_fades_quietly() {
     let mut dv = hdr();
     dv.video.hdr = "dv".into();
     dv.video.dv = "8.1".into();
-    expect(&job("x265", "mkv"), &dv, "video.hdr", false, "เหลือ HDR10");
+    for encoder in ["x265", "x264"] {
+        let all = problems(&job(encoder, "mkv"), &dv);
+        assert!(all.is_empty(), "{encoder} บอกที่ตัวเลือก HDR แล้ว {all:?}");
+    }
     dv.video.dv = "5.0".into();
-    expect(&job("x265", "mkv"), &dv, "video.hdr", true, "โปรไฟล์ 5");
+    expect(&job("x264", "mkv"), &dv, "video.hdr", true, "ไม่มีภาพ HDR10");
+    assert!(
+        problems(&job("x265", "mkv"), &dv).is_empty(),
+        "x265 เก็บโปรไฟล์ 5 ได้"
+    );
 }
 
 #[test]

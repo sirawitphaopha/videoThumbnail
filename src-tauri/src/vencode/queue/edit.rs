@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::langs::{auto_tracks, keep_langs};
 use super::{EncodeItem, EncodeState, Queue, QueueProblem};
 use crate::vencode::power::After;
+use crate::vencode::segment::SegmentRule;
 use crate::vencode::size::Estimate;
 use serde::{Deserialize, Deserializer};
 
@@ -27,6 +28,9 @@ pub struct Change {
     pub burn: Option<Option<Burn>>,
     /// รายการว่างคือเลิกแยกช่วง
     pub zones: Option<Vec<Zone>>,
+    /// ป้ายสามมิติกับ 360 องศา ว่างคือตามต้นฉบับ
+    pub view: Option<String>,
+    pub segments: Option<SegmentRule>,
 }
 
 /// มีช่องนี้มาในคำสั่ง แม้ค่าเป็น null
@@ -61,6 +65,12 @@ impl Change {
         }
         if let Some(zones) = &self.zones {
             item.job.zones.clone_from(zones);
+        }
+        if let Some(view) = &self.view {
+            item.job.view.clone_from(view);
+        }
+        if let Some(rule) = self.segments {
+            item.job.segments = rule;
         }
         auto_tracks(item);
         let picture = self.crop.is_some() || self.burn.is_some() || self.zones.is_some();
@@ -135,12 +145,20 @@ fn reusable<'a>(
 
 impl Queue {
     pub fn set(&self, ids: &[String], change: &Change) -> Result<(), QueueProblem> {
-        self.edit(|items| {
+        let stale = self.edit(|items| {
+            let mut stale = vec![];
             for item in reusable(items, ids)? {
+                let before = item.job.clone();
                 change.apply(item);
+                if !item.job.same_picture(&before) {
+                    item.segments = None;
+                    stale.push(item.id.clone());
+                }
             }
-            Ok(())
-        })
+            Ok(stale)
+        })?;
+        self.drop_parts(&stale);
+        Ok(())
     }
 
     /// คืนชื่อเรื่องที่ไม่มีเสียงภาษาที่เลือกเลย จึงเก็บเสียงแทร็กแรกไว้ · เรื่องที่ยังไม่ได้อ่าน อ่านก่อน ไม่ข้ามเงียบ ๆ
@@ -179,7 +197,21 @@ impl Queue {
                 .collect();
             items.retain(|i| !gone.contains(&i.id));
             Ok(())
-        })
+        })?;
+        self.drop_parts(ids);
+        Ok(())
+    }
+
+    /// ลบท่อนที่เก็บไว้ทำต่อของเรื่องนี้เพื่อเอาที่คืน เริ่มครั้งหน้าทำใหม่ทั้งเรื่อง
+    pub fn forget_segments(&self, id: &str) -> Result<(), QueueProblem> {
+        let ids = [id.to_string()];
+        self.edit(|items| chosen(items, &ids, "ลบท่อนไม่ได้").map(|_| ()))?;
+        let left = self.drop_parts(&ids);
+        if left.is_empty() {
+            return Ok(());
+        }
+        let title = "ลบท่อนที่เก็บไว้ไม่ได้";
+        Err(QueueProblem::new("folder", title, left))
     }
 
     /// to คือตำแหน่งหลังย้าย นับจาก 0

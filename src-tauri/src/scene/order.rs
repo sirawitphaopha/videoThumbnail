@@ -57,5 +57,6 @@ pub fn clip_made(app: &AppHandle, job: &EncodeJob, made: &EncodeResult) -> Resul
         at: now_ms(),
         rest: serde_json::Map::new(),
     };
-    note(app, &*Desk::of(app)?, id, file)
+    let desk = Desk::of(app)?;
+    note(app, &desk, id, file)
 }

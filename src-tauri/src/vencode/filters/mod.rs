@@ -32,6 +32,17 @@ pub struct Clock {
     pub secs: f64,
 }
 
+/// ภาพของต้นฉบับไปอยู่ตรงไหนในไฟล์ใหม่
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    /// ส่วนที่ถูกตัดออก จุดภาพของต้นฉบับหลังหมุนตามป้าย
+    pub gone: Borders,
+    /// ย่อเหลือกี่เท่า กว้างกับสูง
+    pub scale: [f64; 2],
+    /// ขอบที่เติม จุดภาพของไฟล์ใหม่
+    pub pad: Borders,
+}
+
 /// ภาพของงานหนึ่ง กับทุกค่าที่ทำให้มันเปลี่ยน
 #[derive(Clone, Copy)]
 pub struct Picture<'a> {
@@ -87,6 +98,20 @@ impl Picture<'_> {
         let turned = self.spec.filters.rotate != 0 || !self.spec.filters.flip.is_empty();
         let gone = self.shape().gone;
         (!turned && gone.any()).then_some(gone)
+    }
+
+    /// ใช้แก้ตำแหน่งที่จดไว้ในข้อมูลของภาพ เช่นขอบดำของ Dolby Vision
+    pub fn placed(&self) -> Placed {
+        let s = self.shape();
+        let left = |whole: f64, gone: u32| (whole - f64::from(gone)).max(1.0);
+        Placed {
+            scale: [
+                s.canvas.w / left(s.whole.w, s.gone.across()),
+                s.canvas.h / left(s.whole.h, s.gone.down()),
+            ],
+            gone: s.gone,
+            pad: self.spec.filters.pad,
+        }
     }
 
     /// ความกว้างของหนึ่งจุดภาพเทียบกับความสูงในไฟล์ใหม่ · DVD ไม่เท่ากัน

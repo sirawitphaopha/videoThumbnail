@@ -6,7 +6,7 @@ import InfoTip from "../../components/InfoTip";
 import { Keep, Switch } from "../../components/ui";
 import type { EncodeAfter } from "../../lib/api";
 import { estimateOf, useEstimates } from "../../lib/encode/estimates";
-import { useWorkingPart } from "../../lib/encode/queue";
+import { useSplitting, useWorkingPart } from "../../lib/encode/queue";
 import { fmtSize } from "../../lib/format";
 import { tip } from "../../lib/tips";
 import type { EncodePg } from "./useEncodePage";
@@ -145,7 +145,9 @@ function Total({ pg }: { pg: EncodePg }) {
   const left = [...waiting, ...items.filter((x) => x.state === "work")],
     known = left.flatMap((x) => estimateOf(x, got) ?? []),
     bytes = known.reduce((n, e) => n + e.bytes, 0),
-    tight = !!drive && known.length === left.length && bytes > drive.free;
+    tight = !!drive && known.length === left.length && bytes > drive.free,
+    from = known.length && known.length < left.length ? `จาก ${known.length} ใน ${left.length} เรื่อง ` : "",
+    free = drive ? `ไดรฟ์ ${drive.root.replace(/[:\\]+$/, "")} ว่าง ${fmtSize(drive.free)}` : "";
   return (
     <div className={"enc-total" + (tight ? " bad" : "")} data-enc-total>
       <b>
@@ -153,17 +155,18 @@ function Total({ pg }: { pg: EncodePg }) {
           ? `คาดรวมราว ${fmtSize(bytes)}`
           : `ต้นฉบับรวม ${fmtSize(left.reduce((n, x) => n + (x.source?.size ?? 0), 0))}`}
       </b>
-      <span>
-        {known.length && known.length < left.length ? `จาก ${known.length} ใน ${left.length} เรื่อง ` : ""}
+      <span title={from + free}>
+        {from}
         {drive && <IcDrive size={12} />}
-        {drive ? `ไดรฟ์ ${drive.root.replace(/[:\\]+$/, "")} ว่าง ${fmtSize(drive.free)}` : ""}
+        {free}
       </span>
     </div>
   );
 }
 
 function Buttons({ pg }: { pg: EncodePg }) {
-  const { queue, acts, block, waiting } = pg;
+  const { queue, acts, block, waiting } = pg,
+    split = useSplitting(pg.items.filter((x) => x.state === "work").map((x) => x.id));
   if (queue?.running)
     return (
       <div className="enc-go">
@@ -184,7 +187,11 @@ function Buttons({ pg }: { pg: EncodePg }) {
           type="button"
           className="btn btn-sm btn-bad"
           aria-disabled={queue.stopping || undefined}
-          title="หยุดทันที ไฟล์ที่ทำค้างถูกลบ เรื่องที่ทำอยู่ต้องเริ่มใหม่ตั้งแต่ต้น"
+          title={
+            split
+              ? "หยุดทันที เรื่องที่แบ่งท่อนเก็บท่อนที่เสร็จแล้วไว้ทำต่อ เรื่องอื่นต้องเริ่มใหม่ตั้งแต่ต้น"
+              : "หยุดทันที ไฟล์ที่ทำค้างถูกลบ เรื่องที่ทำอยู่ต้องเริ่มใหม่ตั้งแต่ต้น"
+          }
           onClick={() => {
             if (!queue.stopping) void acts.stop();
           }}

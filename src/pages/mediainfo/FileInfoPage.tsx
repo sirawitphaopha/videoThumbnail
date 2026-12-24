@@ -7,9 +7,11 @@ import { CardIcon, Phr, Skel } from "../../components/ui";
 import { infoApi, thumbUrl, type MiSection, type Movie } from "../../lib/api/index";
 import { useColStart } from "../../lib/colStart";
 import { glideBox } from "../../lib/glide";
+import { hasLight } from "../../lib/light";
 import { copyFail } from "./copyFail";
 import HashCard from "./HashCard";
 import Kinds from "./Kinds";
+import LightCard from "./LightCard";
 import MiHead from "./MiHead";
 import MiSections from "./MiSections";
 import MiSide from "./MiSide";
@@ -172,6 +174,10 @@ export default function FileInfoPage({
             </div>
             <MiSide cov={pic} sections={info.sections} open={side} onToggle={toggleSide} onGo={goSec} />
           </div>
+        )}
+
+        {info?.sections.some((s) => s.kind === "video" && hasLight(s.rows)) && (
+          <LightCard key={`${m.path}|${gen}`} path={m.path} />
         )}
 
         {/* โครงสร้างไฟล์ MKV แบบ mkvinfo ต่อจากข้อมูลไฟล์ (BUGS ข้อ 131 · ตำแหน่งแคลร์ตั้ง) */}

@@ -49,6 +49,8 @@ export function simQueue(S) {
   function finish(item, change) {
     Object.assign(item, change, { finished: Date.now() });
     pct.delete(item.id);
+    // เรื่องที่แบ่งท่อน เก็บท่อนที่เสร็จหรือลบเมื่อครบ (sim-segment.mjs)
+    S.segmentsEnd?.(item);
     if (item.state === "done") {
       tally.done++;
       // ตัดมาแค่ช่วงเดียว เทียบกับทั้งเรื่องไม่ได้
@@ -121,6 +123,7 @@ export function simQueue(S) {
         eta: now > 3 ? Math.round((100 - now) * 1.7) : null,
         fps: picture ? 61.8 : null,
         bytes: picture ? Math.round(now * 412_000) : 0,
+        ...S.segmentsAt?.(item, now),
       },
     });
   }
@@ -135,7 +138,9 @@ export function simQueue(S) {
     for (const item of working()) step(item);
     const quiet = q.pausing || q.stopping;
     while (!quiet && working().length < S.settings.encode.jobs && waiting().length) {
-      Object.assign(waiting()[0], { state: "work", problem: null });
+      const next = waiting()[0];
+      Object.assign(next, { state: "work", problem: null });
+      S.segmentsBegin?.(next);
       S.changed();
     }
     if (working().length) return;

@@ -15,6 +15,9 @@
 //   ตัวเข้ารหัสต้นฉบับ exes: ["x265mod"] ที่เพิ่มไว้ก่อนเปิด · exeFiles.x265mod.path ให้กล่องเลือกไฟล์ · exeGone("x265mod") exeSwap exeBack ไฟล์หาย เปลี่ยนรุ่น กลับมา · exeHold = true ค้างขั้นที่ลองอยู่ (sim-exe.mjs)
 //   ห้องลองค่า ใส่ lab: true ตอนเปิด ไม่ใส่คือไม่มีคำสั่ง lab_* cmp_* · วิธีสั่งอยู่ต้นไฟล์ ../check-lab/sim-lab.mjs · ถ่ายภาพเร็วใส่ --lab
 //   ตั้งคะแนนให้หา crf กับหาเรื่องที่คุ้ม ใส่ aim: true ตอนเปิด ไม่ใส่คือไม่มีคำสั่งชั้นนั้น · วิธีสั่งอยู่ต้นไฟล์ sim-aim.mjs กับ sim-worth.mjs · ถ่ายภาพเร็วใส่ --aim
+//   แบ่งท่อน ใส่ segment: true ตอนเปิดจึงแบ่งจริง ไม่ใส่คือตอบว่าไม่แบ่งทุกเรื่อง · วิธีสั่งอยู่ต้นไฟล์ sim-segment.mjs · ถ่ายภาพเร็วใส่ --segment
+//   Dolby Vision กับ HDR10+ ไฟล์ disc dolby8 dolby5 plus กับความสว่างรายฉากในหน้า MediaInfo · วิธีสั่งอยู่ต้นไฟล์ sim-dynamic.mjs
+//   หนังจากแผ่น discs กับไฟล์ stereo ที่มีป้ายสามมิติ · วิธีสั่งอยู่ต้นไฟล์ sim-disc.mjs
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม คิว ชุดของฉัน และค่าตั้งยังอยู่ · เรื่องที่ค้าง work กลับเป็น wait
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,6 +25,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { still } from "../lib/still.mjs";
 import { GPUS, advHost, simAdv } from "./sim-adv.mjs";
 import { AIM_DEFAULTS, aimParts } from "./sim-aim.mjs";
+import { DISC_DEFAULTS, simDisc } from "./sim-disc.mjs";
+import { DYNAMIC_DEFAULTS, simDynamic } from "./sim-dynamic.mjs";
 import { simCheck } from "./sim-check.mjs";
 import { simDraw } from "./sim-draw.mjs";
 import { EXES } from "./exe-files.mjs";
@@ -34,6 +39,7 @@ import { simPreview } from "./sim-preview.mjs";
 import { simQueue } from "./sim-queue.mjs";
 import { simRest } from "./sim-rest.mjs";
 import { simSeed } from "./sim-seed.mjs";
+import { SEGMENT_DEFAULTS, simSegment } from "./sim-segment.mjs";
 import { simShape } from "./sim-shape.mjs";
 import { simLabCompare } from "../check-lab/sim-lab-compare.mjs";
 import { simLab } from "../check-lab/sim-lab.mjs";
@@ -161,6 +167,9 @@ const DEFAULTS = {
   scoreHold: false,
   scoreFail: null,
   ...AIM_DEFAULTS,
+  ...SEGMENT_DEFAULTS,
+  ...DYNAMIC_DEFAULTS,
+  ...DISC_DEFAULTS,
   tick: 30,
   steps: 25,
   hold: null,
@@ -236,6 +245,9 @@ export async function encodeSim(page, options = {}) {
     // ปิดไว้เป็นค่าตั้งต้น ตัวตรวจอื่นได้ Rust จำลองชุดเดิมทุกคำสั่ง
     ...(cfg.lab ? [simLabCompare, simScore, simLab] : []),
     ...aimParts(cfg),
+    simSegment,
+    simDynamic,
+    simDisc,
   ]
     .map(String)
     .join(",\n");
@@ -302,6 +314,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       exes,
       lab: process.argv.includes("--lab"),
       aim: process.argv.includes("--aim"),
+      segment: process.argv.includes("--segment"),
     });
   if (section) await enterSettings(page, section);
   if (many)

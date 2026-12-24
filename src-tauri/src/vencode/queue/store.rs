@@ -8,6 +8,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use super::host::Host;
+use super::parts::Home;
 use super::sources::Sources;
 use super::{EncodeItem, EncodeQueue, Finished, QueueProblem, file};
 use crate::app::actlog;
@@ -36,6 +37,8 @@ pub struct Queue {
 #[derive(Default)]
 pub(super) struct Inner {
     pub items: Vec<EncodeItem>,
+    /// โฟลเดอร์ที่อาจมีท่อนค้างอยู่ (parts.rs)
+    pub parts: Vec<Home>,
     pub running: bool,
     pub pausing: bool,
     pub stopping: bool,
@@ -63,6 +66,7 @@ impl Queue {
             folder: folder.to_path_buf(),
             inner: Mutex::new(Inner {
                 items: read.items,
+                parts: read.parts,
                 main_ok: read.main_ok,
                 broken: read.broken,
                 ..Inner::default()
@@ -76,8 +80,9 @@ impl Queue {
             sources: Sources::default(),
             host,
         });
-        // ปิดโปรแกรมไปก่อนอ่านไฟล์ครบ
+        // ปิดโปรแกรมไปก่อนอ่านไฟล์ครบ หรือกลางเรื่องที่แบ่งท่อน
         queue.read_missing();
+        queue.find_parts();
         queue
     }
 
@@ -96,11 +101,13 @@ impl Queue {
                 read = file::load(&path);
             }
             g.items = read.items;
+            g.parts = read.parts;
             g.main_ok = read.main_ok;
             g.broken = read.broken;
         }
         self.announce();
         self.read_missing();
+        self.find_parts();
         Ok(())
     }
 
@@ -178,7 +185,11 @@ impl Queue {
         if g.broken.is_some() {
             return Err("ไฟล์คิวเสีย ไม่เขียนทับ".into());
         }
-        file::save(&self.folder.join("encode-queue.json"), &g.items, g.main_ok)?;
+        let all = file::Saving {
+            items: &g.items,
+            parts: &g.parts,
+        };
+        file::save(&self.folder.join("encode-queue.json"), &all, g.main_ok)?;
         g.main_ok = true;
         Ok(())
     }

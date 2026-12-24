@@ -8,15 +8,17 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use super::args::VideoJob;
+use super::dynamic::Pulled;
 use super::meter::Meter;
 use super::mux::{self, Extras, Parts};
 use super::rest::Rest;
 use super::scratch::Scratch;
+use super::segment::{self, Split};
 use super::source::{self, SourceInfo};
-use super::spec::{EncodeJob, EncodeResult, EncodeSpec};
+use super::spec::{EncodeJob, EncodeResult, EncodeSpec, MadeFile};
 use super::tracks::{self, Tracks};
 use super::verify::{self, Expected};
-use super::{Ctx, exe, look, problems, setup, size, sound, video_stage};
+use super::{Ctx, dynamic, exe, look, problems, setup, size, sound, split, video_stage, view};
 use crate::app::finish::{ApplyProblem, cancelled, fail, free_name};
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::scene::{SceneJob, coded};
@@ -33,6 +35,8 @@ pub struct Work<'a> {
     /// ความยาวของไฟล์ใหม่ วินาที
     pub secs: f64,
     pub untouched: &'a str,
+    /// แบ่งท่อนได้ มีเฉพาะเรื่องในคิว
+    pub split: Option<&'a Split<'a>>,
     pub notes: &'a RefCell<Vec<String>>,
 }
 
@@ -53,6 +57,23 @@ impl Work<'_> {
 }
 
 pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
+    encode_as(job, cx, None)
+}
+
+/// เรื่องในคิว งานยาวแบ่งเป็นท่อนและทำต่อจากท่อนที่ค้างไว้ได้
+pub fn encode_split(
+    job: &EncodeJob,
+    cx: &Ctx,
+    split: &Split,
+) -> Result<EncodeResult, ApplyProblem> {
+    encode_as(job, cx, Some(split))
+}
+
+fn encode_as(
+    job: &EncodeJob,
+    cx: &Ctx,
+    split: Option<&Split>,
+) -> Result<EncodeResult, ApplyProblem> {
     // รวมหลายฉากเรียกกลับมาที่นี่ทีละฉาก งานย่อยไม่มีช่อง scene
     if let Some(SceneJob::Join(join)) = &job.scene {
         return coded::encode(job, join, cx);
@@ -96,21 +117,35 @@ pub fn encode(job: &EncodeJob, cx: &Ctx) -> Result<EncodeResult, ApplyProblem> {
         meter: &meter,
         secs: size::out_secs(&src, job.cut),
         untouched: &untouched,
+        split,
         notes: &notes,
     };
-    let done = stages(&w, job, &mut commands)?;
+    let done = stages(&w, job, &mut commands).inspect_err(|why| {
+        // ไฟล์ที่ต่อจากท่อนตรวจไม่ผ่าน ครั้งหน้าต้องไม่ใช้ท่อนเดิมโดยไม่ดู
+        if let Some(split) = split.filter(|_| why.kind == "verify") {
+            segment::doubt(&dir, split.id);
+        }
+    })?;
     let ext = if video.container.id == "raw" {
         video.raw().0
     } else {
         video.container.ext
     };
-    let dest = settle(&done.path, &dir, &stem, ext).map_err(other)?;
-    let size = std::fs::metadata(&dest).map_or(0, |m| m.len());
-    compare_sizes(&w, size, job);
+    let files = split::cut(&w, &done.path, done.checked.frames, &mut commands)?;
+    let made = split::settle(&files, &dir, &stem, ext).map_err(other)?;
+    let mut made = made.into_iter().map(|path| MadeFile {
+        size: std::fs::metadata(&path).map_or(0, |m| m.len()),
+        path: path.to_string_lossy().to_string(),
+    });
+    let first = made.next().unwrap_or_default();
+    let rest: Vec<MadeFile> = made.collect();
+    let total = first.size + rest.iter().map(|f| f.size).sum::<u64>();
+    compare_sizes(&w, total, job);
     meter.complete();
     Ok(EncodeResult {
-        path: dest.to_string_lossy().to_string(),
-        size,
+        path: first.path,
+        size: first.size,
+        rest,
         src_size: src.size,
         duration: done.checked.duration,
         frames: done.checked.frames,
@@ -190,10 +225,17 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
     let rest = Rest::prepare(w, commands)?;
     let sounds = sound::convert_all(w, &rest, commands)?;
     let extras = Extras::gather(w)?;
+    let light = dynamic::pull(w)?;
     let other = size::copied_bytes(w, &rest)?
         + sounds.iter().map(|s| s.bytes).sum::<u64>()
-        + extras.bytes(w);
+        + extras.bytes(w)
+        + light.as_ref().map_or(0, Pulled::bytes);
     let picture = video_stage::encode(w, job, other, commands)?;
+    let (picture, put) = match &light {
+        Some(light) => dynamic::put(w, picture, light)?,
+        None => (picture, None),
+    };
+    let picture = view::pin(w, picture)?;
     let path = if w.video.container.id == "raw" {
         picture.path
     } else {
@@ -212,6 +254,9 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
         range: expected_frames(w, picture.damaged),
     };
     let checked = verify::run(w, &path, &want)?;
+    if let Some((light, from)) = light.as_ref().zip(put) {
+        dynamic::check(w, &path, light, &from)?;
+    }
     Ok(Made {
         path,
         checked,
@@ -233,7 +278,7 @@ fn expected_frames(w: &Work, damaged: bool) -> Option<RangeInclusive<u64>> {
 }
 
 /// ตั้งชื่อจริงแบบไม่เขียนทับ สองงานที่เสร็จพร้อมกันได้คนละชื่อ
-fn settle(from: &Path, dir: &Path, stem: &str, ext: &str) -> Result<PathBuf, String> {
+pub(super) fn settle(from: &Path, dir: &Path, stem: &str, ext: &str) -> Result<PathBuf, String> {
     let name = PathBuf::from(format!("{stem}.{ext}"));
     for _ in 0..20 {
         let to = free_name(dir, &name);

@@ -34,7 +34,7 @@ fn measure(tools: &Path, src: &SourceInfo, cut: Option<[f64; 2]>) -> Result<Cloc
 }
 
 /// มีตัวไหนต้องรู้เวลาจริงไหม
-fn needs_clock(v: &VideoJob) -> bool {
+pub(super) fn needs_clock(v: &VideoJob) -> bool {
     let f = &v.spec.picture.filters;
     v.burns
         || f.fade_in > 0.0

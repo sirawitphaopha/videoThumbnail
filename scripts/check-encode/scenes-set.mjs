@@ -225,6 +225,20 @@ async function estimate(t) {
       shown.includes((e.bytes / 1e6).toFixed(0)) || shown.includes((e.bytes / 1048576).toFixed(0)),
       { บนจอ: shown, ไบต์: e.bytes },
     );
+    // ไฟล์ใหญ่ขึ้นไม่ใช่ข่าวดี ห้ามใช้สีเดียวกับเล็กลง · เทียบกับต้นฉบับขึ้นเฉพาะตอนเลือกเรื่องเดียว
+    await t.tap("[data-enc-row]");
+    const tone = async (times, says) => {
+      await t.enc((times) => {
+        const { queue } = window.__enc,
+          item = queue.items[0];
+        item.estimate = { ...item.estimate, bytes: item.source.size * times };
+        window.__emit("venc-queue", structuredClone(queue));
+      }, times);
+      const read = await t.reads("[data-enc-est-out]", says);
+      return read && t.enc(() => getComputedStyle(document.querySelector("[data-enc-est-out]")).color);
+    };
+    const [grown, shrunk] = [await tone(1.5, /ใหญ่ขึ้น 50%/), await tone(0.5, /เล็กลง 50%/)];
+    t.check("ใหญ่ขึ้นกับเล็กลงคนละสี", grown && shrunk && grown !== shrunk, { grown, shrunk });
     t.check(
       "แถบล่างรวมขนาดที่คาดกับที่ว่าง",
       /\d+(\.\d+)?\s*(MB|GB)[\s\S]*\d+(\.\d+)?\s*(GB|TB)/.test(await t.text("[data-enc-total]")),

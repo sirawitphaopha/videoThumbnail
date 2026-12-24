@@ -12,8 +12,9 @@ use super::size::out_secs;
 use super::source::SourceInfo;
 use super::spec::{Borders, EncodeJob, EncodeSpec, Zone};
 use super::timing::{Rational, Timing};
+use super::view::Label;
 use super::zones::ZONES;
-use super::{fields, params, rate};
+use super::{dynamic, fields, params, rate};
 
 /// รอบหนึ่งของการเข้ารหัส
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,8 +48,12 @@ pub struct VideoJob<'a> {
     pub src: &'a SourceInfo,
     pub spec: &'a EncodeSpec,
     pub cut: Option<[f64; 2]>,
+    /// ท่อนหนึ่งของเรื่อง เอากี่เฟรมนับจากต้นช่วง (segment/) · ไม่มีคือเอาจนจบช่วง
+    pub frames: Option<u64>,
     pub crop: Option<Borders>,
     pub burns: bool,
+    /// ป้ายสามมิติกับ 360 องศาของไฟล์ใหม่
+    pub view: Label,
     /// คุณภาพแยกช่วงเวลา (zones.rs)
     pub zones: &'a [Zone],
     /// เวลาจริงของทุกเฟรมในต้นฉบับ มีเฉพาะเมื่อต้องนับจริงถึงจะรู้ว่าช่วงเวลาตรงกับเฟรมไหน (setup.rs)
@@ -90,8 +95,10 @@ impl<'a> VideoJob<'a> {
             src,
             spec: &job.spec,
             cut: job.cut,
+            frames: None,
             crop: job.crop,
             burns: job.burn.is_some(),
+            view: Label::of(&job.view, src.video.view, container.id),
             zones: &job.zones,
             frame_times: vec![],
             codec,
@@ -124,12 +131,23 @@ impl<'a> VideoJob<'a> {
     }
 
     pub fn graph(&self) -> String {
-        let graph = self.picture().graph(self.clock, &self.art, &self.src.tools);
-        if self.hides_full_range() {
-            graph + ",setparams=range=tv"
-        } else {
-            graph
+        let mut graph = self.picture().graph(self.clock, &self.art, &self.src.tools);
+        if self.src.video.plus {
+            // ตัวเข้ารหัสบางตัวใส่ให้เองบางตัวไม่ใส่ เอาออกก่อน แล้วใส่กลับเองทุกเฟรมเมื่อเลือกเก็บ (dynamic/)
+            graph += ",sidedata=mode=delete:type=DYNAMIC_HDR_PLUS";
         }
+        if self.view.replaces() {
+            // ป้ายอยู่ที่กล่องที่เดียว x264 จดลงเนื้อภาพด้วยแล้ว ffmpeg ถอดไฟล์นั้นไม่ได้ และเอาป้ายออกแล้วยังเหลือในเนื้อ
+            graph += ",sidedata=mode=delete:type=STEREO3D";
+        }
+        if self.hides_full_range() {
+            graph += ",setparams=range=tv";
+        }
+        if self.frames.is_some() && self.clock.lead > 0.0 {
+            // ตัวกรองนับเวลาต่อจากต้นเรื่องไปแล้ว ไฟล์ของท่อนต้องเริ่มที่ 0
+            graph += ",setpts=PTS-STARTPTS";
+        }
+        graph
     }
 
     /// วิธีจัดเวลาเมื่อเพิ่งรู้ว่าเฟรมเรตไม่คงที่ · peak คือเฟรมต่อวินาทีของช่วงที่เร็วสุดในต้นฉบับ
@@ -155,6 +173,8 @@ impl<'a> VideoJob<'a> {
         match self.container.id {
             "raw" => self.raw(),
             "ts" | "m2ts" => ("mp4", "mp4"),
+            // ใส่ข้อมูลความสว่างรายฉากกับป้ายสามมิติได้เฉพาะไฟล์พักแบบนี้ (dynamic/boxes.rs)
+            _ if dynamic::plan::wanted(self).any() || self.view.pins() => ("mp4", "mp4"),
             _ => (self.container.ext, self.container.muxer),
         }
     }
@@ -191,8 +211,15 @@ impl<'a> VideoJob<'a> {
         a.own(self.input_args());
         a.own(self.map_args());
         a.own(words("-an -sn -dn -map_metadata -1 -map_chapters -1"));
+        if let Some(frames) = self.frames {
+            a.own(["-frames:v".into(), frames.to_string()]);
+        }
         if self.codec.is_copy() {
             a.from("encoder", words("-c:v copy"));
+            if !self.src.video.dv.is_empty() {
+                // ไม่บอก ffmpeg จะไม่จดโปรไฟล์ Dolby Vision ในไฟล์พัก แล้วหายไปทั้งเรื่อง
+                a.own(words("-strict unofficial"));
+            }
         } else {
             self.encode_args(kbps, &mut a);
         }
@@ -335,7 +362,7 @@ impl<'a> VideoJob<'a> {
         };
         params::add(a, self.codec, &set, &more, &field_of);
         if !self.src.video.dv.is_empty() && matches!(self.codec.id, "x265" | "svt-av1" | "aom") {
-            // ค่าตั้งต้นของ ffmpeg จะพยายามเก็บ Dolby Vision เอง ซึ่งต้องมี VBV และภาพขนาดเดิม · ทำจริงในชั้น 5.2
+            // ค่าตั้งต้นของ ffmpeg จะพยายามเก็บ Dolby Vision เอง ซึ่งต้องมี VBV และภาพขนาดเดิม · dynamic/ ใส่ให้หลังเข้ารหัสแทน
             a.own(words("-dolbyvision 0"));
         }
     }

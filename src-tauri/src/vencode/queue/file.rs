@@ -3,6 +3,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::parts::Home;
 use super::{EncodeItem, EncodeState};
 use crate::app::actlog;
 use crate::app::javmeta::jsonfile;
@@ -11,15 +12,21 @@ use crate::app::store::write_atomic;
 #[derive(Default, Deserialize)]
 struct Saved {
     items: Vec<EncodeItem>,
+    #[serde(default)]
+    parts: Vec<Home>,
 }
 
 #[derive(Serialize)]
-struct Saving<'a> {
-    items: &'a [EncodeItem],
+pub struct Saving<'a> {
+    pub items: &'a [EncodeItem],
+    /// โฟลเดอร์ที่อาจมีท่อนค้างอยู่ รวมของเรื่องที่เอาออกจากคิวไปแล้ว
+    pub parts: &'a [Home],
 }
 
+#[derive(Default)]
 pub struct Loaded {
     pub items: Vec<EncodeItem>,
+    pub parts: Vec<Home>,
     /// ไฟล์หลักดี คัดลอกเป็นไฟล์สำรองได้
     pub main_ok: bool,
     pub broken: Option<String>,
@@ -40,6 +47,7 @@ pub fn load(file: &Path) -> Loaded {
             }
             Loaded {
                 items,
+                parts: read.data.parts,
                 main_ok: read.ok,
                 broken: None,
             }
@@ -47,9 +55,8 @@ pub fn load(file: &Path) -> Loaded {
         Err(why) => {
             actlog::note("อ่านคิว encode ไม่ได้", &why);
             Loaded {
-                items: vec![],
-                main_ok: false,
                 broken: Some(why),
+                ..Loaded::default()
             }
         }
     }
@@ -71,7 +78,7 @@ pub fn set_aside(file: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn save(file: &Path, items: &[EncodeItem], main_ok: bool) -> Result<(), String> {
-    let bytes = serde_json::to_vec_pretty(&Saving { items }).map_err(|e| e.to_string())?;
+pub fn save(file: &Path, all: &Saving, main_ok: bool) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(all).map_err(|e| e.to_string())?;
     write_atomic(file, &bytes, main_ok).map_err(|e| format!("บันทึกคิวไม่ได้ {e}"))
 }

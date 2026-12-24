@@ -2,6 +2,7 @@
 //! ตัวกรอง ขอบ และซับที่ฝังอยู่ problems_filters.rs
 use super::args::VideoJob;
 use super::codecs::{Format, chroma_label};
+use super::dynamic::plan::{self, Fate};
 use super::problems::{Found, fps_text};
 use super::problems_filters::check_filters;
 use super::source::SourceInfo;
@@ -62,11 +63,18 @@ fn check_hdr(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
     if !src.is_hdr() {
         return;
     }
-    // โปรไฟล์ 5 เก็บสีแบบเฉพาะของ Dolby ถอดแบบธรรมดาแล้วภาพเป็นม่วงเขียว
-    if src.dv.starts_with("5.") {
+    // เก็บสีแบบเฉพาะของ Dolby ถอดแบบธรรมดาแล้วภาพเป็นม่วงเขียว
+    if plan::own_colors(&src.dv)
+        && let Some(row) = plan::rows(v)
+            .into_iter()
+            .find(|r| r.kind == "dv" && r.fate == Fate::Drop)
+    {
         f.block(
             "video.hdr",
-            "Dolby Vision โปรไฟล์ 5 ไม่มีภาพ HDR10 ข้างใน เข้ารหัสตอนนี้สีจะเพี้ยนทั้งเรื่อง",
+            format!(
+                "{} ไม่มีภาพ HDR10 ข้างใน ต้องเก็บ Dolby Vision ไว้ ไม่งั้นสีเพี้ยนทั้งเรื่อง ตอนนี้เก็บไม่ได้เพราะ{}",
+                row.name, row.why
+            ),
         );
         return;
     }
@@ -87,16 +95,7 @@ fn check_hdr(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
             format!("{} เก็บข้อมูล HDR ไม่ได้ เลือกแปลงเป็นภาพธรรมดา", v.codec.label),
         );
     }
-    match src.hdr.as_str() {
-        "dv" => f.tell("video.hdr", "ไฟล์ใหม่จะเหลือ HDR10 ไม่มี Dolby Vision"),
-        "hdr10plus" if v.codec.id != "x265" => {
-            f.tell(
-                "video.hdr",
-                "ข้อมูล HDR10+ รายฉากอาจไม่ไปด้วย ไฟล์ใหม่จะเหลือ HDR10",
-            );
-        }
-        _ => {}
-    }
+    // เก็บ Dolby Vision กับ HDR10+ ได้ไหมขึ้นใต้ตัวเลือก HDR กับป้ายในคิวแล้ว (venc_dynamic) ไม่บอกซ้ำตรงนี้
 }
 
 /// lossless ต้องได้ภาพเท่าต้นฉบับ อะไรที่แตะภาพทำให้คำนี้ไม่จริง

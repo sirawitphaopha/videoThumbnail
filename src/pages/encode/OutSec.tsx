@@ -7,11 +7,14 @@ import { Phr, Seg, Switch } from "../../components/ui";
 import type { EncodeItem, EncodeTable, VideoEncodeSpec } from "../../lib/api";
 import type { Tip } from "../../lib/codecAdv";
 import { NONE, boxIn, codecIn, outRows, type OutField, type OutRow } from "../../lib/encode/describe";
+import { hasDynamic } from "../../lib/encode/dynamic";
 import { tip } from "../../lib/tips";
+import DynamicLines from "./dynamic/DynamicLines";
 import { ARROW } from "./QueueRow";
+import { SplitRow, ViewRow } from "./OutExtra";
 import Sec from "./Sec";
 import type { EncodePg } from "./useEncodePage";
-import { IcOut, IcSun } from "../../components/icons/encode";
+import { IcNothing, IcOut, IcSun } from "../../components/icons/encode";
 import { IbSwap } from "../../components/icons";
 import { boxMark, fieldMark, marked } from "./marks";
 
@@ -52,7 +55,7 @@ function boxOptions(table: EncodeTable | null, spec: VideoEncodeSpec) {
 export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null }) {
   const { target, table, setSpec, keepSubs } = pg,
     { spec } = target.chosen,
-    rows = outRows(spec, table, it),
+    rows = outRows(spec, table, it, it ? pg.dynamic(it) : undefined),
     hdr = target.items.some((x) => x.source?.video.hdr),
     box = boxIn(table, spec.container);
   /** กล่องนี้เก็บของชนิดนี้ไม่ได้เลย สวิตช์เปิดไว้ก็ไม่มีผล */
@@ -98,7 +101,9 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
                 </dd>
                 {r.why && <dd className="enc-why">{r.why}</dd>}
               </div>
+              {r.field === "container" && <SplitRow pg={pg} />}
               {r.field === "bits" && hdr && <HdrRow pg={pg} />}
+              {r.field === "size" && <ViewRow pg={pg} />}
             </Fragment>
           ))}
       </dl>
@@ -144,9 +149,11 @@ export default function OutSec({ pg, it }: { pg: EncodePg; it: EncodeItem | null
 
 /** ขึ้นเมื่อมีเรื่องที่ต้นฉบับเป็น HDR ชุด 8 บิตเริ่มไม่ได้จนกว่าจะเลือกแปลงตรงนี้ (รายงานข้อ 18.6.1) */
 function HdrRow({ pg }: { pg: EncodePg }) {
-  const { hdr } = pg.target.chosen.spec.video;
+  const { hdr } = pg.target.chosen.spec.video,
+    // มีข้อมูลรายฉากให้เอาออก หรือเลือกไว้แล้ว
+    three = hdr === "hdr10" || pg.target.items.some(hasDynamic);
   return (
-    <div className="enc-outrow" data-enc-hdr={hdr}>
+    <div className="enc-outrow" data-enc-hdr={hdr} data-wide={three || undefined}>
       <dt>
         <IcSun size={14} />
         HDR
@@ -160,10 +167,12 @@ function HdrRow({ pg }: { pg: EncodePg }) {
           onChange={(v) => pg.setSpec((s) => ({ ...s, video: { ...s.video, hdr: v } }))}
           options={[
             { value: "keep", label: marked(<IcSun size={12} />, "คงสี HDR") },
+            ...(three ? [{ value: "hdr10" as const, label: marked(<IcNothing size={12} />, "เหลือ HDR10") }] : []),
             { value: "sdr", label: marked(<IbSwap size={12} />, "แปลงเป็นภาพธรรมดา") },
           ]}
         />
       </dd>
+      <DynamicLines pg={pg} />
     </div>
   );
 }

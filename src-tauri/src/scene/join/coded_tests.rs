@@ -219,3 +219,34 @@ fn subtitles_left_behind_are_told() {
     asked.spec.subs = false;
     assert!(!told(&asked));
 }
+
+/// รวมฉากจากหนัง Dolby Vision ความสว่างรายฉากของแต่ละเฟรมตามไปครบ หัวไฟล์ยังบอกว่าเป็น Dolby Vision
+#[test]
+fn scene_light_follows_the_joined_scenes() {
+    use crate::vencode::dynamic::testkit as light;
+    let room = TempDir::new("scene-light");
+    let film = light::film(room.path(), "ต้น", light::Sample::default());
+    let tools = tools();
+    let join = JoinJob {
+        parts: vec![part(&film, 1.0, 1.5), part(&film, 0.25, 0.75)],
+        joins: vec![Seam {
+            fade: 0.0,
+            curve: "tri".into(),
+        }],
+        cover: None,
+    };
+    let out = room.path().join("ออก");
+    let mut job = job(&film, &out, "mkv");
+    job.spec.video.encoder = "x265".into();
+    job.spec.video.bits = 10;
+    let made = encode(&job, &join, &ctx(&tools, room.path())).unwrap();
+    let file = Path::new(&made.path);
+    let want = |from: u64| -> Vec<Option<u64>> {
+        let scene = |first: u64| (first..first + 12).map(move |i| Some(from + i));
+        scene(24).chain(scene(6)).collect()
+    };
+    let got = light::seen(file);
+    assert_eq!(got.dv, want(light::DV_FROM));
+    assert_eq!(got.plus, want(light::PLUS_FROM));
+    assert_eq!(light::header(file).0, "8.1");
+}

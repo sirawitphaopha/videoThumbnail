@@ -1,0 +1,163 @@
+/* การ์ดความสว่างรายฉากในหน้า MediaInfo (แผน encode ชั้น 5.2) */
+.card.lightcard {
+  margin-top: 14px;
+}
+.lightcard > h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lightcard > h3 > svg {
+  flex: none;
+  color: var(--accent);
+}
+.light-go {
+  margin-left: auto;
+}
+.light-say {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  color: var(--txt2);
+}
+.light-say.bad {
+  align-items: flex-start;
+  color: var(--bad-ink);
+}
+.light-say.bad > svg {
+  flex: none;
+  margin-top: 3px;
+}
+.light-say > progress {
+  width: 260px;
+  height: 6px;
+}
+.light-eta,
+.light-bar,
+.light-line,
+.light-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.light-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.light-sum {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.light-line {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--win);
+  font: inherit;
+  color: var(--txt3);
+  cursor: pointer;
+}
+.light-line:hover {
+  border-color: var(--accent);
+  color: var(--txt);
+}
+.light-line.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--win));
+  color: var(--txt);
+}
+/* ช่องขวาเป็นของตัวเลขบนแกน เส้นกราฟไม่วิ่งทับ */
+.light-plot {
+  padding-right: 46px;
+}
+.light-area {
+  position: relative;
+  height: 170px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win2);
+  cursor: crosshair;
+}
+.light-area svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.light-max {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.light-avg {
+  fill: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.light-tick {
+  position: absolute;
+  inset: auto 0;
+  height: 0;
+  border-top: 1px dashed color-mix(in srgb, var(--txt3) 45%, transparent);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.light-tick i {
+  position: absolute;
+  left: 100%;
+  top: -7px;
+  padding-left: 7px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.light-peak {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--win);
+  border-radius: 50%;
+  background: var(--accent);
+  translate: -50% -50%;
+}
+.light-seen {
+  position: absolute;
+  inset: 0 auto;
+  width: 0;
+  border-left: 1px solid var(--accent);
+  pointer-events: none;
+}
+.light-seen i {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, black 76%, transparent);
+  font-size: 12px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: white;
+}
+.light-seen.flip i {
+  left: auto;
+  right: 6px;
+}
+.light-times {
+  display: flex;
+  justify-content: space-between;
+  height: 17px;
+  font-size: 11.5px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}

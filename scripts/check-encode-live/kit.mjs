@@ -59,10 +59,12 @@ export function kit(c) {
   };
   const text = (css) => c.evaluate(`document.querySelector(${JSON.stringify(css)})?.innerText ?? ""`);
   const has = (css) => c.evaluate(`!!document.querySelector(${JSON.stringify(css)})`);
-  const page = async (id) => {
-    await c.click(`[data-nav="${id}"]`);
-    return until(() => has(`[data-nav="${id}"].on`), 8000, 60);
-  };
+  /** หน้าที่เพิ่งโหลดใหม่มีเมนูให้เห็นก่อนพร้อมรับการกด กดซ้ำจนเข้าหน้าจริง */
+  const page = (id) =>
+    until(async () => {
+      await c.click(`[data-nav="${id}"]`);
+      return until(() => has(`[data-nav="${id}"].on`), 1500, 60);
+    }, 8000);
   /** เลือกเฉพาะเรื่องที่ให้มา · Esc เลิกเลือกของเดิมก่อน กดแถวที่เลือกอยู่แถวเดียวซ้ำคือเลิกเลือก */
   const only = async (ids) => {
     await c.key("Escape");

@@ -5,10 +5,12 @@ import {
   Archive,
   Blend,
   Bookmark,
+  ChartArea,
   ChartSpline,
   CircleDot,
   CircleMinus,
   CloudSun,
+  Columns4,
   Contrast,
   CopyMinus,
   Disc,
@@ -59,6 +61,7 @@ import {
   Star,
   StretchHorizontal,
   Sun,
+  SunDim,
   Sunrise,
   Sunset,
   SwatchBook,
@@ -93,6 +96,10 @@ export const IcSun = make(
   "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
   Sun,
 );
+/** ข้อมูลความสว่างที่จดไว้ทีละฉาก Dolby Vision กับ HDR10+ */
+export const IcSceneLight = make("M3 3v18h18M7 17v-4l3.5-5 4 3.5L20 6v11z", ChartArea);
+/** ความสว่างเฉลี่ย คู่กับดวงอาทิตย์เต็มที่แปลว่าสูงสุด */
+export const IcAverage = make("M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 4h.01M12 20h.01M20 12h.01M4 12h.01", SunDim);
 /** บทของหนัง */
 export const IcChapter = make("M6 3h12v18l-6-4.5L6 21z", Bookmark);
 export const IcGauge = make("M4.5 17.5a9 9 0 1 1 15 0M12 14l4-5", Gauge);
@@ -115,6 +122,8 @@ export const IcUpload = make("M12 16V4M7 9l5-5 5 5M4 17v3h16v-3", Upload);
 export const IcMinus = make("M5 12h14", Minus);
 /** ทำพร้อมกันหลายเรื่อง */
 export const IcParallel = make("M9 9h11v11H9zM5 15H4V4h11v1", SquareStack);
+/** แบ่งเรื่องเป็นท่อน */
+export const IcSegments = make("M3 5h18v14H3zM7.5 5v14M12 5v14M16.5 5v14", Columns4);
 /** ให้โปรแกรมอื่นใช้เครื่องก่อน */
 export const IcCalm = make("M20 4C12 4 7 9 7 15v2h2c6 0 11-5 11-13zM4 20L15 9", Feather);
 /** ถึงปลายทางแล้วทำอะไร */

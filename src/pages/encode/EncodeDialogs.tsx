@@ -12,9 +12,11 @@ import { myPresets } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
 import AdvDialog from "./adv/AdvDialog";
 import DirDialog from "./DirDialog";
+import DiscDialog from "./disc/DiscDialog";
 import QualityLab from "./lab/QualityLab";
 import PictureDialog from "./picture/PictureDialog";
 import SaveAsk from "./SaveAsk";
+import DropAsk from "./segment/DropAsk";
 import { soundTrack } from "./soundTrack";
 import type { EncodePg, SoundAsk } from "./useEncodePage";
 import WorthDialog from "./worth/WorthDialog";
@@ -28,6 +30,7 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
     <>
       {dlg?.kind === "dir" && <DirDialog pg={pg} start={dlg.start} />}
       {dlg?.kind === "trash" && <TrashAsk pg={pg} item={dlg.item} />}
+      {dlg?.kind === "segdrop" && <DropAsk pg={pg} item={dlg.item} />}
       {dlg?.kind === "save" && (
         <SaveAsk
           pg={pg}
@@ -42,6 +45,7 @@ export default function EncodeDialogs({ pg }: { pg: EncodePg }) {
       {dlg?.kind === "picture" && <PictureDialog pg={pg} />}
       {dlg?.kind === "adv" && <AdvDialog pg={pg} mine={dlg.preset ?? null} />}
       {dlg?.kind === "lab" && <QualityLab pg={pg} bind={dlg.bind} onClose={close} />}
+      {dlg?.kind === "disc" && <DiscDialog pg={pg} path={dlg.path} />}
       {dlg?.kind === "worth" && <WorthDialog pg={pg} onClose={close} />}
       {dlg?.kind === "shutdown" && (
         <Dialog

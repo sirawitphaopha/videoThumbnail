@@ -3,6 +3,7 @@
 use super::args::VideoJob;
 use super::codecs::{chroma_label, making};
 use super::devices::{self, Device, Plays};
+use super::dynamic::plan::{self, Fate};
 use super::fields::InUse;
 use super::problems::{Found, count_text, fps_text};
 use super::{containers, levels};
@@ -156,13 +157,20 @@ fn light(v: &VideoJob) -> &'static [&'static str] {
     if !src.is_hdr() || v.picture().makes_sdr() {
         return &[];
     }
-    match src.hdr.as_str() {
-        "hlg" => &["hlg"],
-        // เข้ารหัสใหม่แล้วเหลือ HDR10 · โปรไฟล์ 5 ไม่มีภาพ HDR10 ข้างใน
-        "dv" if v.codec.is_copy() && src.dv.starts_with("5.") => &["dv"],
-        "dv" if v.codec.is_copy() => &["dv", "hdr10"],
-        "hdr10plus" if v.codec.is_copy() || v.codec.id == "x265" => &["hdr10plus", "hdr10"],
-        _ => &["hdr10"],
+    let kept = |kind: &str| {
+        let mut rows = plan::rows(v).into_iter();
+        rows.any(|r| r.kind == kind && r.fate != Fate::Drop)
+    };
+    let hlg = src.transfer == "arib-std-b67";
+    match (kept("dv"), kept("plus")) {
+        // ไม่มีภาพ HDR10 ข้างใน เครื่องที่ไม่มี Dolby Vision อ่านแทนไม่ได้
+        (true, _) if plan::own_colors(&src.dv) => &["dv"],
+        (true, _) if hlg => &["dv", "hlg"],
+        (true, true) => &["dv", "hdr10plus", "hdr10"],
+        (true, false) => &["dv", "hdr10"],
+        (false, true) => &["hdr10plus", "hdr10"],
+        (false, false) if hlg => &["hlg"],
+        (false, false) => &["hdr10"],
     }
 }
 

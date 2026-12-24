@@ -29,6 +29,9 @@ export function simFiles(S) {
     mastering: "",
     maxCll: "",
     dv: "",
+    el: "",
+    view: "",
+    plus: false,
     ...o,
   });
   const audio = (stream, codec, channels, t, o = {}) => ({

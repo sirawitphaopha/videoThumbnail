@@ -62,11 +62,13 @@ const NOISY: &[&str] = &[
     "_progress",
     "thai_check",
     "venc_check",
+    "venc_dynamic",
     "venc_look",
     "venc_preview",
     "venc_command_parts",
     "venc_gpu",
     "venc_exe_list",
+    "venc_segments",
 ];
 
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ
@@ -119,9 +121,12 @@ const WATCH: &[(&str, &str)] = &[
     ("check_start", "ตรวจไฟล์"),
     ("venc_run", "แปลงไฟล์วิดีโอ (encode)"),
     ("lab_run", "ลองค่าเข้ารหัสในห้องลองค่า"),
+    ("disc_copy", "คัดลอกหนังจากแผ่น"),
     ("venc_find_crf", "หา crf ให้ได้คะแนนที่ตั้ง"),
     ("cmp_score", "วัดคะแนนภาพเทียบกับต้นฉบับ"),
+    ("venc_light", "อ่านความสว่างรายฉากของหนัง"),
     ("venc_queue_start", "เริ่มคิวแปลงวิดีโอ"),
+    ("venc_segments_drop", "ลบท่อนที่เก็บไว้ทำต่อของเรื่องในคิว"),
     ("venc_trash_source", "ส่งต้นฉบับลงถังขยะหลังแปลงวิดีโอ"),
     ("venc_power", "ให้เครื่องหลับหรือปิดหลังแปลงวิดีโอ"),
     ("venc_my_preset_save", "บันทึกชุดค่า encode"),

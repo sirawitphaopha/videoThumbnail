@@ -1,0 +1,271 @@
+//! แบ่งหนังยาวเป็นท่อน เข้ารหัสพร้อมกันหลายท่อน และทำต่อจากท่อนที่เสร็จหลังหยุดหรือปิดเครื่อง (BUGS ข้อ 1164 · แผน encode ชั้น 5.1)
+//! แทนเฉพาะขั้นเข้ารหัสภาพของเรื่องในคิว ได้ไฟล์ภาพไฟล์เดียวเหมือนเดิม ขั้นเสียง รวมไฟล์ ตรวจ ตั้งชื่อ ไม่ต้องรู้ว่าแบ่งมา
+//! 🔴 แบ่งต่อไม่ได้ไม่ว่าเพราะอะไร ทำรวดเดียวแทนพร้อมบอกเหตุผล ห้ามส่งไฟล์ที่เฟรมไม่ครบ
+//!
+//! able.rs แบ่งได้ไหม ควรแบ่งไหม พร้อมกันกี่ท่อน · cuts.rs วางจุดตัด · keep.rs โฟลเดอร์กับสมุดจดที่อยู่ข้ามการปิดเครื่อง
+//! crew.rs ทำพร้อมกันหลายท่อน room.rs แรมที่เหลือ · join.rs นับเฟรมกับต่อท่อน · cmds.rs คำสั่งของหน้าจอ · คิวดูแลท่อนที่เก็บไว้ที่ queue/parts.rs
+use std::ffi::OsString;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use super::args::{Pass, VideoJob};
+use super::run::Work;
+use super::spec::EncodeJob;
+use super::timing::Timing;
+use super::video_stage::Picture;
+use super::{setup, size};
+use crate::app::finish::ApplyProblem;
+use crate::app::outfile::{fmt_gb, free_space};
+use keep::{Basis, Parts};
+
+mod able;
+pub mod cmds;
+mod crew;
+mod cuts;
+mod join;
+mod keep;
+mod room;
+
+pub use able::{Known, LONG};
+pub use keep::{discard, doubt, is_away, kept};
+
+/// ช่อง segments ของงาน แบ่งท่อนเมื่อไหร่
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SegmentRule {
+    /// แบ่งเมื่อคาดว่าใช้เวลาเกินหนึ่งชั่วโมง
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+/// คิวยอมให้งานนี้แบ่งท่อน · ทางอื่นที่เรียกเครื่องยนต์ไม่มีก้อนนี้จึงทำรวดเดียวเสมอ เพราะไม่มีใครดูแลท่อนที่ค้าง
+#[derive(Clone, Copy, Debug)]
+pub struct Split<'a> {
+    /// เลขเรื่องในคิว ชื่อโฟลเดอร์ที่เก็บท่อนมาจากเลขนี้
+    pub id: &'a str,
+    /// เวลาทั้งงานที่คาดไว้แล้ว วินาที
+    pub seconds: Option<f64>,
+    /// คิวทำพร้อมกันกี่เรื่อง
+    pub jobs: u8,
+    /// ท่อนละราวกี่วินาที
+    pub long: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SegmentState {
+    #[default]
+    Wait,
+    Run,
+    Done,
+    Bad,
+}
+
+/// ท่อนหนึ่งบนแถบความคืบหน้า
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct SegmentRow {
+    pub state: SegmentState,
+    pub frames: u64,
+    /// ทำไปแล้วกี่เฟรม
+    pub at: u64,
+}
+
+/// ทุกท่อนของงานที่กำลังทำ ส่งไปกับความคืบหน้า
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct SegmentsNow {
+    /// ทำพร้อมกันกี่ท่อน
+    pub together: usize,
+    pub rows: Vec<SegmentRow>,
+}
+
+/// ท่อนที่เก็บไว้ทำต่อของเรื่องในคิว
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SegmentsKept {
+    pub done: usize,
+    pub total: usize,
+    /// ท่อนแรกที่ยังไม่เสร็จ นับจากหนึ่ง · ทำพร้อมกันหลายท่อน ท่อนหลังเสร็จก่อนได้ จึงไม่ใช่จำนวนที่เสร็จบวกหนึ่ง
+    pub next: Option<usize>,
+    pub bytes: u64,
+}
+
+/// แบ่งท่อนต่อไปไม่ได้
+enum Halt {
+    /// ทำรวดเดียวแทน พร้อมเหตุผลให้คนอ่าน
+    Unfit(String),
+    /// งานนี้จบตรงนี้ ผู้ใช้หยุดหรือเครื่องมือล้ม
+    Problem(ApplyProblem),
+}
+
+impl From<ApplyProblem> for Halt {
+    fn from(why: ApplyProblem) -> Self {
+        Self::Problem(why)
+    }
+}
+
+/// เข้ารหัสภาพแบบแบ่งท่อน · None คืองานนี้ทำรวดเดียว
+pub fn encode(
+    w: &Work,
+    job: &EncodeJob,
+    commands: &mut Vec<String>,
+) -> Result<Option<Picture>, ApplyProblem> {
+    let Some(split) = w.split else {
+        return Ok(None);
+    };
+    let before = commands.len();
+    match divided(w, job, split, commands) {
+        Ok(made) => Ok(made),
+        Err(Halt::Problem(why)) => Err(why),
+        Err(Halt::Unfit(why)) => {
+            w.note(format!("{why} จึงทำรวดเดียวโดยไม่แบ่งท่อน"));
+            commands.truncate(before);
+            w.meter.undivided();
+            Ok(None)
+        }
+    }
+}
+
+fn divided(
+    w: &Work,
+    job: &EncodeJob,
+    split: &Split,
+    commands: &mut Vec<String>,
+) -> Result<Option<Picture>, Halt> {
+    let Some(mut parts) = ready(w, job, split)? else {
+        return Ok(None);
+    };
+    commands.extend(parts.commands());
+    let lanes = able::together(w.video, split.jobs);
+    crew::work(w, &mut parts, lanes).inspect_err(|halt| {
+        // จำไว้ในสมุด เริ่มครั้งหน้าไม่ต้องแบ่งแล้วไปเจอที่เดิมอีก
+        if let Halt::Unfit(why) = halt {
+            parts.bar(why);
+        }
+    })?;
+    let path = join::join(w, &parts, commands)?;
+    Ok(Some(Picture {
+        path,
+        frames: parts.frames(),
+        secs: parts.seconds(w.src.video.fps),
+        reframed: false,
+        encoder: parts.encoder().into(),
+        damaged: false,
+    }))
+}
+
+/// ท่อนที่พร้อมทำ ต่อจากของเดิมหรือวางใหม่ · None คือไม่ควรแบ่ง
+fn ready(w: &Work, job: &EncodeJob, split: &Split) -> Result<Option<Parts>, Halt> {
+    if job.segments == SegmentRule::Off {
+        return Ok(None);
+    }
+    let asked = job.segments == SegmentRule::On;
+    if let Some(why) = able::why_not(job, w.src, split.long).or_else(|| uneven(w.video)) {
+        // ตั้งเป็นอัตโนมัติไว้ ไม่ต้องบอกทุกเรื่องว่าแบ่งไม่ได้
+        return if asked {
+            Err(Halt::Unfit(why))
+        } else {
+            Ok(None)
+        };
+    }
+    let out = Path::new(job.out_dir.trim());
+    let basis = Basis::of(w, job).map_err(Halt::Unfit)?;
+    if let Some(old) = Parts::open(out, split.id)
+        && let Some(parts) = go_on(w, old, &basis)?
+    {
+        return Ok(Some(parts));
+    }
+    if !asked && !worthwhile(w, job, split)? {
+        return Ok(None);
+    }
+    enough_room(w, job, out)?;
+    let film = cuts::Film::read(w)?;
+    let pieces = cuts::place(w, &film, split.long)?;
+    let mut parts = Parts::new(out, split.id, w, basis, pieces);
+    let commands = (0..parts.len()).map(|n| command(w, &parts, n).0).collect();
+    parts.begin(commands).map_err(Halt::Unfit)?;
+    Ok(Some(parts))
+}
+
+fn uneven(v: &VideoJob) -> Option<String> {
+    (v.timing != Timing::Grid).then(|| able::UNEVEN.into())
+}
+
+/// ท่อนเดิมใช้ต่อได้ไหม · ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยน ลบทิ้งแล้วบอกว่าเพราะอะไร
+fn go_on(w: &Work, mut old: Parts, basis: &Basis) -> Result<Option<Parts>, Halt> {
+    let differs = old.differs(basis).or_else(|| {
+        let same = (0..old.len()).all(|n| old.command(n) == command(w, &old, n).0);
+        (!same).then_some("ค่าที่ตั้งไว้เปลี่ยนไปจากตอนที่ทำค้าง")
+    });
+    if let Some(what) = differs {
+        if old.kept().done > 0 {
+            w.note(format!("เริ่มทำใหม่ทั้งเรื่อง เพราะ{what}"));
+        }
+        old.remove().map_err(Halt::Unfit)?;
+        return Ok(None);
+    }
+    if let Some(why) = old.barred() {
+        return Err(Halt::Unfit(why.into()));
+    }
+    join::recheck(w, &mut old)?;
+    Ok(Some(old))
+}
+
+/// ตั้งเป็นอัตโนมัติ แบ่งเฉพาะงานยาว · ยังไม่เคยคาดเวลา ลองเข้ารหัสสองวินาทีครึ่งกลางเรื่อง งานสั้นเสียเวลาไม่ถึงหนึ่งในร้อย
+fn worthwhile(w: &Work, job: &EncodeJob, split: &Split) -> Result<bool, ApplyProblem> {
+    let seconds = match split.seconds {
+        Some(known) => known,
+        None => {
+            w.meter.show("กำลังดูว่าควรแบ่งท่อนหรือไม่", 0.0, 0.0, None, 0);
+            size::quick_seconds(w, job)?
+        }
+    };
+    Ok(able::long_enough(seconds))
+}
+
+/// ท่อน ไฟล์ที่ต่อแล้ว และไฟล์ที่รวมเสียงแล้ว อยู่พร้อมกันจนตรวจผ่าน จึงใช้ที่สามเท่า ทำรวดเดียวใช้สองเท่า
+fn enough_room(w: &Work, job: &EncodeJob, out: &Path) -> Result<(), Halt> {
+    let one =
+        w.cx.expect
+            .unwrap_or_else(|| size::need_bytes(w.video, job, w.tracks, None) / 2);
+    let (need, free) = (one.saturating_mul(3), free_space(out));
+    if free >= need {
+        return Ok(());
+    }
+    Err(Halt::Unfit(format!(
+        "เก็บท่อนไว้ทำต่อต้องใช้ที่ราว {} มีว่าง {}",
+        fmt_gb(need),
+        fmt_gb(free)
+    )))
+}
+
+/// งานของท่อนที่ n · ทุกอย่างเหมือนทั้งเรื่อง ต่างแค่เริ่มที่เฟรมไหน เอากี่เฟรม และเวลาของซับกับจอดำต้องนับต่อจากต้นเรื่อง
+fn coded<'a>(w: &Work<'a>, parts: &Parts, n: usize) -> VideoJob<'a> {
+    let mut v = w.video.clone();
+    let [from, to] = parts.span(n, w.src.video.fps);
+    v.cut = Some([from, to]);
+    v.frames = Some(parts.piece(n).frames);
+    if setup::needs_clock(&v) {
+        // เวลาในตารางเฟรมตัดเศษเป็นมิลลิวินาที จัดกลับลงช่องของเฟรมเรตก่อน
+        let fps = w.src.video.fps.max(1.0);
+        v.clock.lead = ((from - v.clock.origin) * fps).round().max(0.0) / fps;
+    }
+    v
+}
+
+/// คำสั่งของท่อนที่ n ข้อความให้คนอ่านซึ่งใช้เทียบด้วยว่าค่ายังเหมือนเดิม กับอาร์กิวเมนต์ที่รันจริง
+fn command(w: &Work, parts: &Parts, n: usize) -> (String, Vec<OsString>) {
+    let to = parts.draft(n);
+    let v = coded(w, parts, n);
+    let kbps = w.spec.video.rate.kbps;
+    let order = v.order(Pass::Single, kbps, &to.to_string_lossy());
+    (parts.readable(&order.text()), order.ffmpeg_args())
+}
+
+#[cfg(test)]
+#[path = "testkit_tests.rs"]
+pub(super) mod testkit;
+#[cfg(test)]
+mod tests;

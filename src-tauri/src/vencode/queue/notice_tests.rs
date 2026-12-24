@@ -1,5 +1,5 @@
 use super::*;
-use crate::vencode::spec::EncodeResult;
+use crate::vencode::spec::{EncodeResult, MadeFile};
 
 fn done(size: u64, src_size: u64) -> EncodeItem {
     EncodeItem {
@@ -29,6 +29,21 @@ fn the_notice_tells_how_much_smaller() {
     );
     assert_eq!(body(GB, GB, 1), "ขนาดเท่าเดิม 1.0 GB\nเหลืออีก 1 เรื่อง");
     assert_eq!(body(GB, 0, 1), "ไฟล์ใหม่ 1.0 GB\nเหลืออีก 1 เรื่อง");
+}
+
+/// แบ่งเป็นหลายไฟล์ คิดจากทุกไฟล์รวมกัน ไม่ใช่ไฟล์แรก
+#[test]
+fn every_piece_counts_in_the_notice() {
+    let mut item = done(1 << 30, 4 << 30);
+    let rest = MadeFile {
+        path: "2".into(),
+        size: 1 << 30,
+    };
+    item.result.as_mut().unwrap().rest = vec![rest];
+    assert_eq!(
+        words(&item, 0).unwrap().1,
+        "เล็กลง 50% เหลือ 2.0 GB\nครบทุกเรื่องในคิวแล้ว"
+    );
 }
 
 /// ต้นฉบับมีจุดเสีย แจ้งเตือนต้องบอก ไม่ใช่เสร็จเฉย ๆ

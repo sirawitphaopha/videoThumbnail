@@ -214,8 +214,12 @@ pub(super) fn look_queued(
     })
 }
 
-/// ผลอ่านไฟล์ที่ภาพตัวอย่างใช้ ขอหลายสิบครั้งกับไฟล์เดิมไม่ต้องอ่านซ้ำ
+/// ผลอ่านไฟล์ที่ภาพตัวอย่างกับสวิตช์แบ่งท่อนใช้ ขอหลายสิบครั้งกับไฟล์เดิมไม่ต้องอ่านซ้ำ
 static SEEN: LazyLock<Sources> = LazyLock::new(Sources::default);
+
+pub(super) fn seen(tools: &Path, path: &str) -> Result<Arc<SourceInfo>, String> {
+    SEEN.fetch(path, |path: &Path| source::read(tools, path))
+}
 /// รูปตัวอย่างที่ทำไว้ โฟลเดอร์อยู่ใต้ previews ซึ่งหน้าจอเปิดได้
 static SHELF: Mutex<Option<Arc<Shelf>>> = Mutex::new(None);
 
@@ -248,8 +252,7 @@ pub async fn venc_preview(
             &|| slot.stop.load(Ordering::SeqCst),
             &|_| {},
             |cx| {
-                let read = |path: &Path| source::read(cx.tools, path);
-                let src = SEEN.fetch(&job.src, read).map_err(shots::bad)?;
+                let src = seen(cx.tools, &job.src).map_err(shots::bad)?;
                 shots::shoot(&job, at, &src, &shelf, cx)
             },
         )
@@ -317,6 +320,8 @@ pub(super) async fn start<T: Send + 'static>(
 pub struct Before {
     /// ขนาดที่คาดไว้แล้ว
     pub expect: Option<u64>,
+    /// เวลาทั้งงานที่คาดไว้แล้ว วินาที
+    pub seconds: Option<f64>,
     /// ขั้นนี้เป็นช่วงไหนของแถบความคืบหน้าของเรื่อง 0 ถึง 100
     pub bar: [f64; 2],
 }
@@ -325,6 +330,7 @@ impl Default for Before {
     fn default() -> Self {
         Self {
             expect: None,
+            seconds: None,
             bar: [0.0, 100.0],
         }
     }

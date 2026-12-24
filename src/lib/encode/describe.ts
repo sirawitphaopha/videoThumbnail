@@ -16,6 +16,7 @@ import { codecOf, convertLabel } from "../codecs";
 import { ftName } from "../ftypes";
 import { fpsText } from "./fps";
 import { chromaOf, outSize, sizeWhy } from "./picture";
+import type { DynamicRow } from "../api/dynamic";
 
 export const NONE = "—";
 export const codecIn = (t: EncodeTable | null, id: string): EncodeCodec | undefined =>
@@ -36,6 +37,14 @@ const HDR: Record<string, string> = {
   dv: "Dolby Vision",
 };
 export const hdrText = (hdr: string) => HDR[hdr] ?? "";
+/** ความสว่างของไฟล์ใหม่ · dynamic คือคำตอบของ Rust ว่าข้อมูลรายฉากไปด้วยไหม ยังไม่รู้ถือว่าเท่าต้นฉบับ */
+function hdrNow(v: EncodeSource["video"], dynamic: DynamicRow[] | undefined): string {
+  if (!dynamic || (!v.dv && !v.plus)) return hdrText(v.hdr);
+  const kept = dynamic.filter((r) => r.fate !== "drop").map((r) => r.kind);
+  if (kept.includes("dv")) return hdrText("dv");
+  if (kept.includes("plus")) return hdrText("hdr10plus");
+  return hdrText(v.transfer === "arib-std-b67" ? "hlg" : "hdr10");
+}
 const chromaText = (c: string) => (c ? c.split("").join(":") : "");
 
 /** ชื่อกับค่าของเสียงที่แปลง เช่น AAC 192 kbps 2.0 ch */
@@ -93,7 +102,12 @@ function plan(spec: VideoEncodeSpec, table: EncodeTable | null) {
   return { codec, box, exact, raw: spec.container === "raw" };
 }
 
-export function outRows(spec: VideoEncodeSpec, table: EncodeTable | null, it: EncodeItem | null): OutRow[] {
+export function outRows(
+  spec: VideoEncodeSpec,
+  table: EncodeTable | null,
+  it: EncodeItem | null,
+  dynamic?: DynamicRow[],
+): OutRow[] {
   const { codec, box, exact, raw } = plan(spec, table),
     src = it?.source ?? null,
     v = src?.video,
@@ -119,7 +133,7 @@ export function outRows(spec: VideoEncodeSpec, table: EncodeTable | null, it: En
       old: v ? [`${v.bits} บิต`, chromaText(v.chroma), hdrText(v.hdr)].filter(Boolean).join(" ") : NONE,
       // HDR ต้อง 10 บิตขึ้นไป 8 บิตไม่เขียนว่า HDR ข้อห้ามใต้แถวบอกเหตุผลเอง
       now: bits
-        ? [`${bits} บิต`, chromaText(chroma), !v?.hdr ? "" : sdr ? "SDR" : bits < 10 ? "" : hdrText(v.hdr)]
+        ? [`${bits} บิต`, chromaText(chroma), !v?.hdr ? "" : sdr ? "SDR" : bits < 10 ? "" : hdrNow(v, dynamic)]
             .filter(Boolean)
             .join(" ")
         : "ตามต้นฉบับ",

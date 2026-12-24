@@ -1,10 +1,12 @@
 //! ความคืบหน้ารวมของงาน encode หนึ่งงาน (BUGS ข้อ 1068)
 //! แต่ละขั้นมีน้ำหนักตามเวลาที่ใช้จริงโดยประมาณ แถบจึงเดินไปข้างหน้าอย่างเดียว ไม่กลับไป 0 ทุกขั้น
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use super::Step;
 use super::args::{Pass, VideoJob};
+use super::dynamic::plan;
+use super::segment::SegmentsNow;
 use super::tracks::Tracks;
 
 pub struct Meter<'a> {
@@ -13,13 +15,28 @@ pub struct Meter<'a> {
     total: f64,
     done: Cell<f64>,
     shown: Cell<f64>,
+    /// ร้อยละที่ทำไว้ตั้งแต่รอบก่อน ไม่นับเป็นความเร็วของรอบนี้
+    carried: Cell<f64>,
+    /// ท่อนของงานที่แบ่ง ส่งไปกับทุกขั้นหลังเริ่มแบ่ง
+    segments: RefCell<Option<SegmentsNow>>,
     /// น้ำหนักของแต่ละขั้น รอบเข้ารหัสจริงหนึ่งรอบคือ 1
     pub rounds: f64,
     pub rest: f64,
     pub audio: f64,
     pub mux: f64,
+    /// อ่าน ใส่ และตรวจข้อมูลความสว่างรายฉาก อย่างละเท่านี้ (dynamic/)
+    pub light: f64,
     pub verify: f64,
     pub compare: f64,
+}
+
+/// ร้อยละของงานรอบนี้เอง ไม่นับที่ทำไว้ตั้งแต่รอบก่อน ไม่งั้นทำต่อจากครึ่งเรื่องแล้วบอกว่าเหลือไม่กี่วินาที
+fn this_round(pct: f64, carried: f64) -> f64 {
+    if carried > 0.0 {
+        (pct - carried) / (100.0 - carried) * 100.0
+    } else {
+        pct
+    }
 }
 
 impl<'a> Meter<'a> {
@@ -33,10 +50,13 @@ impl<'a> Meter<'a> {
             total: 0.0,
             done: Cell::new(0.0),
             shown: Cell::new(0.0),
+            carried: Cell::new(0.0),
+            segments: RefCell::new(None),
             rounds: 0.0,
             rest: side * 0.5,
             audio: side,
             mux: side * 0.5,
+            light: side * 0.4,
             verify: side * 1.5,
             compare: side * 1.5,
         };
@@ -47,6 +67,11 @@ impl<'a> Meter<'a> {
             + sounds as f64 * m.audio
             + m.rest
             + m.mux
+            + if plan::wanted(v).any() {
+                m.light * 3.0
+            } else {
+                0.0
+            }
             + m.verify
             + if exact { m.compare } else { 0.0 };
         m
@@ -67,13 +92,32 @@ impl<'a> Meter<'a> {
         let now = (self.done.get() + weight * part) / self.total * 100.0;
         let pct = now.min(99.9).max(self.shown.get());
         self.shown.set(pct);
+        let own = this_round(pct, self.carried.get());
         (self.emit)(Step {
             phase: phase.into(),
             pct,
-            eta: crate::app::outfile::eta(self.t0, pct),
+            eta: crate::app::outfile::eta(self.t0, own),
             fps,
             bytes,
+            segments: self.segments.borrow().clone(),
         });
+    }
+
+    /// ท่อนที่ทำเสร็จตั้งแต่รอบก่อน น้ำหนักเท่านี้
+    pub fn carry(&self, weight: f64) {
+        self.carried.set(weight / self.total * 100.0);
+    }
+
+    /// สถานะของทุกท่อน ขึ้นจอพร้อมความคืบหน้าถัดไป
+    pub fn divided(&self, now: SegmentsNow) {
+        *self.segments.borrow_mut() = Some(now);
+    }
+
+    /// เลิกแบ่งท่อนกลางทาง แถบเริ่มใหม่
+    pub fn undivided(&self) {
+        *self.segments.borrow_mut() = None;
+        self.carried.set(0.0);
+        self.again(0.0);
     }
 
     pub fn finish(&self, weight: f64) {
@@ -93,6 +137,11 @@ impl<'a> Meter<'a> {
             eta: Some(0.0),
             fps: None,
             bytes: 0,
+            segments: self.segments.borrow().clone(),
         });
     }
 }
+
+#[cfg(test)]
+#[path = "meter_tests.rs"]
+mod tests;

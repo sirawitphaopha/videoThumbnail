@@ -3,11 +3,13 @@
 //! ยกเว้น queue/trash.rs ที่เดียว ส่งต้นฉบับลงถังขยะเมื่อผู้ใช้กดเองและผ่านครบทุกด่าน
 //!
 //! ค่าที่ตั้งอยู่ spec.rs ค่าปรับภาพ picture.rs · ตารางตัวเข้ารหัส codecs.rs codec_table.rs codec_gpu.rs กล่องไฟล์ containers.rs ค่าละเอียด params.rs ชุดตั้งต้น presets.rs
+//! แบ่งหนังยาวเป็นท่อน ทำพร้อมกันและทำต่อหลังปิดเครื่อง อยู่ segment/ (BUGS ข้อ 1164)
 //! ก่อนเริ่ม source.rs อ่านต้นทาง timing.rs ดูเฟรมเรต tracks.rs เลือกแทร็ก problems.rs ไล่ค่าที่ขัดกัน size.rs คิดขนาด
 //! ปรับภาพ (BUGS ข้อ 1074) look/ หาขอบดำกับภาพสลับเส้น filters/ กราฟตัวกรอง setup.rs วัดเวลากับเตรียมของ burn.rs script.rs ซับที่ฝัง preview.rs ภาพก่อนกับหลัง
 //! ตั้งค่าละเอียด (BUGS ข้อ 1075) advanced.rs คำสั่งของหน้าต่าง fields.rs ช่องทุกช่อง pieces.rs คำสั่งที่รู้ว่าแต่ละตัวมาจากช่องไหน rate.rs คุมคุณภาพ parse/ อ่านคำสั่งของคนอื่น gpu.rs ลองการ์ดจอ
 //! zones.rs ช่วงเวลาเป็นเฟรม devices.rs levels.rs เครื่องเล่นปลายทางกับระดับที่ภาพต้องใช้ problems_*.rs ข้อที่ขัดกันแยกตามเรื่อง card_turn.rs การ์ดที่ทำได้ทีละงาน
 //! ตัวเข้ารหัสต้นฉบับแทน ffmpeg อยู่ exe/ (BUGS ข้อ 1154) order.rs คำสั่งหนึ่งรอบไม่ว่าจะใช้ตัวไหน
+//! ข้อมูล Dolby Vision กับ HDR10+ รายเฟรมอยู่ dynamic/ (BUGS ข้อ 1169) อ่านก่อนเข้ารหัส ใส่กลับหลังเข้ารหัส
 //! ชั้นไฟล์ที่แปลงแล้วอยู่ shelf/ (BUGS ข้อ 1105) อ่านรายการจาก history.rs
 //! ตั้งคะแนนแล้วหา crf ให้อยู่ target/ หาเรื่องที่คุ้มจะแปลงในคลังอยู่ worth/ (BUGS ข้อ 1160)
 //! คิวของหน้า encode อยู่ queue/ · mine.rs ชุดที่ผู้ใช้บันทึก history.rs รายการไฟล์ที่แปลงแล้ว power.rs กันหลับกับปิดเครื่อง slots.rs เลขงานที่กำลังทำ (BUGS ข้อ 1069)
@@ -28,6 +30,8 @@ mod codec_table;
 pub mod codecs;
 pub mod containers;
 mod devices;
+pub mod disc;
+pub mod dynamic;
 mod encoder_name;
 pub mod exe;
 mod fields;
@@ -56,6 +60,7 @@ mod problems_filters;
 mod problems_params;
 mod problems_picture;
 mod problems_tracks;
+mod problems_view;
 mod problems_zones;
 pub(crate) mod proc;
 pub mod queue;
@@ -64,6 +69,7 @@ mod rest;
 pub mod run;
 pub(crate) mod scratch;
 mod script;
+pub mod segment;
 pub(crate) mod setup;
 pub mod shelf;
 pub mod size;
@@ -72,11 +78,13 @@ mod sound;
 pub mod source;
 mod source_parse;
 pub mod spec;
+mod split;
 pub mod target;
 pub(crate) mod timing;
 mod tracks;
 mod verify;
 mod video_stage;
+mod view;
 mod why;
 pub mod worth;
 mod zones;
@@ -107,6 +115,9 @@ pub struct Step {
     pub eta: Option<f64>,
     pub fps: Option<f64>,
     pub bytes: u64,
+    /// ทุกท่อนของงานที่แบ่งท่อน งานอื่นไม่มีช่องนี้
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub segments: Option<segment::SegmentsNow>,
 }
 
 impl Step {

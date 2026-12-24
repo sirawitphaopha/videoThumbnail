@@ -76,7 +76,10 @@ fn borders_must_fit_the_colour_and_leave_a_picture() {
     dv.video.bits = 10;
     let mut j = cropped(138, 138, 0, 0);
     j.spec.video.encoder = "x265".into();
-    expect(&j, &dv, "crop", "Dolby Vision", false);
+    assert!(
+        find(&problems(&j, &dv), "crop", "Dolby Vision").is_none(),
+        "ขอบดำที่จดไว้แก้ให้ตรงกับภาพที่ตัดแล้ว (dynamic/area.rs) ไม่ต้องเตือน"
+    );
     expect(
         &job(r#"{ "pad": { "left": 3 } }"#),
         &src(),

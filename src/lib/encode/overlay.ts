@@ -4,7 +4,12 @@ import type { EncodeEdit, EncodeItem } from "../api";
 
 const has = (e: EncodeEdit, id: string) => e.ids.includes(id);
 
+/** เปลี่ยนแค่วิธีแบ่งท่อน ภาพที่ได้เท่าเดิม ขนาดที่คาดกับ crf ที่หาไว้จึงยังใช้ได้ */
+const onlySegments = ({ ids: _ids, segments: _segments, ...rest }: EncodeEdit) =>
+  Object.values(rest).every((v) => v === undefined);
+
 function edited(it: EncodeItem, e: EncodeEdit): EncodeItem {
+  if (onlySegments(e)) return { ...it, job: { ...it.job, segments: e.segments } };
   return {
     ...it,
     job: {
@@ -16,6 +21,7 @@ function edited(it: EncodeItem, e: EncodeEdit): EncodeItem {
       crop: e.crop === undefined ? it.job.crop : e.crop,
       burn: e.burn === undefined ? it.job.burn : e.burn,
       zones: e.zones ?? it.job.zones,
+      segments: e.segments ?? it.job.segments,
     },
     preset: e.preset ?? it.preset,
     presetName: e.presetName ?? it.presetName,

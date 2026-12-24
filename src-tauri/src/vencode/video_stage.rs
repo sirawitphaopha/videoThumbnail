@@ -7,7 +7,7 @@ use super::proc::{End, Log, Progress};
 use super::run::Work;
 use super::spec::EncodeJob;
 use super::timing::{self, Timing};
-use super::{card_turn, encoder_name, problems, size};
+use super::{card_turn, encoder_name, problems, segment, size};
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพที่เข้ารหัสเสร็จ ยังไม่ได้รวมกับเสียงและซับ
@@ -28,6 +28,9 @@ pub fn encode(
     other: u64,
     commands: &mut Vec<String>,
 ) -> Result<Picture, ApplyProblem> {
+    if let Some(p) = segment::encode(w, job, commands)? {
+        return Ok(p);
+    }
     if let Some(p) = picture(w, w.video, job, other, commands)? {
         return Ok(p);
     }
