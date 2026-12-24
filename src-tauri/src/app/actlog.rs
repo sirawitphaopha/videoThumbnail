@@ -46,6 +46,8 @@ const NOISY: &[&str] = &[
     "cmp_diff",
     "scene_list",
     "scene_lists",
+    "scene_lines_find",
+    "scene_lines_state",
     "scene_cut_plan",
     "scene_join_plan",
     "mpv_rect",

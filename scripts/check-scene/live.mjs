@@ -80,13 +80,13 @@ export async function openLive(name, shots) {
   const movieAt = async (path) => (await invoke("get_library")).movies.find((m) => m.path === path);
   const scenesOf = async (path) =>
     (await invoke("scene_list", { movie: (await movieAt(path))?.id ?? null, path })).items;
-  /** เปิดหนังในหน้าดูหนังแล้วรอตารางเฟรม */
+  /** เปิดหนังในหน้าดูหนังแล้วรอตารางเฟรม · เครื่องคอมไพล์อยู่แล้วช้าได้หลายเท่า */
   const watch = async (path) => {
     const movie = (await movieAt(path))?.id ?? null;
     await t.page("watch");
     await c.evaluate(`window.__watchOpen(${JSON.stringify(path)}, ${JSON.stringify(movie)}, 0)`);
     const ready = `(({ movie, load }) => load === "ok" && movie === ${JSON.stringify(path)})(window.__watch())`;
-    if (!(await until(() => c.evaluate(ready), 20000))) throw new Error(`เปิดหนังไม่ได้ ${path}`);
+    if (!(await until(() => c.evaluate(ready), 90_000))) throw new Error(`เปิดหนังไม่ได้ ${path}`);
     return movie;
   };
   /** เลื่อนไปเฟรมนี้ตามตารางของโปรแกรม รอจนตัวเล่นไปถึงและเลขเฟรมบนจอตรง */

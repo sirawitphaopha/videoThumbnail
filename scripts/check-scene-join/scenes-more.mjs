@@ -268,7 +268,31 @@ async function sides(t) {
   );
 }
 
+/** ติ๊กไว้ของคลังหนึ่ง เปิดเรื่องของอีกคลังแล้วไม่เห็น กลับมาแล้วยังอยู่ (BUGS ข้อ 1148) */
+async function ticksBySide(t) {
+  const open = (path) => t.eva((path) => window.__watchOpen(path, null, 5000), path),
+    row = (id) => `[data-sp-row="${id}"]`;
+  await open(grown("g1").path);
+  await visible(t, row("g1"));
+  await tick(t, ["g1", "g2"]);
+  t.check("ติ๊กแล้วมีปุ่มรวม", await visible(t, "[data-sp-join]"));
+  await open(HARBOR.path);
+  await visible(t, row("gone"));
+  t.check("เปิดหนังทั่วไป ไม่มีของที่ติ๊กไว้", !(await t.able("[data-sp-join]")).on);
+  await tick(t, ["gone"]);
+  t.check(
+    "ทั้งหน้าไม่มีชื่อของคลังผู้ใหญ่",
+    await t.eva((w) => !document.querySelector("[data-scenepage]").innerHTML.includes(w), SECRET),
+  );
+  await open(grown("g1").path);
+  await visible(t, row("g1"));
+  await t.one("[data-sp-join]").click();
+  await visible(t, JOIN);
+  t.same("กลับมาแล้วที่ติ๊กไว้ยังอยู่ครบ", await rows(t), ["g1", "g2"]);
+}
+
 export const moreScenes = [
+  { name: "ติ๊กแยกสองคลัง", sim: { scenes: [...brief(), grown("g1"), grown("g2")] }, run: ticksBySide },
   {
     name: "เปิดเรื่องอื่นระหว่างเล่น",
     sim: { scenes: brief(), lists: [listOf("mix", "สามฉาก", ["one", "two", "three"])] },

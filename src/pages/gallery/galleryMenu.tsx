@@ -7,6 +7,7 @@ import { IcCompare, IcFrames, IcInfo, IcWatch } from "../../components/icons";
 import { IcScene } from "../../components/icons/encode";
 import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
 import { saveMenuItems } from "../../components/saveMenu";
+import { MOST_FILES } from "../../lib/compare/timing";
 import { L } from "../../lib/ctxLabels";
 import { NOT_YET, SCENE_READY } from "../../lib/scene/ready";
 import { clock1 } from "../../lib/scene/scale";
@@ -100,6 +101,7 @@ function stillGroups(it: GalShot, acts: GalleryActs, go: Go, close: () => void):
       {
         id: "compare",
         label: L("compareFrames"),
+        hint: it.mark?.same ? `${Math.min(it.mark.same.films.length, MOST_FILES)} ไฟล์` : undefined,
         icon: <IcCompare size={15} />,
         why: gone,
         run: go(() => void acts.compare(it)),

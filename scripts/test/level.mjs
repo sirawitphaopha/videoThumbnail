@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { ROOT, editedFiles, git } from "../lib/edited-files.mjs";
+import { takeTurn } from "../lib/heavy-turn.mjs";
 import { begin, finish } from "../lib/tested-state.mjs";
 import { OUT, backup, openApp, processOpen, resetSettings, settle } from "./app.mjs";
 import { MAP, checksOf, everyCheck, pick } from "./pick.mjs";
@@ -281,6 +282,8 @@ if (!(level in levels)) {
   console.log("ใช้: just test-file · test-page · test-commit · test-release · test-deep");
   process.exit(2);
 }
+// ถือคิวงานหนักตลอดทั้งชุด งานคอมไพล์อื่นรอจนเทสจบ เทสก่อน commit ขึ้นไปได้คิวก่อน (BUGS ข้อ 1158)
+if (!plan) await takeTurn(`เทส ${level}`, { first: level !== "file" });
 const usual = readTimes()[`ระดับ ${level}`]?.seconds;
 if (usual && !want.length) console.log(`รอบก่อนระดับนี้ใช้ ${Math.ceil(usual / 60)} นาที`);
 await levels[level]();

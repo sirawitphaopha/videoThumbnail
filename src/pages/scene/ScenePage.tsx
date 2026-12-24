@@ -22,12 +22,14 @@ import { useScenePage } from "./useScenePage";
 /** เปิดหนังเรื่องไหน ฉากไหน จากหน้าอื่น */
 /** scene เลือกฉากนี้ให้เลย · anim เปิดหน้าต่างทำภาพเคลื่อนไหวของฉากนั้นต่อ */
 export type SceneReq = { path: string; id?: string; scene?: string; anim?: boolean };
-/** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม · onEncode ไปดูคิวหลังส่งฉากไปเข้ารหัส */
+/** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม · onEncode ไปดูคิวหลังส่งฉากไปเข้ารหัส
+    onOcr เปิดเรื่องนี้ในหน้าซับไตเติลเพื่อแปลงซับภาพเป็นตัวหนังสือ */
 export type SceneGo = {
   onWatch: () => void;
   onGrab: (r: GrabReq) => void;
   onGallery: () => void;
   onEncode?: () => void;
+  onOcr?: (path: string) => void;
 };
 
 /** กดปุ่มด้วยเมาส์แล้วปล่อยโฟกัส Space จึงเล่นหรือหยุดหนัง ไม่กดปุ่มเดิมซ้ำ · ปลายฉากเก็บไว้ใช้ลูกศร

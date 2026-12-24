@@ -6,7 +6,7 @@
 // สั่งจากหน้าเว็บทาง window.__scene
 //   list() ฉากทั้งหมด · calls คำสั่งที่หน้าจอส่ง [{ cmd, args, ok }] · load([...]) วางใหม่ทั้งก้อน · many(300) ฉากเยอะในเรื่องเดียว
 //   waits = { scene_add: [800, 50] } หน่วงทีละครั้ง · fails = { scene_set: "เหตุผล" } ทำให้ล้ม · broken = "เหตุผล" อ่าน scenes.json ไม่ได้
-//   coverMs หน้าปกทำเสร็จหลังจำกี่มิลลิวินาที · gone = true หนังหาไม่เจอ · silent = true หนังไม่มีเสียง · half = true คลื่นเสียงมาครึ่งช่วงก่อน · frameOf(ที่อยู่ภาพ) เลขเฟรมที่เผาในภาพ
+//   coverMs หน้าปกทำเสร็จหลังจำกี่มิลลิวินาที · gone = true หนังหาไม่เจอ · silent = true หนังไม่มีเสียง · half = true คลื่นเสียงมาครึ่งช่วงก่อน · noStrip = true แถบภาพยังไม่มาสักภาพ · frameOf(ที่อยู่ภาพ) เลขเฟรมที่เผาในภาพ
 //   โหลดหน้าใหม่คือปิดแล้วเปิดโปรแกรม ฉากยังอยู่
 import { still } from "../lib/still.mjs";
 
@@ -34,6 +34,7 @@ const DEFAULTS = {
   silent: false,
   /** คลื่นเสียงครั้งแรกมาแค่ครึ่งช่วง */
   half: false,
+  noStrip: false,
   adult: false,
   /** "night" โหมดมืด */
   tone: null,
@@ -171,7 +172,9 @@ function install(S, film) {
           }),
     }),
     scene_strip: ({ times, height = 54 }) =>
-      times.map((t) => picture(Math.round(t * film.fps), Math.round((height * 16) / 9), height)),
+      S.noStrip
+        ? new Promise(() => {})
+        : times.map((t) => picture(Math.round(t * film.fps), Math.round((height * 16) / 9), height)),
   };
   Object.assign(S, {
     calls: [],

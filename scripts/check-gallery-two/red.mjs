@@ -1,5 +1,6 @@
 // แบบที่ทำพังเพื่อพิสูจน์ว่า check-gallery-two.mjs แดงจริง · file from to แก้จุดเดียวในชุดที่รวม css กับ script ใส่หลังเปิดหน้า
 const HOME = "gallery/galleryHome.ts",
+  ORIGIN = "src/pages/gallery/galleryOrigin.ts",
   UNSPLIT = { file: HOME, from: "if (sceneScope(s, m, rules) !== home) return [];", to: "" };
 const LEAK = "คลังผู้ใหญ่โผล่";
 export const galleryCases = [
@@ -13,9 +14,9 @@ export const galleryCases = [
   },
   {
     name: "ฉากของเรื่องใหม่โดนเรื่องที่เปิดค้างอยู่รับไป",
-    file: "src/pages/scene/useScenePage.ts",
-    from: "const want = wantRef.current?.path === path ? wantRef.current : null;",
-    to: "const want = wantRef.current;",
+    file: "src/pages/scene/useArrival.ts",
+    from: "const want = wantRef.current?.path === path ? wantRef.current : null,",
+    to: "const want = wantRef.current,",
     scene: "ทำแล้วไปดูแล้วกลับ",
     want: "ทำไม่จบ",
   },
@@ -30,6 +31,55 @@ export const galleryCases = [
   { name: "ฉากไม่แยกคลัง", ...UNSPLIT, scene: "จำนวน", want: LEAK },
   { name: "ฉากไม่แยกคลังตอนโหลดช้า", ...UNSPLIT, scene: "โหลดช้า", want: LEAK },
   { name: "ฉากไม่แยกคลังตอนสลับเร็ว", ...UNSPLIT, scene: "สลับเร็ว", want: LEAK },
+  {
+    // BUGS ข้อ 1150
+    name: "จับคู่เฟรมของฉากที่ตัดโดยไม่นับว่าเริ่มกลางเรื่อง",
+    file: ORIGIN,
+    from: "if (!made?.from) return own;",
+    to: "if (own >= 0) return own;",
+    scene: "หลายไฟล์",
+    want: "ทุกเฟรมที่เก็บจากหลายไฟล์บอกว่ากี่ไฟล์",
+  },
+  {
+    name: "เฟรมเดียวกันไม่เรียงตามไฟล์",
+    file: ORIGIN,
+    from: "all.sort((a, b) => placeIn(a, same) - placeIn(b, same))",
+    to: "all.sort((a, b) => placeIn(b, same) - placeIn(a, same))",
+    scene: "หลายไฟล์",
+    want: "เฟรมเดียวกันอยู่ติดกัน",
+  },
+  {
+    name: "ป้ายที่ใช้ชิ้นเดิมต่อนับเป็นคนละกลุ่ม",
+    file: ORIGIN,
+    from: "const all = mates.get(same.key) ?? [];",
+    to: "const all = (mates.get(same.key) ?? []).filter((x) => sameOf(x) === same);",
+    scene: "หลายไฟล์",
+    want: "เฟรมเดียวกันอยู่ติดกัน",
+  },
+  {
+    name: "เฟรมละภาพเดียวเหลือภาพของไฟล์อื่น",
+    file: ORIGIN,
+    from: "placeIn(it, same) < placeIn(now, same)",
+    to: "placeIn(it, same) > placeIn(now, same)",
+    scene: "หลายไฟล์",
+    want: "เหลือของต้นฉบับ",
+  },
+  {
+    name: "หาต้นฉบับข้ามคลัง",
+    file: "src/pages/gallery/useGalleryData.ts",
+    from: "useOrigins(have, mine,",
+    to: "useOrigins(have, movies,",
+    scene: "หลายไฟล์",
+    want: "ไม่มีชื่อต้นฉบับโผล่",
+  },
+  {
+    name: "เทียบเฟรมเปิดแค่ไฟล์เดียว",
+    file: "src/pages/gallery/useGalleryActs.ts",
+    from: "it.mark?.same?.films.slice(0, MOST_FILES)",
+    to: "it.mark?.same?.films.slice(0, 1)",
+    scene: "หลายไฟล์",
+    want: "เทียบเฟรมเปิดทุกไฟล์",
+  },
   {
     name: "ปุ่มเลยขอบหน้า",
     css: `[data-gal-kind="scene"] { position: relative; left: 3000px; }`,

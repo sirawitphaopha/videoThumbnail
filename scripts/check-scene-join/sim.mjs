@@ -17,7 +17,9 @@ import { encodeSim } from "../check-encode/sim.mjs";
 import { APP, FILM, sceneSim } from "../check-scene/sim.mjs";
 import { still } from "../lib/still.mjs";
 import { simJoin } from "./sim-commands.mjs";
+import { simDoor } from "./sim-door.mjs";
 import { FILMS, NAMES, both } from "./sim-films.mjs";
+import { simPlans } from "./sim-plans.mjs";
 
 const DEFAULTS = {
   films: FILMS,
@@ -41,13 +43,17 @@ export async function joinSim(page, options = {}) {
   const mine = Object.fromEntries(MINE.map((k) => [k, options[k] ?? DEFAULTS[k]])),
     rest = Object.fromEntries(Object.entries(options).filter(([k]) => !MINE.includes(k)));
   await encodeSim(page);
-  // สองตัวจำลองจองประตูเดียวกัน จำของหน้า encode ไว้ให้ simJoin เรียกต่อกัน
+  // สองตัวจำลองจองประตูเดียวกัน จำของหน้า encode ไว้ให้ simDoor เรียกต่อกัน
   await page.addInitScript(() => {
     window.__simBelow = Object.getOwnPropertyDescriptor(window, "__TAURI_INTERNALS__");
   });
   await sceneSim(page, { scenes: both(), ...rest });
   await page.addInitScript({
-    content: `(${simJoin})(${JSON.stringify(mine)}, ${JSON.stringify(FILM)}, ${JSON.stringify(NAMES)});`,
+    content: `((S, film) => {
+  (${simPlans})(S, film, ${JSON.stringify(NAMES)});
+  (${simJoin})(S, film);
+  (${simDoor})();
+})(${JSON.stringify(mine)}, ${JSON.stringify(FILM)});`,
   });
 }
 

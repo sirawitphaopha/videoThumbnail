@@ -1,32 +1,41 @@
 /* ข้อมูลของคลังภาพหนึ่งคลัง หัวใจ ภาพที่บันทึก และฉากของเรื่องในคลังนั้น (BUGS ข้อ 202.2 · 1113)
    🔴 ค่าตั้งยังไม่มา ยังไม่รู้ว่าเรื่องไหนคลังไหน ถือว่ายังไม่พร้อมและไม่คืนชิ้นไหนเลย ภาพผู้ใหญ่จึงไม่แวบในคลังปกติ */
 import { useMemo, useState } from "react";
-import { scopeOf, scopeRules } from "../../lib/adultScope";
+import { scopeOf, scopeRules, type Scope } from "../../lib/adultScope";
 import { useLibrary } from "../../lib/library";
 import { useSavedScenes } from "../../lib/savedScenes";
 import { useSettings } from "../../lib/settings";
 import type { GalItem } from "./galleryCalc";
 import { scenesAt, shelfOf } from "./galleryHome";
 import { shotsBehind, shotsFailed, shotsOf, shotsRead, useSavedShots } from "./savedShots";
+import { useOrigins } from "./useOrigins";
 
 const EVERY = {};
 const NONE: never[] = [];
 
-export function useGalleryData(active: boolean, adult: boolean) {
+/** เรื่องของคลังนี้ · mine ทุกเรื่อง have เฉพาะเรื่องที่มีภาพ */
+function useFilms(home: Scope) {
   const { movies, loaded } = useLibrary(),
-    { settings } = useSettings(),
-    scenes = useSavedScenes(EVERY),
-    home = adult ? "adult" : "regular";
+    { settings } = useSettings();
   const { folders, adultFolders, javScopeOverride } = settings ?? {};
   const rules = useMemo(
     () => (folders ? scopeRules({ folders, adultFolders, javScopeOverride }) : null),
     [folders, adultFolders, javScopeOverride],
   );
-  const have = useMemo(
-    () =>
-      rules ? movies.filter((m) => (m.likes?.length || m.framesSaved?.length) && scopeOf(m, rules) === home) : NONE,
-    [movies, rules, home],
-  );
+  const mine = useMemo(() => (rules ? movies.filter((m) => scopeOf(m, rules) === home) : NONE), [movies, rules, home]);
+  return {
+    movies,
+    loaded,
+    rules,
+    mine,
+    have: useMemo(() => mine.filter((m) => m.likes?.length || m.framesSaved?.length), [mine]),
+  };
+}
+
+export function useGalleryData(active: boolean, adult: boolean) {
+  const home = adult ? "adult" : "regular",
+    { movies, loaded, rules, mine, have } = useFilms(home),
+    scenes = useSavedScenes(EVERY);
   const shots = useSavedShots(have, active),
     asked = !!(scenes.items || scenes.broken || scenes.failed),
     known = loaded && !!rules && asked,
@@ -35,12 +44,11 @@ export function useGalleryData(active: boolean, adult: boolean) {
   const [full, setFull] = useState(false);
   if (all && have.length && !full) setFull(true);
   const ready = all || (known && full && have.some(shotsRead));
+  const marked = useOrigins(have, mine, scenes.items, adult);
   const items = useMemo<GalItem[]>(
     () =>
-      ready && rules
-        ? [...have.flatMap(shotsOf), ...scenesAt(home, scenes.items ?? NONE, shelfOf(movies), rules)]
-        : NONE,
-    [ready, rules, have, home, movies, scenes.items, shots], // eslint-disable-line react-hooks/exhaustive-deps
+      ready && rules ? [...marked(shotsOf), ...scenesAt(home, scenes.items ?? NONE, shelfOf(movies), rules)] : NONE,
+    [ready, rules, marked, home, movies, scenes.items, shots], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return {
     items,

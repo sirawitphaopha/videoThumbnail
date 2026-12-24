@@ -1,15 +1,15 @@
-/* แผงขวาของหน้าฉาก รายชื่อฉากกับรายละเอียดของฉากที่เลือก (BUGS ข้อ 1112) */
+/* แผงขวาของหน้าฉาก สามแท็บ ฉากกับรายละเอียด ค้นจากบทพูด เล่นตามแท็ก · รวมฉากอยู่ใช้ทั้งแผง (BUGS ข้อ 1112) */
 import { lazy, memo, Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { IbMerge, IbRange, IbUncheck, IbUndo, IcClose, IcRefresh } from "../../components/icons";
 import { IcScene } from "../../components/icons/encode";
-import InfoTip from "../../components/InfoTip";
 import type { SavedScene, SceneList, VidTable } from "../../lib/api";
 import { nearMoved, useNearRows } from "../../lib/nearRows";
 import { scrollQuiet } from "../../components/ovbar/ovCalc";
 import { framesIn } from "../../lib/scene/joinCalc";
 import { longText } from "../../lib/scene/scale";
 import { NOT_YET, SCENE_READY } from "../../lib/scene/ready";
-import { tip } from "../../lib/tips";
+import SideTabs from "./find/SideTabs";
+import TagPlayer from "./find/TagPlayer";
 import SceneLists from "./join/SceneLists";
 import SceneDetail from "./SceneDetail";
 import type { SceneGo } from "./ScenePage";
@@ -20,35 +20,45 @@ import type { ScenePg } from "./useScenePage";
 
 /** โหลดตอนเปิดครั้งแรก หน้าฉากจึงไม่ช้าลง */
 const JoinPanel = lazy(() => import("./join/JoinPanel"));
+const LinesPanel = lazy(() => import("./find/LinesPanel"));
+const TagsPanel = lazy(() => import("./find/TagsPanel"));
 
 export default function ScenePanel({ pg, go }: { pg: ScenePg; go: SceneGo }) {
+  const { join, tab, tags } = pg;
+  return (
+    <aside className="sp-panel" data-sp-panel>
+      {!join.open && <SideTabs pg={pg} />}
+      {tags.run && <TagPlayer tags={tags} run={tags.run} />}
+      <Suspense fallback={<RowSkeleton />}>
+        {join.open ? (
+          <JoinPanel pg={pg} go={go} />
+        ) : tab === "lines" ? (
+          <LinesPanel pg={pg} go={go} />
+        ) : tab === "tags" ? (
+          <TagsPanel pg={pg} />
+        ) : (
+          <Scenes pg={pg} />
+        )}
+      </Suspense>
+      <Removed pg={pg} />
+    </aside>
+  );
+}
+
+/** ฉากในเรื่องนี้กับรายละเอียดของฉากที่เลือก */
+function Scenes({ pg }: { pg: ScenePg }) {
   const { items, set, cur, join, side } = pg,
     waiting = !set.items && !set.failed && !set.broken,
     open = useSame((s: SavedScene) => pg.open(s)),
     tick = useSame((s: SavedScene) => join.tick(s.id)),
-    openList = useSame((l: SceneList) => join.show(l)),
+    openList = useSame((l: SceneList) => pg.openJoin(l)),
     removeList = useSame((l: SceneList) => void pg.removeList(l)),
     lists = useMemo(
       () => (SCENE_READY.join ? <SceneLists side={side} onOpen={openList} onRemove={removeList} /> : null),
       [side, openList, removeList],
     );
-  if (join.open)
-    return (
-      <aside className="sp-panel" data-sp-panel>
-        <Suspense fallback={<RowSkeleton />}>
-          <JoinPanel pg={pg} go={go} />
-        </Suspense>
-      </aside>
-    );
   return (
-    <aside className="sp-panel" data-sp-panel>
-      <div className="sp-phead">
-        <b>
-          <IcScene size={16} />
-          ฉากในเรื่องนี้ <span data-sp-total>{set.items ? `${items.length.toLocaleString("en-US")} ฉาก` : ""}</span>
-        </b>
-        <InfoTip title="ฉากในเรื่องนี้" tip={tip("scene.LIST")} />
-      </div>
+    <>
       {set.broken || set.failed ? (
         <Trouble broken={set.broken} failed={set.failed} onAgain={() => void set.reload()} />
       ) : waiting ? (
@@ -77,8 +87,7 @@ export default function ScenePanel({ pg, go }: { pg: ScenePg; go: SceneGo }) {
       {cur && <SceneDetail key={cur.id} pg={pg} s={cur} />}
       {pg.draft && <DraftNote pg={pg} />}
       {(!!items.length || !!join.picked.length) && <JoinRow pg={pg} />}
-      <Removed pg={pg} />
-    </aside>
+    </>
   );
 }
 
@@ -169,7 +178,7 @@ function DraftNote({ pg }: { pg: ScenePg }) {
 }
 
 /** เลือกหลายฉากไว้รวมเป็นไฟล์เดียว นับฉากของเรื่องอื่นที่ติ๊กไว้ด้วย */
-function JoinRow({ pg: { join } }: { pg: ScenePg }) {
+function JoinRow({ pg: { join, openJoin } }: { pg: ScenePg }) {
   const list = join.picked,
     ms = list.reduce((sum, s) => sum + (s.to - s.from) * 1000, 0),
     frames = list.reduce((sum, s) => sum + framesIn(s), 0),
@@ -182,7 +191,7 @@ function JoinRow({ pg: { join } }: { pg: ScenePg }) {
         className={"btn btn-sm " + (why ? "btn-ghost sp-off" : "btn-ghost")}
         aria-disabled={!!why || undefined}
         title={why ?? `เรียงลำดับและเลือกวิธีรวม${films > 1 ? ` ฉากจาก ${films} เรื่อง` : ""}`}
-        onClick={() => !why && join.show(null)}
+        onClick={() => !why && openJoin(null)}
         data-sp-join
       >
         <IbMerge size={15} />

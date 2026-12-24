@@ -7,6 +7,7 @@ import { useFrameSave } from "../../components/saveMenu";
 import { useToast } from "../../components/Toasts";
 import { api, grabApi, nextGrabJob, sceneApi, thumbUrl, type FrameImg, type Movie } from "../../lib/api";
 import type { GrabReq } from "../../lib/grabJob";
+import { MOST_FILES } from "../../lib/compare/timing";
 import { sendCompare } from "../../lib/encodeBus";
 import { patchScene } from "../../lib/savedScenes";
 import { fileSec, firstMs } from "../../lib/watchJob";
@@ -135,11 +136,18 @@ export function useGalleryActs(o: GalleryGo & { refresh: (m: Movie) => void }, r
     attempt(it, "เปิดหน้าเฟรมไม่สำเร็จ", async () =>
       o.onGrab({ movie: it.m.path, id: it.m.id, range: null, ask: false, aroundMs: await msOf(it), view: it.n }),
     );
-  /** เทียบเฟรมนี้กับไฟล์อื่นของเรื่องเดียวกัน ไฟล์ที่แปลงแล้วขึ้นให้เอง */
+  /** เทียบเฟรมนี้กับไฟล์อื่นของเรื่องเดียวกัน · เก็บภาพจากหลายไฟล์ไว้แล้วเปิดด้วยไฟล์พวกนั้น ไม่งั้นไฟล์ที่แปลงแล้วขึ้นให้เอง */
   const compare = (it: GalShot) =>
-    attempt(it, "เปิดหน้าเทียบเฟรมไม่สำเร็จ", async () =>
-      sendCompare({ files: [{ path: it.m.path, id: it.m.id }], at: fileSec(await tableOf(it.m.path), await msOf(it)) }),
-    );
+    attempt(it, "เปิดหน้าเทียบเฟรมไม่สำเร็จ", async () => {
+      const same = it.mark?.same?.films.slice(0, MOST_FILES),
+        films = same ?? [{ path: it.m.path, id: it.m.id, ms: await msOf(it) }],
+        [first] = films;
+      // เวลาเป็นของไฟล์แรก หน้าเทียบหาของไฟล์อื่นให้เอง
+      sendCompare({
+        files: films.map(({ path, id }) => ({ path, id })),
+        at: fileSec(await tableOf(first!.path), first!.ms),
+      });
+    });
   const reveal = (it: GalShot) => {
     if (it.saved?.exists) api.revealMovie(it.saved.path).catch(fail("เปิดโฟลเดอร์ไม่ได้"));
   };

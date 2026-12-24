@@ -66,6 +66,40 @@ export type SceneChange = Partial<
 export type SceneNew = Pick<SavedScene, "movie" | "from" | "to" | "frames"> & { path: string };
 export type SceneWord = { name: string; used: number };
 
+/** หนังหนึ่งเรื่องในดัชนีบทพูด movie คือเลขเรื่องในคลัง */
+export type LineFilm = { path: string; movie: string | null; title: string };
+/** ประโยคที่ค้นเจอ (BUGS ข้อ 1112 ชั้น 2.6) · from to วินาทีในไฟล์หนังแบบเดียวกับ SavedScene
+    file ไฟล์ซับข้างหนัง ซับในตัวหนังเป็น null · parts ต่อทุกท่อนแล้วได้ประโยคเดิม ขึ้นบรรทัดใหม่เป็น \n */
+export type LineHit = LineFilm & {
+  track: number;
+  file: string | null;
+  lang: string;
+  from: number;
+  to: number;
+  parts: { text: string; hit: boolean }[];
+};
+/** scope ที่อยู่หนังคือเรื่องนั้น null คือทุกเรื่องของคลัง */
+export type LineAsk = { q: string; scope: string | null; adult: boolean; limit: number };
+/** waiting ยังอ่านซับไม่ครบขอบเขต ผลที่ได้คือเท่าที่อ่านแล้ว · image มีแต่ซับภาพ none ไม่มีซับ failed อ่านซับไม่ได้ มีเฉพาะตอนถามเรื่องเดียว */
+export type LineFound = {
+  state: "ready" | "waiting" | "image" | "none" | "failed";
+  waiting: number;
+  why: string;
+  /** เจอทั้งหมดกี่ประโยค มากกว่าจำนวน hits ได้ */
+  total: number;
+  hits: LineHit[];
+};
+/** ดัชนีของคลังหนึ่ง · done นับเรื่องที่ไม่มีซับ ซับภาพ และอ่านไม่ได้ด้วย ครบแล้วเท่ากับ total */
+export type LineIndex = {
+  done: number;
+  total: number;
+  image: LineFilm[];
+  none: number;
+  failed: (LineFilm & { why: string })[];
+};
+/** เหตุการณ์ scene-lines · path null คือหนังเข้าหรือออกจากคลัง */
+export type LineNews = { adult: boolean; path: string | null; done: number; total: number };
+
 export const sceneApi = {
   /** ไม่ส่งทั้งสองคือทุกฉากของทุกเรื่อง ใหม่ไปเก่า · ส่งแล้วเรียงตามเวลาในเรื่อง */
   list: (of: { movie?: string | null; path?: string | null } = {}) =>
@@ -103,4 +137,9 @@ export const sceneApi = {
   saveList: (list: SceneList) => call<SceneList>("scene_list_save", { list }),
   /** คืนรายการที่ลบไว้ให้เลิกทำ ฉากในรายการไม่หาย */
   removeList: (id: string) => call<SceneList>("scene_list_remove", { id }),
+
+  /** หาประโยคในบทพูด อ่านจากดัชนี ไม่เปิดไฟล์หนัง */
+  findLines: (ask: LineAsk) => call<LineFound>("scene_lines_find", { ...ask }),
+  /** อ่านซับไปแล้วกี่เรื่อง แยกสองคลัง · เปลี่ยนเมื่อไหร่ได้เหตุการณ์ scene-lines */
+  lineIndex: () => call<{ regular: LineIndex; adult: LineIndex }>("scene_lines_state"),
 };

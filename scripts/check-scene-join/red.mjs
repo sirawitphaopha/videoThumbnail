@@ -13,7 +13,8 @@ const bridge = (cmd, body) => `(() => {
 })()`;
 const sceneFrames = "window.__scene.list().find((s) => s.id === a.ids[i]).frames";
 
-export const joinCases = [
+/** หน้าต่างตัดฉาก */
+const cutting = [
   {
     name: "ไม่บอกว่าเริ่มเร็วขึ้น",
     css: "[data-sc-early] { display: none !important; }",
@@ -86,6 +87,9 @@ export const joinCases = [
     scene: "ลบฉากที่มีไฟล์",
     want: "ไม่ติ๊ก ไม่ส่งไฟล์ลงถังขยะ",
   },
+];
+/** รวมฉาก และรายการเล่นต่อกัน */
+const joining = [
   {
     name: "บอกเหตุผลที่ต่อไม่ได้แค่ข้อแรก",
     script: bridge("scene_join_plan", "const got = await next(a); return { ...got, why: got.why.slice(0, 1) };"),
@@ -143,6 +147,9 @@ export const joinCases = [
     scene: "รายการ หนังหาย",
     want: "บอกว่าข้ามฉากไหน",
   },
+];
+/** หน้าตา และบั๊กที่เจอระหว่างทำ */
+const looks = [
   {
     name: "สลับวิธีแล้วกรอบหน้าต่างเปลี่ยนขนาด",
     css: `[role=dialog]:has([data-sc-cut] [data-sc-how="copy"]:is([aria-pressed="true"], [aria-checked="true"])) { min-height: 700px !important; }`,
@@ -232,6 +239,14 @@ export const joinCases = [
     want: "เลิกเล่นต่อกัน",
   },
   {
+    name: "ที่ติ๊กไว้ของอีกคลังยังเห็น",
+    file: "src/pages/scene/join/useJoinList.ts",
+    from: "  return adult ? grown : plain;",
+    to: "  return plain ?? grown;",
+    scene: "ติ๊กแยกสองคลัง",
+    want: "ไม่มีของที่ติ๊กไว้",
+  },
+  {
     name: "รายการของคลังผู้ใหญ่ขึ้นตอนเปิดหนังทั่วไป",
     file: "src/pages/scene/join/SceneLists.tsx",
     from: "lists.filter((l) => isGrown(l) === side.adult)",
@@ -240,3 +255,4 @@ export const joinCases = [
     want: "มีรายการเดียว",
   },
 ];
+export const joinCases = [...cutting, ...joining, ...looks];

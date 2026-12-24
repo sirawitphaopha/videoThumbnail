@@ -116,9 +116,9 @@ export const pageCases = [
   },
   {
     name: "หัวแผงรายชื่อไม่มีไอคอน",
-    file: "src/pages/scene/ScenePanel.tsx",
+    file: "src/pages/scene/find/SideTabs.tsx",
     from: "<IcScene size={16} />",
-    to: "",
+    to: "null",
     scene: "หน้าและรายชื่อ",
     want: "ไอคอนครบทุกจุด",
   },
@@ -136,6 +136,26 @@ export const pageCases = [
     to: "byMovie(items ?? [])",
     scene: "เมนูเปิดเรื่องอื่น",
     want: "เมนูมีเฉพาะหนังทั่วไป",
+  },
+  {
+    name: "คำที่ค้นเจอใช้สีตายตัว",
+    css: ".hl { background: #fbe9ef !important; color: #875666 !important; }",
+    scene: "สีโทนมืด",
+    want: "คำที่ค้นเจออ่านออก",
+  },
+  {
+    name: "เปิดเรื่องของคลังผู้ใหญ่ขึ้นมาเอง",
+    file: "src/pages/scene/useSubject.ts",
+    from: "shelf.mine(all.items)[0]",
+    to: "all.items[0]",
+    scene: "เปิดหน้าโดยไม่มีหนัง",
+    want: "ไม่มีชื่อของคลังผู้ใหญ่ทั้งหน้า",
+  },
+  {
+    name: "ช่องของแถบภาพเป็นสีดำระหว่างรอ",
+    css: ".sp-cell { background: #0a0a0a !important; }",
+    scene: "แถบภาพยังไม่มา",
+    want: "ไม่ใช่สีดำ",
   },
   {
     name: "ปุ่มเลยขอบหน้า",

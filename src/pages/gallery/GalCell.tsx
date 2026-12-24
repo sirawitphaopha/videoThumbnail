@@ -8,7 +8,8 @@ import { clock1, longText } from "../../lib/scene/scale";
 import { clock } from "../framegrab/grabCalc";
 import { isCut, isGone, type GalItem, type GalScene, type GalShot } from "./galleryCalc";
 import { sceneFrames, sceneMs, secondsText } from "./galleryFacts";
-import { KIND_ICON } from "./galleryIcons";
+import { KIND_ICON, SIDES } from "./galleryIcons";
+import type { Mark } from "./galleryOrigin";
 import { formatLabel } from "./galleryInfo";
 import { usePlaying } from "./galleryPlay";
 import { sceneReel } from "./galleryReel";
@@ -142,9 +143,28 @@ function Saved({ it }: { it: GalShot }) {
   );
 }
 
+/** ภาพนี้มาจากไฟล์ไหน กับเฟรมนี้มีภาพจากกี่ไฟล์ (BUGS ข้อ 1150) */
+function From({ mark, path }: { mark: Mark; path: string }) {
+  const { name, Icon } = SIDES[mark.side],
+    many = mark.same?.films.length;
+  return (
+    <>
+      <span className="galtype" title={path} data-gal-side={mark.side}>
+        <Icon size={12} />
+        {name}
+      </span>
+      {many && (
+        <span className="galend" title={`เฟรมนี้มีภาพจาก ${many} ไฟล์ คลิกขวาแล้วเลือกเทียบเฟรมได้`} data-gal-same={many}>
+          {many} ไฟล์
+        </span>
+      )}
+    </>
+  );
+}
+
 /** ช่องคงที่ทุกภาพ หัวใจ | บันทึก | เวลาหรือชื่อเรื่อง | เลขเฟรมชิดขวา ของทุกภาพตรงแนวกัน (BUGS ข้อ 203.37) · ภาพเคลื่อนไหวไม่มีหัวใจ ช่องแรกเป็นไอคอนชนิด */
 function ShotCap({ it, withName }: { it: GalShot; withName: boolean }) {
-  const { saved } = it,
+  const { saved, mark } = it,
     moving = it.kind === "anim",
     Icon = KIND_ICON.anim;
   return (
@@ -161,10 +181,11 @@ function ShotCap({ it, withName }: { it: GalShot; withName: boolean }) {
         {withName ? <b className="galname">{shortName(it.m.name)}</b> : <b>{it.ms >= 0 ? clock(it.ms) : ""}</b>}
         <span>{withName && it.ms >= 0 ? clock(it.ms, false) : `เฟรม ${n2(it.n)}`}</span>
       </span>
-      {moving && saved && (
+      {(moving || mark) && (
         <span className="galsub">
-          <span className="galtype">{formatLabel(saved.path)}</span>
-          {saved.seconds != null && <span className="galend">{secondsText(saved.seconds)}</span>}
+          {moving && saved && <span className="galtype">{formatLabel(saved.path)}</span>}
+          {mark && <From mark={mark} path={it.m.path} />}
+          {moving && saved?.seconds != null && <span className="galend">{secondsText(saved.seconds)}</span>}
         </span>
       )}
     </>

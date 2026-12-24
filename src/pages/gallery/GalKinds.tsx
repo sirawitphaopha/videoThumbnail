@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { IcClose, IcFilter, IcGallery } from "../../components/icons";
+import { IcDedup } from "../../components/icons/encode";
 import { IcTag } from "../../components/icons/guide";
 import { useClickOutside, useEscClose } from "../../lib/popup";
 import { useDropPlacement } from "../../lib/popupFit";
@@ -26,8 +27,10 @@ type KindsProps = {
   tags: string[];
   onTag: (tag: string) => void;
   onClearTags: () => void;
+  /** เฟรมละภาพเดียว · null ไม่มีเฟรมไหนมีภาพจากหลายไฟล์ */
+  one: { on: boolean; hidden: number; flip: () => void } | null;
 };
-export default function GalKinds({ kind, onKind, counts, words, tags, onTag, onClearTags }: KindsProps) {
+export default function GalKinds({ kind, onKind, counts, words, tags, onTag, onClearTags, one }: KindsProps) {
   return (
     <div className="galhead" data-gal-kinds>
       <div className="galrow">
@@ -47,6 +50,20 @@ export default function GalKinds({ kind, onKind, counts, words, tags, onTag, onC
             </button>
           ))}
         </div>
+        {one && (
+          <button
+            type="button"
+            className={"galmore" + (one.on ? " on" : "")}
+            aria-pressed={one.on}
+            title={one.on ? "กดเพื่อดูครบทุกภาพ" : "เฟรมที่มีภาพจากหลายไฟล์ เหลือภาพของต้นฉบับภาพเดียว"}
+            onClick={one.flip}
+            data-gal-one
+          >
+            <IcDedup size={14} />
+            เฟรมละภาพเดียว
+            {one.on && <span className="galnum">ซ่อนไป {n2(one.hidden)} ภาพ</span>}
+          </button>
+        )}
         {!!words.length && <Tags words={words} tags={tags} onTag={onTag} onClear={onClearTags} />}
       </div>
     </div>

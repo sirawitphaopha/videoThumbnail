@@ -2,6 +2,7 @@
 import { animSim } from "../check-anim/sim.mjs";
 import { APP, sceneSim } from "../check-scene/sim.mjs";
 import { still } from "../lib/still.mjs";
+import { FILES, HIDDEN, KIN, familyScenes, familySim } from "./family.mjs";
 import { SECRET, gallerySim, madeSim, sceneList } from "./sim.mjs";
 
 const GAL = {
@@ -36,12 +37,12 @@ const watchLeak = (secret) => {
   };
   requestAnimationFrame(look);
 };
-async function open(page, { url = APP, gal, start = false, tone }) {
+async function open(page, { url = APP, gal, start = false, tone, family }) {
   await page.addInitScript({ content: `(${watchLeak})(${JSON.stringify(SECRET)})` });
-  await gallerySim(page, gal);
+  await (family ? familySim : gallerySim)(page, gal);
   await animSim(page);
   await madeSim(page);
-  await sceneSim(page, { scenes: sceneList(), tone });
+  await sceneSim(page, { scenes: family ? familyScenes() : sceneList(), tone });
   await page.goto(url);
   await still(page);
   await page.click(`[data-nav="${NAV[start]}"]`);
@@ -184,6 +185,7 @@ async function tagging(t) {
   await t.drawn();
   t.same("สองแท็กพร้อมกัน เหลือฉากที่มีครบ", await t.count(GAL.item("scene")), 1);
   await t.shot("กรองแท็ก");
+  t.same("ไม่มีเฟรมไหนเก็บจากหลายไฟล์ ไม่มีปุ่มเฟรมละภาพเดียว", await t.count("[data-gal-one]"), 0);
   await t.one("[data-gal-tag-clear]").click();
   await t.drawn();
   t.same("ล้างแท็กแล้วกลับมาครบ", await t.count(GAL.item("scene")), 4);
@@ -215,6 +217,86 @@ async function playing(t) {
   t.check("เอาเมาส์ออกแล้วหยุด", await t.until(() => !document.querySelector("[data-gal-item][data-playing]")));
 }
 
+/** ภาพของเฟรมเดียวกันจากสามไฟล์ ป้าย ลำดับ ปุ่มเหลือภาพเดียว และเปิดเทียบเฟรม (BUGS ข้อ 1150) */
+async function family(t) {
+  for (const { adult, source, encoded, cut } of KIN) {
+    const at = adult ? "คลังผู้ใหญ่" : "คลังปกติ";
+    await go(t, adult);
+    await numbers(t, adult);
+    await t.one(GAL.kind("still")).click();
+    await t.page.locator("[data-gal-list] button:visible", { hasText: source }).first().click();
+    // ภาพที่บันทึกโดยไม่ได้กดหัวใจ ต้องรอตารางเฟรมจึงรู้ว่าอยู่วินาทีไหน
+    const pictures = HIDDEN + HIDDEN / (FILES - 1);
+    t.check(
+      `${at} ป้ายจำนวนไฟล์ขึ้นครบ`,
+      await t.until(
+        // อีกคลังที่ซ่อนอยู่ไม่นับ
+        (n) => [...document.querySelectorAll("[data-gal-same]")].filter((e) => e.getClientRects().length).length === n,
+        pictures,
+      ),
+    );
+    const cells = () =>
+        t.eva(() =>
+          [...document.querySelectorAll("[data-gal-cell]")]
+            .filter((e) => e.getClientRects().length)
+            .map((e) => ({
+              file: e.dataset.galCell.split("|")[0].split("\\").at(-1).replace(".mkv", ""),
+              side: e.querySelector("[data-gal-side]")?.dataset.galSide ?? "",
+              same: Number(e.querySelector("[data-gal-same]")?.dataset.galSame ?? 0),
+            })),
+        ),
+      all = await cells(),
+      trio = all.filter((c) => c.same);
+    t.same(
+      `${at} ภาพของทุกไฟล์อยู่ในกลุ่มของต้นฉบับ`,
+      [...new Set(all.map((c) => c.file))].sort(),
+      [cut, encoded, source].sort(),
+    );
+    t.same(`${at} ทุกเฟรมที่เก็บจากหลายไฟล์บอกว่ากี่ไฟล์`, [trio.length, trio[0]?.same], [pictures, FILES]);
+    t.check(
+      `${at} เฟรมเดียวกันอยู่ติดกัน ต้นฉบับ ไฟล์ที่แปลง ฉากที่ตัด`,
+      trio.every((c, i) => c.side === ["original", "encoded", "cut"][i % FILES]),
+      trio.map((c) => c.side),
+    );
+    t.same(
+      `${at} เฟรมที่มีจากไฟล์เดียวบอกที่มา แต่ไม่บอกจำนวน`,
+      all.filter((c) => !c.same).map((c) => c.side),
+      ["encoded"],
+    );
+    await t.shot(`หลายไฟล์ ${at}${t.tone ? "-มืด" : ""}-${t.width}`);
+    const before = number(await t.text(GAL.kind("still")));
+    await t.one("[data-gal-one]").click();
+    await t.drawn();
+    const left = await cells();
+    t.same(`${at} เฟรมละภาพเดียว เหลือของต้นฉบับ`, [...new Set(left.filter((c) => c.same).map((c) => c.file))], [source]);
+    t.same(`${at} ไม่มีเฟรมไหนหายไปทั้งเฟรม`, left.length, all.length - HIDDEN);
+    t.check(
+      `${at} บอกว่าซ่อนไปกี่ภาพ`,
+      (await t.text("[data-gal-one]")).includes(`ซ่อนไป ${HIDDEN} ภาพ`),
+      await t.text("[data-gal-one]"),
+    );
+    t.same(`${at} เลขบนปุ่มภาพนิ่งเท่าที่เห็น`, number(await t.text(GAL.kind("still"))), before - HIDDEN);
+    await t.shot(`เฟรมละภาพเดียว ${at}${t.tone ? "-มืด" : ""}-${t.width}`);
+    await t.one("[data-gal-one]").click();
+    await t.drawn();
+    t.same(`${at} กดซ้ำแล้วกลับมาครบ`, (await cells()).length, all.length);
+  }
+  await go(t, false);
+  t.same("ไฟล์ที่ทำจากเรื่องของคลังผู้ใหญ่ ไม่มีชื่อต้นฉบับโผล่ในคลังปกติ", await leaks(t), []);
+  await t.page
+    .locator("[data-gal-cell]:visible", { has: t.page.locator('[data-gal-side="cut"]') })
+    .first()
+    .click({ button: "right" });
+  await t.shot("เมนูเทียบเฟรม");
+  await t.page.locator(".ctx:visible, [role=menu]:visible").getByText("เทียบเฟรม").first().click();
+  const { paths } = await t.sent("cmp_open");
+  t.same(
+    "เทียบเฟรมเปิดทุกไฟล์ของเฟรมนั้น ต้นฉบับก่อน",
+    paths.map((p) => p.split("\\").at(-1)),
+    [KIN[0].source, KIN[0].encoded, KIN[0].cut].map((n) => `${n}.mkv`),
+  );
+}
+
 async function layout(t) {
   await numbers(t, false);
   const out = await t.eva(() => {
@@ -244,6 +326,8 @@ export const galleryScenes = [
   { name: "ค่าแยกกัน", run: apart },
   { name: "แท็ก", run: tagging },
   { name: "เล่นในช่อง", run: playing },
+  { name: "หลายไฟล์", sim: { family: true }, run: family },
+  { name: "หลายไฟล์ มืด", tone: "night", size: [2560, 1440], sim: { family: true }, run: family },
   { name: "หน้าตา 1280", run: layout },
   { name: "หน้าตา 1280 มืด", tone: "night", run: layout },
   { name: "หน้าตา 2560", size: [2560, 1440], run: layout },

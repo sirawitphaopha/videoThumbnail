@@ -4,6 +4,7 @@
 import type { Movie, SavedOut, SavedScene } from "../../lib/api";
 import { searchByName } from "../../lib/thaiSearch";
 import { likeItems } from "../framegrab/LikesTab";
+import { oneEach, together, type Mark } from "./galleryOrigin";
 
 export type GalKind = "still" | "anim" | "scene";
 /** เรื่องของชิ้นนี้ · ฉากของไฟล์ที่ไม่อยู่บนชั้นมีแค่ชื่อกับที่อยู่ */
@@ -17,6 +18,8 @@ export type GalShot = Common & {
   n: number;
   ms: number;
   saved: SavedOut | null;
+  /** ไฟล์ที่โปรแกรมทำเอง หรือเฟรมนี้มีภาพจากไฟล์อื่นด้วย */
+  mark?: Mark;
 };
 export type GalScene = Common & { kind: "scene"; m: GalMovie; scene: SavedScene };
 export type GalItem = GalShot | GalScene;
@@ -27,6 +30,9 @@ export type GalLayout = "stack" | "side" | "date";
 export type GalGroup = { key: string; title: string; m: GalMovie | null; items: GalItem[] };
 
 const n2 = (v: number) => v.toLocaleString("en-US");
+export const markOf = (it: GalItem) => (it.kind === "scene" ? undefined : it.mark);
+/** เรื่องที่ชิ้นนี้อยู่ในกลุ่ม ภาพจากไฟล์ที่แปลงอยู่กับต้นฉบับ */
+export const homeOf = (it: GalItem): GalMovie => markOf(it)?.home ?? it.m;
 const atOf = (x: { at?: number } | null | undefined): number | null => (x?.at && x.at > 0 ? x.at : null);
 const latest = (...ats: (number | null)[]) => Math.max(0, ...ats.map((v) => v ?? 0)) || null;
 
@@ -105,7 +111,8 @@ const TH = new Intl.Collator("th");
 /** มีชิ้นไหนจดวันที่ไว้บ้าง · ไม่มีเลย = เรียงล่าสุดหรือเก่าสุดไม่ได้ */
 export const hasDates = (items: GalItem[]) => items.some((x) => x.at !== null);
 
-const frameOf = (it: GalItem) => (it.kind === "scene" ? it.scene.frames[0] : it.n);
+/** ที่ในต้นฉบับ ภาพจากไฟล์ที่แปลงหรือตัดเลขเฟรมไม่ตรงกับต้นฉบับ */
+const frameOf = (it: GalItem) => (it.kind === "scene" ? it.scene.frames[0] : (it.mark?.pos ?? it.n));
 /** เรียงภาพ · ไม่มีวันที่ตกไปท้าย แล้วเรียงตามเวลาในหนัง */
 export function sortItems(items: GalItem[], s: GalSort): GalItem[] {
   const byTime = (a: GalItem, b: GalItem) => frameOf(a) - frameOf(b);
@@ -136,15 +143,16 @@ export function sizeText(items: GalItem[]): string {
 export function byMovie(items: GalItem[], s: GalSort): GalGroup[] {
   const map = new Map<string, { m: GalMovie; items: GalItem[]; last: number }>();
   for (const it of items) {
-    const g = map.get(it.m.path) ?? { m: it.m, items: [], last: 0 };
+    const m = homeOf(it),
+      g = map.get(m.path) ?? { m, items: [], last: 0 };
     g.items.push(it);
     g.last = Math.max(g.last, it.at ?? 0);
-    map.set(it.m.path, g);
+    map.set(m.path, g);
   }
   const dir = s === "time" ? 0 : s === "old" ? -1 : 1;
   return [...map.values()]
     .sort((a, b) => (b.last - a.last) * dir || TH.compare(a.m.name, b.m.name))
-    .map((g) => ({ key: g.m.path, title: g.m.name, m: g.m, items: sortItems(g.items, s) }));
+    .map((g) => ({ key: g.m.path, title: g.m.name, m: g.m, items: together(sortItems(g.items, s)) }));
 }
 
 const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -178,31 +186,43 @@ export function byDate(items: GalItem[], s: GalSort, now = Date.now()): GalGroup
     .filter((x) => x.at === null)
     .sort((a, b) => TH.compare(a.m.name, b.m.name) || frameOf(a) - frameOf(b));
   if (rest.length) groups.push({ key: NO_DATE, title: NO_DATE, m: null, items: rest });
-  return groups;
+  return groups.map((g) => ({ ...g, items: together(g.items) }));
 }
 
 /** ค้นชื่อเรื่อง · คืนภาพที่ผ่าน กับคำที่ใช้ค้นจริงตอนแปลงแป้น · ค้นเรื่องละครั้ง เรื่องหนึ่งมีได้หลายร้อยภาพ */
 export function searchItems(items: GalItem[], q: string): { items: GalItem[]; swapLabel: string } {
   if (!q.trim()) return { items, swapLabel: "" };
-  const names = new Map(items.map((x) => [x.m.path, x.m.name])),
+  const names = new Map(items.flatMap((x) => [x.m, homeOf(x)]).map((m) => [m.path, m.name])),
     r = searchByName([...names], q, ([, name]) => name),
     hit = new Set(r.items.map(([path]) => path));
-  return { items: items.filter((x) => hit.has(x.m.path)), swapLabel: r.swapped ? r.used : "" };
+  return {
+    items: items.filter((x) => hit.has(x.m.path) || hit.has(homeOf(x).path)),
+    swapLabel: r.swapped ? r.used : "",
+  };
 }
 
 export type KindPick = GalKind | "all";
 /** ตัวกรองที่เลือกอยู่ */
-export type Picks = { filter: GalFilter; kind: KindPick; tags: string[]; q: string };
+export type Picks = {
+  filter: GalFilter;
+  kind: KindPick;
+  tags: string[];
+  q: string;
+  /** เฟรมละภาพเดียว */
+  one?: boolean;
+};
 /** ของที่ผ่านตัวกรองทั้งหมด กับจำนวนบนปุ่ม · จำนวนบนปุ่มชนิดนับหลังหัวใจกับคำค้น กดปุ่มไหนได้เท่าที่ปุ่มนั้นบอก */
-export function pickItems(all: GalItem[], { filter, kind, tags, q }: Picks, order: GalSort) {
-  const { items, swapLabel } = searchItems(
+export function pickItems(all: GalItem[], { filter, kind, tags, q, one }: Picks, order: GalSort) {
+  const { items: found, swapLabel } = searchItems(
       all.filter((x) => passFilter(x, filter)),
       q,
     ),
+    items = one ? oneEach(found) : found,
     shown = items.filter((x) => (kind === "all" || x.kind === kind) && passTags(x, tags));
   return {
     swapLabel,
     shown,
+    hidden: found.length - items.length,
     counts: kindCounts(items),
     words: tagCounts(all, items, tags),
     movies: byMovie(shown, order),
@@ -224,12 +244,14 @@ export function groupsOf(shown: GalItem[], movies: GalGroup[], layout: GalLayout
   };
 }
 
+/** มีบรรทัดที่สองใต้ภาพ */
+const hasSub = (it: GalItem) => it.kind !== "still" || !!it.mark;
 /** หนึ่งแถวบนจอ · tall มีชิ้นที่ป้ายสองบรรทัด แถวจึงสูงกว่า */
 export type GalLine = { items: GalItem[]; tall: boolean };
 /** แบ่งเป็นแถวตามจำนวนช่องที่จอวางได้ */
 export function linesOf(items: GalItem[], per: number): GalLine[] {
   return Array.from({ length: Math.ceil(items.length / per) }, (_, i) => {
     const row = items.slice(i * per, (i + 1) * per);
-    return { items: row, tall: row.some((x) => x.kind !== "still") };
+    return { items: row, tall: row.some(hasSub) };
   });
 }

@@ -543,9 +543,10 @@ tbody tr:last-child td {
   background-color: #f6e2e9;
   color: var(--accent-ink);
 }
+/* คำที่ค้นเจอ ใช้สีของโทน สีตายตัวแปลงเป็นโทนมืดแล้วจางกว่าตัวหนังสือรอบข้าง (BUGS ข้อ 1149) */
 .hl {
-  background: #fbe9ef;
-  color: #875666;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-weight: 700;
   border-radius: 3px;
   padding: 0 1px;

@@ -1,19 +1,22 @@
 /* ค่ากับงานของหน้าฉากทั้งหน้า ฉากที่เลือก ช่วงที่กำลังแก้ ไปฉาก เล่น จำฉากใหม่ (BUGS ข้อ 1112)
    ช่วงที่แก้มีสองแบบ ช่วงของฉากที่เลือก แก้แล้วบันทึกเอง · ช่วงใหม่ (draft) ที่ยังไม่ได้จำ */
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { SavedScene } from "../../lib/api";
+import { useMemo, useState } from "react";
+import type { LineHit, SavedScene, SceneList } from "../../lib/api";
 import { useSceneSt, scenesOf } from "../../lib/sceneJob";
 import { forget } from "../../lib/scene/history";
 import { clock1 } from "../../lib/scene/scale";
-import { around, type Frames } from "../../lib/scene/strip";
-import { firstMs } from "../../lib/watchJob";
+import type { Frames } from "../../lib/scene/strip";
+import { firstMs, getWatch } from "../../lib/watchJob";
 import type { GrabReq } from "../../lib/grabJob";
 import { useAnimReq } from "./anim/useAnimReq";
-import { useJoinList } from "./join/useJoinList";
-import { usePlayRow } from "./join/usePlayRow";
+import type { SideTab } from "./find/SideTabs";
+import { lineScene } from "./find/lineScene";
+import { useTagPlay } from "./find/useTagPlay";
+import { useSideJoins } from "./join/useJoinList";
 import { rangeActs } from "./rangeActs";
 import { framesOf, guessCount, has, sceneNear } from "./sceneCalc";
 import type { SceneReq } from "./ScenePage";
+import { useArrival } from "./useArrival";
 import { useScenes } from "./useScenes";
 import { useBrief } from "./useBrief";
 import { useSceneAsk } from "./useSceneAsk";
@@ -35,9 +38,11 @@ export function useScenePage(
 ) {
   const which = useSubject(active, req, onConsumed),
     { subject, wantRef } = which,
+    path = subject?.path ?? null,
     set = useScenes(subject && { movie: subject.movie, path: subject.path }),
     items = set.items ?? NONE,
-    side = useSide(subject, items),
+    side = useSide(subject, set.items),
+    [tab, setTab] = useState<SideTab>("scenes"),
     gone = which.lost || (!!items.length && items.every((s) => !s.here)),
     // หาหนังไม่เจอ คืนตัวเล่นไปก่อน ไม่งั้นภาพของเรื่องก่อนค้างทับหน้านี้
     stage = useStage(active && !!subject && !gone),
@@ -57,11 +62,24 @@ export function useScenePage(
     movieId = subject?.movie ?? stage.movieRec?.id ?? null,
     making = useAnimReq(subject, movieId, stage.pause),
     ask = useSceneAsk(items, stage.pause, setRemoved),
-    join = useJoinList(items),
-    row = usePlayRow(stage, active, join.open ? join.scenes.filter((s) => s.here) : NONE, (s) => {
-      setSel(s.id);
-      setDraft(null);
-      view.fit(framesOf(s));
+    join = useSideJoins(items, side.adult),
+    { row, tags } = useTagPlay({
+      stage,
+      active,
+      joined: join.open ? join.scenes.filter((s) => s.here) : NONE,
+      onEnter: (s) => {
+        setSel(s.id);
+        setDraft(null);
+        view.fit(framesOf(s));
+      },
+      bookmark: () => {
+        const seen = view.now();
+        return () => {
+          setSel(sel);
+          setDraft(draft);
+          view.set(seen);
+        };
+      },
     }),
     cutsVer = useSceneSt().ver,
     // oxlint-disable-next-line react/exhaustive-deps -- cutsVer เปลี่ยนเมื่อหาจุดเปลี่ยนฉากแบบละเอียดเสร็จ
@@ -69,74 +87,51 @@ export function useScenePage(
   // เล่นต่อกันอยู่ ไม่วนฉากเดิม
   useSceneLoop(stage, range, loop && active && !row.now);
   useFollow(view, frame, stage.aim !== null);
-  /** เรื่องที่เลือกฉากแรกให้แล้ว */
-  const begun = useRef<string | null>(null);
-
-  /** เปิดฉากนี้ เส้นซูมเห็นทั้งฉาก ภาพอยู่เฟรมแรก */
-  const open = (s: SavedScene) => {
-    setSel(s.id);
-    setDraft(null);
-    view.fit(framesOf(s));
-    if (!ready) return;
-    stage.pause();
-    void stage.land(s.frames[0]);
-  };
-
-  // ไปดูหนังต่อแล้วกลับมาที่เวลาอื่น เลือกฉากที่ดูอยู่ใหม่ รวมฉากที่เพิ่งจำจากหน้านั้น
-  const left = useRef<number | null>(null),
-    [, look] = useReducer((n: number) => n + 1, 0),
-    { reload } = set;
-  useEffect(() => {
-    if (!active) {
-      left.current = frame;
-      return;
-    }
-    if (left.current === null || left.current === frame || draft) return;
-    let live = true;
-    void reload().then(() => {
-      if (!live) return;
-      begun.current = null;
-      look();
-    });
-    return () => {
-      live = false;
+  const arrival = useArrival({
+      active,
+      path,
+      items,
+      listed: !!set.items,
+      ready,
+      gone,
+      count,
+      draft,
+      stage,
+      view,
+      wantRef,
+      reload: set.reload,
+      setSel,
+      setDraft,
+      onAnim: making.openAnim,
+      onMoved: () => {
+        setRemoved(null);
+        forget();
+      },
+    }),
+    /** เปิดเองแล้วเลิกเล่นต่อกัน ไม่งั้นตัวเล่นพาไปฉากถัดไปต่อ */
+    open = (s: SavedScene) => {
+      row.leave();
+      arrival.open(s);
     };
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // เปิดเรื่องใหม่ เลือกฉากที่สั่งมา หรือฉากที่ดูอยู่ ไม่มีเอาฉากใกล้สุด · ไม่ย้ายภาพที่ดูอยู่ เว้นแต่สั่งฉากมา
-  const path = subject?.path ?? null,
-    of = useRef(path),
-    known = !!set.items && (ready || gone);
-  // ดูทุกครั้งที่วาด ทำจริงครั้งเดียวต่อเรื่อง (begun)
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!path) begun.current = null;
-    const want = wantRef.current?.path === path ? wantRef.current : null;
-    // ตารางเฟรมยังไม่มา เลือกฉากที่สั่งมาไว้ก่อน รายละเอียดขึ้นได้เลย
-    if (want && begun.current !== path && !known && items.some((s) => s.id === want.scene)) setSel(want.scene);
-    // เรื่องเดิมที่เปิดอยู่แล้ว สั่งฉากอื่นมาอีกก็ต้องไปฉากนั้น
-    if (!path || !known || (begun.current === path && !want)) return;
-    begun.current = path;
-    if (of.current !== path) {
-      setRemoved(null);
-      forget();
+  const goLine = (h: LineHit) => {
+    row.leave();
+    if (h.path !== path || !arrival.openLine(h)) which.goLine(h);
+  };
+  /** ฉากที่ตั้งจากประโยคนี้ไว้ ไปตั้งชื่อกับติดแท็กต่อ */
+  const showLine = (h: LineHit, scene: string) => {
+    row.leave();
+    which.goLine(h, scene);
+    setTab("scenes");
+  };
+  /** ตั้งประโยคเป็นฉาก ของเรื่องที่เปิดอยู่ไปดูฉากนั้นเลย ของเรื่องอื่นอยู่ที่เดิม · อ่านไฟล์หนังไม่ได้โยนเหตุผลออกมา */
+  const keepLine = async (h: LineHit, snap: boolean) => {
+    const got = await set.add(await lineScene(h, snap, h.path === path ? w.table : null));
+    if (got && getWatch().movie === h.path) {
+      row.leave();
+      arrival.openKept(got);
     }
-    of.current = path;
-    const asked = want && items.find((s) => s.id === want.scene);
-    if (want) wantRef.current = null;
-    setDraft(null);
-    if (asked) {
-      open(asked);
-      if (want.anim && !gone) making.openAnim(asked);
-      return;
-    }
-    const s = sceneNear(items, frame);
-    setSel(s?.id ?? null);
-    if (!s) return view.all();
-    const seen = around(framesOf(s), count),
-      pad = (seen.b - seen.a) / 12;
-    view.set({ a: Math.min(seen.a, frame - pad), b: Math.max(seen.b, frame + pad) });
-  });
+    return got;
+  };
 
   const { setRange, mark, keep } = rangeActs({
     stage,
@@ -183,9 +178,24 @@ export function useScenePage(
     ...which,
     ...making,
     ...ask,
-    join,
-    row,
+    go: (s: SavedScene) => {
+      row.leave();
+      which.go(s);
+    },
     side,
+    tab,
+    setTab,
+    join,
+    /** เปิดแผงรวม กำลังเล่นตามแท็กอยู่หยุดก่อน ตัวเล่นมีตัวเดียว */
+    openJoin: (l: SceneList | null) => {
+      if (tags.run) tags.stop();
+      join.show(l);
+    },
+    row,
+    tags,
+    goLine,
+    showLine,
+    keepLine,
     active,
     stage,
     set,

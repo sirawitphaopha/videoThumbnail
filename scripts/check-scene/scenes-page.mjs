@@ -152,6 +152,28 @@ async function quiet(t) {
   await t.shot("ไม่มีเสียง");
 }
 
+/** ภาพของแถบยังไม่มา เครื่องแน่นแล้วรอได้เป็นสิบวินาที สีดำดูเหมือนหนังดำ (BUGS ข้อ 1151) */
+async function noStrip(t) {
+  await pick(t, "long");
+  const [cell, page] = await t.eva(() => {
+    const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true }),
+      strip = document.querySelector("[data-sp-strip]"),
+      ground = strip.appendChild(document.createElement("i"));
+    ground.style.background = "var(--win)";
+    const seen = [strip.querySelector(".sp-cell"), ground].map((e) => {
+      pen.fillStyle = getComputedStyle(e).backgroundColor;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+      return Math.round((r + g + b) / 3);
+    });
+    ground.remove();
+    return seen;
+  });
+  const gap = Math.abs(cell - page);
+  t.check("ช่องที่ภาพยังไม่มาเป็นสีจางของหน้า ไม่ใช่สีดำ", gap >= 6 && gap <= 60, { cell, page });
+  await t.shot(`แถบภาพยังไม่มา${t.tone ? "-มืด" : ""}`);
+}
+
 /** อ่านเสียงยังไม่ถึงท้ายช่วง ได้เหตุการณ์แล้วต้องถามใหม่เอง */
 async function halfWave(t) {
   await t.sent("scene_wave");
@@ -232,7 +254,7 @@ async function darkTone(t) {
       "beforeend",
       `<div id="probe" style="position:fixed;left:0;top:0;z-index:99999;padding:16px;background:var(--win)">
         <div class="skel" style="width:300px;height:40px"></div><button class="btn btn-bad">ลบฉากนี้</button>
-        <button class="btn btn-bad" id="calm">ลบ</button><b style="color:var(--bad-ink)">ข้อผิดพลาด</b></div>`,
+        <button class="btn btn-bad" id="calm">ลบ</button><b style="color:var(--bad-ink)">ข้อผิดพลาด</b> <span class="hl">คำที่เจอ</span></div>`,
     ),
   );
   await t.one("#probe .btn-bad").hover();
@@ -255,10 +277,13 @@ async function darkTone(t) {
       calm: gap(of("#calm").color, of("#calm").backgroundColor),
       words: gap(of("#probe b").color, of("#probe").backgroundColor),
       wave: gap(wave, of("#probe").backgroundColor),
+      found: gap(of("#probe .hl").color, of("#probe .hl").backgroundColor),
+      foundGround: gap(of("#probe .hl").backgroundColor, of("#probe").backgroundColor),
     };
   });
   t.check("โทนมืด ปุ่มแดงตอนชี้อ่านออก", seen.button >= 4.5, seen);
   t.check("โทนมืด ปุ่มแดงตอนยังไม่ชี้อ่านออก", seen.calm >= 4.5, seen);
+  t.check("โทนมืด คำที่ค้นเจออ่านออกและพื้นเห็นชัด", seen.found >= 6 && seen.foundGround >= 1.15, seen);
   t.check("โทนมืด ตัวหนังสือสีแดงของทุกหน้าอ่านออก", seen.words >= 4.5, seen);
   t.check("โทนมืด โครงจางตอนรอเห็นชัดจากพื้น", seen.wave >= 1.12, seen);
   // สีที่ผสมกับขาวตรง ๆ ตัวแปลงโทนไม่แปลง ช่องค้นหาเคยเป็นสีขาวกลางแถบมืด (BUGS ข้อ 1130)
@@ -274,7 +299,23 @@ async function darkTone(t) {
   t.check("โทนมืด ช่องค้นหาบนแถบชื่อเป็นสีมืด", Math.max(...box) < 110, box);
 }
 
+/** ยังไม่ได้เปิดหนังเรื่องไหน ฉากล่าสุดเป็นของคลังผู้ใหญ่ ต้องไม่ขึ้นจอเอง (BUGS ข้อ 1148) */
+const newest = { ...film("g1", `${SECRET} หนึ่ง`, true), made: Date.UTC(2026, 11, 25) };
+async function firstOpen(t) {
+  await t.until(() => document.querySelector("[data-sp-row]"));
+  t.check("เปิดฉากล่าสุดของคลังทั่วไป", (await t.text("[data-sp-top]")).includes("ดาวเหนือ"), await t.text("[data-sp-top]"));
+  t.check("ไม่มีชื่อของคลังผู้ใหญ่ทั้งหน้า", await t.eva((w) => !document.body.innerHTML.includes(w), SECRET));
+}
+async function onlyGrown(t) {
+  await t.drawn();
+  const said = await t.text(SP.page);
+  t.check("มีแต่ฉากของคลังผู้ใหญ่ เป็นหน้าว่าง บอกวิธีจำฉาก", /จำฉาก/.test(said) && !said.includes(SECRET), said.slice(0, 200));
+  t.check("ไม่ได้เปิดหนังให้เอง", await t.eva(() => !window.__watch().movie));
+}
+
 export const pageScenes = [
+  { name: "เปิดหน้าโดยไม่มีหนัง", sim: { scenes: [...kinds(), newest] }, run: firstOpen },
+  { name: "เปิดหน้าโดยไม่มีหนัง มีแต่คลังผู้ใหญ่", sim: { scenes: mixed.filter((s) => s.adult) }, run: onlyGrown },
   { name: "หน้าและรายชื่อ", sim: all, run: whole },
   { name: "รายละเอียด", sim: all, run: details },
   { name: "ลากปลายฉาก", sim: all, run: dragging },
@@ -293,6 +334,8 @@ export const pageScenes = [
   { name: "บันทึกไม่ลง", sim: { ...all, fails: { scene_set: "เขียนไฟล์ไม่ได้ ไดรฟ์เต็ม" } }, run: refused },
   { name: "ไม่มีเสียง", sim: { ...all, silent: true }, run: quiet },
   { name: "เสียงมาครึ่ง", sim: { ...all, half: true }, run: halfWave },
+  { name: "แถบภาพยังไม่มา", sim: { ...all, noStrip: true }, run: noStrip },
+  { name: "แถบภาพยังไม่มา มืด", tone: "night", sim: { ...all, noStrip: true }, run: noStrip },
   { name: "หน้าตา 1280", sim: all, run: layout },
   { name: "หน้าตา 1280 มืด", tone: "night", sim: all, run: layout },
   { name: "หน้าตา 2560", size: [2560, 1440], sim: all, run: layout },

@@ -134,3 +134,11 @@ export function useJoinList(items: SavedScene[]) {
   };
 }
 export type JoinList = ReturnType<typeof useJoinList>;
+
+const NONE: SavedScene[] = [];
+/** ที่ติ๊กไว้กับแผงรวมแยกตามคลัง เปิดเรื่องของอีกคลังแล้วไม่เห็นกัน กลับมาแล้วยังอยู่ (BUGS ข้อ 1148) */
+export function useSideJoins(items: SavedScene[], adult: boolean): JoinList {
+  const plain = useJoinList(adult ? NONE : items),
+    grown = useJoinList(adult ? items : NONE);
+  return adult ? grown : plain;
+}

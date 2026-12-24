@@ -16,6 +16,7 @@ import { APP, sceneSim } from "../check-scene/sim.mjs";
 import { still } from "../lib/still.mjs";
 import { enterCompare } from "./enter.mjs";
 import { simCommands } from "./sim-commands.mjs";
+import { simSets } from "./sim-sets.mjs";
 import { MARK, simDraw } from "./sim-draw.mjs";
 import { FILES, SECONDS, pathOf } from "./sim-files.mjs";
 
@@ -37,8 +38,9 @@ const DEFAULTS = {
 };
 
 /** รันในหน้าเว็บก่อนสคริปต์อื่น */
-function install(S, mark, draw, commands, enter) {
+function install(S, mark, draw, sets, commands, enter) {
   draw(S, mark);
+  sets(S);
   commands(S);
   S.go = enter;
   window.__cmp = S;
@@ -54,7 +56,7 @@ export async function compareSim(page, { tone, fails, converted = [], ...options
     files: Object.values(FILES),
   });
   await page.addInitScript({
-    content: `(${install})(${data}, ${JSON.stringify(MARK)}, ${simDraw}, ${simCommands}, ${enterCompare});`,
+    content: `(${install})(${data}, ${JSON.stringify(MARK)}, ${simDraw}, ${simSets}, ${simCommands}, ${enterCompare});`,
   });
   await sceneSim(page, { tone, ...(fails && { fails }) });
 }

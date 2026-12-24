@@ -4,6 +4,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   groupsOf,
   hasDates,
+  homeOf,
   pickItems,
   type GalFilter,
   type GalItem,
@@ -12,6 +13,7 @@ import {
   type KindPick,
   type Picks,
 } from "./galleryCalc";
+import { hasSame } from "./galleryOrigin";
 
 const LAYOUT_KEY = "ms.galLayout";
 let layoutNow: GalLayout = (() => {
@@ -64,6 +66,7 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     [kind, setKindRaw] = useState<KindPick>("all"),
     [tags, setTags] = useState<string[]>([]),
     [q, setQ] = useState(""),
+    [one, setOne] = useState(false),
     [sort, setSort] = useState<GalSort>("new"),
     /** null ยังไม่เคยเลือก ใช้เรื่องแรก · ว่างคือทุกเรื่อง */
     [sel, setSel] = useState<string | null>(null);
@@ -82,10 +85,11 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
   // ยังอ่านรายการอยู่ ปุ่มเรียงขึ้นตามที่เลือกไว้ ไม่เปลี่ยนคำตอนอ่านเสร็จ
   const sortWhy = useMemo(() => (!ready || hasDates(items) ? undefined : NO_DATES), [items, ready]),
     order: GalSort = sortWhy ? "time" : sort;
-  const { swapLabel, counts, words, shown, movies } = useMemo(
-    () => pickItems(items, { filter, kind, tags, q }, order),
-    [items, filter, kind, tags, q, order],
-  );
+  const { swapLabel, counts, words, shown, hidden, movies } = useMemo(
+      () => pickItems(items, { filter, kind, tags, q, one }, order),
+      [items, filter, kind, tags, q, one, order],
+    ),
+    twins = useMemo(() => hasSame(items), [items]);
   const { groups, pick, list, sub } = useMemo(
     () => groupsOf(shown, movies, layout, order, sel),
     [shown, movies, layout, order, sel],
@@ -96,6 +100,7 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     setFilter("all");
     setKind("all");
     setQ("");
+    setOne(false);
   };
   return {
     layout,
@@ -107,6 +112,8 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     tags,
     flipTag,
     clearTags: () => setTags([]),
+    /** เฟรมละภาพเดียว · null ไม่มีเฟรมไหนมีภาพจากหลายไฟล์ */
+    one: twins ? { on: one, hidden, flip: () => setOne(!one) } : null,
     q,
     setQ,
     swapLabel,
@@ -127,11 +134,11 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     sub: ready ? sub : "",
     empty: shown.length ? "" : emptyWhy(items, { filter, kind, tags, q }, adult),
     /** เปลี่ยนเมื่อเลือกดูอย่างอื่น */
-    view: [layout, filter, kind, tags.join("|"), q, order, pick?.key].join("\n"),
+    view: [layout, filter, kind, tags.join("|"), q, one, order, pick?.key].join("\n"),
     /** ชิ้นนี้โดนตัวกรองซ่อนอยู่ ล้างให้เห็นก่อน แล้วเลือกเรื่องของมัน */
     reveal: (it: GalItem) => {
       if (!shown.includes(it)) showAll();
-      setSel(it.m.path);
+      setSel(homeOf(it).path);
     },
   };
 }

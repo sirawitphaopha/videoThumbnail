@@ -1,0 +1,621 @@
+/* แผงค้นจากบทพูดกับเล่นตามแท็ก และแท็บของแผงขวา (pages/scene/find · BUGS ข้อ 1112 แผน encode ชั้น 2.6)
+   สีที่ผสมใช้ var(--win) ตัวแปลงโทนไม่แปลงค่าที่อยู่ในสูตร color-mix กับ #fff */
+/* ---------- แท็บของแผง ---------- */
+.sf-tabs {
+  display: flex;
+  gap: 2px;
+  margin-left: -6px;
+}
+.sf-tabs button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.sf-tabs button::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  transition: background-color 0.12s;
+}
+.sf-tabs button:hover {
+  color: var(--accent-ink);
+}
+.sf-tabs button:hover::after {
+  background: color-mix(in srgb, var(--accent) 35%, var(--win));
+}
+/* ตัวหนาด้วยเงา ปุ่มกว้างเท่าเดิมตอนสลับ */
+.sf-tabs button.on {
+  color: var(--accent-ink);
+  text-shadow: 0.35px 0 0 currentColor;
+}
+.sf-tabs button.on::after {
+  background: var(--accent);
+}
+.sf-tabs svg {
+  flex: none;
+}
+.sf-tabs small {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sf-tools {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 7px;
+}
+.sf-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 5px 6px;
+}
+
+/* ---------- ช่องค้น ---------- */
+.sf-find {
+  position: relative;
+}
+.sf-find > svg {
+  position: absolute;
+  z-index: 1;
+  left: 11px;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  color: var(--txt3);
+  pointer-events: none;
+}
+.sf-find > .inp {
+  height: 36px;
+  padding: 0 5px 0 33px;
+}
+.sf-find .icon-btn {
+  width: 26px;
+  height: 26px;
+  color: var(--txt3);
+}
+/* คำที่ใช้ค้นจริงตอนลืมสลับแป้น ยาวแล้วจางท้าย ช่องพิมพ์เหลืออย่างน้อยครึ่งหนึ่ง */
+.sf-used {
+  flex: 0 1 auto;
+  max-width: 52%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.sf-used > svg {
+  flex: none;
+}
+.sf-used > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.sf-scope button {
+  flex: 1;
+}
+.sf-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 2px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.sf-count > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.sf-count > span > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+/* ช่องติ๊กอยู่ขวาเสมอ เจอกี่ประโยคขึ้นแล้วไม่ขยับ */
+.sf-snap {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--txt2);
+  font: inherit;
+  cursor: pointer;
+}
+.sf-snap:hover {
+  background: var(--win2);
+  color: var(--accent-ink);
+}
+.sf-snap > i {
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 50%, var(--win));
+  border-radius: 4px;
+  background: var(--win);
+}
+.sf-snap[aria-checked="true"] {
+  color: var(--accent-ink);
+}
+.sf-snap[aria-checked="true"] > i {
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+}
+.sf-snap[aria-checked="true"] > i::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 0.5px;
+  width: 3.5px;
+  height: 7px;
+  border: solid var(--win);
+  border-width: 0 2px 2px 0;
+  rotate: 42deg;
+}
+
+/* ---------- ประโยคที่เจอ ---------- */
+.sf-hit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 7px 8px 8px;
+  border-radius: 9px;
+  transition: background-color 0.12s;
+}
+.sf-hit[data-far] {
+  box-sizing: border-box;
+  height: var(--rowh, 68px);
+}
+.sf-hit + .sf-hit {
+  margin-top: 1px;
+}
+.sf-hit:not([data-far], .lost):hover {
+  background: var(--win2);
+}
+.sf-hit.on,
+.sf-hit.on:hover {
+  background: var(--accent-soft);
+}
+.sf-hit.lost > :is(.sf-go, .sf-film) {
+  opacity: 0.55;
+}
+.sf-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.sf-top > b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sf-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--txt3);
+  white-space: nowrap;
+}
+/* กดได้ทั้งแถว พื้นที่กดของประโยคคลุมทั้งแถว ปุ่มนี้อยู่เหนือขึ้นมา */
+.btn.sf-keep {
+  position: relative;
+  z-index: 1;
+  margin-left: auto;
+  height: 26px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.sf-keep .spinner {
+  width: 13px;
+  height: 13px;
+}
+.sf-go {
+  all: unset;
+  display: flex;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--txt);
+}
+.sf-go::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+}
+.sf-go:focus-visible::after {
+  outline: 2px solid var(--accent-d);
+  outline-offset: -2px;
+}
+.sf-go[aria-disabled] {
+  cursor: not-allowed;
+}
+.sf-go > svg {
+  flex: none;
+  margin-top: 5px;
+  color: var(--txt3);
+}
+.sf-hit:not(.lost):hover .sf-go > svg {
+  color: var(--accent-ink);
+}
+/* ซับสองบรรทัดขึ้นสองบรรทัดเหมือนบนจอหนัง */
+.sf-go > span {
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.sf-film {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding-left: 19px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--txt3);
+}
+.sf-film > svg {
+  flex: none;
+}
+.sf-film > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sf-more {
+  margin: 8px 8px 4px;
+  font-size: 12.5px;
+  text-align: center;
+  color: var(--txt3);
+}
+
+/* ---------- ไม่มีแถวเพราะอะไร ---------- */
+.sp-none.sf-note {
+  flex: none;
+  padding: 34px 24px 18px;
+}
+.sf-note > span {
+  text-wrap: balance;
+}
+.sf-reading {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 10px 7px;
+  padding: 8px 11px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--win));
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.sf-reading > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.sf-reading > p > b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.sf-reading > i {
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 20%, var(--win));
+}
+.sf-reading > i > b {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.sf-reading > span {
+  line-height: 1.6;
+}
+.sf-error {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 10px 8px;
+  padding: 9px 11px 10px;
+  border: 1px solid color-mix(in srgb, var(--bad-ink) 40%, var(--win));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bad-ink) 7%, var(--win));
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--txt2);
+  overflow-wrap: anywhere;
+}
+.sf-error > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--bad-ink);
+}
+.sf-error > p > svg {
+  flex: none;
+}
+.sf-error > .btn {
+  margin-top: 8px;
+}
+.sf-blind {
+  margin: 6px 5px 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.sf-blind [aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+.sf-blind ul {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.sf-blind li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 3px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.sf-blind li > svg {
+  flex: none;
+  color: var(--txt3);
+}
+.sf-blind li > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sf-blind li b {
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sf-blind li small {
+  font-size: 12px;
+  color: var(--txt3);
+}
+.sf-blind li .btn {
+  flex: none;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+.sf-blind li.rest {
+  justify-content: center;
+  color: var(--txt3);
+}
+
+/* ---------- แท็ก ---------- */
+.sf-tools.sf-switches {
+  flex-direction: row;
+}
+.sf-switches .btn {
+  flex: 1;
+  height: 30px;
+}
+.sf-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 7px 3px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt2);
+}
+.sf-tag {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: var(--row);
+  padding: 0 9px 0 6px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.sf-tag:hover {
+  background: var(--win2);
+}
+.sf-tag.on,
+.sf-tag.on:hover {
+  background: var(--accent-soft);
+}
+.sf-tag:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: -2px;
+}
+.sf-tag.off {
+  cursor: not-allowed;
+}
+.sf-tag.off :is(b, small) {
+  color: var(--txt3);
+}
+.sf-face {
+  position: relative;
+  flex: none;
+}
+/* ปุ่มเล่นบนหน้าปก เขียนด้วยชื่อสี อยู่บนภาพทั้งสองโทน */
+.sf-face > i {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, black 52%, transparent);
+  color: white;
+  transition: scale 0.12s;
+}
+.sf-tag:not(.off):hover .sf-face > i {
+  scale: 1.14;
+}
+.sf-tag.off .sf-face > i {
+  opacity: 0.4;
+}
+.sf-long {
+  flex: none;
+  font-size: 12px;
+  color: var(--txt3);
+  font-variant-numeric: tabular-nums;
+}
+.sf-bare {
+  display: flex;
+  gap: 8px;
+  margin: 4px 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--txt2);
+}
+.sf-bare > svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--accent-ink);
+}
+.sf-bare small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+
+/* ---------- แถบตอนเล่น ---------- */
+.sf-player {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--win));
+}
+.sf-player p {
+  margin: 0;
+}
+.sf-now {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sf-now > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+.sf-now > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sf-now b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.sf-now small {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--txt2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sf-now em {
+  flex: none;
+  max-width: 38%;
+  padding: 2px 9px;
+  border-radius: 11px;
+  background: var(--win);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-style: normal;
+  line-height: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sf-lost {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #94680f;
+}
+.sf-lost > svg {
+  flex: none;
+}
+.sf-acts {
+  display: flex;
+  gap: 6px;
+}
+.sf-acts .btn {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 12.5px;
+}

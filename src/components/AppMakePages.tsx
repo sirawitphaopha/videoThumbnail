@@ -49,6 +49,10 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
               onGrab: nav.openGrab,
               onGallery: () => trail.send("gallery"),
               onEncode: () => trail.send("encode"),
+              onOcr: (path) => {
+                nav.setSubPath(path);
+                trail.send("subtitle");
+              },
             }}
           />,
         ),

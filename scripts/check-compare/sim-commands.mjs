@@ -1,16 +1,10 @@
-// คำสั่ง cmp_* ของ Rust จำลอง ครบทุกตัวในข้อตกลง 4.1 หัวข้อ 2 (แผน encode ชั้น 4.1) · รันในหน้าเว็บหลัง simDraw ห้ามอ้างของข้างนอก
+// คำสั่ง cmp_* ของ Rust จำลอง ครบทุกตัวในข้อตกลง 4.1 หัวข้อ 2 (แผน encode ชั้น 4.1) · รันในหน้าเว็บหลัง simDraw กับ simSets ห้ามอ้างของข้างนอก
 // คิดเวลาแบบเดียวกับของจริง เวลาในไฟล์ + offset = เวลาของต้นฉบับ · offset ในชุดผิด ภาพที่ได้ก็เป็นคนละเฟรมให้เห็น
 export function simCommands(S) {
-  const SETS = "sim-compares",
-    OFFSETS = "sim-cmp-offsets",
-    keep = (key, value) => localStorage.setItem(key, JSON.stringify(value)),
-    load = (key, or) => JSON.parse(localStorage.getItem(key)) ?? or,
-    sleep = (ms) => new Promise((go) => setTimeout(go, ms)),
+  const sleep = (ms) => new Promise((go) => setTimeout(go, ms)),
     stopped = () => ({ kind: "cancelled", title: "หยุดแล้ว", detail: [] }),
     /** ลำดับสีของไฟล์ คงเดิมทุกครั้ง ไม่ว่าอยู่ช่องไหนของหน้า */
     order = S.files.map((f) => f.path);
-  let next = 1;
-
   const fileAt = (path) => {
     const f = S.files.find((x) => x.path === path);
     if (!f || S.gone.includes(path)) throw `หาไฟล์ไม่เจอ อาจถูกย้ายหรือลบ ${path}`;
@@ -20,7 +14,7 @@ export function simCommands(S) {
   const truthOf = (f) => f.truth ?? 0,
     lengthOf = (f) => f.seconds ?? S.seconds - truthOf(f);
   const answer = (f) => {
-    const kept = load(OFFSETS, {})[f.path],
+    const kept = S.offsets()[f.path],
       { path, id, label, kind, facts } = f;
     return { path, id, label, kind, offset: f.offset ?? 0, sure: f.sure, facts, ...kept };
   };
@@ -91,6 +85,7 @@ export function simCommands(S) {
     S.slow.find((x) => (!x.path || x.path === path) && (x.at === undefined || Math.abs(x.at - at) < 1e-6))?.ms;
 
   const commands = {
+    ...S.setCommands,
     cmp_open: async ({ paths }) => {
       await sleep(S.openMs);
       const files = [],
@@ -125,7 +120,7 @@ export function simCommands(S) {
       return { offset: truthOf(f) - truthOf(a), score: 0.97, sure: "matched" };
     },
     cmp_frame: async ({ set, at, path }) => {
-      const whole = typeof set === "string" ? load(SETS, []).find((s) => s.id === set) : set;
+      const whole = typeof set === "string" ? S.sets().find((s) => s.id === set) : set;
       if (!whole?.files) throw "หาชุดที่เทียบไม่เจอ";
       const shot = { path, at, state: "wait", url: "", asked: performance.now(), done: 0 };
       S.shots.push(shot);
@@ -152,29 +147,6 @@ export function simCommands(S) {
       return S.difference(a, b, gain);
     },
     cmp_score: () => null,
-    cmp_sets: () => ({ items: S.broken ? [] : load(SETS, []), broken: S.broken }),
-    cmp_set_save: ({ set }) => {
-      if (S.broken) throw `อ่านชุดที่บันทึกไว้ไม่ได้ จึงไม่เขียนทับ ${S.broken}`;
-      const items = load(SETS, []),
-        saved = { ...set, id: set.id || `c${Date.now()}${next++}`, made: set.made || Date.now() },
-        at = items.findIndex((s) => s.id === saved.id);
-      if (at < 0) items.unshift(saved);
-      else items[at] = saved;
-      keep(SETS, items);
-      return saved;
-    },
-    cmp_set_remove: ({ id }) => {
-      const items = load(SETS, []);
-      keep(
-        SETS,
-        items.filter((s) => s.id !== id),
-      );
-      return items.find((s) => s.id === id) ?? null;
-    },
-    cmp_keep: ({ path, offset }) => {
-      keep(OFFSETS, { ...load(OFFSETS, {}), [path]: { offset, sure: "manual" } });
-      return null;
-    },
     /** ชั้นไฟล์ที่แปลง ไฟล์ใน made แปลงจากต้นฉบับ main */
     venc_shelf: ({ adult }) => ({
       items: adult
@@ -208,8 +180,6 @@ export function simCommands(S) {
   Object.assign(S, {
     commands,
     shots: [],
-    /** ชุดที่บันทึกไว้ */
-    sets: () => load(SETS, []),
     /** ภาพบนจอคือของไฟล์ไหน เฟรมไหนของต้นฉบับ */
     about: (url) => S.made.get(url) ?? null,
     colorOf: (path) => order.indexOf(path),

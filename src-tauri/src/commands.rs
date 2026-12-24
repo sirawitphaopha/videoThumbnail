@@ -286,6 +286,8 @@ macro_rules! handlers {
             scene::cmds::scene_lists,
             scene::cmds::scene_list_save,
             scene::cmds::scene_list_remove,
+            scene::find::scene_lines_find,
+            scene::find::scene_lines_state,
             scene::cut_cmds::scene_cut_plan,
             scene::cut_cmds::scene_cut,
             scene::cut_cmds::scene_join_plan,

@@ -3,6 +3,8 @@
   --film: 54px;
   --wave: 36px;
   --body: calc(var(--film) + var(--wave));
+  /* ช่องที่ภาพยังไม่มา ไม่ใช้สีดำ จะดูเหมือนหนังดำ (BUGS ข้อ 1151) */
+  --blank: color-mix(in srgb, var(--txt3) 12%, var(--win));
   position: relative;
   height: calc(14px + var(--body) + 18px);
   overflow: hidden;
@@ -29,6 +31,7 @@
   top: 0;
   height: 100%;
   overflow: hidden;
+  background: var(--blank);
   pointer-events: none;
 }
 .sp-cell img {
@@ -270,7 +273,7 @@
   border-radius: 0;
 }
 .sp-strip.wait.still .sp-film span {
-  background: color-mix(in srgb, var(--txt3) 12%, var(--win));
+  background: var(--blank);
 }
 .sp-ready {
   position: absolute;

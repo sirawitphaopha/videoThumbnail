@@ -1,0 +1,81 @@
+// คิวงานหนัก คอมไพล์กับเทส Rust รันทีละอย่างทั้งเครื่อง ใครมาทีหลังรอเอง (BUGS ข้อ 1158)
+// 24 ธ.ค. 2569 ผู้ช่วยคอมไพล์ซ้อนกับเทสคอมมิต ffmpeg ในเทสไม่ได้คิวซีพียูจนหมดเวลา ตก 5 ข้อทั้งที่โค้ดไม่ผิด
+// ตัวที่ถือคิวเปิดช่องสื่อสารชื่อเดียวกันไว้ Windows ยอมให้เปิดได้ตัวเดียว และปิดให้เองเมื่อโปรแกรมนั้นจบหรือถูกปิดกลางทาง คิวจึงไม่ค้าง
+// ตัวที่รอวางบัตรคิวไว้ เทสก่อน commit ได้คิวก่อน ที่เหลือตามลำดับที่มา · งานที่ตัวถือคิวเรียกต่อไม่ต้องเข้าคิวซ้ำ
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+// ตัวตรวจใช้ชื่ออื่น จะได้ไม่ไปต่อคิวกับงานจริง
+const NAME = process.env.MS_TURN_NAME ?? "movie-shelf-guard",
+  DIR = join(tmpdir(), NAME),
+  QUEUE = join(DIR, "queue"),
+  /** ใครถือคิวอยู่ ไว้บอกคนที่รอ ไม่ได้ใช้ตัดสินว่าว่างไหม */
+  HOLDER = join(DIR, "heavy.lock"),
+  DOOR = process.platform === "win32" ? `\\\\.\\pipe\\${NAME}` : `\0${NAME}`,
+  POLL = 1000,
+  /** บัตรที่เจ้าของไม่มาต่ออายุเกินเท่านี้ เจ้าของปิดไปแล้ว */
+  GONE = 60_000;
+
+const open = () =>
+  new Promise((done, fail) => {
+    const door = createServer((s) => s.destroy());
+    door.once("error", (e) => (e.code === "EADDRINUSE" ? done(null) : fail(e)));
+    door.listen(DOOR, () => done(door));
+  });
+
+/** มีบัตรที่ยังไม่หมดอายุอยู่หน้าเราไหม ชื่อบัตรเรียงตามลำดับคิว */
+const ahead = (mine) =>
+  readdirSync(QUEUE).some((name) => {
+    if (name >= mine) return false;
+    const at = statSync(join(QUEUE, name), { throwIfNoEntry: false });
+    return !!at && Date.now() - at.mtimeMs < GONE;
+  });
+
+export function holder() {
+  try {
+    return JSON.parse(readFileSync(HOLDER, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ขอคิว ได้แล้วคืนฟังก์ชันคืนคิว · ไม่คืนเองก็ได้ จบโปรแกรมแล้วคิวหลุดเอง
+ * first ได้คิวก่อนงานทั่วไป · wait เป็นเท็จ ไม่ว่างแล้วคืน null ทันที
+ */
+export async function takeTurn(what, { first = false, wait = true, tell = console.error } = {}) {
+  if (process.env.MS_HEAVY_TURN === NAME) return () => {};
+  mkdirSync(QUEUE, { recursive: true });
+  const mine = `${first ? 0 : 1}-${Date.now()}-${process.pid}`,
+    ticket = join(QUEUE, mine),
+    from = Date.now();
+  let told = "";
+  writeFileSync(ticket, what);
+  try {
+    for (;;) {
+      const door = ahead(mine) ? null : await open();
+      if (door) {
+        door.unref();
+        process.env.MS_HEAVY_TURN = NAME;
+        writeFileSync(HOLDER, JSON.stringify({ pid: process.pid, at: new Date().toLocaleString("th-TH"), cmd: what }));
+        if (told) tell(`▶️ ได้คิวแล้ว รอไป ${Math.round((Date.now() - from) / 1000)} วินาที`);
+        return () => {
+          delete process.env.MS_HEAVY_TURN;
+          door.close();
+        };
+      }
+      if (!wait) return null;
+      const now = holder(),
+        line = now ? `${now.cmd} (หมายเลข ${now.pid} เริ่ม ${now.at})` : "งานหนักอื่น";
+      if (line !== told) tell(`⏳ รอคิว กำลังรัน ${line}`);
+      told = line;
+      await sleep(POLL);
+      utimesSync(ticket, new Date(), new Date());
+    }
+  } finally {
+    rmSync(ticket, { force: true });
+  }
+}

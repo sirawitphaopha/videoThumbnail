@@ -235,6 +235,8 @@
         "scene-page",
         "scene-join",
         "scene-join-live",
+        "scene-find",
+        "scene-find-live",
         "scene-page-live",
         "compare",
         "compare-live",
@@ -335,7 +337,7 @@
         "src/components/(viewer/|ImageViewer|ImagesViewer|FullView|ImageCompare|compare/|imageViewerIcons)",
         "src/styles/app/(image-compare|viewer-settings)"
       ],
-      "checks": ["gallery", "gallery-two", "anim-live", "range-cover-likes", "seg-slash"]
+      "checks": ["gallery", "gallery-two", "gallery-same-live", "anim-live", "range-cover-likes", "seg-slash"]
     },
     {
       "id": "watch",

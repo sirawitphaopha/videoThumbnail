@@ -1,13 +1,12 @@
-// คำสั่งตัด รวม และรายการเสมือนของ Rust จำลอง (ข้อตกลง 2.5 หัวข้อ 1 ถึง 3) · รันในหน้าเว็บหลัง Rust จำลองของฉากกับ encode ห้ามอ้างของข้างนอก
+// คำสั่งตัด รวม และรายการเสมือนของ Rust จำลอง (ข้อตกลง 2.5 หัวข้อ 1 ถึง 3) · รันในหน้าเว็บหลัง simPlans ห้ามอ้างของข้างนอก
 // ผลอยู่ที่ window.__join · จดรายการเสมือนลง localStorage แทน scenes.json โหลดหน้าใหม่จึงเท่ากับปิดแล้วเปิดโปรแกรม
 
-export function simJoin(S, film, names) {
+export function simJoin(S, film) {
   const KEY = "sim-scene-lists",
     CURVES = ["tri", "qsin", "hsin", "esin", "log", "exp", "par", "cub", "squ", "cbr", "nofade"],
     scenes = window.__scene,
     enc = window.__enc,
     sleep = (ms) => new Promise((go) => setTimeout(go, ms)),
-    fileName = (path) => path.split("\\").pop(),
     store = () => localStorage.setItem(KEY, JSON.stringify(lists)),
     /** ไฟล์บนดิสก์จำลอง ที่อยู่ → { frames, bytes } */
     disk = new Map();
@@ -15,14 +14,7 @@ export function simJoin(S, film, names) {
     /** งานที่ทำอยู่ ทำได้ทีละงาน */
     busy = null;
 
-  const find = (id) => {
-      const s = scenes.list().find((x) => x.id === id);
-      if (!s) throw "หาฉากนี้ไม่เจอ อาจถูกลบไปแล้ว";
-      return s;
-    },
-    filmOf = (s) => S.films.find((f) => f.path === s.file.path) ?? S.films[0],
-    traitsOf = (s) => ({ ...filmOf(s).traits, ...S.odd[s.id] }),
-    here = (s) => !S.lost.includes(s.file.path);
+  const { find, here, planOf, joinPlanOf } = S.plans;
   /** แก้ฉากโดยไม่ผ่านคำสั่ง · load วางกลับได้ครบทุกช่องและส่งเหตุการณ์ scenes ให้ */
   const patch = (id, change) =>
     scenes.load(
@@ -35,42 +27,6 @@ export function simJoin(S, film, names) {
         ...(s.id === id && change),
       })),
     );
-  const keyBefore = ({ keyEvery, keys }, frame) =>
-    Math.max(Math.floor(frame / keyEvery) * keyEvery, ...keys.filter((k) => k <= frame));
-
-  /** ตัดแบบไม่เข้ารหัสใหม่แล้วจะได้อะไร · frames คือเฟรมที่จะอยู่ในไฟล์ */
-  function planOf(s) {
-    const [a, b] = s.frames,
-      key = keyBefore(filmOf(s), a),
-      // เฟรม B อ้างถึงเฟรมหลังมัน จบกลางกลุ่มไม่ได้ ปลายเลื่อนไปจุดที่ตัดได้
-      late = S.late[s.id] ?? 0,
-      no = (why) => ({ start: s.from, early: 0, end: s.to, frames: b - a + 1, ok: false, why });
-    if (!here(s)) return no(`หาไฟล์หนังไม่เจอ ${fileName(s.file.path)}`);
-    if (S.noCopy.includes(s.id)) return no("หนังช่วงนี้ไม่มีคีย์เฟรมให้เริ่ม ตัดแบบไม่เข้ารหัสใหม่ไม่ได้");
-    return {
-      start: key / film.fps,
-      early: (a - key) / film.fps,
-      end: s.to + late / film.fps,
-      frames: b - key + 1 + late,
-      ok: true,
-      why: "",
-    };
-  }
-  /** ทุกข้อที่ไม่ตรงกับฉากแรก ไม่ใช่ข้อแรกข้อเดียว */
-  const differ = (first, own) =>
-    Object.keys(names)
-      .filter((k) => first[k] !== own[k])
-      .map((k) => (k === "head" ? `${names[k]}ไม่ตรงกับฉากแรก` : `${names[k]}เป็น ${own[k]} ฉากแรกเป็น ${first[k]}`));
-  function joinPlanOf(ids) {
-    const list = ids.map(find),
-      plans = list.map(planOf),
-      first = traitsOf(list[0]),
-      why = list.flatMap((s, i) =>
-        (plans[i].ok ? differ(first, traitsOf(s)) : [plans[i].why]).map((text) => ({ id: s.id, text })),
-      ),
-      frames = plans.reduce((n, p) => n + p.frames, 0);
-    return { ok: !why.length, why, frames, seconds: frames / film.fps };
-  }
 
   const gate = async (cmd, { id, ids }) => {
     const held = () => S.wait[cmd] === true || (S.wait[cmd] && [id, ...(ids ?? [])].includes(S.wait[cmd]));
@@ -204,36 +160,6 @@ export function simJoin(S, film, names) {
     ),
   };
 
-  /** เติมช่องของชั้นนี้ให้คำตอบของ Rust จำลองเดิม */
-  const dressed = (s) => ({ files: [], ...s, here: s.here && here(s) });
-  const after = {
-    scene_list: (got) => ({ ...got, items: got.items.map(dressed) }),
-    scene_add: dressed,
-    scene_set: dressed,
-    scene_remove: (gone, { trash }) => {
-      if (trash)
-        for (const f of gone.flatMap((s) => s.files ?? [])) {
-          disk.delete(f.path);
-          S.trash.push(f.path);
-        }
-      return gone.map(dressed);
-    },
-  };
-  const own = Object.getOwnPropertyDescriptor(window, "__TAURI_INTERNALS__");
-  Object.defineProperty(window, "__TAURI_INTERNALS__", {
-    configurable: true,
-    get: own.get,
-    set(bridge) {
-      window.__simBelow?.set(bridge);
-      own.set(bridge);
-      const { invoke } = bridge;
-      bridge.invoke = async (cmd, args) => {
-        const got = await invoke(cmd, args);
-        return after[cmd] ? after[cmd](got, args) : got;
-      };
-    },
-  });
-
   Object.assign(S, {
     temp: null,
     trash: [],
@@ -242,6 +168,7 @@ export function simJoin(S, film, names) {
     joinTruth: joinPlanOf,
     lists: () => structuredClone(lists),
     disk: () => [...disk.values()],
+    forget: (path) => disk.delete(path),
   });
   window.__join = S;
 }

@@ -295,6 +295,8 @@ fn worker(app: &AppHandle, rx: &Receiver<Ev>) {
                     .originals_folder
                     .clone();
                 for p in ev.paths {
+                    // ไฟล์ซับไม่เกี่ยวกับชั้นวาง แต่ดัชนีบทพูดต้องอ่านใหม่ (scene/find)
+                    crate::scene::find::touched(app, &p);
                     if wanted(&ev.kind, &p) && !skipped(&p, &originals) {
                         pending
                             .entry(p)

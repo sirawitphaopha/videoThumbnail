@@ -6,7 +6,8 @@
 //   จำนวนงานคอมไพล์ตามแรมว่างตอนเริ่ม (ข้อ 203.10) ว่าง 3 GB ขึ้นไป 4 งาน · 2 GB ขึ้นไป 3 งาน · น้อยกว่านั้น 2 งาน ส่งผ่าน MS_JOBS ให้ dev.ps1
 //   เกณฑ์เริ่มต่ำ เพราะเครื่องพี่กันตอนว่างก็เหลือแรมราว 1.6 GB (โครมกินไว้) ตัวบอกว่าคอมจะค้างจริงคือการย้ายแรมลงดิสก์กับดิสก์ไม่ว่าง จึงใช้สองตัวนั้นเป็นตัวหยุดหลัก
 // ① แรมว่างไม่ถึง --min-start MB ไม่เริ่ม บอกโปรแกรมที่กินแรมมากสุด
-// ② มีงานที่ตัวคุมนี้เปิดค้างอยู่ (ไฟล์ล็อก) ไม่เริ่มซ้อน
+// ② งานหนักรันทีละอย่างทั้งเครื่อง (lib/heavy-turn.mjs · BUGS ข้อ 1158 พี่กันสั่ง "เธอควรจัดสรรค์การทำานเรื่องนี้มากกว่านะ ว่าจะทำยังไงไม่ซ้อนกัน")
+//    คอมบ้านรอคิวเองจนว่าง · คอมห้องยาหรือใส่ --no-wait ไม่รอ ออกรหัส 74 · --first ได้คิวก่อนงานทั่วไป
 // ③ ระหว่างรัน แรมว่างต่ำกว่า --kill-below MB ติดกันสองรอบ (รอบละ 1.5 วินาที) หยุดงานของตัวเองทั้งชุด (taskkill /T) ไม่แตะโปรเซสอื่น
 // ④ ดิสก์ (พี่กันสั่ง "ดูเรื่องดิืสด้วยนี่ ถ้ามันรันผิดปกติ ยกเลิกทันที" ข้อ 203.9) อ่านจาก typeperf ทุก 2 วินาที
 //    ดิสก์ว่างต่ำกว่า --disk-idle % (ตั้งต้น 5) หรือแรมถูกย้ายลงดิสก์เกิน --pages ต่อวินาที (ตั้งต้น 2500) คู่กับดิสก์ว่างต่ำกว่า 20% ติดกัน 3 รอบ หยุดงานของตัวเองทั้งชุด
@@ -18,9 +19,10 @@
 //    --full เต็มเครื่อง ใช้เฉพาะเมื่อพี่กันสั่ง (เครื่องบ้านแรม 23 GB · BUGS ข้อ 498.11.1) ยังเฝ้าและหยุดเองเหมือนเดิม
 // ⑤ จบแล้วบอกแรมว่างต่ำสุด ดิสก์ว่างต่ำสุด การย้ายแรมลงดิสก์สูงสุด · ออกรหัสเดียวกับคำสั่ง · หยุดเพราะแรมหรือดิสก์ออกรหัส 75
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, appendFileSync, statfsSync } from "node:fs";
+import { appendFileSync, mkdirSync, statfsSync, writeFileSync } from "node:fs";
 import { freemem, totalmem, tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
+import { holder, takeTurn } from "./lib/heavy-turn.mjs";
 
 const argv = process.argv.slice(2);
 const sep = argv.indexOf("--");
@@ -35,7 +37,7 @@ const KILL_BELOW = num("--kill-below", 400);
 const TICK = num("--tick", 1500);
 const DISK_IDLE = num("--disk-idle", 5);
 const PAGES = num("--pages", 2500);
-// คอมบ้าน (แรมตั้งแต่ 16 GB) ใช้เต็มเครื่องให้เอง รันพร้อมกันหลายงานได้ ไม่หยุดเพราะดิสก์ · พี่กันสั่ง 20 ธ.ค. 2569 "ตอนนี้ใช้คอมบ้าน ไม่ต้องสนใจ รันเต็ที่ 100% ได้ทุกอย่าง" (BUGS ข้อ 800)
+// คอมบ้าน (แรมตั้งแต่ 16 GB) ใช้เต็มเครื่องให้เอง ทีละงาน ไม่หยุดเพราะดิสก์ · พี่กันสั่ง 20 ธ.ค. 2569 "ตอนนี้ใช้คอมบ้าน ไม่ต้องสนใจ รันเต็ที่ 100% ได้ทุกอย่าง" (BUGS ข้อ 800)
 //   หยุดเหตุเดียว ไดรฟ์ D เหลือที่ไม่พอ แล้วบอกพี่กัน (พี่กัน "งานจะหยุดมีัเดรื้่องเดียว คือ D เต็ม นั่นเธอต้องมาบอกเรา" ข้อ 801) · คอมห้องยาแรม 8 GB ใช้เกณฑ์เดิมทุกข้อ
 const STRONG = totalmem() >= 15 * 1024 ** 3;
 const WATCH_ONLY = STRONG || opts.includes("--watch-only");
@@ -47,15 +49,6 @@ if (!cmd.length) {
 const mb = (b) => Math.round(b / 1048576);
 const free = () => mb(freemem());
 const LOCK_DIR = join(tmpdir(), "movie-shelf-guard");
-const LOCK = join(LOCK_DIR, "heavy.lock");
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 function topProcs() {
   if (process.platform !== "win32") return "";
@@ -79,24 +72,16 @@ function topProcs() {
   }
 }
 
-// ② ล็อกกันงานซ้อน · ล็อกของโปรเซสที่ตายแล้วล้างทิ้ง
+// ② คิวงานหนัก
 mkdirSync(LOCK_DIR, { recursive: true });
-if (existsSync(LOCK)) {
-  let held = null;
-  try {
-    held = JSON.parse(readFileSync(LOCK, "utf8"));
-  } catch {
-    /* ล็อกเสีย */
-  }
-  if (held?.pid && alive(held.pid) && !STRONG) {
-    console.error(`🛑 ไม่เริ่ม มีงานหนักรันอยู่แล้ว (หมายเลข ${held.pid} เริ่ม ${held.at}) ${held.cmd}`);
-    process.exit(74);
-  }
-  try {
-    unlinkSync(LOCK);
-  } catch {
-    /* ไม่มีแล้ว */
-  }
+const release = await takeTurn(cmd.join(" "), {
+  first: opts.includes("--first"),
+  wait: STRONG && !opts.includes("--no-wait"),
+});
+if (!release) {
+  const held = holder();
+  console.error(`🛑 ไม่เริ่ม มีงานหนักรันอยู่แล้ว${held ? ` (หมายเลข ${held.pid} เริ่ม ${held.at}) ${held.cmd}` : ""}`);
+  process.exit(74);
 }
 
 // ไดรฟ์ D เหลือน้อยกว่านี้นับว่าเต็ม งานสร้างหนึ่งรอบเขียนได้หลายกิกะไบต์ เต็มกลางคันแล้วไฟล์ที่กำลังเขียนเสีย
@@ -143,15 +128,6 @@ if (FULL) process.env.MS_FULL = "1";
 console.error(
   `ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน${FULL ? ` เต็มเครื่อง ${CPUS} เธรด เทสพร้อมกัน ${process.env.MS_TEST_THREADS} ตัว` : ""}`,
 );
-writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toLocaleString("th-TH"), cmd: cmd.join(" ") }));
-const unlock = () => {
-  try {
-    const h = JSON.parse(readFileSync(LOCK, "utf8"));
-    if (h.pid === process.pid) unlinkSync(LOCK);
-  } catch {
-    /* ไม่มีแล้ว */
-  }
-};
 
 // คำสั่งสร้างโปรแกรมรันผ่าน dev.ps1 ให้ได้ค่าจำกัดงานกับความสำคัญต่ำสุด
 const viaDev = process.platform === "win32" && /^(cargo|npm|npx)$/i.test(cmd[0]);
@@ -277,7 +253,7 @@ process.on("SIGTERM", stopAll);
 
 child.on("exit", (code) => {
   clearInterval(timer);
-  unlock();
+  release();
   perf?.kill();
   console.error(
     `ℹ️ ตัวคุมงานหนัก แรมว่างตอนเริ่ม ${f0} MB ต่ำสุด ${minFree} MB · ดิสก์ว่างต่ำสุด ${minIdle.toFixed(0)}% · ย้ายแรมลงดิสก์สูงสุด ${maxPages.toFixed(0)} หน้าต่อวินาที · CPU สูงสุด ${maxCpu.toFixed(0)}% · ค่าทุก 2 วินาทีอยู่ ${CSV}${killed ? (full ? " · หยุดเพราะไดรฟ์ D เต็ม" : " · หยุดเพราะแรมหรือดิสก์") : ""}`,

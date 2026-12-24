@@ -111,6 +111,7 @@ export default function GalleryPage({ adult, onPage, ...go }: GalleryProps) {
         tags={v.tags}
         onTag={v.flipTag}
         onClearTags={v.clearTags}
+        one={data.ready ? v.one : null}
       />
       {/* หัวหน้าพาดเต็มความกว้างเหนือรายชื่อเรื่องกับภาพ แถวเดียว (BUGS ข้อ 203.18) */}
       <GalHead

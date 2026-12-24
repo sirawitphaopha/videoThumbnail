@@ -3,6 +3,7 @@ import { clock1, longText } from "../../lib/scene/scale";
 import { clock } from "../framegrab/grabCalc";
 import { formatLabel } from "./galleryInfo";
 import { isCut, isGone, type GalItem, type GalScene, type GalShot } from "./galleryCalc";
+import { SIDES } from "./galleryIcons";
 
 type Row = [string, string];
 const n2 = (v: number) => v.toLocaleString("en-US");
@@ -21,9 +22,11 @@ function savedText({ saved }: GalShot): string {
   return saved.exists ? `บันทึกแล้ว${when(saved.at)}` : "เคยบันทึก แต่ไฟล์หายไปแล้ว";
 }
 function shotRows(it: GalShot, size: string | null): Row[] {
-  const { saved } = it,
+  const { saved, mark } = it,
     likedAt = it.m.likes?.find((l) => l.n === it.n)?.at;
   return [
+    ...row("ภาพมาจาก", mark && `${SIDES[mark.side].name} ${it.m.path}`),
+    ...row("เฟรมเดียวกันมีภาพจาก", mark?.same && `${mark.same.films.length} ไฟล์`),
     ...row("เวลาในหนัง", it.ms >= 0 && clock(it.ms)),
     [it.kind === "anim" ? "เฟรมแรกในหนัง" : "เฟรม", n2(it.n)],
     ...row("ขนาดภาพของหนัง", size),
