@@ -18,11 +18,11 @@ import {
   nav,
   over,
   seState,
-  spawn,
   subEdit,
   up,
   wait,
 } from "./check-bugs162/part-1.mjs";
+import { openVite } from "./lib/open-vite.mjs";
 
 // 162.3 หน้าตั้งค่าหัวข้อคีย์ลัด ตั้งคีย์ใหม่แล้วใช้ได้ทันที ----------------------------------------
 const rowKeys = (p, id) =>
@@ -351,10 +351,7 @@ const check = (name, ok, detail) => {
 };
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");

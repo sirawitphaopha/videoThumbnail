@@ -1,5 +1,4 @@
 // helpers · ส่วนหนึ่งของ check-audit161.mjs แบ่งตามหัวข้อ (BUGS ข้อ 936) ไฟล์หลักนำเข้าตามลำดับ ทำงานเหมือนตอนอยู่ไฟล์เดียว
-import { spawn } from "child_process";
 import { createRequire } from "module";
 
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
@@ -78,4 +77,4 @@ const mod = (p, file, body, arg) =>
 // ---------------------------------------------------------------- ข้อตรวจ แต่ละข้อเปิดหน้าใหม่ ข้อมูลตัวอย่างชุดเดิม
 const T = {};
 
-export { spawn, createRequire, BASE, URL, MOVIE, up, nav, click, clickText, pick, over, overBoot, text, wait, mod, T };
+export { createRequire, BASE, URL, MOVIE, up, nav, click, clickText, pick, over, overBoot, text, wait, mod, T };

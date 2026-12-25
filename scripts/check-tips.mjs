@@ -2,11 +2,11 @@
 // ① ข้อตรวจโค้ด ข้อความกล่อง ⓘ อยู่ทะเบียน src/lib/tips ที่เดียว รหัสที่เรียกมีจริง ป้ายตัวแปรตรงกับค่าที่เติม คำสั่งเขียนไฟล์มีเฉพาะโหมดพัฒนา
 // ② หน้าจอผ่านระบบจำลอง กล่องตัวอย่างกับกล่องจริงเหมือนกัน 1:1 แก้แล้วบันทึกลงไฟล์ทะเบียน กล่องจริงเปลี่ยนตาม ตัวติดตั้งดูได้อย่างเดียว
 // รัน node scripts/check-tips.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, readdirSync, statSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n"); // Windows core.autocrlf ได้ CRLF (BUGS ข้อ 500)
@@ -147,10 +147,7 @@ check(
 // ---------- ② หน้าจอ
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite(process.env.UI_PORT);
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");

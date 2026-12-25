@@ -1,7 +1,6 @@
 // part-1 · ส่วนหนึ่งของ check-bugs163.mjs บรรทัด 1 ถึง 229 ของไฟล์เดิม (แบ่งไฟล์ BUGS ข้อ 936)
 // มี ตัวช่วย · ข้อตรวจ แต่ละข้อเปิดหน้าใหม่ ข้อมูลตัวอย่างชุดเดิม
 // ไฟล์หลักนำเข้าส่วนต่าง ๆ ตามลำดับเดิม ทำงานเหมือนตอนอยู่ไฟล์เดียว
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
@@ -226,7 +225,6 @@ const gp = (p) => p.evaluate(() => window.__graphPlay());
 /** 163.4 (เลข 35) เล่นเสียงจากกราฟ มีขีดเลื่อนตาม */
 
 export {
-  spawn,
   createRequire,
   readFileSync,
   readdirSync,

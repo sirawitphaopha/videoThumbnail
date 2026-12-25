@@ -118,6 +118,7 @@ const WORK: MenuDef[] = [
       { id: "info", label: L("info") },
       { id: "shelf", label: L("madeUp"), note: `สลับเป็น ${L("madeDown")} เมื่ออยู่บนชั้นแล้ว` },
       { id: "use", label: L("madeUse") },
+      { id: "compare", label: L("compareFrames") },
       { id: "again", label: L("madeAgain") },
       { id: "forget", label: L("forget") },
       { id: "trash", label: L("madeTrash") },

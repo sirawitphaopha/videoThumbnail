@@ -5,7 +5,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import CtxMenu, { CtxDemo, type CtxItem } from "../../components/CtxMenu";
 import { useFrameSave } from "../../components/saveMenu";
-import { playerApi, type LinkRow, type Movie, type PlayerInfo, type SavedScene, type WatchTrack } from "../../lib/api";
+import {
+  playerApi,
+  type EncodedItem,
+  type LinkRow,
+  type Movie,
+  type PlayerInfo,
+  type SavedScene,
+  type WatchTrack,
+} from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { Framerate } from "../../lib/vidFrames";
 import type { QItem } from "../../lib/convertJob";
@@ -13,6 +21,7 @@ import MovieMenu, { MultiMenu as ShelfMulti } from "../shelf/MovieMenu";
 import { CheckRowMenu } from "../check/checkMenu";
 import { QueueMenu, RecentMenu } from "../graph/graphMenus";
 import { LinkRowMenu } from "../link/linkMenu";
+import { actsOf } from "../encode/shelf/shelfActs";
 import WatchMenu from "../watch/WatchMenu";
 import { FrameMenu, MultiMenu as GrabMulti } from "../framegrab/GrabParts";
 import type { GrabActs } from "../framegrab/useGrabActs";
@@ -29,6 +38,7 @@ const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export const SAMPLE_MENUS = new Set([
   "shelf",
   "shelfMulti",
+  "encShelf",
   "recent",
   "queue",
   "checkRow",
@@ -142,6 +152,37 @@ function useDemoGrabActs(likes: number[]): GrabActs {
   } as unknown as GrabActs;
 }
 
+/** ไฟล์ที่แปลงแล้วตัวอย่าง ต้นฉบับกับไฟล์ใหม่ยังอยู่ ยังไม่ขึ้นชั้น */
+const madeOf = (m: Movie): EncodedItem => ({
+  id: "demo",
+  at: 0,
+  title: m.name,
+  adult: false,
+  src: m.path,
+  srcSize: 0,
+  srcHere: true,
+  srcAway: "",
+  movie: m.id,
+  movieHere: true,
+  path: m.path,
+  size: 0,
+  here: true,
+  away: "",
+  cover: null,
+  coverAspect: null,
+  times: 1,
+  onShelf: false,
+  preset: "",
+  presetName: "",
+  line: "",
+  duration: 0,
+  took: 0,
+  fps: 0,
+  damaged: false,
+  cut: false,
+  trashed: false,
+});
+
 /** เรื่องที่ยังไม่มีภาพ ใช้ภาพนิ่งที่กดหัวใจไว้แทน */
 const DEMO_SHOT = (m: Movie): GalShot => ({
   key: "demo",
@@ -238,6 +279,19 @@ function Sample({ id, m, m2 }: { id: string; m: Movie; m2: Movie }) {
       );
     case "shelfMulti":
       return <ShelfMulti list={[m, m2]} x={0} y={0} onAct={noop} onRate={noop} onClose={noop} />;
+    case "encShelf":
+      return (
+        <CtxMenu
+          menu="encShelf"
+          title={m.name}
+          x={0}
+          y={0}
+          onClose={noop}
+          groups={actsOf(madeOf(m)).map((g) =>
+            g.map(({ id, label, icon, why }) => ({ id, label, icon, why, run: noop })),
+          )}
+        />
+      );
     case "checkRow":
       return (
         <CheckRowMenu m={m} x={0} y={0} running={false} onClose={noop} start={noop} onGraph={noop} onInfo={noop} />

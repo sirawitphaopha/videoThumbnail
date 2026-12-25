@@ -5,9 +5,10 @@
 // node scripts/check-bugs163.mjs 2          ตรวจเฉพาะข้อย่อย 163.2 (ส่งเลขหลังจุด)
 // SHOTS=<โฟลเดอร์> ถ่ายภาพหน้าจอท้ายแต่ละข้อไว้ดูด้วยตา (ข้อ-<เลข>.png)
 // แบ่งเป็นส่วนในโฟลเดอร์ check-bugs163/ (BUGS ข้อ 936) part-1 · part-2 · part-3 · part-4 · part-5 · part-6
-import { T, URL, click, clickText, createRequire, nav, over, spawn, up, wait } from "./check-bugs163/part-1.mjs";
+import { T, URL, click, clickText, createRequire, nav, over, up, wait } from "./check-bugs163/part-1.mjs";
 import { ctxState, snap } from "./check-bugs163/part-5.mjs";
 import "./check-bugs163/part-6.mjs";
+import { openVite } from "./lib/open-vite.mjs";
 
 T[97] = async (p, check) => {
   await p.evaluate(() => {
@@ -147,10 +148,7 @@ const check = (name, ok, detail) => {
 };
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");

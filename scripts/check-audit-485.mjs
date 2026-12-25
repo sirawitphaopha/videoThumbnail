@@ -1,11 +1,11 @@
 // ตัวตรวจ BUGS ข้อ 485 กับ 487 (ความกว้างภาพสรุปตั้งต้น ระยะเก็บสำเนาคลังหนัง) ค่าตั้งของฟีเจอร์ที่ทำในข้อ 482 · ปกเดิมที่เก็บไว้ · คำอธิบายตรวจไฟล์ใหม่ · ตรวจ CRC กับตรวจโครง MKV · สำเนาคลังหนัง
 // ① หน้าจอผ่านระบบจำลอง (docs/mockups/theme-live-app.html) ② ข้อตรวจโค้ดฝั่ง Rust ที่ cargo test บนเครื่องคลาวด์รันไม่ได้ทั้งชุด
 // รัน node scripts/check-audit-485.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
@@ -97,13 +97,38 @@ check(
   (libRs.match(/poster_old_cover_stats/g) ?? []).length === 1 && (libRs.match(/library_snapshots/g) ?? []).length === 1,
 );
 
+/** การ์ดตรวจไฟล์ สวิตช์ตรวจ CRC กับตรวจโครง MKV */
+async function checkCard({ p, openSet, row }) {
+  await openSet("check");
+  const crc = await row("[data-check-row=crc]"),
+    mkv = await row("[data-check-row=mkv]");
+  check(
+    "485.3 การ์ดตรวจไฟล์มีสวิตช์ตรวจ CRC ตอนถอด กับตรวจโครง MKV เปิดอยู่ทั้งคู่",
+    crc?.sw === "true" &&
+      mkv?.sw === "true" &&
+      crc.txt.includes("ตรวจ CRC ตอนถอด") &&
+      mkv.txt.includes("ตรวจโครง MKV") &&
+      crc.dots + mkv.dots === 0,
+    JSON.stringify({ crc, mkv }),
+  );
+  await p.click("[data-check-row=crc] button[aria-checked], [data-check-row=crc] button[aria-pressed]");
+  await p.waitForTimeout(300);
+  const crc2 = await row("[data-check-row=crc]");
+  check("485.3 กดสวิตช์ตรวจ CRC แล้วปิด", crc2?.sw === "false", JSON.stringify(crc2));
+  await p.click("[data-check-row=crc] button[aria-checked], [data-check-row=crc] button[aria-pressed]");
+  await p.waitForTimeout(200);
+  await p.click("[data-check-row=mkv] button[aria-checked], [data-check-row=mkv] button[aria-pressed]");
+  await p.waitForTimeout(300);
+  const mkv2 = await row("[data-check-row=mkv]");
+  check("485.3 กดสวิตช์ตรวจโครง MKV แล้วปิด", mkv2?.sw === "false", JSON.stringify(mkv2));
+  await p.click("[data-check-row=mkv] button[aria-checked], [data-check-row=mkv] button[aria-pressed]");
+  await p.waitForTimeout(200);
+}
+
 // ---------- ① หน้าจอ
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -295,31 +320,7 @@ try {
     okW && sh2.txt.includes("กว้าง 2560 จุด"),
     JSON.stringify({ okW, txt: sh2?.txt }),
   );
-  // ตรวจไฟล์
-  await openSet("check");
-  const crc = await row("[data-check-row=crc]"),
-    mkv = await row("[data-check-row=mkv]");
-  check(
-    "485.3 การ์ดตรวจไฟล์มีสวิตช์ตรวจ CRC ตอนถอด กับตรวจโครง MKV เปิดอยู่ทั้งคู่",
-    crc?.sw === "true" &&
-      mkv?.sw === "true" &&
-      crc.txt.includes("ตรวจ CRC ตอนถอด") &&
-      mkv.txt.includes("ตรวจโครง MKV") &&
-      crc.dots + mkv.dots === 0,
-    JSON.stringify({ crc, mkv }),
-  );
-  await p.click("[data-check-row=crc] button[aria-checked], [data-check-row=crc] button[aria-pressed]");
-  await p.waitForTimeout(300);
-  const crc2 = await row("[data-check-row=crc]");
-  check("485.3 กดสวิตช์ตรวจ CRC แล้วปิด", crc2?.sw === "false", JSON.stringify(crc2));
-  await p.click("[data-check-row=crc] button[aria-checked], [data-check-row=crc] button[aria-pressed]");
-  await p.waitForTimeout(200);
-  await p.click("[data-check-row=mkv] button[aria-checked], [data-check-row=mkv] button[aria-pressed]");
-  await p.waitForTimeout(300);
-  const mkv2 = await row("[data-check-row=mkv]");
-  check("485.3 กดสวิตช์ตรวจโครง MKV แล้วปิด", mkv2?.sw === "false", JSON.stringify(mkv2));
-  await p.click("[data-check-row=mkv] button[aria-checked], [data-check-row=mkv] button[aria-pressed]");
-  await p.waitForTimeout(200);
+  await checkCard({ p, openSet, row });
   check("หน้าไม่มีข้อผิดพลาด", errs.length === 0, errs.join(" | "));
 } finally {
   await b.close();

@@ -35,5 +35,18 @@ for (const f of files) {
   for (const m of s.matchAll(/Win32_Process'\)\.Create|Win32_Process -MethodName Create/g))
     if (!/ShowWindow = 0/.test(s)) bad.push(`${at(m.index)} ให้ Windows เปิดโปรเซสไม่ได้ซ่อนหน้าต่าง ใส่ ShowWindow = 0`);
 }
+// เปิดเซิร์ฟเวอร์หน้าจำลองผ่าน npx แล้วปิดไม่หมดบน Windows (BUGS ข้อ 1187) ดูทุกโฟลเดอร์ย่อยด้วย
+for (const n of readdirSync("scripts", { recursive: true })) {
+  const f = join("scripts", String(n)).replaceAll("\\", "/");
+  if (!f.endsWith(".mjs") || f.endsWith("check-no-popup.mjs")) continue;
+  const s = readFileSync(f, "utf8");
+  for (const m of s.matchAll(/\bspawn\(/g)) {
+    const c = call(s, m.index);
+    if (/["']npx/.test(c) && /["']vite["']/.test(c))
+      bad.push(
+        `${f}:${s.slice(0, m.index).split("\n").length} เปิด vite ผ่าน npx ปิดไม่หมด ใช้ openVite ใน scripts/lib/open-vite.mjs`,
+      );
+  }
+}
 console.log(bad.length ? bad.map((x) => `❌ ${x}`).join("\n") : `✅ ${files.length} ไฟล์ ไม่มีตัวไหนเปิดหน้าต่างดำขึ้นจอ`);
 process.exit(bad.length ? 1 : 0);

@@ -135,7 +135,8 @@ T[38] = async (p, check) => {
   );
   await p.keyboard.press("Escape");
   await wait(p, 200);
-  // BUGS ข้อ 360.2 พี่กันทัก "มันไม่ควรขึ้นงี้" แล้วสั่ง "ไปลกความสูงพอ" · เมนูซ้าย 16 ปุ่มไม่ขึ้นแถบเลื่อนทั้งตอนกางและตอนพับ หน้าต่างสูง 800 ปุ่มสูง 34
+  // BUGS ข้อ 360.2 พี่กันทัก "มันไม่ควรขึ้นงี้" แล้วสั่ง "ไปลกความสูงพอ" · หน้าต่างสูง 800 ปุ่มสูง 34
+  // เมนูมี 24 ปุ่มแล้ว (ตั้งแต่ระบบ encode) สูงเกินช่อง จึงเลื่อนได้ แต่ปุ่มของหน้าที่เปิดอยู่ต้องเห็นเต็มปุ่มเสมอ (BUGS ข้อ 1190)
   // ตอนพับ คำอังกฤษใต้ไอคอนไม่ทับไอคอน (ไอคอนจบก่อนกรอบคำ +1 จุดเผื่อช่องว่างบนของตัวอักษร)
   const navOf = () =>
     p.evaluate(() => {
@@ -149,6 +150,11 @@ T[38] = async (p, check) => {
         n: l.children.length,
         sh: l.scrollHeight,
         ch: l.clientHeight,
+        seen: (() => {
+          const a = l.querySelector(".on")?.getBoundingClientRect(),
+            b = l.getBoundingClientRect();
+          return !!a && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+        })(),
         h: Math.round(r.height),
         win: innerHeight,
         mini: !!document.querySelector(".sidewrap.mini"),
@@ -158,16 +164,16 @@ T[38] = async (p, check) => {
     });
   const nv = await navOf();
   check(
-    "38 เมนูซ้ายตอนกางไม่ขึ้นแถบเลื่อน ปุ่มสูง 34 ที่หน้าต่าง 800",
-    !!nv && nv.sh <= nv.ch && (nv.win > 860 || nv.h === 34),
+    "38 เมนูซ้ายตอนกาง ปุ่มของหน้าที่เปิดเห็นเต็มปุ่ม ปุ่มสูง 34 ที่หน้าต่าง 800",
+    !!nv && nv.seen && (nv.win > 860 || nv.h === 34),
     JSON.stringify(nv),
   );
   await p.click(".navtoggle");
   await wait(p, 500);
   const nm = await navOf();
   check(
-    "38 เมนูซ้ายตอนพับไม่ขึ้นแถบเลื่อน คำอังกฤษไม่ทับไอคอน",
-    !!nm && nm.mini && nm.sh <= nm.ch && nm.iconBottom != null && nm.enTop != null && nm.iconBottom <= nm.enTop + 1,
+    "38 เมนูซ้ายตอนพับ ปุ่มของหน้าที่เปิดเห็นเต็มปุ่ม คำอังกฤษไม่ทับไอคอน",
+    !!nm && nm.mini && nm.seen && nm.iconBottom != null && nm.enTop != null && nm.iconBottom <= nm.enTop + 1,
     JSON.stringify(nm),
   );
   await p.click(".navtoggle");
@@ -356,7 +362,8 @@ T[54] = async (p, check) => {
   await wait(p, 800);
   const before = await p.evaluate(() => document.querySelector("[data-start]").title);
   await p.evaluate(() => {
-    const r = document.querySelector("[data-drop=poster]").getBoundingClientRect();
+    // กรอบการ์ดเป็น display: contents ไม่มีขนาดของตัวเอง ใช้รูปข้างใน
+    const r = document.querySelector("[data-drop=poster] img").getBoundingClientRect();
     window.__emit("tauri://drag-drop", {
       paths: ["D:\\รูปปก\\ไฟล์เสีย.txt"],
       position: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
@@ -399,7 +406,7 @@ T[57] = async (p, check) => {
   check("57 ผ่านไปสองวินาทีปุ่มกลับเป็นวางรหัสสี", back === "วางรหัสสี", back);
 };
 T[71] = async (p, check) => {
-  const src = await (await fetch(`${BASE}/src/components/CloseGuard.tsx?raw`)).text();
+  const src = await (await fetch(`${BASE}/src/components/closeguard/PairsAsk.tsx?raw`)).text();
   check(
     "71 หน้าต่างกันปิดบอกว่าจำทุกคู่ที่รออยู่ ทั้งที่ติ๊กและไม่ได้ติ๊ก",
     src.includes("จำทุกคู่ที่รออยู่ ทั้งที่ติ๊กและไม่ได้ติ๊ก") && !src.includes("จำคู่ที่ติ๊กไว้"),

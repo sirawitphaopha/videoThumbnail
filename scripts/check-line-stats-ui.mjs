@@ -1,7 +1,6 @@
 // ข้อตรวจหน้าจอของหัวข้อบรรทัดโค้ดในหน้าตั้งค่า (BUGS ข้อ 160) เรียกจาก node scripts/check-line-stats.mjs --ui
 // เปิดหน้าจอจริงในระบบจำลองหน้าโปรแกรมบนเว็บ (docs/mockups/theme-live-app.html) ด้วย Playwright ไม่ต้องเปิดโปรแกรม ไม่ขึ้นจอ
 // ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ · คืนตัวกรองที่จำในเครื่องเป็นค่าตั้งต้นตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
@@ -12,6 +11,7 @@ import { rowsAndKinds } from "./check-line-stats-ui/rows-and-kinds.mjs";
 import { step1 } from "./check-line-stats-ui/step-1.mjs";
 import { step2 } from "./check-line-stats-ui/step-2.mjs";
 import { step3 } from "./check-line-stats-ui/step-3.mjs";
+import { openVite } from "./lib/open-vite.mjs";
 // เนื้อในวงวนแบ่งเป็นช่วงในโฟลเดอร์ check-line-stats-ui/ (BUGS ข้อ 936)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -39,10 +39,7 @@ const DARK =
 export async function uiChecks(check) {
   let vite = null;
   if (!(await up())) {
-    vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-      stdio: "ignore",
-      shell: process.platform === "win32",
-    });
+    vite = openVite(process.env.UI_PORT);
     for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
   }
   const { chromium } = createRequire(import.meta.url)("playwright");

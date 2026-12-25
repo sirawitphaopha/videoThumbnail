@@ -6,8 +6,9 @@
 // SHOTS=<โฟลเดอร์> ถ่ายภาพหน้าจอท้ายแต่ละข้อไว้ดูด้วยตา (ข้อ-<เลข>.png)
 // ตรรกะล้วนตรวจด้วยการ import ไฟล์ ts ผ่าน vite ในหน้า (`await import("/src/...")`) ไม่ต้องคอมไพล์เอง
 // แบ่งเป็นส่วนในโฟลเดอร์ check-audit161/ (BUGS ข้อ 936) helpers · sets-1-2 · sets-3-4 · sets-5-6 · sets-7-8 · sets-9-10 · sets-11-15
-import { T, URL, createRequire, spawn, up, wait } from "./check-audit161/helpers.mjs";
+import { T, URL, createRequire, up, wait } from "./check-audit161/helpers.mjs";
 import "./check-audit161/sets-11-15.mjs";
+import { openVite } from "./lib/open-vite.mjs";
 
 // ---------------------------------------------------------------- ตัวรัน
 const want = process.argv.slice(2).map(Number).filter(Boolean);
@@ -26,10 +27,7 @@ const check = (name, ok, detail) => {
 };
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");

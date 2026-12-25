@@ -2,11 +2,11 @@
 // ① หน้าจอผ่านระบบจำลอง (docs/mockups/theme-live-app.html) หน้าตั้งค่าหัวข้อเฟรม ตัวตัดสินว่าต้องถามก่อนบันทึกไหม เมนูคลิกขวากับหน้าต่างภาพสรุป
 // ② ข้อตรวจโค้ดฝั่ง Rust ที่ cargo test บนเครื่องคลาวด์รันไม่ได้ทั้งชุด (ตัวคิดล้วนมีเทสใน png16_tests.rs sheet_tests.rs mkvcheck_tests.rs)
 // รัน node scripts/check-audit-482b.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
@@ -82,10 +82,7 @@ check(
 // ---------- ① หน้าจอ
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");

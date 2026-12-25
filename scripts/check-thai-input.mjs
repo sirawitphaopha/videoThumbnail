@@ -2,11 +2,11 @@
 // ① อ่านซอร์ส ช่องกรอกแบบของ Chrome ที่เหลือต้องเป็นช่องตัวเลขหรือเวลาเท่านั้น
 // ② หน้าจอผ่านระบบจำลอง ถ่ายตัวหนังสือในช่องค้นภาษากับช่องค้นในดรอปดาวน์ วัดความสูงหมึกเทียบกล่องธรรมดาที่ไม่ตัด · ใส่ --no-ui ข้ามข้อหน้าจอ
 // รัน node scripts/check-thai-input.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, readdirSync, statSync } from "fs";
 import { dirname, join, relative } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
@@ -105,10 +105,7 @@ if (!process.argv.includes("--no-ui")) {
   };
   let vite = null;
   if (!(await up())) {
-    vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-      stdio: "ignore",
-      shell: process.platform === "win32",
-    });
+    vite = openVite();
     for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
   }
   const { chromium } = createRequire(import.meta.url)("playwright");

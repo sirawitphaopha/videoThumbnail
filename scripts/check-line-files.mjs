@@ -70,7 +70,7 @@ function expected() {
 }
 
 // ---------------------------------------------------------------- หน้าจอ
-const stop = await startVite(ROOT, URL);
+const stop = await startVite(URL);
 const { chromium } = createRequire(import.meta.url)("playwright");
 const b = await chromium.launch();
 

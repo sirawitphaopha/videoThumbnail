@@ -1,11 +1,11 @@
 // ตัวตรวจชื่อข้อเมนูคลิกขวาที่รวมไว้ที่เดียว src/lib/ctxLabels.ts (BUGS ข้อ 491.2)
 // ① อ่านซอร์ส ② หน้าจอผ่านระบบจำลอง แท็บชื่อข้อในหน้าตั้งค่าเมนูคลิกขวา แก้ชื่อแล้วเมนูจริงเปลี่ยน (BUGS ข้อ 491.4) · ใส่ --no-ui ข้ามข้อหน้าจอ
 // รัน node scripts/check-ctx-labels.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n"); // Windows core.autocrlf ได้ CRLF (BUGS ข้อ 500)
@@ -184,10 +184,7 @@ if (!process.argv.includes("--no-ui")) {
   };
   let vite = null;
   if (!(await up())) {
-    vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-      stdio: "ignore",
-      shell: process.platform === "win32",
-    });
+    vite = openVite();
     for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
   }
   const { chromium } = createRequire(import.meta.url)("playwright");

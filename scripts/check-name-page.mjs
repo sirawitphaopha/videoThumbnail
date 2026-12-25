@@ -2,10 +2,10 @@
 // ใช้ระบบจำลองหน้าโปรแกรมบนเว็บ (theme-live-app.html) ผ่าน Playwright ไม่มีหน้าต่าง ไม่ขึ้นจอ รันได้ทุกเวลา
 // node scripts/check-name-page.mjs · ต้องมี vite ที่พอร์ต 1420 หรือให้สคริปต์เปิดเอง
 import { createRequire } from "node:module";
-import { spawn } from "node:child_process";
 import { nameCard } from "./check-name-page/part-1.mjs";
 import { nameFonts } from "./check-name-page/part-2.mjs";
 import { thanksAndFolders } from "./check-name-page/part-3.mjs";
+import { openVite } from "./lib/open-vite.mjs";
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const URL = "http://127.0.0.1:1420/docs/mockups/theme-live-app.html";
@@ -18,10 +18,7 @@ const up = async () => {
 };
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const results = [];

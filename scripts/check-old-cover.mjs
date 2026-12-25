@@ -2,11 +2,11 @@
 // ① หน้าจอผ่านระบบจำลอง (docs/mockups/theme-live-app.html) คลิกขวาหนัง MKV ขึ้นข้อ คืนปกเดิม จาง/กดได้ตามรายการ เปิดหน้าต่าง กดคืนแล้วเรียกคำสั่งถูกตัว
 // ② ข้อตรวจโค้ด ฝั่ง Rust ที่ cargo test บนเครื่องคลาวด์รันไม่ได้ (ตัวคิดล้วนมีเทสใน cover_plan_tests.rs oldcover_tests.rs snapshots_tests.rs)
 // รัน node scripts/check-old-cover.mjs · ใช้เซิร์ฟเวอร์ 1420 ที่เปิดอยู่ ไม่มีก็เปิด vite เองแล้วปิดตอนจบ
-import { spawn } from "child_process";
 import { createRequire } from "module";
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (f) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
@@ -117,10 +117,7 @@ const OLD = [
 ];
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420", "--strictPort"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
 }
 const { chromium } = createRequire(import.meta.url)("playwright");

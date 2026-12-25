@@ -1,6 +1,6 @@
 [package]
 name = "medikammer"
-version = "0.13.26"
+version = "0.14.0"
 # สัญญาของโปรแกรม ต้องเข้ากับ libmpv ที่โหลดเข้ามาตรง ๆ (BUGS ข้อ 721.1) ข้อความเต็มอยู่ไฟล์ LICENSE
 license = "GPL-3.0-or-later"
 description = "ชั้นหนัง โปรแกรมใส่โปสเตอร์ในไฟล์หนัง"

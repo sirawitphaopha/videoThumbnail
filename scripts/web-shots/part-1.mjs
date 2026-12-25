@@ -4,8 +4,8 @@
 import { createRequire } from "module";
 import { mkdirSync, rmSync, writeFileSync } from "fs";
 import { fileURLToPath } from "url";
-import { spawn } from "child_process";
 import { join } from "path";
+import { openVite } from "../lib/open-vite.mjs";
 
 // บนคอม Windows เบราว์เซอร์ทดสอบลงไว้ใน node_modules ของโปรเจกต์ (ไดรฟ์ D) ไม่ใช่ที่ตั้งต้นในไดรฟ์ C (BUGS ข้อ 155)
 if (process.platform === "win32") process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
@@ -36,10 +36,7 @@ async function up() {
 }
 let vite = null;
 if (!(await up())) {
-  vite = spawn(process.platform === "win32" ? "npx.cmd" : "npx", ["vite", "--port", "1420"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  vite = openVite();
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
   if (!(await up())) {
     console.error("เปิด vite ที่พอร์ต 1420 ไม่ขึ้น");
@@ -110,7 +107,6 @@ export {
   rmSync,
   writeFileSync,
   fileURLToPath,
-  spawn,
   join,
   chromium,
   OUT,

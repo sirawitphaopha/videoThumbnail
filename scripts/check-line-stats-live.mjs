@@ -4,11 +4,11 @@
 // ③ เปิด vite พอร์ต 1421 ของตัวเอง (ไม่ชนเซิร์ฟเวอร์ 1420 ที่เปิดค้าง) เปิดหัวข้อบรรทัดโค้ดในระบบจำลอง
 //    สร้างไฟล์ชั่วคราว src/__live_line_check.ts แล้วแถวตอนนี้ต้องขยับเองโดยหน้าไม่โหลดใหม่ ลบไฟล์แล้วต้องกลับเท่าเดิม
 //    แตะเวลาไฟล์ประวัติ git (.git/logs/HEAD) แทนการ commit จริง แล้วตัวนับต้องนับใหม่
-import { spawn, spawnSync } from "child_process";
 import { createRequire } from "module";
 import { readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { openVite } from "./lib/open-vite.mjs";
 import { counts, makeScheduler } from "./lib/live-line-stats.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -83,12 +83,7 @@ export async function liveChecks(check) {
   const stale = await up();
   check(`165 พอร์ต ${PORT} ว่างก่อนเริ่ม ไม่มีเซิร์ฟเวอร์ค้าง`, !stale);
   if (stale) return;
-  const vite = spawn(
-    process.platform === "win32" ? "npx.cmd" : "npx",
-    // เซิร์ฟเวอร์ 1420 เปิดอยู่แล้ว Vite กันไม่ให้เปิดตัวที่สองของโปรเจกต์เดียวกัน ตัวนี้ตั้งใจเปิดแยก
-    ["vite", "--port", String(PORT), "--strictPort", "--bypass-lock"],
-    { cwd: ROOT, stdio: "ignore", shell: process.platform === "win32", windowsHide: true },
-  );
+  const vite = openVite(PORT);
   for (let i = 0; i < 60 && !(await up()); i++) await sleep(500);
   const { chromium } = createRequire(import.meta.url)("playwright");
   const b = await chromium.launch();
@@ -159,9 +154,6 @@ export async function liveChecks(check) {
   } finally {
     rmSync(TMP, { force: true });
     await b.close();
-    // บน Windows kill ปิดแค่เปลือกคำสั่ง ตัวเซิร์ฟเวอร์ค้าง ต้องปิดทั้งสาย
-    if (process.platform === "win32")
-      spawnSync("taskkill", ["/PID", String(vite.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-    else vite.kill();
+    vite.kill();
   }
 }
