@@ -1,0 +1,214 @@
+//! ไฟล์แท็กทุกเรื่องในโฟลเดอร์ scene-tags อ่านขึ้นมาครั้งเดียวแล้วจำไว้ แก้เรื่องไหนเขียนเฉพาะไฟล์ของเรื่องนั้น (BUGS ข้อ 1229)
+//! 🔴 ไฟล์ที่อ่านไม่ได้ทั้งตัวหลักและตัวสำรองไม่ถือว่าว่าง จดไว้ว่าเสีย ไม่เขียนทับ · ลองอ่านใหม่ทุกครั้งที่เปิดเรื่องนั้น
+//! แก้บนสำเนาแล้วค่อยสลับเข้า เขียนไม่สำเร็จ ในหน่วยความจำกับในไฟล์ยังตรงกัน
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use sha2::{Digest, Sha256};
+
+use super::body::Body;
+use super::book::Book;
+use super::same::{book_of, follow, note_place};
+use crate::app::actlog;
+use crate::app::javmeta::jsonfile;
+use crate::app::lock::LockExt;
+use crate::app::store::write_atomic;
+use crate::media::probe::hex;
+use crate::scene::Film;
+
+/// หน้าอื่นบันทึกไปก่อนแล้ว หน้าจอต้องเปิดใหม่
+pub const STALE: &str = "stale";
+
+/// เล่มหนึ่งในหน่วยความจำ
+struct Kept {
+    book: Book,
+    /// ไฟล์หลักอ่านได้ คัดลอกเป็นไฟล์สำรองได้
+    main_ok: bool,
+}
+
+#[derive(Default)]
+struct Shelf {
+    read: bool,
+    books: BTreeMap<String, Kept>,
+    /// ชื่อเล่มที่อ่านไม่ได้ กับเหตุผล
+    broken: BTreeMap<String, String>,
+}
+
+pub struct Keep {
+    dir: PathBuf,
+    shelf: Mutex<Shelf>,
+}
+
+/// ชื่อเล่มของเรื่องที่เพิ่งติดครั้งแรก · เลขเรื่องบางแบบมีอักขระที่ตั้งชื่อไฟล์ไม่ได้
+fn name_for(film: &Film) -> String {
+    let who = film
+        .id
+        .clone()
+        .unwrap_or_else(|| crate::scene::key(&film.path));
+    hex(&Sha256::digest(who))[..24].to_string()
+}
+
+impl Shelf {
+    fn put(&mut self, keep: &Keep, name: &str) {
+        match jsonfile::load::<Book>(&keep.file(name)) {
+            Ok(read) if read.data.key == name => {
+                if !read.ok {
+                    actlog::note("กู้แท็กของเรื่องจากไฟล์สำรอง", &read.data.title);
+                }
+                self.broken.remove(name);
+                let (book, main_ok) = (read.data, read.ok);
+                self.books.insert(name.to_string(), Kept { book, main_ok });
+            }
+            Ok(_) => {
+                let why = "ชื่อไฟล์ไม่ตรงกับเนื้อข้างใน".to_string();
+                self.broken.insert(name.to_string(), why);
+            }
+            Err(why) => {
+                self.broken.insert(name.to_string(), why);
+            }
+        }
+    }
+
+    fn open(&mut self, keep: &Keep) -> Result<(), String> {
+        if self.read {
+            return Ok(());
+        }
+        let entries = match std::fs::read_dir(&keep.dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                self.read = true;
+                return Ok(());
+            }
+            Err(e) => return Err(format!("อ่านโฟลเดอร์แท็กไม่ได้ {e}")),
+        };
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("อ่านโฟลเดอร์แท็กไม่ได้ {e}"))?;
+            let file = entry.file_name().to_string_lossy().to_string();
+            // ไฟล์หลักหายเหลือแต่ไฟล์สำรอง ก็ยังเป็นเรื่องที่ติดไว้
+            let name = file
+                .strip_suffix(".json.bak")
+                .or_else(|| file.strip_suffix(".json"));
+            let Some(name) = name.filter(|name| !name.contains('.')) else {
+                continue;
+            };
+            if !self.books.contains_key(name) && !self.broken.contains_key(name) {
+                self.put(keep, name);
+            }
+        }
+        self.read = true;
+        Ok(())
+    }
+
+    fn all(&self) -> impl Iterator<Item = &Book> {
+        self.books.values().map(|kept| &kept.book)
+    }
+}
+
+/// เรื่องที่เปิด · broken คืออ่านไฟล์แท็กของเรื่องนี้ไม่ได้เพราะอะไร
+pub struct Opened {
+    pub book: Book,
+    pub broken: Option<String>,
+}
+
+impl Keep {
+    pub fn new(dir: PathBuf) -> Self {
+        Self {
+            dir,
+            shelf: Mutex::default(),
+        }
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("{name}.json"))
+    }
+
+    /// ยังไม่เคยติด ได้เล่มว่าง ไม่เขียนไฟล์
+    pub fn open(&self, film: &Film) -> Result<Opened, String> {
+        let mut shelf = self.shelf.lock_peek();
+        shelf.open(self)?;
+        let name = name_for(film);
+        if shelf.broken.contains_key(&name) {
+            // โปรแกรมอื่นจับไฟล์ไว้ชั่วคราว รอบนี้อาจอ่านได้แล้ว
+            shelf.put(self, &name);
+        }
+        let mut book = book_of(shelf.all(), film).cloned().unwrap_or_default();
+        let broken = shelf.broken.get(&name).filter(|_| book.key.is_empty());
+        let broken = broken.cloned();
+        if book.key.is_empty() {
+            book.key = name;
+        }
+        note_place(&mut book, film);
+        Ok(Opened { book, broken })
+    }
+
+    /// ทุกเรื่องที่มีอะไรติดไว้
+    pub fn all(&self) -> Result<Vec<Book>, String> {
+        let mut shelf = self.shelf.lock_peek();
+        shelf.open(self)?;
+        let some = shelf.all().filter(|book| !book.is_bare());
+        Ok(some.cloned().collect())
+    }
+
+    /// คืนเล่มหลังบันทึก กับว่ามีอะไรเปลี่ยนไหม
+    pub fn save(&self, film: &Film, rev: u64, body: Body) -> Result<(Book, bool), String> {
+        let now = self.open(film)?;
+        if let Some(why) = now.broken {
+            return Err(format!("อ่านแท็กเดิมของเรื่องนี้ไม่ได้ จึงไม่บันทึกทับ {why}"));
+        }
+        let mut shelf = self.shelf.lock_strict()?;
+        let old = shelf.books.get(&now.book.key);
+        let (last, main_ok) = old.map_or((0, true), |kept| (kept.book.rev, kept.main_ok));
+        if last != rev {
+            return Err(STALE.into());
+        }
+        let mut next = body.onto(&now.book, film.duration)?;
+        if old.map_or(next.is_bare(), |kept| kept.book == next) {
+            return Ok((next, false));
+        }
+        next.rev = rev + 1;
+        self.write(&next, main_ok)?;
+        let kept = Kept {
+            book: next.clone(),
+            main_ok: true,
+        };
+        shelf.books.insert(next.key.clone(), kept);
+        Ok((next, true))
+    }
+
+    /// ไฟล์หนังย้ายจากในโปรแกรม · คืนว่ามีเรื่องไหนตามไปไหม
+    pub fn moved(
+        &self,
+        pairs: &[(String, String)],
+        id_of: impl Fn(&str) -> String,
+    ) -> Result<bool, String> {
+        let mut shelf = self.shelf.lock_strict()?;
+        shelf.open(self)?;
+        let mut any = false;
+        for kept in shelf.books.values_mut() {
+            let mut next = kept.book.clone();
+            if follow(&mut next, pairs, &id_of) {
+                self.write(&next, kept.main_ok)?;
+                (kept.book, kept.main_ok, any) = (next, true, true);
+            }
+        }
+        Ok(any)
+    }
+
+    fn write(&self, book: &Book, main_ok: bool) -> Result<(), String> {
+        let failed = |e: String| format!("บันทึกแท็กไม่ได้ {e}");
+        std::fs::create_dir_all(&self.dir).map_err(|e| failed(e.to_string()))?;
+        let file = self.file(&book.key);
+        if !main_ok && file.exists() {
+            // กู้จากไฟล์สำรองมา ไฟล์หลักที่อ่านไม่ได้เก็บไว้ชื่ออื่น วันหลังยังแกะได้
+            let aside = format!("broken-{}.txt", crate::grab::now_ms());
+            std::fs::copy(&file, file.with_extension(aside)).map_err(|e| failed(e.to_string()))?;
+        }
+        let bytes = serde_json::to_vec(book).map_err(|e| failed(e.to_string()))?;
+        write_atomic(&file, &bytes, main_ok).map_err(|e| failed(e.to_string()))
+    }
+}
+
+#[cfg(test)]
+#[path = "keep_tests.rs"]
+mod tests;

@@ -26,6 +26,7 @@ export type Page =
   | "bitrate"
   | "mediainfo"
   | "miguide"
+  | "tagging"
   | "scene"
   | "galleryadult"
   | "encode"

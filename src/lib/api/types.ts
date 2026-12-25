@@ -65,6 +65,8 @@ export type Settings = {
   encode?: import("./vencode").EncodeSet;
   /** ภาพเคลื่อนไหวจากฉาก (lib/api/scene.ts) */
   anim?: import("./scene").AnimSet;
+  /** หน้าติดแท็กกับเมนูท่า (BUGS ข้อ 1229) */
+  filmTag?: import("./filmTag").TagSet;
   /** โฟลเดอร์ของหน้าคลังหนังผู้ใหญ่ แยกจาก folders ของชั้นวางปกติ (ROADMAP ข้อ 20.8) */
   adultFolders?: string[];
   /** อนุญาตออกเน็ตดึงข้อมูลหนังผู้ใหญ่ตามรหัส · ตั้งต้นปิด (ROADMAP ข้อ 20.7) */

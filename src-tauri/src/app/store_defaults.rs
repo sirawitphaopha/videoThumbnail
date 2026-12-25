@@ -29,6 +29,7 @@ impl Default for Settings {
             frame_img: Default::default(),
             encode: Default::default(),
             anim: Default::default(),
+            film_tag: Default::default(),
             player_path: String::new(),
             players: vec![],
             sidebar_collapsed: false,

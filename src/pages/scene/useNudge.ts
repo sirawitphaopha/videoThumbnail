@@ -1,13 +1,13 @@
 /* ลูกศรขยับปลายฉากที่เลือกทีละเฟรม (BUGS ข้อ 1112) · กดรัวหรือกดค้างนับเป็นการเลื่อนครั้งเดียว บันทึกและเลิกทำทีเดียว */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moveEdge, type Edge, type Frames } from "../../lib/scene/strip";
-import type { ScenePg } from "./useScenePage";
+import type { LinePg } from "./linePg";
 import { shownAt, type EdgeMove } from "./useStripDrag";
 
 /** หยุดกดนานเท่านี้จึงบันทึก */
 const REST_MS = 280;
 
-export function useNudge(pg: ScenePg) {
+export function useNudge(pg: LinePg) {
   const { stage, range, count, active } = pg,
     [moving, setMoving] = useState<EdgeMove | null>(null),
     now = useRef<{ edge: Edge; range: Frames } | null>(null),

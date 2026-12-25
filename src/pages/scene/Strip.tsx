@@ -6,12 +6,12 @@ import { spreadTicks, TICK_GAP } from "../watch/timelineCalc";
 import { clock1, scaleOf, SINGLE_PX, type Mark } from "../../lib/scene/scale";
 import type { Edge, Frames } from "../../lib/scene/strip";
 import { fileSec } from "../../lib/watchJob";
+import type { LinePg } from "./linePg";
 import StripFilm from "./StripFilm";
 import StripWave from "./StripWave";
 import { useSize, useWheel } from "./useStripBox";
 import { ratioOf } from "./sceneCalc";
 import { shownAt, type EdgeMove, type SnapKind, type useStripDrag } from "./useStripDrag";
-import type { ScenePg } from "./useScenePage";
 import { useViewNow } from "./useView";
 
 const SNAPPED: Record<SnapKind, string> = {
@@ -24,7 +24,7 @@ const SNAPPED: Record<SnapKind, string> = {
 const CUT_PX = 5;
 
 type StripProps = {
-  pg: ScenePg;
+  pg: LinePg;
   box: RefObject<HTMLDivElement | null>;
   drag: ReturnType<typeof useStripDrag>;
   /** ปลายที่กำลังลากหรือกดลูกศร */

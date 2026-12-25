@@ -38,6 +38,7 @@
   "coverPickLinked": "แสดงปกจับคู่แทนปกในไฟล์",
   "crop": "ครอป",
   "encode": "ใส่คิว encode",
+  "tagging": "ติดแท็กฉาก",
   "encodeN": "ใส่คิว encode {n} เรื่อง",
   "compareFrames": "เทียบเฟรม",
   "compareFramesN": "เทียบเฟรม {n} ไฟล์",

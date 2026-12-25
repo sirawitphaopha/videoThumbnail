@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, Listener, Manager};
 
 use super::covers::{Covers, Job, Taken, World, pick};
 use super::edit;
-use super::films::{Films, Home};
+use super::films::{Film, Films, Home, Sought};
 use super::head::head_of;
 use super::key;
 use super::saved::{SavedScene, Scene};
@@ -156,6 +156,32 @@ impl Desk {
         films.homes(scenes, &|places| self.look(places))
     }
 
+    /// ไฟล์ที่หน้าจอเปิดอยู่ บนชั้นหรือไม่ก็ได้ · ความยาวที่คลังไม่รู้อ่านจากไฟล์
+    pub fn film(&self, path: &str, movie: Option<&str>) -> Result<Film, String> {
+        let gone = "หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่";
+        let file = std::fs::metadata(path).map_err(|_| gone)?;
+        let films = self.films().with_guest(path, file.len());
+        let mut film = films.of_file(movie, path).cloned().ok_or(gone)?;
+        if film.duration <= 0.0
+            && let Ok(head) = head_of(&tools_dir(&self.app)?, Path::new(path), PATIENCE)
+        {
+            film.duration = head.duration;
+        }
+        Ok(film)
+    }
+
+    /// ไฟล์ที่จำไว้อยู่ไหนตอนนี้ กับหาเจอไหม ลำดับตรงกับ sought
+    pub fn whereabouts(&self, sought: &[Sought]) -> Vec<(Option<Film>, String, bool)> {
+        let films = self.films();
+        let homes = films.find(sought, &|places| self.look(places));
+        let away = self.look(homes.iter().map(|home| PathBuf::from(&home.path)).collect());
+        let spot = |home: Home| {
+            let here = is_here(&away, &home);
+            (home.film.cloned(), home.path, here)
+        };
+        homes.into_iter().map(spot).collect()
+    }
+
     /// จดที่อยู่ใหม่ของเรื่องที่ย้าย ต่อได้แล้วครั้งหนึ่งย้ายอีกก็ยังตามได้
     fn follow(&self, scenes: &[Scene], homes: &[Home]) {
         let pairs = scenes.iter().zip(homes);
@@ -235,15 +261,19 @@ impl Desk {
         let places = pairs.iter().map(|(_, home)| PathBuf::from(&home.path));
         let away = self.look(places.collect());
         let shown = |(scene, home): (Scene, Home)| {
-            let here = match away.get(Path::new(&home.path)) {
-                Some(Away::No) => true,
-                Some(Away::Gone | Away::Drive) => false,
-                // ไดรฟ์ที่ยังไม่ตอบเชื่อผลอ่านโฟลเดอร์ครั้งล่าสุดไปก่อน ตอบทีหลังแล้วส่งเหตุการณ์ให้ถามใหม่
-                Some(Away::Slow) | None => home.film.is_none_or(|film| !film.missing),
-            };
+            let here = is_here(&away, &home);
             view(scene, home, here, self.covers.dir())
         };
         pairs.into_iter().map(shown).collect()
+    }
+}
+
+fn is_here(away: &HashMap<PathBuf, Away>, home: &Home) -> bool {
+    match away.get(Path::new(&home.path)) {
+        Some(Away::No) => true,
+        Some(Away::Gone | Away::Drive) => false,
+        // ไดรฟ์ที่ยังไม่ตอบเชื่อผลอ่านโฟลเดอร์ครั้งล่าสุดไปก่อน ตอบทีหลังแล้วส่งเหตุการณ์ให้ถามใหม่
+        Some(Away::Slow) | None => home.film.is_none_or(|film| !film.missing),
     }
 }
 

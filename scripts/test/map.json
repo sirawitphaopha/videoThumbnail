@@ -272,6 +272,18 @@
       ]
     },
     {
+      "id": "tagging",
+      "name": "ติดแท็กฉาก",
+      "files": [
+        "src/pages/tagging/",
+        "src/lib/(tagging/|filmTags|poses/)",
+        "src/lib/api/filmTag",
+        "src/styles/tagging",
+        "src-tauri/src/filmtag/"
+      ],
+      "checks": ["tagging", "tagging-live"]
+    },
+    {
       "id": "mediainfo",
       "name": "ข้อมูลไฟล์",
       "files": [

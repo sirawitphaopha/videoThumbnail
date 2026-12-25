@@ -41,6 +41,7 @@ const SHELF: MenuDef[] = [
       { id: "bitrate", label: L("bitrate") },
       { id: "av", label: L("av") },
       ...encodeItem("encode"),
+      ...(pageReady("tagging") ? [{ id: "tagging", label: L("tagging"), note: "ขึ้นในคลังหนังผู้ใหญ่" }] : []),
       { id: "compare", label: L("compareFrames") },
       { id: "actress", label: L("actressPage"), note: "ขึ้นเมื่อเรื่องนั้นมีชื่อนักแสดง" },
       { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" },

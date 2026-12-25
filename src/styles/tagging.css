@@ -1,0 +1,6 @@
+/* หน้าติดแท็กฉาก (pages/tagging) สารบัญ (BUGS ข้อ 1229) · ทุกชื่อขึ้นต้นด้วย tg- · จอเล่นกับเส้นเวลาใช้กฎ sp- ของหน้าฉาก
+   ลำดับคือลำดับความสำคัญของกฎ ห้ามสลับ กฎใหม่เติมท้ายไฟล์ย่อยที่ตรงเรื่อง */
+@import "./tagging/page.css";
+@import "./tagging/map.css";
+@import "./tagging/dock.css";
+@import "./tagging/pick.css";

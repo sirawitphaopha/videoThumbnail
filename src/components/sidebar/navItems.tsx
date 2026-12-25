@@ -21,7 +21,7 @@ import {
   IcWatch,
 } from "../icons";
 import { IcEncode, IcFilmRoll, IcScene } from "../icons/encode";
-import { IcGuide } from "../icons/guide";
+import { IcGuide, IcTag } from "../icons/guide";
 import type { Page } from "../Sidebar";
 
 /** en คำอังกฤษคำเดียวใต้ไอคอนตอนเมนูพับ (BUGS ข้อ 116 พี่กันสั่ง "เพิ่มคำภาษษอังกิดตัวเล็กๆ ใต้ icon ที เเค่ 1 คำ") */
@@ -41,11 +41,28 @@ export function navItems({ shelfCount, adultCount, recentCount, actressCount, ch
   const items: Item[] = [
     { id: "shelf", label: "ชั้นวางหนัง", en: "Shelf", icon: <IcShelf />, count: shelfCount },
     { id: "adult", label: "คลังหนังผู้ใหญ่", en: "Adult", icon: <IcAdult />, count: adultCount || undefined },
-    { id: "recent", label: "ดึงล่าสุด", en: "Recent", icon: <IcClock />, count: recentCount || undefined },
+    // ของคลังหนังผู้ใหญ่เป็นเมนูย่อยใต้คลัง (BUGS ข้อ 1120.2 พี่กัน "เราจะให้ชั้นหนังผู้ใหญ่เป้นเมนูหลัก ส่วน ดึงล่าสุด นักแสดง แดชบอร์ด จะเป็นเมนุย่อย")
+    {
+      id: "recent",
+      label: "ดึงล่าสุด",
+      en: "Recent",
+      icon: <IcClock size={16} />,
+      count: recentCount || undefined,
+      sub: true,
+    },
     // ชื่อหน้าเป็น นักแสดง หน้านี้รวมนักแสดงทุกคนในคลังแล้ว ไม่ใช่แค่คนที่ชอบ (BUGS ข้อ 584.51 พี่กัน "เปลี่ยนเป้น นักแสดง เฉยๆ" "หน้านี้มันกลายเป้นรวมรายชื่อนักแสดงละ")
-    { id: "actresses", label: "นักแสดง", en: "Actresses", icon: <IcLike />, count: actressCount || undefined },
+    {
+      id: "actresses",
+      label: "นักแสดง",
+      en: "Actresses",
+      icon: <IcLike size={16} />,
+      count: actressCount || undefined,
+      sub: true,
+    },
     // แดชบอร์ดนักแสดง ต่อจากหน้านักแสดง (BUGS ข้อ 944.9 พี่กัน "เอาเข้าโปรเจคเลย" ยืนยันว่าเป็นเมนูในคลังหนังผู้ใหญ่)
-    { id: "dashboard", label: "แดชบอร์ด", en: "Stats", icon: <IcDash /> },
+    { id: "dashboard", label: "แดชบอร์ด", en: "Stats", icon: <IcDash size={16} />, sub: true },
+    // หน้าติดแท็กฉาก (BUGS ข้อ 1229 · แผน docs/PLAN-2026-12-26-ลงมือแท็กฉาก.md)
+    { id: "tagging", label: "ติดแท็ก", en: "Tag", tip: "ติดแท็กฉาก", icon: <IcTag size={16} />, sub: true },
     // หน้าดูหนังกับหน้าเฟรม ต่อจากชั้นวาง (BUGS ข้อ 170 · พี่กันเคาะ "1.1 สร้างเมนูใหม่ แต่ แตกเฟรมดูแปลกๆ ตั้งว่าเฟรมเฉยๆก็ได้" "22.1")
     { id: "watch", label: "ดูหนัง", en: "Watch", icon: <IcWatch /> },
     // ฉากที่จำไว้ เมนูย่อยใต้ดูหนัง (รายงานคุยระบบเข้ารหัสวิดีโอ ข้อ 14.16.1)

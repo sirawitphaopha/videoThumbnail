@@ -1,12 +1,12 @@
 /* แถบล่างของหน้าฉาก แถวปุ่ม เส้นทั้งเรื่อง เส้นซูม แถวซูม (BUGS ข้อ 1112) */
 import { useRef } from "react";
-import { IbFrameNext, IbFramePrev, IbLoop, IbPause, IbPlay, IcPlus } from "../../components/icons";
+import { IbLoop, IcPlus } from "../../components/icons";
 import { IcMarkIn, IcMarkOut } from "../../components/icons/watch";
-import { FixedTime } from "../../components/ui";
 import { keyLabel } from "../../lib/keymap";
 import { clock1, longText } from "../../lib/scene/scale";
 import type { Frames } from "../../lib/scene/strip";
 import Overview from "./Overview";
+import { PlayBtns, TimeNow } from "./PlayBtns";
 import { StripSkeleton } from "./SceneSkeleton";
 import Strip from "./Strip";
 import { useNudge } from "./useNudge";
@@ -47,51 +47,15 @@ function Span({ pg: { stage, ready, cur }, range: r }: { pg: ScenePg; range: Fra
 }
 
 function Controls({ pg, range }: { pg: ScenePg; range: Frames | null }) {
-  const { stage, playing, loop, ready, gone } = pg,
-    { fr, frame } = stage,
+  const { loop, ready, gone } = pg,
     wait = gone ? "หาไฟล์หนังไม่เจอ" : ready ? null : "กำลังเตรียมเส้นเวลา รอสักครู่",
-    // ตารางเฟรมยังไม่มาก็เล่นได้ ขอแค่มีหนัง
-    noPlay = gone ? "หาไฟล์หนังไม่เจอ" : pg.subject ? null : "กำลังเปิดรายการฉาก รอสักครู่",
     noKeep =
       wait ??
-      (!range ? "กดเริ่มฉากกับจบฉากเลือกช่วงก่อน" : pg.cur ? "ช่วงนี้จำไว้แล้ว ไปที่เฟรมนอกฉากนี้แล้วกดเริ่มฉากเพื่อเลือกช่วงใหม่" : null),
-    ms = fr ? fr.timeAt(frame) : stage.w.posMs;
+      (!range ? "กดเริ่มฉากกับจบฉากเลือกช่วงก่อน" : pg.cur ? "ช่วงนี้จำไว้แล้ว ไปที่เฟรมนอกฉากนี้แล้วกดเริ่มฉากเพื่อเลือกช่วงใหม่" : null);
   return (
     <div className="sp-row1">
       <div className="sp-grp">
-        <button
-          type="button"
-          className={"btn btn-icon " + (wait ? "btn-ghost sp-off" : "btn-ghost")}
-          aria-label="ถอยหลังหนึ่งเฟรม"
-          aria-disabled={!!wait || undefined}
-          title={wait ?? `ถอยหลังหนึ่งเฟรม (${keyLabel("watch.prev")})`}
-          onClick={() => !wait && stage.step(-1)}
-          data-sp-prev
-        >
-          <IbFramePrev />
-        </button>
-        <button
-          type="button"
-          className={"btn btn-icon " + (noPlay ? "btn-wait" : "btn-main")}
-          aria-label={playing ? "หยุดชั่วคราว" : "เล่น"}
-          aria-disabled={!!noPlay || undefined}
-          title={noPlay ?? `${playing ? "หยุดชั่วคราว" : "เล่น"} (${keyLabel("watch.play")})`}
-          onClick={() => !noPlay && pg.toggle()}
-          data-sp-play={playing ? "pause" : "play"}
-        >
-          {playing ? <IbPause /> : <IbPlay />}
-        </button>
-        <button
-          type="button"
-          className={"btn btn-icon " + (wait ? "btn-ghost sp-off" : "btn-ghost")}
-          aria-label="เดินหน้าหนึ่งเฟรม"
-          aria-disabled={!!wait || undefined}
-          title={wait ?? `เดินหน้าหนึ่งเฟรม (${keyLabel("watch.next")})`}
-          onClick={() => !wait && stage.step(1)}
-          data-sp-next
-        >
-          <IbFrameNext />
-        </button>
+        <PlayBtns pg={pg} />
         <button
           type="button"
           className={"btn btn-ghost btn-icon" + (loop ? " on" : "")}
@@ -103,16 +67,7 @@ function Controls({ pg, range }: { pg: ScenePg; range: Frames | null }) {
         >
           <IbLoop />
         </button>
-        {!gone && (
-          <>
-            <span className="sp-now" data-sp-time>
-              <FixedTime t={clock1(ms)} longest="0:00:00.0" />
-            </span>
-            <span className="sp-fno" data-sp-frame={ready ? frame : undefined}>
-              เฟรม {ready ? frame.toLocaleString("en-US") : "–"}
-            </span>
-          </>
-        )}
+        {!gone && <TimeNow pg={pg} />}
       </div>
       <span className="sp-fill" />
       <div className="sp-grp">

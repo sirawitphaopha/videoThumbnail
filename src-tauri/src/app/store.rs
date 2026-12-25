@@ -62,6 +62,8 @@ pub struct Settings {
     pub encode: crate::vencode::EncodeSet,
     /// ภาพเคลื่อนไหวจากฉาก (scene/mod.rs)
     pub anim: crate::scene::AnimSet,
+    /// หน้าติดแท็กกับเมนูท่า (BUGS ข้อ 1229)
+    pub film_tag: crate::filmtag::TagSet,
     // การ์ดเปิดเล่นหนัง · ว่าง = โปรแกรมเลือกเอง MPC-HC ก่อน (players.rs) · "system" = โปรแกรมหลักของ Windows · นอกนั้นคือที่อยู่โปรแกรม
     pub player_path: String,
     /// โปรแกรมเล่นที่พี่กันเพิ่มเอง

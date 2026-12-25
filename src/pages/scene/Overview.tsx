@@ -5,9 +5,9 @@ import type { SavedScene, VidTable } from "../../lib/api";
 import { barsOf } from "../../lib/scene/bars";
 import { clock1 } from "../../lib/scene/scale";
 import { firstMs } from "../../lib/watchJob";
+import type { WholePg } from "./linePg";
 import { nameOf } from "./sceneCalc";
 import { useSame } from "./useSame";
-import type { ScenePg } from "./useScenePage";
 import { useSize, useWheel } from "./useStripBox";
 import { useViewNow, type View } from "./useView";
 
@@ -19,7 +19,7 @@ const windowOf = (view: View, count: number, width: number) => {
   return { wide, left: Math.min(Math.max(((a + b) / 2 / count) * width - wide / 2, 0), Math.max(0, width - wide)) };
 };
 
-export default function Overview({ pg }: { pg: ScenePg }) {
+export default function Overview({ pg }: { pg: WholePg }) {
   const { items, cur, count, view, stage } = pg,
     box = useRef<HTMLDivElement>(null),
     { width } = useSize(box),

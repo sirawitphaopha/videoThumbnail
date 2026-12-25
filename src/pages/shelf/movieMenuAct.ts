@@ -8,7 +8,7 @@ import { javApi, linkApi, type JavMeta, type Movie } from "../../lib/api";
 import { requestActress } from "../../lib/actressNav";
 import { moveScope } from "../../lib/adultScope";
 import { actressLabel, saveCoverAs } from "../../lib/javMeta";
-import { sendCompare, sendEncode, type EncodeFile } from "../../lib/encodeBus";
+import { sendCompare, sendEncode, sendTagging, type EncodeFile } from "../../lib/encodeBus";
 import { openLinkRow } from "../../lib/linkJob";
 import type { useSettings } from "../../lib/settings";
 import type { MenuAct } from "./MovieMenu";
@@ -107,6 +107,9 @@ export function runMenuAct(a: MenuAct, m: Movie, c: MenuCtx) {
       break;
     case "encode":
       sendEncode([encodeFile(m, o.adult)]);
+      break;
+    case "tagging":
+      sendTagging({ path: m.path, movie: m.id });
       break;
     case "compare":
       sendCompare({ files: [{ path: m.path, id: m.id }] });

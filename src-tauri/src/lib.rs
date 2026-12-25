@@ -6,6 +6,7 @@ mod audio;
 mod commands;
 mod compare;
 mod cover;
+mod filmtag;
 mod grab;
 mod intro;
 mod media;

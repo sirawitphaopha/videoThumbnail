@@ -42,6 +42,7 @@ const ALL = [
   "recent",
   "actresses",
   "dashboard",
+  "tagging",
   "watch",
   "scene",
   "framegrab",

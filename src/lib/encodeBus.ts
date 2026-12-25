@@ -50,3 +50,15 @@ export const sendCompare = (r: CompareReq) => {
 export const sendEncode = (files: EncodeFile[]) => {
   if (files.length) receiver?.({ files });
 };
+
+/** เปิดเรื่องนี้ในหน้าติดแท็ก (BUGS ข้อ 1229) */
+export type TagReq = { path: string; movie: string | null };
+let tagger: ((r: TagReq) => void) | null = null;
+
+export function receiveTagging(f: (r: TagReq) => void) {
+  tagger = f;
+  return () => {
+    if (tagger === f) tagger = null;
+  };
+}
+export const sendTagging = (r: TagReq) => tagger?.(r);

@@ -28,6 +28,7 @@ import {
   IcCompare,
 } from "../../components/icons";
 import { IcEncode } from "../../components/icons/encode";
+import { IcTag } from "../../components/icons/guide";
 import { L } from "../../lib/ctxLabels";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
 import { pageReady } from "../../lib/pageReady";
@@ -48,6 +49,7 @@ export type MenuAct =
   | "graph"
   | "av"
   | "encode"
+  | "tagging"
   | "compare"
   | "bitrate"
   | "copyPath"
@@ -171,6 +173,7 @@ export function menuItems(
     it("bitrate", L("bitrate"), <IcBitrate size={15} />, gone),
     it("av", L("av"), <IcMix size={15} />, gone),
     ...(pageReady("encode") ? [it("encode", L("encode"), <IcEncode size={15} />, gone)] : []),
+    ...(adult && pageReady("tagging") ? [it("tagging", L("tagging"), <IcTag size={15} />, gone)] : []),
     it("compare", L("compareFrames"), <IcCompare size={15} />, gone),
   ];
   const web: CtxItem[] = [

@@ -1,0 +1,135 @@
+/* แผนที่ภาพทั้งเรื่อง (BUGS ข้อ 1229) · จำนวนช่องต่อแถวกับความสูงมาจาก FilmMap.tsx แถวไกลจอเป็นกล่องเปล่าสูงเท่ากัน */
+.tg-map {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--win);
+}
+.tg-map:focus {
+  outline: none;
+}
+.tg-rows {
+  margin: 0 18px;
+  padding-bottom: 14px;
+}
+.tg-head {
+  height: var(--tg-hh);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--txt2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tg-head b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.tg-head i {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.tg-head .btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.tg-head.folded b {
+  font-weight: 500;
+  color: var(--txt2);
+}
+.tg-row {
+  height: calc(var(--tg-h) + var(--tg-gap));
+  display: grid;
+  grid-template-columns: repeat(var(--tg-n), minmax(0, 1fr));
+  gap: var(--tg-gap);
+  contain: strict;
+}
+.tg-cell {
+  position: relative;
+  height: var(--tg-h);
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--txt3) 10%, var(--win));
+  cursor: pointer;
+}
+.tg-pic,
+.tg-cell img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.tg-cell img {
+  object-fit: cover;
+  transition: opacity 0.16s;
+}
+.tg-cell img.wait {
+  opacity: 0;
+}
+/* ช่วงที่ย่อไว้จางลงหน่อย ตาจะไปที่ช่วงที่ขยาย */
+.tg-row.folded .tg-pic {
+  opacity: 0.72;
+}
+.tg-row.folded .tg-cell:hover .tg-pic {
+  opacity: 1;
+}
+.tg-time {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0 5px;
+  background: color-mix(in srgb, black 62%, transparent);
+  color: white;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+/* กรอบวางทับในช่อง ไม่ดันช่องข้าง ๆ */
+.tg-cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tg-cell:hover::after,
+.tg-cell:focus-visible::after {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, white);
+}
+.tg-cell:focus-visible {
+  outline: none;
+}
+.tg-cell.on::after {
+  box-shadow:
+    inset 0 0 0 3px var(--accent),
+    inset 0 0 0 4px white;
+}
+.tg-cell.on .tg-time {
+  left: 3px;
+  bottom: 3px;
+  background: var(--accent);
+}
+/* ยังไม่รู้ความยาวหนัง */
+.tg-ghost {
+  display: grid;
+  gap: 4px;
+  margin: 34px 18px 0;
+}
+.tg-ghost .skel {
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-cell img {
+    transition: none;
+  }
+}

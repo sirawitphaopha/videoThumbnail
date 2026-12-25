@@ -3,7 +3,15 @@ import { useEffect, useState } from "react";
 import type { Page } from "../components/Sidebar";
 import type { CompareReq } from "../pages/compare/ComparePage";
 import type { SceneReq } from "../pages/scene/ScenePage";
-import { receiveCompare, receiveEncode, receiveEncoded, type EncodedReq, type EncodeReq } from "./encodeBus";
+import {
+  receiveCompare,
+  receiveEncode,
+  receiveEncoded,
+  receiveTagging,
+  type EncodedReq,
+  type EncodeReq,
+  type TagReq,
+} from "./encodeBus";
 
 export function useMakeNav(send: (p: Page) => void) {
   const [encodeReq, setEncodeReq] = useState<EncodeReq | null>(null);
@@ -11,6 +19,7 @@ export function useMakeNav(send: (p: Page) => void) {
   const [madeReq, setMadeReq] = useState<EncodedReq | null>(null);
   const [sceneReq, setSceneReq] = useState<SceneReq | null>(null);
   const [compareReq, setCompareReq] = useState<CompareReq | null>(null);
+  const [tagReq, setTagReq] = useState<TagReq | null>(null);
   // เมนูคลิกขวาของชั้นวาง คลังผู้ใหญ่ และหน้าฉาก ส่งมาทาง encodeBus.ts
   useEffect(
     () =>
@@ -36,7 +45,17 @@ export function useMakeNav(send: (p: Page) => void) {
       }),
     [send],
   );
+  useEffect(
+    () =>
+      receiveTagging((r) => {
+        setTagReq(r);
+        send("tagging");
+      }),
+    [send],
+  );
   return {
+    tagReq,
+    tagDone: () => setTagReq(null),
     encodeReq,
     encodeDone: () => setEncodeReq(null),
     madeReq,

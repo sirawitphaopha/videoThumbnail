@@ -30,9 +30,11 @@ mod tags;
 mod wave;
 
 pub use cmds::{followed, start};
-pub(crate) use films::Sides;
+pub(crate) use desk::Desk;
+pub(crate) use films::{Film, Sides, Sought};
 pub use join::coded;
 pub use order::{SceneJob, clip_made};
+pub(crate) use saved::{Num, Span, tidy, tidy_pose, words};
 
 /// ค่าตั้งของภาพเคลื่อนไหว GIF WebP AVIF (store.rs ช่อง anim · BUGS ข้อ 1065)
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

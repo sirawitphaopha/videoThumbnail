@@ -1,0 +1,122 @@
+/* รายชื่อหนังให้เลือกมาติดแท็ก (BUGS ข้อ 1229) */
+.tg-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 14px 18px 4px;
+}
+.tg-cards {
+  height: 88px;
+  display: grid;
+  grid-template-columns: repeat(var(--tg-per), minmax(0, 1fr));
+  gap: 10px;
+}
+.tg-cards.ghosts {
+  height: auto;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+}
+.tg-card {
+  position: relative;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px 7px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--win);
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+}
+button.tg-card {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+button.tg-card:hover {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--win));
+}
+button.tg-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* กว้างเท่าปกนอน ปกตั้งอยู่กลาง ชื่อเรื่องจึงเริ่มตรงกันทุกใบ */
+.tg-cover {
+  flex: none;
+  width: 93px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--win2);
+  border-radius: 0;
+}
+.tg-cover img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.tg-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tg-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.45;
+}
+.tg-words > .skel {
+  flex: none;
+}
+.tg-words b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tg-words small {
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.tg-card.gone .tg-cover img {
+  opacity: 0.45;
+}
+.tg-card.gone small:last-child {
+  color: var(--bad-ink);
+}
+.tg-badge {
+  flex: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.tg-badge.done {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+/* โครงจางของชื่อเรื่องยาวไม่เท่ากันแบบของจริง */
+.ghosts .tg-words > .skel {
+  width: 52%;
+  height: 13px;
+}
+.ghosts .tg-words > .skel + .skel {
+  width: 78%;
+  height: 10px;
+}
+.ghosts .tg-card:nth-child(3n) .tg-words > .skel {
+  width: 70%;
+}
+.ghosts .tg-card:nth-child(5n + 2) .tg-words > .skel + .skel {
+  width: 92%;
+}

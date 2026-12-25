@@ -26,6 +26,23 @@ pub struct Film {
     pub missing: bool,
 }
 
+/// ไฟล์ที่จำไว้ กำลังหาว่าเป็นของเรื่องไหนตอนนี้ · ฉากกับแท็กของเรื่อง (filmtag/) ใช้ทางเดียวกัน
+pub struct Sought<'a> {
+    pub movie: Option<&'a str>,
+    pub path: &'a str,
+    pub size: u64,
+}
+
+impl<'a> From<&'a Scene> for Sought<'a> {
+    fn from(scene: &'a Scene) -> Self {
+        Self {
+            movie: scene.movie.as_deref(),
+            path: &scene.file.path,
+            size: scene.file.size,
+        }
+    }
+}
+
 /// เรื่องของฉากหนึ่งฉาก
 #[derive(Debug, PartialEq)]
 pub struct Home<'a> {
@@ -169,24 +186,29 @@ impl Films {
 
     /// เรื่องของทุกฉาก ลำดับตรงกับ scenes · ask ถามดิสก์เฉพาะฉากที่หาเรื่องบนชั้นไม่เจอ
     pub fn homes(&self, scenes: &[Scene], ask: Ask) -> Vec<Home<'_>> {
-        let last_seen = |s: &Scene| {
-            let moved = s.movie.as_ref().and_then(|id| self.gone.get(id));
-            moved.unwrap_or(&s.file.path).clone()
+        self.find(&scenes.iter().map(Sought::from).collect::<Vec<_>>(), ask)
+    }
+
+    /// ลำดับตรงกับ sought
+    pub fn find(&self, sought: &[Sought], ask: Ask) -> Vec<Home<'_>> {
+        let last_seen = |s: &Sought| {
+            let moved = s.movie.and_then(|id| self.gone.get(id));
+            moved.map_or(s.path, String::as_str).to_string()
         };
-        let on_shelf = |s: &Scene| {
-            let by_id = self.known(s.movie.as_deref());
+        let on_shelf = |s: &Sought| {
+            let by_id = self.known(s.movie);
             by_id
                 .or_else(|| self.at(&last_seen(s)))
-                .or_else(|| self.at(&s.file.path))
+                .or_else(|| self.at(s.path))
         };
-        let lost = scenes.iter().filter(|s| on_shelf(s).is_none());
+        let lost = sought.iter().filter(|s| on_shelf(s).is_none());
         let places: HashSet<PathBuf> = lost.map(|s| last_seen(s).into()).collect();
         let away = if places.is_empty() {
             HashMap::new()
         } else {
             ask(places)
         };
-        let home = |s: &Scene| {
+        let home = |s: &Sought| {
             let path = last_seen(s);
             if let Some(film) = on_shelf(s) {
                 return Home::at(film);
@@ -198,7 +220,7 @@ impl Films {
             ) {
                 return Home::lost(path, vec![]);
             }
-            match self.alike(&path, s.file.size)[..] {
+            match self.alike(&path, s.size)[..] {
                 [film] => Home::at(film),
                 ref many => {
                     let paths = many.iter().map(|f| f.path.clone()).collect();
@@ -206,7 +228,7 @@ impl Films {
                 }
             }
         };
-        scenes.iter().map(home).collect()
+        sought.iter().map(home).collect()
     }
 
     fn alike(&self, path: &str, size: u64) -> Vec<&Film> {

@@ -1,5 +1,5 @@
 /* โครงจางของหน้าฉากระหว่างรอ รูปร่างเท่าของจริง (BUGS ข้อ 1112) */
-import type { ScenePg } from "./useScenePage";
+import type { LinePg } from "./linePg";
 
 const WIDE = [62, 78, 48, 70, 55];
 export function RowSkeleton() {
@@ -21,7 +21,7 @@ export function RowSkeleton() {
 
 const CELLS = Array.from({ length: 28 }, (_, i) => i);
 /** เส้นซูมระหว่างรอตารางเฟรม หนังที่เปิดครั้งแรกอ่านนานตามขนาดไฟล์ บอกว่าถึงไหนแล้ว */
-export function StripSkeleton({ pg }: { pg: ScenePg }) {
+export function StripSkeleton({ pg }: { pg: Pick<LinePg, "stage" | "gone"> }) {
   const { w } = pg.stage,
     waiting = !pg.gone && w.load !== "err" && !!w.movie,
     share = waiting && w.dur > 0 ? Math.min(1, w.readTo / w.dur) : 0;

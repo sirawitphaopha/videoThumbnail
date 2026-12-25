@@ -320,12 +320,24 @@ pub fn mpv_watch_pause(paused: bool) -> Result<(), String> {
         .set("pause", if paused { "yes" } else { "no" })
 }
 
-/// ความเร็วการเล่น 0.25 ถึง 2 เท่า จากเมนูคลิกขวาหน้าดูหนัง (BUGS ข้อ 177.8)
+/// ค่า mpv ของความเร็วนี้ · เร่งเกินสองเท่าให้ข้ามเฟรมตั้งแต่ตอนถอด เครื่องจะได้ทันที่ 16 เท่า (BUGS ข้อ 1229)
+fn speed_props(speed: f64) -> [(&'static str, String); 2] {
+    let speed = if speed.is_finite() { speed } else { 1.0 };
+    let drop = if speed > 2.0 { "decoder+vo" } else { "vo" };
+    [
+        ("framedrop", drop.to_string()),
+        ("speed", format!("{:.2}", speed.clamp(0.1, 16.0))),
+    ]
+}
+
+/// ความเร็วการเล่น 0.25 ถึง 2 เท่า จากเมนูคลิกขวาหน้าดูหนัง (BUGS ข้อ 177.8) · 4 ถึง 16 เท่าจากหน้าติดแท็ก
 #[tauri::command(async)]
 pub fn mpv_watch_speed(speed: f64) -> Result<(), String> {
-    cur()
-        .ok_or("ยังไม่ได้เปิดหนัง")?
-        .set("speed", &format!("{:.2}", speed.clamp(0.1, 4.0)))
+    let mpv = cur().ok_or("ยังไม่ได้เปิดหนัง")?;
+    for (name, value) in speed_props(speed) {
+        mpv.set(name, &value)?;
+    }
+    Ok(())
 }
 
 /// ไปเวลา t วินาทีของไฟล์ · exact ตรงเฟรม (ช้ากว่า) ไม่งั้นไป keyframe ใกล้สุด ตอนลากเส้นเวลา

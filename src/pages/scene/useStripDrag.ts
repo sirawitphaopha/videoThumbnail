@@ -2,7 +2,7 @@
    จบได้ทางเดียว ปล่อยเมาส์คือใช้ค่านี้ · Esc สลับหน้า หรือระบบแย่งเมาส์ไป คือกลับที่เดิม จึงไม่มีทางค้าง */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { moveEdge, snapOf, type Edge, type Frames } from "../../lib/scene/strip";
-import type { ScenePg } from "./useScenePage";
+import type { LinePg } from "./linePg";
 
 /** ดูดเข้าอะไรอยู่ จุดเปลี่ยนฉาก เส้นตำแหน่ง ปลายฉากข้างเคียง */
 export type SnapKind = "cut" | "head" | "scene";
@@ -28,7 +28,7 @@ const MOVE_PX = 3;
 export const shownAt = (edge: Edge, r: Frames) => (edge === "in" ? r.a : r.b - 1);
 
 /** ของที่ดูดได้ทุกจุด เรียงแล้ว กับชนิดของแต่ละจุด · จุดเดียวกันหลายชนิด บอกจุดเปลี่ยนฉากก่อน */
-function useTargets({ items, cur, cuts }: ScenePg) {
+function useTargets({ items, cur, cuts }: LinePg) {
   const mine = cur?.id;
   return useMemo(() => {
     const kinds = new Map<number, SnapKind>();
@@ -38,7 +38,7 @@ function useTargets({ items, cur, cuts }: ScenePg) {
   }, [items, mine, cuts]);
 }
 
-export function useStripDrag(pg: ScenePg, box: RefObject<HTMLElement | null>) {
+export function useStripDrag(pg: LinePg, box: RefObject<HTMLElement | null>) {
   const { stage, view, range, count, active } = pg,
     targets = useTargets(pg),
     [drag, setDrag] = useState<EdgeMove | null>(null),

@@ -1,5 +1,5 @@
 /* แถวซูมใต้เส้น เรียงแบบแถบซูมของหัวกราฟ (BUGS ข้อ 1112) · ท้ายแถวเป็นผลการบันทึกกับปุ่มเลิกทำ */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { IbRange, IbTick, IbUndo, IbZoomIn, IbZoomOut } from "../../components/icons";
 import { IcSingle, IcSnap, IcWhole } from "../../components/icons/scene";
 import InfoTip from "../../components/InfoTip";
@@ -7,6 +7,7 @@ import { keyLabel } from "../../lib/keymap";
 import { useSteps } from "../../lib/scene/history";
 import { NEAREST } from "../../lib/scene/strip";
 import { tip } from "../../lib/tips";
+import type { LinePg } from "./linePg";
 import { has } from "./sceneCalc";
 import type { ScenePg } from "./useScenePage";
 import { useViewNow } from "./useView";
@@ -14,18 +15,40 @@ import { useViewNow } from "./useView";
 const NOTE_MS = 2_200;
 
 export default function ZoomRow({ pg }: { pg: ScenePg }) {
-  const { view, stage, range, ready, count } = pg,
+  const { range, view } = pg;
+  return (
+    <ZoomLine
+      pg={pg}
+      near={{ label: "ฉากนี้", why: range ? null : "ยังไม่ได้เลือกฉาก", run: () => range && view.fit(range) }}
+      about={<InfoTip title="เส้นเวลาของหน้าฉาก" tip={tip("scene.LINES")} />}
+    >
+      <Saved pg={pg} />
+      <UndoBtn pg={pg} />
+    </ZoomLine>
+  );
+}
+
+type LineProps = {
+  pg: LinePg;
+  /** ปุ่มซูมให้พอดีช่วงที่สนใจ · why เหตุผลที่ยังกดไม่ได้ */
+  near: { label: string; why: string | null; run: () => void };
+  about: ReactNode;
+  /** ท้ายแถว */
+  children?: ReactNode;
+};
+/** ส่วนที่ใช้ทั้งหน้าฉากและหน้าติดแท็ก */
+export function ZoomLine({ pg, near: fit, about, children }: LineProps) {
+  const { view, stage, ready, count } = pg,
     now = useViewNow(view),
     span = now.b - now.a,
     // ซูมด้วยปุ่ม เส้นตำแหน่งอยู่ที่เดิม · เส้นอยู่นอกจอ ซูมจากกลางจอ
     at = has(now, stage.frame) ? stage.frame + 0.5 : (now.a + now.b) / 2,
     wait = ready ? null : pg.gone ? "หาไฟล์หนังไม่เจอ" : "กำลังเตรียมเส้นเวลา รอสักครู่",
-    noScene = wait ?? (range ? null : "ยังไม่ได้เลือกฉาก"),
     far = wait ?? (span >= count ? "เห็นทั้งเรื่องแล้ว" : null),
     near = wait ?? (span <= NEAREST ? "ซูมใกล้สุดแล้ว" : null);
   const fits = [
     { id: "all", label: "ทั้งเรื่อง", icon: <IcWhole />, why: wait, run: view.all },
-    { id: "scene", label: "ฉากนี้", icon: <IbRange />, why: noScene, run: () => range && view.fit(range) },
+    { id: "scene", label: fit.label, icon: <IbRange />, why: wait ?? fit.why, run: fit.run },
     { id: "frame", label: "ทีละเฟรม", icon: <IcSingle />, why: wait, run: () => view.single(stage.frame) },
   ];
   return (
@@ -76,10 +99,9 @@ export default function ZoomRow({ pg }: { pg: ScenePg }) {
           {f.label}
         </button>
       ))}
-      <InfoTip title="เส้นเวลาของหน้าฉาก" tip={tip("scene.LINES")} />
+      {about}
       <span className="sp-fill" />
-      <Saved pg={pg} />
-      <UndoBtn pg={pg} />
+      {children}
     </div>
   );
 }

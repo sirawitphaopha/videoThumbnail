@@ -70,3 +70,13 @@ fn watch_prefs_to_mpv_props() {
         "{j:?}"
     );
 }
+
+/// เดิมเพดานอยู่ที่ 4 เท่า ปุ่ม 8 กับ 16 เท่าของหน้าติดแท็กกดแล้วหนังเดินแค่ 4 เท่า (BUGS ข้อ 1229)
+#[test]
+fn sixteen_times_is_really_sixteen() {
+    let of = |speed| speed_props(speed).map(|(_, value)| value);
+    assert_eq!(of(16.0), ["decoder+vo", "16.00"]);
+    assert_eq!(of(99.0), ["decoder+vo", "16.00"]);
+    assert_eq!(of(1.5), ["vo", "1.50"], "ความเร็วปกติเห็นครบทุกเฟรมที่ถอดทัน");
+    assert_eq!(of(f64::NAN), ["vo", "1.00"]);
+}

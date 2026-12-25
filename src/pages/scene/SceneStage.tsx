@@ -4,8 +4,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { IcLost } from "../../components/icons/scene";
 import { thumbUrl } from "../../lib/api";
 import { watchRetry } from "../../lib/watchJob";
+import type { StagePg } from "./linePg";
 import { ratioOf } from "./sceneCalc";
-import type { ScenePg } from "./useScenePage";
 import { useShot } from "./useShot";
 
 /** ขนาดภาพที่พอดีกรอบ ไม่มีขอบเกิน */
@@ -28,7 +28,7 @@ function useFit(ratio: number) {
   return { frame, fit };
 }
 
-export default function SceneStage({ pg }: { pg: ScenePg }) {
+export default function SceneStage({ pg }: { pg: StagePg }) {
   const { stage, active, gone, row } = pg,
     { w } = stage,
     { frame, fit } = useFit(ratioOf(w.table)),
@@ -59,7 +59,7 @@ export default function SceneStage({ pg }: { pg: ScenePg }) {
 }
 
 /** ข้อความบนกรอบภาพ หาหนังไม่เจอ เปิดไม่ได้ */
-function StageWord({ pg }: { pg: ScenePg }) {
+function StageWord({ pg }: { pg: StagePg }) {
   const { gone, stage, subject, cur } = pg,
     { w } = stage;
   if (gone)

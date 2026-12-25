@@ -32,6 +32,7 @@ export * from "./lab";
 export * from "./aim";
 export * from "./intro";
 export * from "./scene";
+export * from "./filmTag";
 
 export const api = {
   getSettings: () => call<{ settings: Settings; loadedFrom: LoadedFrom; recoveredFolders?: number }>("get_settings"),

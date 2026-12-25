@@ -2,6 +2,7 @@
 // ทำสำเนาที่มีเฉพาะของที่ใส่ไว้ให้ commit แล้วเทสคอมมิตในสำเนานั้น (BUGS ข้อ 1127)
 // ใช้ตอนหลายคนแก้โฟลเดอร์เดียวกัน งานที่ยังทำไม่เสร็จของคนอื่นไม่ทำให้เทสตก และไม่ต้องหยุดรอกัน · ที่เทสคือสิ่งที่ commit จริงทุกไบต์
 //   git add <ไฟล์> แล้ว node scripts/test/commit-copy.mjs    ทำสำเนา บอกโฟลเดอร์กับคำสั่งเทส ไม่เริ่มเทสเอง
+//   node scripts/test/commit-copy.mjs --tree=<เลข>           ใช้ชุดไฟล์จากดัชนีส่วนตัว (GIT_INDEX_FILE แล้ว git write-tree) ตอนมีแชทอื่นใช้ดัชนีกลางอยู่ (BUGS ข้อ 1229)
 //   node scripts/test/commit-copy.mjs --drop                 ลบสำเนา
 // ของที่ git ไม่เก็บ (node_modules เครื่องมือ ไฟล์เทส) เชื่อมกลับมาที่ตัวจริง ไม่กินที่ · โฟลเดอร์คอมไพล์แยกกัน โปรแกรมที่เปิดอยู่ไม่ต้องปิด
 import { execFileSync } from "node:child_process";
@@ -72,7 +73,8 @@ if (process.argv.includes("--drop")) {
   drop();
   console.log("ลบสำเนาแล้ว");
 } else {
-  const tree = git("write-tree")[0],
+  const given = process.argv.find((a) => a.startsWith("--tree="))?.slice("--tree=".length),
+    tree = given ?? git("write-tree")[0],
     head = git("rev-parse", "HEAD")[0];
   if (tree === git("rev-parse", "HEAD^{tree}")[0]) {
     console.log("ยังไม่มีไฟล์ที่ใส่ไว้ให้ commit ใช้ git add ก่อน");
@@ -87,7 +89,7 @@ if (process.argv.includes("--drop")) {
   const linked = outside().reduce((n, p) => n + link(p), 0),
     changed = at("status", "--short").split("\n").length;
   console.log(
-    `สำเนาพร้อมที่ ${COPY}\nไฟล์ที่จะ commit ${git("diff", "--cached", "--name-only").length} ไฟล์ · เชื่อมของนอก git ${linked} อย่าง · สำเนาเห็น ${changed} รายการ`,
+    `สำเนาพร้อมที่ ${COPY}\nไฟล์ที่จะ commit ${git("diff", "--name-only", head, tree).length} ไฟล์ · เชื่อมของนอก git ${linked} อย่าง · สำเนาเห็น ${changed} รายการ`,
   );
   const lost = missingImports(COPY);
   if (lost.length) {

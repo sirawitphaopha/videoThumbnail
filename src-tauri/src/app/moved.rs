@@ -13,7 +13,7 @@ use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::media::check::lookalike;
 use crate::vencode::{queue, shelf};
-use crate::{intro, scene};
+use crate::{filmtag, intro, scene};
 
 /// ที่เดิมกับที่ใหม่ของไฟล์หนึ่งไฟล์ · เหมือนกันคือไฟล์ใหม่ทับชื่อเดิม
 pub type Pair = (String, String);
@@ -26,6 +26,7 @@ pub fn files_moved(app: &AppHandle, pairs: &[Pair]) {
     shelf::followed(app, pairs);
     queue::followed(app, pairs);
     scene::followed(app, pairs);
+    filmtag::followed(app, pairs);
     let ends = settled(pairs);
     intro::followed(app, &ends);
     let new_ids = new_ids(app, &ends);

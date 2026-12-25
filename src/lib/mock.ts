@@ -54,6 +54,7 @@ const defaults: Settings = {
   frameImg: { format: "png", quality: 92, dirMode: "beside", dir: "", cacheDir: "" },
   encode: { dir: "", jobs: 1, priority: "idle" },
   anim: { dir: "" },
+  filmTag: { cell: 20, size: "m", art: "video" },
 };
 
 let settings: Settings = { ...defaults };
