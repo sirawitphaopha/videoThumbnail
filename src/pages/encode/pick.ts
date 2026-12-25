@@ -60,16 +60,24 @@ export const pickEncoderExe = async () =>
     })
   )[0] ?? null;
 
-export async function pickPresetSave(name: string): Promise<string | null> {
+/** กล่องตั้งชื่อไฟล์ใหม่ */
+async function askSave(options: Record<string, unknown>): Promise<string | null> {
   const given = forTest();
   if (given) return given[0] ?? null;
   if (!inApp) return null;
   const { save } = await import("@tauri-apps/plugin-dialog");
+  const r: unknown = await save(options);
+  return typeof r === "string" ? r : null;
+}
+
+/** ช่องที่ตัวเข้ารหัสเขียนไฟล์ออก ต้องเป็นชื่อใหม่ (AUDIT encode ข้อ 1) */
+export const pickAdvSave = (name: string) => askSave({ title: `ตั้งชื่อไฟล์ใหม่ของ ${name}` });
+
+export async function pickPresetSave(name: string): Promise<string | null> {
   // ชื่อชุดมีเครื่องหมายที่ Windows ไม่ให้ใช้ในชื่อไฟล์ได้ เช่น TikTok / Reels
   const safe = name
     .replace(/[\\/:*?"<>|]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const r = await save({ defaultPath: `${safe}.json`, filters: [{ name: "ชุดค่า encode", extensions: ["json"] }] });
-  return typeof r === "string" ? r : null;
+  return askSave({ defaultPath: `${safe}.json`, filters: [{ name: "ชุดค่า encode", extensions: ["json"] }] });
 }

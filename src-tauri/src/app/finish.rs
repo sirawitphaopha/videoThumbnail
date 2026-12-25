@@ -80,8 +80,7 @@ pub fn finish_output(
     // ไฟล์เดิมออกจากที่เดิมแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ (BUGS ข้อ 1105)
     if done.0 != "none" {
         let text = |p: &Path| p.to_string_lossy().to_string();
-        crate::vencode::shelf::followed(app, &[(text(src), text(target))]);
-        crate::scene::followed(app, &[(text(src), text(target))]);
+        crate::app::moved::files_moved(app, &[(text(src), text(target))]);
     }
     Ok(done)
 }

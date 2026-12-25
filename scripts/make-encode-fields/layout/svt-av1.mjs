@@ -1,5 +1,5 @@
 // ค่าของ SVT-AV1 อยู่แท็บไหน หัวข้อไหน (รายงานข้อ 15.1.1)
-import { plain } from "../shape.mjs";
+import { GRAIN_TABLE, plain } from "../shape.mjs";
 
 const num = (min, max, rest = {}) => ({ kind: "number", min, max, step: 1, ...rest });
 const said = (text) =>
@@ -110,6 +110,7 @@ export default {
     "mbr-overshoot-pct": ["mbr", "0"],
   },
   set: {
+    "fgs-table": GRAIN_TABLE,
     preset: num(0, 13),
     tune: { kind: "choice", choices: said("0 ตาเห็น|1 PSNR|2 SSIM|4 MS-SSIM|5 VMAF") },
     "fast-decode": num(0, 2),

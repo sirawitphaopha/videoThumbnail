@@ -5,6 +5,7 @@ use serde::Serialize;
 use super::SegmentRule;
 use crate::vencode::args::{VideoJob, known};
 use crate::vencode::burn::is_image;
+use crate::vencode::fields;
 use crate::vencode::picture::{Burn, PictureFilters};
 use crate::vencode::size::out_secs;
 use crate::vencode::source::SourceInfo;
@@ -174,8 +175,10 @@ fn burns_images(job: &EncodeJob, src: &SourceInfo) -> bool {
 
 fn tied_to_the_film(job: &EncodeJob) -> Option<&str> {
     let mut set = job.spec.video.params.iter();
+    let sheet = fields::of(&job.spec.video.encoder);
     let tied = |name: &str, value: &str| {
         WHOLE_FILM.contains(&name)
+            || sheet.and_then(|s| s.exact(name)).is_some_and(|f| f.writes)
             || (GRAIN.contains(&name) && !value.starts_with("iso:"))
             // x265 รับเป็นไฟล์ของทั้งเรื่อง SVT-AV1 รับเป็นระดับ
             || (name == "film-grain" && value.trim().parse::<u32>().is_err())

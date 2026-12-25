@@ -3,6 +3,7 @@
 // ใส่ไฟล์เทส 1 นาทีสี่ไฟล์ ดีสอง เสียช่วงสั้นหนึ่ง ขาดครึ่งเรื่องหนึ่ง ได้สามไฟล์ ไฟล์เสียบอกเหตุผลและทิ้งต้นฉบับไม่ได้ · เปลี่ยนหน้าไปมางานไม่หยุด · หยุดกลางทางไม่เหลือไฟล์
 // ข้อมูลจริงของพี่กันจำไว้ทุกไบต์แล้วคืนให้ แม้ตัวตรวจล้มกลางทาง (check-encode-live/guard.mjs) · ไม่กดถังขยะ ไม่กดหลับหรือปิดเครื่อง
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, truncateSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { bytes, dropNote, guard, putBack } from "./check-encode-live/guard.mjs";
 import { hash, kit, probe, row } from "./check-encode-live/kit.mjs";
@@ -126,6 +127,13 @@ async function fourFiles() {
       p,
     );
     check(`${item.title} ขนาดที่จดตรงกับไฟล์บนดิสก์`, statSync(path).size === size, [statSync(path).size, size]);
+    const { proof } = item.result;
+    check(
+      `${item.title} ใบตรวจครบทุกแทร็ก ไม่มีของหาย`,
+      // ภาพ เสียงสอง ซับสอง บท ฟอนต์ ปก · ชุดนี้ทำ MP4 ซึ่งเก็บฟอนต์ไม่ได้
+      proof?.length === 8 && proof.every((r) => r.verdict === (r.item === "fonts" ? "left" : "whole")),
+      proof,
+    );
     const percent = Math.round((1 - size / item.result.srcSize) * 100),
       shown = await t.text(`${row(item.id)} [data-enc-saved]`);
     check(`${item.title} บนจอบอกว่าเล็กลง ${percent}%`, shown.includes(String(percent)), shown);
@@ -133,6 +141,43 @@ async function fourFiles() {
   check("โฟลเดอร์ปลายทางมีแค่สามไฟล์ ไม่มีของค้าง", readdirSync(OUT).length === 3, readdirSync(OUT));
   check("ไฟล์ต้นทางไบต์เท่าเดิมทุกไฟล์", (await Promise.all(files.map(hash))).join() === before.join());
   return ids;
+}
+
+/** เรื่องที่ยาวกว่าสองนาที ซ้อมก่อนแล้วจึงแปลงจริง ไม่ทิ้งไฟล์ซ้อมไว้ (BUGS ข้อ 1212) */
+async function rehearsed() {
+  const film = join(TEMP, "สามนาที.mkv"),
+    made = spawnSync(
+      join("src-tauri", "tools", "ffmpeg.exe"),
+      [
+        ..."-v error -y -stream_loop 2 -i".split(" "),
+        encodeMedia("main"),
+        ..."-map 0:v:0 -map 0:a:0 -c copy".split(" "),
+        film,
+      ],
+      { windowsHide: true },
+    );
+  if (made.status) throw new Error(`สร้างไฟล์สามนาทีไม่ได้ ${made.stderr}`);
+  await t.invoke("venc_queue_remove", { ids: (await t.ours(TEMP)).map((i) => i.id) });
+  await t.bring([film], TEMP);
+  await t.until(async () => (await t.ours(TEMP))[0]?.source, 20000);
+  const [{ id }] = await t.ours(TEMP),
+    was = readdirSync(OUT).length;
+  await t.only([id]);
+  await t.preset(PRESETS, FAST, 1);
+  await t.until(async () => (await t.ours(TEMP))[0].preset === FAST, 4000);
+  await c.click(`${row(id)} [data-enc-one]`);
+  const phase = () => t.text(`${row(id)} [data-enc-phase]`);
+  check("แถวขึ้นว่ากำลังซ้อม", await t.until(async () => (await phase()).includes("กำลังซ้อม"), 20000, 40), await phase());
+  await c.shot(`${SHOTS}/จริง-กำลังซ้อม.png`);
+  check("ซ้อมผ่านแล้วแปลงจริงต่อเอง", await t.until(async () => /ภาพ|เข้ารหัส/.test(await phase()), 60000, 40), await phase());
+  check("คิวจบเอง", await t.finish(TEMP), took());
+  const [item] = await t.ours(TEMP);
+  check(
+    "เรื่องสามนาทีเสร็จ ได้ทั้งเรื่องไม่ใช่สองวินาที",
+    Math.abs((item.result?.duration ?? 0) - 180) < 1,
+    item.problem ?? item.result?.duration,
+  );
+  check("ได้ไฟล์ใหม่ไฟล์เดียว ไม่มีไฟล์ซ้อมค้าง", readdirSync(OUT).length === was + 1, readdirSync(OUT));
 }
 
 /** หยุดกลางทาง ไม่เหลือไฟล์ค้าง · คิวลงดิสก์จริง */
@@ -168,6 +213,7 @@ async function stopMidway(ids) {
 
 try {
   await stopMidway(await fourFiles());
+  await rehearsed();
 } catch (e) {
   check("ทำจนจบ", false, e.message);
   await c.shot(`${SHOTS}/จริง-ล้ม.png`).catch(() => {});

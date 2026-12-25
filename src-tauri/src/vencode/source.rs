@@ -222,6 +222,15 @@ fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
     serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))
 }
 
+/// อ่านหัวแพ็กเก็ตทั้งไฟล์ หนังบลูเรย์ 50 GB บนฮาร์ดดิสก์ใช้หลายนาที เผื่อที่ 20 MB ต่อวินาที
+pub(super) fn whole_read(file: &Path) -> Duration {
+    read_time(std::fs::metadata(file).map_or(0, |m| m.len()))
+}
+
+fn read_time(bytes: u64) -> Duration {
+    PROBE_TIMEOUT + Duration::from_secs(bytes / 20_000_000)
+}
+
 /// จำนวนเฟรมในไฟล์ อ่านแค่หัวแพ็กเก็ต ไม่ถอดภาพ
 pub(super) fn count_packets(tools: &Path, file: &Path) -> Result<u64, String> {
     let mut args: Vec<OsString> =
@@ -230,7 +239,7 @@ pub(super) fn count_packets(tools: &Path, file: &Path) -> Result<u64, String> {
             .map(OsString::from)
             .collect();
     args.push(file.into());
-    let said = run_tool_timeout(tools, "ffprobe", &args, PROBE_TIMEOUT)?;
+    let said = run_tool_timeout(tools, "ffprobe", &args, whole_read(file))?;
     if !tool_succeeded("ffprobe", &said.status) {
         return Err(output_fail("ffprobe", &said, true));
     }

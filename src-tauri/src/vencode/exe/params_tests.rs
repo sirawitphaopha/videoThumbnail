@@ -92,8 +92,8 @@ fn typed_words_cannot_take_over_the_command() {
     assert_eq!(ok("--no-sao --bframes 8"), "--no-sao|--bframes|8");
     assert_eq!(ok("--zones-x=1 --cbqpoffs -3"), "--zones-x=1|--cbqpoffs|-3");
     assert_eq!(
-        ok("--analysis-save \"D:/ก ข.dat\""),
-        "--analysis-save|D:/ก ข.dat"
+        ok("--lambda-file \"D:/ก ข.txt\""),
+        "--lambda-file|D:/ก ข.txt"
     );
     for (bad, why) in [
         ("--output D:/a.hevc", "โปรแกรมตั้งให้เอง"),
@@ -103,9 +103,26 @@ fn typed_words_cannot_take_over_the_command() {
         ("D:/หนัง.mkv", "ไม่ได้อยู่หลังตัวเลือก"),
         ("--bframes 8 D:/หนัง.mkv", "ไม่ได้อยู่หลังตัวเลือก"),
         ("--cra-nal", "ห้ามใช้"),
+        ("--analysis-save D:/a.dat", "ตั้งในช่อง"),
+        ("--recon=D:/หนัง.mkv", "ตั้งในช่อง"),
         ("--bframes \"8", "เครื่องหมายคำพูด"),
     ] {
         let got = extra(&e, bad).unwrap_err();
         assert!(got.contains(why), "{bad} ได้ {got}");
+    }
+}
+
+/// ข้อมูลช่องของบางตัวไม่มีชื่อไฟล์เข้าออก ปล่อยผ่านแล้วพิมพ์ --recon ทับหนังได้
+#[test]
+fn no_encoder_takes_a_file_to_write_from_typed_words() {
+    let dir = TempDir::new("venc-exe-params");
+    for codec in TONGUES.iter().map(|t| t.codec) {
+        let e = engine(&paper_exe(&dir, codec));
+        for name in ["output", "recon", "input", "config"] {
+            assert!(
+                extra(&e, &format!("--{name} D:/a.bin")).is_err(),
+                "{codec} --{name}"
+            );
+        }
     }
 }

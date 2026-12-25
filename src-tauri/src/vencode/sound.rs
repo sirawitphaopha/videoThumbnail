@@ -199,7 +199,7 @@ impl One<'_> {
                 match proc::run(self.w.cx, self.w.scratch.cwd(), "ffmpeg", &os, &mut |_| {})
                     .map_err(|e| self.bad(e))?
                 {
-                    End::Done(_) => {}
+                    End::Done(log) => self.w.note_errors("ห่อเสียงที่แปลง", &log),
                     End::Cancelled => return Err(self.w.stopped()),
                     End::Failed(why) => return Err(self.bad(why.line())),
                 }

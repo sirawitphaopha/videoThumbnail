@@ -11,13 +11,14 @@ use super::super::codecs::{self, Codec};
 use super::super::fields::Fields;
 use super::super::source::PROBE_TIMEOUT;
 use super::super::spec::EncodeSpec;
-use super::embedded_step::{Step, Values, x264, x265};
+use super::embedded_step::{OF_FILM, Step, Values, x264, x265};
 use super::fill::Fill;
 use super::{Left, Parsed, Taken};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 use crate::media::encinfo::enc_info;
 
 const DERIVED_WHY: &str = "ตัวเข้ารหัสคิดเองจากเครื่องหรือจากค่าอื่น ไม่ต้องตั้ง";
+const FILM_WHY: &str = "เป็นเรื่องของหนังไฟล์นั้น ไม่ใช่วิธีเข้ารหัส ใช้ตามต้นฉบับของเรื่องที่จะแปลง";
 
 /// ค่าที่อ่านจากไฟล์ คำตอบของ venc_embedded
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -152,7 +153,7 @@ pub fn read(text: &str, fill: &mut Fill) {
             }
             Step::Rate(name, value) => fill.set(name, Some(&value), &shown),
             Step::Lossless => fill.rates.exact = Some(shown),
-            Step::Color(tag) => fill.color(tag, value, &shown),
+            Step::Film => fill.leave(&shown, FILM_WHY),
             Step::Passes(n) => fill.passes(n, true, &shown),
             Step::Skip => {}
             Step::Derived => fill.leave(&shown, DERIVED_WHY),
@@ -174,9 +175,12 @@ pub fn read(text: &str, fill: &mut Fill) {
     if !tune.is_empty() {
         fill.set("tune", Some(&tune), &tune);
     }
-    for (name, value) in &set {
-        if usual.get(name) != Some(value) {
-            fill.set(name, Some(value), &format!("{name}={value}"));
+    for (name, value) in set.iter().filter(|(n, v)| usual.get(*n) != Some(*v)) {
+        let shown = format!("{name}={value}");
+        if OF_FILM.contains(&name.as_str()) {
+            fill.leave(&shown, FILM_WHY);
+        } else {
+            fill.set(name, Some(value), &shown);
         }
     }
     for (name, value) in &asked {

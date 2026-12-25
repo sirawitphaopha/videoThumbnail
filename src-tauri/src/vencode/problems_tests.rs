@@ -349,3 +349,42 @@ fn blocking_problems_come_first() {
         [true, false]
     );
 }
+
+/// ป้ายบอกความสว่างไม่ตรงกับภาพที่จะได้ เตือนก่อนเริ่ม · ตรงกัน ไม่ได้ตั้ง หรือแปลงเป็นภาพธรรมดาแล้วติดป้ายธรรมดา ไม่เตือน
+#[test]
+fn a_light_label_that_does_not_match_the_picture_is_told() {
+    let warned = |s: &SourceInfo, transfer: &str, to_sdr: bool| {
+        let mut j = job("x265", "mkv");
+        j.spec.video.bits = 10;
+        j.spec.video.color.transfer = transfer.into();
+        if to_sdr {
+            j.spec.video.hdr = "sdr".into();
+        }
+        has(&problems(&j, s), "params.transfer", false, "ป้ายสีที่ตั้งไว้")
+    };
+    let (dark, mut plain) = (hdr(), paper());
+    plain.video.transfer = "bt709".into();
+    let bad = [
+        (&dark, "bt709", false),
+        (&dark, "arib-std-b67", false),
+        (&dark, "smpte2084", true),
+        (&plain, "smpte2084", false),
+    ];
+    for (s, transfer, to_sdr) in bad {
+        assert!(warned(s, transfer, to_sdr), "{transfer} {to_sdr}");
+    }
+    let good = [
+        (&dark, "", false),
+        (&dark, "smpte2084", false),
+        (&dark, "bt709", true),
+        (&plain, "smpte170m", false),
+    ];
+    for (s, transfer, to_sdr) in good {
+        assert!(!warned(s, transfer, to_sdr), "{transfer} {to_sdr}");
+    }
+    plain.video.transfer.clear();
+    assert!(
+        !warned(&plain, "smpte2084", false),
+        "ไฟล์ที่ไม่ได้บอกไว้ คนตั้งกำลังแก้ให้ถูก"
+    );
+}

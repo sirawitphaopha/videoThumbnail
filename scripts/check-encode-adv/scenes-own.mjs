@@ -37,6 +37,20 @@ const everyKind = {
       t.same("พิมพ์ที่อยู่เองก็ได้", await value("cqmfile"), "E:\\b.cfg");
       await t.reset(UI.row("cqmfile"));
     });
+    // เลือกหนังลงช่องนี้แล้วหนังถูกเขียนทับ ปุ่มจึงต้องให้ตั้งชื่อใหม่ ไม่ใช่เลือกไฟล์ที่มี (AUDIT encode ข้อ 1)
+    await t.part("ช่องที่ตัวเข้ารหัสเขียนไฟล์ออก", async () => {
+      await t.tab("misc");
+      await t.reach(UI.row("dump-yuv"));
+      const browse = `${box("dump-yuv")} [data-adv-browse]`,
+        said = await t.page
+          .locator(browse)
+          .evaluate((e) => `${e.getAttribute("aria-label")} ${e.title} ${e.textContent}`);
+      t.check("ปุ่มบอกว่าตั้งชื่อไฟล์ใหม่", said.includes("ตั้งชื่อไฟล์ใหม่"), said);
+      await t.enc(() => (window.__encPick = ["D:\\ภาพ ดิบ\\a.yuv"]));
+      await t.page.click(browse);
+      t.same("ตั้งชื่อแล้วลงช่อง", await value("dump-yuv"), "D:\\ภาพ ดิบ\\a.yuv");
+      await t.reset(UI.row("dump-yuv"));
+    });
     await t.part("เลือกได้หลายตัว", async () => {
       await t.tab("analysis");
       await t.reach(UI.row("partitions"));

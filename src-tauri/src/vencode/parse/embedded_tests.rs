@@ -129,3 +129,35 @@ fn one_matching_value_is_not_a_tune() {
         "animation"
     );
 }
+
+/// ดึงค่าจากหนังเรื่องอื่น วิธีเข้ารหัสมาครบ สี ข้อมูลจอ และสัดส่วนจุดภาพของเรื่องนั้นไม่ตามมา แต่บอกว่าไม่เอามา
+#[test]
+fn facts_about_another_film_stay_with_that_film() {
+    let x265 = "cpuid=1111039 / rc=crf / crf=19.0 / bframes=8 / aq-mode=3 / colorprim=9 / transfer=16 / colormatrix=9 / range=1 / chromaloc=2 / sar=4 / master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1) / cll=1000,400 / hdr10-opt";
+    let p = embedded::values_of(codecs::find("x265").unwrap(), x265);
+    assert_eq!(p.spec.video.color, Default::default());
+    let set: Vec<_> = p.spec.video.params.keys().map(String::as_str).collect();
+    assert!(set.contains(&"aq-mode"), "{set:?}");
+    let facts = [
+        "colorprim",
+        "transfer",
+        "colormatrix",
+        "range",
+        "chromaloc",
+        "sar",
+        "master-display",
+        "max-cll",
+        "hdr10-opt",
+    ];
+    for name in facts {
+        assert!(!set.contains(&name), "{name} ติดมาด้วย");
+        let told = p
+            .left
+            .iter()
+            .any(|l| l.text.contains(name) && l.why.contains("ของหนังไฟล์นั้น"));
+        assert!(told, "ไม่บอกว่าไม่เอา {name} {:?}", p.left);
+    }
+    let x264 = "cabac=1 / ref=9 / analyse=0x3:0x133 / me=umh / rc=crf / crf=17.5 / interlaced=tff";
+    let p = embedded::values_of(codecs::find("x264").unwrap(), x264);
+    assert!(!p.spec.video.params.contains_key("tff"));
+}

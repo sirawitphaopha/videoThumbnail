@@ -93,6 +93,11 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         for n in crate::app::inflight::init(local.join("inflight.json")) {
             crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n);
         }
+        std::thread::spawn(|| {
+            for n in crate::app::inflight::revisit() {
+                crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n);
+            }
+        });
     }
     // กวาดไฟล์ชั่วคราวที่ค้างจากงานที่โดนปิดกลางทางหรือไฟดับ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนถือไฟล์)
     // ไดรฟ์ C ที่ว่างน้อย เสียงที่แปลงตอนรวมค้างได้หลาย GB (ผู้ช่วยตรวจขั้น 10 ข้อ 11) · ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่ลบ

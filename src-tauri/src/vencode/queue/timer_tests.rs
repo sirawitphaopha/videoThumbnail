@@ -143,3 +143,23 @@ fn a_failed_item_still_rests() {
     b.until_idle();
     assert_eq!(b.states(), "a fail b wait");
 }
+
+/// ตอนคำสั่งของผู้ใช้ถูกเรียก จดไว้แล้วว่าได้ไฟล์ไหน · ปิดโปรแกรมระหว่างนั้น เปิดใหม่ต้องไม่แปลงซ้ำ (BUGS ข้อ 1217)
+#[test]
+fn a_finished_film_is_noted_before_the_users_command() {
+    let b = bench("venc-q-command-close");
+    let id = b.add(&["a"]).remove(0);
+    b.queue.start(None).unwrap();
+    b.until_idle();
+    let at = b.world.at_command.lock().unwrap().remove(0);
+    let item = &at.items[0];
+    assert_eq!(item.state, EncodeState::Work);
+    let path = item.result.as_ref().unwrap().path.clone();
+
+    let mut cut = b.saved();
+    cut["items"][0] = serde_json::to_value(item).unwrap();
+    std::fs::write(b.queue_file(), cut.to_string()).unwrap();
+    let b = b.reopen();
+    assert_eq!(b.item(&id).state, EncodeState::Done);
+    assert_eq!(b.item(&id).result.unwrap().path, path);
+}

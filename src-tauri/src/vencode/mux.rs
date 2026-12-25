@@ -105,7 +105,7 @@ pub fn run(w: &Work, p: &Parts, commands: &mut Vec<String>) -> Result<PathBuf, A
     })
     .map_err(|e| bad(w, e))?;
     match end {
-        End::Done(_) => {}
+        End::Done(log) => w.note_errors("รวมไฟล์", &log),
         End::Cancelled => return Err(w.stopped()),
         End::Failed(why) => return Err(bad(w, why.line())),
     }

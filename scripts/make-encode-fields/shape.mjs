@@ -39,6 +39,16 @@ function meanings(what, values) {
 /** ตัวเลือกที่ชื่อบอกความหมายอยู่แล้ว */
 export const plain = (text) => text.split(" ").map((value) => ({ value, label: value }));
 
+/** ตารางเกรนของสาม AV1 เลือกค่า ISO หรือไฟล์ของตัวเอง โปรแกรมทำตารางจากค่า ISO ให้ (vencode/grain.rs) */
+export const GRAIN_TABLE = {
+  kind: "file",
+  words: [100, 200, 400, 800, 1600, 3200, 6400].map((iso) => ({ value: `iso:${iso}`, label: `ISO ${iso}` })),
+  wordsName: "เกรนตามค่า ISO",
+  range: "ค่า ISO หรือไฟล์",
+  what: "เติมเกรนฟิล์มตอนเล่น เลือกค่า ISO หรือไฟล์ตาราง",
+  tip: "ยิ่งเลขมากเกรนยิ่งหนา เกรนไม่ได้อยู่ในภาพ เครื่องเล่นสร้างตอนเล่น ไฟล์จึงไม่ใหญ่ขึ้น หรือเลือกไฟล์ตารางของตัวเอง",
+};
+
 export function choices(values, what = "", names = {}) {
   const said = { ...meanings(what, values), ...names };
   return values.map((value) => ({ value, label: said[value] ? `${value} ${said[value]}` : value }));

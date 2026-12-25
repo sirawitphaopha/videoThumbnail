@@ -37,6 +37,14 @@ fn set(b: &Bench, id: &str, change: &str) {
     b.queue.set(&[id.into()], &change).unwrap();
 }
 
+fn home(dir: &str) -> Home {
+    Home {
+        id: "enc-1".into(),
+        dir: dir.into(),
+        asked: dir.into(),
+    }
+}
+
 fn out(b: &Bench) -> PathBuf {
     PathBuf::from(b.world.set.lock().unwrap().dir.clone())
 }
@@ -131,10 +139,7 @@ fn closing_the_program_keeps_the_pieces() {
 
     // ย้ายโฟลเดอร์ปลายทางไปไดรฟ์ที่ไม่มีจริง แล้วเปิดใหม่
     let away = ('A'..='Z').map(|c| format!("{c}:\\แปลงแล้ว"));
-    let away = away
-        .into_iter()
-        .find(|d| segment::is_away(Path::new(d)))
-        .unwrap();
+    let away = away.into_iter().find(|d| is_away(Path::new(d))).unwrap();
     let home = out(&b).to_string_lossy().to_string();
     let _ = b.queue.record(|g| g.parts[0].dir.clone_from(&away));
     b.world.set.lock().unwrap().dir.clone_from(&away);
@@ -237,11 +242,8 @@ fn a_scored_film_goes_on_without_hunting_again() {
 fn pieces_on_an_unplugged_drive_are_remembered() {
     let b = bench("venc-q-seg-away");
     let away = ('A'..='Z').map(|c| format!("{c}:\\แปลงแล้ว"));
-    let away = away
-        .into_iter()
-        .find(|d| segment::is_away(Path::new(d)))
-        .unwrap();
-    let _ = b.queue.record(|g| g.remember_parts("enc-1", &away));
+    let away = away.into_iter().find(|d| is_away(Path::new(d))).unwrap();
+    let _ = b.queue.record(|g| g.remember_parts(home(&away)));
     let left = b.queue.drop_parts(&["enc-1".into()]);
     assert!(left[0].contains("ไม่ได้ต่ออยู่"), "{left:?}");
     let b = b.reopen();
@@ -283,4 +285,42 @@ fn an_older_queue_file_opens() {
             .get("segments")
             .is_none()
     );
+}
+
+/// แม่แบบแยกโฟลเดอร์ตามวัน หยุดไว้เมื่อวานแล้วทำต่อวันนี้ กลับไปทำต่อในโฟลเดอร์ของเมื่อวาน (BUGS ข้อ 1217)
+#[test]
+fn yesterdays_folder_is_gone_back_to() {
+    let (b, id) = ready("venc-q-seg-date", "crf");
+    let (all, rule) = (out(&b), "{date}\\{name}");
+    b.world.set.lock().unwrap().name_rule = rule.into();
+    let asked = format!("{}|{rule}", all.display());
+    b.queue.start(None).unwrap();
+    b.until("ท่อนแรกเสร็จ", |_| {
+        std::thread::sleep(Duration::from_millis(20));
+        b.queue.unfinished(&id, &asked).is_some()
+    });
+    b.queue.stop(Some(&id)).unwrap();
+    b.until_idle();
+    let (today, kept) = b.queue.unfinished(&id, &asked).unwrap();
+    assert_eq!(b.item(&id).segments, Some(kept));
+    let before = all.join("2026-01-02");
+    std::fs::rename(&today, &before).unwrap();
+    let old = before.to_string_lossy().to_string();
+    let _ = b.queue.record(|g| {
+        g.parts[0].dir.clone_from(&old);
+        g.items[0].segments = None;
+    });
+
+    let b = b.reopen();
+    b.until("เจอท่อนในโฟลเดอร์ย่อย", |q| q.items[0].segments == Some(kept));
+    b.world.engine.store(true, Ordering::SeqCst);
+    b.world.long.store(2, Ordering::SeqCst);
+    b.queue.retry(std::slice::from_ref(&id)).unwrap();
+    b.queue.start(None).unwrap();
+    b.until_idle();
+    let made = b.item(&id).result.unwrap();
+    assert_went_on(&made.notes);
+    assert_eq!(Path::new(&made.path), before.join("ก.mkv"));
+    assert_every_number(Path::new(&made.path), 240, "ข้ามวัน");
+    assert_eq!(listing(&before), ["ก.mkv"]);
 }

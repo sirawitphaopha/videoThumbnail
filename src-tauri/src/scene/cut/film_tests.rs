@@ -43,3 +43,18 @@ fn reads_heads_pictures_fonts_and_chapters() {
         .collect();
     assert_eq!(chapters, [(0.0, 10.0, "เปิดเรื่อง"), (10.0, 20.0, "")]);
 }
+
+#[test]
+fn flac_block_sizes_come_from_the_head() {
+    let plain = "\n00000000: 1000 1000 0003 ac00 0472 0ac4 40f0 0003  .........r..@...\n00000010: 5d54 1db4\n";
+    let marked = "\n00000000: 664c 6143 0000 0022 0480 2000 0007 e200  fLaC...\".. .....\n";
+    let read = json!({ "streams": [
+        { "index": 1, "codec_name": "flac", "extradata": plain },
+        { "index": 2, "codec_name": "flac", "extradata": marked },
+        { "index": 3, "codec_name": "aac", "extradata": plain },
+        { "index": 4, "codec_name": "flac" },
+        { "index": 5, "codec_name": "flac", "extradata": "\n00000000: 10\n" },
+    ] });
+    let want = HashMap::from([(1, [4096, 4096]), (2, [1152, 8192])]);
+    assert_eq!(blocks(&read), want);
+}

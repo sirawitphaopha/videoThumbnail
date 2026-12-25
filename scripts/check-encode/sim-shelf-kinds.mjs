@@ -98,6 +98,7 @@ export function simShelfKinds(S) {
       title: name("Night Bus (2020)", "ABT-109 บนชั้น"),
       cover: "tall",
       onShelf: true,
+      short: true,
       srcSize: 7.7 * GB,
       size: 2.9 * GB,
     },

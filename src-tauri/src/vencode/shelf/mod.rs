@@ -27,6 +27,7 @@ pub mod presence;
 pub use cmds::{changed, edited, followed, keep_covers, seen, start};
 pub use for_library::for_library;
 
+pub(super) use crate::scene::key;
 use changes::Change;
 use facts::Facts;
 use presence::Away;
@@ -96,6 +97,8 @@ pub struct EncodedMore {
     pub score: Option<Score>,
     /// crf ที่หาให้ตอนแปลง คะแนนเป็นของฉากที่ลอง
     pub found: Option<AimedCrf>,
+    /// ใบตรวจเทียบต้นฉบับ ว่างคือแปลงก่อนมีใบตรวจ
+    pub proof: Vec<super::proof::Row>,
 }
 
 impl EncodedMore {
@@ -119,14 +122,10 @@ impl EncodedMore {
             encoder: e.result.encoder,
             notes: e.result.notes,
             found: e.result.found,
+            proof: e.result.proof,
             score: e.score,
         }
     }
-}
-
-/// ที่อยู่แบบที่ใช้เทียบ Windows ไม่แยกตัวใหญ่ตัวเล็กและรับเครื่องหมายคั่นได้สองแบบ
-pub(super) fn key(path: &str) -> String {
-    path.replace('/', "\\").to_lowercase()
 }
 
 /// ค่าที่ใช้เข้ารหัสแบบย่อของไฟล์ไหนก็ได้ · ไม่ได้แปลงในโปรแกรมนี้ อ่านจากที่ x264 กับ x265 ฝังไว้ในไฟล์ ไม่มีได้ข้อความว่าง (หน้าเทียบเฟรม)

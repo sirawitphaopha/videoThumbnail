@@ -25,6 +25,7 @@ import {
   Film,
   Flag,
   FlagTriangleRight,
+  FlaskConical,
   FlipVertical2,
   Focus,
   FolderTree,
@@ -124,6 +125,11 @@ export const IcWarn = make("M12 3.5L2.5 20h19zM12 10v4.5M12 17.3h.01", TriangleA
 export const IcDrive = make("M4 13h16v6H4zM4 13l3-8h10l3 8M7.5 16h.01M11 16h.01", HardDrive);
 export const IcUpload = make("M12 16V4M7 9l5-5 5 5M4 17v3h16v-3", Upload);
 export const IcMinus = make("M5 12h14", Minus);
+/** ซ้อมช่วงสั้นก่อนแปลงทั้งเรื่อง */
+export const IcRehearse = make(
+  "M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9",
+  FlaskConical,
+);
 /** ทำพร้อมกันหลายเรื่อง */
 export const IcParallel = make("M9 9h11v11H9zM5 15H4V4h11v1", SquareStack);
 /** แบ่งเรื่องเป็นท่อน */

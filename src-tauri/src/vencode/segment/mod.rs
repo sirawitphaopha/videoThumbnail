@@ -13,10 +13,11 @@ use super::args::{Pass, VideoJob};
 use super::run::Work;
 use super::spec::EncodeJob;
 use super::timing::Timing;
-use super::video_stage::Picture;
+use super::video_stage::{Picture, note_flaws};
 use super::{setup, size};
-use crate::app::finish::ApplyProblem;
+use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::{fmt_gb, free_space};
+use crate::video::seek::same_work;
 use keep::{Basis, Parts};
 
 mod able;
@@ -28,7 +29,7 @@ mod keep;
 mod room;
 
 pub use able::{Known, LONG};
-pub use keep::{discard, doubt, is_away, kept};
+pub use keep::{discard, doubt, kept};
 
 /// ช่อง segments ของงาน แบ่งท่อนเมื่อไหร่
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,14 +116,14 @@ pub fn encode(
     let Some(split) = w.split else {
         return Ok(None);
     };
-    let before = commands.len();
+    let (before, mark) = (commands.len(), w.meter.mark());
     match divided(w, job, split, commands) {
         Ok(made) => Ok(made),
         Err(Halt::Problem(why)) => Err(why),
         Err(Halt::Unfit(why)) => {
             w.note(format!("{why} จึงทำรวดเดียวโดยไม่แบ่งท่อน"));
             commands.truncate(before);
-            w.meter.undivided();
+            w.meter.undivided(mark);
             Ok(None)
         }
     }
@@ -139,20 +140,22 @@ fn divided(
     };
     commands.extend(parts.commands());
     let lanes = able::together(w.video, split.jobs);
-    crew::work(w, &mut parts, lanes).inspect_err(|halt| {
+    let joined =
+        crew::work(w, &mut parts, lanes).and_then(|()| join::join(w, &mut parts, commands));
+    let path = joined.inspect_err(|halt| {
         // จำไว้ในสมุด เริ่มครั้งหน้าไม่ต้องแบ่งแล้วไปเจอที่เดิมอีก
         if let Halt::Unfit(why) = halt {
             parts.bar(why);
         }
     })?;
-    let path = join::join(w, &parts, commands)?;
+    note_flaws(w, parts.flaws());
     Ok(Some(Picture {
         path,
         frames: parts.frames(),
         secs: parts.seconds(w.src.video.fps),
         reframed: false,
         encoder: parts.encoder().into(),
-        damaged: false,
+        damaged: parts.flaws() > 0,
     }))
 }
 
@@ -172,7 +175,12 @@ fn ready(w: &Work, job: &EncodeJob, split: &Split) -> Result<Option<Parts>, Halt
     }
     let out = Path::new(job.out_dir.trim());
     let basis = Basis::of(w, job).map_err(Halt::Unfit)?;
-    if let Some(old) = Parts::open(out, split.id)
+    let old = Parts::open(out, split.id).map_err(|why| {
+        let title = "เปิดท่อนที่ทำค้างไว้ไม่ได้";
+        let next = "ท่อนที่ทำไว้ยังอยู่ ลองใหม่อีกครั้งเมื่อโปรแกรมอื่นเลิกใช้ไฟล์นี้";
+        fail("other", title, vec![why, next.into(), w.untouched.into()])
+    })?;
+    if let Some(old) = old
         && let Some(parts) = go_on(w, old, &basis)?
     {
         return Ok(Some(parts));
@@ -196,7 +204,7 @@ fn uneven(v: &VideoJob) -> Option<String> {
 /// ท่อนเดิมใช้ต่อได้ไหม · ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยน ลบทิ้งแล้วบอกว่าเพราะอะไร
 fn go_on(w: &Work, mut old: Parts, basis: &Basis) -> Result<Option<Parts>, Halt> {
     let differs = old.differs(basis).or_else(|| {
-        let same = (0..old.len()).all(|n| old.command(n) == command(w, &old, n).0);
+        let same = (0..old.len()).all(|n| same_work(old.command(n), &command(w, &old, n).0));
         (!same).then_some("ค่าที่ตั้งไว้เปลี่ยนไปจากตอนที่ทำค้าง")
     });
     if let Some(what) = differs {
@@ -269,3 +277,5 @@ fn command(w: &Work, parts: &Parts, n: usize) -> (String, Vec<OsString>) {
 pub(super) mod testkit;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trouble_tests;

@@ -16,12 +16,12 @@ use crate::app::store::SettingsStore;
 use crate::vencode::auto::{self, Done, When};
 use crate::vencode::cmds::{Before, look_queued, run_queued, settings};
 use crate::vencode::look::EncodeLook;
-use crate::vencode::segment::{LONG, Split};
+use crate::vencode::segment::{self, LONG, Split};
 use crate::vencode::size::{self, Estimate};
 use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult};
 use crate::vencode::target::{CrfFound, cmds::hunt_aloud};
-use crate::vencode::{Ctx, EncodeSet, power, run, shelf};
+use crate::vencode::{Ctx, EncodeSet, power, rehearsal, run, shelf};
 
 pub struct Real(pub AppHandle);
 
@@ -86,13 +86,21 @@ impl Host for Real {
         before: Before,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem> {
+        let set = self.settings();
         let split = Split {
             id,
             seconds: before.seconds,
-            jobs: self.settings().jobs,
+            jobs: set.jobs,
             long: LONG,
         };
-        let work = |job: &EncodeJob, cx: &Ctx| run::encode_split(job, cx, &split);
+        let work = |job: &EncodeJob, cx: &Ctx| {
+            // มีท่อนที่ทำเสร็จแล้ว ค่าชุดนี้เดินผ่านมาแล้ว
+            let proven = segment::kept(Path::new(&job.out_dir), id).is_some();
+            if set.rehearse && !proven {
+                rehearsal::pass(job, cx)?;
+            }
+            run::encode_split(job, cx, &split)
+        };
         let mut made = run_queued(&self.0, id, job, before, stop, work)?;
         if let Err(why) = crate::scene::clip_made(&self.0, job, &made) {
             made.notes.push(why);
@@ -138,7 +146,8 @@ impl Host for Real {
             title: item.title.clone(),
             ..Done::default()
         };
-        command.run(&done, stop)
+        // ปิดโปรแกรมแล้วไม่รอคำสั่งนี้ ไฟล์เสร็จและจดแล้ว
+        command.run(&done, &|| stop() || self.closing())
     }
     fn after_all(&self, end: &Finished) -> Result<(), String> {
         let Some(command) = auto::command_for(&self.0, When::All) else {

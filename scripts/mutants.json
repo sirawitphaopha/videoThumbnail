@@ -5,5 +5,8 @@
   { "id": "โครง", "mini": true, "file": "src/media/check/mkvcheck.rs", "tests": "media::check::", "why": "ตัดสินว่าโครง MKV เสีย ผิดแล้วบอกไฟล์ดีว่าเสียหรือกลับกัน" },
   { "id": "pgs", "mini": true, "file": "src/subtitle/pgs/timing.rs", "tests": "subtitle::pgs::timing", "why": "จัดเวลาซับ PGS ผิดแล้วเครื่องเล่น Blu-ray ถอดไม่ทัน ซับหาย" },
   { "id": "คืนปก", "file": "src/cover/poster/oldcover_files.rs", "tests": "cover::poster::", "why": "เก็บปกเดิมก่อนเปลี่ยน และใส่กลับลงไฟล์หนัง ผิดแล้วปกเดิมหาย" },
-  { "id": "วางไฟล์", "file": "src/app/finish.rs", "tests": "app::finish::", "why": "วางไฟล์ใหม่แทนไฟล์เดิม ย้ายต้นฉบับไปถังขยะ ผิดแล้วหนังต้นฉบับหาย" }
+  { "id": "วางไฟล์", "file": "src/app/finish.rs", "tests": "app::finish::", "why": "วางไฟล์ใหม่แทนไฟล์เดิม ย้ายต้นฉบับไปถังขยะ ผิดแล้วหนังต้นฉบับหาย" },
+  { "id": "ไฟล์ค้าง", "file": "src/app/inflight.rs", "tests": "app::inflight::", "why": "ลบหรือย้ายไฟล์ทำค้างหลังไฟดับ ผิดแล้วลบไฟล์ของผู้ใช้ที่ไม่ใช่ไฟล์ค้าง" },
+  { "id": "ท่อน", "file": "src/vencode/segment/keep.rs", "tests": "vencode::segment::keep::", "why": "เก็บและลบท่อนที่แปลงไว้ทำต่อหลังปิดเครื่อง ผิดแล้วงานหลายชั่วโมงหาย" },
+  { "id": "ลบปก", "file": "src/vencode/shelf/covers/clear.rs", "tests": "vencode::shelf::covers::", "why": "ลบปกขนาดเต็มที่ไม่ใช้แล้ว ผิดแล้วลบปกที่ยังใช้อยู่" }
 ]

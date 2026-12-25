@@ -3,6 +3,7 @@ import { IbCross, IbPlay, IbStop, IbTrash, IcExternal, IcFolder, IcRefresh } fro
 import { IcHalt } from "../../components/icons/encode";
 import type { EncodeItem } from "../../lib/api";
 import { useSplitting } from "../../lib/encode/queue";
+import { proofWhy } from "../../lib/encode/proof";
 import { keptOf } from "../../lib/encode/segments";
 
 export type RowDo = {
@@ -29,6 +30,8 @@ type Act = {
   bad?: boolean;
   /** ปุ่มเปิดปิด เปิดอยู่ไหม */
   on?: boolean;
+  /** เหตุที่กดไม่ได้ null คือกดได้ */
+  why?: string | null;
 };
 
 /** split คือกำลังทำแบบแบ่งท่อน หยุดแล้วท่อนที่เสร็จไม่หาย */
@@ -57,7 +60,7 @@ function actsOf(it: EncodeItem, d: RowDo, split: boolean): Act[] {
       remove,
     ];
   if (it.state === "done" && it.result) {
-    const { path, damaged } = it.result;
+    const { path, damaged, proof } = it.result;
     return [
       { mark: "data-enc-open", label: "เปิดไฟล์ใหม่", icon: <IcExternal size={14} />, run: () => d.open(path) },
       {
@@ -76,6 +79,7 @@ function actsOf(it: EncodeItem, d: RowDo, split: boolean): Act[] {
               icon: <IbTrash size={14} />,
               run: () => d.trash(it.id),
               bad: true,
+              why: proofWhy(proof),
             },
           ]),
       { ...remove, bad: false },
@@ -116,9 +120,10 @@ export default function RowActs({ it, doIt }: { it: EncodeItem; doIt: RowDo }) {
           type="button"
           className={"ib" + (a.bad ? " bad" : "") + (a.on ? " on" : "")}
           aria-pressed={a.on}
-          aria-label={`${a.label} ${it.title}`}
-          title={a.label}
-          onClick={a.run}
+          aria-disabled={!!a.why || undefined}
+          aria-label={`${a.label} ${it.title}${a.why ? ` กดไม่ได้ ${a.why}` : ""}`}
+          title={a.why ?? a.label}
+          onClick={() => !a.why && a.run()}
           {...{ [a.mark]: "" }}
         >
           {a.icon}

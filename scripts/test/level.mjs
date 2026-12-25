@@ -11,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ROOT, editedFiles, git } from "../lib/edited-files.mjs";
 import { takeTurn } from "../lib/heavy-turn.mjs";
 import { begin, finish } from "../lib/tested-state.mjs";
@@ -66,14 +66,16 @@ const needClosed = () => {
   process.exit(3);
 };
 
-/** ครอบทุกอย่างในเทสไฟล์ สั่งเทสคอมมิตอย่างเดียวพอ */
+/** ครอบทุกอย่างในเทสไฟล์ สั่งเทสคอมมิตอย่างเดียวพอ · จัดบรรทัดให้เลยก่อนเทส ไม่ใช่แค่ฟ้อง (BUGS ข้อ 1199) */
 const commitSteps = () => {
+  // ในสำเนาของ commit-copy.mjs ตรวจอย่างเดียว จัดในสำเนาแล้วไม่กลับมาที่ตัวจริง
+  const fix = basename(ROOT) === "commit-copy" ? "" : "-fix";
+  step("rustfmt ไฟล์ที่แก้", just(`fmt-edit${fix}`));
+  step("Prettier ไฟล์หน้าจอกับสคริปต์ที่แก้", just(`fmt-ui${fix}`));
   step("guard", node("scripts/check-rust-guard.mjs"));
   step("contract", node("scripts/check-contract.mjs"));
-  step("rustfmt ไฟล์ที่แก้", just("fmt-edit"));
   step("clippy ต้องเป็น 0", node("scripts/check-clippy.mjs"));
   step("cargo test ทั้งชุด", just("test"));
-  step("Prettier ไฟล์หน้าจอกับสคริปต์ที่แก้", just("fmt-ui"));
   step("oxlint ไฟล์ที่แก้", just("lint-ui"));
   step("ตัวนับโค้ดหน้าจอ", just("debt-ui"));
   step("tsc ชนิดข้อมูล", npx("typescript/bin/tsc", "--noEmit", "-p", "."));

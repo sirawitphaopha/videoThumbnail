@@ -3,12 +3,14 @@
 //! ชื่อขึ้นต้นด้วยจุดและลงท้าย .partial-เลข ชั้นวางกับตัวรับไฟล์ของคิวข้ามอยู่แล้ว ท่อนจึงไม่ไปโผล่เป็นหนัง
 //! 🔴 ลบเฉพาะโฟลเดอร์ที่มีสมุดของเราและเลขเรื่องตรง ลบทีละไฟล์ตามรายการในสมุด มีไฟล์อื่นปนอยู่โฟลเดอร์กับไฟล์นั้นอยู่ต่อ
 //! 🔴 ท่อนเสร็จเมื่อเขียนจบ นับเฟรมครบ ลงดิสก์ เปลี่ยนชื่อ แล้วจึงจด ไฟดับก่อนจดคือยังไม่เสร็จ
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use super::SegmentsKept;
+use crate::app::outfile::is_away;
 use crate::app::store::write_atomic;
 use crate::app::tools::run_tool_timeout;
 use crate::vencode::picture::Burn;
@@ -69,6 +71,15 @@ pub(super) struct Piece {
     command: String,
     /// ขนาดของท่อนที่เสร็จ ไม่มีคือยังไม่เสร็จ
     bytes: Option<u64>,
+    /// จุดเสียของต้นฉบับที่เจอตอนถอดท่อนนี้
+    flaws: u64,
+}
+
+/// ท่อนที่เพิ่งเสร็จ
+pub(super) struct Made {
+    pub bytes: u64,
+    pub flaws: u64,
+    pub encoder: String,
 }
 
 impl Piece {
@@ -96,6 +107,8 @@ struct Book {
     encoder: String,
     /// ไฟล์ที่รวมจากท่อนชุดนี้ตรวจไม่ผ่าน ครั้งหน้าต้องถอดดูทีละท่อนก่อนใช้
     doubt: bool,
+    /// ต่อท่อนชุดนี้ไม่ผ่านมาแล้วครั้งหนึ่ง ทั้งที่ท่อนดีทุกท่อน
+    stumbled: bool,
     /// เรื่องนี้แบ่งไม่ได้เพราะอะไร รู้หลังลงมือแล้ว
     barred: Option<String>,
     pieces: Vec<Piece>,
@@ -114,16 +127,11 @@ fn folder(out: &Path, id: &str) -> PathBuf {
     out.join(format!(".encode.partial-{safe}"))
 }
 
-/// ไดรฟ์หรือเครื่องที่แชร์โฟลเดอร์ไม่ได้ต่ออยู่
-pub fn is_away(path: &Path) -> bool {
-    path.ancestors().last().is_some_and(|root| !root.exists())
-}
-
-/// โปรแกรมกันไวรัสถือไฟล์ที่เพิ่งเขียนต่ออีกชั่วครู่
-fn patiently(act: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+/// โปรแกรมกันไวรัสถือไฟล์ที่เพิ่งเขียนต่ออีกชั่วครู่ · ไม่มีไฟล์ รอไปก็ไม่มี
+fn patiently<T>(act: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
     let mut last = act();
     for _ in 0..20 {
-        if last.is_ok() {
+        if !matches!(&last, Err(e) if e.kind() != ErrorKind::NotFound) {
             break;
         }
         std::thread::sleep(Duration::from_millis(100));
@@ -132,9 +140,9 @@ fn patiently(act: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
     last
 }
 
-/// ท่อนที่เก็บไว้ทำต่อของเรื่องนี้ · ยังไม่มีท่อนไหนเสร็จได้ None
+/// ท่อนที่เก็บไว้ทำต่อของเรื่องนี้ · ยังไม่มีท่อนไหนเสร็จ หรืออ่านสมุดไม่ได้ ได้ None ตอนเริ่มเรื่องจึงบอกเหตุ
 pub fn kept(out: &Path, id: &str) -> Option<SegmentsKept> {
-    let parts = Parts::open(out, id)?;
+    let parts = Parts::open(out, id).ok()??;
     Some(parts.kept()).filter(|k| k.done > 0)
 }
 
@@ -148,7 +156,7 @@ pub fn discard(out: &Path, id: &str) -> Result<(), String> {
             Ok(())
         };
     }
-    match Parts::open(out, id) {
+    match Parts::open(out, id)? {
         Some(parts) => parts.remove(),
         // ปิดเครื่องระหว่างสร้างโฟลเดอร์กับเขียนสมุด ลบได้เฉพาะโฟลเดอร์ว่าง
         None => std::fs::remove_dir(&dir)
@@ -158,7 +166,7 @@ pub fn discard(out: &Path, id: &str) -> Result<(), String> {
 
 /// ไฟล์ที่รวมจากท่อนของเรื่องนี้ตรวจไม่ผ่าน · ยังไม่ลบ ครั้งหน้าถอดดูทีละท่อนแล้วทำใหม่เฉพาะที่เสีย
 pub fn doubt(out: &Path, id: &str) {
-    if let Some(mut parts) = Parts::open(out, id) {
+    if let Ok(Some(mut parts)) = Parts::open(out, id) {
         parts.book.doubt = true;
         // จดไม่ได้ ครั้งหน้าใช้ท่อนเดิมแล้วตรวจไม่ผ่านอีก ยังไม่มีไฟล์เสียหลุดออกไป
         let _ = parts.save();
@@ -181,12 +189,18 @@ impl Parts {
         }
     }
 
-    /// สมุดของเรื่องนี้ที่ทำค้างไว้ · ไม่มี อ่านไม่ได้ หรือเป็นของเรื่องอื่นได้ None
-    pub fn open(out: &Path, id: &str) -> Option<Self> {
+    /// สมุดของเรื่องนี้ที่ทำค้างไว้ · ไม่มี หรือเป็นของเรื่องอื่นได้ None
+    /// 🔴 มีแต่เปิดอ่านไม่ได้คืนเหตุผล ห้ามถือว่าไม่มี ไม่งั้นเริ่มใหม่ทับท่อนที่ทำไว้ทั้งหมด
+    pub fn open(out: &Path, id: &str) -> Result<Option<Self>, String> {
         let dir = folder(out, id);
-        let book: Book = serde_json::from_slice(&std::fs::read(dir.join(BOOK)).ok()?).ok()?;
-        let ours = book.id == id && book.version == VERSION && !book.pieces.is_empty();
-        ours.then_some(Self { dir, book })
+        let text = match patiently(|| std::fs::read(dir.join(BOOK))) {
+            Ok(text) => text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(format!("อ่านสมุดจดท่อนใน {} ไม่ได้ {e}", dir.display())),
+        };
+        let ours = |b: &Book| b.id == id && b.version == VERSION && !b.pieces.is_empty();
+        let book = serde_json::from_slice(&text).ok().filter(ours);
+        Ok(book.map(|book| Self { dir, book }))
     }
 
     /// สร้างโฟลเดอร์แล้วเขียนสมุดก่อนลงมือท่อนแรก ไฟดับตรงไหนก็ยังรู้ว่าโฟลเดอร์นี้เป็นของเรื่องไหน
@@ -223,6 +237,13 @@ impl Parts {
     }
     pub fn in_doubt(&self) -> bool {
         self.book.doubt
+    }
+    pub fn stumbled(&self) -> bool {
+        self.book.stumbled
+    }
+    /// จุดเสียของต้นฉบับทุกท่อนรวมกัน
+    pub fn flaws(&self) -> u64 {
+        self.book.pieces.iter().map(|p| p.flaws).sum()
     }
     pub fn frames(&self) -> u64 {
         self.book.pieces.iter().map(|p| p.frames).sum()
@@ -289,25 +310,46 @@ impl Parts {
     }
 
     /// จดว่าท่อนนี้เสร็จ
-    pub fn finish(&mut self, n: usize, bytes: u64, encoder: String) -> Result<(), String> {
-        self.book.pieces[n].bytes = Some(bytes);
+    pub fn finish(&mut self, n: usize, made: Made) -> Result<(), String> {
+        let piece = &mut self.book.pieces[n];
+        (piece.bytes, piece.flaws) = (Some(made.bytes), made.flaws);
         if self.book.encoder.is_empty() {
-            self.book.encoder = encoder;
+            self.book.encoder = made.encoder;
         }
         self.save()
     }
 
     /// ท่อนที่จดว่าเสร็จแล้วแต่ไฟล์ไม่อยู่ ขนาดไม่ตรง หรือถอดดูแล้วเสีย ทำใหม่
-    pub fn drop_bad(&mut self, good: impl Fn(&Path, u64) -> bool) -> Result<(), String> {
+    /// good ตอบ None คือถูกหยุดก่อนรู้ผล ท่อนนั้นอยู่ต่อ และครั้งหน้ายังต้องถอดดู
+    pub fn drop_bad(&mut self, good: impl Fn(&Path, u64) -> Option<bool>) -> Result<(), String> {
+        let mut all_seen = true;
         for n in 0..self.len() {
             let (file, piece) = (self.file(n), &self.book.pieces[n]);
+            if piece.bytes.is_none() {
+                continue;
+            }
             let size = std::fs::metadata(&file).map(|m| m.len()).ok();
-            if piece.bytes.is_some() && (piece.bytes != size || !good(&file, piece.frames)) {
+            let fine = if piece.bytes == size {
+                good(&file, piece.frames)
+            } else {
+                Some(false)
+            };
+            all_seen &= fine.is_some();
+            if fine == Some(false) {
                 self.book.pieces[n].bytes = None;
+                // ต่อไม่ผ่านเพราะท่อนนี้ ทำใหม่แล้วอาจต่อได้
+                self.book.stumbled = false;
             }
         }
-        self.book.doubt = false;
+        self.book.doubt &= !all_seen;
         self.save()
+    }
+
+    /// ต่อท่อนไม่ผ่าน ครั้งหน้าถอดดูทุกท่อนก่อน ดีหมดแล้วยังต่อไม่ผ่านจึงเลิกแบ่ง
+    pub fn stumble(&mut self) {
+        (self.book.stumbled, self.book.doubt) = (true, true);
+        // จดไม่ได้ก็แค่ลองต่อแบบเดิมอีกครั้ง
+        let _ = self.save();
     }
 
     /// จำว่าเรื่องนี้แบ่งไม่ได้ เหลือแค่สมุด ท่อนที่ทำไปแล้วไม่ได้ใช้อีก

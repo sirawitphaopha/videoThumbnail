@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use super::store::Inner;
 use super::{EncodeState, Queue};
 use crate::app::actlog;
-use crate::vencode::segment::{self, Known};
+use crate::app::outfile::is_away;
+use crate::vencode::segment::{self, Known, SegmentsKept};
 use crate::vencode::spec::EncodeJob;
 
 /// โฟลเดอร์ปลายทางที่เรื่องนี้เคยเริ่มทำ
@@ -18,6 +19,8 @@ use crate::vencode::spec::EncodeJob;
 pub struct Home {
     pub id: String,
     pub dir: String,
+    /// ที่ตั้งไว้ตอนเริ่ม แม่แบบยังไม่เติม (space.rs asked) · ไฟล์คิวรุ่นก่อนไม่มี
+    pub asked: String,
 }
 
 /// ทำยังไงกับท่อนในโฟลเดอร์หนึ่งตอนเปิดโปรแกรม
@@ -31,14 +34,10 @@ enum Fate {
 }
 
 impl Inner {
-    pub fn remember_parts(&mut self, id: &str, dir: &str) {
-        let home = Home {
-            id: id.into(),
-            dir: dir.into(),
-        };
-        if !self.parts.contains(&home) {
-            self.parts.push(home);
-        }
+    pub fn remember_parts(&mut self, home: Home) {
+        self.parts
+            .retain(|h| (&h.id, &h.dir) != (&home.id, &home.dir));
+        self.parts.push(home);
     }
 }
 
@@ -53,6 +52,19 @@ impl Queue {
             })
         });
         known.ok().flatten().unwrap_or_default()
+    }
+
+    /// ท่อนที่เรื่องนี้ทำค้างไว้ตอนตั้งปลายทางแบบเดียวกัน กับโฟลเดอร์ที่มันอยู่จริง
+    /// แม่แบบแยกโฟลเดอร์ตามวัน ข้ามเที่ยงคืนแล้วเติมได้โฟลเดอร์ใหม่ ต้องกลับไปทำต่อที่เดิม (BUGS ข้อ 1217)
+    pub(super) fn unfinished(&self, id: &str, asked: &str) -> Option<(String, SegmentsKept)> {
+        let same = |h: &&Home| h.id == id && h.asked == asked;
+        let homes: Vec<Home> = self
+            .look(|g| g.parts.iter().filter(same).cloned().collect())
+            .ok()?;
+        homes.into_iter().rev().find_map(|home| {
+            let kept = segment::kept(Path::new(&home.dir), id)?;
+            Some((home.dir, kept))
+        })
     }
 
     /// ลบท่อนของเรื่องพวกนี้ทุกโฟลเดอร์ที่จดไว้ คืนเหตุผลของที่ยังลบไม่ได้
@@ -104,8 +116,8 @@ impl Queue {
             Fate::Leave => vec![],
             Fate::Drop => self.drop_homes(vec![home]),
             Fate::Count => {
-                let kept = segment::kept(dir, &home.id);
-                if kept.is_some() || !segment::is_away(dir) {
+                let kept = self.unfinished(&home.id, &home.asked).map(|(_, kept)| kept);
+                if kept.is_some() || !is_away(dir) {
                     let _ = self.record(|g| {
                         let idle = |i: &&mut super::EncodeItem| i.state != EncodeState::Work;
                         if let Some(item) = g.item(&home.id).filter(idle) {
@@ -125,7 +137,7 @@ impl Queue {
             match item {
                 _ if g.active.contains_key(&home.id) => Fate::Leave,
                 Some(i) if i.state == EncodeState::Done => Fate::Drop,
-                Some(i) if i.folder(&set) == home.dir => Fate::Count,
+                Some(i) if i.folder(&set) == home.dir || i.asked(&set) == home.asked => Fate::Count,
                 Some(_) => Fate::Leave,
                 None => Fate::Drop,
             }

@@ -199,10 +199,8 @@ fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<bool, ApplyProblem>
             ],
         ));
     }
-    let damaged = log.error_count > 0;
-    if damaged {
-        w.note(format!("ต้นฉบับมีจุดเสีย {} จุด ภาพตรงนั้นอาจแตก", log.error_count));
-    }
+    let flaws = log.flaws(w.video.cut.is_some());
+    note_flaws(w, flaws);
     if let (Some(n), None, Timing::Grid | Timing::Exact) =
         (w.src.video.frames, w.video.cut, w.video.timing)
         && n > p.frame
@@ -211,5 +209,11 @@ fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<bool, ApplyProblem>
         let (all, got) = (problems::count_text(n), problems::count_text(p.frame));
         w.note(format!("ต้นฉบับจดไว้ว่ามี {all} เฟรม ถอดได้ {got} เฟรม"));
     }
-    Ok(damaged)
+    Ok(flaws > 0)
+}
+
+pub(super) fn note_flaws(w: &Work, flaws: u64) {
+    if flaws > 0 {
+        w.note(format!("ต้นฉบับมีจุดเสีย {flaws} จุด ภาพตรงนั้นอาจแตก"));
+    }
 }

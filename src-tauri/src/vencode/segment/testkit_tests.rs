@@ -1,7 +1,8 @@
 //! ของใช้ในเทสแบ่งท่อน หนังที่เผาเลขเฟรมลงภาพ งานที่สั่งแบ่ง และตัวอ่านเลขกลับจากไฟล์ใหม่ (BUGS ข้อ 1164)
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use super::{SegmentRule, Split};
+use super::{SegmentRule, SegmentState, SegmentsNow, Split};
 use crate::app::finish::ApplyProblem;
 use crate::app::testkit::{TempDir, tools};
 use crate::app::tools::run_tool_timeout;
@@ -136,4 +137,37 @@ pub fn run_split(
 pub fn made(job: &EncodeJob, split: &Split) -> EncodeResult {
     run_split(job, split, &|| false, &|_| {})
         .unwrap_or_else(|p| panic!("{} {:?}\n{job:?}", p.title, p.detail))
+}
+
+pub fn folder_of(out: &Path) -> PathBuf {
+    out.join(".encode.partial-1766570000000001")
+}
+
+pub fn piece_count(made: &EncodeResult) -> usize {
+    let pieces = made.commands.iter().filter(|c| c.contains("-frames:v"));
+    pieces.count()
+}
+
+/// หมายเหตุที่ไม่ควรมี · หนังตัวอย่างเล็กมาก ไฟล์ใหม่ใหญ่กว่าต้นฉบับเป็นเรื่องปกติ
+pub fn odd(made: &EncodeResult) -> Vec<&String> {
+    let usual = "ไฟล์ใหม่ใหญ่กว่าต้นฉบับ";
+    made.notes
+        .iter()
+        .filter(|n| !n.starts_with(usual))
+        .collect()
+}
+
+/// ทำต่อจนจบ กับท่อนแรกที่ต้องทำในรอบนี้ นับจากหนึ่ง
+pub fn went_on(j: &EncodeJob) -> (EncodeResult, Option<usize>) {
+    let first: RefCell<Option<SegmentsNow>> = RefCell::default();
+    let made = run_split(j, &two_seconds(), &|| false, &|s: Step| {
+        let mut first = first.borrow_mut();
+        if first.is_none() {
+            *first = s.segments;
+        }
+    })
+    .unwrap();
+    let rows = first.into_inner().unwrap().rows;
+    let from = rows.iter().position(|r| r.state != SegmentState::Done);
+    (made, from.map(|n| n + 1))
 }

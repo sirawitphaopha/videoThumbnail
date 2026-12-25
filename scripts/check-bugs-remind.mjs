@@ -34,13 +34,13 @@ if (process.argv.includes("--red")) {
       ["จดแล้วไม่เริ่มนับใหม่", "return save(id, fresh());", "{}"],
       ["แค่ค้นในไฟล์ BUGS ก็นับว่าจด", "return bugs.some((b) => statSync(b).mtimeMs >", "return bugs.some((b) => 1e15 >"],
       ["เตือนผู้ช่วยด้วย", "if (d.agent_id ||", "if ("],
-      ["อ่านหน้าแรกก็นับว่าครบ", "return end >= total - 1;", "return true;"],
+      ["อ่านหน้าแรกก็นับว่าครบ", "return end >= to - 1;", "return true;"],
       ["เตือนแล้วไม่บังคับ", "must: true });", "must: false });"],
       ["จดแล้วปลดล็อก", "if (old?.must && !me.must && !read) return;", ""],
       ["ล็อกแล้วใช้เครื่องมืออื่นได้", 'permissionDecision: "deny"', 'permissionDecision: "allow"'],
       [
         "ล็อกแล้วอ่านไฟล์อื่นได้",
-        'tool === "Read" && same(join(root, "CLAUDE.md"), String(input.file_path ?? ""))) return;',
+        'tool === "Read" && same(ruleOf(root).file, String(input.file_path ?? ""))) return;',
         'tool === "Read") return;',
       ],
       ["ล็อกแล้วหยุดงานไม่ได้", "if (STOPPERS.test(tool)) return;", ""],
@@ -109,6 +109,7 @@ function project({ bugs = true } = {}) {
       env: {
         ...process.env,
         CLAUDE_PROJECT_DIR: root,
+        BUGS_REMIND_RULE: join(root, "CLAUDE.md"),
         BUGS_REMIND_STATE: join(dir, "state"),
         BUGS_REMIND_NOW: String(at()),
       },
@@ -163,7 +164,7 @@ function project({ bugs = true } = {}) {
   const said = p.work(3);
   check("ครบสิบห้านาทีไม่จดเลย เตือนหนึ่งครั้ง", said.length === 1, said);
   const text = said[0]?.text ?? "";
-  check("ข้อความบอกให้อ่าน CLAUDE.md ทั้งไฟล์ พร้อมที่อยู่", text.includes(p.rules) && text.includes("ทั้งไฟล์"), text);
+  check("ข้อความบอกให้อ่านกฎการจดครบทุกบรรทัด พร้อมที่อยู่", text.includes(p.rules) && text.includes("ให้ครบทุกบรรทัด"), text);
   check("ข้อความบอกว่าแก้ไฟล์ไหนไป", text.includes("หน้า.tsx"), text);
 }
 {

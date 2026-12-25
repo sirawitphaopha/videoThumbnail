@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use super::embedded::{Embedded, of_file};
+use super::embedded_step::OF_FILM;
 use super::*;
 use crate::app::testkit::{TempDir, tools};
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
@@ -68,6 +69,8 @@ fn check_all(encoder: &str) {
     let ready = |f: &&Field| {
         f.usable == Usable::Yes
             && f.bind.is_empty()
+            // เรื่องของหนังไฟล์นั้น ตั้งใจไม่ให้ตามมา (AUDIT encode ข้อ 4)
+            && !OF_FILM.contains(&f.name.as_str())
             && !["preset", "tune", "profile"].contains(&f.name.as_str())
     };
     let all: Vec<(String, String)> = sheet

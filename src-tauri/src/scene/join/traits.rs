@@ -46,6 +46,10 @@ impl Traits {
         for (n, track) in info.audio.iter().enumerate() {
             let name = format!("เสียงแทร็กที่ {}", n + 1);
             all.add(&name, sound_name(track));
+            // 🔴 ตัวถอดเชื่อขนาดบล็อกในหัวของฉากแรก ฉากที่บล็อกใหญ่กว่าเงียบทั้งฉาก (AUDIT encode ข้อ 5)
+            if let Some(sizes) = parts.blocks.get(&track.stream) {
+                all.add(&format!("ขนาดบล็อกของ{name}"), block_name(*sizes));
+            }
             // FLAC จดจำนวนตัวอย่างของทั้งไฟล์ไว้ในหัว Opus จดช่วงเงียบ ต่างกันได้โดยไม่มีผล
             if !matches!(track.codec.as_str(), "flac" | "opus") {
                 all.hide(&format!("ค่าหัวของ{name}"), head(track.stream));
@@ -188,6 +192,14 @@ fn sound_name(track: &AudioTrack) -> String {
         .bits
         .map_or(String::new(), |bits| format!(" {bits} บิต"));
     format!("{codec} {speakers} {} Hz{bits}", track.rate)
+}
+
+fn block_name([least, most]: [u16; 2]) -> String {
+    if least == most {
+        most.to_string()
+    } else {
+        format!("{least} ถึง {most}")
+    }
 }
 
 fn sub_name(track: &SubTrack) -> String {

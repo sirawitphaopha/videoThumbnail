@@ -48,6 +48,11 @@ pub fn free_space(dir: &Path) -> u64 {
     if ok == 0 { u64::MAX } else { free }
 }
 
+/// ไดรฟ์หรือเครื่องที่แชร์โฟลเดอร์ไม่ได้ต่ออยู่
+pub fn is_away(path: &Path) -> bool {
+    path.ancestors().last().is_some_and(|root| !root.exists())
+}
+
 pub fn drive_letter(dir: &Path) -> String {
     let s = dir.to_string_lossy();
     if s.len() >= 2 && s.as_bytes()[1] == b':' {

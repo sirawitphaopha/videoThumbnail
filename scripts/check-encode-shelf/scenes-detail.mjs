@@ -98,6 +98,44 @@ async function facts(t) {
   });
 }
 
+/** ใบตรวจเทียบต้นฉบับ บอกครบทุกแทร็ก ของไม่ครบต้องเห็นว่าอะไร รายการเก่าไม่มีใบต้องบอกว่าไม่มี (BUGS ข้อ 1212) */
+async function proof(t) {
+  const said = async (key) => flat(await t.text(ES.proof(key))),
+    look = (key, prop) =>
+      t.enc(([css, p]) => getComputedStyle(document.querySelector(css + " td:last-child"))[p], [ES.proof(key), prop]);
+  await t.part("ใบตรวจที่ครบ", async () => {
+    await t.open("enc-n-tall");
+    const rows = (await more(t, "enc-n-tall")).proof;
+    t.same("มีแถวครบทุกรายการของ Rust", await t.count(ES.proof()), rows.length);
+    const picture = rows[0].old.toLocaleString("en-US");
+    t.check("ภาพบอกจำนวนเฟรมทั้งสองฝั่ง", (await said("picture0")).split(picture).length === 3, await said("picture0"));
+    t.check("เสียงบอกเวลา กับตรงทุกไบต์", /1:47:00.*1:47:00.*ตรงทุกไบต์/.test(await said("sound1")), await said("sound1"));
+    t.check("ของที่ตั้งว่าไม่เอาไม่ขึ้นว่าไม่ครบ", /ไม่ได้เอามา/.test(await said("fonts0")), await said("fonts0"));
+    t.same("ครบแล้วไม่มีคำเตือน", await t.count(ES.detail + " [data-es-short]"), 0);
+    await t.layout("แผงใบตรวจ", ES.detail);
+    await t.page.locator(ES.proof("sound1")).scrollIntoViewIfNeeded();
+    await t.shot("แผง-ใบตรวจ");
+  });
+  await t.part("ใบตรวจที่ของไม่ครบ", async () => {
+    const good = await look("cover0", "color");
+    await t.open("enc-n-shelved");
+    const lost = (await more(t, "enc-n-shelved")).proof.find((r) => r.verdict === "lost"),
+      key = `subs${lost.track}`;
+    t.check("แถวที่หายบอกทั้งสองเลข", /1,284.*611.*ไม่ครบ/.test(await said(key)), await said(key));
+    t.check("สีต่างจากแถวที่ครบ", (await look(key, "color")) !== good, good);
+    const why = flat(await t.text(ES.detail + " [data-es-short]"));
+    t.check("บอกว่าอะไรไม่ครบและให้เก็บต้นฉบับ", why.includes(`ซับ ${lost.track}`) && why.includes("เก็บต้นฉบับ"), why);
+    await t.layout("แผงใบตรวจไม่ครบ", ES.detail);
+    await t.page.locator(ES.proof(key)).scrollIntoViewIfNeeded();
+    await t.shot("แผง-ใบตรวจไม่ครบ");
+  });
+  await t.part("รายการที่แปลงก่อนมีใบตรวจ", async () => {
+    await t.open("enc-n-old");
+    t.same("ไม่มีตารางเปล่า", await t.count(ES.proof()), 0);
+    t.check("บอกว่าไม่มีผลเทียบเพราะอะไร", /ก่อน.*ใบตรวจ/.test(await t.text(ES.detail + " [data-es-noproof]")));
+  });
+}
+
 async function kinds(t) {
   const text = async (key) => {
     await t.open(`enc-n-${key}`);
@@ -215,6 +253,7 @@ async function moving(t) {
 
 export const detailScenes = [
   { name: "แผงรายละเอียด", run: facts, sim: {} },
+  { name: "ใบตรวจ", run: proof, sim: {} },
   { name: "แผงทุกแบบ", run: kinds, sim: {} },
   { name: "เปิดปิดแผง", run: moving, sim: {} },
 ];

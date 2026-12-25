@@ -169,6 +169,7 @@ fn scenes_follow_a_file_the_program_renamed_or_wrapped() {
             pair("d:/A.mp4", "D:\\a.mkv"),
             pair("D:\\a.mkv", "D:\\ใหม่.mkv"),
         ],
+        str::to_string,
     );
     let paths: Vec<_> = all.iter().map(|s| s.file.path.as_str()).collect();
     assert_eq!(paths, ["D:\\ใหม่.mkv", "D:\\b.mp4"]);
@@ -182,6 +183,7 @@ fn cut_files_follow_a_rename_and_leave_with_the_bin() {
     moved(
         &mut all,
         &[("d:/คลิป/1.MKV".into(), "D:\\คลิป\\ใหม่.mkv".into())],
+        str::to_string,
     );
     let paths =
         |all: &[Scene]| -> Vec<String> { all[0].files.iter().map(|f| f.path.clone()).collect() };

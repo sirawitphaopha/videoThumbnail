@@ -14,6 +14,18 @@ impl Parts {
     }
 }
 
+fn made(bytes: u64) -> Made {
+    Made {
+        bytes,
+        flaws: 0,
+        encoder: "x264 core 165".into(),
+    }
+}
+
+fn open(out: &Path) -> Parts {
+    Parts::open(out, ID).unwrap().unwrap()
+}
+
 fn book(pieces: usize) -> Book {
     Book {
         version: VERSION,
@@ -34,23 +46,26 @@ fn started(out: &Path) -> Parts {
         .begin(vec!["ก".into(), "ข".into(), "ค".into()])
         .unwrap();
     std::fs::write(parts.file(0), "ภาพ").unwrap();
-    parts.finish(0, 9, "x264 core 165".into()).unwrap();
+    parts.finish(0, made(9)).unwrap();
     parts
 }
 
 #[test]
 fn the_book_survives_closing_the_program() {
     let dir = TempDir::new("venc-keep");
-    let made = started(dir.path());
-    let read = Parts::open(dir.path(), ID).unwrap();
-    assert_eq!(read.book.pieces, made.book.pieces);
+    let first = started(dir.path());
+    let read = open(dir.path());
+    assert_eq!(read.book.pieces, first.book.pieces);
     assert_eq!(
         (read.command(1), read.encoder(), read.next()),
         ("ข", "x264 core 165", Some(1))
     );
     let kept = kept(dir.path(), ID).unwrap();
     assert_eq!((kept.done, kept.total, kept.bytes), (1, 3, 9));
-    assert!(Parts::open(dir.path(), "enc-43").is_none(), "คนละเรื่อง");
+    assert!(
+        Parts::open(dir.path(), "enc-43").unwrap().is_none(),
+        "คนละเรื่อง"
+    );
 }
 
 /// ไฟดับตอนเขียนสมุด ไฟล์ชั่วคราวค้างอยู่ สมุดเดิมยังเปิดได้และเขียนต่อได้
@@ -60,10 +75,10 @@ fn power_loss_while_writing_the_book_is_harmless() {
     started(dir.path());
     let half = folder(dir.path(), ID).join("segments.json.tmp");
     std::fs::write(&half, "{ \"version\": 1, \"id\": \"enc-").unwrap();
-    let mut read = Parts::open(dir.path(), ID).unwrap();
+    let mut read = open(dir.path());
     assert_eq!(read.next(), Some(1));
-    read.finish(1, 5, String::new()).unwrap();
-    assert_eq!(Parts::open(dir.path(), ID).unwrap().next(), Some(2));
+    read.finish(1, made(5)).unwrap();
+    assert_eq!(open(dir.path()).next(), Some(2));
     discard(dir.path(), ID).unwrap();
     assert_eq!(listing(dir.path()), Vec::<String>::new());
 }
@@ -119,16 +134,16 @@ fn a_missing_or_short_piece_is_not_done() {
     let dir = TempDir::new("venc-keep-short");
     let mut parts = started(dir.path());
     std::fs::write(parts.file(1), "ครึ่ง").unwrap();
-    parts.finish(1, 4000, String::new()).unwrap();
-    parts.finish(2, 10, String::new()).unwrap();
+    parts.finish(1, made(4000)).unwrap();
+    parts.finish(2, made(10)).unwrap();
     doubt(dir.path(), ID);
-    let mut parts = Parts::open(dir.path(), ID).unwrap();
+    let mut parts = open(dir.path());
     assert!(parts.in_doubt());
-    parts.drop_bad(|_, _| true).unwrap();
+    parts.drop_bad(|_, _| Some(true)).unwrap();
     let done: Vec<bool> = (0..3).map(|n| parts.is_done(n)).collect();
     assert_eq!(done, [true, false, false]);
-    assert!(!Parts::open(dir.path(), ID).unwrap().in_doubt());
-    parts.drop_bad(|_, _| false).unwrap();
+    assert!(!open(dir.path()).in_doubt());
+    parts.drop_bad(|_, _| Some(false)).unwrap();
     assert_eq!(parts.next(), Some(0), "ถอดดูแล้วเสีย");
 }
 
@@ -175,6 +190,75 @@ fn a_barred_film_keeps_only_the_reason() {
     parts.bar("ต้นฉบับมีจุดเสีย");
     assert_eq!(listing(&parts.dir), ["segments.json"]);
     assert_eq!(kept(dir.path(), ID), None);
-    let read = Parts::open(dir.path(), ID).unwrap();
+    let read = open(dir.path());
     assert_eq!(read.barred(), Some("ต้นฉบับมีจุดเสีย"));
+}
+
+/// หยุดก่อนถอดดูจบ ท่อนยังอยู่ และครั้งหน้ายังต้องถอดดู
+#[test]
+fn stopping_the_check_leaves_the_doubt() {
+    let dir = TempDir::new("venc-keep-halfway");
+    started(dir.path());
+    doubt(dir.path(), ID);
+    let mut parts = open(dir.path());
+    parts.drop_bad(|_, _| None).unwrap();
+    let again = open(dir.path());
+    assert!(again.in_doubt() && again.is_done(0));
+}
+
+/// ต่อไม่ผ่านแล้วเจอว่าท่อนหนึ่งเสีย ทำท่อนนั้นใหม่แล้วได้ลองต่ออีกรอบ · ท่อนดีหมดยังจำว่าเคยต่อไม่ผ่าน
+#[test]
+fn a_bad_piece_explains_the_failed_join() {
+    let dir = TempDir::new("venc-keep-stumble");
+    let mut parts = started(dir.path());
+    parts.stumble();
+    let mut parts = open(dir.path());
+    assert!(parts.stumbled() && parts.in_doubt());
+    parts.drop_bad(|_, _| Some(true)).unwrap();
+    assert!(parts.stumbled());
+    parts.drop_bad(|_, _| Some(false)).unwrap();
+    assert!(!open(dir.path()).stumbled());
+}
+
+/// โปรแกรมอื่นจับสมุดไว้ รอให้ปล่อย · ไม่ปล่อยบอกเหตุ ไม่ถือว่าไม่มีท่อน และไม่ลบอะไร
+#[test]
+fn a_book_that_cannot_be_read_is_not_a_missing_one() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = TempDir::new("venc-keep-locked");
+    let book = started(dir.path()).dir.join(BOOK);
+    let hold = || {
+        let mut file = std::fs::File::options();
+        file.read(true).share_mode(0).open(&book).unwrap()
+    };
+    let held = hold();
+    let why = Parts::open(dir.path(), ID).err().unwrap();
+    assert!(why.contains("อ่านสมุดจดท่อน"), "{why}");
+    assert!(discard(dir.path(), ID).is_err());
+    drop(held);
+    let held = hold();
+    std::thread::scope(|s| {
+        s.spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            drop(held);
+        });
+        assert_eq!(open(dir.path()).next(), Some(1));
+    });
+}
+
+#[test]
+fn flaws_of_every_piece_are_added_up() {
+    let dir = TempDir::new("venc-keep-flaws");
+    let mut parts = started(dir.path());
+    for n in 1..3 {
+        parts
+            .finish(
+                n,
+                Made {
+                    flaws: 2,
+                    ..made(5)
+                },
+            )
+            .unwrap();
+    }
+    assert_eq!(open(dir.path()).flaws(), 4);
 }

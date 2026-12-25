@@ -7,7 +7,7 @@ use std::time::Instant;
 use super::super::args::{VideoJob, known};
 use super::super::source::{self, SourceInfo};
 use super::super::spec::{EncodeJob, EncodeSpec, Problem};
-use super::super::{Ctx, Step, exe, look, problems, size, tracks};
+use super::super::{Ctx, Step, exe, look, problems, side_files, size, tracks};
 use super::home::{Home, TrialFile};
 use super::trial::{self, Trial};
 use super::vary::{Rung, rungs};
@@ -255,7 +255,7 @@ impl Room<'_> {
     fn encode(&self, n: usize, rung: &Rung, job: &EncodeJob) -> Result<Vec<Trial>, ApplyProblem> {
         let bad = |why: String| fail("tool", "ลองเข้ารหัสไม่สำเร็จ", vec![why]);
         // ไฟล์ลองเป็น MKV เสมอ เก็บได้ทุกชนิดภาพและหน้าเทียบเปิดได้ · บิตเรตของโหมดตั้งขนาดคิดจากทั้งเรื่อง
-        let mut trying = job.clone();
+        let mut trying = side_files::for_trial(job);
         trying.spec.container = "mkv".into();
         trying.scene = trying.scene.filter(|s| !matches!(s, SceneJob::Join(_)));
         let mut src = self.src.clone();

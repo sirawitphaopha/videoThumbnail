@@ -1,11 +1,12 @@
 //! โฟลเดอร์ชั่วคราวของงานหนึ่งงาน อยู่ข้างปลายทาง ลบเองทั้งโฟลเดอร์เมื่องานจบ หยุด หรือล้ม (BUGS ข้อ 1068)
 //! อยู่ไดรฟ์เดียวกับปลายทาง ไฟล์เสร็จแล้วเปลี่ยนชื่อทันที ไม่ต้องคัดลอกหลายสิบ GB และไม่กินที่ของไดรฟ์ระบบ
-//! ไฟดับกลางทาง ตัวกวาดตอนเปิดโปรแกรม (app/inflight.rs) ลบไฟล์ตามชื่อที่จดไว้ ชื่อทุกไฟล์จึงมีคำว่า partial
+//! ไฟดับกลางทาง หรือไดรฟ์ถูกถอดจนลบไม่ได้ ตัวกวาดตอนเปิดโปรแกรม (app/inflight.rs) ลบไฟล์ตามชื่อที่จดไว้ ชื่อทุกไฟล์จึงมีคำว่า partial
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::app::inflight::{Kind, Tracked, track};
+use crate::app::outfile::is_away;
 
 /// Windows เริ่มโปรแกรมในโฟลเดอร์ที่ที่อยู่ยาวเกิน 260 ตัวไม่ได้ เผื่อชื่อไฟล์สถิติไว้
 const MAX_CWD: usize = 210;
@@ -99,14 +100,30 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        for d in [&self.dir, &self.cwd] {
-            // เครื่องมือที่เพิ่งถูกหยุดกับโปรแกรมกันไวรัสถือไฟล์ต่ออีกชั่วครู่
-            for _ in 0..20 {
-                if !d.exists() || std::fs::remove_dir_all(d).is_ok() {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(100));
+        let gone = [&self.dir, &self.cwd].map(|d| removed(d));
+        if gone.contains(&false) {
+            for file in self.tracked.get_mut() {
+                file.leave();
             }
         }
     }
 }
+
+/// ลบทั้งโฟลเดอร์ ลบไม่ได้ได้ false · ไดรฟ์ที่ถอดไปแล้วไม่ใช่ลบแล้ว
+fn removed(dir: &Path) -> bool {
+    // เครื่องมือที่เพิ่งถูกหยุดกับโปรแกรมกันไวรัสถือไฟล์ต่ออีกชั่วครู่
+    for _ in 0..20 {
+        if is_away(dir) {
+            return false;
+        }
+        if !dir.exists() || std::fs::remove_dir_all(dir).is_ok() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
+#[cfg(test)]
+#[path = "scratch_tests.rs"]
+mod tests;

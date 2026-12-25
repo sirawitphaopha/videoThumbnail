@@ -176,15 +176,18 @@ pub fn follow(scene: &mut Scene, home: &Home) {
 
 /// โปรแกรมเปลี่ยนชื่อหรือห่อไฟล์ใหม่เอง คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
 /// ห่อ MP4 เป็น MKV แล้วทั้งเลขเรื่อง ชื่อ และขนาดเปลี่ยนพร้อมกัน ไม่บอกตรงนี้ฉากหลุดจากเรื่อง · ไฟล์ที่ตัดจากฉากก็ตามไปด้วย
-pub fn moved(scenes: &mut [Scene], pairs: &[(String, String)]) {
+/// 🔴 เลขเรื่องต้องเปลี่ยนตาม id_of ด้วย คลังยังจำเลขเดิมคู่กับที่อยู่เดิม follow จะเขียนที่อยู่เดิมกลับมา
+pub fn moved(scenes: &mut [Scene], pairs: &[(String, String)], id_of: impl Fn(&str) -> String) {
     for (from, to) in pairs {
         let from = key(from);
-        let places = scenes.iter_mut().flat_map(|s| {
-            let cuts = s.files.iter_mut().map(|f| &mut f.path);
-            std::iter::once(&mut s.file.path).chain(cuts)
-        });
-        for path in places.filter(|path| key(path) == from) {
-            path.clone_from(to);
+        for scene in &mut *scenes {
+            if key(&scene.file.path) == from {
+                scene.file.path.clone_from(to);
+                scene.movie = scene.movie.take().map(|_| id_of(to));
+            }
+            for cut in scene.files.iter_mut().filter(|f| key(&f.path) == from) {
+                cut.path.clone_from(to);
+            }
         }
     }
 }

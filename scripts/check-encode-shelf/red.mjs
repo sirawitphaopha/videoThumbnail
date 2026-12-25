@@ -175,6 +175,21 @@ export const CASES = [
     want: "กดแล้วครบทุกอย่างที่เห็น",
   },
   {
+    name: "ใบตรวจขึ้นว่าครบทั้งที่ซับหาย",
+    hurt: hears(
+      "venc_shelf_more",
+      '(r) => { for (const row of r.proof) if (row.verdict === "lost") row.verdict = "whole"; }',
+    ),
+    scene: "ใบตรวจ",
+    want: "แถวที่หายบอกทั้งสองเลข",
+  },
+  {
+    name: "ใบตรวจไม่เตือนให้เก็บต้นฉบับ",
+    css: "[data-es-short] { display: none !important; }",
+    scene: "ใบตรวจ",
+    want: "บอกว่าอะไรไม่ครบและให้เก็บต้นฉบับ",
+  },
+  {
     name: "ช่องเมนูเตี้ยลงแล้วไม่เลื่อนตาม",
     file: "src/components/Sidebar.tsx",
     from: "size.observe(box);",

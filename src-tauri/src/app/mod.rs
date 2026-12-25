@@ -18,6 +18,7 @@ pub mod latest;
 pub mod library;
 pub mod lock;
 pub mod long_path;
+pub mod moved;
 pub mod outfile;
 pub mod precheck;
 pub mod rename;

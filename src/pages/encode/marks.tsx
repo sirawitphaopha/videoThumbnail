@@ -34,6 +34,7 @@ import {
   IcMoon,
   IcNothing,
   IcPower,
+  IcRehearse,
   IcSparkle,
   IcWarn,
 } from "../../components/icons/encode";
@@ -86,6 +87,7 @@ export const modeMark = (mode: keyof typeof MODE, size = 12) => draw(MODE[mode],
 /** ขั้นที่กำลังทำ คำมาจาก Rust (vencode/meter.rs) */
 const PHASE: [string, Mark][] = [
   ["หา crf", IcGauge],
+  ["ซ้อม", IcRehearse],
   ["เสียง", IcGraph],
   ["รวม", IcBox],
   ["ตรวจ", IcCheck],

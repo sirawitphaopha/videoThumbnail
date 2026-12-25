@@ -1,8 +1,25 @@
 //! ค่าละเอียดเป็นตัวเลือกของ exe (BUGS ข้อ 1154) · ชื่อกับชนิดอ่านจากข้อมูลช่องชุดเดียวกับหน้าจอ (fields.rs) วิธีเขียนอ่านจากตาราง (tongue.rs)
 //! exe รับได้มากกว่าตัวที่แนบ ค่าที่ ffmpeg ส่งให้ไม่ได้ (later encoder) กับค่าที่ mod เพิ่มเอง ใช้ได้ที่นี่ที่เดียว
 use super::super::fields::{self, Field, Kind, Usable};
+use super::super::parse::FILE_WHY;
+use super::super::side_files::WRITES_WHY;
 use super::Engine;
 use super::tongue::Switches;
+
+/// ไฟล์เข้าออกของตัวเข้ารหัสทั้งห้า · หลายชื่อไม่มีในข้อมูลช่อง ปล่อยผ่านแล้วพิมพ์ --recon ทับหนังได้
+const IN_OUT: [&str; 11] = [
+    "input",
+    "output",
+    "recon",
+    "reconstruction",
+    "config",
+    "stats",
+    "stat-file",
+    "fpf",
+    "first-pass",
+    "second-pass",
+    "log-file",
+];
 
 fn field(e: &Engine, name: &str) -> Option<&'static Field> {
     fields::of(e.tongue.codec)?.exact(name)
@@ -86,6 +103,15 @@ pub fn dropped(e: &Engine, name: &str, value: &str, usual: Option<&str>) -> bool
     words(e, name, value).is_empty() && usual.is_some_and(|u| u != value)
 }
 
+/// พิมพ์ชื่อนี้เองไม่ได้เพราะอะไร
+fn kept(e: &Engine, name: &str) -> Option<String> {
+    match field(e, name) {
+        Some(field) if field.writes => Some(WRITES_WHY.into()),
+        Some(_) => why_not(e, name),
+        None => IN_OUT.contains(&name).then(|| FILE_WHY.into()),
+    }
+}
+
 /// แยกช่องพิมพ์ค่าเพิ่มเอง · ต่อท้ายคำสั่งของ exe จึงใช้ชื่อของ exe ไม่ใช่ของ ffmpeg
 pub fn extra(e: &Engine, text: &str) -> Result<Vec<String>, String> {
     let words = super::super::params::split_words(text)?;
@@ -95,7 +121,7 @@ pub fn extra(e: &Engine, text: &str) -> Result<Vec<String>, String> {
         if let Some(long) = word.strip_prefix("--") {
             let name = long.split('=').next().unwrap_or(long);
             let name = name.strip_prefix("no-").unwrap_or(name);
-            if let Some(why) = why_not(e, name).filter(|_| field(e, name).is_some()) {
+            if let Some(why) = kept(e, name) {
                 return Err(format!("--{name} {why}"));
             }
             // แบบที่คั่นด้วย = ค่ามากับชื่อแล้ว

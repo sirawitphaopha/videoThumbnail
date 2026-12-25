@@ -19,6 +19,7 @@ mod pairs;
 mod rates;
 mod words;
 
+pub(super) use fill::FILE_WHY;
 use fill::Fill;
 use words::Program;
 

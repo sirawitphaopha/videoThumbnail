@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::scene::edit::follow;
+use crate::scene::edit::{follow, moved};
 use crate::scene::testkit::scene;
 
 fn movie(id: &str, path: &str, size: u64) -> Movie {
@@ -227,4 +227,21 @@ fn an_adult_scene_stays_adult_when_its_film_leaves_the_shelf() {
     // ไฟล์ในโฟลเดอร์ผู้ใหญ่ที่ยังไม่ได้อ่านโฟลเดอร์
     let fresh = Films::of(&[], &[], &libraries()).with_guest("D:\\หนัง\\ผู้ใหญ่\\b.mkv", 1);
     assert!(fresh.at("D:\\หนัง\\ผู้ใหญ่\\b.mkv").unwrap().adult);
+}
+
+/// 🔴 ห่อ MP4 เป็น MKV คลังยังจำเลขเรื่องเดิมคู่กับที่อยู่เดิมจนกว่าจะอ่านโฟลเดอร์รอบใหม่ ฉากต้องไม่โดนเขียนที่อยู่เดิมกลับ (AUDIT encode ข้อ 2)
+#[test]
+fn a_wrapped_film_keeps_its_scenes_before_and_after_the_next_scan() {
+    let (old, new) = ("D:\\หนัง\\ก.mp4", "D:\\หนัง\\ก.mkv");
+    let mut all = vec![of(Some("m1"), old)];
+    moved(&mut all, &[(old.into(), new.into())], |_| "m9".into());
+    let here = answer(Away::No);
+    let before = films(&[movie("m1", old, 500)], &[]);
+    let scenes = all.clone();
+    follow(&mut all[0], &before.homes(&scenes, &here)[0]);
+    assert_eq!(all[0].file.path, new);
+    let after = films(&[movie("m9", new, 640)], &[parked("m1", old)]);
+    let scenes = all.clone();
+    follow(&mut all[0], &after.homes(&scenes, &here)[0]);
+    assert_eq!((all[0].movie.clone(), all[0].file.size), (id("m9"), 640));
 }

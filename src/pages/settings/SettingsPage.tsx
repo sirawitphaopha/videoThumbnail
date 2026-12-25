@@ -10,6 +10,7 @@ import { setBits } from "./setBits";
 import SetNav from "./SetNav";
 import SecCard, { SecGroup, WarmSections } from "./SecCard";
 import ExeCard from "../encode/exe/ExeCard";
+import RehearseRow from "../encode/RehearseRow";
 import SetCardsFiles from "./SetCardsFiles";
 import SetCardsLinkAv from "./SetCardsLinkAv";
 import SetCardsShelf from "./SetCardsShelf";
@@ -84,6 +85,7 @@ export default function SettingsPage() {
           <SecGroup ids={["vencoders"]} sec={c1.sec}>
             <SecCard id="vencoders" sec={c1.sec}>
               <ExeCard shown={c1.sec === "vencoders"} />
+              <RehearseRow />
             </SecCard>
           </SecGroup>
           <SecGroup ids={["playback"]} sec={c1.sec}>

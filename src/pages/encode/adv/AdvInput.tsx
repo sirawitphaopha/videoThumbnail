@@ -6,7 +6,7 @@ import ThaiInput from "../../../components/ThaiInput";
 import { Range, Switch } from "../../../components/ui";
 import { sayValue, type AdvField } from "../../../lib/encode/advFields";
 import type { FieldChoice } from "../../../lib/encode/fields";
-import { pickAdvFile } from "../pick";
+import { pickAdvFile, pickAdvSave } from "../pick";
 import { fieldMark, UNSET_MARK, wordMark } from "./advMarks";
 import AdvNum from "./AdvNum";
 import type { RowState } from "./advRowState";
@@ -108,16 +108,18 @@ function Control({ s, act }: Omit<Props, "speed">) {
         </button>
       );
     }
-    case "file":
+    case "file": {
+      const browse = f.writes ? "ตั้งชื่อไฟล์ใหม่" : "เลือกไฟล์จากเครื่อง";
+      const pick = f.writes ? pickAdvSave : pickAdvFile;
       return (
         <>
           <TextBox s={word ? { ...s, text: "" } : s} onType={type} bad={bad}>
             <button
               type="button"
               className="icon-btn"
-              aria-label="เลือกไฟล์จากเครื่อง"
-              title="เลือกไฟล์จากเครื่อง"
-              onClick={() => void pickAdvFile(f.name).then((path) => path && type(path))}
+              aria-label={browse}
+              title={browse}
+              onClick={() => void pick(f.name).then((path) => path && type(path))}
               data-adv-browse
             >
               <IcFolder size={15} />
@@ -126,6 +128,7 @@ function Control({ s, act }: Omit<Props, "speed">) {
           <Words s={s} act={act} />
         </>
       );
+    }
     default:
       return <TextBox s={s} onType={type} bad={bad} />;
   }

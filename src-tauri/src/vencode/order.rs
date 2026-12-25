@@ -9,7 +9,7 @@ use super::exe::stage::{Ran, Round, raw_name};
 use super::pieces::{Line, Piece, quoted};
 use super::proc::{self, Failure, Progress};
 use super::scratch::Scratch;
-use super::{Ctx, command_text, why};
+use super::{Ctx, command_text, side_files, why};
 use crate::app::tools::ToolFail;
 
 pub struct Order<'a> {
@@ -94,6 +94,10 @@ impl Order<'_> {
         scratch: &Scratch,
         on: &mut dyn FnMut(&Progress),
     ) -> Result<Ran, String> {
+        // ด่านสุดท้ายก่อนเปิดตัวเข้ารหัส การลองช่วงสั้นไม่ได้ผ่านตัวเช็กก่อนเริ่มทุกทาง
+        if let Some(movie) = side_files::movie_in(&self.job.spec.video) {
+            return Err(format!("{movie} อยู่ในค่าของตัวเข้ารหัสและอาจถูกเขียนทับ จึงไม่เริ่ม"));
+        }
         if let Some((engine, line)) = &self.encoder {
             let round = Round {
                 job: self.job,

@@ -107,6 +107,12 @@ pub struct Field {
     /// encoder คือใช้ได้เมื่อเลือกตัวเข้ารหัสต้นฉบับ (exe/)
     #[serde(default)]
     later: String,
+    /// ตัวเข้ารหัสเขียนไฟล์นี้ออก ไม่ใช่อ่าน (side_files.rs)
+    #[serde(default)]
+    pub writes: bool,
+    /// นามสกุลของไฟล์ที่เขียนแล้วกลับมาใช้ซ้ำ มีอยู่แล้วก็ใช้ได้
+    #[serde(default, rename = "ownExt")]
+    pub own_ext: String,
     /// ชื่ออีกแบบของค่าเดียวกัน
     #[serde(default)]
     pub same: String,

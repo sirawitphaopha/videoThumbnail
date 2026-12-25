@@ -29,6 +29,7 @@ import { ARROW } from "../QueueRow";
 import Sec from "../Sec";
 import FileCard from "./FileCard";
 import MadeCommand from "./MadeCommand";
+import MadeProof from "./MadeProof";
 import MadeUsed from "./MadeUsed";
 
 const MARK: Record<FactField, React.ReactNode> = {
@@ -47,6 +48,7 @@ export default function MadeInside({ it, more }: { it: EncodedItem; more: Encode
   return (
     <div className="enc-secs">
       <Facts more={more} />
+      <MadeProof more={more} />
       <MadeUsed it={it} more={more} />
       <MadeCommand commands={more?.commands ?? null} />
       <Outcome it={it} more={more} />

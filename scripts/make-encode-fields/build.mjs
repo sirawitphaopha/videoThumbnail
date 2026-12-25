@@ -6,6 +6,16 @@ import { shapeOf } from "./shape.mjs";
 const NOT_OURS = "เรื่องไฟล์เข้าออก โปรแกรมจัดการให้";
 const REPORT = "เป็นการรายงานผลของโปรแกรมต้นฉบับ ไม่มีผลกับภาพ";
 const NOT_YET = "ffmpeg ที่แนบส่งค่านี้ให้ตัวเข้ารหัสไม่ได้";
+/** ช่องที่ตัวเข้ารหัสเขียนไฟล์ออก ไม่ใช่อ่าน · ownExt คือไฟล์ที่เขียนแล้วกลับมาใช้ซ้ำได้ (AUDIT encode ข้อ 1) */
+const WRITES = {
+  "dump-yuv": {},
+  "tcfile-out": {},
+  "opencl-clbin": { ownExt: "clbin" },
+  "analysis-save": {},
+  "analysis-reuse-file": {},
+  csv: {},
+  recon: {},
+};
 /** ตัวเลือกของ ffmpeg ที่โปรแกรมใส่เองจากช่องอื่น ตรงกับ MANAGED ใน vencode/params.rs */
 const MANAGED = /^-(ss|to|t|pass|passlogfile|pix_fmt|crf|b:v|r|fps_mode|enc_time_base|frames:v|loglevel|vf)\b/;
 
@@ -60,9 +70,10 @@ function field(item, [tab, group], layout, { all, words }) {
     ...(whole && { whole }),
     ...(Array.isArray(fixed.parts) && { parts: parts(fixed.parts, item, all) }),
     ...how,
+    ...(shape.kind === "file" && WRITES[item.name] && { writes: true, ...WRITES[item.name] }),
     ...(parent && { parent: { name: parent, off } }),
     def: fixed.def ?? item.default,
-    range: rangeText(shape, item.range),
+    range: fixed.range ?? rangeText(shape, item.range),
     what: words[item.name] ?? fixed.what ?? item.what,
     tip: fixed.tip ?? item.tip ?? "",
   };

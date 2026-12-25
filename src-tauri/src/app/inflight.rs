@@ -6,8 +6,10 @@
 //! ② Ready ไฟล์ที่เขียนและตรวจครบแล้ว ปลายทางหายไป (ไฟล์เดิมลงถังขยะไปแล้ว) ย้ายเข้าชื่อจริงให้ ปลายทางยังอยู่ ลบไฟล์ทำค้าง
 //!   โฟลเดอร์ชั่วคราวของงาน encode ก็จดแบบ Temp ลบเฉพาะไฟล์ข้างในที่ชื่อขึ้นต้นด้วย partial แล้วลบโฟลเดอร์เมื่อว่าง (BUGS ข้อ 1068)
 //! ③ Old ไฟล์รุ่นก่อนที่ย้ายหลบ ปลายทางหาย ย้ายกลับที่เดิม ปลายทางมีแล้ว ส่งลงถังขยะ
+//! ลบไม่ได้เพราะไดรฟ์ไม่ได้ต่อหรือไฟล์ถูกถือไว้ ชื่ออยู่ในทะเบียนต่อ ลองใหม่ทุกครั้งที่เปิดโปรแกรม (BUGS ข้อ 1217)
 //! กันลบไฟล์ของผู้ใช้ผิดตัว ชื่อที่ลบหรือย้ายต้องมีคำว่า partial หรือ .old เท่านั้น
 use crate::app::lock::LockExt;
+use crate::app::outfile::{drive_is_fixed, is_away};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -33,11 +35,14 @@ pub struct Entry {
 struct State {
     file: Option<PathBuf>,
     items: Vec<Entry>,
+    /// ของรอบก่อนบนไดรฟ์ถอดได้กับเครือข่าย รอ revisit
+    far: Vec<Entry>,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
     file: None,
     items: vec![],
+    far: vec![],
 });
 
 fn persist(s: &State) {
@@ -53,6 +58,8 @@ fn persist(s: &State) {
 /// ตัวจับไฟล์ที่จดไว้ หลุดขอบเขตแล้วชื่อออกจากทะเบียน (ไม่ลบไฟล์ งานลบหรือย้ายเอง)
 pub struct Tracked {
     path: String,
+    /// ลบไฟล์นี้ไม่ได้ ชื่อค้างในทะเบียนไว้ให้ตัวกวาดตอนเปิดครั้งหน้า
+    left: bool,
 }
 
 impl Tracked {
@@ -66,10 +73,18 @@ impl Tracked {
         persist(&s);
         Ok(())
     }
+
+    /// งานจบแล้วแต่ลบไฟล์ไม่ได้ เช่น ไดรฟ์ถูกถอดไปกลางงาน
+    pub fn leave(&mut self) {
+        self.left = true;
+    }
 }
 
 impl Drop for Tracked {
     fn drop(&mut self) {
+        if self.left {
+            return;
+        }
         // ทะเบียนเสีย ไม่แตะ ชื่อที่ค้างไว้ตัวกวาดตอนเปิดครั้งหน้าจัดการเอง
         let Ok(mut s) = STATE.lock_strict() else {
             return;
@@ -93,7 +108,10 @@ pub fn track(path: &Path, target: Option<&Path>, kind: Kind) -> Result<Tracked, 
         kind,
     });
     persist(&s);
-    Ok(Tracked { path: p })
+    Ok(Tracked {
+        path: p,
+        left: false,
+    })
 }
 
 /// ชื่อแบบที่โปรแกรมตั้งให้ไฟล์ทำค้างเท่านั้น
@@ -168,18 +186,62 @@ pub fn sweep(items: &[Entry]) -> Vec<String> {
     out
 }
 
-/// ตอนเปิดโปรแกรม · อ่านทะเบียนของรอบก่อน กวาด แล้วเริ่มทะเบียนใหม่ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนเขียนไฟล์)
+/// กวาดแล้วยังเหลืออยู่ หรือไดรฟ์ไม่ได้ต่อจึงยังไม่รู้ จำไว้ลองครั้งหน้า · โฟลเดอร์ที่เหลือแต่ไฟล์ของผู้ใช้ไม่ใช่ของเราแล้ว
+fn remains(e: &Entry) -> bool {
+    let p = Path::new(&e.path);
+    if !ours(p, e.kind) {
+        return false;
+    }
+    if !p.is_dir() {
+        return p.exists() || is_away(p);
+    }
+    let names = std::fs::read_dir(p).into_iter().flatten().flatten();
+    let names: Vec<_> = names.map(|f| f.file_name()).collect();
+    let made_here =
+        |n: &std::ffi::OsString| n.to_string_lossy().to_lowercase().starts_with("partial");
+    names.is_empty() || names.iter().any(made_here)
+}
+
+/// กวาดชุดนี้ คืนที่ยังเหลือกับประโยคบอกว่าทำอะไรไปบ้าง
+fn clean(mut items: Vec<Entry>) -> (Vec<Entry>, Vec<String>) {
+    let notes = sweep(&items);
+    items.retain(remains);
+    (items, notes)
+}
+
+/// ของรอบก่อนบนไดรฟ์ถอดได้กับเครือข่าย · เครื่องที่แชร์ปิดอยู่ตอบช้าได้เป็นนาที ห้ามเรียกจากทางที่เปิดโปรแกรมรออยู่
+pub fn revisit() -> Vec<String> {
+    let far = match STATE.lock_strict() {
+        Ok(mut s) => std::mem::take(&mut s.far),
+        Err(_) => return vec![],
+    };
+    if far.is_empty() {
+        return vec![];
+    }
+    let (left, notes) = clean(far.clone());
+    if let Ok(mut s) = STATE.lock_strict() {
+        s.items.retain(|e| !far.contains(e) || left.contains(e));
+        persist(&s);
+    }
+    notes
+}
+
+/// ตอนเปิดโปรแกรม · อ่านทะเบียนของรอบก่อน กวาด แล้วเริ่มทะเบียนใหม่จากที่ยังลบไม่ได้ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนเขียนไฟล์)
 pub fn init(file: PathBuf) -> Vec<String> {
     let old: Vec<Entry> = std::fs::read(&file)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let notes = sweep(&old);
+    let near = |e: &Entry| drive_is_fixed(Path::new(&e.path));
+    let (here, far): (Vec<Entry>, Vec<Entry>) = old.iter().cloned().partition(near);
+    let (left, notes) = clean(here);
     let Ok(mut s) = STATE.lock_strict() else {
         return notes;
     };
     s.file = Some(file);
     s.items.retain(|e| !old.contains(e));
+    s.items.extend(left.into_iter().chain(far.iter().cloned()));
+    s.far = far;
     persist(&s);
     notes
 }

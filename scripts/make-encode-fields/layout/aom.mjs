@@ -1,6 +1,6 @@
 // ค่าของ aom อยู่แท็บไหน หัวข้อไหน (รายงานข้อ 15.1.1)
 import { MATRIX, PRIMARIES, TRANSFER } from "../colors.mjs";
-import { choices, plain } from "../shape.mjs";
+import { GRAIN_TABLE, choices, plain } from "../shape.mjs";
 
 const PERCENT = { kind: "number", min: 0, step: 1, unit: "%" };
 const FRAMES = { kind: "number", min: 0, step: 1, unit: "เฟรม" };
@@ -132,6 +132,7 @@ export default {
     "enable-angle-delta": ["enable-directional-intra", "0"],
   },
   set: {
+    "film-grain-table": GRAIN_TABLE,
     "cpu-used": { kind: "number", min: 0, max: 8, step: 1 },
     tune: { kind: "choice", choices: plain("psnr ssim") },
     monochrome: { kind: "switch" },

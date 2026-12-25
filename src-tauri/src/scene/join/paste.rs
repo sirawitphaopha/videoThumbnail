@@ -1,11 +1,16 @@
 //! ต่อชิ้นที่ตัดแล้วเป็นไฟล์เดียวโดยไม่เข้ารหัสใหม่ (BUGS ข้อ 1112 · แผน encode ชั้น 2.5)
 //! บอก ffmpeg ว่าแต่ละชิ้นยาวเท่าภาพของชิ้นนั้น ไม่บอกแล้วมันใช้ความยาวทั้งไฟล์ซึ่งเสียงก้อนสุดท้ายยื่นเลยภาพ รอยต่อห่าง 123 มิลลิวินาทีแทน 42
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+
+use serde_json::Value;
 
 use super::super::cut::SLACK;
 use super::super::cut::check::{prints, times, wrong};
 use super::super::cut::copy::{attach, clean_tags, ffmpeg, text, words};
+use super::super::cut::packets::PATIENCE;
 use super::super::shots::Miss;
+use crate::app::tools::run_tool_timeout;
 use crate::vencode::Ctx;
 use crate::vencode::args::head;
 use crate::vencode::scratch::Scratch;
@@ -75,7 +80,50 @@ pub fn run(
 /// ถอดภาพดูรอบรอยต่อข้างละเท่านี้เฟรม ตัวถอดจำภาพไว้จัดลำดับได้ไม่เกินสิบหกภาพ
 const AROUND: usize = 16;
 
-/// ไฟล์รวมมีทุกเฟรมของทุกชิ้น เวลาต่อเนื่อง และรอยต่อถอดออกมาเป็นภาพเดียวกับในชิ้น ตามลำดับเดิม
+/// ฟังหลังรอยต่อเท่านี้วินาที
+const LISTEN: f64 = 2.0;
+
+/// ก้อนเสียงที่ถอดออกมาได้จริงของแต่ละแทร็ก ตั้งแต่วินาทีนี้ไป LISTEN วินาที · ก้อนที่ถอดไม่ได้ไม่นับ
+fn heard(tools: &Path, file: &Path, from: f64) -> Result<Vec<u64>, Miss> {
+    let line = format!(
+        "-v error -of json -count_frames -select_streams a -read_intervals {from:.6}%+{LISTEN} -show_entries stream=nb_read_frames"
+    );
+    let mut args: Vec<OsString> = line.split(' ').map(OsString::from).collect();
+    args.push(file.into());
+    let out = run_tool_timeout(tools, "ffprobe", &args, PATIENCE).map_err(Miss::Broken)?;
+    let read: Value = serde_json::from_slice(&out.stdout)
+        .map_err(|e| Miss::Broken(format!("ถอดเสียงมาตรวจไม่ได้ {e}")))?;
+    let tracks = read["streams"].as_array().into_iter().flatten();
+    let count = |track: &Value| {
+        track["nb_read_frames"]
+            .as_str()
+            .and_then(|n| n.parse().ok())
+    };
+    Ok(tracks.map(|track| count(track).unwrap_or(0)).collect())
+}
+
+/// เสียงหลังรอยต่อถอดได้พอ ๆ กับในชิ้น · ก้อนที่คร่อมรอยต่อกับที่ตัวถอดต้องตั้งหลักใหม่หายได้ จึงยอมให้ขาดหนึ่งในสี่
+fn check_sound(tools: &Path, pieces: &[Piece], made: &Path) -> Result<(), Miss> {
+    let mut start = 0.0;
+    for (n, piece) in pieces.iter().enumerate() {
+        if n > 0 {
+            let (own, got) = (heard(tools, &piece.file, 0.0)?, heard(tools, made, start)?);
+            for (track, want) in own.iter().enumerate() {
+                let got = got.get(track).copied().unwrap_or(0);
+                if got * 4 < want * 3 {
+                    let (scene, track) = (n + 1, track + 1);
+                    return Err(wrong(&format!(
+                        "เสียงแทร็กที่ {track} ของฉากที่ {scene} ในไฟล์รวมหาย"
+                    )));
+                }
+            }
+        }
+        start += piece.seconds;
+    }
+    Ok(())
+}
+
+/// ไฟล์รวมมีทุกเฟรมของทุกชิ้น เวลาต่อเนื่อง และรอยต่อถอดออกมาเป็นภาพเดียวกับในชิ้น ตามลำดับเดิม เสียงหลังรอยต่อไม่หาย
 pub fn check(tools: &Path, pieces: &[Piece], made: &Path) -> Result<Vec<f64>, Miss> {
     let whole = times(tools, made)?;
     let mut want = vec![];
@@ -118,6 +166,7 @@ pub fn check(tools: &Path, pieces: &[Piece], made: &Path) -> Result<Vec<f64>, Mi
             return Err(wrong("ภาพตรงรอยต่อไม่ตรงกับในฉาก"));
         }
     }
+    check_sound(tools, pieces, made)?;
     Ok(whole)
 }
 

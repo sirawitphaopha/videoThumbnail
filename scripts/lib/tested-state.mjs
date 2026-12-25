@@ -80,6 +80,16 @@ export function finish(root, { at, files }, ok) {
   return moved;
 }
 
+/** พี่กันสั่งเทสตัวติดตั้งแยก (BUGS ข้อ 1198) ตัวบังคับ test-order-guard จดเวลาที่สั่งไว้ ใช้ได้ 12 ชั่วโมง */
+export function ordered(root, now = Date.now()) {
+  try {
+    const { at } = JSON.parse(readFileSync(join(root, "src-tauri/target/install-order.json"), "utf8"));
+    return at <= now && now - at < 12 * 3600e3;
+  } catch {
+    return false;
+  }
+}
+
 /** สร้างตัวติดตั้งได้ไหม · ok กับเหตุผลที่ไม่ได้ · files คือไฟล์ที่เปลี่ยนหลังเทสผ่าน */
 export function verdict(root) {
   let stamp;

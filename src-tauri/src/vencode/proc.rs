@@ -28,6 +28,23 @@ pub struct Log {
     /// ข้อผิดพลาดชุดแรก ๆ
     pub errors: Vec<String>,
     pub error_count: u64,
+    /// ข้อผิดพลาดที่บ่นว่าหาภาพอ้างอิงไม่เจอ นับอยู่ใน error_count ด้วย
+    pub lost_refs: u64,
+}
+
+/// หนังจากแผ่นเข้ารหัสแบบ open GOP เริ่มถอดกลางเรื่องแล้วภาพก่อนจุดเริ่มอ้างถึงภาพที่ไม่ได้อ่าน ภาพพวกนั้นถูกทิ้งอยู่แล้ว
+/// ลองกับ H.264 และ HEVC ทั้ง MKV กับ TS ภาพที่ได้ตรงกับถอดจากต้นเรื่องทุกจุด (BUGS ข้อ 1217 · 26 ธ.ค. 2569)
+fn lost_ref(line: &str) -> bool {
+    [
+        "mmco: unref short failure",
+        "Missing reference picture",
+        "reference picture missing during reorder",
+        "number of reference frames",
+        "Could not find ref with POC",
+        "Error constructing the frame RPS",
+    ]
+    .iter()
+    .any(|said| line.contains(said))
 }
 
 impl Log {
@@ -35,6 +52,7 @@ impl Log {
         let bad = line.contains("[error]") || line.contains("[fatal]");
         if bad && !is_time_note(&line) {
             self.error_count += 1;
+            self.lost_refs += u64::from(lost_ref(&line));
             if self.errors.len() < TAIL_LINES {
                 self.errors.push(line.clone());
             }
@@ -47,6 +65,12 @@ impl Log {
             self.tail.pop_front();
         }
         self.tail.push_back(line);
+    }
+
+    /// จุดเสียของต้นฉบับ · jumped คือเริ่มถอดกลางเรื่อง
+    pub fn flaws(&self, jumped: bool) -> u64 {
+        let noise = if jumped { self.lost_refs } else { 0 };
+        self.error_count - noise
     }
 
     pub fn lines(&self) -> impl Iterator<Item = &String> {

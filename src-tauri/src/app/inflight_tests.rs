@@ -158,3 +158,42 @@ fn sweep_removes_job_folders_but_not_user_files() {
     assert_eq!(notes.len(), 1, "{notes:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// กวาดไม่ได้ในรอบนี้ ชื่อยังอยู่ในทะเบียน · ลบได้แล้วหรือเหลือแต่ไฟล์ของผู้ใช้ เลิกจำ (BUGS ข้อ 1217)
+#[test]
+fn what_cannot_be_removed_stays_in_the_ledger() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = tmpdir("left");
+    let away = ('A'..='Z').map(|c| PathBuf::from(format!("{c}:\\หนัง\\เรื่อง.partial-7")));
+    let away = away.into_iter().find(|p| is_away(p)).unwrap();
+    let folder = |name: &str, file: &str| {
+        let dir = d.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(file), b"x").unwrap();
+        dir
+    };
+    let easy = folder("ก.partial-1", "partial-video0.mkv");
+    let stuck = folder("ข.partial-2", "partial-video0.mkv");
+    let shared = folder("ค.partial-3", "ของผู้ใช้.mkv");
+    let mut held = std::fs::File::options();
+    let held = held
+        .read(true)
+        .share_mode(0)
+        .open(stuck.join("partial-video0.mkv"))
+        .unwrap();
+    let ledger = d.join("inflight.json");
+    let all = [&away, &easy, &stuck, &shared].map(|p| e(p, None, Kind::Temp));
+    std::fs::write(&ledger, serde_json::to_vec(&all).unwrap()).unwrap();
+    let still = || {
+        let now = pending();
+        [&away, &easy, &stuck, &shared]
+            .map(|p| now.iter().any(|x| x.path == p.display().to_string()))
+    };
+    init(ledger);
+    assert_eq!(still(), [true, false, true, false]);
+    assert_eq!(revisit(), Vec::<String>::new());
+    assert_eq!(still(), [true, false, true, false], "ไดรฟ์ยังไม่กลับมา");
+    drop(held);
+    assert!(shared.join("ของผู้ใช้.mkv").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}

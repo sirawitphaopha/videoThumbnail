@@ -65,8 +65,10 @@ mod problems_tracks;
 mod problems_view;
 mod problems_zones;
 pub(crate) mod proc;
+pub mod proof;
 pub mod queue;
 mod rate;
+mod rehearsal;
 mod rest;
 pub mod run;
 pub(crate) mod scratch;
@@ -74,6 +76,7 @@ mod script;
 pub mod segment;
 pub(crate) mod setup;
 pub mod shelf;
+mod side_files;
 pub mod size;
 pub(crate) mod slots;
 mod sound;
@@ -158,6 +161,8 @@ pub struct EncodeSet {
     pub exe_default: BTreeMap<String, String>,
     /// แม่แบบชื่อไฟล์ใหม่ แยกโฟลเดอร์ด้วย \ ว่างคือชื่อเดิม (auto/names.rs)
     pub name_rule: String,
+    /// ซ้อมสองวินาทีก่อนแปลงทั้งเรื่อง (rehearsal.rs)
+    pub rehearse: bool,
 }
 
 impl Default for EncodeSet {
@@ -169,6 +174,7 @@ impl Default for EncodeSet {
             exes: vec![],
             exe_default: BTreeMap::new(),
             name_rule: String::new(),
+            rehearse: true,
         }
     }
 }

@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::testkit::{TempDir, tools};
-use crate::scene::testkit::numbered;
+use crate::scene::testkit::{ffmpeg, numbered};
 
 #[test]
 fn the_list_names_pieces_by_short_name_and_tells_each_length() {
@@ -38,5 +38,38 @@ fn a_joined_file_that_is_not_the_pieces_in_order_is_refused() {
             panic!("ปล่อย {name}");
         };
         assert!(said.contains(why), "{name} {said}");
+    }
+}
+
+/// 🔴 FLAC สองขนาดบล็อกต่อกันแล้วภาพครบทุกเฟรม แต่ฉากหลังถอดเสียงไม่ได้ ต้องไม่ผ่าน · ขนาดเดียวกันต้องผ่าน (AUDIT encode ข้อ 5)
+#[test]
+fn a_joined_file_whose_second_scene_is_silent_is_refused() {
+    let room = TempDir::new("scene-paste-sound");
+    let make = |name: &str, block: u32| {
+        let plain = "-c:v libx264 -qp 0 -g 24 -bf 0";
+        let silent = numbered(room.path(), &format!("เงียบ-{name}"), "", plain);
+        let file = room.path().join(name);
+        let line = format!(
+            "-i {} -f lavfi -i sine=f=440:r=48000:d=3 -map 0:v -map 1:a -c:v copy -c:a flac -frame_size {block}",
+            silent.display()
+        );
+        ffmpeg(&line, &file);
+        Piece { file, seconds: 3.0 }
+    };
+    let (small, large) = (make("เล็ก.mkv", 4096), make("ใหญ่.mkv", 8192));
+    for (second, fine) in [(&small, true), (&large, false)] {
+        let pieces = [small.clone(), second.clone()];
+        let names = room.path().join("รายชื่อ.txt");
+        std::fs::write(&names, list(&pieces)).unwrap();
+        let made = room.path().join(format!("รวม-{fine}.mkv"));
+        ffmpeg(
+            &format!("-f concat -safe 0 -i {} -map 0 -c copy", names.display()),
+            &made,
+        );
+        match check(&tools(), &pieces, &made) {
+            Ok(frames) => assert!(fine && frames.len() == 144, "ปล่อยไฟล์ที่ฉากหลังเงียบ"),
+            Err(Miss::Broken(why)) => assert!(!fine && why.contains("ฉากที่ 2"), "{why}"),
+            Err(_) => panic!("ตรวจไม่จบ"),
+        }
     }
 }

@@ -28,6 +28,8 @@ pub struct Meter<'a> {
     pub light: f64,
     pub verify: f64,
     pub compare: f64,
+    /// อ่านเสียงกับซับของทั้งสองไฟล์มาเทียบกัน
+    pub proof: f64,
 }
 
 /// ร้อยละของงานรอบนี้เอง ไม่นับที่ทำไว้ตั้งแต่รอบก่อน ไม่งั้นทำต่อจากครึ่งเรื่องแล้วบอกว่าเหลือไม่กี่วินาที
@@ -59,6 +61,7 @@ impl<'a> Meter<'a> {
             light: side * 0.4,
             verify: side * 1.5,
             compare: side * 1.5,
+            proof: side * 0.5,
         };
         let sounds = t.audio.iter().filter(|a| a.convert.is_some()).count();
         m.rounds = v.plan().into_iter().map(|p| m.pass(p)).sum();
@@ -73,6 +76,7 @@ impl<'a> Meter<'a> {
                 0.0
             }
             + m.verify
+            + m.proof
             + if exact { m.compare } else { 0.0 };
         m
     }
@@ -113,10 +117,16 @@ impl<'a> Meter<'a> {
         *self.segments.borrow_mut() = Some(now);
     }
 
-    /// เลิกแบ่งท่อนกลางทาง แถบเริ่มใหม่
-    pub fn undivided(&self) {
+    /// น้ำหนักที่ทำไปแล้วก่อนเริ่มแบ่งท่อน
+    pub fn mark(&self) -> f64 {
+        self.done.get()
+    }
+
+    /// เลิกแบ่งท่อนกลางทาง แถบถอยไปที่ก่อนเริ่มแบ่ง
+    pub fn undivided(&self, mark: f64) {
         *self.segments.borrow_mut() = None;
         self.carried.set(0.0);
+        self.done.set(mark);
         self.again(0.0);
     }
 

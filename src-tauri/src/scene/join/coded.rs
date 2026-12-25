@@ -139,6 +139,8 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
         encoder: made.first().map(|m| m.encoder.clone()).unwrap_or_default(),
         commands,
         notes,
+        // เทียบกับไฟล์กลางทาง ไม่ใช่กับหนังของแต่ละฉาก
+        proof: vec![],
         ..end
     })
 }

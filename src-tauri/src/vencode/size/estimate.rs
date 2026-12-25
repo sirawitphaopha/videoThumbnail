@@ -15,7 +15,7 @@ use crate::vencode::run::Work;
 use crate::vencode::scratch::Scratch;
 use crate::vencode::source::PROBE_TIMEOUT;
 use crate::vencode::spec::EncodeJob;
-use crate::vencode::{Ctx, Step, card_turn, exe, look, setup, source, tracks};
+use crate::vencode::{Ctx, Step, card_turn, exe, look, setup, side_files, source, tracks};
 
 /// ขนาดกับเวลาที่คาดจากการลองจริง · คิวจำไว้ในไฟล์ (queue/)
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -110,6 +110,7 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     if let Some(SceneJob::Join(join)) = &job.scene {
         return coded::estimate(job, join, cx);
     }
+    let job = &side_files::for_trial(job);
     let tool = |e: String| fail("other", "คาดขนาดไม่ได้", vec![e]);
     let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);

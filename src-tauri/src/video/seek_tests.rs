@@ -136,3 +136,20 @@ fn only_films_without_an_index_start_early() {
         );
     }
 }
+
+/// ตารางเฟรมอยู่ในแรมหรือไม่ก็ได้ภาพเดียวกัน เวลาหรือค่าอื่นต่างไปจึงเป็นคนละงาน (BUGS ข้อ 1217)
+#[test]
+fn how_far_it_backs_up_is_not_a_different_job() {
+    let line = |at: f64, back: f64, crf: u32| {
+        format!(
+            "ffmpeg {} -i a.m2ts -crf {crf} -n 0001.mkv",
+            opening(at, back).join(" ")
+        )
+    };
+    let blind = line(180.013_346, 12.0, 20);
+    assert!(same_work(&blind, &line(180.013_346, 3.456_789, 20)));
+    assert!(same_work(&blind, &line(180.013_346, 0.0, 20)));
+    assert!(!same_work(&blind, &line(180.055_055, 12.0, 20)), "คนละเฟรม");
+    assert!(!same_work(&blind, &line(180.013_346, 12.0, 21)), "คนละค่า");
+    assert!(!same_work(&blind, "ffmpeg -i a.m2ts -crf 20 -n 0001.mkv"));
+}

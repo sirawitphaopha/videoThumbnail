@@ -22,8 +22,32 @@ export function simShelfMore(S) {
     audio: "",
     size,
   });
+  /** ใบตรวจเทียบต้นฉบับ แบบเดียวกับ vencode/proof.rs */
+  const proofOf = (item, src, converted, short) => {
+    const frames = Math.round(item.duration * src.video.fps),
+      row = (kind, track, { lang = "", title = "" }, old, now, verdict) => ({
+        item: kind,
+        track,
+        lang,
+        title,
+        old,
+        new: now,
+        verdict,
+      });
+    return [
+      row("picture", 0, {}, frames, frames, "whole"),
+      ...src.audio.map((a, i) => row("sound", i + 1, a, item.duration, item.duration, converted ? "whole" : "exact")),
+      ...src.subs.map((s, i) => {
+        const lost = short && i === src.subs.length - 1;
+        return row("subs", i + 1, s, 1_284, lost ? 611 : 1_284, lost ? "lost" : "exact");
+      }),
+      row("chapters", 0, {}, 12, 12, "whole"),
+      row("fonts", 0, {}, 7, 0, "left"),
+      row("cover", 0, {}, 1, 1, "whole"),
+    ];
+  };
   S.shelfMoreOf = (item) => {
-    const { spec, own, notes, score, old } = S.shelfInside.get(item.id),
+    const { spec, own, notes, score, old, short } = S.shelfInside.get(item.id),
       codec = S.table.codecs.find((c) => c.id === spec.video.encoder),
       box = S.table.containers.find((c) => c.id === spec.container),
       src = S.readSource(item.src),
@@ -78,6 +102,7 @@ export function simShelfMore(S) {
           },
       notes,
       score,
+      proof: old ? [] : proofOf(item, src, sound, short),
     };
   };
 }

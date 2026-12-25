@@ -7,6 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 pub use super::picture::{Borders, Burn, PictureSpec};
+use super::proof;
 use super::segment::SegmentRule;
 use super::target::AimedCrf;
 use crate::compare::score::ScoreKind;
@@ -305,6 +306,15 @@ impl EncodeJob {
         std::iter::once(self.src.as_str()).chain(parts.iter().map(|p| p.src.as_str()))
     }
 
+    /// ไฟล์ชุดเดียวกับ reads ไว้แก้ที่อยู่ตอนไฟล์ย้าย
+    pub fn reads_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        let parts = match &mut self.scene {
+            Some(SceneJob::Join(join)) => join.parts.as_mut_slice(),
+            _ => &mut [],
+        };
+        std::iter::once(&mut self.src).chain(parts.iter_mut().map(|p| &mut p.src))
+    }
+
     /// ความยาวของช่วงที่เอามา ไม่มีคือทั้งเรื่อง
     pub fn seconds(&self) -> Option<f64> {
         match (&self.scene, self.cut) {
@@ -347,6 +357,9 @@ pub struct EncodeResult {
     /// crf ที่หาให้กับคะแนนของฉากที่ลอง ไม่ใช่คะแนนที่วัดทั้งไฟล์ · ไม่ได้ตั้งคะแนนคือ None
     #[serde(skip_serializing_if = "Option::is_none")]
     pub found: Option<AimedCrf>,
+    /// เทียบกับต้นฉบับทีละแทร็ก (proof.rs) · เรื่องที่แปลงก่อนมีใบตรวจ ตัดฉาก หรือรวมหลายฉากไม่มี
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub proof: Vec<proof::Row>,
 }
 
 impl EncodeResult {

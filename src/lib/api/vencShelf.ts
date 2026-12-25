@@ -1,7 +1,7 @@
 /* ทางคุยของชั้นไฟล์ที่แปลง (src-tauri/src/vencode/shelf · BUGS ข้อ 1105) · ส่งต่อออกไปทาง vencode.ts */
 import type { AimedCrf } from "./aim";
 import { call } from "./core";
-import type { Burn, Edges, EncodeZone, TrackPick, VideoEncodeSpec } from "./vencode";
+import type { Burn, Edges, EncodeZone, ProofRow, TrackPick, VideoEncodeSpec } from "./vencode";
 
 /** ไฟล์ไม่อยู่เพราะอะไร ว่างคืออยู่ · gone ไฟล์ถูกย้ายหรือลบ · drive ไดรฟ์ไม่ได้ต่ออยู่ · slow ไดรฟ์ยังไม่ตอบ */
 export type EncodedAway = "" | "gone" | "drive" | "slow";
@@ -78,6 +78,8 @@ export type EncodedMore = {
   score: { kind: string; value: number; low1?: number | null } | null;
   /** crf ที่โปรแกรมหาให้กับคะแนนของฉากที่ลอง คนละเลขกับ score ที่วัดทั้งไฟล์ */
   found?: AimedCrf | null;
+  /** ใบตรวจเทียบต้นฉบับ ว่างคือแปลงก่อนมีใบตรวจ */
+  proof: ProofRow[];
 };
 /** เรื่องที่ไม่ได้ทำพร้อมเหตุผล */
 export type EncodedSkip = { id: string; title: string; why: string };

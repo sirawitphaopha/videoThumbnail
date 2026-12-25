@@ -25,6 +25,8 @@ export const ES = {
   changed: (name) => `[data-es-detail] [data-es-changed="${name}"]`,
   row: (field) => `[data-es-detail] [data-es-row${field ? `="${field}"` : ""}]`,
   cmd: "[data-es-detail] [data-es-cmd]",
+  /** ใบตรวจเทียบต้นฉบับ แถวของรายการนี้ */
+  proof: (key) => `[data-es-detail] [data-es-proof-row${key ? `="${key}"` : ""}]`,
   copy: "[data-es-detail] [data-es-copy]",
   act: (name) => `[data-es-act="${name}"]`,
   /** ตัวดูรูปเต็มจอ */

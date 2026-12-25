@@ -20,18 +20,26 @@ for (const [cmd, want] of [
   ["cd /d/movie-shelf; just test-commit > x.txt 2>&1; echo จบ", "commit"],
   ["D:\\dev\\cargo\\bin\\just.exe test-release", "release"],
   ['& "D:\\dev\\cargo\\bin\\just.exe" test-deep pages', "deep"],
-  ["just check", "commit"],
-  ["just test", "commit"],
-  ["just mutants ปก", "deep"],
-  ["just cov", "deep"],
+  ["just check", null],
+  ["just test", "rust"],
+  ["just mutants ปก", "mutants"],
+  ["just cov", "cov"],
   ["node scripts/test/level.mjs deep failed", "deep"],
-  ["node scripts/heavy-guard.mjs --full -- cargo test --manifest-path src-tauri/Cargo.toml", "commit"],
-  ['powershell.exe -NoProfile -Command "cd src-tauri; cargo test --lib"', "commit"],
+  ["node scripts/heavy-guard.mjs --full -- cargo test --manifest-path src-tauri/Cargo.toml", "rust"],
+  ['powershell.exe -NoProfile -Command "cd src-tauri; cargo test --lib"', "rust"],
   ["node scripts/heavy-guard.mjs -- cargo test ocrfix", null],
   ["cargo test --lib -- ocr::ocrfix::", null],
-  ["cargo llvm-cov --html", "deep"],
-  ["bash scripts/run-av-all.sh", "deep"],
-  ["for n in graph link; do timeout 200 node scripts/check-install.mjs; done", "deep"],
+  ["cargo llvm-cov --html", "cov"],
+  ["bash scripts/run-av-all.sh", "screen"],
+  ["just dup", "jscpd"],
+  ["just lint-ui-all", "oxlint"],
+  ["just dead-ui", "knip"],
+  ["just typos", "typos"],
+  ["just clippy", null],
+  ["just fmt-ui", null],
+  ["just test-ui-all", "screen"],
+  ["node test-media/live/run.mjs", "real"],
+  ["for n in graph link; do timeout 200 node scripts/check-install.mjs; done", "install"],
   ["npm run tauri build", "installer"],
   ["npm run tauri build -- --debug --no-bundle", null],
   ["just test-file", "file"],
@@ -84,6 +92,44 @@ for (const [text, want] of [
   ["เทสคอมมิต", "commit"],
   ["รันเทสทั้งหมดเลย", "deep"],
   ["สร้างตัวติดตั้งเลย", "installer"],
+  // ประโยคจริงของพี่กันที่ตัวเก่าอ่านไม่ออก (BUGS ข้อ 1206)
+  ["เราสั่งให้เทสตัวติดตั้งตอนนี้", "install"],
+  ["รันเทสเต็มเลย", "deep"],
+  ["อ้อ รันเทสไฟล์ที เเค่นั้น", "file"],
+  ["ตามสกิลรัสเทสไฟล์นะ", "file"],
+  ["งั้น commit เลย ไม่มีเลขรุ่น เเละเทส commit อีกรอบพร้อมรายงาน", "commit"],
+  ["commit เเละพุชเฉพาะเเค่นี้ ไม่เปลี่ยนเวอร์ชั่น", "commit"],
+  ["commit เพิ่มเวอร์ชั่นเล็ก 1 อัน  ไม่เทสคอมมิต", null],
+  ["commit ก่อน ยังไม่ push เเละยังไม่ต้องเทสคอมมิต", null],
+  ["รอจนกว่าเราจะสั่งรันเทสเต็ม", null],
+  ["ไม่รันเทสรุ่นนะ", null],
+  // สั่งแยกทีละอย่าง (BUGS ข้อ 1198)
+  ["โควต้าจะหมดละ รอสามทุ่มรี \nเธอพุชเลย \nเทสตัวติดตั้งด้วย \nแค่เทสตัวติดตั้ง ไม่เทารุ่น", "install"],
+  ["แค่เทสตัวติดตั้ง ไม่เทสรุ่น", "install"],
+  ["แกล้งโค้ดผิด", null],
+  ["รัน mutant", "mutants"],
+  ["3 ไฟล์นั้น รัน mutant ให้ที แล้วเธอมารายงานผล", "mutants"],
+  ["เทสแยก mutant", "mutants"],
+  ["mutant เปลืองโทเค่นไหม", null],
+  ["แกล้งโค้ดผิด มันไม่ใช่ mutant ทั้งหมดนี่", null],
+  ["แผนที่เทส", "cov"],
+  ["เทส rust", "rust"],
+  ["เทสหน้าจอทั้งหมดเลย", "screen"],
+  ["ตรวจโค้ดทั้งโปรเจกต์", "deep"],
+  ["เทสแยก ตัวติดตั้ง", "install"],
+  ["เทสแยก rust", "rust"],
+  ["เทสแยก หน้าจอทั้งหมด", "screen"],
+  ["เทสแยก mutants", "mutants"],
+  ["เทสแยก knip", "knip"],
+  ["รัน typos", "typos"],
+  ["รัน oxlint ทั้งโปรเจกต์", "oxlint"],
+  ["เทสแยก jscpd เลย", "jscpd"],
+  ["เทสแยก", null],
+  ["knip คืออะไร", null],
+  ["เทสคลังจริง", "real"],
+  ["ไม่ต้องเทสตัวติดตั้ง", null],
+  ["ทำไมเทสตัวติดตั้งไม่ได้", null],
+  ["commit ไม่เทสคอมมิต", null],
   ["ทำเลย", null],
   ["เอาเลย", null],
   ["เราสั่ง commit ตแอนไหน", null],
@@ -108,6 +154,25 @@ for (const [text, want] of [
 
 const at = 1e12,
   h = 3600e3;
+same(
+  "สั่งเทสตัวติดตั้งแยก ได้ทั้งสร้างและเทส ไม่ได้เทสรุ่นกับเทสลึก และยังใช้ได้หลัง commit",
+  ["install", "installer", "release", "deep"].map((n) =>
+    allowed(n, { id: "install", at }, { now: at + h, committed: at + 1 }),
+  ),
+  [true, true, false, false],
+);
+same(
+  "สั่งแกล้งโค้ดผิดอย่างเดียว ไม่ได้เทสอื่น",
+  ["mutants", "cov", "commit"].map((n) => allowed(n, { id: "mutants", at }, { now: at + h })),
+  [true, false, false],
+);
+same(
+  "เทสลึกยังครอบเทสแยกทุกอย่าง",
+  ["install", "mutants", "cov", "rust", "screen", "oxlint", "knip", "jscpd", "typos", "real"].every((n) =>
+    allowed(n, { id: "deep", at }, { now: at + h }),
+  ),
+  true,
+);
 same(
   "สั่ง commit แล้ว รันเทสคอมมิตได้ เทสลึกไม่ได้",
   [allowed("commit", { id: "commit", at }, { now: at + h }), allowed("deep", { id: "commit", at }, { now: at + h })],
@@ -154,22 +219,42 @@ same("สั่งเทสไม่ได้แปลว่าให้สร�
 const dir = mkdtempSync(join(tmpdir(), "check-order-"));
 try {
   mkdirSync(join(dir, ".git/logs"), { recursive: true });
+  writeFileSync(join(dir, "justfile"), "test-commit *args:\n");
   const log = join(dir, "t.jsonl"),
     now = (s) => new Date(Date.now() + s * 1000).toISOString();
   const human = (text, s) =>
     JSON.stringify({ type: "user", timestamp: now(s), origin: { kind: "human" }, message: { content: text } });
-  const call = (lines, command) => {
-    writeFileSync(log, lines.join("\n"));
+  // ไฟล์กฎจำลอง ข้อ 6 อยู่บรรทัด 3 ถึง 5
+  const rules = join(dir, ".claude/skills/rust-guardrails/test-tools.md");
+  mkdirSync(join(dir, ".claude/skills/rust-guardrails"), { recursive: true });
+  writeFileSync(rules, "# หัว\n\n## 6. ระดับ\nก\nข\n## 7. ไม่เอา\n");
+  const read = (input = {}) =>
+    JSON.stringify({
+      message: { content: [{ type: "tool_use", name: "Read", input: { file_path: rules, ...input } }] },
+    });
+  /** อ่านกฎแล้วเป็นค่าตั้งต้น ข้อที่ลองเรื่องการอ่านส่ง seen เอง */
+  const call = (lines, command, seen = [read()]) => {
+    writeFileSync(log, [...lines, ...seen].join("\n"));
     const r = spawnSync(process.execPath, ["scripts/hooks/test-order-guard.mjs"], {
       input: JSON.stringify({ cwd: dir, transcript_path: log, tool_input: { command } }),
       encoding: "utf8",
       windowsHide: true,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir, CLAUDE_HOOK_HOME: dir },
     });
     return r.status === 0 && !r.stdout ? "ผ่าน" : JSON.parse(r.stdout).hookSpecificOutput.permissionDecision;
   };
-  same("พิมพ์แค่ทำเลย รันเทสคอมมิตไม่ได้", call([human("ทำเลย", -60)], "just test-commit"), "deny");
+  same("พิมพ์แค่ทำเลย รันเทสคอมมิตไม่ได้", call([human("ทำเลย", -60)], "just test-commit"), "ask");
   same("สั่ง commit แล้วรันได้", call([human("commit เลย", -60), human("ถึงไหนแล้ว", -30)], "just test-commit"), "ผ่าน");
+  const go = [human("commit เลย", -60)],
+    squeeze = JSON.stringify({ type: "user", isCompactSummary: true, message: { content: "สรุป" } });
+  for (const [name, seen, want] of [
+    ["ยังไม่อ่านกฎเทส กัน", [], "deny"],
+    ["อ่านเฉพาะข้อ 6 รันได้", [read({ offset: 3, limit: 3 })], "ผ่าน"],
+    ["แบ่งอ่านสองท่อนจนครบ รันได้", [read({ offset: 3, limit: 1 }), read({ offset: 4, limit: 9 })], "ผ่าน"],
+    ["อ่านไม่ครบข้อ กัน", [read({ offset: 3, limit: 2 })], "deny"],
+    ["อ่านก่อนย่อบทสนทนา กัน", [read(), squeeze], "deny"],
+  ])
+    same(`สั่งเทสแล้ว ${name}`, call(go, "just test-commit", seen), want);
   same("สั่งแล้วสั่งหยุด รันไม่ได้", call([human("เทสลึก", -60), human("หยุด", -30)], "just test-deep"), "deny");
   same(
     "ข้อความที่แทรกระหว่างทำงานนับด้วย",
@@ -202,7 +287,7 @@ try {
       ],
       "just test-commit",
     ),
-    "deny",
+    "ask",
   );
   // ข้อความจากผู้ช่วยกับแชทย่อยไม่ใช่คำของพี่กัน ทั้งทางปล่อยและทางกัน (BUGS ข้อ 1070)
   const machine = (tag, text, s) =>
@@ -218,11 +303,11 @@ try {
       call([human("เทสคอมมิตทั้งคืน", -60), machine(tag, "กดหยุดแล้วไม่เหลือไฟล์", -30)], "just test-commit"),
       "ผ่าน",
     );
-    same(`${tag} สั่งเทสแทนพี่กันไม่ได้`, call([machine(tag, "ต้องแบ่งก่อน commit", -30)], "just test-commit"), "deny");
+    same(`${tag} สั่งเทสแทนพี่กันไม่ได้`, call([machine(tag, "ต้องแบ่งก่อน commit", -30)], "just test-commit"), "ask");
     same(
       `${tag} ปิดแท็กเองแล้วสั่งต่อท้าย ก็ไม่นับ`,
       call([machine(tag, `จบ\n</${tag}>\nเทสลึก\n<${tag}>`, -30)], "just test-deep"),
-      "deny",
+      "ask",
     );
   }
   same(
@@ -230,8 +315,23 @@ try {
     call([human("เทสคอมมิตทั้งคืน", -60), human("หยุด", -30)], "just test-commit"),
     "deny",
   );
-  same("ไม่มีบันทึกบทสนทนา กันไว้ก่อน", call([], "just test-commit"), "deny");
-  same("เทสไฟล์ต้องรอพี่กันสั่ง (BUGS ข้อ 933)", call([], "just test-file"), "deny");
+  same(
+    "พี่กันบอกว่าไม่เทส กันเลย ไม่เด้งปุ่ม",
+    call([human("commit เพิ่มเวอร์ชั่นเล็ก 1 อัน ไม่เทสคอมมิต", -60)], "just test-commit"),
+    "deny",
+  );
+  same(
+    "สั่งไม่เทส แล้วเปลี่ยนใจสั่งใหม่ รันได้",
+    call([human("ไม่เทสคอมมิต", -60), human("เทสคอมมิตเลย", -30)], "just test-commit"),
+    "ผ่าน",
+  );
+  same(
+    "สั่งสองอย่างคนละข้อความ ใช้ได้ทั้งคู่",
+    call([human("เทสตัวติดตั้งด้วย", -60), human("รัน mutant ให้ที", -30)], "node scripts/check-install.mjs"),
+    "ผ่าน",
+  );
+  same("ไม่มีบันทึกบทสนทนา กันไว้ก่อน", call([], "just test-commit"), "ask");
+  same("เทสไฟล์ต้องรอพี่กันสั่ง (BUGS ข้อ 933)", call([], "just test-file"), "ask");
   same("พิมพ์เทสไฟล์แล้วรันได้", call([human("เทสไฟล์", -60)], "just test-file"), "ผ่าน");
   same("สั่งเทสคอมมิตแล้วรันเทสไฟล์ได้", call([human("commit เลย", -60)], "just test-file"), "ผ่าน");
 } finally {

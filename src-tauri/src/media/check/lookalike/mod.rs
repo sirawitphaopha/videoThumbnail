@@ -5,12 +5,14 @@ mod keep;
 mod looks;
 mod read;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::app::actlog;
 use crate::app::javmeta::home_cmd::moving;
 use crate::app::jobs::Jobs;
 use crate::app::library::LibraryStore;
@@ -81,6 +83,13 @@ fn desk_of(app: &AppHandle) -> Result<Arc<Desk>, String> {
     // เรียกพร้อมกันสองทาง ตัวที่มาทีหลังถูกทิ้ง ทุกคนได้ตัวเดียวกัน
     app.manage(desk);
     Ok(app.state::<Arc<Desk>>().inner().clone())
+}
+
+/// เรื่องที่ห่อใหม่จากในโปรแกรม เลขเดิมคู่กับเลขใหม่ · app/moved.rs เป็นคนบอก
+pub fn renumbered(app: &AppHandle, new_ids: &HashMap<String, String>) {
+    if let Err(why) = desk_of(app).and_then(|desk| desk.renumber(new_ids)) {
+        actlog::note("จดเลขใหม่ของคู่ที่ไม่ใช่เรื่องเดียวกันไม่ได้", &why);
+    }
 }
 
 async fn asking<T: Send + 'static>(

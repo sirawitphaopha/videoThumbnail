@@ -13,7 +13,7 @@ use super::super::proc::Progress;
 use super::super::scratch::Scratch;
 use super::super::source::{self, SourceInfo};
 use super::super::spec::{EncodeJob, ScoreAim};
-use super::super::{Ctx, Step, exe, look, problems, size};
+use super::super::{Ctx, Step, exe, look, problems, side_files, size};
 use super::search::{MOST, Search};
 use super::{CrfFound, CrfRound, Span, scenes, short_of};
 use crate::app::finish::{ApplyProblem, fail};
@@ -169,7 +169,7 @@ impl Hunt<'_> {
     fn round(&self, n: usize, crf: f64) -> Result<(CrfRound, Vec<String>), ApplyProblem> {
         let name = self.codec.quality_name();
         let phase = format!("กำลังหา {name} รอบที่ {n} ลอง {name} {crf}");
-        let mut job = self.at(crf);
+        let mut job = side_files::for_trial(&self.at(crf));
         // MKV เก็บได้ทุกชนิดภาพและเปิดวัดได้ทันที กล่องที่ผู้ใช้เลือกไม่เปลี่ยนภาพ
         job.spec.container = "mkv".into();
         let v = VideoJob::new(&job, self.src).map_err(bad)?;

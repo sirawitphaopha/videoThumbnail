@@ -186,5 +186,5 @@ description: >-
 - **ล็อก:** อ่านหัวไฟล์ `src-tauri/src/app/lock.rs` ก่อนแนะนำเรื่องล็อก · คลังหนัง (`movies` `parked` `folders`) คู่รอจับคู่ปก (`LinkStore.data`) ทะเบียนไฟล์ทำค้าง (`inflight` `STATE`) **ห้ามใช้ `lock_or_recover`** · อ่านใช้ `lock_peek` แก้ใช้ `lock_strict` · `.lock().unwrap()` ที่เหลือกับสามตัวนี้ตั้งใจไว้ ไม่ใช่บั๊ก
 - **ป้าย `#![allow(clippy::unwrap_used, reason = "ของเดิมก่อนตั้งราวกั้น…")]`:** เป็นของที่รู้อยู่แล้ว ทยอยเก็บ ไม่ต้องรายงานว่ามีป้ายนี้
 - **เทส:** `clippy.toml` อนุญาต `.unwrap()` `.expect()` ในเทสแล้ว
-- **คำสั่งตรวจ:** `just test-file` อย่างเดียว เฉพาะไฟล์ที่แก้ · เทสทั้งชุดรอเจ้าของงานสั่ง commit · ห้าม `cargo test` ตรง ๆ (ต้องผ่านตัวคุมงานหนัก `scripts/heavy-guard.mjs` ไม่งั้นคอมค้าง) · ห้าม `cargo fmt` ทั้งโปรเจกต์
+- **คำสั่งตรวจ:** แก้เสร็จรัน `just check` กับ `just test-part <โมดูลที่แก้>` · `just test-file` กับเทสทั้งชุดรอเจ้าของงานสั่ง · ห้าม `cargo test` ตรง ๆ (ต้องผ่านตัวคุมงานหนัก `scripts/heavy-guard.mjs` ไม่งั้นคอมค้าง) · ห้าม `cargo fmt` ทั้งโปรเจกต์
 - **ที่เก็บรายงาน:** `docs/review/REVIEW-<โมดูล>.md` หัวไฟล์ใส่เลขข้อ BUGS

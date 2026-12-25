@@ -46,9 +46,9 @@ export const BASICS: GuideBook = {
     partOf("ภาพ", e("bits", "hdr", "size", "view")),
     partOf("ไฟล์ที่ได้", e("split")),
     partOf("เสียงที่แปลง", e("codec.eac3", "codec.pcm")),
-    partOf("คิว", e("worth", "know", "segments", "jobs", "priority", "after", "watch")),
+    partOf("คิว", e("worth", "know", "segments", "rehearse", "jobs", "priority", "after", "watch")),
     partOf("ตัวเข้ารหัสต้นฉบับ", e("exe.list", "exe.pick")),
-    partOf("ชั้นไฟล์ที่แปลง", e("shelf.saved", "shelf.kbps", "shelf.covers")),
+    partOf("ชั้นไฟล์ที่แปลง", e("shelf.saved", "shelf.kbps", "shelf.proof", "shelf.covers")),
     ...(ADVANCED.length ? [partOf("หน้าตั้งค่าละเอียด", ADVANCED)] : []),
   ],
 };

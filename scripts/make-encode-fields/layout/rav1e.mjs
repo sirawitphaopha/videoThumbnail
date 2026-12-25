@@ -1,6 +1,6 @@
 // ค่าของ rav1e อยู่แท็บไหน หัวข้อไหน (รายงานข้อ 15.1.1)
 import { MATRIX, PRIMARIES, RANGE, TRANSFER } from "../colors.mjs";
-import { plain } from "../shape.mjs";
+import { GRAIN_TABLE, plain } from "../shape.mjs";
 
 const tiles = { kind: "number", min: 0, step: 1, words: [{ value: "0", label: "อัตโนมัติ" }] };
 
@@ -41,6 +41,7 @@ export default {
     "reservoir-frame-delay": ["bitrate", "0"],
   },
   set: {
+    "film-grain-table": GRAIN_TABLE,
     level: {
       kind: "choice",
       choices: plain("auto unconstrained 2.0 2.1 3.0 3.1 4.0 4.1 5.0 5.1 5.2 5.3 6.0 6.1 6.2 6.3"),

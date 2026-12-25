@@ -1,14 +1,12 @@
 //! ค่าละเอียดของตัวเข้ารหัสที่ใช้ไม่ได้ ผิดช่วง ชนกัน หรือตั้งแล้วไม่มีผล (BUGS ข้อ 1075 · รายงานข้อ 10.3 15.3.3 15.3.4)
 //! กติกาทั้งหมดอยู่ในข้อมูลช่อง (fields.rs) ที่นี่แค่เทียบ · field เขียน params.<ชื่อ> ชี้แถวในหน้าต่างตั้งค่าละเอียด
-use std::path::Path;
-
 use super::codecs::Codec;
 use super::exe::{self, Engine};
 use super::fields::{InUse, Kind, Usable};
 use super::problems::Found;
 use super::spec::{EncodeJob, Problem};
 use super::zones::has_zones;
-use super::{codecs, params, parse};
+use super::{codecs, params, parse, side_files};
 
 /// ค่าหนึ่งตัวมีปัญหา
 enum Trouble {
@@ -30,6 +28,10 @@ pub(super) fn check_params(f: &mut Found, job: &EncodeJob, codec: &Codec) {
             Some(Trouble::Idle(why)) => f.tell(&field, format!("{name} {why}")),
             None => {}
         }
+    }
+    if let Some(movie) = side_files::movie_in(set) {
+        let why = format!("{movie} เป็นไฟล์หนังหรือไฟล์เสียง ตัวเข้ารหัสอาจเขียนทับ เอาออกก่อน");
+        f.block("video.extra", why);
     }
     match &engine {
         Some(engine) => {
@@ -77,8 +79,11 @@ fn trouble(
     if let Some(why) = field.bad(value) {
         return Some(Trouble::Wrong(why));
     }
-    if field.kind == Kind::File && !field.is_word(value) && !Path::new(value.trim()).is_file() {
-        return Some(Trouble::Wrong(format!("หาไฟล์ไม่เจอ {}", value.trim())));
+    if field.kind == Kind::File
+        && !field.is_word(value)
+        && let Some(why) = side_files::trouble(field, value)
+    {
+        return Some(Trouble::Wrong(why));
     }
     if let Some(limit) = field.limit.as_ref().filter(|l| l.value == value)
         && now.number(&limit.name).is_some_and(|n| n > limit.max)
@@ -141,6 +146,7 @@ fn forbidden(now: Option<&InUse>, joined: bool, name: &str) -> Option<String> {
         .field(name)
         .or_else(|| now.field(&name.replace('_', "-")))?;
     match field.usable {
+        Usable::Yes if field.writes => Some(side_files::WRITES_WHY.into()),
         Usable::Yes if joined && !field.bind.is_empty() => Some("โปรแกรมตั้งให้เองจากช่องอื่น".into()),
         Usable::Yes => None,
         _ => Some(format!("ใช้ไม่ได้ {}", field.why)),

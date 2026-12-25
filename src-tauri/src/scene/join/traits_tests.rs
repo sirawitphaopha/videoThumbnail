@@ -32,6 +32,7 @@ fn film() -> (SourceInfo, Parts) {
     let heads = [(0, "ภาพ"), (1, "flac"), (2, "aac"), (3, "ass")];
     let parts = Parts {
         heads: heads.map(|(n, head)| (n, head.to_string())).into(),
+        blocks: [(1, [4096, 4096])].into(),
         ..Parts::default()
     };
     (info, parts)
@@ -80,6 +81,10 @@ fn each_thing_is_said_in_words_with_both_values() {
     assert_eq!(
         one(|i, _| i.audio[1].channels = 6),
         "เสียงแทร็กที่ 2 เป็น AAC 5.1 48000 Hz ฉากแรกเป็น AAC 2.0 48000 Hz"
+    );
+    assert_eq!(
+        one(|_, p| p.blocks = [(1, [1152, 8192])].into()),
+        "ขนาดบล็อกของเสียงแทร็กที่ 1 เป็น 1152 ถึง 8192 ฉากแรกเป็น 4096"
     );
     assert_eq!(one(|i, _| i.subs.clear()), "จำนวนแทร็กซับเป็น 0 ฉากแรกเป็น 1");
     assert_eq!(

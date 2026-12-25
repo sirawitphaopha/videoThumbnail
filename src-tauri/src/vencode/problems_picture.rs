@@ -11,6 +11,7 @@ use super::timing::Timing;
 
 pub(super) fn check_picture(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
     check_hdr(f, job, v);
+    check_light(f, job, v);
     let src = v.src;
     let exact = job.spec.video.rate.mode == "lossless";
     if exact {
@@ -96,6 +97,36 @@ fn check_hdr(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
         );
     }
     // เก็บ Dolby Vision กับ HDR10+ ได้ไหมขึ้นใต้ตัวเลือก HDR กับป้ายในคิวแล้ว (venc_dynamic) ไม่บอกซ้ำตรงนี้
+}
+
+/// ป้ายบอกจอว่าภาพนี้สว่างแบบไหน แก้ป้ายไม่ได้แก้ภาพ ป้ายไม่ตรงภาพแล้วสีซีดหรือจ้าทั้งเรื่อง (AUDIT encode ข้อ 4)
+/// ต้นฉบับไม่ได้บอกไว้ คนตั้งอาจกำลังแก้ให้ถูก ไม่เตือน
+fn check_light(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
+    let kind = |transfer: &str| match transfer {
+        "smpte2084" => "HDR แบบ PQ",
+        "arib-std-b67" => "HDR แบบ HLG",
+        _ => "ภาพธรรมดา",
+    };
+    let told = job.spec.video.color.transfer.as_str();
+    let film = v.src.video.transfer.as_str();
+    if told.is_empty() || film.is_empty() || v.codec.is_copy() {
+        return;
+    }
+    let real = if v.picture().sdr_steps().is_empty() {
+        kind(film)
+    } else {
+        kind("bt709")
+    };
+    if kind(told) != real {
+        let field = format!("params.{}", v.named("color.transfer"));
+        f.tell(
+            &field,
+            format!(
+                "ป้ายสีที่ตั้งไว้ {told} บอกจอว่าเป็น{} แต่ภาพที่จะได้เป็น{real} สีจะเพี้ยนทั้งเรื่อง เว้นว่างไว้โปรแกรมใช้ตามต้นฉบับ",
+                kind(told)
+            ),
+        );
+    }
 }
 
 /// lossless ต้องได้ภาพเท่าต้นฉบับ อะไรที่แตะภาพทำให้คำนี้ไม่จริง

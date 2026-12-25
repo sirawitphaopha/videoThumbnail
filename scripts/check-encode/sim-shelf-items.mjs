@@ -38,7 +38,7 @@ export function simShelfItems(S) {
   /**
    * หนึ่งรายการจากของที่บอกมาแค่ที่ต่างจากปกติ
    * cover tall wide หรือไม่ใส่ · away กับ srcAway หาไฟล์ไม่ได้เพราะอะไร gone หาย drive ไดรฟ์ไม่ได้ต่อ slow ไดรฟ์ยังไม่ตอบ
-   * own ค่าที่แก้จากชุด { ช่อง: [เดิม, ใหม่] } ชื่อช่องแบบหน้าตั้งค่าละเอียด · old จดไว้ก่อนชั้น 1.5 ไม่รู้ข้อมูลภาพก่อนกับหลัง
+   * own ค่าที่แก้จากชุด { ช่อง: [เดิม, ใหม่] } ชื่อช่องแบบหน้าตั้งค่าละเอียด · old จดไว้ก่อนชั้น 1.5 ไม่รู้ข้อมูลภาพก่อนกับหลัง · short ซับแทร็กสุดท้ายหายไป
    */
   S.shelfItem = (seed) => {
     const {
@@ -56,6 +56,7 @@ export function simShelfItems(S) {
         notes = [],
         score = null,
         old = false,
+        short = false,
         mark = "",
         ...rest
       } = seed,
@@ -100,7 +101,7 @@ export function simShelfItems(S) {
       ...rest,
     };
     // ช่องที่อ่านเฉพาะตอนเปิดแผง ไม่ไปกับรายการ
-    S.shelfInside.set(item.id, { spec, own, notes, score, old });
+    S.shelfInside.set(item.id, { spec, own, notes, score, old, short });
     return item;
   };
   S.shelfInside = new Map();

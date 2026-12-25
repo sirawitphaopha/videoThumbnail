@@ -50,7 +50,7 @@ impl AnimSet {
 }
 
 /// ที่อยู่แบบที่ใช้เทียบ Windows ไม่แยกตัวใหญ่ตัวเล็กและรับเครื่องหมายคั่นได้สองแบบ
-fn key(path: &str) -> String {
+pub(crate) fn key(path: &str) -> String {
     path.replace('/', "\\").to_lowercase()
 }
 

@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
-use super::source::PROBE_TIMEOUT;
+use super::source::{PROBE_TIMEOUT, whole_read};
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
 
 /// เศษส่วนของเฟรมเรต เช่น 24000/1001
@@ -201,12 +201,6 @@ pub fn count_times(tools: &Path, path: &Path) -> Result<u64, String> {
     all.sort_by(f64::total_cmp);
     all.dedup();
     Ok(all.len() as u64)
-}
-
-/// อ่านหัวแพ็กเก็ตทั้งไฟล์ หนังบลูเรย์ 50 GB บนฮาร์ดดิสก์ใช้หลายนาที เผื่อที่ 20 MB ต่อวินาที
-fn whole_read(path: &Path) -> Duration {
-    let size = std::fs::metadata(path).map_or(0, |m| m.len());
-    PROBE_TIMEOUT + Duration::from_secs(size / 20_000_000)
 }
 
 /// เฟรมเรตของช่วงที่เร็วสุดทั้งเรื่อง อ่านหัวแพ็กเก็ตทั้งไฟล์ ใช้เฉพาะเมื่อสุ่มดูแล้วพลาด

@@ -17,6 +17,7 @@ use super::strip::Want;
 use super::tags::Words;
 use super::wave::{Reach, Wave};
 use crate::app::actlog;
+use crate::app::library::id_of;
 use crate::app::tools::tools_dir;
 use crate::app::trash::to_trash;
 
@@ -40,7 +41,7 @@ pub fn start(app: &AppHandle) {
 pub fn followed(app: &AppHandle, pairs: &[(String, String)]) {
     let noted = Desk::of(app).and_then(|desk| {
         desk.scenes.edit(|all| {
-            edit::moved(all, pairs);
+            edit::moved(all, pairs, |path| id_of(Path::new(path)));
             Ok(())
         })
     });

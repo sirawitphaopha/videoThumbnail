@@ -236,7 +236,7 @@ fn new_item(f: AddFile, recipe: &Recipe) -> EncodeItem {
     }
 }
 
-fn stem(path: &str) -> String {
+pub(super) fn stem(path: &str) -> String {
     let path = Path::new(path);
     let name = path.file_stem().or_else(|| path.file_name());
     name.unwrap_or_default().to_string_lossy().into()

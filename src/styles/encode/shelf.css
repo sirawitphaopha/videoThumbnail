@@ -399,3 +399,74 @@
 .es-coverbad {
   color: var(--bad-ink);
 }
+
+/* ใบตรวจเทียบต้นฉบับ สี่คอลัมน์ในแผงแคบ */
+.es-proof {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.es-proof :is(th, td) {
+  padding: 4px 6px 4px 0;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 0;
+  background: none;
+}
+.es-proof th:first-child {
+  width: 33%;
+}
+.es-proof th:last-child {
+  width: 20%;
+}
+.es-proof thead th {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--txt2);
+}
+.es-proof tbody tr {
+  border-top: 1px dashed var(--line);
+}
+.es-proof tbody th {
+  font-weight: 400;
+  color: var(--txt2);
+}
+.es-proof tbody th > svg {
+  vertical-align: -2px;
+  margin-right: 6px;
+  color: var(--accent);
+}
+.es-proof tbody th > span {
+  display: block;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--txt3);
+}
+.es-proof td:nth-child(2) {
+  color: var(--txt3);
+}
+.es-proof td:last-child {
+  font-weight: 600;
+  color: var(--ok-ink);
+}
+.es-proof [data-verdict="left"] td:last-child {
+  font-weight: 400;
+  color: var(--txt3);
+}
+.es-proof :is([data-verdict="lost"], [data-verdict="unknown"]) td:last-child {
+  color: var(--warn-ink);
+}
+.enc-note.es-short {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--warn-ink);
+}
+.es-short > svg {
+  flex: none;
+  margin-top: 3px;
+}

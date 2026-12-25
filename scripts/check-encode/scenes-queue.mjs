@@ -128,6 +128,28 @@ async function finished(t) {
     );
     await t.agree("ลองใหม่แล้ว");
   });
+  // ซับหายไปหนึ่งแทร็ก ต้นฉบับต้องยังทิ้งไม่ได้ (BUGS ข้อ 1212)
+  await t.part("ใบตรวจบอกว่าของไม่ครบ", async () => {
+    const prove = (verdict) =>
+      t.enc(
+        ([id, verdict]) => {
+          const { queue } = window.__enc,
+            item = queue.items.find((i) => i.id === id);
+          item.result.proof = [{ item: "subs", track: 2, lang: "tha", title: "", old: 900, new: 0, verdict }];
+          window.__emit("venc-queue", structuredClone(queue));
+        },
+        [ids[0], verdict],
+      );
+    const button = `${done} [data-enc-trash]`;
+    await prove("lost");
+    t.check("ปุ่มถังขยะกดไม่ได้", await t.until((css) => document.querySelector(css)?.ariaDisabled === "true", button));
+    const why = await t.page.getAttribute(button, "title");
+    t.check("ปุ่มบอกว่าอะไรไม่ครบ", /ซับ 2/.test(why) && /เก็บต้นฉบับ/.test(why), why);
+    await t.page.locator(button).click({ force: true });
+    t.same("กดแล้วไม่มีหน้าต่างถาม", await t.count('[data-enc-dlg="trash"]'), 0);
+    await prove("exact");
+    t.check("ครบแล้วกดได้", await t.until((css) => !document.querySelector(css)?.ariaDisabled, button));
+  });
   await t.part("ส่งต้นฉบับลงถังขยะ", async () => {
     const DLG = '[data-enc-dlg="trash"]';
     await t.enc(() => (window.__enc.hold = 0));

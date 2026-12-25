@@ -152,6 +152,12 @@ impl Desk {
         self.change(film, |kept| *slot(kept, side) = None)
     }
 
+    /// ไฟล์ที่โปรแกรมเปลี่ยนชื่อ ย้าย หรือแก้เอง ช่วงเพลงตามไป
+    pub fn follow(&self, pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
+        let _turn = self.write.lock_or_recover();
+        self.shelf.follow(pairs, |film| self.world.stamp(film))
+    }
+
     fn change(&self, film: &Path, change: impl FnOnce(&mut Kept)) -> Result<(), String> {
         let _turn = self.write.lock_or_recover();
         let mut kept = self.shelf.get(film, &self.world.stamp(film))?;

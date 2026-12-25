@@ -276,8 +276,7 @@ pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<u
         saved = l.len();
     });
     // หยุดกลางชุด ไฟล์ที่เปลี่ยนไปแล้วต้องบอกด้วย
-    crate::vencode::shelf::followed(&app, &log);
-    crate::scene::followed(&app, &log);
+    crate::app::moved::files_moved(&app, &log);
     done
 }
 

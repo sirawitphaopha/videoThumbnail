@@ -322,6 +322,18 @@ impl Desk {
         }
         self.files.save_apart(&all)
     }
+
+    /// เรื่องที่ห่อใหม่ได้เลขเรื่องใหม่ (เลขเดิม เลขใหม่) คู่ที่ผู้ใช้บอกไว้ตามไป ไม่งั้นขึ้นมาถามซ้ำ (BUGS ข้อ 1212)
+    pub fn renumber(&self, new_ids: &HashMap<String, String>) -> Result<(), String> {
+        let _turn = self.apart.lock_or_recover();
+        let old = self.files.apart()?;
+        let id = |old: &String| new_ids.get(old).unwrap_or(old).clone();
+        let new: Apart = old.iter().map(|[a, b]| pair_key(&id(a), &id(b))).collect();
+        if new == old {
+            return Ok(());
+        }
+        self.files.save_apart(&new)
+    }
 }
 
 #[cfg(test)]

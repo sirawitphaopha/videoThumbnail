@@ -37,9 +37,9 @@ const file = (path: string, offset = 0, sure: CompareSure = "known", more: Parti
   }) as CompareFile;
 const list = (...at: number[]): Frame[] => at.map((t) => ({ at: t, why: "dark" }));
 
-it("เปลี่ยนต้นฉบับแล้วทุกไฟล์ยังอยู่เฟรมเดิม", () => {
+it("เปลี่ยนต้นฉบับแล้วทุกไฟล์ยังอยู่เฟรมเดิม", async () => {
   const seconds = fc.double({ min: -600, max: 600, noNaN: true });
-  fc.assert(
+  await fc.assert(
     fc.property(seconds, seconds, fc.double({ min: 0, max: 7200, noNaN: true }), (b, c, at) => {
       const old = [file("a"), file("b", b), file("c", c)],
         { files, by } = rebased(old, "a", "b");

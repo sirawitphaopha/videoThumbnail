@@ -341,7 +341,7 @@ fn safe_id(id: &str) -> String {
 /// suspect = ตรวจหลังแก้ไม่ผ่าน (แทร็กหายหรือปกไม่ตรง) ดู own_edit_status
 pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &dyn Fn(f64)) {
     // ไฟล์ที่แปลงแล้วแต่ยังไม่ขึ้นชั้น ไม่อยู่ในคลัง ต้องบอกก่อนหาในคลัง
-    crate::vencode::shelf::edited(app, path);
+    crate::app::moved::file_edited(app, path);
     let lib = app.state::<Arc<LibraryStore>>();
     let key = path.to_string_lossy().to_lowercase();
     let Some(old) = lib

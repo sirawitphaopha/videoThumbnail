@@ -2,7 +2,8 @@
    🔴 บันทึกลงไฟล์ฝั่ง Rust สำเร็จก่อน ค่าบนจอถึงเปลี่ยน · บันทึกไม่สำเร็จขึ้นแถบแดงที่ไม่หายเอง (สกิล save-status)
    🔴 ส่งเฉพาะช่องที่เปลี่ยน ช่องอื่นฝั่ง Rust คงเดิม (สกิล data-integrity ข้อ ①) */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api, type LoadedFrom, type Settings } from "./api";
+import { listen } from "@tauri-apps/api/event";
+import { api, inApp, type LoadedFrom, type Settings } from "./api";
 import { useToast } from "../components/Toasts";
 import { setUserKeys } from "./keymap";
 import { keepSame } from "./keepSame";
@@ -51,6 +52,19 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
       live = false;
     };
   }, [toast]);
+
+  // Rust แก้ค่าตั้งเองเมื่อห่อไฟล์ใหม่ ป้ายคลังย้ายไปเลขเรื่องใหม่ (app/moved.rs · BUGS ข้อ 1215) ไม่อ่านใหม่แล้วติดป้ายครั้งหน้าส่งรายการเก่าไปทับ
+  useEffect(() => {
+    if (!inApp) return;
+    const off = listen("settings-moved", () => {
+      // อ่านไม่ได้รอบนี้ ค่าบนจอยังเป็นชุดเดิมที่ใช้ได้
+      api.getSettings().then(
+        (now) => setSettings((old) => keepSame(old, now.settings)),
+        () => {},
+      );
+    });
+    return () => void off.then((stop) => stop());
+  }, []);
 
   // คีย์ลัดที่ตั้งเองส่งให้ทะเบียนกลาง ตัวดักคีย์ลัดอ่านตอนกดทุกครั้ง (BUGS ข้อ 162.3)
   useEffect(() => {

@@ -1,5 +1,6 @@
 //! เข้ารหัสหลายท่อนพร้อมกัน (BUGS ข้อ 1164) · หนึ่งช่องทำทีละท่อน ช่องแรกเปิดเสมอ ช่องที่เหลือเปิดเมื่อแรมพอ
-//! ท่อนเสร็จเมื่อถอดไม่มีข้อผิดพลาด เฟรมครบทั้งที่ตัวเข้ารหัสบอกและที่นับจากไฟล์ แล้วลงดิสก์ เปลี่ยนชื่อ และจดลงสมุด
+//! ท่อนเสร็จเมื่อเฟรมครบทั้งที่ตัวเข้ารหัสบอกและที่นับจากไฟล์ แล้วลงดิสก์ เปลี่ยนชื่อ และจดลงสมุด
+//! ต้นฉบับมีจุดเสียแต่เฟรมครบ รับท่อนนั้นแล้วจดจำนวนจุดไว้บอก เหมือนตอนทำรวดเดียว (BUGS ข้อ 1217)
 //! ท่อนหนึ่งล้ม ทุกช่องหยุด ท่อนที่เสร็จแล้วยังอยู่ให้ทำต่อ · ไม่เหลือเครื่องมือค้างเพราะรอทุกช่องจบก่อนออกเสมอ
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -8,7 +9,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 
-use super::keep::Parts;
+use super::keep::{Made, Parts};
 use super::{Halt, SegmentRow, SegmentState, SegmentsNow, command, room};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::lock::LockExt;
@@ -27,11 +28,8 @@ struct Task {
     draft: PathBuf,
     file: PathBuf,
     frames: u64,
-}
-
-struct Made {
-    bytes: u64,
-    encoder: String,
+    /// เริ่มถอดกลางเรื่อง
+    jumped: bool,
 }
 
 /// ท่อนนี้ไม่เสร็จเพราะอะไร
@@ -39,7 +37,7 @@ enum Fault {
     Stopped,
     /// แรมไม่พอ ทำใหม่ได้เมื่อทำพร้อมกันน้อยลง
     Crowded,
-    /// เฟรมไม่ครบหรือต้นฉบับเสีย เรื่องนี้แบ่งไม่ได้
+    /// เฟรมไม่ครบ เรื่องนี้แบ่งไม่ได้
     Unfit(String),
     Failed(String),
 }
@@ -103,7 +101,7 @@ fn shift(w: &Work, parts: &mut Parts, board: &mut Board, lanes: usize) -> Result
                 News::Moved(n, p) => board.moved(n, &p),
                 News::Ended(n, Ok(made)) => {
                     board.done(n, made.bytes);
-                    if let Err(why) = parts.finish(n, made.bytes, made.encoder) {
+                    if let Err(why) = parts.finish(n, made) {
                         bench.halt.store(true, Ordering::SeqCst);
                         unwritten = Some(why);
                     }
@@ -166,6 +164,7 @@ impl<'a> Bench<'a> {
             draft: parts.draft(n),
             file: parts.file(n),
             frames: parts.piece(n).frames,
+            jumped: n > 0 || w.video.cut.is_some(),
         };
         Self {
             tools,
@@ -229,6 +228,7 @@ impl<'a> Bench<'a> {
             .map_err(|e| Fault::Failed(format!("เก็บท่อนที่เสร็จไม่ได้ {e}")))?;
         Ok(Made {
             bytes,
+            flaws: log.flaws(task.jumped),
             encoder: encoder_name::of(self.codec, &log, &task.file),
         })
     }
@@ -258,14 +258,16 @@ impl<'a> Bench<'a> {
                 return Err(Fault::Failed(why.line()));
             }
         };
-        if log.error_count > 0 {
-            return Err(Fault::Unfit("ต้นฉบับมีจุดเสีย".into()));
-        }
         let counted = count_packets(self.tools, &task.draft).map_err(Fault::Failed)?;
         if (p.frame, p.dropped + p.repeated, counted) != (task.frames, 0, task.frames) {
             let [got, all] = [counted, task.frames].map(count_text);
+            let hurt = if log.flaws(task.jumped) > 0 {
+                "ต้นฉบับมีจุดเสีย "
+            } else {
+                ""
+            };
             return Err(Fault::Unfit(format!(
-                "ท่อนที่ {} ได้ {got} เฟรม ต้นฉบับมี {all} เฟรม",
+                "{hurt}ท่อนที่ {} ได้ {got} เฟรม ต้นฉบับมี {all} เฟรม",
                 task.n + 1
             )));
         }

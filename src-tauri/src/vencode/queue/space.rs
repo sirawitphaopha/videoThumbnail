@@ -33,14 +33,29 @@ impl EncodeItem {
         }
     }
 
-    /// โฟลเดอร์กับชื่อที่ได้จากแม่แบบ · เรื่องที่ตั้งชื่อเองกับงานจากหน้าฉากไม่ใช้แม่แบบ แม่แบบผิดใช้ชื่อเดิม
+    /// แม่แบบที่เรื่องนี้ใช้ · เรื่องที่ตั้งชื่อเองกับงานจากหน้าฉากไม่ใช้แม่แบบ
+    fn rule<'a>(&self, set: &'a EncodeSet) -> Option<&'a str> {
+        let own = !self.job.name.trim().is_empty() || self.job.scene.is_some();
+        let none = own || set.name_rule.is_empty() || self.folder(set).is_empty();
+        (!none).then_some(set.name_rule.as_str())
+    }
+
+    /// ตั้งไว้ว่าให้ไปที่ไหน แม่แบบยังไม่เติม · ชื่อโฟลเดอร์ที่เติมแล้วเปลี่ยนตามวันได้ แต่ที่ตั้งไว้ยังเหมือนเดิม
+    pub(super) fn asked(&self, set: &EncodeSet) -> String {
+        let folder = self.folder(set);
+        match self.rule(set) {
+            Some(rule) => format!("{folder}|{rule}"),
+            None => folder.into(),
+        }
+    }
+
+    /// โฟลเดอร์กับชื่อที่ได้จากแม่แบบ แม่แบบผิดใช้ชื่อเดิม
     pub(super) fn destination(&self, set: &EncodeSet) -> (String, Option<String>) {
         let folder = self.folder(set);
-        let own = !self.job.name.trim().is_empty() || self.job.scene.is_some();
-        if own || set.name_rule.is_empty() || folder.is_empty() {
+        let Some(rule) = self.rule(set) else {
             return (folder.into(), None);
-        }
-        match names::fill(&set.name_rule, &self.facts()) {
+        };
+        match names::fill(rule, &self.facts()) {
             Ok(place) => {
                 let whole = Path::new(folder).join(place.folder);
                 (whole.to_string_lossy().into(), Some(place.stem))

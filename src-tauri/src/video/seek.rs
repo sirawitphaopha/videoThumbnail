@@ -97,6 +97,38 @@ pub fn opening(at: f64, back: f64) -> Vec<String> {
     args
 }
 
+/// คำสั่งสองชุดได้ภาพเดียวกันไหม ไม่นับว่าถอยไปเริ่มอ่านไกลแค่ไหน
+/// ตารางเฟรมอยู่ในแรมก็ถอยไปที่คีย์เฟรมพอดี ไม่อยู่ก็ถอยเผื่อไว้ เวลาที่ขอเป็นเวลาเดิม
+pub fn same_work(one: &str, other: &str) -> bool {
+    let [(words, times), (others, their_times)] = [one, other].map(without_runway);
+    let close = |(a, b): (&f64, &f64)| (a - b).abs() < 1e-4;
+    words == others && times.len() == their_times.len() && times.iter().zip(&their_times).all(close)
+}
+
+/// คำที่เหลือเมื่อตัดตัวเลือกที่ opening ใส่ กับเวลาที่ขอจริง
+fn without_runway(command: &str) -> (Vec<&str>, Vec<f64>) {
+    let (mut words, mut times) = (vec![], vec![]);
+    let mut left = command.split(' ');
+    while let Some(word) = left.next() {
+        let value = |left: &std::str::Split<char>| left.clone().next()?.parse::<f64>().ok();
+        match (word, value(&left)) {
+            ("-ss", Some(at)) => times.push(at),
+            ("-itsoffset", Some(moved)) => {
+                if let Some(at) = times.last_mut() {
+                    *at -= moved;
+                }
+            }
+            ("-dts_delta_threshold", Some(_)) => {}
+            _ => {
+                words.push(word);
+                continue;
+            }
+        }
+        left.next();
+    }
+    (words, times)
+}
+
 pub fn open_at(tools: &Path, film: &Path, at: f64) -> Vec<String> {
     let at = at.max(0.0);
     opening(at, runway(tools, film, at))

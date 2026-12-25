@@ -33,6 +33,29 @@
             "statusMessage": "ตรวจว่าพี่กันสั่งให้รันเทสหรือยัง"
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell|mcp__terminal__run_in_terminal|Edit|Write|NotebookEdit|mcp__terminal__stop_terminal_tab|mcp__Claude_Browser__preview_stop",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/keep-open-guard.mjs\"",
+            "timeout": 15,
+            "statusMessage": "ตรวจว่าทำให้โปรแกรมปิดไหม"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/keep-open-guard.mjs\"",
+            "timeout": 15,
+            "statusMessage": "ดูว่าพี่กันสั่งห้ามปิดโปรแกรมไหม"
+          }
+        ]
       }
     ]
   }

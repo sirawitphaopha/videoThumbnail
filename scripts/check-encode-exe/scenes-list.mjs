@@ -91,6 +91,20 @@ async function passes(t) {
     await t.tap(`${EX.row("rav1e")} ${EX.open}`);
     t.same("เปิดโฟลเดอร์ของตัวนั้น", (await t.sent("reveal_movie", at)).args, { path: (await t.fileOf("rav1e")).path });
   });
+  await t.part("สวิตช์ซ้อมก่อนแปลงทั้งเรื่อง", async () => {
+    const row = "[data-enc-rehearse]",
+      state = () => t.page.getAttribute(row, "data-enc-rehearse"),
+      kept = (want) => t.until((want) => window.__enc.settings.encode.rehearse === want, want);
+    t.same("ตั้งต้นเปิด", await state(), "on");
+    const list = await t.enc(() => JSON.stringify(window.__enc.settings.encode.exes ?? null));
+    await t.page.click(`${row} [role="switch"]`);
+    t.check("ปิดแล้วบันทึกลงค่าตั้ง", await kept(false), await state());
+    t.same("รายชื่อตัวเข้ารหัสไม่ถูกแตะ", await t.enc(() => JSON.stringify(window.__enc.settings.encode.exes ?? null)), list);
+    await t.page.click(`${row} [role="switch"]`);
+    t.check("เปิดกลับได้", await kept(true), await state());
+    await t.page.locator(row).scrollIntoViewIfNeeded();
+    await t.shot("ตั้งค่า-ซ้อม");
+  });
   await t.part("ค่าตั้งอื่นไม่ทับรายชื่อ", async () => {
     const had = (await t.saved()).exes.map((e) => e.id);
     await t.encodePage();

@@ -180,8 +180,7 @@ pub fn scan_core(
     let mut todo: VecDeque<(Found, String, Option<Movie>)> = VecDeque::new();
     let mut seen: HashSet<String> = HashSet::new();
     for f in found {
-        let fid = crate::app::winutil::file_id(&f.path)
-            .unwrap_or_else(|| format!("path:{}", f.path.to_string_lossy().to_lowercase()));
+        let fid = id_of(&f.path);
         if !seen.insert(fid.clone()) {
             continue; // ฮาร์ดลิงก์ไฟล์เดียวกัน ขึ้นชั้นครั้งเดียว
         }
@@ -338,6 +337,12 @@ pub fn scan_core(
         folders,
         parked,
     }
+}
+
+/// เลขเรื่องของไฟล์นี้ในคลัง · เปลี่ยนชื่อหรือย้ายในไดรฟ์เดิมได้เลขเดิม ห่อใหม่ได้เลขใหม่ · ไดรฟ์ที่ไม่มีเลขประจำไฟล์ใช้ที่อยู่
+pub fn id_of(path: &Path) -> String {
+    let place = || format!("path:{}", path.to_string_lossy().to_lowercase());
+    crate::app::winutil::file_id(path).unwrap_or_else(place)
 }
 
 /// อ่านข้อมูลไฟล์หนึ่งไฟล์ และดึงปก

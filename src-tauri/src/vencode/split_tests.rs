@@ -1,10 +1,12 @@
 use std::path::PathBuf;
 
 use super::*;
-use crate::app::testkit::TempDir;
+use crate::app::testkit::{TempDir, tools};
 use crate::vencode::problems::problems;
+use crate::vencode::run::encode;
 use crate::vencode::spec::EncodeJob;
 use crate::vencode::testkit::{ffmpeg, frame_hashes, job, listing, made, read, run};
+use crate::vencode::{Ctx, Step};
 
 /// หนังยี่สิบวินาทีที่มีเสียง ซับ และบท เฟรมหลักทุกหนึ่งวินาที
 fn film(dir: &TempDir) -> PathBuf {
@@ -86,6 +88,34 @@ fn only_mkv_can_be_split() {
     assert!(!blocked("mp4", 0));
 }
 
+/// มีของขวางชื่อไฟล์ที่สองอยู่ mkvmerge ล้มกลางทาง ต้องได้ไฟล์เต็ม ไม่ใช่เสียงานทั้งหมด (BUGS ข้อ 1217)
+#[test]
+fn a_film_that_cannot_be_split_still_comes_out() {
+    let dir = TempDir::new("venc-split-long");
+    let src = film(&dir);
+    let out = TempDir::new("venc-split-long-out");
+    let block = |_: Step| {
+        let all = listing(out.path());
+        if let Some(scratch) = all.iter().find(|n| n.contains(".partial-")) {
+            let _ = std::fs::create_dir(out.path().join(scratch).join("partial-cut-002.mkv"));
+        }
+    };
+    let cx = Ctx {
+        tools: &tools(),
+        work: out.path(),
+        user_encoders: out.path(),
+        priority: "normal",
+        expect: None,
+        stop: &|| false,
+        emit: &block,
+    };
+    let r = encode(&split(&src, &out, 10), &cx).unwrap();
+    assert!(r.rest.is_empty() && r.size > 10_000_000, "{r:?}");
+    let told = "ได้ไฟล์เต็มไฟล์เดียว ยังไม่ได้แบ่งตามขนาด เพราะ";
+    assert!(r.notes.iter().any(|n| n.starts_with(told)), "{:?}", r.notes);
+    assert_eq!(listing(out.path()), ["ต้น.mkv"]);
+}
+
 /// ตั้งชื่อไฟล์ที่สองไม่ได้ ไฟล์แรกที่ตั้งไปแล้วต้องไม่ค้างเป็นเรื่องที่มีไม่ครบ
 #[test]
 fn a_name_that_fails_leaves_nothing_half_done() {
@@ -95,5 +125,5 @@ fn a_name_that_fails_leaves_nothing_half_done() {
     let files = [first, dir.path().join("ไม่มีไฟล์นี้")];
     let out = TempDir::new("venc-split-name-out");
     assert!(settle(&files, out.path(), "หนัง", "mkv").is_err());
-    assert!(listing(out.path()).is_empty());
+    assert!(listing(out.path()).is_empty() && files[0].exists());
 }

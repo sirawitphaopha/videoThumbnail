@@ -32,6 +32,8 @@ pub struct Chapter {
 pub struct Parts {
     /// ลายนิ้วมือของค่าหัว (extradata) ตามเลขสตรีม แทร็กที่ไม่มีค่าหัวไม่อยู่ในนี้
     pub heads: HashMap<u64, String>,
+    /// ขนาดบล็อกที่หัวของ FLAC บอกไว้ น้อยสุดกับมากสุด ตามเลขสตรีม
+    pub blocks: HashMap<u64, [u16; 2]>,
     /// จำนวนไฟล์แนบที่ไม่ใช่รูป
     pub fonts: usize,
     pub pictures: Vec<Picture>,
@@ -52,16 +54,54 @@ pub fn parts_of(tools: &Path, film: &Path) -> Result<Arc<Parts>, String> {
         .map(OsString::from)
         .collect();
     args.extend([what.into(), film.into()]);
-    let out = run_tool_timeout(tools, "ffprobe", &args, PATIENCE)?;
+    let read = ask(tools, &args)?;
+    let mut parts = parse(&read);
+    let streams = read["streams"].as_array().into_iter().flatten();
+    if streams.into_iter().any(|s| s["codec_name"] == "flac") {
+        // หัวเต็มขอเฉพาะแทร็กเสียง หัวของฟอนต์ที่แนบคือฟอนต์ทั้งไฟล์
+        let what = "-v error -of json -show_data -select_streams a -show_entries stream=index,codec_name,extradata";
+        let mut args: Vec<OsString> = what.split(' ').map(OsString::from).collect();
+        args.push(film.into());
+        parts.blocks = blocks(&ask(tools, &args)?);
+    }
+    let parts = Arc::new(parts);
+    KNOWN.lock_or_recover().insert(print, parts.clone());
+    Ok(parts)
+}
+
+fn ask(tools: &Path, args: &[OsString]) -> Result<Value, String> {
+    let out = run_tool_timeout(tools, "ffprobe", args, PATIENCE)?;
     if !tool_succeeded("ffprobe", &out.status) {
         let why = output_fail("ffprobe", &out, true);
         return Err(format!("อ่านไฟล์หนังไม่ได้ {why}"));
     }
-    let read: Value =
-        serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))?;
-    let parts = Arc::new(parse(&read));
-    KNOWN.lock_or_recover().insert(print, parts.clone());
-    Ok(parts)
+    serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))
+}
+
+/// ffprobe พิมพ์หัวเป็นเลขฐานสิบหก บรรทัดแรกคือ 00000000: 1000 1000 … · สี่ไบต์แรกของ STREAMINFO คือขนาดบล็อก · บางไฟล์มีคำว่า fLaC กับหัวก้อนนำหน้าอีกแปดไบต์
+fn blocks(read: &Value) -> HashMap<u64, [u16; 2]> {
+    let of = |stream: &Value| {
+        if stream["codec_name"] != "flac" {
+            return None;
+        }
+        let line = stream["extradata"]
+            .as_str()?
+            .lines()
+            .find(|l| !l.is_empty())?;
+        let (_, hex) = line.split_once(':')?;
+        let hex = hex
+            .split_once("  ")
+            .map_or(hex, |(hex, _)| hex)
+            .replace(' ', "");
+        let hex = match hex.strip_prefix("664c6143") {
+            Some(rest) => rest.get(8..)?,
+            None => &hex,
+        };
+        let size = |at: usize| u16::from_str_radix(hex.get(at..at + 4)?, 16).ok();
+        Some((stream["index"].as_u64()?, [size(0)?, size(4)?]))
+    };
+    let streams = read["streams"].as_array().into_iter().flatten();
+    streams.filter_map(of).collect()
 }
 
 fn parse(read: &Value) -> Parts {

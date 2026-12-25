@@ -1,5 +1,6 @@
 //! ตรวจไฟล์ใหม่ก่อนบอกว่าเสร็จ (BUGS ข้อ 1068 · รายงานข้อ 7.14.3)
 //! ถอดทั้งเรื่อง นับเฟรม นับแทร็ก ดูความยาว ป้ายสี และเวลาเริ่มของภาพเทียบเสียง · lossless เทียบลายนิ้วมือของภาพทุกเฟรมกับต้นฉบับ
+//! แล้วเทียบเสียงกับซับทุกแทร็กกับต้นฉบับ ได้เป็นใบตรวจ (proof.rs)
 //! ไม่ผ่านแล้วไฟล์ใหม่ถูกลบพร้อมโฟลเดอร์ชั่วคราว ไม่มีไฟล์เสียหลุดออกไปเป็นชื่อจริง · ต้นฉบับอ่านอย่างเดียว
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
@@ -9,6 +10,7 @@ use std::path::Path;
 use super::args::{head, words};
 use super::problems::count_text;
 use super::proc::{self, End, Log, Progress};
+use super::proof;
 use super::run::Work;
 use super::source::{self, SourceInfo};
 use crate::app::finish::{ApplyProblem, fail};
@@ -31,6 +33,8 @@ pub struct Expected {
 pub struct Checked {
     pub duration: f64,
     pub frames: u64,
+    /// ใบตรวจเทียบต้นฉบับ
+    pub proof: Vec<proof::Row>,
 }
 
 fn bad(w: &Work, title: &str, why: Vec<String>) -> ApplyProblem {
@@ -53,10 +57,15 @@ pub fn run(w: &Work, file: &Path, want: &Expected) -> Result<Checked, ApplyProbl
     if let Some(text) = w.video.view.missing(new.video.view) {
         w.note(text.into());
     }
-    let frames = decode(w, file, want)?;
+    let (frames, exact) = decode(w, file, want)?;
+    let proof = proof::make(w, file, &new, (frames, exact))?;
+    if !proof.refuse.is_empty() {
+        return Err(bad(w, "เสียงไม่ครบเรื่อง", proof.refuse));
+    }
     Ok(Checked {
         duration: new.duration,
         frames,
+        proof: proof.rows,
     })
 }
 
@@ -193,8 +202,8 @@ fn sync_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
     }
 }
 
-/// ถอดทั้งเรื่อง คืนจำนวนเฟรม
-fn decode(w: &Work, file: &Path, want: &Expected) -> Result<u64, ApplyProblem> {
+/// ถอดทั้งเรื่อง คืนจำนวนเฟรม กับเทียบทุกจุดกับต้นฉบับแล้วไหม
+fn decode(w: &Work, file: &Path, want: &Expected) -> Result<(u64, bool), ApplyProblem> {
     let exact = w.spec.video.rate.mode == "lossless" && w.compares_exactly() && !want.reframed;
     let hashes = if exact { Some("partial-new.txt") } else { None };
     let phase = "กำลังตรวจไฟล์ใหม่";
@@ -235,7 +244,7 @@ fn decode(w: &Work, file: &Path, want: &Expected) -> Result<u64, ApplyProblem> {
         same_picture(w)?;
         w.meter.finish(w.meter.compare);
     }
-    Ok(frames)
+    Ok((frames, exact))
 }
 
 fn unexpected(frames: u64, range: &RangeInclusive<u64>) -> String {

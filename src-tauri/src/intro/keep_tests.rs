@@ -96,3 +96,49 @@ fn an_episode_without_a_song_is_searched_again_only_when_there_is_more_to_compar
     );
     assert!(kept("a", None, song(By::Sound)).wants(0));
 }
+
+/// เปลี่ยนชื่อไฟล์ เนื้อเดิม ที่จำไว้ตามไปครบ · ห่อใหม่เนื้อเปลี่ยน ตามไปเฉพาะที่คนตั้งเอง
+#[test]
+fn songs_follow_a_file_the_program_moved() {
+    let dir = TempDir::new("intro-follow");
+    let shelf = Shelf(dir.path().to_path_buf());
+    let at = |name: &str| PathBuf::from(format!("D:\\ก\\{name}"));
+    let both = |stamp: &str| kept(stamp, song(By::Sound), song(By::Hand));
+    shelf.put(&at("1.mkv"), both("1|10|a")).unwrap();
+    shelf.put(&at("2.mp4"), both("2|20|b")).unwrap();
+    let stamp = |film: &Path| match film.file_name().unwrap().to_str().unwrap() {
+        "หนึ่ง.mkv" => "หนึ่ง|10|a".to_string(),
+        _ => "ใหม่|25|c".to_string(),
+    };
+    let pairs = [
+        (at("1.mkv"), at("หนึ่ง.mkv")),
+        (at("2.mp4"), at("2.mkv")),
+        (at("ไม่เคยจำ.mkv"), at("3.mkv")),
+    ];
+    shelf.follow(&pairs, stamp).unwrap();
+    let renamed = shelf.get(&at("หนึ่ง.mkv"), "หนึ่ง|10|a").unwrap();
+    assert_eq!((renamed.op, renamed.ed), (song(By::Sound), song(By::Hand)));
+    let wrapped = shelf.get(&at("2.mkv"), "ใหม่|25|c").unwrap();
+    assert_eq!((wrapped.op, wrapped.ed), (None, song(By::Hand)));
+    let never = shelf.get(&at("3.mkv"), "ใหม่|25|c").unwrap();
+    assert_eq!((never.op, never.ed), (None, None));
+}
+
+/// สลับชื่อสองตอนที่ใส่เลขตอนผิด เพลงต้องไม่สลับตาม
+#[test]
+fn two_episodes_that_swap_names_keep_their_own_songs() {
+    let dir = TempDir::new("intro-swap");
+    let shelf = Shelf(dir.path().to_path_buf());
+    let (one, two) = (PathBuf::from("D:\\ก\\1.mkv"), PathBuf::from("D:\\ก\\2.mkv"));
+    shelf
+        .put(&one, kept("1|10|a", song(By::Hand), None))
+        .unwrap();
+    shelf
+        .put(&two, kept("2|20|b", None, song(By::Hand)))
+        .unwrap();
+    let stamp = |film: &Path| if film == one { "1|20|b" } else { "2|10|a" }.to_string();
+    let pairs = [(one.clone(), two.clone()), (two.clone(), one.clone())];
+    shelf.follow(&pairs, stamp).unwrap();
+    assert_eq!(shelf.get(&two, "2|10|a").unwrap().op, song(By::Hand));
+    assert_eq!(shelf.get(&one, "1|20|b").unwrap().ed, song(By::Hand));
+}

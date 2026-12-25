@@ -12,10 +12,12 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::app::actlog;
 use crate::app::javmeta::home_cmd::moving;
 use crate::app::jobs::Jobs;
 use crate::app::library::ACCEPTED;
 use crate::app::lock::LockExt;
+use crate::app::moved::Pair;
 use crate::app::store::SettingsStore;
 use crate::app::tools::tools_dir;
 use crate::media::chapters;
@@ -127,6 +129,22 @@ fn side_of(which: &str) -> Result<Side, String> {
         "op" => Ok(Side::Head),
         "ed" => Ok(Side::Tail),
         other => Err(format!("ไม่รู้จักเพลงแบบ {other}")),
+    }
+}
+
+/// ไฟล์ที่เปลี่ยนชื่อ ย้าย หรือถูกแก้จากในโปรแกรม ช่วงเพลงตามไป · app/moved.rs เป็นคนบอก
+pub fn followed(app: &AppHandle, pairs: &[Pair]) {
+    let going = || {
+        let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+        // ยังไม่เคยจำเพลงเลย ไม่ต้องเริ่มตัวหา
+        if !local.join("intro").exists() {
+            return Ok(());
+        }
+        let pairs = pairs.iter().map(|(from, to)| (from.into(), to.into()));
+        desk_of(app)?.follow(&pairs.collect::<Vec<_>>())
+    };
+    if let Err(why) = going() {
+        actlog::note("ย้ายที่จำช่วงเพลงตามไฟล์ไม่ได้", &why);
     }
 }
 

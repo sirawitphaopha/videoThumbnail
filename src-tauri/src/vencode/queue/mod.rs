@@ -4,6 +4,7 @@
 //! aim.rs หา crf ของเรื่องที่ตั้งคะแนนไว้ เป็นขั้นแรกก่อนแปลง (แผน encode ชั้น 4.3)
 //! timer.rs ตั้งเวลาเริ่มกับจุดพัก (แผน encode ชั้น 5.4)
 //! parts.rs ท่อนที่เก็บไว้ทำต่อของแต่ละเรื่อง ไม่ให้เหลือค้างโดยไม่มีใครรู้ (BUGS ข้อ 1164)
+//! follow.rs ไฟล์ที่ย้ายหรือถูกแก้จากในโปรแกรม เรื่องในคิวตามไป (BUGS ข้อ 1212)
 //! trash.rs ส่งต้นฉบับลงถังขยะ · host.rs ของนอกคิวที่คิวต้องใช้ ของจริงอยู่ real.rs เทสใส่ของปลอม · cmds.rs คำสั่งของหน้าจอ
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,6 +21,7 @@ mod aim;
 pub mod cmds;
 mod edit;
 mod file;
+mod follow;
 mod host;
 mod intake;
 mod langs;
@@ -35,6 +37,7 @@ mod store;
 mod timer;
 mod trash;
 
+pub use follow::{edited, followed};
 pub use intake::{AddFile, Recipe, videos_in};
 pub use sources::Sources;
 pub use store::Queue;
@@ -156,6 +159,9 @@ pub struct Finished {
     pub after: After,
 }
 
+#[cfg(test)]
+#[path = "bench_tests.rs"]
+mod bench;
 #[cfg(test)]
 mod engine_tests;
 #[cfg(test)]

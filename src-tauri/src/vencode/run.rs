@@ -11,6 +11,7 @@ use super::args::VideoJob;
 use super::dynamic::Pulled;
 use super::meter::Meter;
 use super::mux::{self, Extras, Parts};
+use super::proc::Log;
 use super::rest::Rest;
 use super::scratch::Scratch;
 use super::segment::{self, Split};
@@ -43,6 +44,13 @@ pub struct Work<'a> {
 impl Work<'_> {
     pub fn note(&self, text: String) {
         self.notes.borrow_mut().push(text);
+    }
+    /// เครื่องมือจบแบบสำเร็จแต่บ่นไว้ระหว่างทาง · ไฟล์ที่ได้ครบไหมตัวตรวจเป็นคนบอก (proof.rs)
+    pub fn note_errors(&self, step: &str, log: &Log) {
+        if let Some(first) = log.errors.first() {
+            let count = log.error_count;
+            self.note(format!("ขั้น{step}มีข้อผิดพลาด {count} จุด จุดแรกคือ {first}"));
+        }
     }
     pub fn stopped(&self) -> ApplyProblem {
         cancelled(self.untouched, Some(self.scratch.dir()))
@@ -131,8 +139,8 @@ fn encode_as(
     } else {
         video.container.ext
     };
-    let files = split::cut(&w, &done.path, done.checked.frames, &mut commands)?;
-    let made = split::settle(&files, &dir, &stem, ext).map_err(other)?;
+    let to = (dir.as_path(), stem.as_str(), ext);
+    let made = split::deliver(&w, &done.path, done.checked.frames, to, &mut commands)?;
     let mut made = made.into_iter().map(|path| MadeFile {
         size: std::fs::metadata(&path).map_or(0, |m| m.len()),
         path: path.to_string_lossy().to_string(),
@@ -155,6 +163,7 @@ fn encode_as(
         encoder: done.encoder,
         notes: notes.into_inner(),
         found: None,
+        proof: done.checked.proof,
     })
 }
 

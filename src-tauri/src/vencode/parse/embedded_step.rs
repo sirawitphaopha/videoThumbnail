@@ -2,9 +2,37 @@
 //! ตัวเข้ารหัสฝังค่าหลังปรับแล้ว และเขียนบางค่าเป็นเลขหรือชื่ออื่น ที่นี่แปลงกลับเป็นแบบที่คนทำตั้ง
 use std::collections::BTreeMap;
 
-use super::colors::Tag;
-
 pub type Values = BTreeMap<String, String>;
+
+/// 🔴 ช่องที่บอกเรื่องของหนังไฟล์นั้น ไม่ใช่วิธีเข้ารหัส เอามาใช้กับหนังเรื่องอื่นแล้วสีเพี้ยน ภาพยืด หรือจอสลับเส้นผิด (AUDIT encode ข้อ 4)
+pub const OF_FILM: [&str; 26] = [
+    "mastering-display",
+    "cll",
+    "master-display",
+    "max-cll",
+    "hdr10",
+    "hdr10-opt",
+    "dhdr10-opt",
+    "dolby-vision-profile",
+    "atc-sei",
+    "alternative-transfer",
+    "min-luma",
+    "max-luma",
+    "chromaloc",
+    "video-signal-type-preset",
+    "videoformat",
+    "overscan",
+    "sar",
+    "display-window",
+    "crop-rect",
+    "frame-packing",
+    "pic-struct",
+    "interlace",
+    "field",
+    "tff",
+    "bff",
+    "pulldown",
+];
 
 /// ค่าที่ฝังหนึ่งตัวแปลว่าอะไร
 pub enum Step {
@@ -14,7 +42,8 @@ pub enum Step {
     /// ค่าหลักของงาน ผ่านช่องที่ผูกไว้
     Rate(&'static str, String),
     Lossless,
-    Color(Tag),
+    /// เรื่องของหนังไฟล์นั้น เช่นสี
+    Film,
     Passes(&'static str),
     /// ไม่มีผลหรือซ้ำกับตัวอื่น
     Skip,
@@ -167,11 +196,9 @@ pub fn x265(name: &str, value: &str, all: &Values) -> Step {
         "splice" => same("hrd-concat", value),
         "min-keyint" if auto_min_key(value, all.get("keyint")) => Step::Derived,
         // ไม่ได้ตั้งป้ายสีคือเลข 2 ในตาราง H.273
-        "colorprim" => Step::Color(Tag::Primaries),
-        "transfer" => Step::Color(Tag::Transfer),
-        "colormatrix" => Step::Color(Tag::Matrix),
-        "range" if value == "1" => Step::Color(Tag::Range),
-        "range" => Step::Skip,
+        "colorprim" | "transfer" | "colormatrix" if value == "2" => Step::Skip,
+        "range" if value == "0" => Step::Skip,
+        "colorprim" | "transfer" | "colormatrix" | "range" => Step::Film,
         _ if resting(name, value) => Step::Skip,
         "interlace" => words(name, value, &["prog", "tff", "bff"]),
         "overscan" => words(name, value, &["undef", "show", "crop"]),

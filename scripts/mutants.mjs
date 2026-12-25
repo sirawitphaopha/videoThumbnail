@@ -41,7 +41,6 @@ for (const d of ["src", "test-data", "package.json", ".cargo"])
   cpSync(join(root, d), join(work, d), { recursive: true });
 for (const d of [
   "src",
-  "crates",
   "data",
   "icons",
   "capabilities",

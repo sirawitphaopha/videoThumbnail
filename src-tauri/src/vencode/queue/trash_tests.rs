@@ -1,9 +1,11 @@
 use std::path::PathBuf;
 
+use super::super::store::Inner;
 use super::super::testkit::*;
 use super::*;
 use crate::scene::SceneJob;
 use crate::scene::coded::{JoinJob, Part};
+use crate::vencode::proof::{Item, Row, Verdict};
 use crate::vencode::spec::{EncodeJob, MadeFile};
 
 /// คิวที่มีหนึ่งเรื่องแปลงเสร็จ ต้นฉบับกับไฟล์ใหม่มีอยู่จริง
@@ -269,4 +271,31 @@ fn a_refused_trash_is_not_recorded() {
         let why = check_files(Path::new(&shared), &made(&new, &src)).unwrap_err();
         assert!(why.contains("ไม่มีถังขยะ"), "{why}");
     }
+}
+
+/// 🔴 ซับหายไปหนึ่งแทร็ก หรือยังเทียบไม่ได้ ต้นฉบับต้องยังอยู่ · ของที่ตั้งว่าไม่เอาไม่ขวาง (AUDIT encode ข้อ 3 105)
+#[test]
+fn a_film_with_something_missing_keeps_its_source() {
+    let (b, id, src, _) = finished("venc-t-proof");
+    let put = |verdict| {
+        let row = Row {
+            item: Item::Subs,
+            track: 2,
+            lang: String::new(),
+            title: String::new(),
+            old: 900.0,
+            new: 0.0,
+            verdict,
+        };
+        let change = |g: &mut Inner| g.items[0].result.as_mut().unwrap().proof = vec![row];
+        b.queue.record(change).unwrap();
+    };
+    for verdict in [Verdict::Lost, Verdict::Unknown] {
+        put(verdict);
+        let why = b.queue.trash_source(&id).unwrap_err();
+        assert!(why.detail[0].contains("ไม่ครบ"), "{why:?}");
+        assert!(src.exists());
+    }
+    put(Verdict::Left);
+    b.queue.trash_source(&id).unwrap();
 }

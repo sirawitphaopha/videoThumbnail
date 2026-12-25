@@ -41,6 +41,12 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// เหลือเฉพาะที่คนตั้งเอง ที่หาเองหาใหม่ได้
+    fn only_hand(&mut self) {
+        let mine = |s: Option<Song>| s.filter(|s| s.by == By::Hand);
+        (self.op, self.ed) = (mine(self.op), mine(self.ed));
+    }
+
     /// ยังต้องหาไหม เมื่อมีตอนอื่นให้เทียบ others ตอน
     pub fn wants(&self, others: usize) -> bool {
         let open = |song: &Option<Song>| match song {
@@ -78,10 +84,7 @@ impl Shelf {
         let mut book: Book =
             serde_json::from_slice(&bytes).map_err(|e| format!("ไฟล์ที่จำเพลงไว้เสีย {e}"))?;
         if book.version != VERSION {
-            let mine = |s: Option<Song>| s.filter(|s| s.by == By::Hand);
-            for kept in book.films.values_mut() {
-                (kept.op, kept.ed) = (mine(kept.op), mine(kept.ed));
-            }
+            book.films.values_mut().for_each(Kept::only_hand);
         }
         Ok(book)
     }
@@ -108,6 +111,41 @@ impl Shelf {
         std::fs::create_dir_all(&self.0).map_err(|e| format!("สร้างที่จำเพลงไม่ได้ {e}"))?;
         write_atomic(&file, &bytes, false).map_err(|e| format!("จำเพลงไม่ได้ {e}"))
     }
+
+    /// ไฟล์ที่โปรแกรมเปลี่ยนชื่อ ย้าย หรือแก้เอง คู่ละ (ที่เดิม ที่ใหม่) ทุกคู่พร้อมกัน ที่จำไว้ตามไป (BUGS ข้อ 1212)
+    /// ขนาดหรือเวลาแก้ไขเปลี่ยนด้วย ตามไปเฉพาะที่คนตั้งเอง · ของที่เดิมไม่ลบ ลายไม่ตรงกับไฟล์ไหนแล้วจึงไม่มีใครหยิบไปใช้
+    pub fn follow(
+        &self,
+        pairs: &[(PathBuf, PathBuf)],
+        stamp: impl Fn(&Path) -> String,
+    ) -> Result<(), String> {
+        let mut going = vec![];
+        for (from, to) in pairs {
+            let Some((file, _, name)) = self.file(from) else {
+                continue;
+            };
+            let Some(mut kept) = Self::open(&file)?.films.remove(&name) else {
+                continue;
+            };
+            let now = stamp(to);
+            if body(&kept.stamp) != body(&now) {
+                kept.only_hand();
+            }
+            kept.stamp = now;
+            if kept.op.is_some() || kept.ed.is_some() {
+                going.push((to, kept));
+            }
+        }
+        // อ่านครบทุกคู่ก่อนเขียน สองไฟล์สลับชื่อกันจะได้ไม่ทับกัน
+        going
+            .into_iter()
+            .try_for_each(|(to, kept)| self.put(to, kept))
+    }
+}
+
+/// ลายของไฟล์ส่วนที่ไม่ใช่ที่อยู่ คือขนาดกับเวลาแก้ไข (scene/head.rs)
+fn body(stamp: &str) -> &str {
+    stamp.split_once('|').map_or("", |(_, body)| body)
 }
 
 #[cfg(test)]

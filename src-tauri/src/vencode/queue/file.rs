@@ -32,7 +32,7 @@ pub struct Loaded {
     pub broken: Option<String>,
 }
 
-/// เรื่องที่ทำค้างตอนโปรแกรมปิดหรือไฟดับ กลับเป็นรอ ไม่เริ่มเอง
+/// เรื่องที่ทำค้างตอนโปรแกรมปิดหรือไฟดับ กลับเป็นรอ ไม่เริ่มเอง · ได้ผลแล้วเหลือแค่คำสั่งของผู้ใช้ นับว่าเสร็จ
 pub fn load(file: &Path) -> Loaded {
     match jsonfile::load::<Saved>(file) {
         Ok(read) => {
@@ -42,7 +42,11 @@ pub fn load(file: &Path) -> Loaded {
             let mut items = read.data.items;
             for item in &mut items {
                 if item.state == EncodeState::Work {
-                    item.state = EncodeState::Wait;
+                    item.state = if item.result.is_some() {
+                        EncodeState::Done
+                    } else {
+                        EncodeState::Wait
+                    };
                 }
             }
             Loaded {

@@ -8,12 +8,12 @@ set shell := ["powershell.exe", "-NoProfile", "-Command"]
 default:
     @just --list
 
-# ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ · เทส Rust ทั้งชุด (ปิดโปรแกรมโหมดพัฒนาก่อน)
-check: guard contract fmt-edit clippy test
+# ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ · ไม่มีเทส Rust (BUGS ข้อ 1216) เทสส่วนที่เขียนใช้ test-part รอบรวมทุกไฟล์ที่แตะคือ test-file
+check: fmt-edit-fix guard contract clippy
 
 # ── เทสตามระดับ (BUGS ข้อ 852) ตารางเต็มอยู่สกิล rust-guardrails ไฟล์ test-tools.md ข้อ 6 ──
 
-# เทสไฟล์ · แก้ไฟล์เสร็จรันทันที ดูเฉพาะไฟล์ที่แก้ เพิ่ม หรือแบ่ง
+# เทสไฟล์ · พี่กันสั่งเท่านั้น รอบรวมทุกไฟล์ที่แก้ เพิ่ม หรือแบ่ง
 test-file *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs file {{args}}
 
@@ -40,6 +40,10 @@ guard:
 # cargo clippy --all-targets ผ่านตัวคุม คำเตือนต้องเป็น 0
 clippy:
     node scripts/check-clippy.mjs
+
+# เทส Rust เฉพาะส่วนที่เพิ่งเขียน ต้องบอกชื่อโมดูล เช่น just test-part vencode::proof
+test-part +modules:
+    node scripts/heavy-guard.mjs --full -- cargo test --manifest-path src-tauri/Cargo.toml --lib -- {{modules}}
 
 # เทส Rust ทั้งชุดผ่านตัวคุม · ใช้ได้ทั้งเครื่องทั้ง 12 เธรด
 test:

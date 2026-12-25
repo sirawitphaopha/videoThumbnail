@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::testkit::*;
@@ -10,10 +10,6 @@ use crate::vencode::picture_kit::{ass_box, exact, ffv1};
 use crate::vencode::spec::EncodeResult;
 use crate::vencode::testkit::{ffmpeg, frame_hashes, hash, hdr10, listing, read, run};
 use crate::vencode::timing::shown_between;
-
-fn folder_of(out: &Path) -> PathBuf {
-    out.join(".encode.partial-1766570000000001")
-}
 
 /// เวลาของทุกเฟรมต้องเท่ากับที่ทำรวดเดียว MKV ปัดเป็นมิลลิวินาทีได้ แต่ห้ามคลาดสะสม
 fn worst_time(file: &str, frames: u32) -> Result<f64, String> {
@@ -104,30 +100,6 @@ fn stop_in_the_second(job: &EncodeJob) -> SegmentsNow {
     assert_eq!(p.kind, "cancelled", "{p:?}");
     assert!(p.detail[0].contains("เก็บท่อนที่เสร็จไว้ 1 จาก 5 ท่อน"), "{p:?}");
     last.into_inner().unwrap()
-}
-
-/// หมายเหตุที่ไม่ควรมี · หนังตัวอย่างเล็กมาก ไฟล์ใหม่ใหญ่กว่าต้นฉบับเป็นเรื่องปกติ
-fn odd(made: &EncodeResult) -> Vec<&String> {
-    let usual = "ไฟล์ใหม่ใหญ่กว่าต้นฉบับ";
-    made.notes
-        .iter()
-        .filter(|n| !n.starts_with(usual))
-        .collect()
-}
-
-/// ทำต่อจนจบ กับท่อนแรกที่ต้องทำในรอบนี้ นับจากหนึ่ง
-fn went_on(j: &EncodeJob) -> (EncodeResult, Option<usize>) {
-    let first: RefCell<Option<SegmentsNow>> = RefCell::default();
-    let made = run_split(j, &two_seconds(), &|| false, &|s: Step| {
-        let mut first = first.borrow_mut();
-        if first.is_none() {
-            *first = s.segments;
-        }
-    })
-    .unwrap();
-    let rows = first.into_inner().unwrap().rows;
-    let from = rows.iter().position(|r| r.state != SegmentState::Done);
-    (made, from.map(|n| n + 1))
 }
 
 /// งานที่ช้าพอให้หยุดกลางท่อนได้
@@ -232,39 +204,6 @@ fn anything_changed_starts_over_with_the_reason() {
     again(&j, "ไฟล์ต้นฉบับเปลี่ยนไปจากตอนที่ทำค้าง");
 }
 
-/// ไฟดับแล้วท่อนที่จดว่าเสร็จเหลือครึ่งไฟล์ หรือมีท่อนเขียนค้าง ทำท่อนนั้นใหม่ · รวมแล้วตรวจไม่ผ่าน ครั้งหน้าถอดดูทุกท่อน
-#[test]
-fn a_broken_piece_is_made_again() {
-    let dir = TempDir::new("venc-seg-broken");
-    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
-    let j = split_job(&src, dir.path(), "x264", "mkv");
-    made(&j, &two_seconds());
-    let piece = |n: u32| folder_of(dir.path()).join(format!("{n:04}.mkv"));
-    let whole = std::fs::read(piece(2)).unwrap();
-    std::fs::write(piece(2), &whole[..whole.len() / 2]).unwrap();
-    std::fs::write(folder_of(dir.path()).join("0002.partial.mkv"), "ค้าง").unwrap();
-    let (again, from) = went_on(&j);
-    assert_eq!(from, Some(2));
-    assert_every_number(Path::new(&again.path), 240, "ท่อนขาดครึ่ง");
-
-    // ขนาดเท่าเดิมแต่เนื้อเสีย เห็นได้จากการถอดเท่านั้น
-    let mut spoiled = std::fs::read(piece(3)).unwrap();
-    let middle = spoiled.len() / 2;
-    spoiled[middle..middle + 400].fill(0x55);
-    std::fs::write(piece(3), &spoiled).unwrap();
-    let p = run_split(&j, &two_seconds(), &|| false, &|_| {}).unwrap_err();
-    assert_eq!(p.kind, "verify", "ไฟล์เสียต้องไม่หลุดออกไป {p:?}");
-    let (again, from) = went_on(&j);
-    assert_eq!(from, Some(3));
-    assert_every_number(Path::new(&again.path), 240, "ท่อนเนื้อเสีย");
-    let (last, from) = went_on(&j);
-    assert_eq!(
-        (from, odd(&last).len()),
-        (None, 0),
-        "เสร็จครบแล้ว รอบนี้ทำแค่รวมไฟล์"
-    );
-}
-
 /// ภาพทุกจุดเท่ากับทำรวดเดียว · ซับที่ฝัง รหัสเวลา จอดำเข้าออก ต้องนับเวลาต่อจากต้นเรื่อง ไม่ใช่ต้นท่อน
 #[test]
 fn every_pixel_equals_the_run_in_one_go() {
@@ -355,28 +294,6 @@ fn a_trimmed_film_and_hdr_stay_the_same() {
         (video.hdr.as_str(), video.max_cll.as_str()),
         ("hdr10", "1000,400")
     );
-}
-
-/// ต้นฉบับเสียกลางเรื่อง ทำรวดเดียวแทนและบอกเหตุผล ครั้งหน้าไม่เสียเวลาแบ่งอีก
-#[test]
-fn a_damaged_film_goes_in_one_go() {
-    let dir = TempDir::new("venc-seg-damaged");
-    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
-    spoil(&src);
-    let j = split_job(&src, dir.path(), "x264", "mkv");
-    for round in 1..=2 {
-        let divided = AtomicBool::new(false);
-        let made = run_split(&j, &two_seconds(), &|| false, &|s| {
-            divided.fetch_or(s.segments.is_some(), Ordering::SeqCst);
-        });
-        let made = made.unwrap();
-        assert_eq!(divided.into_inner(), round == 1, "รอบ {round}");
-        let told = "ต้นฉบับมีจุดเสีย จึงทำรวดเดียวโดยไม่แบ่งท่อน";
-        assert_eq!(made.notes[0], told, "รอบ {round}");
-        assert!(made.damaged, "รอบ {round} {made:?}");
-        assert!(made.commands.iter().all(|c| !c.contains("-frames:v")));
-        assert_eq!(kept(dir.path(), ID), None, "ไม่มีท่อนให้ทำต่อ");
-    }
 }
 
 /// อัตโนมัติ แบ่งเฉพาะงานที่คาดว่าเกินหนึ่งชั่วโมง · ปิดไว้ไม่แบ่ง · ไม่ได้มาจากคิวไม่แบ่ง

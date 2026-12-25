@@ -192,3 +192,17 @@ fn it_waits_for_the_encoder_and_stops_when_told() {
     let end = desk.found(false).unwrap();
     assert!(!end.running && !end.waiting);
 }
+
+/// ห่อ MP4 เป็น MKV แล้วเลขเรื่องเปลี่ยน คู่ที่บอกแล้วว่าไม่ใช่เรื่องเดียวกันต้องไม่ขึ้นมาถามซ้ำ
+#[test]
+fn what_people_said_follows_a_rewrapped_film() {
+    let dir = TempDir::new("lookalike-renumber");
+    let (desk, _) = desk(&dir, &[21, 22], false);
+    let [a, b] = two(21, 22);
+    desk.set_apart(&a, &b, true).unwrap();
+    desk.set_apart("อื่น", "อีกเรื่อง", true).unwrap();
+    desk.renumber(&HashMap::from([(b, "0ใหม่".into())])).unwrap();
+    let said = desk.files.apart().unwrap();
+    let want = [pair_key(&a, "0ใหม่"), pair_key("อื่น", "อีกเรื่อง")];
+    assert_eq!(said, Apart::from(want));
+}

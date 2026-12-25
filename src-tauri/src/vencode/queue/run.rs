@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use super::host::Stop;
+use super::parts::Home;
 use super::space::drive_of;
 use super::store::Inner;
 use super::{EncodeItem, EncodeState, Finished, Queue, QueueProblem};
@@ -41,6 +42,8 @@ enum Next {
 struct Pick {
     id: String,
     folder: String,
+    /// ที่ตั้งไว้ว่าให้ไปที่ไหน แม่แบบยังไม่เติม
+    asked: String,
     /// ชื่อจากแม่แบบ ไม่มีคือใช้ชื่อที่ตั้งไว้กับเรื่องหรือชื่อเดิม
     name: Option<String>,
     /// ที่ว่างที่ต้องมี รวมเรื่องที่ทำอยู่บนไดรฟ์เดียวกัน · 0 คือไม่มีเรื่องอื่นทำอยู่ เครื่องยนต์เช็กที่ว่างเองตอนเริ่ม
@@ -114,6 +117,7 @@ impl Inner {
         Next::Take(Pick {
             id: item.id.clone(),
             folder,
+            asked: item.asked(set),
             name,
             room: if beside == 0 { 0 } else { beside + item.room() },
         })
@@ -198,11 +202,14 @@ impl Queue {
     fn step(self: &Arc<Self>) -> Result<Step, String> {
         let set = self.host.settings();
         let closing = self.host.closing();
-        let pick = match self.look(|g| g.next(&set, closing))? {
+        let mut pick = match self.look(|g| g.next(&set, closing))? {
             Next::Take(pick) => pick,
             Next::Wait => return Ok(Step::Rest),
             Next::End => return self.end(&set, closing),
         };
+        if let Some((dir, _)) = self.unfinished(&pick.id, &pick.asked) {
+            pick.folder = dir;
+        }
         // ที่ว่างไม่พอทำพร้อมกัน รอเรื่องที่ทำอยู่จบก่อน ไม่ปล่อยให้ล้มทั้งคู่
         if pick.room > 0 && self.host.free(&pick.folder) < pick.room {
             return Ok(Step::Rest);
@@ -232,6 +239,8 @@ impl Queue {
             item.state = EncodeState::Work;
             item.problem = None;
             item.segments = None;
+            // มีผลแล้วแปลว่าเสร็จแล้ว (file.rs) ผลของรอบก่อนจึงค้างไว้ไม่ได้
+            item.result = None;
             let mut item = item.clone();
             // ใส่ในสำเนาเท่านั้น แปลงซ้ำวันหลังใช้โฟลเดอร์ที่ตั้งไว้ตอนนั้น
             item.job.out_dir.clone_from(&pick.folder);
@@ -241,7 +250,11 @@ impl Queue {
             let stop = Arc::new(AtomicBool::new(false));
             g.active.insert(pick.id.clone(), stop.clone());
             // จดก่อนลงมือ ไฟดับกลางเรื่องแล้วยังรู้ว่าท่อนอยู่ไหน
-            g.remember_parts(&pick.id, &pick.folder);
+            g.remember_parts(Home {
+                id: pick.id.clone(),
+                dir: pick.folder.clone(),
+                asked: pick.asked.clone(),
+            });
             Some(Turn { item, stop })
         })
     }
@@ -281,6 +294,12 @@ impl Queue {
             made.notes.push(format!("จดลงรายการไฟล์ที่แปลงแล้วไม่ได้ {why}"));
         }
         self.host.listed();
+        // จดก่อนเรียกคำสั่งของผู้ใช้ ซึ่งนานได้ถึงหนึ่งชั่วโมง ปิดโปรแกรมระหว่างนั้นแล้วเรื่องนี้ต้องไม่ถูกแปลงซ้ำ
+        let _ = self.record(|g| {
+            if let Some(kept) = g.item(&item.id) {
+                (kept.finished, kept.result) = (Some(at), Some(made.clone()));
+            }
+        });
         if let Err(why) = self.host.after_each(item, &made, stop) {
             actlog::note("คำสั่งเมื่อแปลงเสร็จไม่สำเร็จ", &why);
             made.notes.push(format!("คำสั่งเมื่อแปลงเสร็จไม่สำเร็จ {why}"));
@@ -296,7 +315,11 @@ impl Queue {
             if let Some(kept) = g.item(&item.id) {
                 kept.state = EncodeState::Done;
                 kept.finished = Some(at);
-                kept.result = Some(made);
+                // จดผลไว้แล้วก่อนเรียกคำสั่ง ไฟล์อาจเปลี่ยนชื่อไประหว่างนั้น เติมแค่หมายเหตุ
+                match &mut kept.result {
+                    Some(noted) => noted.notes = made.notes,
+                    none => *none = Some(made),
+                }
             }
             g.halt_after(&item.id);
             // เรื่องนี้ยังนับอยู่ในเรื่องที่ทำ

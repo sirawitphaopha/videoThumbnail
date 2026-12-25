@@ -154,3 +154,19 @@ fn an_empty_h266_is_made_again_and_others_are_not() {
         assert_eq!(frames, Ok(0), "{encoder} ไม่มีเฟรมคือศูนย์ ไม่ใช่อ่านไม่ได้");
     }
 }
+
+/// เปิดหนัง open GOP กลางเรื่องแล้วบ่นเรื่องภาพอ้างอิง ไม่ใช่จุดเสีย · บ่นแบบเดียวกันตอนถอดจากต้นเรื่องคือเสียจริง
+#[test]
+fn complaints_about_lost_references_are_not_damage_after_a_jump() {
+    let mut log = Log::default();
+    for line in [
+        "[h264 @ 0000] [error] mmco: unref short failure",
+        "[h264 @ 0000] [error] number of reference frames (0+4) exceeds max (3; probably corrupt input), discarding one",
+        "[hevc @ 0000] [error] Could not find ref with POC 71",
+    ] {
+        log.add(line.into());
+    }
+    assert_eq!((log.flaws(true), log.flaws(false)), (0, 3));
+    log.add("[h264 @ 0000] [error] error while decoding MB 12 4, bytestream -7".into());
+    assert_eq!((log.flaws(true), log.flaws(false)), (1, 4));
+}

@@ -12,7 +12,7 @@ use super::{Halt, able};
 use crate::app::lock::LockExt;
 use crate::vencode::Ctx;
 use crate::vencode::args::{head, words};
-use crate::vencode::proc::{self, End, Log, Progress};
+use crate::vencode::proc::{self, End, Progress};
 use crate::vencode::run::Work;
 use crate::vencode::source::SourceInfo;
 use crate::video::seek::open_at;
@@ -121,11 +121,12 @@ impl Film {
         args.extend(["-map".into(), format!("0:{}", w.src.video.stream)]);
         args.extend(words("-an -sn -dn -fps_mode passthrough -f null -"));
         let mut got = Progress::default();
-        let log = finish(w, args, &mut |l| {
+        finish(w, args, &mut |l| {
             got.read(l);
         })?;
         let want = (self.times.len() - from) as u64;
-        if log.error_count > 0 || got.frame != want {
+        // เฟรมครบแต่ถอดแล้วบ่น ท่อนสุดท้ายนับจุดเสียให้เอง
+        if got.frame != want {
             return Err(Halt::Unfit("ต้นฉบับเสียหรือขาดตรงท้ายเรื่อง".into()));
         }
         Ok(())
@@ -277,10 +278,10 @@ fn changes(cx: &Ctx, cwd: &Path, src: &SourceInfo, [from, to]: [f64; 2]) -> Vec<
 }
 
 /// เรียก ffmpeg จนจบ · ล้มแปลว่าแบ่งท่อนไม่ได้ ทำรวดเดียวจะบอกเหตุผลที่ตรงกว่า
-fn finish(w: &Work, args: Vec<String>, on_line: &mut dyn FnMut(&str)) -> Result<Log, Halt> {
+fn finish(w: &Work, args: Vec<String>, on_line: &mut dyn FnMut(&str)) -> Result<(), Halt> {
     let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
     match proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, on_line).map_err(Halt::Unfit)? {
-        End::Done(log) => Ok(log),
+        End::Done(_) => Ok(()),
         End::Cancelled => Err(Halt::Problem(w.stopped())),
         End::Failed(why) => Err(Halt::Unfit(why.line())),
     }

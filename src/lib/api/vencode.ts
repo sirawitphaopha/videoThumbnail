@@ -24,6 +24,8 @@ export type EncodeSet = {
   exeDefault?: Record<string, string>;
   /** แม่แบบชื่อไฟล์ใหม่ ว่างคือชื่อเดิม (แผน encode ชั้น 5.4) */
   nameRule?: string;
+  /** ซ้อมสองวินาทีก่อนแปลงทั้งเรื่อง ไม่มีคือเปิด */
+  rehearse?: boolean;
 };
 export const ENCODE_SET_DEFAULT: EncodeSet = { dir: "", jobs: 1, priority: "idle" };
 
@@ -154,6 +156,21 @@ export type EncodeJob = {
   /** งานจากหน้าฉาก Rust ใส่เอง หน้าจอส่งก้อนเดิมกลับไป */
   scene?: unknown;
 };
+export type ProofItem = "picture" | "sound" | "subs" | "chapters" | "fonts" | "cover";
+/** left คือตั้งว่าไม่เอาหรือกล่องไฟล์เก็บไม่ได้ lost คือไม่ครบ unknown คืออ่านมาเทียบไม่ได้ */
+export type ProofVerdict = "exact" | "whole" | "left" | "lost" | "unknown";
+/** หนึ่งแถวของใบตรวจเทียบต้นฉบับ (proof.rs) · old กับ new เป็นเฟรม วินาทีของเสียง บรรทัดของซับ หรือจำนวนชิ้น */
+export type ProofRow = {
+  item: ProofItem;
+  /** แทร็กที่เท่าไหร่ของต้นฉบับ ของที่มีชิ้นเดียวคือ 0 */
+  track: number;
+  /** รหัสภาษา ว่างคือไม่มี */
+  lang: string;
+  title: string;
+  old: number;
+  new: number;
+  verdict: ProofVerdict;
+};
 export type EncodeResult = {
   /** แบ่งไฟล์แล้วคือไฟล์แรก ขนาดก็ของไฟล์แรก ที่เหลืออยู่ rest */
   path: string;
@@ -170,6 +187,8 @@ export type EncodeResult = {
   notes: string[];
   /** crf ที่โปรแกรมหาให้ ไม่ได้ตั้งคะแนนไม่มี */
   found?: AimedCrf | null;
+  /** เทียบกับต้นฉบับทีละแทร็ก เรื่องที่แปลงก่อนมีใบตรวจไม่มี */
+  proof?: ProofRow[];
 };
 /** field ชี้ช่องบนหน้าจอ · block คือเริ่มไม่ได้จนกว่าจะแก้ */
 export type EncodeProblem = { field: string; block: boolean; text: string };
