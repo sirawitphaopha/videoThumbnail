@@ -178,7 +178,18 @@ const openGrab = async (path, id = null, a = "0:01", b = "0:02") => {
   await sleep(300);
   await c.click("[data-rangego]");
   await sleep(400);
-  await waitFor(() => !window.__grab().thumbBusy && Object.keys(window.__grab().thumbs).length > 0, 60000);
+  await waitFor(() => {
+    const g = window.__grab();
+    return g.space?.ok === false || (!g.thumbBusy && Object.keys(g.thumbs).length > 0);
+  }, 60000);
+  // ไดรฟ์ของแคชเหลือไม่ถึงที่ต้องใช้รวมสำรอง 2 GB โปรแกรมไม่แตกเฟรมและบอกเหตุผลบนหน้า ไม่ใช่บั๊ก (BUGS ข้อ 1194)
+  const full = await ev(() => {
+    const s = window.__grab().space;
+    return s?.ok === false
+      ? `ไดรฟ์ ${s.drive} ว่าง ${(s.free / 2 ** 30).toFixed(2)} GB ต้องใช้ ${(s.need / 2 ** 30).toFixed(2)} GB`
+      : "";
+  });
+  if (full) return { keys: [], err: `ที่ว่างไม่พอ เคลียร์ไดรฟ์แล้วรันใหม่ · ${full}` };
   return {
     keys: await ev(() =>
       Object.keys(window.__grab().thumbs)

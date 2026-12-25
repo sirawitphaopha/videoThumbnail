@@ -3,7 +3,6 @@ import {
   IbCross,
   IbPlay,
   IbRows,
-  IbSelect,
   IbTick,
   IbTrash,
   IbUncheck,
@@ -12,6 +11,7 @@ import {
   IcPlus,
   IcRefresh,
 } from "../../components/icons";
+import { SelectAllBtn } from "../../components/ClearAllBtn";
 import { CardIcon, Phr, Skel, dropClick } from "../../components/ui";
 import type { EncodeItem } from "../../lib/api";
 import { MOVIE_EXT } from "../../lib/api";
@@ -119,12 +119,7 @@ function QueueHead({ pg }: { pg: EncodePg }) {
           เลิกเลือก
         </button>
       ) : (
-        items.length > 1 && (
-          <button type="button" className="enc-link" onClick={select.all} data-enc-selall>
-            <IbSelect size={13} />
-            เลือกทั้งหมด
-          </button>
-        )
+        items.length > 1 && <SelectAllBtn className="enc-link" onClick={select.all} data-enc-selall />
       )}
     </header>
   );

@@ -9,7 +9,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const SRC = join(ROOT, "src");
 const CENTRAL = "src/components/ClearAllBtn.tsx";
 // ปุ่มตัวเลขของหน้าต่างตรวจ OCR เป็นปุ่มคนละแบบ (ล้างเส้นที่วาด) ไม่ใช่ปุ่มล้างทั้งหมดของรายการ
-const ALLOW = new Set(["src/pages/ocr/OcrInspectDialog.tsx"]);
+const ALLOW = new Set(["src/pages/ocr/dlg/InspLines.tsx"]);
 
 let pass = 0,
   fail = 0;
@@ -48,10 +48,11 @@ for (const p of files) {
   const s = strip(readFileSync(p, "utf8").replace(/\r\n/g, "\n"));
   if (/<ClearAllBtn\b/.test(s)) users++;
   if (ALLOW.has(rel)) continue;
-  if (/ล้างทั้งหมด/.test(s)) bad.push(rel);
+  // จับเฉพาะชื่อปุ่มทั้งคำ ประโยคบอกให้กดล้างทั้งหมดไม่ใช่ปุ่ม
+  if (/[>"'`]\s*ล้างทั้งหมด\s*[<"'`]/.test(s)) bad.push(rel);
   // จับเฉพาะชื่อปุ่มทั้งคำ (>เลือกทั้งหมด< หรือ "เลือกทั้งหมด") ไม่จับประโยคที่มีคำนี้อยู่กลางประโยค
   // ช่องติ๊กเลือกทั้งหมดที่หัวตาราง (type="checkbox") ไม่ใช่ปุ่ม
-  if (/[>"'`]\s*เลือกทั้งหมด\s*[<"'`]/.test(s.replace(/<input [^>]*?type="checkbox"[\s\S]*?\/>\s*เลือกทั้งหมด/g, "")))
+  if (/[>"'`]\s*เลือกทั้งหมด\s*[<"'`]/.test(s.replace(/<input\s[^>]*?type="checkbox"[\s\S]*?\/>\s*เลือกทั้งหมด/g, "")))
     badSel.push(rel);
 }
 const central = readFileSync(join(ROOT, CENTRAL), "utf8").replace(/\r\n/g, "\n");

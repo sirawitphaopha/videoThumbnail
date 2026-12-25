@@ -16,8 +16,14 @@ export function useFootFit(deps: unknown[]) {
       const word = chip?.querySelector<HTMLElement>(":scope > b");
       const rest = foot.children[1] as HTMLElement | undefined;
       if (!chip || !word || !rest) return;
-      const cs = getComputedStyle(foot), chipGap = parseFloat(getComputedStyle(chip).columnGap) || 0;
-      const room = foot.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - rest.getBoundingClientRect().width - (parseFloat(cs.columnGap) || 0);
+      const cs = getComputedStyle(foot),
+        chipGap = parseFloat(getComputedStyle(chip).columnGap) || 0;
+      const room =
+        foot.clientWidth -
+        parseFloat(cs.paddingLeft) -
+        parseFloat(cs.paddingRight) -
+        rest.getBoundingClientRect().width -
+        (parseFloat(cs.columnGap) || 0);
       const wordW = word.getBoundingClientRect().width;
       const hidden = word.classList.contains("hid");
       const need = chip.getBoundingClientRect().width + (hidden ? wordW + chipGap : 0);

@@ -1214,7 +1214,7 @@
     "src": "src/lib/graphTips.ts",
     "uses": [
       "src/pages/settings/rows.tsx",
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/SpekBits.tsx"
     ]
   },
   "graphTips.OV_START_TIP": {

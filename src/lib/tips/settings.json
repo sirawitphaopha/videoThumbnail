@@ -740,7 +740,7 @@
     "src": "src/pages/settings/SetFrames.tsx",
     "uses": [
       "src/pages/settings/SetFrames.tsx",
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpSettings.tsx"
     ]
   },
   "SetFrames.PNGOPT_TIP": {

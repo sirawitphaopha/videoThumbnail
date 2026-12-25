@@ -9,9 +9,23 @@ export const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** path ไฟล์ที่ใส่ · movie ใส่ไฟล์หนัง · video ไฟล์วิดีโอที่เพิ่มคู่กับไฟล์ซับ (ข้อ 107) · ref แทร็กเสียงที่ใช้วาดคลื่น · items ชิ้นที่ Export ได้ เรียงตามซับ (ข้อ 108) */
 export type Vid = { fps: number | null; res: [number, number] | null };
-export type Loaded = { path: string; movie: boolean; subs: AvTrack[]; video: string | null; ref: AvTrack | null; refIdx: number | null; items: (ExtractItem | null)[] | null; vid: Vid | null };
+export type Loaded = {
+  path: string;
+  movie: boolean;
+  subs: AvTrack[];
+  video: string | null;
+  ref: AvTrack | null;
+  refIdx: number | null;
+  items: (ExtractItem | null)[] | null;
+  vid: Vid | null;
+};
 /** pair ไฟล์ที่สองของชิ้นเดียวกัน ซับ VobSub ได้ .idx กับ .sub · detail ข้อความจากเครื่องมือตอนไม่สำเร็จ (BUGS ข้อ 150) */
-export type Exp = { key: string; label: string; item: ExtractItem } & ({ s: "busy" } | { s: "done"; file: string; pair?: string | null } | { s: "conflict"; file: string } | { s: "failed"; err: string; detail?: string | null });
+export type Exp = { key: string; label: string; item: ExtractItem } & (
+  | { s: "busy" }
+  | { s: "done"; file: string; pair?: string | null }
+  | { s: "conflict"; file: string }
+  | { s: "failed"; err: string; detail?: string | null }
+);
 
 export const PLANNED = [
   "ลากเวลาบนคลื่นเสียง ฟังเสียงเป็นช่วง และเส้นแบ่งฉากแบบ Aegisub",
@@ -25,7 +39,6 @@ export function vidOf(tracks: MergeTrack[]): Vid | null {
   const v = tracks.find((t) => t.kind === "video");
   return v ? { fps: v.fps, res: v.width && v.height ? [v.width, v.height] : null } : null;
 }
-
 
 /** แทร็กเสียงที่ใช้วาดคลื่น · เสียงหลักก่อน ไม่มีใช้เสียงแรก · ลำดับในเสียงด้วยกันใช้กับภาพความถี่ */
 export function refOf(tracks: MergeTrack[]) {

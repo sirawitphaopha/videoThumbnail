@@ -11,8 +11,18 @@ export function useChapters(movie: string | null | undefined): Chapter[] {
   useEffect(() => {
     if (!movie || memo.has(movie)) return;
     let live = true;
-    mergeApi.chapters(movie).then((c) => { memo.set(movie, c); if (live) setVer((v) => v + 1); }, () => { memo.set(movie, []); });
-    return () => { live = false; };
+    mergeApi.chapters(movie).then(
+      (c) => {
+        memo.set(movie, c);
+        if (live) setVer((v) => v + 1);
+      },
+      () => {
+        memo.set(movie, []);
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [movie]);
   return (movie && memo.get(movie)) || [];
 }
@@ -20,6 +30,9 @@ export function useChapters(movie: string | null | undefined): Chapter[] {
 /** ชื่อบทที่เวลา ms (บทสุดท้ายที่เริ่มไม่เกิน ms) · ไม่มีชื่อหรือก่อนบทแรกคืนว่าง */
 export function chapterAt(chs: { ms: number; title: string }[], ms: number): string {
   let t = "";
-  for (const c of chs) { if (c.ms <= ms) t = c.title; else break; }
+  for (const c of chs) {
+    if (c.ms <= ms) t = c.title;
+    else break;
+  }
   return t;
 }

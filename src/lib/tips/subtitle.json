@@ -9,7 +9,7 @@
     "vars": [
       "detail"
     ],
-    "src": "src/pages/subtitle/SubPageBody.tsx",
+    "src": "src/pages/subtitle/SubPageBits.tsx",
     "uses": [
       "src/pages/subtitle/SubPageBody.tsx"
     ]

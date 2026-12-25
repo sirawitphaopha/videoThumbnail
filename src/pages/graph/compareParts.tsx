@@ -6,9 +6,11 @@ import { type GInfo, type GOverview, type GWindow } from "../../lib/api";
 import { FixedTime, Phr } from "../../components/ui";
 import { canvasFamily } from "../../lib/jaFont";
 import { THEMES, Theme, dec, minus, rulerTicks } from "./common";
-import { HiCanvas, drawMatrix, drawRuler, exportCanvas, hiCopy, sample, screenK, useCanvas } from "./draw";
-import { Draw, Grab, VRange, axisY, vWindow } from "./parts";
-import { edgeOf } from "./SpekView";
+import { HiCanvas, exportCanvas, hiCopy, screenK, useCanvas } from "./canvas";
+import { drawMatrix, drawRuler, sample } from "./draw";
+import { Draw } from "./lanes/Lane";
+import { Grab, VRange, axisY, vWindow } from "./lanes/vrange";
+import { edgeOf } from "./spek/spekEdge";
 
 const CA = "#2a78d6",
   CB = "#eb6834";

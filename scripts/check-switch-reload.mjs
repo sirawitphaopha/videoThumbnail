@@ -174,7 +174,9 @@ try {
   await q("window.dispatchEvent(new CustomEvent('ms-settings-sec', { detail: 'folders' })); return 1;");
   await sleep(500);
   await q(COUNT);
-  const lg = await q(`window.dispatchEvent(new CustomEvent('ms-settings-sec', { detail: 'log' })); ${frame2}
+  // รอทีละเฟรมจนตารางโผล่ แล้วอ่านในเฟรมนั้น เดิมรอสองเฟรมตายตัว วันที่มีหมื่นกว่ารายการวาดไม่ทัน อ่านได้ค่าว่าง (BUGS ข้อ 1194)
+  const lg = await q(`window.dispatchEvent(new CustomEvent('ms-settings-sec', { detail: 'log' }));
+    for (let i = 0; i < 120 && !document.querySelector('[data-logview]'); i++) await new Promise((r) => requestAnimationFrame(r));
     return { skel: document.querySelectorAll('[data-logview] .skel').length, kind: document.querySelector('[data-logview] .seg button.on, [data-logview] .seg [aria-pressed=true]')?.textContent.trim() ?? '', q: document.querySelector('[data-logview] input')?.value ?? '' };`);
   await sleep(1500);
   const c5 = await counts();
@@ -214,9 +216,11 @@ try {
     const seen = `const w = ${box}, el = document.querySelector('[data-mid].sel, [data-mid][aria-selected=true]'); if (!w || !el) return { top: w?.scrollTop ?? null, sel: false }; const a = w.getBoundingClientRect(), r = el.getBoundingClientRect(); return { top: Math.round(w.scrollTop), sel: true, inView: r.bottom > a.top && r.top < a.bottom };`;
     await q(`const w = ${box}; w.scrollTop = (w.scrollHeight - w.clientHeight) * 0.7; return 1;`);
     await sleep(500);
+    // กดด้วยเมาส์จริง ชั้นวางจำระดับของการ์ดตั้งแต่จังหวะกดลง (useKeepSel.ts) สั่ง .click() จากโค้ดไม่มีจังหวะนั้น (BUGS ข้อ 1194)
     await q(
-      `const w = ${box}, a = w.getBoundingClientRect(); const bs = [...document.querySelectorAll('.book')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > a.top + 20 && r.bottom < a.bottom - 20; }); bs[bs.length - 1]?.click(); return 1;`,
+      `const w = ${box}, a = w.getBoundingClientRect(); const bs = [...document.querySelectorAll('.book')].filter((e) => { const r = e.getBoundingClientRect(); return r.top > a.top + 20 && r.bottom < a.bottom - 20; }); bs[bs.length - 1]?.setAttribute('data-t-pick', ''); return 1;`,
     );
+    await c.click("[data-t-pick]");
     await sleep(900);
     const g0 = await q(seen);
     await q(

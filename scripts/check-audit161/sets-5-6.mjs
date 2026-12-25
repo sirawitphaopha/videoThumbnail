@@ -133,7 +133,7 @@ T[19] = async (p, check) => {
   // แกนเวลาแบบไม้บรรทัด ตำแหน่งอยู่ที่ขีด i ตัวแม่ของ span · ตัววาดรูปต้องวาดเลขทุกตัวที่มีตำแหน่ง
   const n = await mod(
     p,
-    "/src/pages/graph/draw.tsx",
+    "/src/pages/graph/draw.ts",
     `
     const r = document.createElement("div"); r.innerHTML = '<i class="tk" style="left: 25%"><span>0:30</span></i><i class="tk" style="left: 75%"><span>1:30</span></i><i class="tk" style="left: 1%"></i>';
     document.body.append(r); const got = [];
@@ -179,7 +179,7 @@ T[20] = async (p, check) => {
     before === "L ซ้าย" && after === "รวมทุกช่อง",
     `${before} → ${after}`,
   );
-  const src = await SRC("src/pages/graph/graphPlot.tsx");
+  const src = (await SRC("src/pages/graph/graphPlot.tsx")) + (await SRC("src/pages/graph/plot/plotTools.tsx"));
   check(
     "20 ช่องที่เลือกไม่มีในไฟล์ ใช้รวมทุกช่อง ไม่ส่งช่องที่ไม่มีให้กราฟ",
     src.includes("const loudLive =") &&
@@ -231,10 +231,10 @@ T[100] = async (p, check) => {
   check("100 ชี้รูปคลื่น กล่องค่าบอกว่าเป็นดังเฉลี่ย", t.includes("ดังเฉลี่ย") && /dB/.test(t), t);
 };
 T[101] = async (p, check) => {
-  const gp = await SRC("src/pages/graph/graphPlot.tsx"),
-    dr = await SRC("src/pages/graph/draw.tsx"),
+  const gp = await SRC("src/pages/graph/plot/lanesPlot.tsx"),
+    dr = await SRC("src/pages/graph/draw.ts"),
     zm = await SRC("src/pages/graph/zoom.tsx"),
-    pa = await SRC("src/pages/graph/parts.tsx"),
+    pa = await SRC("src/pages/graph/lanes/vrange.tsx"),
     cm = await SRC("src/pages/graph/common.tsx");
   const vzMin = /VZ_MIN = ([\d.]+)/.exec(zm)?.[1];
   const rtAbove =

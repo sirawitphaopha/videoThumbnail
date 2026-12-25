@@ -40,12 +40,18 @@ const run = (code, names, env = {}) => {
 };
 
 // ---------------------------------------------------------------- ฝั่ง Rust (อ่านซอร์ส)
-const dep = rd("src-tauri/src/audio/encode/depth.rs");
-const enc = rd("src-tauri/src/audio/encode/mod.rs") + rd("src-tauri/src/audio/encode/lossless.rs");
+/** ยุบช่องว่าง โค้ดที่ Prettier กับ rustfmt แตกหลายบรรทัดก็ยังหาเจอ (BUGS ข้อ 1194) */
+const flat = (s) => s.replace(/\s+/g, " ");
+const dep = flat(rd("src-tauri/src/audio/encode/depth.rs"));
+const enc = flat(
+  rd("src-tauri/src/audio/encode/mod.rs") +
+    rd("src-tauri/src/audio/encode/lossless.rs") +
+    rd("src-tauri/src/audio/encode/filters.rs"),
+);
 check(
   "ข้อ 51 ตัวกรองที่แต่งเสียงนับครบ Gain ความเร็ว ความดังมาตรฐาน อัตราสุ่ม ลดช่อง",
   ["spec.gain.abs()", "spec.loudnorm", "speed", "spec.src_rate != Some(r)", "spec.channels.is_some()"].every((k) =>
-    slice(dep, "pub fn alters_samples", "\n}").includes(k),
+    slice(dep, "pub fn alters_samples", "/// ").includes(k),
   ),
   null,
 );
@@ -62,12 +68,16 @@ check(
 );
 check(
   "ข้อ 52 flac กับ wavpack ตัวต้นฉบับรับ 32 บิต ต้นทาง float ไม่นับ",
-  dep.includes('!spec.src_float && nat && matches!(spec.codec.as_str(), "flac" | "wv")'),
+  dep.includes("&& !spec.src_float &&") && dep.includes('matches!(spec.codec.as_str(), "flac" | "wv")'),
   null,
 );
 check("ข้อ 52 ท่อเสียงดิบส่ง pcm_s32le ได้", enc.includes('32 => "pcm_s32le"'), null);
 check("ข้อ 52 คำอธิบายบอกว่าลดเป็น 24 บิต", dep.includes("ลดเป็น 24 บิต เสียงจึงไม่ครบทุกบิต"), null);
-const conv = rd("src-tauri/src/audio/convert/run.rs");
+// แบ่งไฟล์แล้ว อ่านต่อกัน ยุบช่องว่าง (BUGS ข้อ 1194)
+const conv = ["run", "run_steps", "exact", "remux"]
+  .map((n) => rd(`src-tauri/src/audio/convert/${n}.rs`))
+  .join("\n")
+  .replace(/\s+/g, " ");
 check(
   "ข้อ 52 ตัวเทียบเสียงบอกเหตุว่าลดบิต ไม่ขึ้นว่าไม่ตรงเฉย ๆ",
   conv.includes("depth::cuts_to_24(spec, f.bits)") && conv.includes("ตัวแปลงนี้เก็บได้ 24 บิต ลดบิตแล้ว"),
@@ -89,7 +99,7 @@ check(
 );
 check(
   "ข้อ 53 ป้ายภาษาต้นฉบับที่ MP4 เก็บไม่ได้ บอกในผล",
-  rd("src-tauri/src/merge/run.rs").includes("MP4 เก็บป้ายภาษาต้นฉบับไม่ได้"),
+  rd("src-tauri/src/merge/run_prep.rs").includes("MP4 เก็บป้ายภาษาต้นฉบับไม่ได้"),
   null,
 );
 const ver = rd("src-tauri/src/merge/verify.rs");
@@ -116,7 +126,7 @@ check(
   args.includes("t.conv_est.filter(|b| *b > 0)") && args.includes("lossless_bytes_per_sample(t, spec)"),
   null,
 );
-const play = rd("src-tauri/src/audio/audiograph/play.rs");
+const play = rd("src-tauri/src/audio/audiograph/play_whole.rs");
 check(
   "ข้อ 58 เก็บไฟล์ WAV ที่ถอดไว้ฟังไม่เกิน 2 ไฟล์ และเช็กที่ว่างก่อนถอด",
   play.includes("pub const PLAY_KEEP: usize = 2;") &&
@@ -127,10 +137,13 @@ check(
 
 // ---------------------------------------------------------------- ฝั่งหน้าจอ (รันจริง)
 const calc = rd("src/components/codec/codecCalc.ts");
-const C = run(fnText(calc, "export function alters(") + "\n" + fnText(calc, "export function pipeBits("), [
-  "alters",
-  "pipeBits",
-]);
+// ข้อนี้ตรวจเฉพาะค่าที่ไม่ได้แต่งเสียงด้วยแผงแต่งเสียง ตัวแต่งเสียงมีตัวตรวจของตัวเอง
+const env = { polished: () => false };
+const C = run(
+  fnText(calc, "export function alters(") + "\n" + fnText(calc, "export function pipeBits("),
+  ["alters", "pipeBits"],
+  env,
+);
 const pb = C.pipeBits ?? (() => null),
   al = C.alters ?? (() => null);
 check(
@@ -155,11 +168,11 @@ check(
     al({ codec: "flac", encoder: "", p: {} }, 2) === false,
   null,
 );
-const out = rd("src/components/codec/useCodecOut.ts");
+const out = flat(rd("src/components/codec/useCodecOut.ts"));
 check(
   "ข้อ 52 แผงตั้งค่าเสียงส่ง srcFloat ไปกับคำสั่งตัวอย่างและตัวลองแปลง",
-  out.includes("encodeApi.preview({ ...spec, srcFloat }") &&
-    out.includes("convertApi.sizeProbe(t.src, t.ff ?? t.tid, { ...spec, srcFloat }"),
+  out.includes("encodeApi.preview({ ...ask, srcFloat }") &&
+    /convertApi\s*\.sizeProbe\([^;]*\{ \.\.\.spec, srcFloat \}/.test(out),
   null,
 );
 check(
@@ -183,6 +196,7 @@ const S = run(
     "\n" +
     fnText(sum, "export function convBytes("),
   ["convBytes", "rawBytes"],
+  env,
 );
 const cb = S.convBytes ?? (() => null);
 const tr = (o) => ({
@@ -216,15 +230,15 @@ check(
   sum.includes("reduce((s, t) => s + rawBytes(t), 0)") && !sum.includes("reduce((s, t) => s + (t.bytes ?? 0), 0)"),
   null,
 );
-const psd = rd("src/pages/graph/usePsdData.ts");
+const psd = rd("src/pages/graph/psd/usePsdChecks.ts");
 const iL = psd.indexOf("const lossy = cliff"),
   iU = psd.indexOf("upsampled = !lossy &&");
 check(
   "ข้อ 59 ตรวจหน้าผาก่อนอัปแซมเปิล ไฟล์ 88.2 kHz ขึ้นไปยังขึ้นเตือนไฟล์ไม่ลดคุณภาพปลอม",
-  iL > 0 && iU > iL && psd.includes("if (lossy) out.push("),
+  iL > 0 && iU > iL && /if \(lossy\)\s+out\.push\(/.test(psd),
   [iL, iU],
 );
-const spek = rd("src/pages/graph/SpekView.tsx");
+const spek = rd("src/pages/graph/spek/spekEdge.ts");
 check(
   "ข้อ 59 เสียงหนัง TrueHD DTS-HD MA PCM บอกว่าอาจมาจาก AC-3 DTS",
   spek.includes('export const MOVIE_LOSSLESS = ["TrueHD", "MLP", "DTS-HD MA", "PCM"]') &&

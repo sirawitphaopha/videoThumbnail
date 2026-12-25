@@ -61,7 +61,7 @@ check(
 // ข้อความกล่องเขียนในโค้ดตรง ๆ ไม่ได้ ผลตรวจขอบบนของเสียงกับข้อความ commit ก็ลงทะเบียนเป็นแม่แบบแล้ว (BUGS ข้อ 491.1)
 const inline = SRC.flatMap((f) => [...code[f].matchAll(/tip=\{\{/g)].map(() => f));
 check("ไม่มีข้อความกล่อง ⓘ เขียนในบรรทัดนอกทะเบียนเลยสักจุด", inline.length === 0, inline.join(" "));
-const spek = rd("src/pages/graph/SpekView.tsx");
+const spek = rd("src/pages/graph/spek/spekEdge.ts") + rd("src/pages/graph/spek/useSpekProbe.ts");
 const verd = ["low", "cut", "hires", "lossy", "over24", "soft", "unsure", "clean"];
 check(
   "ผลตรวจขอบบนของเสียง 8 แบบอยู่ทะเบียน ส่วนที่เปลี่ยนตามไฟล์เป็นป้ายตัวแปร กล่องใช้ fillTip",

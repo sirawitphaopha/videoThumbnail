@@ -46,7 +46,7 @@ try {
   check(
     "เตรียม คลังเห็นหนังทดสอบพิเศษครบหกเรื่อง",
     ms.filter((m) => m.path.startsWith(win(DIR))).length >= 6,
-    ms.map((m) => m.name).join(" | "),
+    `${ms.length} เรื่อง`, // ไม่พิมพ์ชื่อ คลังจริงของพี่กันปนอยู่
   );
   await c.evaluate(
     `localStorage.setItem("watch-vol","0"); localStorage.setItem("grab-div","1"); location.reload(); true`,
@@ -55,7 +55,13 @@ try {
   await waitFor(() => !!document.querySelector("[data-navbar]"));
 
   // ---------- 170.2 ⑫ หนัง 60 เฟรม 4K DVD ภาพเต็มสัดส่วนถูก · 170.8 ④ ขนาด PNG จริงเทียบสูตร est_png ----------
+  // แคชไปไดรฟ์ D ก่อน ภาพ 4K ต้องมีที่ว่าง 2.76 GB รวมสำรอง ไดรฟ์ C ที่ใกล้เต็มทำให้ตัวตรวจตกทั้งที่โปรแกรมไม่พัง (BUGS ข้อ 1194)
+  const cacheTo = (cacheDir) =>
+    inv("set_settings", {
+      patch: { frameImg: { ...(fiBefore ?? { format: "png", quality: 92, dirMode: "beside", dir: "" }), cacheDir } },
+    });
   if (on("dims")) {
+    await cacheTo(win(CACHE));
     const cases = [
       { name: "หนัง 60 เฟรม", w: 1920, h: 1080, fps: 60, ar: 16 / 9 },
       { name: "หนัง 4K", w: 3840, h: 2160, fps: 24, ar: 16 / 9 },
@@ -118,16 +124,13 @@ try {
           );
       } else check(`170.8 ④ ${k.name} หาไฟล์ภาพในแคชเจอ`, false, p);
     }
+    await cacheTo(fiBefore?.cacheDir ?? "");
   }
 
   // ---------- 170.8 ④ ตั้งโฟลเดอร์แคชไปไดรฟ์ D ภาพขยายยังขึ้น ----------
   if (on("cache")) {
     rmSync(CACHE, { recursive: true, force: true });
-    await inv("set_settings", {
-      patch: {
-        frameImg: { ...(fiBefore ?? { format: "png", quality: 92, dirMode: "beside", dir: "" }), cacheDir: win(CACHE) },
-      },
-    });
+    await cacheTo(win(CACHE));
     await c.evaluate("location.reload(); true");
     await sleep(2500);
     await waitFor(() => !!document.querySelector("[data-navbar]"));

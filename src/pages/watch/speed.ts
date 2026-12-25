@@ -9,7 +9,14 @@ export const SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
 let speed = getWatchPrefs().speed;
 const subs = new Set<() => void>();
 export const getSpeed = () => speed;
-export const useSpeed = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => speed);
+export const useSpeed = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => speed,
+  );
 /** ตั้งความเร็วแล้วสั่ง mpv · ระบบจำลองบนเว็บเก็บค่าอย่างเดียว */
 export function setSpeed(v: number) {
   speed = v;

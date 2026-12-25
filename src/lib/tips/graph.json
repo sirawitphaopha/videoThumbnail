@@ -7,7 +7,7 @@
     "p": "ถ้าดังสุดชนขอบบนล่าง แปลว่ายอดคลื่นแตะเพดานและเสียงอาจแตก ถ้าดังเฉลี่ยหนาเกือบเท่าดังสุด แปลว่าเพลงถูกบีบให้ดังเท่ากันทั้งเพลง และถ้าดังเฉลี่ยบางกว่าดังสุดมาก แปลว่าเสียงมีช่วงดังเบาเป็นธรรมชาติ",
     "src": "src/pages/graph/graphPrefs.tsx",
     "uses": [
-      "src/pages/graph/graphPlot.tsx"
+      "src/pages/graph/plot/LanesFoot.tsx"
     ]
   },
   "playBar.PLAY_TIP": {
@@ -109,9 +109,9 @@
       ]
     ],
     "r": "ดูว่าไฟล์แปลงมาไหมใช้ Linear ส่วนดูเสียงร้องหรือเบสใช้ Log",
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/SpekBits.tsx",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/SpekBits.tsx"
     ]
   },
   "EncCard.ENC_TIP": {
@@ -173,7 +173,7 @@
     ],
     "src": "src/pages/graph/psdShared.ts",
     "uses": [
-      "src/pages/graph/graphPlot.tsx"
+      "src/pages/graph/plot/plotTools.tsx"
     ]
   },
   "psdShared.MS_TIP": {
@@ -270,9 +270,9 @@
         ""
       ]
     ],
-    "src": "src/pages/graph/ConvertPane.tsx",
+    "src": "src/pages/graph/convert/QRow.tsx",
     "uses": [
-      "src/pages/graph/ConvertPane.tsx"
+      "src/pages/graph/convert/QRow.tsx"
     ]
   },
   "usePsdData.hum": {
@@ -280,7 +280,7 @@
     "where": "ความถี่เฉลี่ย ผลตรวจ เสียงหึ่งจากไฟบ้าน",
     "title": "เสียงหึ่งจากไฟบ้าน",
     "w": "ไฟบ้านในไทยสั่น 50 ครั้งต่อวินาที (50 Hz) ถ้าสายเสียงรับไฟฟ้าเข้ามา จะได้เสียงหึ่งต่ำ ๆ เป็นยอดแคบที่ 50 100 และ 150 Hz ไฟล์จากอเมริกาและญี่ปุ่นบางส่วนเป็น 60 Hz และไม่ใช่เสียงคนฮัมเพลง",
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -290,7 +290,7 @@
     "where": "ความถี่เฉลี่ย ผลตรวจ ไฟล์ไม่ลดคุณภาพปลอม",
     "title": "ไฟล์ไม่ลดคุณภาพปลอม",
     "w": "MP3 และ AAC ตัดเสียงสูงทิ้งเป็นเส้นตรงที่ราว 16 kHz เมื่อใช้ 128 kb/s และราว 19 ถึง 20 kHz เมื่อใช้ 320 kb/s AC-3 กับ DTS ในหนังก็ตัดราว 19 ถึง 20 kHz ถ้าไฟล์ FLAC WAV TrueHD DTS-HD MA หรือไฟล์ไม่ลดคุณภาพแบบอื่นมีรอยตัดแบบนี้ มักแปลงมาจากไฟล์เหล่านั้นอีกที คุณภาพจึงไม่เกินต้นทาง ส่วนเสียงที่ค่อย ๆ จางลงตามธรรมชาติไม่นับ",
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -300,7 +300,7 @@
     "where": "ความถี่เฉลี่ย ผลตรวจ อัปแซมเปิล",
     "title": "อัปแซมเปิล",
     "w": "ไฟล์ความละเอียดสูง (88.2 ถึง 192 kHz) ที่ทำมาจริงมีเสียงเหนือ 22 kHz บ้าง ถ้าเสียงหยุดดิ่งที่ราว 22 ถึง 24 kHz พอดี มักเป็นไฟล์ 44.1 หรือ 48 kHz ที่แปลงตัวเลขให้สูงขึ้น ขนาดไฟล์ใหญ่ขึ้นแต่เสียงไม่ได้ดีขึ้น แต่เพลงบางเพลงก็ไม่มีเสียงสูงจริง จึงควรดูประกอบกับกราฟความถี่",
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -310,7 +310,7 @@
     "where": "ความถี่เฉลี่ย ผลตรวจ เกือบเป็นโมโน",
     "title": "เกือบเป็นโมโน",
     "w": "S คือส่วนที่ซ้ายกับขวาต่างกัน ถ้า S เบากว่า M เกิน 30 dB ทั้งย่าน แปลว่าสองช่องแทบเหมือนกัน ฟังแล้วเสียงไม่กว้าง มักเป็นไฟล์โมโนที่คัดลอกเป็นสองช่อง ดูข้อนี้ได้ในโหมดซ้อนทุกช่อง",
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -320,7 +320,7 @@
     "where": "ความถี่เฉลี่ย ผลตรวจ DC offset",
     "title": "DC offset",
     "w": "คลื่นเสียงปกติแกว่งรอบศูนย์ ถ้าทั้งเส้นเยื้องขึ้นหรือลง (DC offset) จะเห็นพลังงานสูงที่ 0 Hz มักมาจากอุปกรณ์อัดเสียงที่ปรับไม่ดี และแก้ได้ด้วยตัวกรองตัดความถี่ต่ำมาก",
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -330,7 +330,7 @@
     "where": "ความถี่เฉลี่ย ผลตรวจ สิ่งที่ตรวจ ประโยคต้นที่ขึ้นเฉพาะเสียงหลายช่อง (เติมลงป้าย {mono} ของ usePsdData.ok)",
     "sample": "สิ่งที่ตรวจ",
     "w": "เรื่องเกือบเป็นโมโนดูได้ในโหมดซ้อนทุกช่อง",
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -343,7 +343,7 @@
     "vars": [
       "mono"
     ],
-    "src": "src/pages/graph/usePsdData.ts",
+    "src": "src/pages/graph/psd/usePsdChecks.ts",
     "uses": [
       "src/pages/graph/PsdView.tsx"
     ]
@@ -356,9 +356,9 @@
     "vars": [
       "khz"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.cut": {
@@ -372,9 +372,9 @@
       "norm",
       "guess"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.hires": {
@@ -386,9 +386,9 @@
       "rate",
       "khz"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.lossy": {
@@ -400,9 +400,9 @@
       "khz",
       "norm"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.over24": {
@@ -413,9 +413,9 @@
     "vars": [
       "khz"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.soft": {
@@ -426,9 +426,9 @@
     "vars": [
       "khz"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.unsure": {
@@ -439,9 +439,9 @@
     "vars": [
       "khz"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   },
   "SpekView.verdict.clean": {
@@ -453,9 +453,9 @@
       "khz",
       "norm"
     ],
-    "src": "src/pages/graph/SpekView.tsx",
+    "src": "src/pages/graph/spek/spekEdge.ts",
     "uses": [
-      "src/pages/graph/SpekView.tsx"
+      "src/pages/graph/spek/spekEdge.ts"
     ]
   }
 }

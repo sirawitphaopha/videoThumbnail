@@ -192,7 +192,7 @@
       "readTo",
       "duration"
     ],
-    "src": "src/pages/bitrate/BrPlot.tsx",
+    "src": "src/pages/bitrate/BrCanvas.tsx",
     "uses": [
       "src/pages/bitrate/BrPlot.tsx"
     ]

@@ -126,7 +126,7 @@ for (const [name, f] of [
     t.indexOf("inflight::track(&partial, Some(&target)"),
     t.indexOf("inflight::track(partial, Some(target)"),
   );
-  const ready = t.indexOf("ready();", at);
+  const ready = at < 0 ? -1 : t.slice(at).search(/\.ready\(\)/) + at; // ต่อท้ายด้วย ? หรือ .map_err ก็ได้
   const fin = t.indexOf("finish_output(", at);
   check(`ข้อ 14 ${name} จด .partial พร้อมชื่อจริงลงทะเบียนไฟล์ทำค้าง`, at > 0, at);
   check(`ข้อ 14 ${name} ติดว่าเสร็จก่อนย้ายเข้าชื่อจริง`, at > 0 && ready > at && fin > ready, { at, ready, fin });

@@ -51,7 +51,10 @@ T[104] = async (p, check) => {
     await wait(p, 300);
   }
   const n2 = await p.evaluate(() => window.__gcancel ?? 0);
-  const src = (await SRC("src/pages/graph/cmpBody.tsx")) + (await SRC("src/pages/graph/useCmpView.tsx"));
+  const src = ((await SRC("src/pages/graph/cmpBody.tsx")) + (await SRC("src/pages/graph/cmp/cmpHead.tsx"))).replace(
+    /\s+/g,
+    " ",
+  );
   check(
     "104 หน้ารอของการเทียบมีปุ่มหยุด และกดกลับระหว่างอ่านสั่งหยุดอ่าน",
     src.includes("data-cmpstop") &&
@@ -65,7 +68,7 @@ T[104] = async (p, check) => {
 T[111] = async (p, check) => {
   // การทำพื้นใสย้ายไปฝั่ง Rust แล้ว (audio/graphimg/rows.rs) พฤติกรรมจริงตรวจด้วยเทส Rust สองข้อนี้
   const r = await SRC("src-tauri/src/audio/graphimg/tests.rs"),
-    d = await SRC("src/pages/graph/draw.tsx");
+    d = await SRC("src/pages/graph/saveImg.tsx");
   check(
     "111 กราฟพื้นมืดเก็บพื้นทึบ กราฟพื้นสว่างพื้นใส มีเทส Rust คุม",
     r.includes("fn transparent_keeps_alpha()") &&

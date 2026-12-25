@@ -340,8 +340,8 @@ if (card) {
   const ids = items.map((s) => s.split(":")[0]);
   const sub = await p.$eval("[data-detailframemenu] [data-mmheadsub]", (e) => e.textContent).catch(() => "");
   check(
-    "203.57 เมนูการ์ดเฟรมที่ชอบเหมือนคลังภาพ เพิ่มเปิดในคลังภาพ เรียง open inGallery info save copy cover like watch grab reveal",
-    ids.join() === "open,inGallery,info,save,copy,cover,like,watch,grab,reveal" && /เฟรม [\d,]+$/.test(sub),
+    "203.57 เมนูการ์ดเฟรมที่ชอบเหมือนคลังภาพ เพิ่มเปิดในคลังภาพ เรียง open inGallery info save copy cover like watch grab compare reveal",
+    ids.join() === "open,inGallery,info,save,copy,cover,like,watch,grab,compare,reveal" && /เฟรม [\d,]+$/.test(sub),
     JSON.stringify({ ids, sub }),
   );
   const fr = /เฟรม ([\d,]+)$/.exec(sub)?.[1]?.replace(/,/g, "");

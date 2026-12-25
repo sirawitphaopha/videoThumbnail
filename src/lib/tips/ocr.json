@@ -33,7 +33,7 @@
     "r": "PaddleOCR ขนาด small",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx",
+      "src/pages/ocr/EngineRow.tsx",
       "src/components/imgconv/IcvLeft.tsx",
       "src/components/subedit/PgsSetup.tsx"
     ]
@@ -66,7 +66,7 @@
     "r": "small",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx",
+      "src/pages/ocr/EngineRow.tsx",
       "src/components/subedit/PgsSetup.tsx"
     ]
   },
@@ -78,7 +78,7 @@
     "r": "Tesseract หรือ PaddleOCR ขนาดที่ต่างจากตัวหลัก",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx"
+      "src/pages/ocr/EngineRow.tsx"
     ]
   },
   "tips.FLAG_TIP": {
@@ -120,8 +120,8 @@
     ],
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx",
-      "src/pages/ocr/OcrPage.tsx"
+      "src/pages/ocr/OcrBits.tsx",
+      "src/pages/ocr/OcrTable.tsx"
     ]
   },
   "tips.POS_TIP": {
@@ -131,9 +131,9 @@
     "w": "ซับบางภาพไม่ได้อยู่ล่างจอ เช่นชื่อสถานที่บนจอหรือป้ายชื่อตัวละคร โปรแกรมดูจากพิกัดในไฟล์ซับรูปแล้วติดป้ายบนจอให้\nตอนส่งออกเป็นซับตัวหนังสือ บรรทัดบนจอจะเก็บตำแหน่งไว้ให้อยู่ที่เดิม",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx",
-      "src/components/subedit/PgsSetup.tsx",
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpSettings.tsx",
+      "src/pages/ocr/EditArea.tsx",
+      "src/components/subedit/PgsSetup.tsx"
     ]
   },
   "tips.BINERR_TIP": {
@@ -144,7 +144,7 @@
     "r": "ใช้ค่าตั้งต้นก่อน ถ้าหยุดสอนบ่อยจึงค่อยเพิ่มทีละน้อย ตั้งสูงไปตัวที่คล้ายกันจะอ่านสลับกัน",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx"
+      "src/pages/ocr/EngineRow.tsx"
     ]
   },
   "tips.FORCED_TIP": {
@@ -154,7 +154,7 @@
     "w": "ซับบังคับ (forced) คือบรรทัดที่ขึ้นบนจอแม้ผู้ชมปิดซับ เช่นคำแปลป้ายหรือบทพูดภาษาต่างประเทศในเรื่อง ไฟล์ซับรูปติดธงนี้ไว้ทีละภาพ",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrPage.tsx",
+      "src/pages/ocr/OcrBits.tsx",
       "src/components/imgconv/IcvLeft.tsx"
     ]
   },
@@ -165,7 +165,7 @@
     "w": "ช่องห่างระหว่างตัวอักษรกว้างเกินกี่จุดถึงนับเป็นเว้นวรรค ใส่ 0 ให้ตัวอ่านตัดสินเองจากความสูงของตัว",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrTable.tsx"
+      "src/pages/ocr/EngineRow.tsx"
     ]
   },
   "tips.LINES_TIP": {
@@ -196,9 +196,9 @@
     "r": "จุดผิดที่ยอม 25 ตามค่าตั้งต้นของ Subtitle Edit",
     "src": "src/pages/ocr/tips.tsx",
     "uses": [
-      "src/pages/ocr/OcrDbDialog.tsx",
-      "src/pages/ocr/OcrInspectDialog.tsx",
-      "src/pages/ocr/OcrTable.tsx",
+      "src/pages/ocr/dlg/DbGlyph.tsx",
+      "src/pages/ocr/dlg/InspLines.tsx",
+      "src/pages/ocr/EngineRow.tsx",
       "src/pages/settings/lines/SetLines.tsx"
     ]
   },
@@ -228,9 +228,9 @@
       ]
     ],
     "r": "ขนาด 30 กับ 40 จุด ตามค่าตั้งต้นของ Subtitle Edit",
-    "src": "src/pages/ocr/OcrTrainDialog.tsx",
+    "src": "src/pages/ocr/dlg/TrainForm.tsx",
     "uses": [
-      "src/pages/ocr/OcrTrainDialog.tsx"
+      "src/pages/ocr/dlg/TrainForm.tsx"
     ]
   },
   "OcrDialogs.PREP_TIP": {
@@ -276,9 +276,9 @@
         ""
       ]
     ],
-    "src": "src/pages/ocr/OcrDialogs.tsx",
+    "src": "src/pages/ocr/dlg/PrepDialog.tsx",
     "uses": [
-      "src/pages/ocr/OcrDialogs.tsx"
+      "src/pages/ocr/dlg/PrepDialog.tsx"
     ]
   },
   "OcrDialogs.PADDLE_TIP": {
@@ -306,9 +306,9 @@
         ""
       ]
     ],
-    "src": "src/pages/ocr/OcrDialogs.tsx",
+    "src": "src/pages/ocr/dlg/ModelsDialog.tsx",
     "uses": [
-      "src/pages/ocr/OcrDialogs.tsx"
+      "src/pages/ocr/dlg/ModelsDialog.tsx"
     ]
   },
   "OcrDialogs.TESS_TIP": {
@@ -330,9 +330,9 @@
         ""
       ]
     ],
-    "src": "src/pages/ocr/OcrDialogs.tsx",
+    "src": "src/pages/ocr/dlg/ModelsDialog.tsx",
     "uses": [
-      "src/pages/ocr/OcrDialogs.tsx"
+      "src/pages/ocr/dlg/ModelsDialog.tsx"
     ]
   },
   "OcrDialogs.OPT_TIP": {
@@ -396,9 +396,9 @@
         ""
       ]
     ],
-    "src": "src/pages/ocr/OcrDialogs.tsx",
+    "src": "src/pages/ocr/dlg/OptionsDialog.tsx",
     "uses": [
-      "src/pages/ocr/OcrDialogs.tsx"
+      "src/pages/ocr/dlg/OptionsDialog.tsx"
     ]
   },
   "OcrDialogs.ALGO_TIP": {
@@ -427,9 +427,9 @@
       ]
     ],
     "r": "สุ่มเส้น",
-    "src": "src/pages/ocr/OcrDialogs.tsx",
+    "src": "src/pages/ocr/dlg/OptionsDialog.tsx",
     "uses": [
-      "src/pages/ocr/OcrDialogs.tsx"
+      "src/pages/ocr/dlg/OptionsDialog.tsx"
     ]
   },
   "OcrDialogs.inline": {
@@ -438,9 +438,9 @@
     "title": "เส้นที่ใช้เทียบ",
     "w": "จำนวนเส้นที่โปรแกรมวาดเองตอนสอนตัวอักษรหนึ่งตัว ยิ่งมากยิ่งแยกตัวคล้ายได้ดี แต่ฐานใหญ่ขึ้น",
     "r": "60 ตามค่าตั้งต้นของ Subtitle Edit",
-    "src": "src/pages/ocr/OcrDialogs.tsx",
+    "src": "src/pages/ocr/dlg/OptionsDialog.tsx",
     "uses": [
-      "src/pages/ocr/OcrDialogs.tsx"
+      "src/pages/ocr/dlg/OptionsDialog.tsx"
     ]
   },
   "OcrInspectDialog.DRAW_TIP": {
@@ -469,9 +469,9 @@
       ]
     ],
     "r": "Ctrl+Z ย้อนเส้นล่าสุด Ctrl+Y ทำซ้ำ",
-    "src": "src/pages/ocr/OcrInspectDialog.tsx",
+    "src": "src/pages/ocr/dlg/InspLines.tsx",
     "uses": [
-      "src/pages/ocr/OcrInspectDialog.tsx"
+      "src/pages/ocr/dlg/InspLines.tsx"
     ]
   },
   "OcrVobColorDialog.TIP": {
@@ -537,9 +537,9 @@
       ]
     ],
     "r": "UTF-8 มี BOM",
-    "src": "src/pages/ocr/OcrExportDialog.tsx",
+    "src": "src/pages/ocr/dlg/expShared.ts",
     "uses": [
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpSettings.tsx"
     ]
   },
   "OcrExportDialog.POS_TIP": {
@@ -562,9 +562,9 @@
       ]
     ],
     "r": "แยกแถว เก็บไว้บนจอ",
-    "src": "src/pages/ocr/OcrExportDialog.tsx",
+    "src": "src/pages/ocr/dlg/expShared.ts",
     "uses": [
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpSettings.tsx"
     ]
   },
   "OcrExportDialog.FMT_TIP": {
@@ -587,9 +587,9 @@
       ]
     ],
     "r": "SubRip ถ้าจะเอาไปใส่หนังหรือเปิดในโปรแกรมเล่น",
-    "src": "src/pages/ocr/OcrExportDialog.tsx",
+    "src": "src/pages/ocr/dlg/expShared.ts",
     "uses": [
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpSettings.tsx"
     ]
   },
   "OcrExportDialog.HTML_TIP": {
@@ -597,9 +597,9 @@
     "where": "ภาพพร้อมหน้า HTML",
     "title": "ภาพพร้อมหน้า HTML",
     "w": "บันทึกภาพซับทุกภาพเป็นไฟล์ PNG คู่กับหน้า index.html ที่วางภาพกับข้อความที่อ่านได้เทียบกันทีละบรรทัด เปิดในเบราว์เซอร์ไว้ตรวจทาน ค้นคำ และกรองเฉพาะภาพที่ไม่มีข้อความได้\nไฟล์ทั้งหมดอยู่ในโฟลเดอร์ใหม่ชื่อ ชื่อซับ OCR ในโฟลเดอร์ที่เลือก ไม่ทับของเดิม",
-    "src": "src/pages/ocr/OcrExportDialog.tsx",
+    "src": "src/pages/ocr/dlg/expShared.ts",
     "uses": [
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpResult.tsx"
     ]
   }
 }

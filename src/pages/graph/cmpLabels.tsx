@@ -3,10 +3,19 @@
 import { FILE_C, FILE_INK } from "./compareParts";
 
 /** ชื่อสองไฟล์บนจอ · มาจากคิวแปลงเป็นต้นฉบับกับหลังแปลง · เลือกเทียบเองเป็นไฟล์ 1 ไฟล์ 2 ไม่มีฝั่งไหนเป็นต้นฉบับ · CONV บอกว่าใช้คำแนะนำเรื่องการแปลงได้ */
-export let LABELS = ["ต้นฉบับ", "หลังแปลง"], CONV = true;
+export let LABELS = ["ต้นฉบับ", "หลังแปลง"],
+  CONV = true;
 /** หน้าเทียบตั้งชื่อใหม่ทุกครั้งที่วาด (เดิมกำหนดค่าตรงในตัวหน้า) */
-export function setLabels(labels: string[], conv: boolean) { LABELS = labels; CONV = conv; }
+export function setLabels(labels: string[], conv: boolean) {
+  LABELS = labels;
+  CONV = conv;
+}
 
 export function Who({ i }: { i: number }) {
-  return <span className="who" style={{ color: FILE_INK[i] }}><i style={{ background: FILE_C[i] }} />{LABELS[i]}</span>;
+  return (
+    <span className="who" style={{ color: FILE_INK[i] }}>
+      <i style={{ background: FILE_C[i] }} />
+      {LABELS[i]}
+    </span>
+  );
 }

@@ -8,8 +8,28 @@ export function modeBits(pg: GCtx) {
   const { mode, setMode, setTagFor, tagFor } = pg;
   const modeSeg = (
     <div className="seg gmode" role="tablist" aria-label="โหมดหน้ากราฟเสียง">
-      <button type="button" role="tab" aria-selected={mode === "graph"} className={mode === "graph" ? "on" : ""} onClick={() => setMode("graph")} data-gmode="graph"><IcGraph size={15} />ดูกราฟ</button>
-      <button type="button" role="tab" aria-selected={mode === "convert"} className={mode === "convert" ? "on" : ""} onClick={() => setMode("convert")} data-gmode="convert"><IcMix size={15} />แปลงเสียง</button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === "graph"}
+        className={mode === "graph" ? "on" : ""}
+        onClick={() => setMode("graph")}
+        data-gmode="graph"
+      >
+        <IcGraph size={15} />
+        ดูกราฟ
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === "convert"}
+        className={mode === "convert" ? "on" : ""}
+        onClick={() => setMode("convert")}
+        data-gmode="convert"
+      >
+        <IcMix size={15} />
+        แปลงเสียง
+      </button>
     </div>
   );
   const tagDlg = tagFor && <TagDialog path={tagFor} onClose={() => setTagFor(null)} />;

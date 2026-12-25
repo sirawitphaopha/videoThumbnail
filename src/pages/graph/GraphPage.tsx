@@ -7,7 +7,7 @@ import { CircleAlert as LuCircleAlert } from "lucide-react";
 import { Component } from "react";
 import { LoadPill } from "../../components/ui";
 import { IcGraph } from "../../components/icons";
-import { SavingCtx } from "./draw";
+import { SavingCtx } from "./saveImg";
 import "../../styles/av.css";
 import { useGraphPage } from "./useGraphPage";
 import type { GraphProps } from "./useGraphBase";

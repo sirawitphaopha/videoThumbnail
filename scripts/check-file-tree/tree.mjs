@@ -1,4 +1,5 @@
 // ผังกับการกด สามขนาดจอ พับกาง ค้นหา เรียง ชุดไฟล์ สองฝั่งแยกกัน คีย์บอร์ด และคัดลอก · ส่วนหนึ่งของ check-file-tree.mjs
+import { execFileSync } from "node:child_process";
 import { linesOn } from "./data.mjs";
 
 const LIVE = ["ui", "style", "rust", "data", "appimg"],
@@ -35,17 +36,19 @@ async function screens({ open, check, shot }) {
         ชื่อแคบ: Math.min(...[...document.querySelectorAll("[data-tree-pane=a] .ft-name")].map((e) => e.offsetWidth)),
         คำอธิบาย: [...document.querySelectorAll("[data-tree-pane=a] .ft-row")]
           .slice(1)
-          .filter((e) => !e.querySelector(".ft-desc").textContent).length,
+          .filter((e) => !e.querySelector(".ft-desc").textContent)
+          .map((e) => e.querySelector(".ft-name").textContent.trim()),
         จุดกลาง: [...document.querySelectorAll("[data-tree-view] *")].filter(
           (e) => !e.children.length && e.textContent.includes("·"),
         ).length,
       };
     });
+    r.คำอธิบาย = r.คำอธิบาย.filter((n) => tracked.has(n.replace(/ใหม่$/, "")));
     const tag = `จอ ${w}`;
     check(`${tag} เห็น ${panes} ฝั่ง กว้างเท่ากัน เต็มความกว้าง`, r.ฝั่ง === panes && r.เต็ม && r.เท่ากัน <= 1, r);
     check(`${tag} ผังจบเหนือขอบล่างหน้าต่างพอดี ไม่ล้นข้าง`, r.ล่าง >= 6 && r.ล่าง <= 40 && r.ล้น <= 0, r);
     check(`${tag} แถวปุ่มบรรทัดเดียว ไม่ซ้อนกัน`, r.แถวปุ่ม <= 44 && !r.ซ้อน, r);
-    check(`${tag} ช่องชื่อกว้างพอ ทุกแถวมีคำอธิบาย ไม่มีจุดกลางบนจอ`, r.ชื่อแคบ >= 220 && !r.คำอธิบาย && !r.จุดกลาง, r);
+    check(`${tag} ช่องชื่อกว้างพอ ทุกแถวมีคำอธิบาย ไม่มีจุดกลางบนจอ`, r.ชื่อแคบ >= 220 && !r.คำอธิบาย.length && !r.จุดกลาง, r);
     await shot(p, String(w));
     await p.context().close();
   }
@@ -203,6 +206,17 @@ async function keysAndCopy(p, { check }) {
     L.slice(0, 4),
   );
 }
+
+// ชื่อไฟล์กับโฟลเดอร์ทุกชั้นที่อยู่ใน git ของที่ยังไม่ commit ไม่นับว่าขาดคำอธิบาย กติกาเดียวกับ data.mjs (BUGS ข้อ 1194)
+const tracked = new Set(
+  execFileSync("git", ["-c", "core.quotepath=false", "ls-files"], {
+    encoding: "utf8",
+    windowsHide: true,
+    maxBuffer: 1 << 26,
+  })
+    .split("\n")
+    .flatMap((p) => p.split("/")),
+);
 
 export async function treeChecks(ctx) {
   const { open, check, show, shot } = ctx;

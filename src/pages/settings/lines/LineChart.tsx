@@ -5,7 +5,8 @@
    ซูมแบบหน้ากราฟเสียง Ctrl หมุนล้อซูมตรงที่ชี้ Shift หมุนล้อหรือกดลากเลื่อน เส้น commit ย่อยขึ้นเมื่อซูมจนห่างพอ (BUGS ข้อ 214)
    ขนาดอยู่ useChartSize ตำแหน่งทุกอย่างคำนวณที่ lineChartCalc หมุดอยู่ LineChartMarks กล่องตัวเลขอยู่ LineChartTip */
 import { useEffect, useRef, useState } from "react";
-import { TimeScroll, VZoom } from "../../graph/zoom";
+import { TimeScroll } from "../../graph/lanes/TimeScroll";
+import { VZoom } from "../../graph/zoom";
 import LineChartLayers from "./LineChartLayers";
 import LineChartMarks from "./LineChartMarks";
 import LineChartTip from "./LineChartTip";

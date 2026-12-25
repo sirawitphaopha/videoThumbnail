@@ -10,10 +10,21 @@ export const PSM = { L: 52, R: 18, T: 14, B: 30 };
 export const LOUD_TIP: Tip = tip("psdShared.LOUD_TIP");
 /** คำอธิบาย ⓘ ของหน้าความถี่เฉลี่ย (BUGS ข้อ 21 22) */
 export const MS_TIP: Tip = tip("psdShared.MS_TIP");
-export const PSD_TIPS: Record<string, Tip> = { axis: tip("psdShared.PSD_TIPS.axis"), size: tip("psdShared.PSD_TIPS.size"), range: tip("psdShared.PSD_TIPS.range"), grid: tip("psdShared.PSD_TIPS.grid"), fill: tip("psdShared.PSD_TIPS.fill") };
+export const PSD_TIPS: Record<string, Tip> = {
+  axis: tip("psdShared.PSD_TIPS.axis"),
+  size: tip("psdShared.PSD_TIPS.size"),
+  range: tip("psdShared.PSD_TIPS.range"),
+  grid: tip("psdShared.PSD_TIPS.grid"),
+  fill: tip("psdShared.PSD_TIPS.fill"),
+};
 /** ซูมแกนความถี่ได้สูงสุดกี่เท่า */
 export const PSD_HZ_MAX = 32;
 /** ค่าบนเส้นโค้งผ่าน 4 จุดที่ตำแหน่ง 0 1 2 3 (พหุนามลากรานจ์ดีกรีสาม) · x คือตำแหน่งระหว่าง 0 ถึง 3 */
 export function cubicAt(y0: number, y1: number, y2: number, y3: number, x: number) {
-  return y0 * -(x - 1) * (x - 2) * (x - 3) / 6 + y1 * x * (x - 2) * (x - 3) / 2 - y2 * x * (x - 1) * (x - 3) / 2 + y3 * x * (x - 1) * (x - 2) / 6;
+  return (
+    (y0 * -(x - 1) * (x - 2) * (x - 3)) / 6 +
+    (y1 * x * (x - 2) * (x - 3)) / 2 -
+    (y2 * x * (x - 1) * (x - 3)) / 2 +
+    (y3 * x * (x - 1) * (x - 2)) / 6
+  );
 }

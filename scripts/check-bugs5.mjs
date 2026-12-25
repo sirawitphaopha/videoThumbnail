@@ -100,6 +100,8 @@ check(
   views.join(" "),
 );
 await view("spek");
+// แถวปุ่มขึ้นเฉพาะหน้าต่างกว้าง ตั้งขนาดเอง ไม่ขึ้นกับหน้าต่างที่เปิดอยู่ (BUGS ข้อ 1194)
+await c.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1032, deviceScaleFactor: 1, mobile: false });
 await sleep(1200);
 const chs = await q(
   `const s = document.querySelector('${G} [data-spekchseg]'); return s ? { show: getComputedStyle(s.parentElement).display, btns: [...s.querySelectorAll('button')].map((b) => b.innerText.trim()) } : null`,
@@ -152,10 +154,13 @@ await q(`document.querySelector('${G} [data-spekres] [data-k=fine]')?.click()`);
 await q(`document.querySelector('${G} [data-spekaxis] [data-k=lin]')?.click()`);
 await q(`document.querySelector('${G} [data-spekchseg] [data-k="-1"]')?.click()`);
 await sleep(800);
+await c.send("Emulation.clearDeviceMetricsOverride");
 // หน้าตั้งค่ามีตัวเลือกความละเอียดตั้งต้น
 await nav("ตั้งค่า");
 await sleep(500);
-await q(`[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'กราฟเสียง')?.click()`);
+await q(
+  `[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'กราฟเสียง' && b.matches('[data-setnav]'))?.click()`,
+);
 await sleep(500);
 const sr = await q(
   `const r = document.querySelector('[data-spekres-default]'); return r ? r.innerText.replace(/\\s+/g, ' ') : null`,

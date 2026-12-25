@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { type BrInfo, type BrTrack } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
-import { BarStyle, MODES, Mode, Pal, RES_STEPS, Raw, Res, STYLES, recentList, store } from "./common";
+import { BarStyle, MODES, Mode, Pal, RES_STEPS, Res, STYLES, recentList, store } from "./common";
+import { useRawFeed } from "./useRawFeed";
 
 export type BrProps = {
   onClassic?: (path: string | null, track?: string | null) => void;
@@ -32,7 +33,7 @@ export function useBrState(p: BrProps) {
   const [lines, setLines] = useState({ avg: true, max: false, min: false });
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState("");
-  const [ver, setVer] = useState(0);
+  const feed = useRawFeed({ setRunning, setErr });
   const [zoom, setZoom] = useState<[number, number][]>([]);
   /** ขยายแนวตั้ง 1 ถึง 16 เท่า · ขยายแล้วแท่งที่สูงเกินโดนตัดที่ขอบบน เห็นช่วงบิตเรตต่ำชัดขึ้น */
   const [vz, setVz] = useState(1);
@@ -77,14 +78,10 @@ export function useBrState(p: BrProps) {
   /** ไฟล์ที่กำลังถามรายชื่อแทร็ก · ขึ้นหน้าเลือกแทร็กแบบโครงจางระหว่างรอ */
   const [asking, setAsking] = useState<string | null>(null);
   const ctlRef = useRef<HTMLDivElement>(null);
-  const raw = useRef<Raw | undefined>(undefined);
-  const run = useRef(0);
-  /** ตัวฟังเหตุการณ์พร้อมแล้ว · เริ่มอ่านหลังจากนี้ ข้อมูลก้อนแรกไม่หลุด */
-  const ready = useRef<Promise<void>>(Promise.resolve());
-  const drag = useRef<{ x: number; t: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ x: number; t: number; moved: boolean } | null>(null);
   /** เมาส์ออกจากกราฟกลางการลาก เลิกลาก */
   const endDrag = () => {
-    drag.current = null;
+    dragRef.current = null;
   };
   const plotRef = useRef<HTMLDivElement>(null);
   const cvRef = useRef<HTMLCanvasElement>(null);
@@ -93,7 +90,7 @@ export function useBrState(p: BrProps) {
 
   // เปลี่ยนโทนแล้ววาดกราฟใหม่ด้วยสีของโทนนั้น
   // วาดใหม่เฉพาะตอนสีของโทนเปลี่ยนจริง · ตัวแปลงโทนแตะ style ของหน้าทุกครั้งที่หน้าวาดใหม่ ถ้าวาดใหม่ทุกครั้งจะวนไม่จบ
-  const toneKey = useRef("");
+  const toneKeyRef = useRef("");
   return {
     endDrag,
     movies,
@@ -118,8 +115,7 @@ export function useBrState(p: BrProps) {
     setRunning,
     err,
     setErr,
-    ver,
-    setVer,
+    ...feed,
     zoom,
     setZoom,
     vz,
@@ -151,16 +147,13 @@ export function useBrState(p: BrProps) {
     asking,
     setAsking,
     ctlRef,
-    raw,
-    run,
-    ready,
-    drag,
+    dragRef,
     plotRef,
     cvRef,
     ovRef,
     box,
     setBox,
-    toneKey,
+    toneKeyRef,
     onClassic,
     initialPath,
     initialTrack,

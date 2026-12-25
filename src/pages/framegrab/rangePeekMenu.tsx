@@ -4,9 +4,19 @@ import type { CtxItem } from "../../components/CtxMenu";
 import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
 
 export function rangePeekGroups(o: {
-  /** เปิดในตัวดูรูปเต็มจออยู่ ไม่มีข้อดูภาพขนาดเต็ม */ view: boolean; size: string; imgReady: boolean; saveItems: CtxItem[];
-  liked: boolean; likeWhy: string | null; cover: boolean; coverBusy: boolean;
-  onOpen: () => void; onCopy: () => void; onLike: () => void; onCover: () => void; onReveal: () => void;
+  /** เปิดในตัวดูรูปเต็มจออยู่ ไม่มีข้อดูภาพขนาดเต็ม */ view: boolean;
+  size: string;
+  imgReady: boolean;
+  saveItems: CtxItem[];
+  liked: boolean;
+  likeWhy: string | null;
+  cover: boolean;
+  coverBusy: boolean;
+  onOpen: () => void;
+  onCopy: () => void;
+  onLike: () => void;
+  onCover: () => void;
+  onReveal: () => void;
 }): CtxItem[][] {
   return [
     // ในตัวดูรูปเต็มจอไม่มีข้อดูภาพขนาดเต็ม เปิดอยู่แล้ว

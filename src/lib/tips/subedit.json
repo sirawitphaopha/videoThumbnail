@@ -240,7 +240,7 @@
       "src/components/subedit/SeTools.tsx",
       "src/pages/graph/graphPanel.tsx",
       "src/pages/graph/EncCard.tsx",
-      "src/pages/ocr/OcrExportDialog.tsx"
+      "src/pages/ocr/dlg/ExpSettings.tsx"
     ]
   },
   "AudioBar.BAR_TIP": {

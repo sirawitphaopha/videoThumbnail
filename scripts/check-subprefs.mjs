@@ -234,8 +234,8 @@ try {
     await q(`return [...document.querySelectorAll("[data-setcard=video] [data-vid-row]")].map((r) => { const c = r.querySelector(".subctl"), R = c.getBoundingClientRect().right, L = Math.min(...[...c.children].map((e) => e.getBoundingClientRect().left));
     return { row: r.dataset.vidRow, w: Math.round(R - L), tall: [...c.querySelectorAll(".seg button")].filter((b) => b.getBoundingClientRect().height > 34).length }; });`);
   check(
-    "หัวข้อการเล่นวิดีโอมี 11 แถว ปุ่มเรียงแนว 260 หรือ 391 ไม่มีปุ่มตกบรรทัด (BUGS 256.1)",
-    vrows.length === 11 && vrows.every((x) => [260, 391].includes(x.w) && x.tall === 0),
+    "หัวข้อการเล่นวิดีโอมี 13 แถว (รวมจุดบนแถบกับข้ามเพลง) ปุ่มเรียงแนว 260 หรือ 391 ไม่มีปุ่มตกบรรทัด (BUGS 256.1)",
+    vrows.length === 13 && vrows.every((x) => [260, 391].includes(x.w) && x.tall === 0),
     JSON.stringify(vrows),
   );
   await q(

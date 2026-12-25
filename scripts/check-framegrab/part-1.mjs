@@ -174,9 +174,9 @@ const noHScroll = (p) =>
     [...document.querySelectorAll("[data-navbar] .nav .navtxt")].map((x) => x.textContent.trim()),
   );
   check(
-    "28.9 เมนูซ้ายมี ดูหนัง กับ เฟรม ติดกันหลังกลุ่มชั้นวาง",
-    items[0] === "ชั้นวางหนัง" && items.indexOf("ดูหนัง") > 0 && items.indexOf("เฟรม") === items.indexOf("ดูหนัง") + 1,
-    items.slice(0, 4).join(" "),
+    "28.9 เมนูซ้ายมี ดูหนัง ฉาก เฟรม ติดกันหลังกลุ่มชั้นวาง",
+    items[0] === "ชั้นวางหนัง" && items.join("|").includes("|ดูหนัง|ฉาก|เฟรม|"),
+    items.join(" "),
   );
   await nav(p, "ดูหนัง");
   await sleep(400);

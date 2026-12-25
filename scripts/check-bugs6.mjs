@@ -83,6 +83,9 @@ if (await q(`return !!document.querySelector('${G} [data-ovfold]')`)) {
   await sleep(800);
 }
 // ---------- ข้อ 16 ป้ายช่วงที่เอามาเฉลี่ย · ช่องตำแหน่งชี้ไม่ค้าง · ป้ายช่วงความถี่ที่ซูม ----------
+// เมาส์ของคนที่นั่งอยู่อาจวางค้างบนกราฟ ย้ายออกก่อนวัดตอนไม่ได้ชี้ (BUGS ข้อ 1194)
+await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
+await sleep(300);
 const cap = await q(`return document.querySelector('${G} .ovrul span:nth-child(2)')?.innerText`);
 const cursor = await q(`return document.querySelector('${G} [data-psdcursor]')?.innerText`);
 check(

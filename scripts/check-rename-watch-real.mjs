@@ -113,6 +113,9 @@ try {
   await sleep(400);
   await ev((p, id) => window.__watchOpen(p, id, 1000), m.path, m.id);
   await ready(m.path);
+  // ปุ่มเล่นกดได้ก่อน mpv เปิดไฟล์เสร็จ สั่งเลื่อนตอนนั้นคำสั่งหาย รอจน mpv อยู่ที่เวลาเริ่ม 1 วินาทีของไฟล์นี้ก่อน (BUGS ข้อ 1196)
+  for (let i = 0; i < 60 && !((await mpvPath()) === m.path && Math.abs(((await mpvT()) ?? 0) - 1) < 0.1); i++)
+    await sleep(100);
   await inv("mpv_watch_pause", { paused: true });
   await inv("mpv_watch_seek", { t: 6.25, exact: true });
   await sleep(1200);

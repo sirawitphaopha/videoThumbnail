@@ -2,8 +2,8 @@
    แยกจาก BitrateClassic.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 7) เนื้อโค้ดยกมาทั้งก้อน */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { BrInfo, BrTrack } from "../../lib/api";
-import { MODES, Mode, Raw, store } from "./classicParts";
-import { useBvListen } from "./useBvListen";
+import { MODES, Mode, store } from "./classicParts";
+import { useRawFeed } from "./useRawFeed";
 import { useBvMenus } from "./useBvMenus";
 
 export type BvProps = {
@@ -29,7 +29,7 @@ export function useBvState(p: BvProps) {
   const askRef = useRef(0);
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState("");
-  const [ver, setVer] = useState(0);
+  const feed = useRawFeed({ setRunning, setErr });
   const [cur, setCur] = useState<number | null>(null);
   const [track, setTrack] = useState(true);
   const [showCur, setShowCur] = useState(true);
@@ -48,13 +48,9 @@ export function useBvState(p: BvProps) {
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [topBand, setTopBand] = useState(false);
   const menus = useBvMenus();
-  const raw = useRef<Raw | undefined>(undefined);
-  const run = useRef(0);
-  /** ตัวฟังเหตุการณ์พร้อมแล้ว · เริ่มอ่านหลังจากนี้ ข้อมูลก้อนแรกไม่หลุด */
-  const ready = useRef<Promise<void>>(Promise.resolve());
-  const drag = useRef<{ x: number; t: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ x: number; t: number; moved: boolean } | null>(null);
   /** กระโดดไป I เฟรมแล้ว เคอร์เซอร์ค้างไว้จนกว่าเมาส์จะขยับในกราฟอีกครั้ง */
-  const hold = useRef(false);
+  const holdRef = useRef(false);
   const plotRef = useRef<HTMLDivElement>(null);
   const cvRef = useRef<HTMLCanvasElement>(null);
   // บอกไฟล์กับแทร็กที่เปิดอยู่ให้แถบปุ่มคู่ด้านบน กดแบบชั้นหนังแล้วตามไปด้วย (BUGS ข้อ 83 85)
@@ -70,8 +66,6 @@ export function useBvState(p: BvProps) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-
-  useBvListen({ raw, run, readyRef: ready, setVer, setRunning, setErr });
 
   return {
     path,
@@ -91,8 +85,7 @@ export function useBvState(p: BvProps) {
     setRunning,
     err,
     setErr,
-    ver,
-    setVer,
+    ...feed,
     cur,
     setCur,
     track,
@@ -116,11 +109,8 @@ export function useBvState(p: BvProps) {
     setSel,
     topBand,
     setTopBand,
-    raw,
-    run,
-    ready,
-    drag,
-    hold,
+    dragRef,
+    holdRef,
     plotRef,
     cvRef,
     ...menus,

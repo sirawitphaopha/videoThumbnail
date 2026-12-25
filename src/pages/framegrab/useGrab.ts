@@ -17,7 +17,11 @@ let run = 0;
 let thumbJob = 0;
 
 /** อัตราส่วนภาพที่แสดง */
-export const aspectOf = (t: VidTable) => { const m = /^(\d+):(\d+)$/.exec(t.dar); const v = m ? Number(m[1]) / Number(m[2]) : 0; return v > 0.2 && v < 5 ? v : t.w / Math.max(1, t.h) || 16 / 9; };
+export const aspectOf = (t: VidTable) => {
+  const m = /^(\d+):(\d+)$/.exec(t.dar);
+  const v = m ? Number(m[1]) / Number(m[2]) : 0;
+  return v > 0.2 && v < 5 ? v : t.w / Math.max(1, t.h) || 16 / 9;
+};
 
 async function loadTable(movie: string): Promise<VidTable | null> {
   const g = getGrab();
@@ -35,32 +39,50 @@ async function loadTable(movie: string): Promise<VidTable | null> {
 }
 
 /** ภาพในหน้าต่างแคชภาพเต็ม ±1 วินาที (useFullCache) */
-export const cacheFrames = (t: VidTable) => { const fps = t.times.length > 1 ? 1000 * (t.times.length - 1) / Math.max(1, t.times[t.times.length - 1] - t.times[0]) : 24; return 2 * Math.round(fps) + 1; };
+export const cacheFrames = (t: VidTable) => {
+  const fps =
+    t.times.length > 1 ? (1000 * (t.times.length - 1)) / Math.max(1, t.times[t.times.length - 1] - t.times[0]) : 24;
+  return 2 * Math.round(fps) + 1;
+};
 
 /** ที่ว่างของโฟลเดอร์แคชพอไหม เช็กตอนเปิดหนัง เปลี่ยนโฟลเดอร์แคช และก่อนแตกเฟรมทุกครั้ง (BUGS ข้อ 170.5 ③) · คืน true ถ้าพอหรือเช็กไม่ได้ */
 export async function checkSpace(): Promise<boolean> {
-  const g = getGrab(), t = g.table;
+  const g = getGrab(),
+    t = g.table;
   if (!g.movie || !t) return true;
   try {
     const sp = await grabApi.space("cache", g.movie, cacheFrames(t), t.w, t.h, false);
     if (getGrab().movie === g.movie) setGrab({ space: sp });
     return sp.ok;
-  } catch { return true; }
+  } catch {
+    return true;
+  }
 }
 
 /** แตกภาพเล็กของช่วง r · ภาพขึ้นทีละภาพตามที่แตกเสร็จ · ช่วงใหม่แทนที่ช่วงเดิม · ที่ว่างไม่พอไม่แตก หน้าต่างเลือกเวลาค้างไว้บอกเหตุผล
     keepView ไม่ปิดภาพขยายที่เปิดไว้ (เปิดเฟรมที่กดหัวใจจากชั้นวางหรือคลังภาพ ตั้งภาพขยายระหว่างรอเช็กที่ว่าง) */
 export async function extract(r: Range, keepView = false) {
-  const g = getGrab(), t = g.table;
+  const g = getGrab(),
+    t = g.table;
   if (!g.movie || !t) return;
   if (!(await checkSpace())) return;
   const my = ++run;
   if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
-  const job = thumbJob = nextGrabJob();
+  const job = (thumbJob = nextGrabJob());
   dropThumbs();
   // เดิมตั้ง view เป็น null ทุกครั้ง ภาพขยายที่ตั้งไว้ระหว่างรอ checkSpace ถูกปิดทันที เปิดแวบเดียว (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 11)
-  setGrab({ range: r, thumbBusy: true, thumbErr: "", sel: [], view: keepView ? getGrab().view : null, ask: null, tab: "grid" });
-  const a = aspectOf(t), w = THUMB_W, h = Math.max(2, Math.round(w / a / 2) * 2);
+  setGrab({
+    range: r,
+    thumbBusy: true,
+    thumbErr: "",
+    sel: [],
+    view: keepView ? getGrab().view : null,
+    ask: null,
+    tab: "grid",
+  });
+  const a = aspectOf(t),
+    w = THUMB_W,
+    h = Math.max(2, Math.round(w / a / 2) * 2);
   let i = 0;
   try {
     const sent = await grabApi.thumbs(g.movie, job, seekOf(t, r.a), countOf(r), w, h, (b) => {
@@ -73,7 +95,12 @@ export async function extract(r: Range, keepView = false) {
     // ก่อนแก้ แตกครบ 120 ภาพแต่ขึ้นว่าแตกได้ 81 จาก 120 ภาพ (BUGS ข้อ 174.2 · เทสบนคอม 30 พ.ย. 2569)
     for (let k = 0; run === my && i < sent && k < 200; k++) await new Promise((ok) => setTimeout(ok, 50));
     // แตกได้ไม่ครบ (ไฟล์จบก่อน หรือ ffmpeg หยุดกลางทาง) บอกจำนวนที่ได้ ไม่ปล่อยช่องว่างเงียบ ๆ (ผู้ช่วยตรวจทาน ข้อ 5)
-    if (run === my) setGrab({ thumbBusy: false, thumbErr: i < countOf(r) ? `แตกได้ ${i.toLocaleString("en-US")} จาก ${countOf(r).toLocaleString("en-US")} ภาพ` : "" });
+    if (run === my)
+      setGrab({
+        thumbBusy: false,
+        thumbErr:
+          i < countOf(r) ? `แตกได้ ${i.toLocaleString("en-US")} จาก ${countOf(r).toLocaleString("en-US")} ภาพ` : "",
+      });
   } catch (e) {
     if (run === my) setGrab({ thumbBusy: false, thumbErr: String(e) });
   }
@@ -87,42 +114,79 @@ export function closeGrab() {
   if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
   run++;
   dropThumbs();
-  setGrab({ movie: null, id: null, table: null, load: "idle", err: "", range: null, thumbBusy: false, thumbErr: "", sel: [], view: null, ask: null, subTrack: null, space: null, tab: "grid" });
+  setGrab({
+    movie: null,
+    id: null,
+    table: null,
+    load: "idle",
+    err: "",
+    range: null,
+    thumbBusy: false,
+    thumbErr: "",
+    sel: [],
+    view: null,
+    ask: null,
+    subTrack: null,
+    space: null,
+    tab: "grid",
+  });
 }
 
 /** รับคำขอจากหน้าดูหนังหรือชั้นวาง */
 async function handle(req: GrabReq) {
   const same = getGrab().movie === req.movie;
   if (!same) dropTrick(getGrab().movie, getWatch().movie === getGrab().movie);
-  if (!same) { if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {}); run++; dropThumbs(); setGrab({ movie: req.movie, id: req.id, table: null, range: null, sel: [], view: null, ask: null, subTrack: null, space: null }); }
-  else setGrab({ id: req.id ?? getGrab().id });
+  if (!same) {
+    if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
+    run++;
+    dropThumbs();
+    setGrab({
+      movie: req.movie,
+      id: req.id,
+      table: null,
+      range: null,
+      sel: [],
+      view: null,
+      ask: null,
+      subTrack: null,
+      space: null,
+    });
+  } else setGrab({ id: req.id ?? getGrab().id });
   // คำขอนี้จบที่หน้าเลือกช่วง (ไม่ได้สั่งขยายภาพหรือแตกช่วงทันที) ระหว่างอ่านเวลาเฟรมขึ้นโครงจางของหน้าเลือกช่วง (BUGS ข้อ 184.1 "โครงจางยังไม่ขึ้นเลย")
   setGrab({ askNext: req.view == null && !(req.range && !req.ask) });
   const t = await loadTable(req.movie);
   if (getGrab().movie === req.movie) setGrab({ askNext: false });
   if (!t || getGrab().movie !== req.movie) return;
   void checkSpace();
-  const fr = watchRate(t)!, count = t.times.length;
+  const fr = watchRate(t)!,
+    count = t.times.length;
   if (req.view != null) {
     const n = Math.max(0, Math.min(count - 1, req.view));
     void extract(rangeAround(fr, count, fr.timeAt(n)), true);
     setGrab({ view: n, tab: "grid" });
     return;
   }
-  if (req.range && !req.ask) { void extract(req.range); return; }
+  if (req.range && !req.ask) {
+    void extract(req.range);
+    return;
+  }
   if (req.scene != null) {
     const s = sceneRange(fr, count, scenesOf(t).list, req.scene);
     setGrab({ ask: { range: s.r, cut: s.cut, full: s.full }, view: null });
     return;
   }
-  const r = req.range ?? (req.aroundMs != null ? rangeAround(fr, count, req.aroundMs) : rangeOf(fr, count, 0, DEFAULT_SPAN_MS));
+  const r =
+    req.range ?? (req.aroundMs != null ? rangeAround(fr, count, req.aroundMs) : rangeOf(fr, count, 0, DEFAULT_SPAN_MS));
   setGrab({ ask: { range: r, cut: false }, view: null });
 }
 
 export function useGrab() {
   const g = useGrabSt();
   const ver = useGrabReqVer();
-  useEffect(() => { const r = takeGrab(); if (r) void handle(r); }, [ver]);
+  useEffect(() => {
+    const r = takeGrab();
+    if (r) void handle(r);
+  }, [ver]);
   const fr = useMemo(() => watchRate(g.table), [g.table]);
   const count = g.table?.times.length ?? 0;
   /** เปิดไฟล์ใหม่จากหน้านี้เอง (ลากไฟล์ เลือกไฟล์ หรือเรื่องบนชั้นวาง) ขึ้นหน้าต่างเลือกเวลา */

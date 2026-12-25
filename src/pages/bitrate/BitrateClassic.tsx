@@ -27,7 +27,6 @@ import { useBvView } from "./useBvView";
 import BvTop from "./BvTop";
 import BvPlot from "./BvPlot";
 
-
 /** แบบเดิม หน้าตาแบบโปรแกรม Bitrate Viewer · onModern สลับไปแบบชั้นหนัง ไฟล์ที่เปิดอยู่ตามไปด้วย */
 export default function BitrateClassic(p: BvProps = {}) {
   const v0 = useBvState(p);
@@ -36,7 +35,22 @@ export default function BitrateClassic(p: BvProps = {}) {
   const v3 = { ...v2, ...useBvPlot(v2) };
   const pg = { ...v3, ...useBvView(v3) };
   return (
-    <div data-bitrate data-keepcolor style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", background: C.win, color: C.text, fontFamily: FONT, fontSize: 12.5, padding: "12px 14px 12px 6px", gap: 8 }}>
+    <div
+      data-bitrate
+      data-keepcolor
+      style={{
+        flex: 1,
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+        background: C.win,
+        color: C.text,
+        fontFamily: FONT,
+        fontSize: 12.5,
+        padding: "12px 14px 12px 6px",
+        gap: 8,
+      }}
+    >
       <BvTop pg={pg} />
       <BvPlot pg={pg} />
     </div>

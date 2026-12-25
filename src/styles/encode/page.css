@@ -107,6 +107,13 @@
   background-color: #f9e9ee;
   color: #b8919e;
 }
+/* ปุ่มเลือกทั้งหมดมาจากชิ้นกลาง หน้าตาตามปุ่มข้าง ๆ */
+.enc-link.clear-text {
+  margin-left: 0;
+}
+.enc-link.clear-text:hover:not(:disabled) {
+  background-color: #f6e2e9;
+}
 /* ต่อท้ายข้อความในกล่องแจ้ง ไอคอนนำหน้าดันเส้นฐานของปุ่มให้สูงกว่าตัวหนังสือข้างหน้า */
 .stat .enc-link {
   margin-left: 4px;

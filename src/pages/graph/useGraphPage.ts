@@ -16,7 +16,20 @@ export function useGraphPage(p: GraphProps) {
   const g4 = { ...g3, ...useGraphActions(g3) };
   // เล่นเสียงจากกราฟ (BUGS ข้อ 163.4) · จุดเริ่มเล่นคือจุดที่กดเลือกไว้ หลุดช่วงที่ดูอยู่ใช้ต้นช่วง แบบปุ่มเปิดเล่นเดิม
   const start = g4.tip >= g4.t0 && g4.tip <= g4.t1 ? g4.tip : g4.t0;
-  const gplay = useGraphPlay({ path: g4.path, track: g4.track, names: g4.names, hidden: g4.hidden, tip: start, setTip: g4.setTip, t0: g4.t0, t1: g4.t1, zoomAll: g4.zoom === "all", setCenter: g4.setCenter, active: usePageActive(), dur: g4.dur });
+  const gplay = useGraphPlay({
+    path: g4.path,
+    track: g4.track,
+    names: g4.names,
+    hidden: g4.hidden,
+    tip: start,
+    setTip: g4.setTip,
+    t0: g4.t0,
+    t1: g4.t1,
+    zoomAll: g4.zoom === "all",
+    setCenter: g4.setCenter,
+    active: usePageActive(),
+    dur: g4.dur,
+  });
   // เมนูคลิกขวาของรายการเปิดล่าสุด (BUGS ข้อ 164.5) · ฟังก์ชัน startView ห้ามมี hook สถานะเมนูจึงอยู่ที่นี่
   const recentMenu = useCtx<{ path: string; name: string }>();
   return { ...g4, gplay, playStart: start, recentMenu };

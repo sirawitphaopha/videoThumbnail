@@ -301,7 +301,7 @@ export function paintLevels(g: Pen, c2: C2, c: Inks) {
 
 /** คีย์เฟรม จุดสูงสุดต่ำสุด จุดที่ปัก และเส้นตามเมาส์ */
 export function paintMarks(g: Pen, c2: C2, c: Inks) {
-  const { S, T, bars, drag, hover, ph, pin, st, xOf, yOf, z0, z1 } = c2;
+  const { S, T, bars, dragRef, hover, ph, pin, st, xOf, yOf, z0, z1 } = c2;
   // คีย์เฟรม
   const ks = S.keys.filter((k) => k >= z0 && k <= z1);
   if (ks.length <= 240) {
@@ -343,7 +343,7 @@ export function paintMarks(g: Pen, c2: C2, c: Inks) {
     g.stroke();
     g.lineWidth = 1;
   }
-  if (hover && !drag.current?.moved) {
+  if (hover && !dragRef.current?.moved) {
     const x = Math.round(hover.x) + 0.5;
     g.strokeStyle = c.txt2;
     g.setLineDash([3, 3]);

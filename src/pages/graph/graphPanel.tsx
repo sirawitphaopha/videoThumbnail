@@ -4,7 +4,7 @@ import { tagRows, whyNone } from "./TagDialog";
 import { FixedTime, Phr, Skel, chText } from "../../components/ui";
 import { IcSearch } from "../../components/icons";
 import { WARN, tfmt } from "./common";
-import { Speakers } from "./parts";
+import { Speakers } from "./lanes/Speakers";
 import type { B2 } from "./graphCtx";
 import InfoTip from "../../components/InfoTip";
 import { ENC_TIP, EncCard } from "./EncCard";

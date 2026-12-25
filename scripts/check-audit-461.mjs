@@ -41,6 +41,13 @@ const run = (code, names, env = {}) => {
 const R = "src-tauri/src/";
 
 // ---------------------------------------------------------------- ซับ
+/** ยุบช่องว่าง โค้ดที่จัดบรรทัดใหม่แตกหลายบรรทัดก็ยังหาเจอ (BUGS ข้อ 1194) */
+const flat = (s) =>
+  s
+    .replace(/\s+/g, " ")
+    .replace(/([([]) /g, "$1")
+    .replace(/,? ([)\]])/g, "$1")
+    .replace(/ \./g, ".");
 const fm = rd(R + "subtitle/subdoc/formats.rs"),
   model = rd(R + "subtitle/subdoc/model.rs"),
   wr = rd(R + "subtitle/subdoc/writer.rs");
@@ -52,7 +59,7 @@ check(
 );
 check(
   "ข้อ 61 เขียนค่าเดิมกลับตอนบันทึก และนับว่าเปลี่ยนเมื่อค่าเปลี่ยน",
-  fm.includes("_ => e.extra.iter().find(|(k, _)| k.eq_ignore_ascii_case(name))") &&
+  flat(fm).includes("e.extra.iter().find(|(k, _)| k.eq_ignore_ascii_case(name))") &&
     wr.includes("&& o.extra == e.extra"),
   null,
 );
@@ -76,7 +83,7 @@ check(
     !dlg.includes("โปรแกรมบันทึกเองทุก 60 วินาที"),
   null,
 );
-const sd = rd(R + "subtitle/subdoc/mod.rs"),
+const sd = rd(R + "subtitle/subdoc/file.rs"),
   sv = rd("src/components/subedit/useSeSave.ts");
 check(
   "ข้อ 63 ไดรฟ์ที่ไม่มีถังขยะ ไฟล์เดิมเก็บเป็น .bak ข้างกัน",
@@ -112,7 +119,7 @@ check(
   "ข้อ 65 ตัวช่วยเทียบกับข้อความดิบของตัวหลัก ไม่ใช่ข้อความหลังแก้คำ",
   sus.includes("pub fn check_line_raw(") &&
     sus.includes("if !same_text(raw, text)") &&
-    res.includes("check_line_raw(&text, src,"),
+    flat(res).includes("check_line_raw(&text, src,"),
   null,
 );
 check(
@@ -174,8 +181,8 @@ check(
 );
 check(
   "ข้อ 69 กดหยุดแล้วไม่ลองซ้ำ อ่านทีละบรรทัดหยุดก่อนบรรทัดถัดไป",
-  tess.includes("if stopped() { return Ok(first); }") &&
-    tess.includes("if stopped() { return Err(STOPPED.into()); }") &&
+  flat(tess).includes("if stopped() { return Ok(first); }") &&
+    flat(tess).includes("if stopped() { return Err(STOPPED.into()); }") &&
     jm.includes("TESS_STOP.store(true") &&
     jm.includes("TESS_STOP.store(false"),
   null,

@@ -413,6 +413,7 @@
         "actlog-view",
         "line-stats",
         "line-files",
+        "file-tree",
         "lines-wave-real",
         "tips",
         "longname",
@@ -490,6 +491,7 @@
     "name": "ตัวตรวจของเครื่องมือเทสเอง",
     "checks": [
       "file-size",
+      "split-react",
       "file-split-guard",
       "bugs-remind",
       "home-hooks",
