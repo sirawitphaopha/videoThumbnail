@@ -33,10 +33,7 @@ export function CodecNoEng({ pg }: { pg: CpCtx }) {
               title={itunes ? "AAC ของ Apple ต้องติดตั้ง iTunes ก่อน" : `ยังไม่ได้ใส่ ${label}`}
               // ปุ่มสามปุ่มกว้างเท่ากัน (พี่กันสั่ง 10 พ.ย. 2569 "เท่ากันที") · แบ่งเต็มแถวสามส่วนเท่ากัน (พี่กันสั่ง 11 พ.ย. 2569 "เเบ่งสามส่วนเท่ากัน")
               actions={
-                <div
-                  style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, width: "100%" }}
-                  data-noeng-acts
-                >
+                <div className="cpl-three" data-noeng-acts>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={close}>
                     ปิด
                   </button>
@@ -64,24 +61,24 @@ export function CodecNoEng({ pg }: { pg: CpCtx }) {
                 </div>
               }
             >
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13.5 }} data-noeng={noEng}>
+              <div className="cpl-tell" data-noeng={noEng}>
                 {itunes ? (
                   <>
-                    <p style={{ margin: 0 }}>
+                    <p>
                       <Phr>
                         {
                           "qaac ไม่มีตัวเข้ารหัสอยู่ในตัว ต้องเรียกใช้ตัวเข้ารหัส AAC ของ Apple ที่มากับ iTunes แต่เครื่องนี้ยังไม่มี iTunes จึงแปลงด้วย qaac ไม่ได้"
                         }
                       </Phr>
                     </p>
-                    <p style={{ margin: 0 }}>
+                    <p>
                       <Phr>
                         {
                           "กดเปิดหน้าโหลด เลือกโหลด iTunes สำหรับ Windows ติดตั้งให้เสร็จ แล้วเปิดหน้าต่างนี้ใหม่ โปรแกรมจะหาเจอเอง ไม่ต้องตั้งค่าเพิ่ม"
                         }
                       </Phr>
                     </p>
-                    <p className="small" style={{ margin: 0 }}>
+                    <p className="small">
                       <Phr>
                         {
                           "ระหว่างนี้ใช้ ffmpeg แปลง AAC แทนได้ แต่เสียงด้อยกว่าตัวของ Apple เมื่อบิตเรตต่ำ ส่วน ALAC ใช้ refalac ได้โดยไม่ต้องมี iTunes"
@@ -91,18 +88,18 @@ export function CodecNoEng({ pg }: { pg: CpCtx }) {
                   </>
                 ) : (
                   <>
-                    <p style={{ margin: 0 }}>
+                    <p>
                       <Phr>
                         {info?.problem ??
                           `ยังไม่เจอ ${reg}.exe ในโฟลเดอร์ตัวแปลง ให้โหลดชุดของผู้ทำ แล้ววางทุกไฟล์ที่มากับชุดไว้ในโฟลเดอร์ตัวแปลง ซึ่งเปิดได้จากปุ่มในหน้าตั้งค่า หัวข้อตัวแปลง`}
                       </Phr>
                     </p>
                     {noEng === "qaac" && (
-                      <p className="small" style={{ margin: 0 }}>
+                      <p className="small">
                         <Phr>{"qaac ต้องติดตั้ง iTunes ด้วย"}</Phr>
                       </p>
                     )}
-                    <p className="small" style={{ margin: 0 }}>
+                    <p className="small">
                       <Phr>{"ระหว่างนี้ใช้ ffmpeg แทนได้"}</Phr>
                     </p>
                   </>
@@ -182,8 +179,8 @@ export function CodecHead({ pg }: { pg: CpCtx }) {
       {t.codec && cmpCard}
       <div className="cp2">
         <div>
-          <div className="small ilbl" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>Lossy</b>&nbsp;(เสียคุณภาพ ไฟล์เล็ก)
+          <div className="small ilbl cpl-lbl">
+            <b>Lossy</b>&nbsp;(เสียคุณภาพ ไฟล์เล็ก)
             <InfoTip title="Lossy" tip={TIPS.lossy} />
           </div>
           <Seg
@@ -195,8 +192,8 @@ export function CodecHead({ pg }: { pg: CpCtx }) {
           />
         </div>
         <div>
-          <div className="small ilbl" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>Lossless</b>&nbsp;(ไม่เสียคุณภาพ)
+          <div className="small ilbl cpl-lbl">
+            <b>Lossless</b>&nbsp;(ไม่เสียคุณภาพ)
             <InfoTip title="Lossless" tip={TIPS.lossless} />
           </div>
           <Seg
@@ -210,15 +207,15 @@ export function CodecHead({ pg }: { pg: CpCtx }) {
           />
         </div>
       </div>
-      <div className="small ilbl" style={{ display: "block" }}>
-        <b style={{ color: "var(--txt)" }}>{c.name}</b> <span className="ab">({c.full})</span>
+      <div className="small ilbl cpl-block">
+        <b className="cpl-strong">{c.name}</b> <span className="ab">({c.full})</span>
         <InfoTip title={c.name} tip={codecTip(c)} /> <Phr>{c.brief}</Phr>
       </div>
       <div className="cpsep" aria-hidden="true" />
       <div className="cp2">
         <div>
-          <div className="small ilbl" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>Encoder</b>&nbsp;(ตัวแปลง)
+          <div className="small ilbl cpl-lbl">
+            <b>Encoder</b>&nbsp;(ตัวแปลง)
             <InfoTip title="Encoder" tip={TIPS.engine} />
           </div>
           <Seg
@@ -238,13 +235,13 @@ export function CodecHead({ pg }: { pg: CpCtx }) {
         <div>
           <div className="cphead">
             <span className="small ilbl">
-              <b style={{ color: "var(--txt2)" }}>แบบตั้งค่า</b>
+              <b className="cpl-soft">แบบตั้งค่า</b>
               <InfoTip title="แบบง่ายกับขั้นสูง" tip={TIPS.mode} />
             </span>
             {/* ขนาดของแทร็กเสียงล้วน เท่ากับการ์ดของชุดที่เลือก ส่วนตารางเทียบด้านบนเป็นขนาดไฟล์ที่รวมรูปปกที่ติดไปด้วย */}
             <span className="small" data-headsz>
               ขนาดที่คาดของแทร็กนี้{" "}
-              <b style={{ color: "var(--txt)" }}>{headAudio ? `ราว ${fmtSize(headAudio)}` : "ไม่รู้ความยาวแทร็ก"}</b>
+              <b className="cpl-strong">{headAudio ? `ราว ${fmtSize(headAudio)}` : "ไม่รู้ความยาวแทร็ก"}</b>
               {c.id === "aac" && ctx ? `, เฉลี่ยราว ${Math.round(aacKbps(live, engUse, ctx.ch))} kbps` : ""}
             </span>
           </div>

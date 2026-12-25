@@ -11,6 +11,7 @@ import {
   IcCoverM,
   IcCoverS,
 } from "../../components/icons";
+import { IcTag } from "../../components/icons/guide";
 import { IcLongStrip, IcMapGrid, IcMouse, IcPin } from "../../components/icons/scene";
 import InfoTip from "../../components/InfoTip";
 import { Seg } from "../../components/ui";
@@ -36,8 +37,10 @@ type BarProps = {
   /** ทำแผนที่ไปถึงไหน 0 ถึง 1 · null คือครบแล้วหรือไม่ได้ทำ */
   share: number | null;
   saves: Saves;
+  /** ติดท่าไปแล้วกี่ส่วนของเรื่อง กับกี่ช่วง */
+  done: { share: number; poses: number; acts: number };
 };
-export default function MapBar({ mode, onMode, zoom, share, saves }: BarProps) {
+export default function MapBar({ mode, onMode, zoom, share, saves, done }: BarProps) {
   return (
     <div className="tg-bar" data-tg-bar>
       <Seg
@@ -74,6 +77,7 @@ export default function MapBar({ mode, onMode, zoom, share, saves }: BarProps) {
         </span>
       )}
       <Saved saves={saves} />
+      <Count done={done} />
       <UndoBtns saves={saves} />
     </div>
   );
@@ -144,6 +148,25 @@ function MapTools({ zoom }: { zoom: MapZoom }) {
         หมุนล้อเพื่อซูม กด Shift ค้างไว้เพื่อเลื่อน
       </span>
     </>
+  );
+}
+
+/** ติดแท็กไปแล้วเท่าไหร่ */
+function Count({ done: { share, poses, acts } }: Pick<BarProps, "done">) {
+  if (!poses && !acts) return null;
+  const pct = share > 0 && share < 0.01 ? "ไม่ถึง 1" : Math.round(share * 100);
+  return (
+    <span
+      className="tg-count"
+      title={`ติดท่าแล้ว ${poses} ช่วง รวมเวลาได้ ${pct}% ของเรื่อง และการกระทำ ${acts} ช่วง`}
+      data-tg-count={poses + acts}
+    >
+      <IcTag size={14} />
+      <i>
+        <b style={{ width: `${share * 100}%` }} />
+      </i>
+      ติดแล้ว {pct}% {poses + acts} ช่วง
+    </span>
   );
 }
 

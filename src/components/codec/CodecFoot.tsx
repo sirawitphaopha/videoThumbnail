@@ -32,10 +32,10 @@ export function CodecFoot({ pg }: { pg: CpCtx }) {
       {speed && <PitchNote pg={pg} />}
       {t.inMovie && (
         <div>
-          <div className="small" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>แทร็กเดิมในหนัง หลังแปลงจะ</b>
+          <div className="small cpl-lbl">
+            <b>แทร็กเดิมในหนัง หลังแปลงจะ</b>
           </div>
-          <div style={{ display: "flex" }}>
+          <div className="cpl-row">
             <Seg
               small
               label="แปลงแล้วจะ"
@@ -63,7 +63,7 @@ export function CodecFoot({ pg }: { pg: CpCtx }) {
               ]}
             />
           </div>
-          <div className="small" style={{ marginTop: 4 }}>
+          <div className="small cpl-note">
             {pair
               ? p.encodePage
                 ? "ไฟล์ใหม่มีทั้งสองแทร็ก แทร็กที่แปลงอยู่ก่อน ตามด้วยแทร็กเดิม"
@@ -114,10 +114,10 @@ export function CodecFoot({ pg }: { pg: CpCtx }) {
       )}
       <div className="cpsep" aria-hidden="true" />
       {/* กล่องคำสั่งยืดรับที่เหลือของหน้าต่าง ไม่ให้เหลือที่ว่างล่าง */}
-      <div style={{ display: "flex", flexDirection: "column", flex: "1 1 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+      <div className="cpl-cmd">
+        <div className="cpl-cmdhead">
           <span className="small ilbl">
-            <b style={{ color: "var(--txt2)" }}>คำสั่งที่จะรัน</b>&nbsp;(Command line)
+            <b>คำสั่งที่จะรัน</b>&nbsp;(Command line)
             <InfoTip title="Command line" tip={TIPS.cmd} />
           </span>
           <button
@@ -140,25 +140,7 @@ export function CodecFoot({ pg }: { pg: CpCtx }) {
             </Keep>
           </button>
         </div>
-        <pre
-          data-cmd
-          style={{
-            flex: 1,
-            minHeight: 40,
-            margin: 0,
-            whiteSpace: "pre-wrap",
-            overflowWrap: "break-word",
-            fontFamily: "var(--mono)",
-            fontSize: 12,
-            lineHeight: 1.55,
-            background: "#fff",
-            border: "1px solid var(--line)",
-            borderRadius: 8,
-            padding: "8px 10px",
-            userSelect: "text",
-            color: "var(--txt)",
-          }}
-        >
+        <pre data-cmd>
           {planErr ??
             (plan
               ? // ตัดบรรทัดเฉพาะตรงเว้นวรรค · เดิมตัดหลังขีด -i กลายเป็นสองบรรทัด อ่านผิดคำสั่ง (เจอตอนตรวจภาพ) · คัดลอกใช้ plan.text ตรงตัว
@@ -177,7 +159,7 @@ export function CodecFoot({ pg }: { pg: CpCtx }) {
               : "…")}
         </pre>
         {plan && (
-          <div className="small" style={{ marginTop: 4 }}>
+          <div className="small cpl-note">
             <Phr>{plan.note}</Phr>
           </div>
         )}
@@ -192,11 +174,11 @@ function PitchNote({ pg }: { pg: CpCtx }) {
     [from, to] = speed.split(">").map(Number);
   return (
     <div data-pitch-box>
-      <div className="small ilbl" style={{ marginBottom: 4 }}>
-        <b style={{ color: "var(--txt2)" }}>ระดับเสียงหลังเปลี่ยนความเร็ว</b>
+      <div className="small ilbl cpl-lbl">
+        <b>ระดับเสียงหลังเปลี่ยนความเร็ว</b>
         <InfoTip title="ระดับเสียงหลังเปลี่ยนความเร็ว" tip={TIPS.pitch} />
       </div>
-      <div style={{ display: "flex" }}>
+      <div className="cpl-row">
         <Seg
           small
           label="ระดับเสียงหลังเปลี่ยนความเร็ว"
@@ -208,7 +190,7 @@ function PitchNote({ pg }: { pg: CpCtx }) {
           ]}
         />
       </div>
-      <div className="small" style={{ marginTop: 4 }} data-pitch-note>
+      <div className="small cpl-note" data-pitch-note>
         <Phr>{`${
           keepPitch
             ? "ยืดเวลาอย่างเดียวและคงระดับเสียงเท่าในไฟล์ ใช้กับแผ่นที่สตูดิโอแก้ระดับเสียงมาแล้ว"

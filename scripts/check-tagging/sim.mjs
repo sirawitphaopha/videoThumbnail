@@ -11,10 +11,28 @@ import { still } from "../lib/still.mjs";
 
 export const DIR = "D:\\ตัวอย่างคลังสี";
 const film = (id, name, seconds, more = {}) => ({ id, name, path: `${DIR}\\${name}.mkv`, seconds, fps: 24, ...more });
-/** เรื่องตัวอย่าง · cuts เส้นแบ่งซีน spans กี่ช่วงที่ติดไว้แล้ว */
+/** ช่วงที่ติดไว้ในเทส a z เป็นวินาที · acts การกระทำ [ชื่อ, a, z] */
+export const labels = (poses, acts = []) =>
+  [...poses.map((p) => ["pose", ...p]), ...acts.map((p) => ["act", ...p])].map(([kind, name, a, z, more], i) => ({
+    id: `s${i}`,
+    kind,
+    name,
+    from: a,
+    to: z,
+    frames: [Math.round(a * 24), Math.round(z * 24) - 1],
+    liked: false,
+    cast: [],
+    ...more,
+  }));
+/** เรื่องตัวอย่าง · cuts เส้นแบ่งซีน spans กี่ช่วงที่ติดไว้แล้ว stars นักแสดง */
 export const FILMS = [
-  film("a1", "DEMO-001", 7200, { title: "แผ่นสีสองชั่วโมง ยังไม่แบ่งซีน" }),
-  film("a2", "DEMO-002", 7080, { title: "แผ่นสีแบ่งหกซีน", cuts: [610, 2404.5, 3980, 5015, 6550], spans: 4 }),
+  film("a1", "DEMO-001", 7200, { title: "แผ่นสีสองชั่วโมง ยังไม่แบ่งซีน", stars: ["Aoi Sample"] }),
+  film("a2", "DEMO-002", 7080, {
+    title: "แผ่นสีแบ่งหกซีน",
+    cuts: [610, 2404.5, 3980, 5015, 6550],
+    spans: 4,
+    stars: ["Mei Demo", "Rin Demo", "Yui Demo"],
+  }),
   film("a3", "DEMO-003", 9000, { title: "แผ่นสียาวสองชั่วโมงครึ่ง とても長い名前の見本", done: true, spans: 21 }),
   film("a4", "DEMO-004", 5400, { title: "ไฟล์หายไปจากไดรฟ์", missing: true, spans: 3 }),
   film("a5", "DEMO-005", 47, { title: "คลิปสั้นไม่ถึงนาที" }),
@@ -33,6 +51,8 @@ const DEFAULTS = {
   mapFails: Infinity,
   /** อ่านไฟล์แท็กไม่ได้เพราะอะไร */
   tagBroken: null,
+  /** ช่วงที่ติดไว้แล้วของแต่ละเรื่อง { a1: labels([["Cowgirl", 60, 120]]) } แทนจำนวนใน FILMS */
+  marks: {},
   /** ตารางเฟรมมาช้าเท่านี้ */
   tableMs: 0,
   /** คลังไม่มีหนังผู้ใหญ่ */
@@ -125,6 +145,19 @@ function pictures() {
   window.__tagPics = { COLS, ROWS, PER, poster, timesOf, sheetOf };
 }
 
+/** รันในหน้าเว็บ กติกาการบันทึกเดียวกับ src-tauri/src/filmtag/body.rs ผิดข้อเดียวไม่บันทึกทั้งชุด · คืนเหตุผล */
+function ruling() {
+  window.__tagRule = ({ spans, pins }) => {
+    const poses = spans.filter((s) => s.kind === "pose").sort((x, y) => x.frames[0] - y.frames[0]),
+      clash = poses.find((s, i) => i && s.frames[0] <= poses[i - 1].frames[1]),
+      ids = [...spans, ...pins].map((x) => x.id);
+    if (clash) return `ช่วงของท่า ${clash.name} ซ้อนกับช่วงอื่น`;
+    if (new Set(ids).size < ids.length) return "เลขประจำช่วงซ้ำหรือไม่ถูกต้อง";
+    const wrong = spans.some((s) => !s.name || !(s.to > s.from) || s.frames[1] < s.frames[0]);
+    return wrong ? "ช่วงไม่ถูกต้อง" : null;
+  };
+}
+
 /** รันในหน้าเว็บ ตัวเล่นเดินตามความเร็วที่ตั้ง */
 function playing(S) {
   const byPath = (path) => S.films.find((f) => f.path === path);
@@ -176,17 +209,6 @@ function install(S, dir) {
     KEY = "sim-tags",
     clone = (x) => structuredClone(x),
     sleep = (ms) => new Promise((go) => setTimeout(go, ms));
-  for (let i = 0; i < S.crowd; i++)
-    S.films.push({
-      id: `c${i}`,
-      name: `TILE-${String(i + 1).padStart(3, "0")}`,
-      path: `${dir}\\TILE-${String(i + 1).padStart(3, "0")}.mkv`,
-      seconds: 5400 + ((i * 97) % 3600),
-      fps: 24,
-      title: i % 3 ? `แผ่นสีเรื่องที่ ${i + 1}` : "",
-      done: i % 11 === 0,
-      spans: i % 11 === 0 ? 20 : i % 7 === 0 ? 5 : 0,
-    });
   const byPath = (path) => S.films.find((f) => f.path === path);
   /* ---------- แผนที่ภาพ ---------- */
   const maps = new Map();
@@ -225,11 +247,11 @@ function install(S, dir) {
     adult: true,
     title: f.name,
     file: { path: f.path, size: 4e9, duration: f.seconds },
-    spans: Array.from({ length: f.spans ?? 0 }, (_, i) => span(f, i, f.spans)),
+    spans: S.marks[f.id] ?? Array.from({ length: f.spans ?? 0 }, (_, i) => span(f, i, f.spans)),
     pins: [],
     cuts: f.cuts ?? null,
     done: !!f.done,
-    rev: f.spans || f.done || f.cuts ? 3 : 0,
+    rev: S.marks[f.id] || f.spans || f.done || f.cuts ? 3 : 0,
   });
   const tagsOf = (f) => files.get(f.id) ?? blank(f);
   const write = (f, tags) => {
@@ -265,7 +287,11 @@ function install(S, dir) {
       return { ...got, settings: { ...got.settings, adultFolders: [dir] } };
     },
     // บันทึกค่าตั้งแล้วได้ทั้งชุดกลับมา โฟลเดอร์ของคลังตัวอย่างต้องยังอยู่
-    set_settings: async (a, base) => ({ ...(await base("set_settings", a)), adultFolders: [dir] }),
+    set_settings: async (a, base) => ({
+      ...(await base("set_settings", a)),
+      adultFolders: [dir],
+      ...(S.tone && { tone: S.tone }),
+    }),
     jav_meta_list: () =>
       S.films
         .filter((f) => f.title)
@@ -279,7 +305,7 @@ function install(S, dir) {
           label: "",
           series: "",
           director: "",
-          actresses: [],
+          actresses: (f.stars ?? []).map((name) => ({ name, romaji: name, kanji: "", aliases: [] })),
           tags: [],
           coverUrl: "",
           source: "manual",
@@ -290,6 +316,8 @@ function install(S, dir) {
       const f = byPath(path),
         had = tagsOf(f);
       if (rev !== had.rev) throw "stale";
+      const bad = window.__tagRule(body);
+      if (bad) throw bad;
       const next = { ...had, ...body, rev: rev + 1 };
       write(f, next);
       return next;
@@ -371,19 +399,29 @@ function install(S, dir) {
   };
 }
 
+/** เรื่องเปล่าเติมคลังให้ใหญ่ */
+const crowded = (n) =>
+  Array.from({ length: n }, (_, i) => ({
+    ...film(`c${i}`, `TILE-${String(i + 1).padStart(3, "0")}`, 5400 + ((i * 97) % 3600)),
+    title: i % 3 ? `แผ่นสีเรื่องที่ ${i + 1}` : "",
+    done: i % 11 === 0,
+    spans: i % 11 === 0 ? 20 : i % 7 === 0 ? 5 : 0,
+  }));
+
 /** ใส่ Rust จำลองลงในหน้า เรียกก่อน page.goto */
 export async function taggingSim(
   page,
-  { films, crowd, sheetMs, sheets, mapFail, mapFails, tagBroken, tableMs, bare, ...scene } = {},
+  { films, crowd, sheetMs, sheets, mapFail, mapFails, tagBroken, tableMs, bare, marks, ...scene } = {},
 ) {
   await sceneSim(page, { adult: true, ...scene });
-  const mine = { films, crowd, sheetMs, sheets, mapFail, mapFails, tagBroken, tableMs, bare },
+  const mine = { films, crowd, sheetMs, sheets, mapFail, mapFails, tagBroken, tableMs, bare, marks, tone: scene.tone },
     given = Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)),
     S = { ...DEFAULTS, ...given };
+  S.films = [...S.films, ...crowded(S.crowd)];
   // JSON ส่ง Infinity ไม่ได้
   const text = JSON.stringify(S, (_, v) => (v === Infinity ? "ไม่จำกัด" : v)).replaceAll('"ไม่จำกัด"', "Infinity");
   await page.addInitScript({
-    content: `(${pictures})(); { const S = ${text}; (${playing})(S); (${install})(S, ${JSON.stringify(DIR)}); }`,
+    content: `(${pictures})(); (${ruling})(); { const S = ${text}; (${playing})(S); (${install})(S, ${JSON.stringify(DIR)}); }`,
   });
 }
 

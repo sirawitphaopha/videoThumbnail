@@ -3,4 +3,8 @@
 @import "./tagging/page.css";
 @import "./tagging/map.css";
 @import "./tagging/dock.css";
+@import "./tagging/lanes.css";
+@import "./tagging/pins.css";
+@import "./tagging/panel.css";
+@import "./tagging/panel-wide.css";
 @import "./tagging/pick.css";

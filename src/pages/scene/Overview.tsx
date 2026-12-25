@@ -1,12 +1,12 @@
 /* เส้นทั้งเรื่อง (BUGS ข้อ 1112) · บล็อกคือฉากที่จำไว้ กรอบคือช่วงที่เส้นซูมแสดง ลากได้
    กดบล็อกเลือกฉาก กดที่ว่างกรอบย้ายมาตรงนั้น · ฉากซ้อนเวลากันแยกเป็นสองแนว */
 import { memo, useMemo, useRef } from "react";
-import type { SavedScene, VidTable } from "../../lib/api";
+import type { VidTable } from "../../lib/api";
 import { barsOf } from "../../lib/scene/bars";
 import { clock1 } from "../../lib/scene/scale";
 import { firstMs } from "../../lib/watchJob";
 import type { WholePg } from "./linePg";
-import { nameOf } from "./sceneCalc";
+import { nameOf, type LineItem } from "./sceneCalc";
 import { useSame } from "./useSame";
 import { useSize, useWheel } from "./useStripBox";
 import { useViewNow, type View } from "./useView";
@@ -24,7 +24,7 @@ export default function Overview({ pg }: { pg: WholePg }) {
     box = useRef<HTMLDivElement>(null),
     { width } = useSize(box),
     grabRef = useRef<{ x0: number; off: number; moved: boolean } | null>(null),
-    pick = useSame(pg.open);
+    pick = useSame((s: LineItem) => pg.open(s));
   // ตารางเฟรมยังไม่มา รู้แต่เวลา
   const share = pg.ready ? stage.frame / count : stage.durMs > 0 ? stage.w.posMs / stage.durMs : 0;
   useWheel(box, view, count);
@@ -79,12 +79,12 @@ function Window({ view, count, width }: { view: View; count: number; width: numb
 }
 
 type BlocksProps = {
-  items: SavedScene[];
+  items: readonly LineItem[];
   count: number;
   width: number;
   on?: string;
   table: VidTable | null;
-  onPick: (s: SavedScene) => void;
+  onPick: (s: LineItem) => void;
 };
 /** ฉากห้าร้อยบล็อกวาดใหม่เฉพาะตอนรายการหรือฉากที่เลือกเปลี่ยน */
 const Blocks = memo(function Blocks({ items, count, width, on, table, onPick }: BlocksProps) {
@@ -109,7 +109,7 @@ const Blocks = memo(function Blocks({ items, count, width, on, table, onPick }: 
             key={x.id}
             type="button"
             className={"sp-block" + (x.id === on ? " on" : "")}
-            style={{ marginLeft: x.left, width: x.width }}
+            style={{ marginLeft: x.left, width: x.width, ...(s.tint && { background: s.tint }) }}
             title={words}
             aria-label={words}
             aria-pressed={x.id === on}

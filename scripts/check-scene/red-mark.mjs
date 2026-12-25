@@ -107,4 +107,12 @@ export const markCases = [
     scene: "หน้าตา 1280",
     want: "ไม่ล้นขอบ",
   },
+  {
+    name: "เลือกท่าแล้วไม่บันทึก",
+    file: "src/pages/watch/useSceneKeep.ts",
+    from: "sceneApi.set(scene.id, { poses })",
+    to: "sceneApi.set(scene.id, {})",
+    scene: "เลือกท่า",
+    want: "บันทึกท่า",
+  },
 ];

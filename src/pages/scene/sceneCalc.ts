@@ -4,6 +4,23 @@ import type { Frames } from "../../lib/scene/strip";
 import type { Framerate } from "../../lib/vidFrames";
 import { fileSec } from "../../lib/watchJob";
 
+/** ของที่อยู่บนเส้นเวลา ฉากที่จำไว้ หรือช่วงของหน้าติดแท็ก · tint สีของบล็อก ไม่ใส่ใช้สีเน้น */
+export type LineItem = Pick<SavedScene, "id" | "frames" | "from" | "to" | "name"> & { tint?: string };
+
+/** ดูดเข้าอะไรอยู่ จุดเปลี่ยนฉาก เส้นตำแหน่ง ปลายฉากข้างเคียง */
+export type SnapKind = "cut" | "head" | "scene";
+/** ของที่ดูดได้ทุกจุด เรียงแล้ว กับชนิดของแต่ละจุด · จุดเดียวกันหลายชนิด บอกจุดเปลี่ยนฉากก่อน · mine ช่วงที่กำลังลาก ไม่ดูดเข้าตัวเอง */
+export function targetsOf(
+  items: readonly Pick<LineItem, "id" | "frames">[],
+  mine: string | undefined,
+  cuts: readonly number[],
+) {
+  const kinds = new Map<number, SnapKind>();
+  for (const s of items) if (s.id !== mine) kinds.set(s.frames[0], "scene").set(s.frames[1] + 1, "scene");
+  for (const c of cuts) kinds.set(c, "cut");
+  return { kinds, list: [...kinds.keys()].sort((a, b) => a - b) };
+}
+
 export const framesOf = (s: Pick<SavedScene, "frames">): Frames => ({ a: s.frames[0], b: s.frames[1] + 1 });
 
 /** ช่องที่ Rust เก็บของช่วงนี้ · to คือเวลาเริ่มของเฟรมถัดจากเฟรมสุดท้าย */
@@ -50,7 +67,7 @@ export function withChange(s: SavedScene, to: SceneChange): SavedScene {
 }
 
 /** ชื่อที่ใช้เรียกฉากที่ยังไม่ได้ตั้งชื่อ */
-export const nameOf = (s: SavedScene, at: string) => s.name || `ฉากที่ ${at}`;
+export const nameOf = (s: Pick<SavedScene, "name">, at: string) => s.name || `ฉากที่ ${at}`;
 
 /** สัดส่วนภาพที่แสดงจริง หนังที่จุดภาพไม่เป็นสี่เหลี่ยมจัตุรัสใช้ค่าที่ไฟล์บอก */
 export function ratioOf(t: VidTable | null): number {

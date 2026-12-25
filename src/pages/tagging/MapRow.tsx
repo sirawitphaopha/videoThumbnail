@@ -2,8 +2,10 @@
 import { memo, useState, useSyncExternalStore } from "react";
 import { IcScene } from "../../components/icons/encode";
 import { IcFold, IcUnfold } from "../../components/icons/scene";
+import { PoseIcon } from "../../components/icons/poses";
 import { picLane } from "../../lib/scene/pics";
 import { minutes, secLabel, stamp, type CellRow, type HeadRow, type Section } from "../../lib/tagging/mapCalc";
+import { nameFits, type CellMarks } from "../../lib/tagging/mapBars";
 import { tileAt, tileStyle, type Tiles } from "../../lib/tagging/tiles";
 
 /** ภาพตรงเวลาของช่องตอนซูมสุด · เลขประจำภาพคือมิลลิวินาที */
@@ -63,19 +65,27 @@ type RowProps = {
   tiles: Tiles;
   /** ช่องที่หัวเล่นอยู่ ไม่มีในแถวนี้เป็น -1 */
   on: number;
+  /** ช่วงที่ติดไว้ในแต่ละช่อง */
+  marks: (CellMarks | null)[] | null;
+  /** ช่องแรกกับช่องสุดท้ายที่อยู่ในช่วงที่เลือก เช่น 2-5 ไม่มีเป็นว่าง */
+  cover: string;
+  cellW: number;
 };
-export const Cells = memo(function Cells({ row, far, tiles, on }: RowProps) {
+export const Cells = memo(function Cells({ row, far, tiles, on, marks, cover, cellW }: RowProps) {
   if (far) return <div className="tg-row" data-far />;
+  const [first, last] = cover ? cover.split("-").map(Number) : [-1, -2];
   return (
     <div className={"tg-row" + (row.folded ? " folded" : "")}>
       {row.cells.map(({ from }, i) => {
         const tile = tileAt(tiles, from),
-          at = stamp(from);
+          at = stamp(from),
+          mark = marks?.[i],
+          held = i >= first! && i <= last!;
         return (
           <button
             key={from}
             type="button"
-            className={"tg-cell" + (i === on ? " on" : "")}
+            className={"tg-cell" + (i === on ? " on" : "") + (held ? " held" : "") + (mark ? " marked" : "")}
             aria-label={`ไปที่ ${at}`}
             aria-current={i === on || undefined}
             data-tg-cell={from}
@@ -88,6 +98,7 @@ export const Cells = memo(function Cells({ row, far, tiles, on }: RowProps) {
               <span className="tg-pic" style={tileStyle(tile, tiles)} data-tg-pic={tile.t} />
             )}
             {row.exact && <Exact t={from} />}
+            {mark && <Marks mark={mark} cellW={cellW} />}
             <span className="tg-time">{at}</span>
           </button>
         );
@@ -95,6 +106,27 @@ export const Cells = memo(function Cells({ row, far, tiles, on }: RowProps) {
     </div>
   );
 });
+
+/** แถบสีของช่วงที่ขอบล่างช่อง กับชื่อท่าที่เริ่มในช่องนี้ ช่องแคบเหลือไอคอน */
+function Marks({ mark: { bits, name }, cellW }: { mark: CellMarks; cellW: number }) {
+  return (
+    <>
+      {bits.map((b) => (
+        <i
+          key={b.id}
+          className={b.color ? "tg-bit" : "tg-bit act"}
+          style={{ left: `${b.left * 100}%`, width: `${b.wide * 100}%`, ...(b.color && { background: b.color }) }}
+          data-tg-bit={b.id}
+        />
+      ))}
+      {name && (
+        <span className="tg-pname" style={{ background: name.color }} title={name.text} data-tg-pname={name.text}>
+          {nameFits(name.text, cellW) ? name.text : <PoseIcon pose={name.text} size={12} />}
+        </span>
+      )}
+    </>
+  );
+}
 
 /** ภาพตรงเวลา วางทับภาพหยาบเมื่อโหลดเสร็จ · ฟังเฉพาะภาพของช่องตัวเอง ภาพช่องอื่นมาไม่ต้องวาดใหม่ */
 function Exact({ t }: { t: number }) {

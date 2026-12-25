@@ -70,7 +70,14 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
       )}
       {slot(
         "tagging",
-        late(<TaggingPage req={make.tagReq} onConsumed={make.tagDone} onShelf={() => trail.send("adult")} />),
+        late(
+          <TaggingPage
+            req={make.tagReq}
+            onConsumed={make.tagDone}
+            onShelf={() => trail.send("adult")}
+            onGallery={() => trail.send("galleryadult")}
+          />,
+        ),
       )}
       {slot("galleryadult", <GalleryPage adult {...galleryGo(nav)} />)}
       {slot("compare", late(<ComparePage req={make.compareReq} onConsumed={make.compareDone} />))}

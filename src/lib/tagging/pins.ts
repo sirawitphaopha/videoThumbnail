@@ -1,0 +1,60 @@
+/* หมุดฉากเสร็จ (BUGS ข้อ 1230 · แผนขั้น 4 ข้อ 1.64 1.72 1.81 1.87) · ฟังก์ชันล้วน เวลาเป็นวินาทีในไฟล์
+   หมุดคือเวลาเดียว ตอนดูเริ่มก่อนหมุดหนึ่งนาที จบตรงที่ตั้งไว้ ยังไม่ตั้งจบหลังหมุดไม่นาน */
+import type { PinHow, PinWho, TagBody, TagPin } from "../api";
+
+/** ตรงกับ LEAD ใน src-tauri/src/filmtag/body.rs */
+export const LEAD_SEC = 60;
+/** จบหลังหมุดเท่านี้ถ้ายังไม่ตั้งจุดจบ (แคลร์ตั้ง) */
+export const TAIL_SEC = 15;
+/** หมุดชนิดเดียวกันใกล้กว่านี้คือกดซ้ำ */
+const SAME_SEC = 2;
+
+export const PIN_WHO: { value: PinWho; name: string; means: string }[] = [
+  { value: "male", name: "ผู้ชาย", means: "ผู้ชายเสร็จ เลือกได้ว่าเสร็จที่ไหน" },
+  { value: "female", name: "ผู้หญิง", means: "ผู้หญิงเสร็จ" },
+  { value: "swallow", name: "กลืนน้ำ", means: "ตอนกลืนน้ำ" },
+];
+export const PIN_HOW: { value: PinHow; name: string }[] = [
+  { value: "inside", name: "ข้างใน" },
+  { value: "face", name: "หน้า" },
+  { value: "mouth", name: "ปาก" },
+  { value: "body", name: "ตัว" },
+  { value: "many", name: "หลายคน" },
+];
+
+/** ผู้ชายเสร็จที่หน้า */
+export function pinName({ who, how }: Pick<TagPin, "who" | "how">): string {
+  if (who === "swallow") return "กลืนน้ำ";
+  if (who === "female") return "ผู้หญิงเสร็จ";
+  const at = PIN_HOW.find((h) => h.value === how);
+  return !at ? "ผู้ชายเสร็จ" : at.value === "many" ? "ผู้ชายเสร็จหลายคน" : `ผู้ชายเสร็จที่${at.name}`;
+}
+
+/** ช่วงที่เล่นตอนดูหมุดนี้ */
+export function pinRange({ at, end }: Pick<TagPin, "at" | "end">, length: number): { from: number; to: number } {
+  const last = length > 0 ? length : Infinity;
+  return { from: Math.max(0, at - LEAD_SEC), to: Math.min(last, end ?? at + TAIL_SEC) };
+}
+
+export type NewPin = Pick<TagPin, "who" | "how" | "at" | "frame">;
+/** กดซ้ำที่เดิมไม่ได้หมุดซ้อน คืนก้อนเดิม */
+export function addPin(body: TagBody, pin: NewPin, id: string): TagBody {
+  const twice = body.pins.some((p) => p.who === pin.who && p.how === pin.how && Math.abs(p.at - pin.at) < SAME_SEC);
+  if (twice) return body;
+  const pins = [...body.pins, { ...pin, how: pin.who === "male" ? pin.how : null, id, end: null, liked: false }];
+  return { ...body, pins: pins.sort((a, b) => a.at - b.at) };
+}
+
+export const patchPin = (body: TagBody, id: string, patch: Partial<Omit<TagPin, "id">>): TagBody => ({
+  ...body,
+  pins: body.pins.map((p) => (p.id === id ? { ...p, ...patch } : p)).sort((a, b) => a.at - b.at),
+});
+export const dropPin = (body: TagBody, id: string): TagBody => ({
+  ...body,
+  pins: body.pins.filter((p) => p.id !== id),
+});
+
+/** ตั้งจุดจบที่เวลานี้ไม่ได้เพราะอะไร */
+export function endWhy(pin: Pick<TagPin, "at">, t: number): string | null {
+  return t > Math.max(0, pin.at - LEAD_SEC) + 1 ? null : "จุดจบต้องอยู่หลังจุดที่เริ่มดู";
+}

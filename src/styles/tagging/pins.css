@@ -1,0 +1,89 @@
+/* ปุ่มเสร็จกับแถวหมุดฉากเสร็จ (pages/tagging/PinTools.tsx PinLane.tsx BUGS ข้อ 1230) */
+.tg-pintool {
+  display: inline-flex;
+}
+.tg-pinwho {
+  margin: 0;
+  padding: 2px 6px 0;
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.tg-pinrest {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+.tg-pinlane {
+  height: 20px;
+  margin-top: 2px;
+}
+.tg-pinlane i {
+  position: absolute;
+  top: 9px;
+  height: 2px;
+  background: var(--accent);
+}
+.tg-pin {
+  position: absolute;
+  /* อยู่เหนือเส้นหัวเล่น หมุดที่เพิ่งปักอยู่ใต้เส้นพอดี */
+  z-index: 4;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--btn-b);
+  color: white;
+  cursor: pointer;
+}
+.tg-pin.female {
+  background: oklch(0.5 0.15 310);
+}
+.tg-pin.swallow {
+  background: oklch(0.48 0.1 220);
+}
+.tg-pin:hover {
+  filter: brightness(1.15);
+}
+.tg-pin.on {
+  box-shadow:
+    0 0 0 1.5px var(--win),
+    0 0 0 3px var(--txt);
+}
+.tg-pin > u {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  font-size: 10px;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--accent);
+}
+.tg-pincard {
+  display: grid;
+  gap: 2px;
+}
+.tg-pincard .sp-mhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tg-pincard .sp-mhead small {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.tg-pincard .opt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+}
+.tg-pincard .opt.off {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

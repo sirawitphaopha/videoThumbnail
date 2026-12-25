@@ -133,3 +133,59 @@
     transition: none;
   }
 }
+
+/* ---------- ช่วงที่ติดไว้กับช่วงที่เลือก (BUGS ข้อ 1230) ---------- */
+.tg-map {
+  user-select: none;
+}
+.tg-map.dragging .tg-cell {
+  cursor: ew-resize;
+}
+.tg-bit {
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+}
+/* การกระทำเป็นเส้นบางเหนือสีของท่า */
+.tg-bit.act {
+  bottom: 6px;
+  height: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px color-mix(in srgb, black 45%, transparent);
+}
+.tg-cell.marked .tg-time,
+.tg-cell.marked.on .tg-time {
+  bottom: 9px;
+}
+.tg-pname {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 5px;
+  color: white;
+  font-size: 11px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.tg-cell.on .tg-pname {
+  top: 3px;
+  left: 3px;
+}
+.tg-cell.held::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-block: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  pointer-events: none;
+}
+/* สีของท่า ชื่อ และเวลาอยู่เหนือสีของช่วงที่เลือก */
+.tg-bit,
+.tg-pname,
+.tg-cell.held .tg-time {
+  z-index: 2;
+}

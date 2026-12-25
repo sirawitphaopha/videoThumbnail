@@ -293,6 +293,39 @@ const slowTable = () => {
 };
 const noMarks = () => localStorage.setItem("movieShelf.watchPrefs", JSON.stringify({ sceneMarks: false }));
 
+/** จำฉากแล้วบอกท่าได้ตรงนั้น ไม่ต้องไปหน้าฉาก (BUGS ข้อ 1230) */
+async function posing(t) {
+  const keep = async (a, b) => {
+    await seek(t, a);
+    await t.one(WS.in).click();
+    await seek(t, b);
+    await t.one(WS.out).click();
+    await t.one(WS.keep).click();
+  };
+  await keep(240, 480);
+  await t.one("[data-ws-pose]").click();
+  const menu = await t.box("[data-sp-menu]"),
+    bar = await t.box(WS.toast);
+  t.check("เมนูท่าอยู่ในจอ ไม่ทับแถบบอกผล", menu.y >= 0 && menu.y + menu.height <= bar.y + 1, { menu, bar });
+  t.check("มีครบทุกท่า", (await t.count("[data-sp-menu] .sp-pose")) === 17);
+  await t.shot(`เลือกท่า-${t.width}-${t.tone ?? "สว่าง"}`);
+  await t.one('[data-sp-option="Lotus"]').click();
+  t.same("บันทึกท่าลงฉากที่เพิ่งจำ", (await t.sent("scene_set")).change, { poses: ["Lotus"] });
+  t.check("แถบบอกท่าที่เลือก", await t.until(() => /ท่า Lotus/.test(document.querySelector("[data-ws-toast]")?.innerText)));
+  await t.shot(`เลือกท่าแล้ว-${t.width}-${t.tone ?? "สว่าง"}`);
+  await t.one(WS.undo).click();
+  t.check("เลิกทำแล้วฉากหาย", await t.until(() => !window.__scene.list().length));
+}
+async function noPose(t) {
+  await seek(t, 240);
+  await t.one(WS.in).click();
+  await seek(t, 480);
+  await t.one(WS.out).click();
+  await t.one(WS.keep).click();
+  await t.one(WS.toast).waitFor();
+  t.same("หนังทั่วไปไม่มีปุ่มเลือกท่า", await t.count("[data-ws-pose]"), 0);
+}
+
 export const markScenes = [
   { name: "ตั้งจุดแล้วจำ", run: marking },
   { name: "คีย์ลัด", run: keys },
@@ -301,6 +334,9 @@ export const markScenes = [
   { name: "ปิดแถบ", sim: { scenes: kinds() }, before: noMarks, run: hidden },
   { name: "เมนูคลิกขวา", sim: { scenes: kinds() }, run: menu },
   { name: "เมนูยาว", many: 60, run: longMenu },
+  { name: "เลือกท่า", sim: { adult: true }, run: posing },
+  { name: "เลือกท่า 2K มืด", sim: { adult: true }, size: [2560, 1440], tone: "night", run: posing },
+  { name: "หนังทั่วไปไม่มีท่า", run: noPose },
   { name: "จำไม่สำเร็จ", sim: { fails: FAIL }, run: failing },
   { name: "รอตารางเฟรม", before: slowTable, run: waiting },
   { name: "หน้าตา 1280", sim: { scenes: kinds() }, run: layout },

@@ -1,0 +1,97 @@
+/* แผงตั้งค่าแปลงเสียง (components/codec/ CodecTabs CodecHead CodecFoot) ย้ายจากสไตล์ที่ฝังในหน้า ค่าเดิมทุกตัว (BUGS ข้อ 1230) */
+/* ป้ายเหนือช่อง คำหลักเข้มกว่าคำในวงเล็บ */
+.small.cpl-lbl {
+  margin-bottom: 4px;
+}
+.cpl-lbl > b,
+.cpl-cmdhead b,
+.cpl-soft.cpl-soft {
+  color: var(--txt2);
+}
+b.cpl-strong {
+  color: var(--txt);
+}
+.small.cpl-block {
+  display: block;
+}
+.small.cpl-note {
+  margin-top: 4px;
+}
+.small.cpl-flat {
+  margin: 0;
+}
+.cpl-row {
+  display: flex;
+}
+.cpl-row.wrap {
+  flex-wrap: wrap;
+}
+.acard.cpl-wide {
+  grid-column: span 4;
+}
+/* ชุดค่าสี่ปุ่มของแบบง่าย กับสามปุ่มของวิธีตั้งบิตเรต */
+.cpl-four,
+.cpl-three {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.cpl-three {
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+}
+.btn.cpl-preset {
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  text-align: left;
+}
+.cpl-preset > b {
+  font-size: 13.5px;
+}
+.avnum.cpl-mid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+/* กล่องอธิบาย codec */
+.cpl-tell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.cpl-tell > p {
+  margin: 0;
+}
+/* คำสั่งที่จะรัน */
+.cpl-cmd {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+.cpl-cmdhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.cpl-cmd pre[data-cmd] {
+  flex: 1;
+  min-height: 40px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  user-select: text;
+  color: var(--txt);
+}

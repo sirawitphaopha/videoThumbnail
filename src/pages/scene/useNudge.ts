@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moveEdge, type Edge, type Frames } from "../../lib/scene/strip";
 import type { LinePg } from "./linePg";
-import { shownAt, type EdgeMove } from "./useStripDrag";
+import { shownAt, within, type EdgeMove, type Walls } from "./useStripDrag";
 
 /** หยุดกดนานเท่านี้จึงบันทึก */
 const REST_MS = 280;
 
-export function useNudge(pg: LinePg) {
+/** walls ปลายนี้ไปได้ถึงไหน ไม่ส่งคือทั้งเรื่อง */
+export function useNudge(pg: LinePg, walls?: Walls) {
   const { stage, range, count, active } = pg,
     [moving, setMoving] = useState<EdgeMove | null>(null),
     now = useRef<{ edge: Edge; range: Frames } | null>(null),
@@ -30,7 +31,7 @@ export function useNudge(pg: LinePg) {
   const nudge = (edge: Edge, by: number) => {
     const from = (now.current?.edge === edge && now.current.range) || range;
     if (!from || !pg.ready) return;
-    const next = moveEdge(from, edge, (edge === "in" ? from.a : from.b) + by, count);
+    const next = moveEdge(from, edge, within((edge === "in" ? from.a : from.b) + by, walls?.(edge)), count);
     now.current = { edge, range: next };
     setMoving({ edge, range: next, snap: null });
     stage.show(shownAt(edge, next));

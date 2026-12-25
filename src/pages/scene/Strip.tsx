@@ -10,14 +10,14 @@ import type { LinePg } from "./linePg";
 import StripFilm from "./StripFilm";
 import StripWave from "./StripWave";
 import { useSize, useWheel } from "./useStripBox";
-import { ratioOf } from "./sceneCalc";
-import { shownAt, type EdgeMove, type SnapKind, type useStripDrag } from "./useStripDrag";
+import { ratioOf, type SnapKind } from "./sceneCalc";
+import { shownAt, type EdgeMove, type useStripDrag } from "./useStripDrag";
 import { useViewNow } from "./useView";
 
-const SNAPPED: Record<SnapKind, string> = {
-  cut: "ตรงจุดเปลี่ยนฉาก",
-  head: "ตรงเส้นตำแหน่ง",
-  scene: "ชิดฉากข้างเคียง",
+const SNAPPED: Record<SnapKind, (word: string) => string> = {
+  cut: () => "ตรงจุดเปลี่ยนฉาก",
+  head: () => "ตรงเส้นตำแหน่ง",
+  scene: (word) => `ชิด${word}ข้างเคียง`,
 };
 
 /** ขีดจุดเปลี่ยนฉากห่างกันเฉลี่ยน้อยกว่านี้ไม่วาด */
@@ -31,8 +31,12 @@ type StripProps = {
   moving: EdgeMove | null;
   nudge: (edge: Edge, by: number) => void;
   flush: () => void;
+  /** เรียกช่วงบนเส้นว่าอะไร */
+  word?: string;
+  /** แก้ช่วงไม่ได้ ไม่มีที่จับปลาย */
+  fixed?: boolean;
 };
-export default function Strip({ pg, box, drag, moving, nudge, flush }: StripProps) {
+export default function Strip({ pg, box, drag, moving, nudge, flush, word = "ฉาก", fixed }: StripProps) {
   const { width } = useSize(box),
     { stage, view, cuts, count, subject } = pg,
     { fr, w } = stage,
@@ -79,6 +83,7 @@ export default function Strip({ pg, box, drag, moving, nudge, flush }: StripProp
     return (
       <EdgeGrip
         side={side}
+        word={word}
         x={at}
         frame={shownAt(side, r)}
         on={moving?.edge === side}
@@ -98,7 +103,7 @@ export default function Strip({ pg, box, drag, moving, nudge, flush }: StripProp
       className={"sp-strip" + (drag.holding ? " holding" : "")}
       ref={box}
       {...drag.hold}
-      onPointerDown={drag.start("head")}
+      onPointerDown={drag.press}
       onPointerMove={(e) => {
         drag.hold.onPointerMove(e);
         point(e);
@@ -141,8 +146,8 @@ export default function Strip({ pg, box, drag, moving, nudge, flush }: StripProp
       {moving?.snap && (
         <span className="sp-snap" style={{ left: x(moving.edge === "in" ? moving.range.a : moving.range.b) }} />
       )}
-      {range && edge("in", range)}
-      {range && edge("out", range)}
+      {range && !fixed && edge("in", range)}
+      {range && !fixed && edge("out", range)}
       {stage.frame >= a && stage.frame < b && (
         <span className="sp-head" style={{ left: x(stage.frame) }} data-sp-head={stage.frame}>
           <i />
@@ -161,7 +166,7 @@ export default function Strip({ pg, box, drag, moving, nudge, flush }: StripProp
           data-sp-tag-frame={shownAt(moving.edge, moving.range)}
         >
           {moving.edge === "in" ? "เฟรมแรก" : "เฟรมสุดท้าย"} {shownAt(moving.edge, moving.range).toLocaleString("en-US")}{" "}
-          {moving.snap && SNAPPED[moving.snap]}
+          {moving.snap && SNAPPED[moving.snap](word)}
         </span>
       )}
     </div>
@@ -182,6 +187,7 @@ const Scale = memo(function Scale({ marks }: { marks: Mark[] }) {
 
 type GripProps = {
   side: Edge;
+  word: string;
   x: number;
   frame: number;
   on: boolean;
@@ -192,8 +198,8 @@ type GripProps = {
   onPlay: () => void;
 };
 /** ปลายฉาก กดแล้วลูกศรซ้ายขวาขยับทีละเฟรม */
-function EdgeGrip({ side, x, frame, on, snap, onStart, onNudge, onLeave, onPlay }: GripProps) {
-  const name = side === "in" ? "จุดเริ่มฉาก" : "จุดจบฉาก";
+function EdgeGrip({ side, word, x, frame, on, snap, onStart, onNudge, onLeave, onPlay }: GripProps) {
+  const name = side === "in" ? `จุดเริ่ม${word}` : `จุดจบ${word}`;
   return (
     <button
       type="button"

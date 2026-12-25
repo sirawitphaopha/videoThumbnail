@@ -87,11 +87,7 @@ export function easyView({ pg }: { pg: CpCtx }) {
     pg;
   return (
     <>
-      <div
-        style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}
-        role="radiogroup"
-        aria-label="ชุดค่า"
-      >
+      <div className="cpl-four" role="radiogroup" aria-label="ชุดค่า">
         {c.presets.map((x, i) => {
           const pv = presetVals(c, i, srcCh),
             pc = ctxOf(pv);
@@ -105,20 +101,10 @@ export function easyView({ pg }: { pg: CpCtx }) {
               aria-checked={i === pi}
               onClick={() => pickPreset(i)}
               data-preset={i}
-              className={"btn preset" + (i === pi ? " on" : "")}
-              style={{
-                height: "auto",
-                flexDirection: "column",
-                alignItems: "flex-start",
-                gap: 2,
-                padding: "8px 10px",
-                textAlign: "left",
-              }}
+              className={"btn preset cpl-preset" + (i === pi ? " on" : "")}
             >
-              <b style={{ fontSize: 13.5 }}>{x.label}</b>
-              <span className="small" style={{ color: "var(--txt2)" }}>
-                {x.detail}
-              </span>
+              <b>{x.label}</b>
+              <span className="small cpl-soft">{x.detail}</span>
               <span className="small">{sz ? `ทั้งแทร็กราว ${fmtSize(sz)}` : ""}</span>
             </button>
           );
@@ -130,26 +116,22 @@ export function easyView({ pg }: { pg: CpCtx }) {
       <div className="cpsep" aria-hidden="true" />
       <div className="cp3" data-extra>
         <div>
-          <div className="small ilbl" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>ความเร็วเสียง</b>&nbsp;(เสียงที่เหลื่อมเพิ่มขึ้นเรื่อย ๆ)
+          <div className="small ilbl cpl-lbl">
+            <b>ความเร็วเสียง</b>&nbsp;(เสียงที่เหลื่อมเพิ่มขึ้นเรื่อย ๆ)
             <InfoTip title="ความเร็วเสียง" tip={TIPS.speed} />
           </div>
           <Dropdown label="ความเร็วเสียง" value={speed} onChange={setSpeed} options={speedOpts} />
         </div>
         <div>
-          <div className="small ilbl" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>Gain</b>&nbsp;(ปรับความดัง dB)
+          <div className="small ilbl cpl-lbl">
+            <b>Gain</b>&nbsp;(ปรับความดัง dB)
             <InfoTip title="Gain" tip={TIPS.gain} />
           </div>
           <div className="delay">
             <button type="button" aria-label="ลดความดัง 1 dB" onClick={() => setGain((g) => Math.max(-12, g - 1))}>
               −
             </button>
-            <span
-              className="avnum"
-              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flex: 1 }}
-              data-gain
-            >
+            <span className="avnum cpl-mid" data-gain>
               {gain > 0 ? `+${gain}` : gain} dB
             </span>
             <button type="button" aria-label="เพิ่มความดัง 1 dB" onClick={() => setGain((g) => Math.min(12, g + 1))}>
@@ -158,11 +140,11 @@ export function easyView({ pg }: { pg: CpCtx }) {
           </div>
         </div>
         <div>
-          <div className="small ilbl" style={{ marginBottom: 4 }}>
-            <b style={{ color: "var(--txt2)" }}>Loudness normalize</b>&nbsp;(ความดังมาตรฐาน)
+          <div className="small ilbl cpl-lbl">
+            <b>Loudness normalize</b>&nbsp;(ความดังมาตรฐาน)
             <InfoTip title="Loudness normalize" tip={TIPS.loud} />
           </div>
-          <div style={{ display: "flex" }}>
+          <div className="cpl-row">
             <Seg
               small
               label="ความดังมาตรฐาน"
@@ -209,13 +191,13 @@ export function advView({ pg }: { pg: CpCtx }) {
       head = <VBox k={k} value={Number(v)} onCommit={(x) => setVal(k.key, x)} />;
     } else if (k.kind === "seg") {
       ctl = (
-        <div style={{ display: "flex", flexWrap: "wrap" }}>
+        <div className="cpl-row wrap">
           <Seg small label={k.label} value={String(v)} onChange={(x) => setVal(k.key, x)} options={optsOf(k)} />
         </div>
       );
     } else {
       ctl = (
-        <div style={{ display: "flex" }}>
+        <div className="cpl-row">
           <Dropdown label={k.label} value={String(v)} onChange={(x) => setVal(k.key, x)} options={optsOf(k)} />
         </div>
       );
@@ -252,9 +234,7 @@ export function advView({ pg }: { pg: CpCtx }) {
         </div>
         {ctl}
         {size}
-        <div className="small" style={{ margin: 0 }}>
-          {ex(k.note)}
-        </div>
+        <div className="small cpl-flat">{ex(k.note)}</div>
       </div>
     );
   };
@@ -287,7 +267,7 @@ export function advView({ pg }: { pg: CpCtx }) {
       )}
       <div className="cgroup">ใช้กับทุกชนิด</div>
       <div className="cards acards">
-        <div className="acard" data-card="gain" style={{ gridColumn: "span 4" }}>
+        <div className="acard cpl-wide" data-card="gain">
           <div className="ach">
             <span className="lbl ilbl">
               Gain
@@ -297,18 +277,16 @@ export function advView({ pg }: { pg: CpCtx }) {
           </div>
           <StepCtl k={gainCard} value={gain} onChange={setGain} />
           <div className="asz none">ไม่เปลี่ยนขนาดไฟล์</div>
-          <div className="small" style={{ margin: 0 }}>
-            {abbrer()(gainCard.note)}
-          </div>
+          <div className="small cpl-flat">{abbrer()(gainCard.note)}</div>
         </div>
-        <div className="acard" data-card="loud" style={{ gridColumn: "span 4" }}>
+        <div className="acard cpl-wide" data-card="loud">
           <div className="ach">
             <span className="lbl ilbl">
               Loudness normalize
               <InfoTip title="Loudness normalize" tip={TIPS.loud} />
             </span>
           </div>
-          <div style={{ display: "flex" }}>
+          <div className="cpl-row">
             <Seg
               small
               label="ความดังมาตรฐาน"
@@ -321,18 +299,18 @@ export function advView({ pg }: { pg: CpCtx }) {
             />
           </div>
           <div className="asz none">ไม่เปลี่ยนขนาดไฟล์</div>
-          <div className="small" style={{ margin: 0 }}>
+          <div className="small cpl-flat">
             {abbrer()("ปรับความดังตามมาตรฐาน EBU R128 ให้ได้ −23 LUFS ทุกแทร็กจึงดังพอ ๆ กัน ใช้ได้กับทุกชนิด")}
           </div>
         </div>
-        <div className="acard" data-card="speed" style={{ gridColumn: "span 4" }}>
+        <div className="acard cpl-wide" data-card="speed">
           <div className="ach">
             <span className="lbl ilbl">
               ความเร็วเสียง
               <InfoTip title="ความเร็วเสียง" tip={TIPS.speed} />
             </span>
           </div>
-          <div style={{ display: "flex" }}>
+          <div className="cpl-row">
             <Dropdown label="ความเร็วเสียง" value={speed} onChange={setSpeed} options={speedOpts} />
           </div>
           <div className="asz">
@@ -341,7 +319,7 @@ export function advView({ pg }: { pg: CpCtx }) {
               <Phr>{"ความยาวเปลี่ยนตามความเร็ว ขนาดไฟล์จึงเปลี่ยนตาม"}</Phr>
             </div>
           </div>
-          <div className="small" style={{ margin: 0 }}>
+          <div className="small cpl-flat">
             {abbrer()("ใช้แก้เสียงที่ค่อย ๆ เหลื่อมจากภาพ มากขึ้นเรื่อย ๆ จนถึงท้ายเรื่อง และเลือกได้ข้างล่างว่าจะคืนหรือคงระดับเสียง")}
           </div>
         </div>

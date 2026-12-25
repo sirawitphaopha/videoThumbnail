@@ -1,0 +1,392 @@
+/* แผงท่าขวาจอเล่น (BUGS ข้อ 1230) · แคบ เรียงลงมาสี่แถว กว้าง (.wide) สามคอลัมน์ ช่วงที่เลือก ท่า การกระทำ
+   --c คือสีของท่า มาจาก lib/tagging/poseColors.ts */
+.tg-main > .sp-stage {
+  flex: 1 1 0;
+}
+.tg-panel {
+  /* จอเล่นได้ที่พอดีสัดส่วนภาพ ที่เหลือเป็นของแผง */
+  container: tg-panel / inline-size;
+  width: max(430px, calc(100cqw - 100cqh * var(--ratio, 1.7778)));
+  flex: none;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 14px 7px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  background: var(--win);
+}
+/* ใต้แผนที่ความสูงมีจำกัด แผงกว้างพอให้ท่าอยู่ครบสี่แถวก่อน หนังจอกว้างมีแถบดำบนล่างแทน */
+.tg-dock:not(.tall) .tg-panel {
+  min-width: min(655px, 62cqw);
+}
+.tg-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---------- ช่วงที่เลือก ---------- */
+.tg-span {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 34px;
+}
+.tg-name {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tg-name > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--c, var(--accent));
+  color: white;
+}
+.tg-name > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tg-name b {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.tg-name small {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tg-name.none {
+  color: var(--txt3);
+}
+.tg-name.none b {
+  font-weight: 500;
+}
+.tg-does {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tg-do {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.tg-do > span {
+  display: none;
+}
+.tg-do.gif {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+}
+.tg-do:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-do.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-do.on:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--win));
+}
+.tg-do.off,
+.tg-do.off:hover {
+  color: color-mix(in srgb, var(--txt3) 55%, var(--win));
+  cursor: not-allowed;
+}
+.tg-do.off:hover {
+  background: var(--win2);
+}
+.tg-panel :is(button):focus-visible,
+.tg-lanes button:focus-visible {
+  outline: 2px solid var(--accent-d);
+  outline-offset: 1px;
+}
+
+/* ---------- ปุ่มท่า ---------- */
+.tg-swap {
+  flex: none;
+  min-height: 122px;
+  overflow: hidden auto;
+}
+/* การกระทำสลับที่กับตารางท่า สูงเท่ากัน แถวข้างล่างจึงไม่ขยับ */
+.tg-panel.low.acts > .tg-swap {
+  height: 122px;
+}
+.tg-side {
+  flex: none;
+}
+.tg-side > .tg-fold {
+  margin-bottom: 8px;
+}
+.tg-poses {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 4px;
+}
+.tg-pose {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 27px;
+  padding: 0 7px 0 3px;
+  border: 1px solid color-mix(in srgb, var(--c) 34%, var(--win));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--c) 9%, var(--win));
+  color: var(--txt);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.tg-pose > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  background: var(--c);
+  color: white;
+}
+.tg-pose b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.tg-pose small {
+  display: none;
+}
+.tg-pose:hover {
+  background: color-mix(in srgb, var(--c) 26%, var(--win));
+  border: 1px solid var(--c);
+}
+.tg-pose.on {
+  background: var(--c);
+  border: 1px solid var(--c);
+  color: white;
+}
+.tg-pose.on:hover {
+  background: color-mix(in srgb, var(--c) 86%, black);
+}
+/* ยังไม่ได้เลือกช่วง จางในสีของตัวเอง */
+.tg-pose.off:not(.on) {
+  border: 1px solid color-mix(in srgb, var(--c) 16%, var(--win));
+  background: var(--win);
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.tg-pose.off:not(.on) > i {
+  background: color-mix(in srgb, var(--c) 42%, var(--win));
+}
+.tg-pose.off:not(.on):hover {
+  background: color-mix(in srgb, var(--c) 7%, var(--win));
+}
+.tg-ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--win));
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tg-ask:hover {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.tg-means {
+  grid-column: span 2;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: hidden;
+  padding-left: 4px;
+  height: 27px;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+
+/* ---------- แบบย่อย ชนิด นักแสดง การกระทำ ---------- */
+.tg-more {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+.tg-more > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.tg-chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.tg-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--win);
+  color: var(--txt);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+/* แผงใต้แผนที่ แบบย่อยกับชนิดของ Cowgirl อยู่ครบในบรรทัดเดียวข้างปุ่มการกระทำ */
+.low .tg-more .tg-word {
+  gap: 2px;
+  padding: 0 7px 0 5px;
+}
+.low .tg-more .tg-chips {
+  gap: 3px;
+}
+.tg-word:hover {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-word.on {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-word.on:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--win));
+}
+.tg-word.off:not(.on),
+.tg-word.off:not(.on):hover {
+  border: 1px solid var(--line);
+  background: var(--win);
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.tg-word.off:not(.on):hover {
+  background: var(--win2);
+}
+.tg-who {
+  display: inline-flex;
+  width: 20px;
+  color: var(--txt3);
+}
+.tg-tellme {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--txt2);
+  text-align: start;
+  text-wrap: balance;
+}
+.tg-word > svg {
+  flex: none;
+  opacity: 0.6;
+}
+.tg-word.on > svg {
+  opacity: 1;
+}
+.tg-tellme > svg {
+  flex: none;
+}
+.tg-fold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--win);
+  color: var(--txt2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.tg-fold:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-fold > svg:last-child {
+  transition: rotate 0.16s;
+}
+.tg-fold.open > svg:last-child {
+  rotate: 180deg;
+}
+.tg-acts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.tg-acts small {
+  flex: none;
+  width: 72px;
+  font-size: 12px;
+  color: var(--txt3);
+}
+.tg-acts .tg-word {
+  height: 23px;
+  padding: 0 8px 0 6px;
+  font-size: 12px;
+}

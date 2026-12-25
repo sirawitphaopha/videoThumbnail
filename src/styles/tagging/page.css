@@ -175,3 +175,50 @@
   color: var(--txt3);
   font-size: 14px;
 }
+/* ติดไปแล้วกี่ส่วนของเรื่อง (BUGS ข้อ 1230) */
+.tg-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tg-count > i {
+  width: 54px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--win));
+}
+.tg-count b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+@container tg-page (max-width: 1280px) {
+  .tg-bar:has(> .tg-count) > .tg-hint {
+    display: none;
+  }
+}
+@container tg-page (max-width: 1280px) {
+  .tg-bar:has(> .tg-share):has(> .sp-saved) > .tg-count {
+    display: none;
+  }
+}
+@container tg-page (max-width: 960px) {
+  .tg-bar {
+    gap: 8px;
+  }
+  .tg-bar > .sp-saved {
+    margin-right: 0;
+  }
+  .tg-bar:has(> .sp-saved) > .tg-share {
+    display: none;
+  }
+  .tg-count > :is(svg, i),
+  .tg-bar:has(> :is(.tg-share, .sp-saved)) > .tg-count {
+    display: none;
+  }
+}

@@ -1,7 +1,8 @@
 /* จอเล่นกับเส้นเวลาใต้แผนที่ภาพ (BUGS ข้อ 1229) · ยืมตัวเล่นของหน้าดูหนังผ่าน useStage แบบเดียวกับหน้าฉาก
-   คืนก้อนหน้าตาเดียวกับที่ชิ้นของหน้าฉากรับ (scene/linePg.ts) ขั้น 4 เติม range กับ setRange ที่นี่ */
+   คืนก้อนหน้าตาเดียวกับที่ชิ้นของหน้าฉากรับ (scene/linePg.ts) · ช่วงที่เลือกอยู่ useMarks.ts งานแก้อยู่ useTagEdit.ts (BUGS ข้อ 1230) */
 import { useEffect, useMemo, useRef } from "react";
 import { useSceneSt, scenesOf } from "../../lib/sceneJob";
+import { poseColor } from "../../lib/tagging/poseColors";
 import type { Spot } from "../../lib/tagging/spot";
 import { fileSec, firstMs, watchOpen } from "../../lib/watchJob";
 import type { PlayPg, StagePg, WholePg } from "../scene/linePg";
@@ -9,15 +10,29 @@ import { has } from "../scene/sceneCalc";
 import { useStage } from "../scene/useStage";
 import { useFollow, useView } from "../scene/useView";
 import { getSpeed, setSpeed } from "../watch/speed";
+import type { Marks } from "./useMarks";
+import { usePlayRange } from "./usePlayRange";
+import type { Saves } from "./useSaves";
+import { useTagEdit } from "./useTagEdit";
 
 /** หนังที่เปิดในหน้านี้ movie เลขเรื่องบนชั้น */
 export type OpenFilm = { path: string; movie: string | null; title: string };
 
 /** เปิดจอเล่นแล้วเส้นเวลาเห็นกว้างเท่านี้ ภาพรวมทั้งเรื่องดูจากแผนที่ */
 const NEAR_SEC = 300;
-const none = () => {};
 
-export function useDock(film: OpenFilm, active: boolean, spot: Spot) {
+type DockIn = {
+  film: OpenFilm;
+  active: boolean;
+  spot: Spot;
+  marks: Marks;
+  saves: Saves;
+  /** แก้แท็กไม่ได้เพราะอะไร */
+  locked: string | null;
+  /** นักแสดงของเรื่อง */
+  cast: readonly string[];
+};
+export function useDock({ film, active, spot, marks, saves, locked, cast }: DockIn) {
   const stage = useStage(active),
     { w, fr, frame } = stage,
     ready = !!fr && stage.count > 0 && w.movie === film.path,
@@ -45,10 +60,27 @@ export function useDock(film: OpenFilm, active: boolean, spot: Spot) {
   useEffect(() => spot.set(sec + 0.0015), [spot, sec]);
   useEffect(() => () => spot.set(null), [spot]);
 
+  /** เฟรมที่เริ่มตรงเวลานี้หรือหลังจากนั้นไม่นาน */
+  const frameAt = (t: number) =>
+      fr ? Math.max(0, Math.min(stage.count - 1, fr.frameAt(Math.floor(firstMs(w.table, t)), "start"))) : 0,
+    edit = useTagEdit({ stage, ready, count, view, marks, saves, locked, film: cast }),
+    play = usePlayRange(stage, edit.range, active);
+  // ลากมาจากแผนที่เป็นเวลา ตารางเฟรมมาแล้วจึงรู้ขอบเฟรม แล้วพาไปดูช่วงนั้น
+  const { draft, setDraft } = marks;
+  useEffect(() => {
+    if (!draft || draft.r || !ready || !fr) return;
+    const a = frameAt(draft.from),
+      whole = draft.to >= fileSec(w.table, fr.timeAt(count)) - 0.05,
+      r = { a, b: whole ? count : Math.max(a + 1, frameAt(draft.to)) };
+    setDraft({ ...draft, r });
+    view.fit(r);
+    void stage.land(a);
+  });
+
   /** ไปเวลานี้ เล่นอยู่ก็เล่นต่อจากตรงนั้น */
   const goTo = (t: number) => {
     if (!ready || !fr) return watchOpen(film.path, film.movie, t * 1000, false, true);
-    const at = Math.min(stage.count - 1, fr.frameAt(Math.floor(firstMs(w.table, t)), "start"));
+    const at = frameAt(t);
     if (!has(view.now(), at)) view.centre(at);
     void stage.land(at);
   };
@@ -63,6 +95,12 @@ export function useDock(film: OpenFilm, active: boolean, spot: Spot) {
   }, [active]);
 
   const subject = useMemo(() => ({ movie: film.movie, path: film.path, title: film.title }), [film]),
+    { cur, spans } = marks,
+    items = useMemo(
+      () => spans.filter((s) => s.kind === "pose").map((s) => ({ ...s, tint: poseColor(s.name) })),
+      [spans],
+    ),
+    mine = useMemo(() => cur && { id: cur.id, cover: null }, [cur]),
     pg: WholePg & StagePg & PlayPg = {
       active,
       stage,
@@ -72,15 +110,18 @@ export function useDock(film: OpenFilm, active: boolean, spot: Spot) {
       count,
       view,
       cuts,
-      items: [],
-      cur: null,
-      range: null,
-      draft: null,
-      setRange: none,
-      open: none,
+      items,
+      cur: mine,
+      range: edit.range,
+      draft: cur ? null : edit.range,
+      setRange: edit.acts.setRange,
+      open: (s) => {
+        const span = spans.find((x) => x.id === s.id);
+        if (span) edit.acts.show(span);
+      },
       toggle: stage.toggle,
       playing: w.playing,
       row: { cover: null },
     };
-  return { pg, goTo, around: (sec: number) => around(frame, sec) };
+  return { pg, goTo, around: (sec: number) => around(frame, sec), edit, play, frameAt };
 }

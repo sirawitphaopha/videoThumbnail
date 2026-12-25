@@ -108,6 +108,56 @@ try {
     speed = (b.t - a.t) / ((Date.now() - from) / 1000);
   check(`16 เท่าเดินได้จริง ${speed.toFixed(1)} เท่า`, speed > 12, [a, b]);
   await c.click('[data-sp-play="pause"]');
+  await c.click('[data-tg-fast="16"]');
+
+  // ลากช่วงด้วยเมาส์จริงแล้วติดท่า เฟรมกับเวลาในไฟล์ต้องตรงกัน (BUGS ข้อ 1230)
+  check("เส้นเวลาพร้อม", await until(() => t.has("[data-tg-dock] [data-sp-strip][data-from]"), 60_000));
+  await c.evaluate(
+    `[...document.querySelectorAll("[data-tg-dock] button")].find((b) => b.innerText.includes("หนึ่งนาที")).click()`,
+  );
+  await sleep(500);
+  const strip = await c.evaluate(
+    `(() => { const r = document.querySelector("[data-tg-dock] [data-sp-strip]").getBoundingClientRect(); return [r.left, r.top, r.width] })()`,
+  );
+  await c.drag(strip[0] + strip[2] * 0.3, strip[1] + 36, strip[0] + strip[2] * 0.6, strip[1] + 36);
+  await sleep(300);
+  await c.click('[data-tg-poses] [data-tg-pose="Cowgirl"]');
+  const spanned = await until(async () => (await opened()).tags.spans.length === 1, 5000),
+    [span] = (await opened()).tags.spans;
+  check("ลากแล้วติดท่าลงไฟล์", spanned && span.name === "Cowgirl", span);
+  check(
+    "เวลากับเฟรมของช่วงตรงกัน",
+    Math.abs(span.from - span.frames[0] / 24) < 0.002 && Math.abs(span.to - (span.frames[1] + 1) / 24) < 0.002,
+    span,
+  );
+  await c.shot(join(SHOTS, "ติดท่า.png"));
+  const seen = await player();
+  await c.click('[data-tg-finish="add"]');
+  await sleep(200);
+  await c.click('[data-tg-pinhow="inside"]');
+  await until(async () => (await opened()).tags.pins.length === 1, 5000);
+  const [pin] = (await opened()).tags.pins;
+  check("ปักหมุดตรงภาพที่เห็น", !!pin && Math.abs(pin.at - seen.t) < 0.05, [pin, seen]);
+  await c.click(`[data-tg-pinat="${pin.id}"]`);
+  await sleep(300);
+  await c.click('[data-tg-pindo="play"]');
+  check(
+    "ดูหมุดแล้วเริ่มก่อนหนึ่งนาที",
+    await until(async () => {
+      const p = await player(),
+        from = Math.max(0, pin.at - 60);
+      return !p.paused && !p.seeking && p.t >= from - 0.05 && p.t < from + 4;
+    }, 15_000),
+    [await player(), pin.at],
+  );
+  await sleep(1500);
+  await c.click('[data-tg-finish="end"]');
+  await until(async () => (await opened()).tags.pins[0].end !== null, 5000);
+  const stopped = await player(),
+    { end } = (await opened()).tags.pins[0];
+  check("จบตรงนี้ จุดจบเป็นภาพที่หยุด", stopped.paused && Math.abs(end - stopped.t) < 0.15, [end, stopped]);
+  await c.click('[data-tg-step="undo"]');
+  check("เลิกทำแล้วจุดจบหายจากไฟล์", await until(async () => (await opened()).tags.pins[0].end === null, 5000));
   await c.click("[data-tg-close]");
   check("ปิดจอเล่นได้", await until(async () => !(await t.has("[data-tg-dock]")), 3000));
 

@@ -5,28 +5,40 @@ import type { Movie } from "../../lib/api";
 import { useFilmTags, useTaggedFilms } from "../../lib/filmTags";
 import { useLibrary } from "../../lib/library";
 import { usePageActive } from "../../lib/pageActive";
-import { scenesOf } from "../../lib/tagging/mapCalc";
+import { scenesOf, type Span } from "../../lib/tagging/mapCalc";
 import { useMapPrefs } from "../../lib/tagging/prefs";
 import { makeSpot } from "../../lib/tagging/spot";
 import { firstMs, getWatch, watchOpen } from "../../lib/watchJob";
-import Dock from "./Dock";
+import { progressOf } from "../../lib/tagging/spans";
+import { letGo } from "../scene/letGo";
+import { useSame } from "../scene/useSame";
+import Dock, { type AnimRange } from "./Dock";
 import FilmMap from "./FilmMap";
 import MapBar, { type Mode } from "./MapBar";
 import { Broken, Gone, MapFail, MapSkeleton, OpenFail } from "./States";
 import TagTop from "./TagTop";
 import type { OpenFilm } from "./useDock";
+import { useFilmCast } from "./useFilmCast";
 import { useFilmMap } from "./useFilmMap";
 import { useMapZoom } from "./useMapZoom";
+import { useMarks } from "./useMarks";
 import { useSaves } from "./useSaves";
 
 const useRec = (movies: Movie[], { movie, path }: OpenFilm) =>
   useMemo(() => movies.find((m) => (movie ? m.id === movie : m.path === path)) ?? null, [movies, movie, path]);
 
-export default function FilmBoard({ film, onOther }: { film: OpenFilm; onOther: () => void }) {
+type BoardProps = {
+  film: OpenFilm;
+  onOther: () => void;
+  /** เปิดหน้าต่างทำ GIF จากช่วงที่เลือก · ⚠️ ยังไม่ได้ต่อ ปุ่มจึงกดไม่ได้และบอกเหตุผล แชทหลักต่อกับ AnimWindow (BUGS ข้อ 1230) */
+  onAnim?: (r: AnimRange) => void;
+};
+export default function FilmBoard({ film, onOther, onAnim }: BoardProps) {
   const { path, movie } = film,
     active = usePageActive(),
     set = useFilmTags(path, movie),
     { tags, broken, failed } = set,
+    marks = useMarks(tags?.spans),
     saves = useSaves(set),
     { movies } = useLibrary(),
     rec = useRec(movies, film),
@@ -39,46 +51,42 @@ export default function FilmBoard({ film, onOther }: { film: OpenFilm; onOther: 
     length = known || (tiles.done ? (tiles.list.at(-1)?.t ?? 0) : 0),
     scenes = useMemo(() => scenesOf(tags?.cuts ?? null, length), [tags?.cuts, length]),
     zoom = useMapZoom(scenes, base),
+    cast = useFilmCast(rec?.id ?? movie),
+    { cur, draft, setDraft, spans } = marks,
+    done = progressOf(spans, length),
+    locked = broken
+      ? "อ่านแท็กที่ติดไว้ของเรื่องนี้ไม่ได้ จึงยังแก้ไม่ได้"
+      : tags
+        ? null
+        : failed
+          ? "เปิดแท็กของเรื่องนี้ไม่ได้"
+          : "กำลังเปิดแท็กของเรื่องนี้ รอสักครู่",
     [mode, setMode] = useState<Mode>("grid"),
     [docked, setDocked] = useState(false),
     [spot] = useState(makeSpot),
     goRef = useRef<((t: number) => void) | null>(null);
 
   /** t วินาทีในไฟล์ · ไม่ส่งคือดูต่อจากที่ค้าง */
-  const play = useCallback(
-      (t?: number) => {
-        if (goRef.current && t !== undefined) return goRef.current(t);
-        const w = getWatch(),
-          same = w.movie === path;
-        if (t !== undefined) watchOpen(path, movie, firstMs(same ? w.table : null, t), false, true);
-        else watchOpen(path, movie);
-        setDocked(true);
-      },
-      [path, movie],
-    ),
+  const play = useSame((t?: number) => {
+      if (goRef.current && t !== undefined) return goRef.current(t);
+      const w = getWatch(),
+        same = w.movie === path;
+      if (t !== undefined) watchOpen(path, movie, firstMs(same ? w.table : null, t), false, true);
+      else watchOpen(path, movie);
+      setDocked(true);
+    }),
     close = useCallback(() => {
       setDocked(false);
       setMode("grid");
-    }, []);
+    }, []),
+    /** ลากคลุมช่องแล้วเปิดจอเล่นที่ต้นช่วง ขอบเฟรมคิดตอนตารางเฟรมมา (useDock.ts) */
+    drawn = useSame((s: Span) => {
+      setDraft({ ...s, r: null });
+      if (!goRef.current) play(s.from);
+    });
 
   const top = (
-    <TagTop
-      film={film}
-      rec={rec}
-      tags={tags}
-      length={length}
-      locked={
-        broken
-          ? "อ่านแท็กที่ติดไว้ของเรื่องนี้ไม่ได้ จึงยังแก้ไม่ได้"
-          : tags
-            ? null
-            : failed
-              ? "เปิดแท็กของเรื่องนี้ไม่ได้"
-              : "กำลังเปิดแท็กของเรื่องนี้ รอสักครู่"
-      }
-      saves={saves}
-      onOther={onOther}
-    />
+    <TagTop film={film} rec={rec} tags={tags} length={length} locked={locked} saves={saves} onOther={onOther} />
   );
   if (gone || (failed && !tags))
     return (
@@ -95,7 +103,8 @@ export default function FilmBoard({ film, onOther }: { film: OpenFilm; onOther: 
     // ภาพที่เก็บไปแล้วใช้ได้ แม้ทำต่อไม่จบ
     face = noMap && !tiles.list.length ? "nomap" : length > 0 && tags ? "ready" : "loading";
   return (
-    <div className="tg-page" data-tagpage data-state={broken ? "broken" : face} data-tg-film={path}>
+    // กดปุ่มไหนในหน้าด้วยเมาส์แล้วปล่อยโฟกัส Space จึงเล่นหนัง ไม่กดเลิกทำหรือปุ่มเดิมซ้ำ
+    <div className="tg-page" onClick={letGo} data-tagpage data-state={broken ? "broken" : face} data-tg-film={path}>
       {active && top}
       {broken && <Broken why={broken} onAgain={() => void set.reload()} />}
       <MapBar
@@ -107,6 +116,7 @@ export default function FilmBoard({ film, onOther }: { film: OpenFilm; onOther: 
         zoom={zoom}
         share={tiles.done || noMap || !length ? null : Math.min(0.99, last / length)}
         saves={saves}
+        done={done}
       />
       {mode === "grid" &&
         (face === "ready" ? (
@@ -119,13 +129,30 @@ export default function FilmBoard({ film, onOther }: { film: OpenFilm; onOther: 
             spot={spot}
             active={active}
             onPick={play}
+            spans={spans}
+            range={cur ?? draft}
+            onRange={locked ? null : drawn}
           />
         ) : face === "nomap" ? (
           <MapFail why={noMap!} onAgain={retry} onOther={onOther} />
         ) : (
           <MapSkeleton size={size} sec={zoom.sec} />
         ))}
-      {docked && <Dock film={film} tall={mode === "strip"} spot={spot} goRef={goRef} onClose={close} />}
+      {docked && (
+        <Dock
+          film={film}
+          tall={mode === "strip"}
+          spot={spot}
+          goRef={goRef}
+          onClose={close}
+          tags={tags}
+          marks={marks}
+          saves={saves}
+          locked={locked}
+          cast={cast}
+          onAnim={onAnim}
+        />
+      )}
     </div>
   );
 }

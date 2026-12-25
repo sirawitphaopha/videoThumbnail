@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import type { SavedScene, VidTable } from "../../lib/api";
 import { Framerate } from "../../lib/vidFrames";
-import { beforeOf, framesOf, guessCount, ratioOf, sceneNear, timesOf, withChange } from "./sceneCalc";
+import { beforeOf, framesOf, guessCount, ratioOf, sceneNear, targetsOf, timesOf, withChange } from "./sceneCalc";
 
 const scene = (a: number, b: number, more: Partial<SavedScene> = {}) =>
   ({
@@ -66,4 +66,15 @@ it("จำนวนเฟรมทั้งเรื่องคิดจาก�
   expect(guessCount([scene(240, 720)], 150)).toBe(3_600);
   expect(guessCount([scene(240, 720)], 10)).toBe(720);
   expect(guessCount([], 150)).toBe(0);
+});
+
+it("ของที่ดูดได้ ปลายของช่วงอื่นกับจุดเปลี่ยนฉาก ไม่มีปลายของช่วงที่กำลังลาก", () => {
+  const items = [
+      { id: "ก", frames: [0, 99] as [number, number] },
+      { id: "ข", frames: [100, 199] as [number, number] },
+    ],
+    { kinds, list } = targetsOf(items, "ข", [100, 50]);
+  expect(list).toEqual([0, 50, 100]);
+  expect([kinds.get(100), kinds.get(0)]).toEqual(["cut", "scene"]);
+  expect(targetsOf(items, undefined, []).list).toEqual([0, 100, 200]);
 });

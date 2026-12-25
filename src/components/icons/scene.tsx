@@ -17,6 +17,7 @@ import {
   SquareSplitHorizontal,
   UnfoldVertical,
   VolumeX,
+  Zap,
 } from "lucide-react";
 import { make } from "./text";
 
@@ -48,3 +49,5 @@ export const IcMouse = make("M12 3a5 5 0 0 1 5 5v8a5 5 0 0 1-10 0V8a5 5 0 0 1 5-
 export const IcPin = make("M12 16v6M8 3h8M9 3v6l-3 4v3h12v-3l-3-4V3", Pin);
 /** ติดครบทั้งเรื่อง */
 export const IcAllDone = make("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l3 3 5.5-6.5", CircleCheckBig);
+/** การกระทำในช่วง (BUGS ข้อ 1230) */
+export const IcAct = make("M13 3L5 14h6l-1 7 8-11h-6z", Zap);

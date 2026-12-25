@@ -6,6 +6,7 @@ import "../../styles/scene.css";
 import "../../styles/tagging.css";
 import type { TagReq } from "../../lib/encodeBus";
 import { usePageActive } from "../../lib/pageActive";
+import AnimWindow, { type AnimReq } from "../scene/anim/AnimWindow";
 import FilmBoard from "./FilmBoard";
 import PickFilm, { type PickSt } from "./PickFilm";
 import type { OpenFilm } from "./useDock";
@@ -13,10 +14,11 @@ import type { OpenFilm } from "./useDock";
 /** ชื่อไฟล์ไม่มีนามสกุล เท่ากับชื่อบนชั้น */
 const stem = (path: string) => (path.split(/[\\/]/).pop() ?? path).replace(/\.[^.]+$/, "");
 
-type PageProps = { req: TagReq | null; onConsumed: () => void; onShelf: () => void };
-export default function TaggingPage({ req, onConsumed, onShelf }: PageProps) {
+type PageProps = { req: TagReq | null; onConsumed: () => void; onShelf: () => void; onGallery: () => void };
+export default function TaggingPage({ req, onConsumed, onShelf, onGallery }: PageProps) {
   const active = usePageActive(),
     [film, setFilm] = useState<OpenFilm | null>(null),
+    [anim, setAnim] = useState<AnimReq | null>(null),
     [st, setSt] = useState<PickSt>({ query: "", show: "all" });
   useEffect(() => {
     if (!active || !req) return;
@@ -29,7 +31,24 @@ export default function TaggingPage({ req, onConsumed, onShelf }: PageProps) {
     if (active) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-nav]")?.blur();
   }, [active]);
   return film ? (
-    <FilmBoard key={film.path} film={film} onOther={() => setFilm(null)} />
+    <>
+      <FilmBoard
+        key={film.path}
+        film={film}
+        onOther={() => setFilm(null)}
+        onAnim={({ from, to }) => setAnim({ ...film, from, to, scene: "" })}
+      />
+      {anim && (
+        <AnimWindow
+          req={anim}
+          onClose={() => setAnim(null)}
+          onGallery={() => {
+            setAnim(null);
+            onGallery();
+          }}
+        />
+      )}
+    </>
   ) : (
     <PickFilm st={st} onSt={setSt} onPick={setFilm} onShelf={onShelf} />
   );

@@ -1,0 +1,141 @@
+/* แถวท่ากับแถวการกระทำเหนือแถบภาพ (BUGS ข้อ 1230) · ตำแหน่งซ้ายกับความกว้างมาจาก Lanes.tsx */
+.tg-lanes {
+  position: relative;
+  overflow: hidden;
+  border-inline: 1px solid var(--line);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.tg-lane {
+  position: relative;
+  background: color-mix(in srgb, var(--txt3) 9%, var(--win));
+}
+.tg-poselane {
+  height: 24px;
+}
+.tg-actlane {
+  height: 28px;
+  margin-top: 2px;
+}
+.tg-lane > em {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--txt3);
+  pointer-events: none;
+}
+.tg-block,
+.tg-actb {
+  position: absolute;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tg-block {
+  top: 2px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* ช่วงที่ชิดกันยังเห็นเป็นคนละช่วง */
+  box-shadow: inset -1px 0 0 var(--win);
+  background: var(--c);
+  color: white;
+  font-size: 12px;
+  line-height: 20px;
+}
+.tg-block > svg {
+  flex: none;
+}
+.tg-block > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.tg-block > u {
+  text-decoration: none;
+  font-size: 11px;
+}
+.tg-block:hover {
+  background: color-mix(in srgb, var(--c) 82%, black);
+}
+.tg-block.on {
+  box-shadow:
+    inset 0 0 0 2px var(--c),
+    inset 0 0 0 3.5px white;
+}
+.tg-actb {
+  background: color-mix(in srgb, var(--accent) 24%, var(--win));
+  color: var(--accent-ink);
+  font-size: 11px;
+  line-height: 13px;
+  text-align: start;
+}
+.tg-actb:hover {
+  background: color-mix(in srgb, var(--accent) 42%, var(--win));
+}
+.tg-actb.on {
+  background: var(--accent);
+  color: var(--win);
+}
+.tg-fresh {
+  position: absolute;
+  top: 2px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent);
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* พื้นที่จับกว้างกว่าที่เห็น */
+.tg-grip {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  width: 13px;
+  height: 100%;
+  margin-left: -6.5px;
+  cursor: ew-resize;
+}
+.tg-grip::after {
+  content: "";
+  position: absolute;
+  inset: 4px 4.5px;
+  border-radius: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px color-mix(in srgb, black 55%, transparent);
+}
+.tg-grip:hover::after {
+  inset: 2px 3.5px;
+}
+.tg-now {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--txt);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--win) 75%, transparent);
+  pointer-events: none;
+}
+/* บล็อกบนเส้นทั้งเรื่องใช้สีของท่า ที่เลือกอยู่จึงบอกด้วยกรอบ */
+.tg-dock .sp-block.on {
+  box-shadow:
+    0 0 0 1px var(--win),
+    0 0 0 2.5px var(--txt);
+}

@@ -41,3 +41,50 @@
 .tg-hush.off {
   visibility: hidden;
 }
+
+/* ---------- ขั้น 4 แผงท่ากับแถวเหนือแถบภาพ (BUGS ข้อ 1230) ---------- */
+.tg-dock > .tg-main {
+  container: tg-main / size;
+  height: clamp(238px, 27vh, 460px);
+}
+.tg-dock.tall > .tg-main {
+  height: auto;
+}
+/* จอเตี้ยแถบภาพกับคลื่นเสียงเตี้ยลง แลกที่ให้แถวท่า แผนที่ภาพยังเหลือเท่าเดิม */
+@media (max-height: 999px) {
+  .tg-dock .sp-strip {
+    --film: 46px;
+    --wave: 28px;
+  }
+}
+.tg-dock .sp-strip {
+  cursor: crosshair;
+}
+.tg-note {
+  color: var(--accent-ink);
+}
+/* จอเล็กแถวปุ่มใต้จอเล่นต้องมีที่ให้ปุ่มเริ่ม จบ และหมุด */
+@container sp-bar (max-width: 1240px) {
+  .tg-row1 {
+    gap: 10px;
+  }
+  .tg-row1 .tg-wide,
+  .tg-hush > span {
+    display: none;
+  }
+  .tg-row1 .btn-sm {
+    padding: 0 10px;
+  }
+}
+/* หน้าต่างเล็กสุดของโปรแกรม 1024 × 640 ปุ่มตั้งช่วงต้องกดถึงทุกปุ่ม · 4 8 16 เท่ายังเลือกได้จากช่องความเร็ว */
+@container sp-bar (max-width: 900px) {
+  .tg-row1 [data-tg-fast],
+  .tg-hush {
+    display: none;
+  }
+}
+@media (max-height: 740px) {
+  .tg-dock:not(.tall) > .tg-main {
+    height: 186px;
+  }
+}

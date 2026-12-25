@@ -137,8 +137,8 @@ export const ACTIONS: KeyAction[] = [
   { id: "watch.prev", group: "watch", label: "ถอยหลังหนึ่งเฟรม", keys: ["ArrowLeft"] },
   { id: "watch.fwd", group: "watch", label: "ข้ามไปข้างหน้า (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["Shift+ArrowRight"] },
   { id: "watch.back", group: "watch", label: "ย้อนกลับ (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["Shift+ArrowLeft"] },
-  { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของฉาก", keys: ["KeyI"] },
-  { id: "watch.mark-out", group: "watch", label: "ตั้งจุดจบของฉาก", keys: ["KeyO"] },
+  { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของฉากหรือช่วง", keys: ["KeyI"] },
+  { id: "watch.mark-out", group: "watch", label: "ตั้งจุดจบของฉากหรือช่วง", keys: ["KeyO"] },
   // อยู่ติดกับ I และ O กดต่อกันได้มือเดียว (BUGS ข้อ 1112 แคลร์ตั้งคีย์)
   { id: "watch.scene-keep", group: "watch", label: "จำฉาก", keys: ["KeyP"] },
   { id: "scene.undo", group: "watch", label: "เลิกทำในหน้าฉาก", keys: ["Ctrl+KeyZ"] },
