@@ -1,0 +1,47 @@
+/* ท่าที่เจอบ่อยในหน้านักแสดง (pages/shelf/ActressPoseBox.tsx BUGS ข้อ 1232) */
+.pa-box {
+  margin-top: 12px;
+}
+.pa-box h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pa-box h4 small,
+.pa-more {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--txt3);
+}
+.pa-box ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pa-box button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 34px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pa-box button:hover span {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.pa-box b {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

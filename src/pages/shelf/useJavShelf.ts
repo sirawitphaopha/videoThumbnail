@@ -12,6 +12,7 @@ import { canonName } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import { webReading } from "../../lib/webReading";
 import type { JavFilter } from "./JavFilterBar";
+import { passWords, useFilmWords, wordsOf } from "../../lib/poses/filmWords";
 import { shownTags } from "../../lib/tagGroups";
 
 type Args = {
@@ -104,13 +105,21 @@ export function useJavShelf({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- passJav ใช้ค่าตั้งแท็กเหมือนกัน
     [adult, found.items, jav, javFilter, javNameMode, javFavs, javTags],
   );
+  const { marks } = javFilter,
+    { words } = useFilmWords(adult && marks.words.length > 0),
+    // แท็กยังอ่านไม่เสร็จ ยังไม่กรอง ชั้นไม่ว่างวาบ
+    marked = useMemo(
+      () =>
+        words && marks.words.length ? javFiltered.filter((m) => passWords(wordsOf(words, m), marks)) : javFiltered,
+      [javFiltered, words, marks],
+    );
   const covered = useMemo(() => {
     // เรียงตามวันออกใช้ได้เฉพาะคลังหนังผู้ใหญ่ ชั้นวางปกติไม่มีวันออก กลับไปเรียงตามชื่อแบบเดิม
     const sorted =
       adult && (sort === "release" || sort === "release-asc")
-        ? sortByRelease(javFiltered, (m) => jav[m.id]?.releaseDate ?? "", sort === "release-asc")
-        : sortMovies(javFiltered, sort, reminder);
+        ? sortByRelease(marked, (m) => jav[m.id]?.releaseDate ?? "", sort === "release-asc")
+        : sortMovies(marked, sort, reminder);
     return sorted.map((m) => withCover(m, orient));
-  }, [javFiltered, sort, reminder, orient, adult, jav]);
+  }, [marked, sort, reminder, orient, adult, jav]);
   return { found, covered };
 }

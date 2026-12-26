@@ -27,6 +27,7 @@ export type Page =
   | "mediainfo"
   | "miguide"
   | "tagging"
+  | "poses"
   | "scene"
   | "galleryadult"
   | "encode"

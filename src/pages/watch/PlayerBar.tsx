@@ -9,6 +9,7 @@ import { fileSec, firstMs, setRange } from "../../lib/watchJob";
 import { useWatchPrefs } from "../../lib/watchPrefs";
 import { PlayGroup, RangeGroup, RangeInfo, SceneGroup, SoundGroup } from "./BarParts";
 import { SceneEdge, SceneLane } from "./SceneLane";
+import FilmPoses from "./PoseLane";
 import Timeline from "./Timeline";
 import { useChapters } from "./useChapters";
 import type { WatchCtx } from "./useWatch";
@@ -85,6 +86,9 @@ export function PlayerBar({
         aspect={t?.w && t.h ? t.w / t.h : undefined}
       >
         {sceneMarks && <SceneLane scenes={scenes ?? NO_SCENES} startMs={firstMs(t, 0)} durMs={durMs} onGo={goTo} />}
+        {sceneMarks && (
+          <FilmPoses key={w.movie} path={w.movie} movie={w.id} startMs={firstMs(t, 0)} durMs={durMs} onGo={goTo} />
+        )}
         {w.edge && <SceneEdge edge={w.edge} fr={fr} posMs={w.posMs} durMs={durMs} />}
       </Timeline>
       <div className="wrow">

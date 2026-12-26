@@ -1,7 +1,8 @@
 /* ค่ากับงานของหน้าฉากทั้งหน้า ฉากที่เลือก ช่วงที่กำลังแก้ ไปฉาก เล่น จำฉากใหม่ (BUGS ข้อ 1112)
    ช่วงที่แก้มีสองแบบ ช่วงของฉากที่เลือก แก้แล้วบันทึกเอง · ช่วงใหม่ (draft) ที่ยังไม่ได้จำ */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LineHit, SavedScene, SceneList } from "../../lib/api";
+import { isTagged } from "../../lib/poses/asScene";
 import { useSceneSt, scenesOf } from "../../lib/sceneJob";
 import { forget } from "../../lib/scene/history";
 import { clock1 } from "../../lib/scene/scale";
@@ -69,7 +70,8 @@ export function useScenePage(
       joined: join.open ? join.scenes.filter((s) => s.here) : NONE,
       onEnter: (s) => {
         setSel(s.id);
-        setDraft(null);
+        // ช่วงจากหน้าติดแท็กไม่มีในรายชื่อฉากของหน้านี้ ขึ้นเป็นช่วงบนแถบแทน
+        setDraft(isTagged(s) ? framesOf(s) : null);
         view.fit(framesOf(s));
       },
       bookmark: () => {
@@ -113,6 +115,13 @@ export function useScenePage(
       row.leave();
       arrival.open(s);
     };
+  useEffect(() => {
+    if (!active || !req?.play) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- รับคำสั่งจากหน้าอื่นครั้งเดียว
+    setTab("tags");
+    tags.start(req.play);
+    onConsumed();
+  }, [active, req]); // eslint-disable-line react-hooks/exhaustive-deps
   const goLine = (h: LineHit) => {
     row.leave();
     if (h.path !== path || !arrival.openLine(h)) which.goLine(h);

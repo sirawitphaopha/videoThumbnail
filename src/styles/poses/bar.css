@@ -1,0 +1,6 @@
+/* แถบจำนวนครั้งของท่า (pages/poses/PoseBar.tsx BUGS ข้อ 1232) */
+.pb-bar {
+  display: block;
+  height: 8px;
+  background: linear-gradient(to right, var(--pose) var(--w), color-mix(in oklab, var(--pose) 12%, transparent) 0);
+}

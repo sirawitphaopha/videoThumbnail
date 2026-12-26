@@ -12,7 +12,9 @@ let starMemo: StarFilter = "all";
 
 /** ตัวกรองคลังหนังผู้ใหญ่ที่เปิดอยู่กี่ช่อง */
 export const narrowOf = (f: JavFilter) =>
-  [f.actress, f.studio, f.label, f.series, f.tag, f.year, f.favOnly, f.state !== "all"].filter(Boolean).length;
+  [f.actress, f.studio, f.label, f.series, f.tag, f.year, f.favOnly, f.marks.words.length, f.state !== "all"].filter(
+    Boolean,
+  ).length;
 
 type Args = {
   covered: Movie[];

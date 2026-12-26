@@ -7,8 +7,10 @@ import type { Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import { favPeople } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
+import type { WordPick } from "../../lib/poses/filmWords";
 import { setByDay, useByDay } from "../../lib/shelfDays";
 import { JavFilterActs, SortTools } from "./JavFilterActs";
+import PoseFilter from "./PoseFilter";
 import { useJavFilterOpts, type FilterSort } from "./useJavFilterOpts";
 
 /** year ปีที่วางขาย สี่หลักจากวันออก ว่างคือทุกปี (BUGS ข้อ 471.6) */
@@ -22,6 +24,8 @@ export type JavFilter = {
   year: string;
   state: "all" | "has" | "none";
   favOnly: boolean;
+  /** ท่ากับการกระทำ เลือกได้หลายคำ (BUGS ข้อ 1232) */
+  marks: WordPick;
 };
 
 /** ไม่กรองอะไร */
@@ -34,6 +38,7 @@ export const NO_JAV_FILTER: JavFilter = {
   year: "",
   state: "all",
   favOnly: false,
+  marks: { words: [], all: true },
 };
 
 /** ชิ้นเดิมตลอด ตัวเลือกที่จำไว้ไม่ถูกนับใหม่ */
@@ -89,6 +94,7 @@ export function JavFilterBar(p: JavBarProps) {
     p.filter.tag ||
     p.filter.year ||
     p.filter.favOnly ||
+    p.filter.marks.words.length ||
     p.filter.state !== "all"
   );
 
@@ -154,6 +160,7 @@ export function JavFilterBar(p: JavBarProps) {
         onChange={(v) => p.onChange({ ...p.filter, tag: v })}
         options={tagOpts}
       />
+      <PoseFilter movies={p.movies} value={p.filter.marks} onChange={(marks) => p.onChange({ ...p.filter, marks })} />
       <Dropdown
         label="กรองปี"
         value={p.filter.year}

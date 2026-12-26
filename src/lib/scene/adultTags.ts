@@ -17,3 +17,9 @@ export const ACTIONS: { group: string; tags: string[] }[] = list.actions;
 export const poseOf = (main: string, form?: string, kind?: string) => [main, form, kind].filter(Boolean).join("/");
 /** ท่าหลักของคำที่เก็บ นับแดชบอร์ดกับกรองรวมทุกแบบย่อย */
 export const mainPose = (pose: string) => pose.split("/")[0]!;
+/** ชื่อที่อ่านรู้เรื่อง Lotus/Anal เป็น Lotus Anal · แบบย่อยมีชื่อท่าอยู่ในตัว ไม่ซ้ำชื่อท่า · shown ชื่อท่าหลักที่ตั้งเอง */
+export function poseWords(pose: string, shown?: string): string {
+  const [main = "", ...rest] = pose.split("/"),
+    forms = POSES.find((p) => p.name === main)?.forms;
+  return (rest.some((r) => forms?.some((f) => f.name === r)) ? rest : [shown ?? main, ...rest]).join(" ");
+}

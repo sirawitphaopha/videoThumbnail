@@ -1,0 +1,77 @@
+/* ปุ่มกรองท่าและการกระทำของชั้นหนังผู้ใหญ่ (pages/shelf/PoseFilter.tsx BUGS ข้อ 1232) */
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 200px;
+}
+.pf-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-btn.on {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.pf-body {
+  display: grid;
+  gap: 12px;
+  padding: 8px 6px 6px;
+}
+.pf-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.pf-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pf-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pf-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 11px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--txt);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  cursor: pointer;
+}
+.pf-word:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pf-word.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.pf-word em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}
+.pf-note {
+  margin: 0;
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--txt2);
+}

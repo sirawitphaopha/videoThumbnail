@@ -12,6 +12,7 @@ import {
   type EncodeReq,
   type TagReq,
 } from "./encodeBus";
+import { receiveGalleryTag } from "./galleryTag";
 
 export function useMakeNav(send: (p: Page) => void) {
   const [encodeReq, setEncodeReq] = useState<EncodeReq | null>(null);
@@ -53,6 +54,7 @@ export function useMakeNav(send: (p: Page) => void) {
       }),
     [send],
   );
+  useEffect(() => receiveGalleryTag(() => send("galleryadult")), [send]);
   return {
     tagReq,
     tagDone: () => setTagReq(null),

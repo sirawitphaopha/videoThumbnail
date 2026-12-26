@@ -17,6 +17,7 @@ import { getActressPhoto, isFavActress, toggleFavActress } from "../../lib/javMe
 import { actressIs } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import { japaneseName } from "../../lib/japaneseName";
+import ActressPoseBox from "./ActressPoseBox";
 import ChipKanji from "./ChipKanji";
 import { useSettings } from "../../lib/settings";
 import { webReading } from "../../lib/webReading";
@@ -213,6 +214,7 @@ export default function JavActressDetail(p: {
         <JavActressAliases name={p.name} javMap={p.javMap} />
         {/* อายุ ส่วนสูง สัดส่วน คัพ จาก minnano-av (BUGS ข้อ 584.94) */}
         <JavActressProfile name={p.name} javMap={p.javMap} />
+        <ActressPoseBox name={p.name} />
 
         <div style={{ fontWeight: 700, fontSize: 13, marginTop: 14, marginBottom: 6, color: "var(--txt2)" }}>
           รายการหนัง ({list.length})

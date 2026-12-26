@@ -1,0 +1,51 @@
+// แบบที่ทำพังเพื่อพิสูจน์ว่า check-poses.mjs แดงจริง (BUGS ข้อ 1232) · file from to แก้จุดเดียวในชุดที่รวม ไฟล์จริงไม่ถูกแตะ
+export const redCases = [
+  {
+    name: "ท่าที่ติดกันนับเป็นหลายครั้ง",
+    file: "src/lib/poses/poseStats.ts",
+    from: "last && last.main === main && part.from - last.to <= JOIN_SEC",
+    to: "false",
+    scene: "แดชบอร์ดแท็บท่า 1280",
+    want: "ตารางตรงกับที่นับมือ",
+  },
+  {
+    name: "คลังภาพขึ้นทุกช่วงโดยไม่เลือก",
+    file: "src/pages/gallery/galleryCalc.ts",
+    from: "!x.quiet ||",
+    to: "x.quiet ||",
+    scene: "คลังภาพ",
+    want: "ปกติเห็นเฉพาะหัวใจ",
+  },
+  {
+    name: "ต้องมีครบกลายเป็นมีสักอย่าง",
+    file: "src/lib/poses/filmWords.ts",
+    from: "return all ? words.every",
+    to: "return !all ? words.every",
+    scene: "ชั้นผู้ใหญ่กรองท่า",
+    want: "ต้องมีครบ",
+  },
+  {
+    name: "กดหมุดแล้วไปตรงหมุด",
+    file: "src/lib/tagging/pins.ts",
+    from: "from: Math.max(0, at - LEAD_SEC)",
+    to: "from: Math.max(0, at)",
+    scene: "แถวท่าในหน้าดูหนัง",
+    want: "กดหมุดแล้วไปก่อนหนึ่งนาที",
+  },
+  {
+    name: "สมุดท่าอ่านไม่ได้แล้วเงียบ",
+    file: "src/pages/poses/PosesPage.tsx",
+    from: "{!!book.failed && (",
+    to: "{false && (",
+    scene: "สมุดท่าอ่านไม่ได้",
+    want: "บอกว่าชื่อที่ตั้งเองอ่านไม่ได้",
+  },
+  {
+    name: "การ์ดที่กดหลุดจอตอนแผงกาง",
+    file: "src/pages/poses/PosesPage.tsx",
+    from: '?.scrollIntoView({ block: "nearest" })',
+    to: "",
+    scene: "แผงของท่า",
+    want: "การ์ดนั้นยังเห็นทั้งใบ",
+  },
+];

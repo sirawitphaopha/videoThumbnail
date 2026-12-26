@@ -7,6 +7,7 @@ import CtxMenu from "../../components/CtxMenu";
 import { IcGallery } from "../../components/icons";
 import type { Page } from "../../components/Sidebar";
 import { takeGalleryJump, useGalleryJump } from "../../lib/galleryJump";
+import { takeGalleryTag, useGalleryTag } from "../../lib/galleryTag";
 import { usePageActive } from "../../lib/pageActive";
 import "../../styles/gallery.css";
 import "../../styles/gallery-rows.css";
@@ -99,6 +100,14 @@ export default function GalleryPage({ adult, onPage, ...go }: GalleryProps) {
       setFlash(it.key);
     });
   }, [jump, active, data, adult, onPage, v]);
+
+  // เมนูท่าส่งมาให้ดูทุกฉากของท่าหนึ่ง
+  const tag = useGalleryTag();
+  useLayoutEffect(() => {
+    if (!tag || !active || !adult) return;
+    takeGalleryTag();
+    queueMicrotask(() => v.onlyTag(tag));
+  }, [tag, active, adult, v]);
 
   const side = v.layout === "side";
   return (

@@ -46,7 +46,7 @@ const OK = {
   "check-subprefs.mjs": ["[data-subplayer-set]", "[data-subtitle-go-av]", "[data-ocr-opening]"],
   "check-switch-reload.mjs": ["[data-bvchoose]", "[data-brchoose]"],
 };
-/** ช่องทางที่ระบบจำลองหน้าเว็บเป็นคนสร้าง ไม่ได้อยู่ใน src · __enc มาจาก check-encode/sim.mjs ที่ตัวตรวจอื่นยืมใช้ · __see มาจาก check-encode-picture/in-page.mjs · __measure มาจาก check-encode/measure.mjs · __scene มาจาก check-scene/sim.mjs · __join มาจาก check-scene-join/sim.mjs · __aim กับ __worth มาจาก in-page.mjs ของ check-encode-score กับ check-encode-worth */
+/** ช่องทางที่ระบบจำลองหน้าเว็บเป็นคนสร้าง ไม่ได้อยู่ใน src · __enc มาจาก check-encode/sim.mjs ที่ตัวตรวจอื่นยืมใช้ · __see มาจาก check-encode-picture/in-page.mjs · __measure มาจาก check-encode/measure.mjs · __scene มาจาก check-scene/sim.mjs · __join มาจาก check-scene-join/sim.mjs · __tag มาจาก check-tagging/sim.mjs · __aim กับ __worth มาจาก in-page.mjs ของ check-encode-score กับ check-encode-worth */
 const SIM = new Set([
   "__emit",
   "__enc",
@@ -59,6 +59,7 @@ const SIM = new Set([
   "__labAsked",
   "__aim",
   "__worth",
+  "__tag",
 ]);
 
 const names = process.argv.slice(2);

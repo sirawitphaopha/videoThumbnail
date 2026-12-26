@@ -275,13 +275,13 @@
       "id": "tagging",
       "name": "ติดแท็กฉาก",
       "files": [
-        "src/pages/tagging/",
+        "src/pages/(tagging|poses)/",
         "src/lib/(tagging/|filmTags|poses/)",
-        "src/lib/api/filmTag",
-        "src/styles/tagging",
+        "src/lib/api/(filmTag|filmHint|poseBook)",
+        "src/styles/(tagging|poses)",
         "src-tauri/src/filmtag/"
       ],
-      "checks": ["tagging", "tagging-live", "tagging-sound-live"]
+      "checks": ["tagging", "tagging-live", "tagging-sound-live", "poses", "poses-live"]
     },
     {
       "id": "mediainfo",

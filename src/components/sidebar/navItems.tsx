@@ -22,6 +22,7 @@ import {
 } from "../icons";
 import { IcEncode, IcFilmRoll, IcScene } from "../icons/encode";
 import { IcGuide, IcTag } from "../icons/guide";
+import { IcPose } from "../icons/scene";
 import type { Page } from "../Sidebar";
 
 /** en คำอังกฤษคำเดียวใต้ไอคอนตอนเมนูพับ (BUGS ข้อ 116 พี่กันสั่ง "เพิ่มคำภาษษอังกิดตัวเล็กๆ ใต้ icon ที เเค่ 1 คำ") */
@@ -63,6 +64,8 @@ export function navItems({ shelfCount, adultCount, recentCount, actressCount, ch
     { id: "dashboard", label: "แดชบอร์ด", en: "Stats", icon: <IcDash size={16} />, sub: true },
     // หน้าติดแท็กฉาก (BUGS ข้อ 1229 · แผน docs/PLAN-2026-12-26-ลงมือแท็กฉาก.md)
     { id: "tagging", label: "ติดแท็ก", en: "Tag", tip: "ติดแท็กฉาก", icon: <IcTag size={16} />, sub: true },
+    // เมนูท่า สมุดสะสมท่า (BUGS ข้อ 1232)
+    { id: "poses", label: "ท่า", en: "Poses", tip: "ท่าที่เจอในคลังหนังผู้ใหญ่", icon: <IcPose size={16} />, sub: true },
     // หน้าดูหนังกับหน้าเฟรม ต่อจากชั้นวาง (BUGS ข้อ 170 · พี่กันเคาะ "1.1 สร้างเมนูใหม่ แต่ แตกเฟรมดูแปลกๆ ตั้งว่าเฟรมเฉยๆก็ได้" "22.1")
     { id: "watch", label: "ดูหนัง", en: "Watch", icon: <IcWatch /> },
     // ฉากที่จำไว้ เมนูย่อยใต้ดูหนัง (รายงานคุยระบบเข้ารหัสวิดีโอ ข้อ 14.16.1)

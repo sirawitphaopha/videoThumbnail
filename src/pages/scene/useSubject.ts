@@ -48,7 +48,7 @@ export function useSubject(active: boolean, req: SceneReq | null, onConsumed: ()
     watchOpen(h.path, h.movie, h.from * 1000);
   };
   useEffect(() => {
-    if (!active || !req) return;
+    if (!active || !req || req.play) return;
     wantRef.current = req.scene ? { path: req.path, scene: req.scene, anim: !!req.anim } : null;
     // oxlint-disable-next-line react/set-state-in-effect -- รับคำสั่งจากหน้าอื่นครั้งเดียว
     setLost(null);

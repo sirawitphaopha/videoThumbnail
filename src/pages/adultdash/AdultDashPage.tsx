@@ -11,9 +11,16 @@ import { useLibrary } from "../../lib/library";
 import { useSettings } from "../../lib/settings";
 import AdultDashboard from "./AdultDashboard";
 import { loadDemo } from "./demoData";
+import PoseDash from "./PoseDash";
 import { useDashMenu, type DashGo } from "./useDashMenu";
 
 const NO_FAVS: string[] = [];
+
+type Tab = "people" | "poses";
+const TABS: [Tab, string][] = [
+  ["people", "นักแสดง"],
+  ["poses", "ท่า"],
+];
 
 export default function AdultDashPage(go: DashGo) {
   const { settings } = useSettings();
@@ -51,16 +58,35 @@ export default function AdultDashPage(go: DashGo) {
   useEffect(() => {
     if (import.meta.env.DEV) void loadDemo().then(setDemo);
   }, []);
+  const [tab, setTab] = useState<Tab>("people"),
+    tabs = (
+      <div className="adash-seg" role="group" aria-label="แท็บของแดชบอร์ด">
+        {TABS.map(([k, name]) => (
+          <button
+            type="button"
+            key={k}
+            className={tab === k ? "on" : ""}
+            aria-pressed={tab === k}
+            onClick={() => setTab(k)}
+            data-adash-tab={k}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    );
+  if (tab === "poses") return <PoseDash movies={adultMovies} tabs={tabs} />;
   if (demo.length)
     return (
       <>
-        <AdultDashboard list={demo} favs={favs} demo coverMenu={dm.menu} />
+        <AdultDashboard list={demo} favs={favs} demo coverMenu={dm.menu} tabs={tabs} />
         {dm.node}
       </>
     );
   if (!list.length) {
     return (
       <div className="adash adash-empty" data-adash-empty>
+        {tabs}
         <h1>แดชบอร์ดนักแสดง</h1>
         <p>ยังไม่มีประวัตินักแสดงที่ดึงไว้ ดึงประวัติได้ที่หน้านักแสดง แล้วแดชบอร์ดจะขึ้นเอง</p>
       </div>
@@ -68,7 +94,7 @@ export default function AdultDashPage(go: DashGo) {
   }
   return (
     <>
-      <AdultDashboard list={list} favs={favs} coverMenu={dm.menu} />
+      <AdultDashboard list={list} favs={favs} coverMenu={dm.menu} tabs={tabs} />
       {dm.node}
     </>
   );

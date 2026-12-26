@@ -13,6 +13,7 @@ const EncodeShelfPage = lazy(() => import("../pages/encode/EncodeShelfPage"));
 const EncodeGuidePage = lazy(() => import("../pages/encode/guide/EncodeGuidePage"));
 const ScenePage = lazy(() => import("../pages/scene/ScenePage"));
 const TaggingPage = lazy(() => import("../pages/tagging/TaggingPage"));
+const PosesPage = lazy(() => import("../pages/poses/PosesPage"));
 const ComparePage = lazy(() => import("../pages/compare/ComparePage"));
 
 /** slot ใส่หน้าลงช่องของมัน (AppPages.tsx) */
@@ -79,6 +80,7 @@ export default function AppMakePages({ nav, slot }: { nav: AppNav; slot: (id: Pa
           />,
         ),
       )}
+      {slot("poses", late(<PosesPage onPlay={(play) => make.openScene({ play })} />))}
       {slot("galleryadult", <GalleryPage adult {...galleryGo(nav)} />)}
       {slot("compare", late(<ComparePage req={make.compareReq} onConsumed={make.compareDone} />))}
     </>

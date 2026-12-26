@@ -1,0 +1,162 @@
+/* แผงของท่าที่เลือก กับหน้าต่างเพิ่มท่า (BUGS ข้อ 1232) */
+.ps-side {
+  flex: none;
+  width: 340px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--card);
+  padding-bottom: 20px;
+}
+@container ps-page (min-width: 1900px) {
+  .ps-side {
+    width: 440px;
+  }
+}
+.ps-side > :not(.ps-big) {
+  margin-inline: 18px;
+}
+.ps-big {
+  position: relative;
+}
+.ps-big .ps-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--card);
+  color: var(--txt);
+}
+.ps-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 14px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ps-name small {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--txt3);
+}
+.ps-rename {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ps-rename > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ps-means {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--txt2);
+}
+.ps-facts {
+  margin-top: 12px;
+  display: grid;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.ps-facts > div {
+  display: flex;
+  gap: 10px;
+}
+.ps-facts dt {
+  width: 66px;
+  color: var(--txt3);
+}
+.ps-facts dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ps-acts,
+.ps-dress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ps-dress {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ps-dress small {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--txt3);
+}
+.ps-side section {
+  margin-top: 18px;
+}
+.ps-side h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ps-side section p {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.ps-side section p small {
+  display: block;
+  color: var(--txt3);
+}
+.ps-forms,
+.ps-who {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+}
+.ps-forms li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+}
+.ps-forms small {
+  grid-column: 1 / -1;
+  color: var(--txt2);
+}
+.ps-forms em,
+.ps-who em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.ps-forms em {
+  grid-area: 1 / 2;
+}
+.ps-forms b {
+  font-weight: 500;
+}
+.ps-who li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ps-form {
+  display: grid;
+  gap: 14px;
+  text-align: left;
+  font-size: 13.5px;
+}
+.ps-form label {
+  display: grid;
+  gap: 6px;
+}
+.ps-why {
+  margin: 0;
+  color: var(--bad);
+}

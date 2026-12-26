@@ -2,6 +2,7 @@
    รวมหัวใจ ภาพที่บันทึก ภาพเคลื่อนไหว และฉากที่จำไว้ กรอง ค้นชื่อเรื่อง เรียง แบ่งกลุ่มตามเรื่องหรือตามวันที่เก็บ
    ฟังก์ชันล้วน ไม่แตะหน้าจอ */
 import type { Movie, SavedOut, SavedScene } from "../../lib/api";
+import { mainPose } from "../../lib/scene/adultTags";
 import { searchByName } from "../../lib/thaiSearch";
 import { likeItems } from "../framegrab/LikesTab";
 import { oneEach, together, type Mark } from "./galleryOrigin";
@@ -21,7 +22,8 @@ export type GalShot = Common & {
   /** ไฟล์ที่โปรแกรมทำเอง หรือเฟรมนี้มีภาพจากไฟล์อื่นด้วย */
   mark?: Mark;
 };
-export type GalScene = Common & { kind: "scene"; m: GalMovie; scene: SavedScene };
+/** quiet ช่วงท่าทั่วไปจากหน้าติดแท็ก มีหลักหมื่น ขึ้นเมื่อเลือกแท็กหรือท่าของมันเท่านั้น (BUGS ข้อ 1232) */
+export type GalScene = Common & { kind: "scene"; m: GalMovie; scene: SavedScene; quiet?: boolean };
 export type GalItem = GalShot | GalScene;
 
 export type GalFilter = "all" | "like" | "saved";
@@ -86,8 +88,9 @@ export function kindCounts(items: GalItem[]): KindCounts {
   return c;
 }
 
-/** คำของฉาก แท็กกับท่า */
-const wordsOf = (it: GalItem) => (it.kind === "scene" ? [...it.scene.tags, ...it.scene.poses] : []);
+/** คำของฉาก แท็กกับท่า · ท่าที่มีแบบย่อยเจอได้จากชื่อท่าหลักด้วย */
+const wordsOf = (it: GalItem) =>
+  it.kind === "scene" ? [...new Set([...it.scene.tags, ...it.scene.poses, ...it.scene.poses.map(mainPose)])] : [];
 /** ฉากที่มีครบทุกแท็กที่เลือก */
 const passTags = (it: GalItem, tags: string[]) => {
   if (!tags.length) return true;
@@ -213,10 +216,11 @@ export type Picks = {
 };
 /** ของที่ผ่านตัวกรองทั้งหมด กับจำนวนบนปุ่ม · จำนวนบนปุ่มชนิดนับหลังหัวใจกับคำค้น กดปุ่มไหนได้เท่าที่ปุ่มนั้นบอก */
 export function pickItems(all: GalItem[], { filter, kind, tags, q, one }: Picks, order: GalSort) {
-  const { items: found, swapLabel } = searchItems(
+  const { items: every, swapLabel } = searchItems(
       all.filter((x) => passFilter(x, filter)),
       q,
     ),
+    found = every.filter((x) => x.kind !== "scene" || !x.quiet || (tags.length > 0 && passTags(x, tags))),
     items = one ? oneEach(found) : found,
     shown = items.filter((x) => (kind === "all" || x.kind === kind) && passTags(x, tags));
   return {
@@ -224,7 +228,7 @@ export function pickItems(all: GalItem[], { filter, kind, tags, q, one }: Picks,
     shown,
     hidden: found.length - items.length,
     counts: kindCounts(items),
-    words: tagCounts(all, items, tags),
+    words: tagCounts(all, every, tags),
     movies: byMovie(shown, order),
   };
 }

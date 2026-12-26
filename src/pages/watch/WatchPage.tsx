@@ -19,6 +19,7 @@ import { itemOf, saveFrames } from "../framegrab/grabActions";
 import RangeDialog from "../framegrab/RangeDialog";
 import "../../styles/watch.css";
 import "../../styles/watch/scene.css";
+import "../../styles/watch/poses.css";
 import "../../styles/watch/song.css";
 import MiPop from "./MiPop";
 import { PlayerBar } from "./PlayerBar";

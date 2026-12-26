@@ -1,0 +1,167 @@
+/* แท็บท่าของแดชบอร์ด (pages/adultdash/PoseDash.tsx BUGS ข้อ 1232) โครงกับการ์ดใช้ของ app/adult-dash.css */
+.pd-kpis {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.pd-kpis .trio {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+/* กล่องของแดชบอร์ดกินหลายช่องของตารางเดิม ที่นี่กล่องละช่อง */
+.pd-cols > .adash-box {
+  grid-column: auto;
+}
+.pd-wait {
+  height: 380px;
+}
+.pd-table {
+  padding: 6px 0;
+}
+.pd-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.pd-table th {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--txt2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.pd-table th:first-child {
+  padding-left: 16px;
+}
+.pd-table :is(th, td).num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pd-table :is(th, td):last-child {
+  padding-right: 18px;
+}
+.pd-table td {
+  padding: 5px 10px;
+  vertical-align: middle;
+}
+.pd-table tbody tr {
+  cursor: pointer;
+}
+.pd-table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.pd-table tbody tr.on {
+  background: var(--accent-soft);
+}
+.pd-table .pd-pic {
+  width: 64px;
+  padding-left: 16px;
+}
+.pd-pic .ps-face {
+  width: 50px;
+}
+.pd-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-name:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.pd-bar {
+  width: 34%;
+}
+.pd-bar button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pd-bar button:hover b {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.pd-bar .pb-bar {
+  flex: 1;
+  height: 14px;
+}
+.pd-bar b {
+  width: 44px;
+  text-align: left;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pd-after {
+  position: sticky;
+  top: 0;
+}
+.pd-after h2 {
+  margin: 0;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pd-after section {
+  margin-top: 14px;
+}
+.pd-after h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--txt2);
+}
+.pd-after ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.pd-after li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 34px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.pd-after li > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pd-after p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--txt3);
+}
+.pd-blank {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 90px 20px;
+  text-align: center;
+  color: var(--txt2);
+}
+.pd-blank b {
+  font-size: 16px;
+  color: var(--txt);
+}

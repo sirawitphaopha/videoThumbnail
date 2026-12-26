@@ -1,0 +1,23 @@
+/* รูปของท่า ใช้ทุกที่ที่แสดงท่า (pages/poses/PoseFace.tsx BUGS ข้อ 1232) */
+/* รูปของท่า ภาพมุมเหลี่ยมเหมือนภาพอื่นทั้งโปรแกรม */
+.ps-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.ps-face.icon {
+  background: color-mix(in oklab, var(--pose) 20%, var(--card));
+  color: var(--pose);
+}
+.ps-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: color-mix(in oklab, var(--pose) 12%, var(--card));
+}
+.ps-face[data-ps-face="video"] img {
+  object-fit: cover;
+}

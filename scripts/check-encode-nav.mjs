@@ -43,6 +43,7 @@ const ALL = [
   "actresses",
   "dashboard",
   "tagging",
+  "poses",
   "watch",
   "scene",
   "framegrab",
@@ -95,7 +96,7 @@ await plain.close();
 // ---------- ② ถึง ④ เปิดทุกหน้า
 const p = await open(true);
 const every = await ids(p);
-check("เปิดทุกหน้า เมนูครบ 24 ปุ่ม เรียงถูก", every.join() === ALL.join(), every);
+check("เปิดทุกหน้า เมนูครบ 26 ปุ่ม เรียงถูก", every.join() === ALL.join(), every);
 const rowsOf = () =>
   p.evaluate(() => {
     const l = document.querySelector("[data-navlist]"),

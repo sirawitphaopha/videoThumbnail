@@ -82,6 +82,15 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     setSel("");
   };
 
+  /** มาจากเมนูท่า เห็นเฉพาะคำนี้ จากทุกเรื่อง */
+  const onlyTag = (tag: string) => {
+    setFilter("all");
+    setQ("");
+    setTags([tag]);
+    setKindRaw("scene");
+    setSel("");
+  };
+
   // ยังอ่านรายการอยู่ ปุ่มเรียงขึ้นตามที่เลือกไว้ ไม่เปลี่ยนคำตอนอ่านเสร็จ
   const sortWhy = useMemo(() => (!ready || hasDates(items) ? undefined : NO_DATES), [items, ready]),
     order: GalSort = sortWhy ? "time" : sort;
@@ -111,6 +120,7 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     setKind,
     tags,
     flipTag,
+    onlyTag,
     clearTags: () => setTags([]),
     /** เฟรมละภาพเดียว · null ไม่มีเฟรมไหนมีภาพจากหลายไฟล์ */
     one: twins ? { on: one, hidden, flip: () => setOne(!one) } : null,

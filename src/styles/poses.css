@@ -1,0 +1,3 @@
+/* เมนูท่า (pages/poses) ทุกชื่อขึ้นต้นด้วย ps- (BUGS ข้อ 1232) */
+@import "./poses/page.css";
+@import "./poses/side.css";

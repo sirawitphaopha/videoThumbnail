@@ -8,7 +8,9 @@ import { useToast } from "../../components/Toasts";
 import { api, grabApi, nextGrabJob, sceneApi, thumbUrl, type FrameImg, type Movie } from "../../lib/api";
 import type { GrabReq } from "../../lib/grabJob";
 import { MOST_FILES } from "../../lib/compare/timing";
-import { sendCompare } from "../../lib/encodeBus";
+import { sendCompare, sendTagging } from "../../lib/encodeBus";
+import { isTagged } from "../../lib/poses/asScene";
+import { likeTagged } from "../../lib/poses/likeTagged";
 import { patchScene } from "../../lib/savedScenes";
 import { fileSec, firstMs } from "../../lib/watchJob";
 import { copyFrame, itemOf, likeWhy, saveFrames, setLike } from "../framegrab/grabActions";
@@ -162,12 +164,17 @@ export function useGalleryActs(o: GalleryGo & { refresh: (m: Movie) => void }, r
     });
   const toScene = (it: GalScene, anim: boolean) =>
     o.onScene?.({ path: it.m.path, id: it.m.id, scene: it.scene.id, anim });
-  const openScene = (it: GalScene) => toScene(it, false);
+  /** ช่วงท่ากับหมุดไม่ได้อยู่ในหน้าฉาก แก้ที่หน้าติดแท็ก (BUGS ข้อ 1232) */
+  const openScene = (it: GalScene) =>
+    isTagged(it.scene)
+      ? sendTagging({ path: it.m.path, movie: it.m.id ?? null, at: it.scene.from })
+      : toScene(it, false);
   /** หน้าต่างทำภาพเคลื่อนไหวอยู่ในหน้าฉาก เปิดต่อให้เลย (ชั้น 2.3) */
   const makeAnim = (it: GalScene) => toScene(it, true);
   const likeScene = async (it: GalScene, on: boolean) => {
     try {
-      patchScene(await sceneApi.set(it.scene.id, { liked: on }));
+      if (isTagged(it.scene)) await likeTagged(it.scene, on);
+      else patchScene(await sceneApi.set(it.scene.id, { liked: on }));
     } catch (e) {
       fail("กดหัวใจไม่สำเร็จ")(e);
     }

@@ -4,6 +4,7 @@ import { IbPlayLine, IbSave, IbStop, IbTick, IbToEnd } from "../../../components
 import { IcLost } from "../../../components/icons/scene";
 import { Keep } from "../../../components/ui";
 import { useEscClose } from "../../../lib/popup";
+import { isTagged } from "../../../lib/poses/asScene";
 import type { TagPlay, TagRun } from "./useTagPlay";
 
 const SAVE = {
@@ -51,29 +52,32 @@ export default function TagPlayer({ tags, run }: { tags: TagPlay; run: TagRun })
           <IbToEnd size={14} />
           ข้าม
         </button>
-        <button
-          type="button"
-          className={"btn btn-ghost btn-sm" + (kept === "yes" ? " on" : "")}
-          aria-disabled={kept !== "no" || undefined}
-          title={save.title}
-          onClick={() => kept === "no" && void tags.save()}
-          data-sf-save
-        >
-          <Keep
-            all={LABELS}
-            icon={
-              kept === "busy" ? (
-                <span className="spinner" />
-              ) : kept === "yes" ? (
-                <IbTick size={14} />
-              ) : (
-                <IbSave size={14} />
-              )
-            }
+        {/* รายการเล่นต่อกันเก็บได้เฉพาะฉากที่จำไว้ ช่วงจากหน้าติดแท็กลากแก้ได้ตลอด (BUGS ข้อ 1232) */}
+        {!list.some(isTagged) && (
+          <button
+            type="button"
+            className={"btn btn-ghost btn-sm" + (kept === "yes" ? " on" : "")}
+            aria-disabled={kept !== "no" || undefined}
+            title={save.title}
+            onClick={() => kept === "no" && void tags.save()}
+            data-sf-save
           >
-            {save.label}
-          </Keep>
-        </button>
+            <Keep
+              all={LABELS}
+              icon={
+                kept === "busy" ? (
+                  <span className="spinner" />
+                ) : kept === "yes" ? (
+                  <IbTick size={14} />
+                ) : (
+                  <IbSave size={14} />
+                )
+              }
+            >
+              {save.label}
+            </Keep>
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-ghost btn-sm"

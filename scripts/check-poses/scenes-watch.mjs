@@ -1,0 +1,66 @@
+// ฉากตรวจท่าในหน้าดูหนัง หน้าตั้งค่า และคลังใหญ่ (แยกจาก scenes-else.mjs BUGS ข้อ 1232)
+import { HAND, openPoses, PIN } from "./sim.mjs";
+
+const page = (name, to, run, more = {}) => ({ name, open: openPoses, run, ...more, sim: { to, ...more.sim } });
+
+export const watchScenes = [
+  page("แถวท่าในหน้าดูหนัง", "tagging", async (t) => {
+    await t.one('[data-tg-film="a2"]').click();
+    await t.page.waitForSelector("[data-tg-map] [data-tg-cell]");
+    await t.one("[data-tg-cell]").click();
+    await t.page.waitForSelector("[data-tg-dock]");
+    await t.one('[data-nav="watch"]').click();
+    await t.page.waitForSelector("[data-ws-poses]", { state: "visible" });
+    const lane = await t.eva(() => ({
+      poses: [...document.querySelectorAll("[data-ws-pose-bar]")].map((e) => e.dataset.wsPoseBar),
+      pins: document.querySelectorAll("[data-ws-pin]").length,
+      over: (() => {
+        const l = document.querySelector("[data-ws-poses]").getBoundingClientRect(),
+          s = document.querySelector(".wsc-lanes")?.getBoundingClientRect();
+        return s ? l.bottom - s.top : 0;
+      })(),
+    }));
+    t.same("ช่องของทุกท่ากับหมุด", [lane.poses, lane.pins], [["Missionary", "Doggy Style"], 1]);
+    t.check("ไม่ทับแถบฉาก", lane.over <= 0.5, lane.over);
+    await t.one('[data-ws-pose-bar="Doggy Style"]').hover();
+    t.check("ชี้แล้วบอกชื่อกับเวลา", (await t.text("[data-ws-tip]")).includes("Doggy Style"));
+    await t.shot("แถวท่าหน้าดูหนัง");
+    await t.one('[data-ws-pose-bar="Doggy Style"]').click();
+    t.check("กดแล้วไปต้นช่วง", await t.until(() => Math.abs(window.__tag.player.t - 600) < 0.5, null));
+    await t.one("[data-ws-pin]").click();
+    t.check("กดหมุดแล้วไปก่อนหนึ่งนาที", await t.until((at) => Math.abs(window.__tag.player.t - at) < 0.5, PIN.at - 60));
+  }),
+  page("ตั้งรูปของท่าในหน้าตั้งค่า", "settings", async (t) => {
+    await t.page.locator('[data-setnav="adult"]').click();
+    const row = t.page.locator("[data-set-poseart]");
+    await row.scrollIntoViewIfNeeded();
+    await t.shot("ตั้งค่า-รูปของท่า");
+    await row.locator("button", { hasText: "ภาพวาด" }).click();
+    await t.one('[data-nav="poses"]').click();
+    t.check(
+      "เมนูท่าใช้ภาพวาดตามที่ตั้ง",
+      await t.until(() => {
+        const faces = [...document.querySelectorAll("[data-ps-face]")];
+        return faces.length > 0 && faces.every((e) => e.dataset.psFace === "icon");
+      }),
+    );
+  }),
+  page(
+    "สองหมื่นช่วงคลังภาพยังเร็ว",
+    "poses",
+    async (t) => {
+      await t.until(() => document.querySelector("[data-poses]")?.dataset.state === "ready", null, 15_000);
+      const from = Date.now();
+      await t.one('[data-nav="galleryadult"]').click();
+      await t.one('[data-gal-item=""]').click();
+      await t.until(
+        (n) => document.querySelectorAll('[data-gal-item][data-kind="scene"]').length === n,
+        HAND.plain,
+        15_000,
+      );
+      const ms = Date.now() - from;
+      t.check(`เปิดคลังภาพใน ${ms} มิลลิวินาที`, ms < 2000, ms);
+    },
+    { alone: true, sim: { crowd: 800, crowdSpans: 25 } },
+  ),
+];

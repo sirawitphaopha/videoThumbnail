@@ -1,0 +1,66 @@
+/* แถวท่าเหนือเส้นเวลาของหน้าดูหนัง (pages/watch/PoseLane.tsx BUGS ข้อ 1232) */
+[data-watch].wp > .wbar:has(.wps-lane) {
+  padding-top: 38px;
+}
+.wps-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 12px);
+  height: 22px;
+}
+.wps-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 3px solid var(--pose);
+  border-right: 1px solid var(--win);
+  background: color-mix(in oklab, var(--pose) 30%, var(--win));
+  cursor: pointer;
+}
+.wps-bar:hover {
+  background: color-mix(in oklab, var(--pose) 55%, var(--win));
+}
+.wps-bar.liked {
+  border-bottom-color: var(--accent);
+}
+.wps-bar .ps-face {
+  width: auto;
+  height: 19px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.wps-bar .ps-face.icon {
+  background: none;
+}
+.wps-pin {
+  position: absolute;
+  top: -5px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--btn-b);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 0 0 1.5px var(--win);
+}
+.wps-pin:hover {
+  filter: brightness(1.12);
+}
+/* ภาพเต็มความกว้างของการ์ด */
+.wps-tip .ps-face {
+  padding: 0;
+  aspect-ratio: 16 / 9;
+}
+/* ภาพตอนชี้เส้นเวลาขึ้นเหนือแถวท่า */
+[data-watch] .wbar:has(.wps-lane) .wtl-peek {
+  bottom: 63px;
+}

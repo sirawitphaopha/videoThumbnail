@@ -43,6 +43,8 @@ type Props = {
   start?: { pick?: string; open?: string };
   /** เมนูคลิกขวาที่ปกหนัง หน้ามอคอัปไม่มี (BUGS ข้อ 951.4) */
   coverMenu?: CoverMenu;
+  /** ปุ่มสลับแท็บนักแสดงกับท่า หน้ามอคอัปไม่มี (BUGS ข้อ 1232) */
+  tabs?: React.ReactNode;
 };
 
 export default function AdultDashboard({
@@ -53,6 +55,7 @@ export default function AdultDashboard({
   start,
   demo = false,
   coverMenu,
+  tabs,
 }: Props) {
   // วันอ้างอิงคิดอายุ จับครั้งเดียวตอนเปิดหน้า หน้าวาดซ้ำแล้วตัวเลขไม่ขยับ
   const [now] = useState(() => at ?? new Date());
@@ -94,8 +97,9 @@ export default function AdultDashboard({
       <div className="adash-bar">
         <span className="adash-ttl">
           <IcDash size={19} />
-          แดชบอร์ดนักแสดง
+          {tabs ? "แดชบอร์ด" : "แดชบอร์ดนักแสดง"}
         </span>
+        {tabs}
         <span className="small">
           {demo && "ข้อมูลตัวอย่าง · "}
           {sum.people} คนจาก {sum.movies} เรื่องในคลัง กดแท่งหรือจุดในกราฟเพื่อดูรายชื่อ

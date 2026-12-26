@@ -7,8 +7,10 @@ import { IcCompare, IcFrames, IcInfo, IcWatch } from "../../components/icons";
 import { IcScene } from "../../components/icons/encode";
 import { copyItem, coverItem, likeItem, openItem, revealItem } from "../../components/menuItems";
 import { saveMenuItems } from "../../components/saveMenu";
+import { IcTag } from "../../components/icons/guide";
 import { MOST_FILES } from "../../lib/compare/timing";
 import { L } from "../../lib/ctxLabels";
+import { isTagged } from "../../lib/poses/asScene";
 import { NOT_YET, SCENE_READY } from "../../lib/scene/ready";
 import { clock1 } from "../../lib/scene/scale";
 import { clock } from "../framegrab/grabCalc";
@@ -126,15 +128,19 @@ function sceneGroups(it: GalScene, acts: GalleryActs, go: Go): CtxItem[][] {
         why: gone,
         run: go(() => void acts.watchScene(it)),
       },
-      // หนังหายแล้วหน้าฉากยังแก้ชื่อกับแท็กได้
-      { id: "openScene", label: L("openScene"), icon: <IcScene size={15} />, run: go(() => acts.openScene(it)) },
-      {
-        id: "makeAnim",
-        label: L("makeAnim"),
-        icon: <IcMoving size={15} />,
-        why: gone ?? (SCENE_READY.anim ? null : NOT_YET),
-        run: go(() => acts.makeAnim(it)),
-      },
+      ...(isTagged(it.scene)
+        ? [{ id: "tagging", label: L("tagging"), icon: <IcTag size={15} />, run: go(() => acts.openScene(it)) }]
+        : [
+            // หนังหายแล้วหน้าฉากยังแก้ชื่อกับแท็กได้
+            { id: "openScene", label: L("openScene"), icon: <IcScene size={15} />, run: go(() => acts.openScene(it)) },
+            {
+              id: "makeAnim",
+              label: L("makeAnim"),
+              icon: <IcMoving size={15} />,
+              why: gone ?? (SCENE_READY.anim ? null : NOT_YET),
+              run: go(() => acts.makeAnim(it)),
+            },
+          ]),
     ],
     [likeItem({ liked: it.liked, run: go(() => void acts.likeScene(it, !it.liked)) })],
   ];

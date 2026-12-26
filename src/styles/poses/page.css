@@ -1,0 +1,148 @@
+/* แถบบนกับการ์ดท่า (BUGS ข้อ 1232) */
+.ps-page {
+  container: ps-page / inline-size;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ps-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 50px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win);
+}
+.ps-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.ps-got {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-got > i {
+  width: 110px;
+  height: 6px;
+  background: var(--line);
+}
+.ps-got > i > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.ps-fill {
+  flex: 1;
+}
+.ps-note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px;
+  font-size: 13px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.ps-note code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.ps-grid {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  /* การ์ดสูงเท่าของข้างใน ไม่ถูกบีบให้ครบทุกแถวในจอเดียว */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 14px;
+  padding: 16px 18px 24px;
+}
+@container ps-page (min-width: 1900px) {
+  .ps-grid {
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 18px;
+  }
+}
+.ps-card {
+  /* เลื่อนมาหาการ์ดแล้วไม่ชิดขอบจอ */
+  scroll-margin: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 0 11px;
+  text-align: left;
+  color: var(--txt);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.ps-card:hover {
+  border-color: var(--accent);
+}
+.ps-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ps-card > b,
+.ps-card > small,
+.ps-card > .ps-count {
+  margin: 0 12px;
+}
+.ps-card > b {
+  margin-top: 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ps-card > small {
+  min-height: 19px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--txt2);
+}
+.ps-count {
+  font-size: 12.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+}
+.ps-count.skel {
+  height: 14px;
+  width: 60%;
+}
+/* ยังไม่เจอเป็นสีจาง แต่ชื่อยังอ่านออก */
+.ps-card.none .ps-face {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.ps-card.none > b {
+  color: var(--txt2);
+}
+.ps-card.none > .ps-count {
+  color: var(--txt3);
+}

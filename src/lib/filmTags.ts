@@ -202,6 +202,9 @@ const subAll = (f: () => void) => {
   };
 };
 
+/** เรื่องนี้ในรายการล่าสุด ใช้ตอนกดปุ่ม ไม่ได้ใช้ตอนวาด */
+export const taggedFilm = (key: string) => all.films?.find((f) => f.key === key) ?? null;
+
 let listening = false;
 function listenOnce() {
   if (listening || !inApp) return;

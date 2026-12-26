@@ -2,6 +2,7 @@
    เรื่องที่อยู่บนชั้นใช้ตัวตัดสินเดียวกับชั้นวาง lib/adultScope.ts สองคลังรวมกันจึงเท่าของเดิมเสมอ */
 import { scopeOf, type Scope, type ScopeRules } from "../../lib/adultScope";
 import type { Movie, SavedScene } from "../../lib/api";
+import { isQuiet } from "../../lib/poses/asScene";
 import type { GalMovie, GalScene } from "./galleryCalc";
 
 /** หาเรื่องบนชั้นจากเลขเรื่องหรือที่อยู่ไฟล์ */
@@ -21,7 +22,15 @@ export function sceneScope(s: SavedScene, m: Movie | undefined, rules: ScopeRule
 
 function sceneItem(s: SavedScene, m: Movie | undefined): GalScene {
   const film: GalMovie = m ?? { path: s.file.path, name: s.title, missing: !s.here };
-  return { key: `scene|${s.id}`, kind: "scene", m: film, scene: s, liked: s.liked, at: s.made || null };
+  return {
+    key: `scene|${s.id}`,
+    kind: "scene",
+    m: film,
+    scene: s,
+    liked: s.liked,
+    at: s.made || null,
+    ...(isQuiet(s) && { quiet: true }),
+  };
 }
 
 /** ฉากที่ไม่เปลี่ยนใช้ชิ้นเดิม ช่องของมันไม่ต้องวาดใหม่ */

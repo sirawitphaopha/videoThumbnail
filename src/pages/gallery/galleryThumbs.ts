@@ -5,6 +5,7 @@
    ภาพเคลื่อนไหวใช้เฟรมแรกของไฟล์ อาจตัดขอบหรือเล่นย้อน ไม่ตรงกับภาพในหนัง · ฉากมีหน้าปกของตัวเองแล้ว ไม่ต้องถอด (BUGS ข้อ 1113) */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { thumbUrl, vidApi, type VidTable } from "../../lib/api";
+import { faceAt } from "../../lib/poses/asScene";
 import { seekOf } from "../../lib/vidFrames";
 import type { GalItem, GalShot } from "./galleryCalc";
 import { canvasOf, loadPicture } from "./pictures";
@@ -14,7 +15,7 @@ const LIMIT = 400;
 const LANES = 2;
 const got = new Map<string, string>();
 const bad = new Set<string>();
-const queue: GalShot[] = [];
+const queue: GalItem[] = [];
 const queued = new Set<string>();
 let running = 0;
 const BAD = "!bad";
@@ -61,7 +62,21 @@ async function firstFrame(url: string): Promise<string> {
   return canvasOf(await loadPicture(url), H).toDataURL("image/jpeg", 0.85);
 }
 
-async function work(it: GalShot): Promise<void> {
+/** ช่วงท่ากับหมุดไม่มีหน้าปกเก็บไว้ ถอดจากหนังเมื่อเห็นบนจอ (BUGS ข้อ 1232) */
+async function fromSpan(path: string, at: number): Promise<string> {
+  const [u] = await vidApi.frames(path, Math.max(0, at - 0.0005), 1, H);
+  if (!u) throw new Error("empty");
+  return u;
+}
+/** ฉากที่ต้องถอดหน้าปกเอง */
+const bare = (it: GalItem) => it.kind !== "scene" || faceAt(it.scene) !== null;
+
+async function work(it: GalItem): Promise<void> {
+  if (it.kind === "scene") {
+    const at = faceAt(it.scene),
+      u = at === null || !it.scene.here ? null : await fromSpan(it.scene.file.path, at).catch(() => null);
+    return u ? keep(it.key, u) : void bad.add(it.key);
+  }
   const file = fileUrl(it),
     ways =
       it.kind === "anim"
@@ -69,15 +84,16 @@ async function work(it: GalShot): Promise<void> {
         : [() => fromMovie(it), async () => file];
   for (const way of ways) {
     const u = await way().catch(() => null);
-    if (!u) continue;
-    got.set(it.key, u);
-    for (const k of got.keys()) {
-      if (got.size <= LIMIT) break;
-      got.delete(k);
-    }
-    return;
+    if (u) return keep(it.key, u);
   }
   bad.add(it.key);
+}
+function keep(key: string, url: string) {
+  got.set(key, url);
+  for (const k of got.keys()) {
+    if (got.size <= LIMIT) break;
+    got.delete(k);
+  }
 }
 function pump() {
   while (running < LANES && queue.length) {
@@ -92,7 +108,7 @@ function pump() {
     });
   }
 }
-function want(it: GalShot) {
+function want(it: GalItem) {
   if (got.has(it.key) || bad.has(it.key) || queued.has(it.key)) return;
   queued.add(it.key);
   queue.push(it);
@@ -117,7 +133,7 @@ export function useThumb(it: GalItem) {
       return () => subs.delete(f);
     },
     () => {
-      if (it.kind !== "scene") return got.get(it.key) ?? (bad.has(it.key) ? BAD : "");
+      if (bare(it)) return got.get(it.key) ?? (bad.has(it.key) ? BAD : "");
       const cover = coverOf(it);
       return cover && lost.has(cover) ? BAD : (cover ?? "");
     },
@@ -125,7 +141,7 @@ export function useThumb(it: GalItem) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || it.kind === "scene" || got.has(it.key) || bad.has(it.key)) return;
+    if (!el || !bare(it) || got.has(it.key) || bad.has(it.key)) return;
     const io = new IntersectionObserver(
       (es) => {
         for (const e of es) {

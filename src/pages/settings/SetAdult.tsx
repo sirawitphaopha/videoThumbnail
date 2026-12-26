@@ -4,6 +4,7 @@ import Dropdown from "../../components/Dropdown";
 import InfoTip from "../../components/InfoTip";
 import { IcLike, LIKE_PINK } from "../../components/icons";
 import { useState } from "react";
+import PoseArtSeg from "../../components/PoseArtSeg";
 import ThaiInput from "../../components/ThaiInput";
 import { Switch } from "../../components/ui";
 import { isNetOffline, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
@@ -213,6 +214,13 @@ export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactN
             </span>
           </div>
           <span className={"javpill " + (isNetOffline() ? "warn" : "ok")}>{isNetOffline() ? "ออฟไลน์" : "ออนไลน์"}</span>
+        </div>
+        <div className="setrow" data-set-poseart>
+          <div className="lbl">
+            <span>รูปของท่า</span>
+            <span className="small">ใช้ในเมนูท่า แดชบอร์ด และเส้นเวลาตอนดูหนัง ท่าที่ยังไม่มีรูปแบบที่เลือกขึ้นเป็นไอคอน</span>
+          </div>
+          <PoseArtSeg />
         </div>
         <SetAdultStore on={sec === "adult"} toast={toast} />
       </div>

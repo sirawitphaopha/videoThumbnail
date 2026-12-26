@@ -7,6 +7,7 @@ import type { GrabReq } from "../../lib/grabJob";
 import { useHotkeys } from "../../lib/hotkeys";
 import { hk } from "../../lib/keymap";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
+import type { SceneTagGroup } from "../../lib/scene/tagCalc";
 import { sceneStep } from "../../lib/sceneJob";
 import { getWatchPrefs } from "../../lib/watchPrefs";
 import AnimWindow from "./anim/AnimWindow";
@@ -22,7 +23,9 @@ import { useScenePage } from "./useScenePage";
 
 /** เปิดหนังเรื่องไหน ฉากไหน จากหน้าอื่น */
 /** scene เลือกฉากนี้ให้เลย · anim เปิดหน้าต่างทำภาพเคลื่อนไหวของฉากนั้นต่อ */
-export type SceneReq = { path: string; id?: string; scene?: string; anim?: boolean };
+/** play เล่นทุกฉากของท่าหรือแท็กนี้ต่อกันทันที ไม่ได้เปิดเรื่องไหนเป็นพิเศษ (เมนูท่า BUGS ข้อ 1232) */
+export type SceneReq =
+  { path: string; id?: string; scene?: string; anim?: boolean; play?: undefined } | { play: SceneTagGroup };
 /** ไปหน้าดูหนังที่เวลาเดียวกัน กับส่งช่วงไปแตกเฟรม · onEncode ไปดูคิวหลังส่งฉากไปเข้ารหัส
     onOcr เปิดเรื่องนี้ในหน้าซับไตเติลเพื่อแปลงซับภาพเป็นตัวหนังสือ */
 export type SceneGo = {
