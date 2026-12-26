@@ -41,7 +41,12 @@ const SHELF: MenuDef[] = [
       { id: "bitrate", label: L("bitrate") },
       { id: "av", label: L("av") },
       ...encodeItem("encode"),
-      ...(pageReady("tagging") ? [{ id: "tagging", label: L("tagging"), note: "ขึ้นในคลังหนังผู้ใหญ่" }] : []),
+      ...(pageReady("tagging")
+        ? [
+            { id: "tagging", label: L("tagging"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
+            { id: "aiHint", label: L("aiHint"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
+          ]
+        : []),
       { id: "compare", label: L("compareFrames") },
       { id: "actress", label: L("actressPage"), note: "ขึ้นเมื่อเรื่องนั้นมีชื่อนักแสดง" },
       { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
@@ -97,6 +102,7 @@ const SHELF: MenuDef[] = [
       { id: "check", label: L("check2") },
       { id: "checkFull", label: L("checkFull") },
       ...encodeItem("encodeN"),
+      ...(pageReady("tagging") ? [{ id: "aiHint", label: L("aiHint"), note: "ขึ้นในคลังหนังผู้ใหญ่" }] : []),
       { id: "compare", label: L("compareFrames"), note: "ขึ้นเมื่อเลือกไม่เกินสี่เรื่อง" },
       { id: "rate", label: L("rate") },
       { id: "copyPath", label: L("copyPath") },

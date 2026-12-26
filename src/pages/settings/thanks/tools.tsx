@@ -183,6 +183,29 @@ export const TOOLS: ThanksGroup[] = [
         tag: "MIT",
         url: "onnxruntime.ai",
       },
+      // AI แนะนำช่วงในหน้าติดแท็ก (BUGS ข้อ 1231) · ที่อยู่กับ SHA-256 ทุกไฟล์อยู่ src-tauri/src/filmtag/hint/models.rs · สัญญา tools\licenses\JoyTag-Apache-2.0.txt
+      {
+        icon: <IbWand />,
+        name: "JoyTag",
+        what: "โมเดลดูภาพของ AI แนะนำช่วง\nบอกว่าช่วงไหนน่าจะเป็นท่าอะไร\nโดยทำงานในเครื่อง ไม่ส่งภาพออกเน็ต",
+        tag: "Apache-2.0",
+        url: "huggingface.co/fancyfeast/joytag",
+      },
+      // ไม่ได้แนบมา ผู้ใช้กดโหลดในหน้าติดแท็ก · สัญญาตามหน้าต้นทาง whisper.cpp MIT anime-whisper MIT kotoba-whisper Apache-2.0
+      {
+        icon: <IbWand />,
+        name: "whisper.cpp",
+        what: "ฟังคำพูดภาษาญี่ปุ่นให้ AI แนะนำช่วง\nด้วยโมเดล anime-whisper ของ Aratako\nและ kotoba-whisper ของ Kotoba Tech",
+        tag: "MIT, Apache-2.0",
+        url: "github.com/ggml-org/whisper.cpp",
+      },
+      {
+        icon: <IbWand />,
+        name: "AST",
+        what: "โมเดลแยกชนิดเสียงของ AI แนะนำช่วง\nงานวิจัย Audio Spectrogram Transformer\nโดยใช้ชุด ONNX ของ Xenova",
+        tag: "BSD-3-Clause",
+        url: "github.com/YuanGongND/ast",
+      },
       // Tesseract553.zip ชุดที่ Subtitle Edit ใช้ กับชุดภาษา tessdata_best · สัญญา tools\licenses\Tesseract-Apache-2.0.txt กับ tessdata_best-Apache-2.0.txt
       {
         icon: <IbWand />,

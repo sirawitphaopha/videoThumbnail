@@ -94,6 +94,7 @@ node scripts/web-diff.mjs /ที่เก็บ/ภาพก่อน /ที�
 - ตัวแปลงเสียง flac opusenc LAME WavPack Monkey's Audio TAK
 - libheif (heif.dll) กับ x265 libde265 aom dav1d libsharpyuv สำหรับบันทึกรูปกราฟเป็น HEIC · LGPL GPL BSD ตามแต่ละตัว · โปรแกรมเรียก DLL นี้ตรง
 - libmpv (libmpv-2.dll) ตัวเล่นหนังในหน้าแก้ซับ · GPL รุ่น 2 ขึ้นไป · โปรแกรมเรียก DLL นี้ตรง ไม่มีไฟล์ก็เล่นแบบ Aegisub แทน
+- JoyTag โมเดลดูภาพของ AI แนะนำช่วง · Apache-2.0
 - gifski สำหรับทำภาพเคลื่อนไหว GIF จากฉากในหนัง · AGPLv3 เรียกเป็นไฟล์แยก
 - SUPer BDSup2Sub++ และ SeConv ของ Subtitle Edit สำหรับส่งออก PGS แปลงซับภาพ และส่งออกผล OCR เป็นซับชนิดอื่น · GPLv3 Apache-2.0 MIT ตามแต่ละตัว
 - ระบบ OCR ซับรูป ONNX Runtime กับโมเดล PaddleOCR · Tesseract 5.5.3 กับชุดภาษา eng tha jpn jpn_vert osd · พจนานุกรม Hunspell · ฐาน nOCR Binary OCR และรายการแก้คำของ Subtitle Edit · MIT Apache-2.0 และตามแต่ละชุด
@@ -178,6 +179,9 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | BDSup2Sub++ | 1.0.5 | แปลงซับภาพเป็นซับภาพในหน้าต่างแปลงซับภาพ ทั้ง PGS VobSub และ BDN XML พร้อมย่อขยาย เปลี่ยนอัตราเฟรม เลื่อนเวลา ย้ายตำแหน่ง และตั้งจานสี · หน้าตาของหน้าต่างยกกลุ่มตัวเลือกมาจาก BDSup2Sub · ข้างในรวม Qt ไว้ในตัว | Apache-2.0 (Qt LGPL) | [github.com/TheGreatMcPain/BDSup2SubPlusPlus](https://github.com/TheGreatMcPain/BDSup2SubPlusPlus) |
 | Subtitle Edit | 5.4.0 | ระบบ OCR ซับรูปแปลวิธีจากซอร์สเป็น Rust (nOCR Binary OCR ตัวแก้คำ คำที่ไม่รู้จัก หน้าต่างสอน ตรวจบรรทัด ฝึกจากฟอนต์ ส่งออก) ใส่ประกาศลิขสิทธิ์เดิมไว้หัวไฟล์ แนบฐาน nOCR Binary OCR และรายการแก้คำของ Subtitle Edit · ตัวแปลง SeConv เป็นตัวสร้าง PGS ตัวที่สาม ตัวสำรองตอนแปลงซับภาพ และส่งออกผล OCR เป็นซับชนิดอื่น · และเป็นต้นแบบวิธีฝัง mpv ไว้ในหน้าต่างโปรแกรมเพื่อเล่นหนังในหน้าแก้ซับ | MIT | [github.com/SubtitleEdit/subtitleedit](https://github.com/SubtitleEdit/subtitleedit) |
 | PaddleOCR | – | โมเดล PP-OCRv6 กับ PP-OCRv5 อ่านซับรูปเป็นตัวหนังสือในหน้า OCR ทำงานในเครื่อง ไม่ส่งภาพออกเน็ต · แนบมาเฉพาะอังกฤษ ญี่ปุ่น จีน ไทย ภาษาอื่นเก้าภาษากดโหลดในโปรแกรม ตรวจค่า SHA-256 ก่อนใช้ · ชุด ONNX จาก Hugging Face ของ PaddlePaddle | Apache-2.0 | [github.com/PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) |
+| JoyTag | – | โมเดลดูภาพของ AI แนะนำช่วงในหน้าติดแท็ก บอกว่าช่วงไหนน่าจะเป็นท่าอะไร ทำงานในเครื่อง ไม่ส่งภาพออกเน็ต · แนบมากับโปรแกรม | Apache-2.0 | [huggingface.co/fancyfeast/joytag](https://huggingface.co/fancyfeast/joytag) |
+| whisper.cpp | – | ฟังคำพูดภาษาญี่ปุ่นให้ AI แนะนำช่วง ใช้โมเดล anime-whisper กับ kotoba-whisper · กดโหลดในโปรแกรม ตรวจค่า SHA-256 ก่อนใช้ | MIT, Apache-2.0 | [github.com/ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
+| AST | – | แยกชนิดเสียงให้ AI แนะนำช่วง ชุด ONNX ของ Xenova · กดโหลดในโปรแกรม ตรวจค่า SHA-256 ก่อนใช้ | BSD-3-Clause | [github.com/YuanGongND/ast](https://github.com/YuanGongND/ast) |
 | ONNX Runtime | 1.32.0 | ตัวรันโมเดล PaddleOCR ในเครื่อง | MIT | [onnxruntime.ai](https://onnxruntime.ai) |
 | Tesseract | 5.5.3 | ตัวอ่าน OCR อีกตัวในหน้า OCR พร้อมชุดภาษา eng tha jpn jpn_vert osd แบบ best · ชุดเดียวกับที่ Subtitle Edit ใช้ | Apache-2.0 | [github.com/tesseract-ocr/tesseract](https://github.com/tesseract-ocr/tesseract) |
 | Hunspell | – | พจนานุกรมตรวจคำที่ไม่รู้จักในหน้า OCR ทั้ง en_US en_GB และ th_TH · ชุดจาก LibreOffice | ตามแต่ละชุด | [github.com/LibreOffice/dictionaries](https://github.com/LibreOffice/dictionaries) |

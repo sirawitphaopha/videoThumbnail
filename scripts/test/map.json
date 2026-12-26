@@ -281,7 +281,7 @@
         "src/styles/tagging",
         "src-tauri/src/filmtag/"
       ],
-      "checks": ["tagging", "tagging-live"]
+      "checks": ["tagging", "tagging-live", "tagging-sound-live"]
     },
     {
       "id": "mediainfo",

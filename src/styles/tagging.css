@@ -5,6 +5,8 @@
 @import "./tagging/dock.css";
 @import "./tagging/lanes.css";
 @import "./tagging/pins.css";
+@import "./tagging/cuts.css";
+@import "./tagging/hints.css";
 @import "./tagging/panel.css";
 @import "./tagging/panel-wide.css";
 @import "./tagging/pick.css";

@@ -152,6 +152,14 @@ export const CASES = [
     want: "ข้อความไม่ทับกัน",
   },
   {
+    name: "รอ AI อยู่แต่ไม่บอก",
+    file: `${P}EncodeFoot.tsx`,
+    from: "queue?.running && ai &&",
+    to: "!queue && ai &&",
+    scene: "รอคิว AI",
+    want: "บอกว่ารอ AI",
+  },
+  {
     name: "แถบ HDR เหลือคำเดียวบรรทัดล่าง",
     file: `${P}PictureSec.tsx`,
     from: ': "คงสีเดิม"}',

@@ -1,6 +1,7 @@
 //! แผนที่ภาพทั้งเรื่อง ภาพเล็กจากคีย์เฟรมเรียงเป็นแผ่น (BUGS ข้อ 1229 · แผนขั้น 3)
 //! ถอดเฉพาะคีย์เฟรม หนังสองชั่วโมงใช้ราวครึ่งนาที แผ่นไหนเสร็จหน้าจอเห็นก่อน · ภาพตรงเฟรมตอนซูมใช้ scene_strip
 //! เลิกกลางทางได้ แผ่นที่เสร็จแล้วเก็บไว้ทำต่อ · เปิดเกินจำนวนที่เก็บ ลบของเรื่องที่ไม่ได้เปิดนานสุด ไม่ใช่ข้อมูลของผู้ใช้
+mod cuts;
 mod make;
 mod sheets;
 
@@ -8,9 +9,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
+pub use cuts::Cut;
 pub use sheets::Shown;
 
 use crate::app::lock::LockExt;
@@ -20,6 +23,8 @@ use crate::scene::shots::Miss;
 
 /// เก็บไว้กี่เรื่อง เรื่องละราวสามเมกะไบต์
 const KEPT: usize = 100;
+/// มีคนทำแผนที่เรื่องอื่นอยู่ รอเท่านี้แล้วดูใหม่
+const WAIT: Duration = Duration::from_millis(300);
 
 /// งานของเรื่องหนึ่ง
 #[derive(Default)]
@@ -71,7 +76,7 @@ impl Maps {
             return Err(why);
         }
         let have = sheets::read(&home);
-        if have.done {
+        if have.whole() {
             sheets::touch(&home);
             return Ok(have.shown(&home));
         }
@@ -115,6 +120,43 @@ impl Maps {
             }
         });
         Ok(shown)
+    }
+
+    /// เส้นแบ่งซีนของเรื่องนี้ ยังไม่มีแผนที่ทำให้จบก่อน · AI แนะนำช่วงใช้ (hint/)
+    /// ผู้ใช้เปิดเรื่องอื่นอยู่ให้ผู้ใช้ก่อน แล้วค่อยกลับมาทำต่อ
+    pub fn cuts(
+        &self,
+        film: &Path,
+        site: &dyn Site,
+        over: &dyn Fn() -> bool,
+    ) -> Result<Vec<Cut>, Miss> {
+        let home = self.home(film);
+        loop {
+            let have = sheets::read(&home);
+            if let Some(cuts) = have.cuts.filter(|_| have.done) {
+                return Ok(cuts);
+            }
+            if over() || site.closing() {
+                return Err(Miss::Stopped);
+            }
+            let stop = {
+                let mut making = self.making.lock_or_recover();
+                let free = making.is_empty();
+                free.then(|| making.entry(home.clone()).or_default().stop.clone())
+            };
+            let Some(stop) = stop else {
+                std::thread::sleep(WAIT);
+                continue;
+            };
+            sheets::tidy(&self.dir, &home, KEPT);
+            let left = || stop.load(Ordering::SeqCst) || site.closing() || over();
+            let made = make::run(&site.tools(), film, &home, &left, &|| site.drawn(film));
+            self.making.lock_or_recover().remove(&home);
+            if !matches!(made, Err(Miss::Stopped)) {
+                made?;
+                site.drawn(film);
+            }
+        }
     }
 
     pub fn stop(&self, film: &Path) {

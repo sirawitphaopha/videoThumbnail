@@ -9,6 +9,7 @@ use super::body::Body;
 use super::book::{Book, Place, Shown};
 use super::desk::{Desk, Real, Tagged, tell};
 use super::map;
+use super::poses::{PoseBook, PoseEdit};
 use crate::app::actlog;
 use crate::app::library::id_of;
 use crate::scene::{self, Film};
@@ -108,4 +109,19 @@ pub async fn filmtag_map_stop(app: AppHandle, path: String) -> Result<(), String
         Ok(())
     })
     .await
+}
+
+#[tauri::command]
+pub async fn pose_book(app: AppHandle) -> Result<PoseBook, String> {
+    blocking(app, move |_, desk| desk.poses.read()).await
+}
+
+/// builtin ชื่อท่าที่มีในโปรแกรม ชื่อซ้ำเพิ่มไม่ได้
+#[tauri::command]
+pub async fn pose_edit(
+    app: AppHandle,
+    edit: PoseEdit,
+    builtin: Vec<String>,
+) -> Result<PoseBook, String> {
+    blocking(app, move |_, desk| desk.poses.edit(edit, &builtin)).await
 }

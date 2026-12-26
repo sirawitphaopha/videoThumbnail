@@ -39,6 +39,8 @@
   "crop": "ครอป",
   "encode": "ใส่คิว encode",
   "tagging": "ติดแท็กฉาก",
+  "aiHint": "ให้ AI แนะนำช่วง",
+  "aiHintN": "ให้ AI แนะนำช่วง {n} เรื่อง",
   "encodeN": "ใส่คิว encode {n} เรื่อง",
   "compareFrames": "เทียบเฟรม",
   "compareFramesN": "เทียบเฟรม {n} ไฟล์",

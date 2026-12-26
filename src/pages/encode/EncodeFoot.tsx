@@ -1,13 +1,14 @@
 /* แถบล่างของหน้า encode ทำพร้อมกันกี่เรื่อง เสร็จแล้วทำอะไร ขนาดรวม และปุ่มเดินคิว (BUGS ข้อ 1069)
    เริ่มไม่ได้บอกเหตุผลติดปุ่มเสมอ เหตุจากค่าที่ขัดกันกดแล้วพาไปเรื่องนั้น */
 import Dropdown, { type DdOption } from "../../components/Dropdown";
-import { IbPause, IbPlay, IbStop, IcInfo, IcPlus } from "../../components/icons";
+import { IbPause, IbPlay, IbStop, IcClock, IcInfo, IcPlus } from "../../components/icons";
 import InfoTip from "../../components/InfoTip";
 import { Keep, Switch } from "../../components/ui";
 import type { EncodeAfter } from "../../lib/api";
 import { estimateOf, useEstimates } from "../../lib/encode/estimates";
 import { useSplitting, useWorkingPart } from "../../lib/encode/queue";
 import { fmtSize } from "../../lib/format";
+import { useHintQueue } from "../../lib/tagging/hintStore";
 import { tip } from "../../lib/tips";
 import type { EncodePg } from "./useEncodePage";
 import { IcCalm, IcDrive, IcFlag, IcMinus, IcParallel, IcWarn } from "../../components/icons/encode";
@@ -101,7 +102,9 @@ export default function EncodeFoot({ pg }: { pg: EncodePg }) {
 /** ขนาดรวมที่คาดกับที่ว่าง หรือเหตุที่เริ่มไม่ได้ */
 function Total({ pg }: { pg: EncodePg }) {
   const { waiting, items, drive, block, acts, queue, select } = pg,
-    { got } = useEstimates();
+    { got } = useEstimates(),
+    // ใครเริ่มก่อนทำจนเสร็จก่อน (แผนแท็กฉากข้อ 1.76 BUGS ข้อ 1231)
+    ai = !!useHintQueue().now?.jobs.some((j) => j.state === "work");
   const refused = acts.refused?.problem;
   if (!queue?.running && refused)
     return (
@@ -132,6 +135,21 @@ function Total({ pg }: { pg: EncodePg }) {
             {block.text}
           </span>
         )}
+      </div>
+    );
+  if (queue?.running && ai && !items.some((x) => x.state === "work"))
+    return (
+      <div
+        className="enc-total"
+        role="status"
+        title="คิว AI ในหน้าติดแท็กเริ่มก่อน จบแล้วเริ่มแปลงให้เอง อยากแปลงเลยพักคิว AI ที่หน้านั้น"
+        data-enc-ai
+      >
+        <b>
+          <IcClock size={13} />
+          รอคิว AI ก่อน
+        </b>
+        <span>จบแล้วเริ่มให้เอง</span>
       </div>
     );
   if (queue?.pausing)

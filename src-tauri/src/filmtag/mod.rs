@@ -3,15 +3,23 @@
 //! 🔴 ไฟล์หนังอ่านอย่างเดียวทั้งโฟลเดอร์ · ไฟล์แท็กที่อ่านไม่ได้ไม่ถือว่าว่าง ไม่เขียนทับ
 //!
 //! book.rs ของเรื่องหนึ่ง body.rs ตรวจของที่หน้าจอส่งมา keep.rs อ่านเขียน same.rs ไฟล์ไหนเป็นเรื่องเดียวกัน
-//! set.rs ค่าตั้ง · map/ แผนที่ภาพจากคีย์เฟรม · desk.rs ของที่ใช้ร่วมกัน cmds.rs คำสั่งของหน้าจอ
+//! poses.rs เมนูท่า ป้ายที่ตั้งเอง ท่าที่เพิ่มเอง ภาพวาด · set.rs ค่าตั้ง · map/ แผนที่ภาพจากคีย์เฟรม · desk.rs ของที่ใช้ร่วมกัน cmds.rs คำสั่งของหน้าจอ
+//! hint/ AI แนะนำช่วง (BUGS ข้อ 1231) เก็บผลแยกจากแท็กของผู้ใช้
 mod body;
 mod book;
 pub mod cmds;
 mod desk;
+pub mod hint;
 mod keep;
 mod map;
+mod poses;
 mod same;
 mod set;
 
-pub use cmds::followed;
 pub use set::TagSet;
+
+/// ไฟล์หนังที่เปลี่ยนชื่อ ย้าย หรือห่อใหม่จากในโปรแกรม แท็กตามไปก่อน แล้วผลของ AI ใช้คีย์ใหม่ของแท็ก
+pub fn followed(app: &tauri::AppHandle, pairs: &[(String, String)]) {
+    cmds::followed(app, pairs);
+    hint::followed(app, pairs);
+}

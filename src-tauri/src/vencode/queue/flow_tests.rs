@@ -240,6 +240,24 @@ fn stopping_the_only_one_never_powers_off() {
 
 /// ปิดโปรแกรมกลางคิว เรื่องที่ทำอยู่เป็นรอในไฟล์ ถือตัวกันปิดไว้จนจดเสร็จ · เปิดใหม่คิวครบ ไม่เริ่มเอง กดเริ่มทำต่อได้
 #[test]
+fn the_ai_queue_that_started_first_goes_first() {
+    let b = bench("venc-q-ai");
+    b.add(&["a", "b"]);
+    b.world.ai.store(true, Ordering::SeqCst);
+    b.queue.start(None).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    assert_eq!(b.states(), "a wait b wait", "รอ AI อยู่ ยังไม่หยิบ");
+    b.queue.stop(None).unwrap();
+    b.until_idle();
+    assert!(b.world.log().is_empty(), "หยุดระหว่างรอได้");
+    b.queue.start(None).unwrap();
+    b.world.ai.store(false, Ordering::SeqCst);
+    b.until_idle();
+    assert_eq!(b.states(), "a done b done");
+}
+
+/// ปิดโปรแกรมกลางทาง
+#[test]
 fn closing_puts_the_current_one_back() {
     let b = bench("venc-q-close");
     b.world.act("b", Act::Hold);

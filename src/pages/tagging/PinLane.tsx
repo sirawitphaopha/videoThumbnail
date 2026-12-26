@@ -7,6 +7,7 @@ import type { TagPin } from "../../lib/api";
 import { clock1 } from "../../lib/scene/scale";
 import { dropPin, patchPin, pinName } from "../../lib/tagging/pins";
 import WordMenu from "../scene/WordMenu";
+import CardRow from "./CardRow";
 import type { PinProps } from "./PinTools";
 import { usePinPlay } from "./usePinPlay";
 
@@ -14,6 +15,8 @@ type LaneProps = PinProps & {
   /** ตำแหน่งของเฟรมบนแถวเป็นจุด นอกจอได้ค่าติดลบหรือเกิน width */
   x: (frame: number) => number;
   width: number;
+  /** จุดที่ AI ได้ยิน อยู่แถวเดียวกัน */
+  children?: ReactNode;
 };
 const HALF = 9;
 const hold = (e: React.PointerEvent) => e.stopPropagation();
@@ -27,7 +30,7 @@ export default function PinLane(p: LaneProps) {
     cur = pins.find((q) => q.id === open);
   return (
     <div className="tg-lane tg-pinlane" data-tg-lane="pin">
-      {!pins.length && <em>แถวฉากเสร็จ ยังไม่มีหมุด</em>}
+      {!pins.length && !p.children && <em>แถวฉากเสร็จ ยังไม่มีหมุด</em>}
       {pins.map((q) => {
         const left = x(q.frame),
           to = q.end === null ? left : x(frameAt(q.end));
@@ -57,6 +60,7 @@ export default function PinLane(p: LaneProps) {
           </span>
         );
       })}
+      {p.children}
       {cur && (
         // การ์ดลอยอยู่นอกแถว แต่การกดยังส่งขึ้นมาถึงเส้นเวลา ไม่กันไว้หนังกระโดดไปตรงที่กด
         <span onPointerDown={hold}>
@@ -72,20 +76,7 @@ export default function PinLane(p: LaneProps) {
 type CardProps = PinProps & { pin: TagPin; show: ReturnType<typeof usePinPlay>; onClose: () => void };
 function Card({ pin, show, saves, why, onClose }: CardProps) {
   const on = show.pin?.id === pin.id,
-    name = pinName(pin),
-    row = (id: string, icon: ReactNode, text: string, off: string | null, run: () => void, tip?: string) => (
-      <button
-        type="button"
-        className={"opt" + (off ? " off" : "")}
-        aria-disabled={!!off || undefined}
-        title={off ?? tip}
-        onClick={() => !off && run()}
-        data-tg-pindo={id}
-      >
-        {icon}
-        {text}
-      </button>
-    );
+    name = pinName(pin);
   return (
     <div className="tg-pincard" data-tg-pincard={pin.id}>
       <div className="sp-mhead">
@@ -95,53 +86,64 @@ function Card({ pin, show, saves, why, onClose }: CardProps) {
           {pin.end !== null && ` จบที่ ${clock1(pin.end * 1000)}`}
         </small>
       </div>
-      {on
-        ? row("stop", <IbStop size={15} />, "หยุดดู", null, show.stop)
-        : row(
-            "play",
-            <IbPlayLine size={15} />,
-            "ดูฉากเสร็จ",
-            null,
-            () => {
-              onClose();
-              show.watch(pin);
-            },
-            "เริ่มก่อนหมุดหนึ่งนาที",
-          )}
-      {row(
-        "end",
-        <IbTick size={15} />,
-        "ให้จบที่ภาพที่เห็นอยู่",
-        show.endWhy(pin),
-        () => show.endHere(pin),
-        "ดูหมุดนี้ครั้งหน้าจบตรงนี้",
+      {on ? (
+        <CardRow id="stop" icon={<IbStop size={15} />} onRun={show.stop}>
+          หยุดดู
+        </CardRow>
+      ) : (
+        <CardRow
+          id="play"
+          icon={<IbPlayLine size={15} />}
+          title="เริ่มก่อนหมุดหนึ่งนาที"
+          onRun={() => {
+            onClose();
+            show.watch(pin);
+          }}
+        >
+          ดูฉากเสร็จ
+        </CardRow>
       )}
-      {pin.end !== null &&
-        row(
-          "unend",
-          <IcClose size={14} />,
-          "เอาจุดจบออก",
-          why,
-          () => void saves.change(`เอาจุดจบของ${name}ออก`, (b) => patchPin(b, pin.id, { end: null })),
-        )}
-      {row(
-        "like",
-        <IcLike size={15} fill={pin.liked} stroke={pin.liked ? LIKE_PINK : "currentColor"} />,
-        pin.liked ? "เอาหัวใจออก" : "ชอบฉากนี้",
-        why,
-        () => void saves.change(pin.liked ? "เอาหัวใจออก" : "กดหัวใจ", (b) => patchPin(b, pin.id, { liked: !pin.liked })),
+      <CardRow
+        id="end"
+        icon={<IbTick size={15} />}
+        off={show.endWhy(pin)}
+        title="ดูหมุดนี้ครั้งหน้าจบตรงนี้"
+        onRun={() => show.endHere(pin)}
+      >
+        ให้จบที่ภาพที่เห็นอยู่
+      </CardRow>
+      {pin.end !== null && (
+        <CardRow
+          id="unend"
+          icon={<IcClose size={14} />}
+          off={why}
+          onRun={() => void saves.change(`เอาจุดจบของ${name}ออก`, (b) => patchPin(b, pin.id, { end: null }))}
+        >
+          เอาจุดจบออก
+        </CardRow>
       )}
-      {row(
-        "drop",
-        <IbTrash size={15} />,
-        "ลบหมุดนี้",
-        why,
-        () => {
+      <CardRow
+        id="like"
+        icon={<IcLike size={15} fill={pin.liked} stroke={pin.liked ? LIKE_PINK : "currentColor"} />}
+        off={why}
+        onRun={() =>
+          void saves.change(pin.liked ? "เอาหัวใจออก" : "กดหัวใจ", (b) => patchPin(b, pin.id, { liked: !pin.liked }))
+        }
+      >
+        {pin.liked ? "เอาหัวใจออก" : "ชอบฉากนี้"}
+      </CardRow>
+      <CardRow
+        id="drop"
+        icon={<IbTrash size={15} />}
+        off={why}
+        title="กดผิดเลิกทำได้"
+        onRun={() => {
           onClose();
           void saves.change(`ลบ${name}`, (b) => dropPin(b, pin.id));
-        },
-        "กดผิดเลิกทำได้",
-      )}
+        }}
+      >
+        ลบหมุดนี้
+      </CardRow>
     </div>
   );
 }

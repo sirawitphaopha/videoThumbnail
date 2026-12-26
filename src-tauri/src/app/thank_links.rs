@@ -15,6 +15,18 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     ),
     ("mpv.io", "https://mpv.io/"),
     (
+        "huggingface.co/fancyfeast/joytag",
+        "https://huggingface.co/fancyfeast/joytag",
+    ),
+    (
+        "github.com/ggml-org/whisper.cpp",
+        "https://github.com/ggml-org/whisper.cpp",
+    ),
+    (
+        "github.com/YuanGongND/ast",
+        "https://github.com/YuanGongND/ast",
+    ),
+    (
         "github.com/cubicibo/SUPer",
         "https://github.com/cubicibo/SUPer",
     ),

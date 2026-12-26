@@ -42,6 +42,8 @@ pub trait Host: Send + Sync + 'static {
     fn adult(&self, path: &str) -> bool;
     /// โปรแกรมกำลังปิด
     fn closing(&self) -> bool;
+    /// คิว AI ของหน้าติดแท็กเริ่มก่อนและยังเดินอยู่ ใครเริ่มก่อนทำจนเสร็จก่อน (BUGS ข้อ 1231)
+    fn ai_busy(&self) -> bool;
     /// ของที่ถือไว้ตลอดเวลาที่คิวเดิน สร้างกับทิ้งในเธรดของคิว · ตัวถามก่อนปิดโปรแกรม กับตัวกันเครื่องหลับ
     fn hold(&self) -> Box<dyn Any>;
     fn trash(&self, file: &Path) -> Result<(), String>;

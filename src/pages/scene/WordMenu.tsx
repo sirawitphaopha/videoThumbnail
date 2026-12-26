@@ -11,14 +11,21 @@ type MenuProps = {
   label: string;
   /** กว้างตายตัว ชิดขอบขวาของปุ่ม */
   width?: number;
+  /** ชิดขอบซ้ายของปุ่มแทน */
+  fromLeft?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
-export default function WordMenu({ from, label, width, onClose, children }: MenuProps) {
+export default function WordMenu({ from, label, width, fromLeft, onClose, children }: MenuProps) {
   const panel = useRef<HTMLDivElement>(null),
     place = useDropPlacement(true, from, panel),
     // เปิดแล้วจึงมีเมนูนี้ ปุ่มอยู่บนจอแล้วเสมอ
-    [at] = useState(() => from.current?.getBoundingClientRect() ?? null);
+    [at] = useState(() => from.current?.getBoundingClientRect() ?? null),
+    // ปุ่มชิดขอบจอ เมนูถอยเข้ามาให้เห็นทั้งใบ
+    left =
+      width && at
+        ? Math.max(8, Math.min(fromLeft ? at.left : at.right - width, window.innerWidth - width - 8))
+        : at?.left;
   useEscClose(true, onClose);
   // กดในเมนูไม่ปิด กดที่ช่องเดิมก็ไม่ปิด
   const inside = useRef<HTMLElement | null>(null);
@@ -35,8 +42,7 @@ export default function WordMenu({ from, label, width, onClose, children }: Menu
       role="listbox"
       aria-label={label}
       style={{
-        left: width ? undefined : at?.left,
-        right: width && at ? window.innerWidth - at.right : undefined,
+        left,
         width: width ?? at?.width,
         maxHeight: Math.min(place.max, 420),
         ...(place.up ? { bottom: at ? window.innerHeight - at.top + 6 : 0 } : { top: at ? at.bottom + 6 : 0 }),

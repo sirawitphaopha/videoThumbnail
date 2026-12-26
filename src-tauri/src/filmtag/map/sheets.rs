@@ -5,6 +5,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use super::cuts::Cut;
 use crate::app::store::write_atomic;
 
 pub const COLS: usize = 10;
@@ -19,6 +20,11 @@ pub struct Sheets {
     /// กว้างกับสูงของช่องหนึ่งช่อง
     pub tile: [u32; 2],
     pub done: bool,
+    /// เวลาของคีย์เฟรมที่เป็นจอดำ รวมภาพที่ไม่ได้ลงแผ่น · จอดำคั่นซีนสั้นกว่าระยะห่างของภาพบนแผ่น
+    pub dark: Vec<f64>,
+    /// เส้นแบ่งซีน คิดเมื่อมีแผ่นครบ
+    #[serde(default)]
+    pub cuts: Option<Vec<Cut>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -33,6 +39,8 @@ pub struct Shown {
     pub rows: usize,
     pub tile: [u32; 2],
     pub sheets: Vec<Sheet>,
+    /// ยังไม่ครบเป็นค่าว่าง
+    pub cuts: Vec<Cut>,
     pub done: bool,
 }
 
@@ -64,6 +72,11 @@ pub fn touch(home: &Path) {
 }
 
 impl Sheets {
+    /// แผ่นครบและแบ่งซีนแล้ว
+    pub fn whole(&self) -> bool {
+        self.done && self.cuts.is_some()
+    }
+
     pub fn shown(&self, home: &Path) -> Shown {
         let sheet = |(n, times): (usize, &[f64])| Sheet {
             path: file_of(home, n).to_string_lossy().to_string(),
@@ -74,7 +87,8 @@ impl Sheets {
             rows: ROWS,
             tile: self.tile,
             sheets: self.times.chunks(PER).enumerate().map(sheet).collect(),
-            done: self.done,
+            cuts: self.cuts.clone().unwrap_or_default(),
+            done: self.whole(),
         }
     }
 }

@@ -5,6 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync 
 import { join } from "node:path";
 import { DATA, sleep } from "./check-encode-live/guard.mjs";
 import { openLive, rescan } from "./check-scene/live.mjs";
+import { tryAi } from "./check-tagging/live-ai.mjs";
 import { cutsOf, lengthOf, taggingMedia } from "./make-test-media/tagging-files.mjs";
 
 const SHOTS = "test-media/ผลเทส/แท็กฉาก/ภาพ-จริง",
@@ -23,15 +24,32 @@ const L = await openLive("tagging", SHOTS),
   opened = () => invoke("filmtag_open", { path: file, movie: null }),
   secs = (from) => ((Date.now() - from) / 1000).toFixed(1);
 
-/** ไฟล์แท็กบนดิสก์ของหนังเทส */
-const ours = () =>
+/** ไฟล์แท็กบนดิสก์ของหนังเทส · ในโฟลเดอร์มีโฟลเดอร์ย่อยของ AI ด้วย */
+const ours = (mark = JSON.stringify(TEMP).slice(1, -1)) =>
   existsSync(TAGS)
-    ? readdirSync(TAGS)
-        .map((f) => join(TAGS, f))
-        .filter((f) => readFileSync(f, "utf8").includes(JSON.stringify(TEMP).slice(1, -1)))
+    ? readdirSync(TAGS, { withFileTypes: true })
+        .filter((f) => f.isFile())
+        .map((f) => join(TAGS, f.name))
+        .filter((f) => readFileSync(f, "utf8").includes(mark))
     : [];
+/** เอาแท็กของหนังเทสออกจากโปรแกรมก่อน แล้วค่อยลบไฟล์ · รวมของที่ค้างจากรอบที่ล้มกลางทาง */
+async function wipe() {
+  const left = (await invoke("filmtag_all")).filter((x) => x.file.path.includes("scene-live-"));
+  for (const {
+    movie,
+    file: { path },
+  } of left) {
+    // รอบที่ล้มไปแล้ว หนังเทสถูกลบ เปิดมาล้างไม่ได้ ลบไฟล์แล้วของในโปรแกรมหายเองตอนปิดเปิด
+    const got = await invoke("filmtag_open", { path, movie }).catch(() => null);
+    if (!got) continue;
+    const { rev } = got.tags;
+    await invoke("filmtag_save", { path, movie, rev, body: { spans: [], pins: [], cuts: null, done: false } });
+  }
+  for (const f of ours("scene-live-")) rmSync(f, { force: true });
+}
 
 try {
+  await wipe();
   mkdirSync(dir, { recursive: true });
   copyFileSync(taggingMedia("long"), file);
   const { settings } = await invoke("get_settings");
@@ -69,11 +87,19 @@ try {
       times.every((x, i) => !i || (x > times[i - 1] && x - times[i - 1] < 8)),
     [times.length, times[0], times.at(-1)],
   );
+  const sure = map.cuts.filter((x) => x.sure).map((x) => x.at);
+  check(
+    "แบ่งซีนให้เองตรงห้องที่เปลี่ยน",
+    cutsOf("long").every((at) => sure.some((x) => Math.abs(x - at) < 20)) && sure.length <= cutsOf("long").length + 1,
+    [cutsOf("long"), sure],
+  );
   await sleep(400);
   await c.shot(join(SHOTS, "แผนที่ทั้งเรื่อง.png"));
   const again = Date.now();
   await invoke("filmtag_map", { path: file });
   check("เปิดซ้ำใช้ของเดิม", Date.now() - again < 500, Date.now() - again);
+
+  await tryAi(L, { file, shot: (name) => c.shot(join(SHOTS, `${name}.png`)) });
 
   // กดช่องแล้วตัวเล่นไปถูกเวลา
   const cell = await c.evaluate(`Number(document.querySelectorAll("[data-tg-cell]")[17].dataset.tgCell)`);
@@ -186,7 +212,8 @@ try {
   check("ทำจนจบ", false, e.message);
 } finally {
   // โปรแกรมยังถือเล่มว่างไว้ แต่เล่มว่างไม่ขึ้นรายการไหน ลบไฟล์แล้วไม่เขียนกลับ
-  for (const f of ours()) rmSync(f, { force: true });
-  check("ไม่เหลือแท็กของหนังเทส", !ours().length);
+  // กวาดไม่ได้ก็ยังต้องคืนคลังให้ครบ
+  await wipe().catch((e) => check("กวาดแท็กของหนังเทส", false, e.message));
+  check("ไม่เหลือแท็กของหนังเทส", !ours("scene-live-").length);
   await L.finish();
 }

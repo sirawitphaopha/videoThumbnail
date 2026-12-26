@@ -190,6 +190,9 @@ Copy-Item -LiteralPath (Join-Path $root 'vendor\bdsup2sub\LICENSE.txt') -Destina
 # ระบบ OCR ซับรูป แตกจาก vendor\ocr ลง tools\ocr (สคริปต์แยก รันเดี่ยวได้)
 & (Join-Path $PSScriptRoot 'fetch-ocr-tools.ps1')
 
+# JoyTag โมเดลดูภาพของ AI แนะนำช่วง แตกลง tools\joytag (สคริปต์แยก รันเดี่ยวได้)
+& (Join-Path $PSScriptRoot 'fetch-joytag.ps1')
+
 # libheif ตัวจริงสำหรับบันทึกรูปกราฟเป็น HEIC เช็ก hash กับลายเซ็นในตัวนั้น
 & (Join-Path $PSScriptRoot 'fetch-heif.ps1')
 
@@ -213,6 +216,7 @@ $sources = @"
 - gifski 1.34.0 (gifski.exe ตัวทำภาพเคลื่อนไหว GIF) ชุด gifski-1.34.0.tar.xz จาก https://github.com/ImageOptim/gifski/releases · สัญญา AGPL รุ่น 3 หรือใหม่กว่า (licenses\gifski-AGPL-3.0.txt) · โปรแกรมเรียกเป็นไฟล์แยก · ซอร์สโค้ด https://github.com/ImageOptim/gifski
 - BDSup2Sub++ 1.0.5 (โฟลเดอร์ bdsup2sub ตัวแปลงซับภาพเป็นซับภาพ VobSub PGS BDN XML) ชุด bdsup2subplusplus-1.0.5-mingw-64bit.zip จาก https://github.com/TheGreatMcPain/BDSup2SubPlusPlus/releases · สัญญา Apache 2.0 (licenses\BDSup2SubPlusPlus-Apache-2.0.txt) · ข้างในรวม Qt ไว้ในตัว (LGPL) · ซอร์สโค้ด https://github.com/TheGreatMcPain/BDSup2SubPlusPlus
 - ระบบ OCR ซับรูป (โฟลเดอร์ ocr) · ONNX Runtime 1.32.0 CPU (onnxruntime.dll) จาก https://github.com/microsoft/onnxruntime/releases สัญญา MIT (licenses\onnxruntime-MIT.txt) · โมเดล PaddleOCR แบบ ONNX ของ PaddlePaddle บน https://huggingface.co/PaddlePaddle (แนบ PP-OCRv6 tiny small medium rec det · PP-OCRv5 mobile rec ของ th en · PP-LCNet textline_ori · ภาษาอื่นของ PP-OCRv5 ผู้ใช้โหลดในโปรแกรมจากที่เดียวกัน) สัญญา Apache 2.0 · Tesseract 5.5.3 แบบไม่ต้องติดตั้งจาก https://github.com/SubtitleEdit/support-files/releases (tesseract553) สัญญา Apache 2.0 ซอร์สโค้ด https://github.com/tesseract-ocr/tesseract · ข้างใน Tesseract มีห้องสมุดของ MSYS2 (Leptonica BSD 2 ข้อ libpng libjpeg libtiff libwebp zlib libcurl libarchive และอื่น ๆ สัญญาแบบเปิด) · ชุดภาษา eng tha jpn jpn_vert osd จาก https://github.com/tesseract-ocr/tessdata_best สัญญา Apache 2.0 · พจนานุกรม Hunspell en_US en_GB th_TH จาก https://github.com/LibreOffice/dictionaries สัญญาตามไฟล์ licenses\Hunspell-README_*.txt · ฐาน nOCR Binary OCR รายการแก้คำ OCR ชื่อเฉพาะ รายการแยกคำ จาก https://github.com/SubtitleEdit/subtitleedit (commit 0a323e27) สัญญา MIT (licenses\SubtitleEdit-OCR-MIT.txt) · ค่า SHA-256 ทุกไฟล์อยู่ใน vendor\ocr\manifest.json
+- JoyTag (โฟลเดอร์ joytag โมเดลดูภาพของ AI แนะนำช่วง) จาก https://huggingface.co/fancyfeast/joytag commit 6b7f1633 · สัญญา Apache 2.0 (licenses\JoyTag-Apache-2.0.txt)
 - Microsoft Visual C++ runtime 14.51 (msvcp140.dll vcruntime140.dll vcruntime140_1.dll มีลายเซ็น Microsoft) แนบให้ heif.dll เปิดได้บนเครื่องที่ไม่มี Visual C++ Redistributable · เงื่อนไขอยู่ใน licenses\MSVC-Runtime-LICENSE.txt
 "@
 Set-Content -LiteralPath (Join-Path $lic 'SOURCES.txt') -Value $sources -Encoding UTF8

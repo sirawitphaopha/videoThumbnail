@@ -7,6 +7,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::cuts::{DARK, divide};
 use super::sheets::{COLS, PER, ROWS, Sheets, file_of, read, write};
 use crate::app::lock::LockExt;
 use crate::app::tools::{explain_fail, tool_command, tool_lines, tool_succeeded};
@@ -20,6 +21,8 @@ const SPARSE: f64 = 4.0;
 /// ทำต่อจากที่ค้าง เริ่มอ่านก่อนภาพสุดท้ายเท่านี้ ไฟล์ .ts กระโดดแล้วเลยจุดที่ขอได้หลายวินาที
 const BACK: f64 = 15.0;
 const WIDE: u32 = 160;
+/// ชื่อตัวพิมพ์ความสว่างในข้อความของ ffmpeg
+const LIGHT: &str = "metadata@light";
 const LOOK: Duration = Duration::from_millis(120);
 const PATIENCE: Duration = Duration::from_secs(60);
 /// บรรทัดท้ายที่เก็บไว้บอกเหตุผล
@@ -29,6 +32,9 @@ const LOG_LINES: usize = 40;
 #[derive(Default)]
 struct Said {
     times: Vec<f64>,
+    /// เวลาของคีย์เฟรมที่เพิ่งอ่าน รอความสว่างในบรรทัดถัดไป
+    key: Option<f64>,
+    dark: Vec<f64>,
     log: std::collections::VecDeque<String>,
 }
 
@@ -46,6 +52,7 @@ pub fn run(
     let sheets = have.times.len() / PER;
     have.times.truncate(sheets * PER);
     have.done = false;
+    have.cuts = None;
     // แผ่นที่ค้างจากรอบก่อนแต่ยังไม่ได้จดเวลา ลบก่อน ไม่งั้นนึกว่าเป็นของรอบนี้
     for n in sheets.. {
         if std::fs::remove_file(file_of(home, n)).is_err() {
@@ -55,6 +62,8 @@ pub fn run(
     let zero = head_of(tools, film, PATIENCE)?.start;
     let light = sdr_pre(&color_of(tools, film));
     let after = have.times.last().copied();
+    have.dark
+        .retain(|at| after.is_some_and(|after| *at <= after));
     let mut child = tool_command(
         tools,
         "ffmpeg",
@@ -131,9 +140,12 @@ pub fn run(
         };
         return Err(Miss::Broken(why));
     }
+    let fresh = |at: &&f64| after.is_none_or(|after| **at > after);
+    have.dark.extend(said.dark.iter().filter(fresh));
     // ไฟล์เสียกลางเรื่อง ภาพก่อนจุดเสียยังใช้ได้ จึงนับว่าจบ
     have.done = true;
     size(&mut have, home);
+    have.cuts = Some(divide(home, &have));
     write(home, &have).map_err(Miss::Broken)
 }
 
@@ -147,20 +159,30 @@ fn size(have: &mut Sheets, home: &Path) {
 }
 
 fn hear(said: &mut Said, line: &str, zero: f64) {
-    if let Some((_, rest)) = line.split_once(" pts_time:") {
-        let time = rest
-            .split_whitespace()
-            .next()
-            .and_then(|t| t.parse::<f64>().ok());
-        if let Some(time) = time.filter(|t| t.is_finite()) {
-            said.times.push((time - zero).max(0.0));
+    if line.contains(LIGHT) {
+        if let Some((_, light)) = line.split_once("YAVG=") {
+            let light = light.trim().parse::<f64>().unwrap_or(f64::NAN);
+            let at = said.key.take().filter(|_| light < DARK * 255.0);
+            said.dark.extend(at);
+        } else {
+            said.key = time_in(line, zero);
         }
+        return;
+    }
+    if line.contains(" pts_time:") {
+        said.times.extend(time_in(line, zero));
         return;
     }
     if said.log.len() == LOG_LINES {
         said.log.pop_front();
     }
     said.log.push_back(line.trim_end().to_string());
+}
+
+fn time_in(line: &str, zero: f64) -> Option<f64> {
+    let (_, rest) = line.split_once("pts_time:")?;
+    let time: f64 = rest.split_whitespace().next()?.parse().ok()?;
+    time.is_finite().then(|| (time - zero).max(0.0))
 }
 
 fn args(
@@ -183,10 +205,10 @@ fn args(
     args.push("-i".into());
     args.push(film.into());
     args.extend(words("-map 0:V:0 -an -sn -vf".into()));
-    // ย่อก่อนแปลงแสง หนัง 4K HDR จะได้ไม่ช้า
+    // ย่อก่อนแปลงแสง หนัง 4K HDR จะได้ไม่ช้า · วัดความสว่างของคีย์เฟรมทุกภาพก่อนคัด
     args.push(
         format!(
-            "select='{pick}',showinfo=checksum=0,{},scale={WIDE}:-2:flags=area,{light}format=yuvj420p,tile={COLS}x{ROWS}",
+            "{},scale={WIDE}:-2:flags=area,{light}format=yuvj420p,signalstats,{LIGHT}=print:key=lavfi.signalstats.YAVG,select='{pick}',showinfo=checksum=0,tile={COLS}x{ROWS}",
             full_filter()
         )
         .into(),

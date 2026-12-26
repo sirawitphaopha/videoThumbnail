@@ -2,6 +2,7 @@
 import { memo, useState, useSyncExternalStore } from "react";
 import { IcScene } from "../../components/icons/encode";
 import { IcFold, IcUnfold } from "../../components/icons/scene";
+import { IcJoinUp } from "../../components/icons/tagging";
 import { PoseIcon } from "../../components/icons/poses";
 import { picLane } from "../../lib/scene/pics";
 import { minutes, secLabel, stamp, type CellRow, type HeadRow, type Section } from "../../lib/tagging/mapCalc";
@@ -22,12 +23,24 @@ type HeadProps = {
   row: HeadRow;
   /** แบ่งซีนไว้แล้ว */
   many: boolean;
+  /** โปรแกรมแบ่งให้ ผู้ใช้ยังไม่ได้แก้ */
+  auto: boolean;
+  /** เอาเส้นแบ่งต้นซีนนี้ออก · null แก้ไม่ได้ */
+  onJoin: ((at: number) => void) | null;
   /** ขยายต่อได้อีก */
   canOpen: boolean;
   onOpen: (s: Section) => void;
   onFold: () => void;
 };
-export const Head = memo(function Head({ row: { section: s }, many, canOpen, onOpen, onFold }: HeadProps) {
+export const Head = memo(function Head({
+  row: { section: s },
+  many,
+  auto,
+  onJoin,
+  canOpen,
+  onOpen,
+  onFold,
+}: HeadProps) {
   const name = [many && `ซีนที่ ${s.n}`, NAMES[s.piece]].filter(Boolean).join(" ") || "ทั้งเรื่อง",
     wide = many || s.piece !== "whole";
   return (
@@ -39,7 +52,20 @@ export const Head = memo(function Head({ row: { section: s }, many, canOpen, onO
       <span>เริ่ม {stamp(s.from)}</span>
       <span>ยาว {minutes(s.to - s.from)}</span>
       {!s.row && <span>ช่องละ {secLabel(s.sec)}</span>}
+      {many && auto && s.n === 1 && <span className="auto">โปรแกรมแบ่งซีนให้ แก้ได้</span>}
       <i />
+      {many && s.n > 1 && onJoin && (s.piece === "whole" || s.piece === "before") && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          title="เอาเส้นแบ่งตรงนี้ออก ซีนนี้ต่อกับซีนก่อนหน้า"
+          onClick={() => onJoin(s.from)}
+          data-tg-join={s.n}
+        >
+          <IcJoinUp size={14} />
+          รวมกับซีนก่อน
+        </button>
+      )}
       {s.open ? (
         <button type="button" className="btn btn-ghost btn-sm" onClick={onFold} data-tg-fold>
           <IcFold size={14} />
@@ -70,8 +96,10 @@ type RowProps = {
   /** ช่องแรกกับช่องสุดท้ายที่อยู่ในช่วงที่เลือก เช่น 2-5 ไม่มีเป็นว่าง */
   cover: string;
   cellW: number;
+  /** จุดที่น่าจะเปลี่ยนซีนในแถวนี้ ลำดับช่อง:วินาที เว้นวรรค ไม่มีเป็นว่าง */
+  maybe: string;
 };
-export const Cells = memo(function Cells({ row, far, tiles, on, marks, cover, cellW }: RowProps) {
+export const Cells = memo(function Cells({ row, far, tiles, on, marks, cover, cellW, maybe }: RowProps) {
   if (far) return <div className="tg-row" data-far />;
   const [first, last] = cover ? cover.split("-").map(Number) : [-1, -2];
   return (
@@ -100,6 +128,20 @@ export const Cells = memo(function Cells({ row, far, tiles, on, marks, cover, ce
             {row.exact && <Exact t={from} />}
             {mark && <Marks mark={mark} cellW={cellW} />}
             <span className="tg-time">{at}</span>
+            {maybe
+              .split(" ")
+              .filter((x) => x.startsWith(`${i}:`))
+              .map((x) => (
+                <span
+                  key={x}
+                  className="tg-maybe"
+                  title="สีของภาพเปลี่ยนตรงนี้ น่าจะขึ้นซีนใหม่ กดเพื่อแบ่งซีน"
+                  data-tg-maybe={x.slice(x.indexOf(":") + 1)}
+                >
+                  <IcScene size={12} />
+                  แบ่ง
+                </span>
+              ))}
           </button>
         );
       })}

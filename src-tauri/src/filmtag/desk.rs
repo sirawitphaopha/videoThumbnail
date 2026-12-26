@@ -6,8 +6,10 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::book::{Book, Place, Shown};
+use super::hint::Hints;
 use super::keep::Keep;
 use super::map::{Maps, Site};
+use super::poses::Poses;
 use crate::app::jobs::Jobs;
 use crate::app::tools::tools_dir;
 use crate::scene::{self, Sought};
@@ -15,6 +17,8 @@ use crate::scene::{self, Sought};
 pub struct Desk {
     pub keep: Keep,
     pub maps: Arc<Maps>,
+    pub poses: Poses,
+    pub hints: Hints,
 }
 
 /// เรื่องหนึ่งในรายการรวม
@@ -33,10 +37,13 @@ impl Desk {
         }
         let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
         let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+        let tags = data.join("scene-tags");
         // เรียกพร้อมกันสองทาง ตัวที่มาทีหลังถูกทิ้ง ทุกคนได้ตัวเดียวกัน
         app.manage(Arc::new(Self {
-            keep: Keep::new(data.join("scene-tags")),
+            hints: Hints::new(app, &tags, &local)?,
+            keep: Keep::new(tags),
             maps: Arc::new(Maps::new(local.join("film-map"))),
+            poses: Poses::new(&data),
         }));
         Ok(app.state::<Arc<Self>>().inner().clone())
     }

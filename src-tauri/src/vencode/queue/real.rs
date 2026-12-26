@@ -118,6 +118,9 @@ impl Host for Real {
     fn closing(&self) -> bool {
         self.jobs().cancelled()
     }
+    fn ai_busy(&self) -> bool {
+        crate::filmtag::hint::desk::busy(&self.0)
+    }
     fn hold(&self) -> Box<dyn Any> {
         Box::new((self.jobs().start(), power::stay_awake()))
     }

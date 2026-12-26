@@ -1,5 +1,5 @@
 /* ชื่อเรื่องกับปุ่มของหน้าติดแท็ก อยู่บนแถบชื่อโปรแกรมแบบเดียวกับหน้าดูหนังและหน้าฉาก (BUGS ข้อ 1229) */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { IcFile } from "../../components/icons";
 import { IcTag } from "../../components/icons/guide";
@@ -23,8 +23,10 @@ type TopProps = {
   locked: string | null;
   saves: Saves;
   onOther: () => void;
+  /** ปุ่มของ AI */
+  children?: ReactNode;
 };
-export default function TagTop({ film, rec, tags, length, locked, saves, onOther }: TopProps) {
+export default function TagTop({ film, rec, tags, length, locked, saves, onOther, children }: TopProps) {
   const [slot] = useState(() => document.querySelector<HTMLElement>("[data-ttl-slot]")),
     cover = rec?.thumb ?? rec?.linked?.[0]?.thumb ?? null,
     done = !!tags?.done,
@@ -53,6 +55,7 @@ export default function TagTop({ film, rec, tags, length, locked, saves, onOther
         </div>
       </div>
       <span className="wspace" />
+      {children}
       <button
         type="button"
         className={"btn btn-sm " + (locked ? "btn-ghost sp-off" : done ? "btn-ghost tg-done" : "btn-ghost")}

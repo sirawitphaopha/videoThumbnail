@@ -12,6 +12,7 @@ import { sendCompare, sendEncode, sendTagging, type EncodeFile } from "../../lib
 import { openLinkRow } from "../../lib/linkJob";
 import type { useSettings } from "../../lib/settings";
 import type { MenuAct } from "./MovieMenu";
+import { sendHints } from "./sendHints";
 
 export type Opts = {
   adult?: boolean;
@@ -110,6 +111,9 @@ export function runMenuAct(a: MenuAct, m: Movie, c: MenuCtx) {
       break;
     case "tagging":
       sendTagging({ path: m.path, movie: m.id });
+      break;
+    case "aiHint":
+      void sendHints([m], c);
       break;
     case "compare":
       sendCompare({ files: [{ path: m.path, id: m.id }] });

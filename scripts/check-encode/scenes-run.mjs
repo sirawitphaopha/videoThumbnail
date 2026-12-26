@@ -248,7 +248,30 @@ async function power(t) {
   });
 }
 
+/** คิว AI ของหน้าติดแท็กเริ่มก่อน คิวนี้รอ และบอกว่ารออะไร (BUGS ข้อ 1231) */
+async function afterAi(t) {
+  const tell = (state, running) =>
+    t.enc(
+      ([state, running]) => {
+        window.__emit("film-hint-queue", { jobs: [{ id: "ai", state }], running: true, waits: null });
+        window.__emit("venc-queue", { ...structuredClone(window.__enc.queue), running });
+      },
+      [state, running],
+    );
+  await t.part("รอ AI", async () => {
+    await tell("work", true);
+    t.check("กดเริ่มแล้วบอกว่ารอ AI", await t.reads("[data-enc-ai]", /รอคิว AI ก่อน/));
+    await t.layout("แถบล่างตอนรอ AI", ".enc-total");
+    await t.shot("รอ-AI");
+    await tell("done", true);
+    t.check("AI เสร็จแล้วข้อความหายไป", await t.until(() => !document.querySelector("[data-enc-ai]")));
+    await tell("work", false);
+    t.check("ยังไม่กดเริ่ม ไม่บอกว่ารอ", await t.until(() => !document.querySelector("[data-enc-ai]")));
+  });
+}
+
 export const runScenes = [
+  { name: "รอคิว AI", run: afterAi, sim: { seed: [{ file: "main" }] } },
   {
     name: "เดินคิว",
     run,

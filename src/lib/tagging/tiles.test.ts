@@ -9,6 +9,7 @@ const sheet = (n: number) => ({ path: `s${n}`, times: [0, 1, 2, 3].map((i) => (n
     rows: 2,
     tile: [160, 90],
     sheets: Array.from({ length: n }, (_, i) => sheet(i)),
+    cuts: [],
     done,
   }),
   urls = ["a", "b"];

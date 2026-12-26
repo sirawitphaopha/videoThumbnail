@@ -1,0 +1,70 @@
+/* เส้นแบ่งซีน บนแถวเหนือแถบภาพและบนแผนที่ (pages/tagging/CutLines.tsx MapRow.tsx BUGS ข้อ 1231) */
+.tg-cut {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px solid var(--txt2);
+  pointer-events: none;
+}
+.tg-cut.maybe {
+  border-left: 1px dashed var(--txt3);
+}
+/* หัวเส้นไว้จับ พื้นที่จับกว้างกว่าที่เห็น */
+.tg-cut.grab::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -7px;
+  width: 12px;
+  height: 9px;
+  border-radius: 0 0 4px 4px;
+  background: var(--txt2);
+  outline: 3px solid transparent;
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.tg-cut.grab:hover,
+.tg-cut.held {
+  border-left-color: var(--accent);
+}
+.tg-cut.grab:hover::before,
+.tg-cut.held::before {
+  background: var(--accent);
+}
+.tg-cut > em {
+  position: absolute;
+  top: 10px;
+  left: 5px;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: white;
+  background: var(--btn-b);
+}
+/* ช่องที่น่าจะเปลี่ยนซีน กดที่ป้ายแล้วแบ่งตรงนั้น */
+.tg-maybe {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--txt);
+  background: color-mix(in srgb, var(--win) 88%, transparent);
+  border: 1px dashed var(--accent);
+  cursor: pointer;
+}
+.tg-maybe:hover {
+  color: white;
+  background: var(--accent);
+}
+.tg-head .auto {
+  color: var(--txt3);
+}

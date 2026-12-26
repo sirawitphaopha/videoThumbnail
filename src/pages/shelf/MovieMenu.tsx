@@ -27,7 +27,7 @@ import {
   IcSearch,
   IcCompare,
 } from "../../components/icons";
-import { IcEncode } from "../../components/icons/encode";
+import { IcEncode, IcRobot } from "../../components/icons/encode";
 import { IcTag } from "../../components/icons/guide";
 import { L } from "../../lib/ctxLabels";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
@@ -50,6 +50,7 @@ export type MenuAct =
   | "av"
   | "encode"
   | "tagging"
+  | "aiHint"
   | "compare"
   | "bitrate"
   | "copyPath"
@@ -173,7 +174,9 @@ export function menuItems(
     it("bitrate", L("bitrate"), <IcBitrate size={15} />, gone),
     it("av", L("av"), <IcMix size={15} />, gone),
     ...(pageReady("encode") ? [it("encode", L("encode"), <IcEncode size={15} />, gone)] : []),
-    ...(adult && pageReady("tagging") ? [it("tagging", L("tagging"), <IcTag size={15} />, gone)] : []),
+    ...(adult && pageReady("tagging")
+      ? [it("tagging", L("tagging"), <IcTag size={15} />, gone), it("aiHint", L("aiHint"), <IcRobot size={15} />, gone)]
+      : []),
     it("compare", L("compareFrames"), <IcCompare size={15} />, gone),
   ];
   const web: CtxItem[] = [
@@ -275,10 +278,11 @@ export default function MovieMenu({
   );
 }
 
-export type MultiAct = "check" | "checkFull" | "encode" | "compare" | "copyPath" | "copyName" | "clear";
+export type MultiAct = "check" | "checkFull" | "encode" | "aiHint" | "compare" | "copyPath" | "copyName" | "clear";
 /** เมนูของหนังหลายเรื่องที่เลือกไว้ (กด Ctrl ค้างแล้วคลิก) */
 export function MultiMenu({
   list,
+  adult,
   x,
   y,
   onAct,
@@ -286,6 +290,8 @@ export function MultiMenu({
   onClose,
 }: {
   list: Movie[];
+  /** คลังหนังผู้ใหญ่ */
+  adult?: boolean;
   x: number;
   y: number;
   onAct: (a: MultiAct) => void;
@@ -303,6 +309,7 @@ export function MultiMenu({
       it("check", L("checkN", { n: list.length }), <IcCheck size={15} />),
       it("checkFull", L("checkFullN", { n: list.length }), <IcCheck size={15} />),
       ...(pageReady("encode") ? [it("encode", L("encodeN", { n: list.length }), <IcEncode size={15} />)] : []),
+      ...(adult && pageReady("tagging") ? [it("aiHint", L("aiHintN", { n: list.length }), <IcRobot size={15} />)] : []),
       // เรื่องเดียวกันจากคนละเจ้า เลือกบนชั้นแล้วเทียบได้เลย
       ...(list.length <= 4 ? [it("compare", L("compareFramesN", { n: list.length }), <IcCompare size={15} />)] : []),
     ],

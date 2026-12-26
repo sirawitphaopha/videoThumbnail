@@ -147,6 +147,43 @@ fn goes_on_from_where_it_stopped() {
     check(&again);
 }
 
+/// สองห้องคนละสี จอดำคั่นสองวินาทีมีคีย์เฟรมของตัวเอง ชิดกับภาพก่อนจนไม่ได้ลงแผ่น (BUGS ข้อ 1231)
+#[test]
+fn a_dark_gap_between_two_rooms_becomes_a_line() {
+    let dir = TempDir::new("filmmap-cuts");
+    let film = dir.path().join("a.mkv");
+    let room = |color: &str, seconds: u32| format!("color=c={color}:s=320x180:r=1:d={seconds}");
+    let graph = format!(
+        "{}[a];{}[b];{}[c];[a][b][c]concat=n=3",
+        room("0xc88c96", 601),
+        room("black", 2),
+        room("0x5a78c8", 597)
+    );
+    let words = "-nostdin -v error -y -f lavfi -i";
+    let mut args: Vec<OsString> = words.split(' ').map(OsString::from).collect();
+    args.push(graph.into());
+    let words = "-c:v libx264 -preset ultrafast -g 5 -keyint_min 1 -sc_threshold 0 -force_key_frames 601,603";
+    args.extend(words.split(' ').map(OsString::from));
+    args.push(film.clone().into());
+    let made = run_tool_timeout(&tools(), "ffmpeg", &args, Duration::from_secs(120)).unwrap();
+    assert!(tool_succeeded("ffmpeg", &made.status));
+    let maps = Arc::new(Maps::new(dir.path().join("map")));
+    let shown = whole(&maps, &film, &Bench::new());
+    let times: Vec<f64> = shown.sheets.iter().flat_map(|s| s.times.clone()).collect();
+    assert!(!times.contains(&601.0), "ภาพจอดำไม่ได้ลงแผ่น จึงต้องรู้จากทางอื่น");
+    let sure: Vec<f64> = shown.cuts.iter().filter(|c| c.sure).map(|c| c.at).collect();
+    assert_eq!(sure, [601.0], "{:?}", shown.cuts);
+    // ยังไม่ได้แบ่งซีน ทำต่อจากแผ่นที่ครบแล้ว
+    let home = maps.home(&film);
+    let mut old = read(&home);
+    old.cuts = None;
+    write(&home, &old).unwrap();
+    let first = std::fs::metadata(file_of(&home, 0)).unwrap().modified();
+    assert_eq!(whole(&maps, &film, &Bench::new()), shown);
+    let again = std::fs::metadata(file_of(&home, 0)).unwrap().modified();
+    assert_eq!(again.unwrap(), first.unwrap());
+}
+
 #[test]
 fn leaving_and_coming_right_back_still_finishes() {
     let dir = TempDir::new("filmmap-back");
@@ -158,7 +195,7 @@ fn leaving_and_coming_right_back_still_finishes() {
     // งานเดิมยังเลิกไม่เสร็จ ถามครั้งเดียวแล้วต้องทำต่อเอง ไม่ต้องถามซ้ำ
     assert!(!maps.ask(&film, bench.clone()).unwrap().done);
     let started = Instant::now();
-    while !sheets::read(&maps.home(&film)).done {
+    while !sheets::read(&maps.home(&film)).whole() {
         assert!(started.elapsed().as_secs() < 60, "แผนที่ค้าง ไม่มีใครทำต่อ");
         std::thread::sleep(std::time::Duration::from_millis(50));
     }

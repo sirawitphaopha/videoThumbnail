@@ -19,7 +19,7 @@ export const TG = {
 export const TAG_ICONS = {
   root: TG.page,
   need: ".tg-title, .tg-head b, .tg-badge, .tg-hint, .tg-hush",
-  skip: "[data-tg-cell], [data-sp-strip], [data-sp-over], button[data-tg-film], [data-tg-span], [data-tg-act], [data-tg-pinhow]",
+  skip: "[data-tg-cell], [data-sp-strip], [data-sp-over], button[data-tg-film], [data-tg-span], [data-tg-act], [data-tg-pinhow], [data-tg-hint], [data-tg-heard], .tg-jobopen",
 };
 
 /** แผนที่ตอนนี้ ช่องละกี่วินาที กี่ช่องต่อแถว ช่องที่มีบนหน้า และช่องที่เห็นในกรอบ */

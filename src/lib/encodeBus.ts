@@ -52,7 +52,8 @@ export const sendEncode = (files: EncodeFile[]) => {
 };
 
 /** เปิดเรื่องนี้ในหน้าติดแท็ก (BUGS ข้อ 1229) */
-export type TagReq = { path: string; movie: string | null };
+/** at เปิดจอเล่นที่วินาทีนี้ของไฟล์เลย */
+export type TagReq = { path: string; movie: string | null; at?: number };
 let tagger: ((r: TagReq) => void) | null = null;
 
 export function receiveTagging(f: (r: TagReq) => void) {

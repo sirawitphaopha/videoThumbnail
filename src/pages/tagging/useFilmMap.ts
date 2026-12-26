@@ -2,7 +2,8 @@
    แผ่นที่ยังโหลดไม่เสร็จไม่นับว่ามี ช่องจึงเป็นโครงจางจนภาพพร้อม ไม่ว่างแวบหนึ่ง · ออกจากหน้าแล้วบอกให้เลิกทำ กลับมาทำต่อ */
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { filmTagApi, inApp, thumbUrl, type FilmMap } from "../../lib/api";
+import { filmTagApi, inApp, thumbUrl, type FilmMap, type MapCut } from "../../lib/api";
+import { keepSame } from "../../lib/keepSame";
 import { NO_TILES, tilesOf, type Tiles } from "../../lib/tagging/tiles";
 
 /** ถือรูปไว้ เบราว์เซอร์ไม่ทิ้งภาพที่ถอดแล้วระหว่างที่ยังไม่มีช่องไหนใช้ */
@@ -41,11 +42,14 @@ const QUIET_MS = 8_000;
 
 export type MapState = {
   tiles: Tiles;
+  /** เส้นแบ่งซีนที่โปรแกรมแบ่งให้ ยังทำแผนที่ไม่จบเป็นค่าว่าง */
+  cuts: MapCut[];
   /** ทำไม่ได้เพราะอะไร */
   failed: string | null;
 };
+const NO_CUTS: MapCut[] = [];
 export function useFilmMap(path: string, on: boolean) {
-  const [state, setState] = useState<MapState>({ tiles: NO_TILES, failed: null }),
+  const [state, setState] = useState<MapState>({ tiles: NO_TILES, cuts: NO_CUTS, failed: null }),
     sheets = useRef<Loaded>(new Map()),
     ask = useRef(() => {});
   useEffect(() => {
@@ -62,7 +66,7 @@ export function useFilmMap(path: string, on: boolean) {
         if (!map) throw new Error("ไม่ได้คำตอบจากโปรแกรม");
         const urls = await loadSheets(map, sheets.current);
         done = map.done;
-        if (live) setState({ tiles: tilesOf(map, urls), failed: null });
+        if (live) setState((s) => ({ tiles: tilesOf(map, urls), cuts: keepSame(s.cuts, map.cuts), failed: null }));
       } catch (e) {
         // ทำไม่ได้แล้วรอผู้ใช้กดลองใหม่ ไม่ถามเองซ้ำ
         done = true;

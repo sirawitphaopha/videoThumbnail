@@ -22,11 +22,17 @@ import { ratioOf } from "../scene/sceneCalc";
 import { useNudge } from "../scene/useNudge";
 import { useSame } from "../scene/useSame";
 import { ZoomLine } from "../scene/ZoomRow";
+import CutBtn from "./CutBtn";
+import CutLines from "./CutLines";
 import DockRow from "./DockRow";
+import HintLane, { TakeAll } from "./HintLane";
+import HintMarks from "./HintMarks";
 import Lanes from "./Lanes";
 import PinLane from "./PinLane";
 import TagPanel from "./TagPanel";
+import type { Ai } from "./useAi";
 import { useDock, type OpenFilm } from "./useDock";
+import type { Cuts } from "./useCuts";
 import type { Star } from "./useFilmCast";
 import type { Marks } from "./useMarks";
 import type { Saves } from "./useSaves";
@@ -50,6 +56,8 @@ type DockProps = {
   /** แก้แท็กไม่ได้เพราะอะไร */
   locked: string | null;
   cast: Star[];
+  cuts: Cuts;
+  ai: Ai;
   /** เปิดหน้าต่างทำ GIF จากช่วงที่เลือก ไม่ส่งมาปุ่มกดไม่ได้และบอกเหตุผล */
   onAnim?: ((r: AnimRange) => void) | undefined;
 };
@@ -64,7 +72,7 @@ export default function Dock(p: DockProps) {
 }
 
 function Player(p: DockProps & { active: boolean }) {
-  const { film, tall, spot, goRef, onClose, active, tags, marks, saves, locked, cast, onAnim } = p,
+  const { film, tall, spot, goRef, onClose, active, tags, marks, saves, locked, cast, cuts, ai, onAnim } = p,
     names = useMemo(() => cast.map((s) => s.name), [cast]),
     { pg, goTo, around, edit, play, frameAt } = useDock({ film, active, spot, marks, saves, locked, cast: names }),
     { stage } = pg,
@@ -107,6 +115,7 @@ function Player(p: DockProps & { active: boolean }) {
     usePageActiveRef(),
   );
   const pins = { pg, tags, saves, why, play, clock, frameAt },
+    hints = { ai, saves, why, cast: names, clock, frameAt, go: goTo, onPick: marks.pick },
     // แผงขวาไม่วาดใหม่ทุกครั้งที่หัวเล่นขยับ
     anim = useSame(() => {
       if (!range) return;
@@ -151,7 +160,15 @@ function Player(p: DockProps & { active: boolean }) {
               onPick={acts.pick}
               onHold={marks.pick}
             >
-              {(x, width) => <PinLane {...pins} x={x} width={width} />}
+              {(x, width) => (
+                <>
+                  <HintLane {...hints} x={x} width={width} withActs={actLane} />
+                  <PinLane {...pins} x={x} width={width}>
+                    {!!ai.marks.length && <HintMarks {...hints} x={x} width={width} />}
+                  </PinLane>
+                  <CutLines cuts={cuts} x={x} width={width} clock={clock} frameAt={frameAt} />
+                </>
+              )}
             </Lanes>
             <Strip pg={pg} box={box} drag={drag} moving={moving} nudge={nudge} flush={flush} word="ช่วง" fixed={!!why} />
           </div>
@@ -163,12 +180,14 @@ function Player(p: DockProps & { active: boolean }) {
           near={{ label: "หนึ่งนาที", why: null, run: () => around(60) }}
           about={<InfoTip title="เส้นเวลาใต้จอเล่น" tip={tip("tagging.LINES")} />}
         >
+          {!edit.note && <TakeAll {...hints} />}
           {edit.note && (
             <span className="sp-saved tg-note" role="status" data-tg-note>
               <IcCut size={14} />
               {edit.note}
             </span>
           )}
+          <CutBtn cuts={cuts} at={clock(stage.frame)} />
           <button
             type="button"
             className={"btn btn-ghost btn-sm" + (actLane ? " on" : "")}

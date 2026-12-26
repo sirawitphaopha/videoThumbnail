@@ -278,6 +278,18 @@
 - ไฟล์ zip ของ ONNX Runtime ใหญ่ 97 MB เพราะมีไฟล์ของนักพัฒนา ที่แนบในตัวติดตั้งมีแค่ dll สองไฟล์
 - ไม่ขึ้น git (`.gitignore` กัน `vendor/ocr/*` ยกเว้น `manifest.json` และกัน `src-tauri/tools/ocr/`)
 
+## JoyTag โมเดลดูภาพของ AI แนะนำช่วง · โหลด 23 ธ.ค. 2569 แนบไปกับตัวติดตั้ง (แผนแท็กฉาก ข้อ 1.74 · BUGS ข้อ 1231)
+
+| ไฟล์ใน `joytag/` | มาจาก | ขนาด | SHA-256 | เทียบกับต้นทาง |
+|---|---|--:|---|---|
+| `model.onnx` | https://huggingface.co/fancyfeast/joytag commit `6b7f16331a6ccf0fdce37d5a9564715f6e772b22` | 366,116,154 ไบต์ | `f85b7130e6e549b5b0822537007b7482e8c4c8e754c8d9a5bee08e27050e1097` | ตรง |
+| `top_tags.txt` รายชื่อแท็กตามลำดับผลของโมเดล | ที่เดียวกัน | 76,752 ไบต์ | `32b1963a234af848643b2bbf47d8eff1f1c7889406810c57b980f41b2b9e01d0` | ตรง (รหัส git ของไฟล์) |
+
+- สัญญา Apache 2.0 ตามที่หน้าโมเดลประกาศ ในที่เก็บไม่มีไฟล์ข้อความสัญญา จึงใช้ข้อความมาตรฐานที่ `joytag/LICENSE.txt`
+- วางลง `src-tauri/tools/joytag` ด้วย `scripts/fetch-joytag.ps1` (อยู่ใน `fetch-tools.ps1` แล้ว) ไม่มีไฟล์ใน vendor โหลดให้เอง
+- รันด้วย ONNX Runtime ตัวเดียวกับ OCR · `model.onnx` `top_tags.txt` กับ `src-tauri/tools/joytag/` ไม่ขึ้น git (git บน Windows เปลี่ยนตัวจบบรรทัดแล้ว SHA-256 ไม่ตรง)
+- โมเดลฟังเสียงกับ whisper.cpp ไม่แนบ ผู้ใช้กดโหลดในโปรแกรม ที่อยู่กับ SHA-256 ทุกไฟล์อยู่ `src-tauri/src/filmtag/hint/models.rs`
+
 ## ซอร์สโค้ดโปรแกรมเข้ารหัสวิดีโอ (ไว้อ่านแนวทาง)
 
 โหลด 22 ธ.ค. 2569 ตามที่พี่กันสั่ง (BUGS ข้อ 988.8) · ใช้อ่านอย่างเดียว ไม่คอมไพล์ ไม่แนบไปกับโปรแกรม · zip ไม่ขึ้น git · แตกไว้ที่ `D:\dev\encode-source\` · โหลดซ้ำได้จาก `https://codeload.github.com/<ที่เก็บ>/zip/<commit>`

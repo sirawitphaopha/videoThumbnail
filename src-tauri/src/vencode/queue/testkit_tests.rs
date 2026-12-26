@@ -39,6 +39,8 @@ pub struct World {
     acts: Mutex<HashMap<String, Act>>,
     pub free: AtomicUsize,
     pub closing: AtomicBool,
+    /// คิว AI ของหน้าติดแท็กเดินอยู่
+    pub ai: AtomicBool,
     /// นาฬิกาปลอม มิลลิวินาที
     pub clock: AtomicI64,
     /// แจ้งเตือนที่ไม่ใช่เรื่องแปลงเสร็จ
@@ -252,6 +254,9 @@ impl Host for Fake {
     }
     fn closing(&self) -> bool {
         self.closing.load(Ordering::SeqCst)
+    }
+    fn ai_busy(&self) -> bool {
+        self.ai.load(Ordering::SeqCst)
     }
     fn hold(&self) -> Box<dyn Any> {
         self.held.fetch_add(1, Ordering::SeqCst);

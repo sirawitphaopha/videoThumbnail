@@ -2,9 +2,11 @@
    คลังใหญ่เกือบพันเรื่อง วาดเฉพาะแถวใกล้จอ (lib/nearRows.ts) */
 import { memo, useMemo, useRef } from "react";
 import { IbTick, IcRefresh, IcShelf, IcUnknown } from "../../components/icons";
+import { IcRobot } from "../../components/icons/encode";
 import { IcTag } from "../../components/icons/guide";
 import { IcAllDone, IcMapGrid } from "../../components/icons/scene";
 import { CodeText } from "../../components/JavCode";
+import InfoTip from "../../components/InfoTip";
 import SearchBox from "../../components/SearchBox";
 import { Seg } from "../../components/ui";
 import { scopeOf, type ScopeRules } from "../../lib/adultScope";
@@ -15,15 +17,18 @@ import { useJavMeta } from "../../lib/javMeta";
 import { useLibrary } from "../../lib/library";
 import { useNearRows } from "../../lib/nearRows";
 import { minutes } from "../../lib/tagging/mapCalc";
+import { useHintQueue } from "../../lib/tagging/hintStore";
 import { countOf, pickItems, pickShown, type PickItem, type PickShow } from "../../lib/tagging/pickList";
+import { tip } from "../../lib/tips";
 import { useSize } from "../scene/useStripBox";
+import HintQueue from "./HintQueue";
 import { Face } from "./States";
 import type { OpenFilm } from "./useDock";
 
 /** การ์ดแคบสุดเท่านี้ ชื่อเรื่องยังอ่านได้ */
 const CARD = 340,
   CARD_GAP = 10;
-export type PickSt = { query: string; show: PickShow };
+export type PickSt = { tab: "films" | "queue"; query: string; show: PickShow };
 
 const useItems = (movies: Movie[], rules: ScopeRules, meta: Record<string, JavMeta>, films: TaggedFilm[] | null) =>
   useMemo(
@@ -50,6 +55,16 @@ export default function PickFilm({ st, onSt, onPick, onShelf }: PickProps) {
     items = useItems(movies, rules, meta, films),
     n = useMemo(() => countOf(items), [items]),
     found = useMemo(() => pickShown(items, st.show, st.query), [items, st]);
+  if (st.tab === "queue")
+    return (
+      <div className="tg-page" data-tagpage data-state="queue">
+        <div className="tg-bar" data-tg-pickbar>
+          <Tabs st={st} onSt={onSt} />
+          <InfoTip title="คิว AI" tip={tip("tagging.AI_QUEUE")} />
+        </div>
+        <HintQueue onPick={onPick} onShelf={onShelf} />
+      </div>
+    );
   if (loaded && !items.length)
     return (
       <div className="tg-page" data-tagpage data-state="empty">
@@ -77,10 +92,7 @@ export default function PickFilm({ st, onSt, onPick, onShelf }: PickProps) {
   return (
     <div className="tg-page" data-tagpage data-state={loaded ? "pick" : "loading"}>
       <div className="tg-bar" data-tg-pickbar>
-        <b className="tg-title">
-          <IcTag size={17} />
-          เลือกหนังมาติดแท็ก
-        </b>
+        <Tabs st={st} onSt={onSt} />
         <SearchBox
           value={st.query}
           onChange={(query) => onSt({ ...st, query })}
@@ -128,6 +140,37 @@ export default function PickFilm({ st, onSt, onPick, onShelf }: PickProps) {
         </div>
       )}
     </div>
+  );
+}
+
+function Tabs({ st, onSt }: Pick<PickProps, "st" | "onSt">) {
+  const jobs = useHintQueue().now?.jobs ?? [],
+    todo = jobs.filter((j) => j.state === "wait" || j.state === "work").length;
+  return (
+    <Seg
+      small
+      label="เลือกหนังหรือดูคิว AI"
+      value={st.tab}
+      onChange={(tab) => onSt({ ...st, tab })}
+      options={[
+        {
+          value: "films",
+          label: (
+            <>
+              <IcTag size={14} /> เลือกหนัง
+            </>
+          ),
+        },
+        {
+          value: "queue",
+          label: (
+            <>
+              <IcRobot size={15} /> คิว AI <em>{todo || ""}</em>
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }
 

@@ -11,6 +11,7 @@ import { sendCompare, sendEncode } from "../../lib/encodeBus";
 import { useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 import { encodeFile, runMenuAct, type Opts } from "./movieMenuAct";
+import { sendHints } from "./sendHints";
 import MovieMenu, { MultiMenu, type MenuAct, type MultiAct } from "./MovieMenu";
 import JavWebDialog from "./JavWebDialog";
 import SiteDialog from "../../components/sites/SiteDialog";
@@ -113,6 +114,7 @@ export function useMovieMenu(o: Opts) {
     if (a === "check") o.onCheck({ ids, mode: "quick" });
     else if (a === "checkFull") o.onCheck({ ids, mode: "full" });
     else if (a === "encode") sendEncode(list.filter((x) => !x.missing).map((x) => encodeFile(x, o.adult)));
+    else if (a === "aiHint") void sendHints(list, { toast, fail });
     else if (a === "compare")
       sendCompare({ files: list.filter((x) => !x.missing).map(({ path, id }) => ({ path, id })) });
     else if (a === "copyPath")
@@ -137,7 +139,7 @@ export function useMovieMenu(o: Opts) {
   const oldDlg = oldFor ? <OldCoverDialog m={oldFor} onClose={() => setOldFor(null)} /> : null;
   const sheetDlg = sheetFor ? <ContactSheetDialog m={sheetFor} onClose={() => setSheetFor(null)} /> : null;
   const menuNode = !menu ? null : menu.multi ? (
-    <MultiMenu list={list} x={menu.x} y={menu.y} onAct={multiAct} onRate={multiRate} onClose={close} />
+    <MultiMenu list={list} adult={o.adult} x={menu.x} y={menu.y} onAct={multiAct} onRate={multiRate} onClose={close} />
   ) : m ? (
     <MovieMenu
       m={m}

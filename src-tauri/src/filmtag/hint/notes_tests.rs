@@ -1,0 +1,219 @@
+use super::*;
+use crate::app::testkit::TempDir;
+use crate::filmtag::book::Kind;
+use crate::filmtag::hint::kinds::Word;
+use crate::filmtag::hint::spans::id_of;
+
+fn span(name: &str, from: f64, to: f64) -> HintSpan {
+    HintSpan {
+        id: id_of(name, from),
+        kind: Kind::Pose,
+        name: name.into(),
+        from,
+        to,
+        sure: 0.5,
+        unsure: false,
+    }
+}
+
+fn mark(kind: Word, at: f64) -> HintMark {
+    HintMark {
+        id: id_of(&format!("{kind:?}"), at),
+        kind,
+        at,
+        text: "คำ".into(),
+        heard: 1,
+    }
+}
+
+fn note(key: &str, spans: Vec<HintSpan>, marks: Vec<HintMark>) -> Note {
+    Note {
+        key: key.into(),
+        file: Place {
+            movie: Some("m1".into()),
+            path: format!("D:\\หนัง\\{key}.mkv"),
+            size: 9,
+            duration: 7200.0,
+            ..Place::default()
+        },
+        spans,
+        marks,
+        ..Note::default()
+    }
+}
+
+fn gone(notes: &Notes, key: &str) -> Vec<String> {
+    let mut gone = notes.open(key).hints.unwrap().gone;
+    gone.sort();
+    gone
+}
+
+#[test]
+fn what_was_dismissed_stays_dismissed_in_a_new_look() {
+    let dir = TempDir::new("hint-notes");
+    let notes = Notes::new(dir.path().into());
+    assert_eq!(
+        notes.open("k"),
+        HintsOpen {
+            hints: None,
+            broken: None
+        }
+    );
+    let first = vec![
+        span("Missionary", 100.0, 400.0),
+        span("Doggy Style", 400.0, 460.0),
+        span("Cowgirl", 1000.0, 1300.0),
+    ];
+    let marks = vec![mark(Word::In, 90.0), mark(Word::Out, 1200.0)];
+    notes.save(note("k", first.clone(), marks)).unwrap();
+    assert!(gone(&notes, "k").is_empty());
+    let ids = [first[0].id.clone(), first[1].id.clone(), "in-900".into()];
+    notes.settle("k", &ids, false).unwrap();
+    assert_eq!(
+        gone(&notes, "k"),
+        ["doggy-style-4000", "in-900", "missionary-1000"]
+    );
+    let again = vec![
+        // ขอบขยับ ยังเป็นอันเดิม
+        span("Missionary", 120.0, 390.0),
+        // ช่วงยาวที่คลุมของสั้นที่ทิ้งไว้ เป็นของใหม่
+        span("Doggy Style", 390.0, 900.0),
+        // ที่เดิมแต่คนละท่า
+        span("Reverse Cowgirl", 100.0, 400.0),
+        span("Cowgirl", 1000.0, 1300.0),
+    ];
+    notes
+        .save(note(
+            "k",
+            again,
+            vec![mark(Word::In, 90.0), mark(Word::In, 105.0)],
+        ))
+        .unwrap();
+    assert_eq!(gone(&notes, "k"), ["in-900", "missionary-1200"]);
+}
+
+#[test]
+fn pieces_of_a_dismissed_span_and_undo() {
+    let dir = TempDir::new("hint-notes");
+    let notes = Notes::new(dir.path().into());
+    notes
+        .save(note("k", vec![span("Cowgirl", 0.0, 600.0)], vec![]))
+        .unwrap();
+    notes.settle("k", &["cowgirl-0".into()], false).unwrap();
+    let halves = || vec![span("Cowgirl", 0.0, 290.0), span("Cowgirl", 300.0, 600.0)];
+    notes.save(note("k", halves(), vec![])).unwrap();
+    assert_eq!(gone(&notes, "k"), ["cowgirl-0", "cowgirl-3000"]);
+    notes.settle("k", &["cowgirl-0".into()], true).unwrap();
+    assert!(
+        gone(&notes, "k").is_empty(),
+        "เอากลับมาแล้วของที่มาจากอันเดียวกันกลับด้วย"
+    );
+    notes
+        .settle("k", &["cowgirl-0".into(), "cowgirl-3000".into()], false)
+        .unwrap();
+    // สองชิ้นที่ทิ้งไว้รวมเป็นช่วงเดียว
+    notes
+        .save(note("k", vec![span("Cowgirl", 0.0, 600.0)], vec![]))
+        .unwrap();
+    assert_eq!(gone(&notes, "k"), ["cowgirl-0"]);
+}
+
+#[test]
+fn an_unreadable_file_is_told_and_never_lost() {
+    let dir = TempDir::new("hint-notes");
+    let notes = Notes::new(dir.path().into());
+    let file = dir.path().join("k.json");
+    std::fs::write(&file, "เสียทั้งไฟล์").unwrap();
+    let opened = notes.open("k");
+    assert!(opened.hints.is_none() && opened.broken.is_some());
+    assert!(notes.settle("k", &["x".into()], false).is_err());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "เสียทั้งไฟล์");
+    // ให้ AI ดูใหม่ ของเดิมย้ายไปชื่ออื่น
+    notes
+        .save(note("k", vec![span("Cowgirl", 0.0, 60.0)], vec![]))
+        .unwrap();
+    assert!(notes.open("k").broken.is_none());
+    let kept = std::fs::read_dir(dir.path())
+        .unwrap()
+        .flatten()
+        .filter(|e| {
+            e.file_name().to_string_lossy().contains("broken-")
+                && std::fs::read_to_string(e.path()).unwrap() == "เสียทั้งไฟล์"
+        });
+    assert_eq!(kept.count(), 1);
+}
+
+#[test]
+fn a_spoiled_main_file_falls_back_and_keeps_the_good_backup() {
+    let dir = TempDir::new("hint-notes");
+    let notes = Notes::new(dir.path().into());
+    let spans = vec![span("Cowgirl", 0.0, 60.0)];
+    notes.save(note("k", spans.clone(), vec![])).unwrap();
+    notes.settle("k", &["cowgirl-0".into()], false).unwrap();
+    notes.settle("k", &["cowgirl-0".into()], false).unwrap();
+    std::fs::write(dir.path().join("k.json"), "เสีย").unwrap();
+    assert_eq!(gone(&notes, "k"), ["cowgirl-0"]);
+    notes.save(note("k", spans, vec![])).unwrap();
+    let backup = std::fs::read(dir.path().join("k.json.bak")).unwrap();
+    assert!(serde_json::from_slice::<Note>(&backup).is_ok());
+}
+
+#[test]
+fn hints_follow_a_moved_film() {
+    let dir = TempDir::new("hint-notes");
+    let notes = Notes::new(dir.path().into());
+    notes
+        .save(note("k1", vec![span("Cowgirl", 0.0, 60.0)], vec![]))
+        .unwrap();
+    notes.save(note("k2", vec![], vec![])).unwrap();
+    let pairs = [("d:\\หนัง\\K1.mkv".to_string(), "E:\\ใหม่.mkv".to_string())];
+    let key_of = |_: &Place, _: &str| Ok("k9".to_string());
+    // ที่อยู่ที่เขียนคนละตัวใหญ่เล็กหาไม่เจอจากตัวหนังสือ โปรแกรมส่งที่อยู่เดิมตรงตัวเสมอ
+    assert!(!notes.moved(&pairs, &key_of).unwrap());
+    let pairs = [("D:\\หนัง\\k1.mkv".to_string(), "E:\\ใหม่.mkv".to_string())];
+    assert!(notes.moved(&pairs, &key_of).unwrap());
+    let moved = notes.read("k9").unwrap().unwrap();
+    assert_eq!(
+        (moved.file.path.as_str(), moved.spans.len()),
+        ("E:\\ใหม่.mkv", 1)
+    );
+    assert!(moved.file.movie.is_some_and(|id| id != "m1"));
+    assert!(notes.read("k1").unwrap().is_none());
+    // ปลายทางมีผลอยู่แล้ว ไม่ทับ
+    let pairs = [("E:\\ใหม่.mkv".to_string(), "D:\\หนัง\\k2.mkv".to_string())];
+    let onto = |_: &Place, _: &str| Ok("k2".to_string());
+    assert!(!notes.moved(&pairs, &onto).unwrap());
+    assert!(notes.read("k9").unwrap().is_some());
+}
+
+#[test]
+fn thinks_from_what_the_models_said() {
+    let mut note = note("k", vec![], vec![]);
+    note.file.duration = 300.0;
+    note.think(&[]);
+    assert_eq!((note.set, note.bare.clone()), (HintSet::default(), None));
+    let mut shot = Shot::default();
+    shot[0] = 900;
+    shot[9] = 900;
+    note.raw.look = Some(Looked::new("ม", 5, vec![shot; 60]));
+    note.think(&[]);
+    assert!(!note.spans[0].unsure && note.marks.is_empty());
+    assert_eq!(note.bare, Some(vec![(0.0, 300.0)]));
+    let mut texts = vec![String::new(); 20];
+    texts[10] = "入れて".into();
+    note.raw.hear = vec![Heard {
+        model: "ก".into(),
+        every: 15.0,
+        texts,
+    }];
+    note.think(&[]);
+    assert!(note.spans[0].unsure, "คำว่าใส่ห่างจากต้นท่าเกิน");
+    assert_eq!(
+        note.set,
+        HintSet {
+            look: Some(5),
+            hear: Some(Hear::One),
+            sounds: false
+        }
+    );
+}

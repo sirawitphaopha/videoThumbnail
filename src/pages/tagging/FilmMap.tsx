@@ -11,6 +11,7 @@ import {
   rowsOf,
   sectionsOf,
   topsOf,
+  type CellRow,
   type CellSize,
   type Part,
   type Span,
@@ -21,12 +22,22 @@ import type { Spot } from "../../lib/tagging/spot";
 import type { Tiles } from "../../lib/tagging/tiles";
 import { useSize } from "../scene/useStripBox";
 import { cellLane, Cells, Head, keyOf } from "./MapRow";
+import type { Cuts } from "./useCuts";
 import { useMapDrag } from "./useMapDrag";
 import { useMapScroll } from "./useMapScroll";
 import type { MapZoom } from "./useMapZoom";
 
 /** หยุดเลื่อนเท่านี้จึงขอภาพตรงเวลา */
 const REST_MS = 90;
+
+/** จุดที่น่าจะเปลี่ยนซีนในแถวนี้ ลำดับช่อง:วินาที */
+const maybeIn = (r: CellRow, all: readonly number[]) =>
+  all
+    .flatMap((t) => {
+      const i = r.cells.findIndex((c) => t >= c.from && t < c.to);
+      return i < 0 ? [] : [`${i}:${t}`];
+    })
+    .join(" ");
 
 const useRows = (zoom: Zoom, scenes: Part[], cols: number) =>
   useMemo(() => (cols ? rowsOf(sectionsOf(zoom, scenes), cols) : []), [zoom, scenes, cols]);
@@ -35,6 +46,7 @@ type MapProps = {
   path: string;
   tiles: Tiles;
   scenes: Part[];
+  cuts: Cuts;
   zoom: MapZoom;
   size: CellSize;
   spot: Spot;
@@ -48,7 +60,7 @@ type MapProps = {
   onRange: ((s: Span) => void) | null;
 };
 export default memo(function FilmMap(p: MapProps) {
-  const { path, tiles, scenes, zoom, size, spot, active, onPick, spans, onRange } = p;
+  const { path, tiles, scenes, cuts, zoom, size, spot, active, onPick, spans, onRange } = p;
   const box = useRef<HTMLDivElement>(null),
     root = useRef<HTMLDivElement>(null),
     { width } = useSize(root),
@@ -99,10 +111,12 @@ export default memo(function FilmMap(p: MapProps) {
     pick = useCallback(
       (e: React.MouseEvent) => {
         if (wasDrag()) return;
+        const maybe = (e.target as HTMLElement).closest<HTMLElement>("[data-tg-maybe]");
+        if (maybe) return cuts.add(Number(maybe.dataset.tgMaybe));
         const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-tg-cell]");
         if (cell) onPick(Number(cell.dataset.tgCell));
       },
-      [onPick, wasDrag],
+      [onPick, wasDrag, cuts],
     ),
     fold = useCallback(() => zoom.fold(), [zoom]),
     many = scenes.length > 1;
@@ -124,7 +138,16 @@ export default memo(function FilmMap(p: MapProps) {
       >
         {rows.map((r, i) =>
           r.kind === "head" ? (
-            <Head key={r.key} row={r} many={many} canOpen={zoom.base > 5} onOpen={zoom.open} onFold={fold} />
+            <Head
+              key={r.key}
+              row={r}
+              many={many}
+              auto={!cuts.own}
+              onJoin={cuts.why ? null : cuts.drop}
+              canOpen={zoom.base > 5}
+              onOpen={zoom.open}
+              onFold={fold}
+            />
           ) : (
             <Cells
               key={r.key}
@@ -135,6 +158,7 @@ export default memo(function FilmMap(p: MapProps) {
               marks={marks[i]!}
               cover={coverOf(r, range)?.join("-") ?? ""}
               cellW={cellW}
+              maybe={cuts.why ? "" : maybeIn(r, cuts.maybe)}
             />
           ),
         )}

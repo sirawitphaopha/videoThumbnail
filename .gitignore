@@ -75,6 +75,11 @@ docs/report-2026-11-16/มอคอัป-OCR/
 vendor/ocr/*
 !vendor/ocr/manifest.json
 src-tauri/tools/ocr/
+# โมเดล JoyTag 366 MB ของ AI แนะนำช่วง (scripts/fetch-joytag.ps1 โหลดและวางให้ BUGS ข้อ 1231)
+vendor/joytag/model.onnx
+vendor/joytag/top_tags.txt
+vendor/joytag/*.partial
+src-tauri/tools/joytag/
 docs/mockups/web-shots-token.txt
 # ผลของตัวนับบรรทัดโค้ด สร้างใหม่ทุกครั้งที่ npm run dev กับ build (BUGS ข้อ 160)
 src/generated/

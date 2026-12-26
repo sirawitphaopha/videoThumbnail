@@ -60,9 +60,18 @@ export type TaggedFilm = FilmTags & { here: boolean };
 
 /** ภาพแผ่นหนึ่งมีหลายช่อง ช่องที่ i อยู่คอลัมน์ i % cols แถว i / cols ปัดลง */
 export type MapSheet = { path: string; times: number[] };
+/** เส้นแบ่งซีนที่โปรแกรมแบ่งให้ · sure false แค่น่าจะเปลี่ยนซีน ให้ผู้ใช้กดรับ */
+export type MapCut = { at: number; sure: boolean };
 /** แผนที่ภาพหยาบจากคีย์เฟรมทั้งเรื่อง · times เวลาจริงของภาพในช่องนั้น วินาทีในไฟล์
     done false ยังทำไม่จบ ได้เหตุการณ์ film-map (payload คือที่อยู่หนัง) แล้วถามใหม่ */
-export type FilmMap = { cols: number; rows: number; tile: [number, number]; sheets: MapSheet[]; done: boolean };
+export type FilmMap = {
+  cols: number;
+  rows: number;
+  tile: [number, number];
+  sheets: MapSheet[];
+  cuts: MapCut[];
+  done: boolean;
+};
 
 export const filmTagApi = {
   /** เปิดเรื่อง ยังไม่เคยติดได้รายการว่าง ไม่เขียนไฟล์ */

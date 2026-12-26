@@ -203,6 +203,8 @@ impl Queue {
         let set = self.host.settings();
         let closing = self.host.closing();
         let mut pick = match self.look(|g| g.next(&set, closing))? {
+            // ใครเริ่มก่อนทำจนเสร็จก่อน พักหรือหยุดคิวนี้ระหว่างรอได้ตามปกติ
+            Next::Take(_) if self.host.ai_busy() => return Ok(Step::Rest),
             Next::Take(pick) => pick,
             Next::Wait => return Ok(Step::Rest),
             Next::End => return self.end(&set, closing),

@@ -1,0 +1,312 @@
+/* คำแนะนำของ AI บนเส้นเวลา แผงบนแถบชื่อ และแท็บคิว (pages/tagging/Hint*.tsx BUGS ข้อ 1231) */
+.tg-hintlane {
+  height: 19px;
+  margin-top: 2px;
+}
+.tg-hintlane.two {
+  height: 32px;
+}
+.tg-guess {
+  position: absolute;
+  top: 1px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px dashed color-mix(in srgb, var(--c, var(--accent)) 75%, var(--win));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c, var(--accent)) 26%, var(--win));
+  color: var(--txt);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tg-guess.act {
+  top: 19px;
+  height: 12px;
+  font-size: 10.5px;
+}
+/* ยิ่งเดา ยิ่งจาง */
+.tg-guess.fair {
+  background: color-mix(in srgb, var(--c, var(--accent)) 15%, var(--win));
+}
+.tg-guess.guess {
+  background: transparent;
+  color: var(--txt2);
+}
+.tg-guess:hover {
+  background: color-mix(in srgb, var(--c, var(--accent)) 44%, var(--win));
+}
+.tg-guess.on {
+  outline: 2px solid var(--txt);
+  outline-offset: -1px;
+}
+.tg-guess > svg {
+  flex: none;
+}
+.tg-hintsure {
+  margin: 0;
+  padding: 0 6px 5px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--txt2);
+}
+.tg-heard {
+  position: absolute;
+  z-index: 3;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  padding: 0;
+  border: 1.5px solid var(--win);
+  background: oklch(0.55 0.12 235);
+  transform: rotate(45deg);
+  cursor: pointer;
+}
+.tg-heard.out {
+  background: oklch(0.58 0.14 55);
+}
+.tg-heard.climax {
+  background: oklch(0.55 0.17 330);
+}
+.tg-heard:hover,
+.tg-heard.on {
+  outline: 2px solid var(--txt);
+}
+/* พื้นที่กดกว้างกว่าที่เห็น */
+.tg-heard::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+/* ---------- แผงบนแถบชื่อ กับแท็บคิว ---------- */
+.tg-ai {
+  display: grid;
+  gap: 9px;
+  padding: 8px 9px;
+  font-size: 13.5px;
+}
+.tg-ai p,
+.tg-aiset p,
+.tg-qempty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--txt2);
+}
+.tg-aiset {
+  display: grid;
+  gap: 9px;
+}
+.tg-airow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tg-airow.end {
+  justify-content: flex-end;
+}
+.tg-aiown {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+.tg-ai .tg-aitime,
+.tg-aiset .tg-aitime,
+.tg-ai .tg-aiwarn,
+.tg-aiset .tg-aiwarn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tg-aitime svg,
+.tg-aiwarn svg {
+  flex: none;
+  margin-top: 3px;
+}
+.tg-ai .tg-aiwarn,
+.tg-aiset .tg-aiwarn {
+  color: var(--warn-ink);
+}
+.tg-aineed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--win2);
+  font-size: 13px;
+}
+.tg-aineed b {
+  font-weight: 600;
+}
+.tg-aineed ul {
+  width: 100%;
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-aineed li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tg-aineed li > span {
+  flex: none;
+}
+.tg-aineed small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.tg-aineed em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.tg-aibar {
+  display: block;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--win));
+}
+.tg-aibar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.tg-ailist {
+  display: grid;
+}
+.tg-ailist button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--txt);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.tg-ailist button:hover {
+  background: var(--accent-soft);
+}
+.tg-ailist i {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--c);
+  color: white;
+}
+.tg-ailist small,
+.tg-ailist time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.tg-aisounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tg-aisounds .tg-badge {
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  line-height: 22px;
+  cursor: pointer;
+}
+.tg-aisounds .tg-badge:hover {
+  background: color-mix(in srgb, var(--accent) 30%, var(--win));
+}
+.tg-queue {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  padding-bottom: 18px;
+}
+.tg-qset,
+.tg-qjobs {
+  display: grid;
+  gap: 10px;
+}
+.tg-qset {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.tg-qset > b,
+.tg-qjobs b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tg-qjobs > .tg-airow {
+  min-height: 34px;
+}
+.tg-aiwait {
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.tg-job {
+  gap: 6px;
+}
+.tg-jobopen {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.tg-jobopen:hover b {
+  color: var(--accent-ink);
+}
+.tg-job .tg-aibar {
+  margin-top: 4px;
+  line-height: 0;
+}
+.tg-job[data-state="failed"] b + small {
+  color: var(--bad-ink);
+}
+.tg-qempty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 54px 24px;
+  color: var(--txt3);
+}
+.tg-qempty p {
+  max-width: 460px;
+  text-align: center;
+  text-wrap: balance;
+}
