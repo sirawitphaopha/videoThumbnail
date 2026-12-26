@@ -18,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use super::head::{head_of, print_of};
 use super::shots::{Miss, drain};
 use crate::app::lock::LockExt;
-use crate::app::tools::{CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded};
+use crate::app::tools::{
+    CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded, torn,
+};
 use crate::audio::audiograph::{b64, cache_file, prune, unb64};
 
 /// ตัวอย่างเสียงต่อวินาทีที่ให้ ffmpeg ส่งมา
@@ -303,13 +305,6 @@ fn part(tools: &Path, film: &Path, reach: &Reach, over: &dyn Fn() -> bool) -> Re
     })
 }
 
-/// อ่านไฟล์ต่อไม่ได้กลางทาง เช่น ไดรฟ์หลุด · ffmpeg ส่งเท่าที่อ่านได้แล้วบอกว่าสำเร็จ รู้จากข้อความได้ทางเดียว
-/// เนื้อไฟล์เสียเองไม่นับ อ่านกี่ครั้งก็ได้เท่าเดิม
-fn torn(log: &str) -> bool {
-    log.lines()
-        .any(|line| line.contains("Error during demuxing") && !line.contains("Invalid data"))
-}
-
 /// ถอดแทร็กเสียงแรกเป็นช่องเดียว ช่วงที่ไม่มีเสียงเติมเงียบ ตัวอย่างแรกตรงกับต้นช่วงเสมอ
 fn listen(
     tools: &Path,
@@ -375,7 +370,7 @@ fn listen(
     let status = child.wait().map_err(|e| broken(e.to_string()))?;
     let log = log.join().unwrap_or_default();
     let log = String::from_utf8_lossy(&log);
-    if torn(&log) {
+    if torn(log.lines()) {
         return Err(Miss::Slow);
     }
     if !any && !tool_succeeded("ffmpeg", &status) {

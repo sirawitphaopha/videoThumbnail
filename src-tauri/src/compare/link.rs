@@ -18,6 +18,8 @@ const NEAR: f64 = 4.0;
 const LONG: f64 = 12.0;
 /// ขยายออกไปทีละขั้น
 const RINGS: [f64; 2] = [90.0, 600.0];
+/// อ่านเฟรมหลักทีละช่วงยาวเท่านี้ · ข้ามการถอดเฟรมอื่นได้แต่ยังต้องอ่านไฟล์ทั้งช่วง หนัง 60 GB บนฮาร์ดดิสก์ทั้งเรื่องในคำสั่งเดียวเกินเวลาที่ให้ทุกครั้ง (AUDIT encode ข้อ 48)
+const PIECE: f64 = 300.0;
 /// ลองระยะที่น่าใช่ต่อหนึ่งขั้น
 const TRIES: usize = 4;
 /// ยืนยันระยะที่รู้แล้ว เผื่อเท่านี้
@@ -175,7 +177,7 @@ impl Hunt<'_> {
         for ring in rings {
             let start = (from - ring).max(0.0);
             let end = (from + LONG + ring).min(whole.max(from + LONG));
-            let keys = read(self.tool, self.hay, Part::Keys(start, end - start), 0)?;
+            let keys = self.keys([start, end], PIECE)?;
             for shift in self.leads(&needle, &keys) {
                 match self.confirm(&needle, lively, shift)? {
                     Found::One(fit) => return Ok(Found::One(fit)),
@@ -192,6 +194,21 @@ impl Hunt<'_> {
         } else {
             Found::Nothing(best)
         })
+    }
+
+    /// เฟรมหลักทั้งช่วงของไฟล์ที่ค้น · สั่งหยุดแล้วเลิกระหว่างช่วงย่อยได้ เพดานเวลาเป็นของแต่ละช่วงย่อย
+    fn keys(&self, [from, to]: [f64; 2], piece: f64) -> Result<Vec<Small>, Miss> {
+        let mut all: Vec<Small> = vec![];
+        let mut at = from;
+        while at < to {
+            let long = piece.min(to - at);
+            let part = read(self.tool, self.hay, Part::Keys(at, long), 0)?;
+            // เฟรมที่ตกรอยต่อพอดีได้มาจากทั้งสองช่วง
+            let last = all.last().map_or(f64::NEG_INFINITY, |f| f.at);
+            all.extend(part.into_iter().filter(|f| f.at > last + 1e-4));
+            at += long;
+        }
+        Ok(all)
     }
 
     /// เฟรมหลักเฟรมเดียวบอกได้แค่คร่าว ๆ ดูทุกเฟรมรอบนั้นอีกครั้ง

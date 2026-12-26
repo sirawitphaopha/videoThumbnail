@@ -4,8 +4,9 @@ use std::path::Path;
 use super::super::cut::{Slice, film::parts_of, slice_of, source_of, told};
 use super::super::saved::{SavedScene, Span};
 use super::traits::Traits;
-use super::{JoinPlan, Reason};
+use super::{JoinPlan, Reason, order};
 use crate::scene::edit::file_name;
+use crate::vencode::source::SourceInfo;
 
 /// ฉากที่จะตัดหรือรวม เฉพาะที่ต้องรู้
 #[derive(Clone, Debug, PartialEq)]
@@ -43,8 +44,19 @@ impl Shot {
         slice_of(tools, self.path(), &self.span).map_err(told)
     }
 
-    fn traits(&self, tools: &Path) -> Result<Traits, String> {
-        let info = source_of(tools, &self.film)?;
+    /// หนังของฉากนี้ แทร็กเรียงตามฉากแรกของชุด ตัดกับเทียบต้องใช้ตัวเดียวกัน
+    pub fn film(&self, tools: &Path, shots: &[Self]) -> Result<SourceInfo, String> {
+        let own = source_of(tools, &self.film)?;
+        // หนังของฉากแรกหาไม่เจอ ข้อของฉากนั้นบอกเองอยู่แล้ว
+        let first = shots.first().and_then(|s| source_of(tools, &s.film).ok());
+        Ok(first.map_or_else(
+            || SourceInfo::clone(&own),
+            |first| order::like(&own, &first),
+        ))
+    }
+
+    fn traits(&self, tools: &Path, shots: &[Self]) -> Result<Traits, String> {
+        let info = self.film(tools, shots)?;
         Ok(Traits::of(&info, &*parts_of(tools, self.path())?))
     }
 }
@@ -91,7 +103,9 @@ const OPEN: &str =
 
 pub fn plan(tools: &Path, shots: &[Shot]) -> JoinPlan {
     let slices = slices(tools, shots);
-    let traits = each(shots, |shot| shot.there().and_then(|()| shot.traits(tools)));
+    let traits = each(shots, |shot| {
+        shot.there().and_then(|()| shot.traits(tools, shots))
+    });
     let first = traits.first().and_then(|t| t.as_ref().ok());
     let mut why = vec![];
     let (mut frames, mut seconds) = (0, 0.0);

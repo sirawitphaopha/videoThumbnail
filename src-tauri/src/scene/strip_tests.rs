@@ -81,15 +81,31 @@ fn a_replaced_film_gets_new_pictures() {
 }
 
 #[test]
-fn only_the_film_being_looked_at_keeps_its_pictures() {
-    let dir = TempDir::new("strip-one");
+fn films_looked_at_lately_keep_their_pictures() {
+    let dir = TempDir::new("strip-many");
     let strip = strip(&dir);
-    let films = ["a.mkv", "b.mkv"].map(|name| numbered(dir.path(), name, "", X264));
-    let [a, b] = films.each_ref().map(|film| ask(&strip, film, &[1.0], "ก"));
+    let first = numbered(dir.path(), "0.mkv", "", X264);
+    let films: Vec<PathBuf> = (0..=FILMS)
+        .map(|n| {
+            let film = dir.path().join(format!("{n}.mkv"));
+            if n > 0 {
+                std::fs::copy(&first, &film).unwrap();
+            }
+            film
+        })
+        .collect();
     let there = |paths: &[Option<String>]| Path::new(paths[0].as_ref().unwrap()).is_file();
-    assert_eq!((there(&a), there(&b)), (false, true));
-    ask(&strip, &films[1], &[2.0], "ก");
-    assert!(there(&b));
+    let mut made: Vec<_> = films[..FILMS]
+        .iter()
+        .map(|film| ask(&strip, film, &[1.0], "ก"))
+        .collect();
+    assert!(made.iter().all(|paths| there(paths)), "เปิดหลายเรื่องพร้อมกัน");
+    // เรื่องแรกยังดูอยู่ เรื่องที่สองจึงเก่าสุด
+    ask(&strip, &films[0], &[1.0], "ข");
+    made.push(ask(&strip, &films[FILMS], &[1.0], "ก"));
+    let left: Vec<bool> = made.iter().map(|paths| there(paths)).collect();
+    let want: Vec<bool> = (0..=FILMS).map(|n| n != 1).collect();
+    assert_eq!(left, want);
 }
 
 #[test]

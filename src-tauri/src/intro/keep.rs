@@ -1,5 +1,5 @@
 //! ที่จำว่าเพลงของแต่ละตอนอยู่ตรงไหน หนึ่งไฟล์ต่อหนึ่งโฟลเดอร์หนัง เก็บในที่เก็บข้อมูลของโปรแกรม (แผน encode ชั้น 6.1 · BUGS ข้อ 1185)
-//! ไฟล์หนังเปลี่ยนแล้วหาใหม่ · ที่คนตั้งเองไม่ถูกทับ เว้นแต่ไฟล์เปลี่ยน
+//! ไฟล์หนังเปลี่ยนแล้วหาใหม่ · ที่คนตั้งเองอยู่ต่อเมื่อหนังยาวเท่าเดิม ฝังปกหรือแก้ป้ายด้วยโปรแกรมอื่นเสียงไม่เปลี่ยน (AUDIT encode ข้อ 54)
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,9 @@ use crate::app::store::write_atomic;
 use crate::audio::audiograph::cache_file;
 
 /// เปลี่ยนวิธีหาเมื่อไหร่เพิ่มเลข ที่หาเองหาใหม่ ที่คนตั้งอยู่ครบ
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
+/// ยาวต่างกันไม่เกินนี้คือหนังตัวเดิม วินาที
+const SAME: f64 = 0.05;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +35,8 @@ pub struct Song {
 pub struct Kept {
     /// ขนาดกับเวลาแก้ไขของไฟล์หนัง
     pub stamp: String,
+    /// ความยาวหนังตอนที่คนตั้งเพลงเอง วินาที · 0 คือยังไม่มีใครตั้ง
+    pub long: f64,
     /// ไม่มีคือยังไม่ได้หา
     pub op: Option<Song>,
     pub ed: Option<Song>,
@@ -89,8 +93,8 @@ impl Shelf {
         Ok(book)
     }
 
-    /// ไฟล์หนังเปลี่ยนไปแล้วได้ของว่าง
-    pub fn get(&self, film: &Path, stamp: &str) -> Result<Kept, String> {
+    /// ไฟล์หนังเปลี่ยนไปแล้วได้เฉพาะที่คนตั้งเอง ถ้าหนังยังยาวเท่าเดิม · long ถามความยาวตอนนี้ ถามเมื่อจำเป็นเท่านั้น
+    pub fn get(&self, film: &Path, stamp: &str, long: impl Fn() -> f64) -> Result<Kept, String> {
         let fresh = Kept {
             stamp: stamp.into(),
             ..Kept::default()
@@ -98,8 +102,17 @@ impl Shelf {
         let Some((file, _, name)) = self.file(film) else {
             return Ok(fresh);
         };
-        let kept = Self::open(&file)?.films.remove(&name);
-        Ok(kept.filter(|k| k.stamp == stamp).unwrap_or(fresh))
+        let Some(mut kept) = Self::open(&file)?.films.remove(&name) else {
+            return Ok(fresh);
+        };
+        if kept.stamp != stamp {
+            if kept.long <= 0.0 || (long() - kept.long).abs() > SAME {
+                return Ok(fresh);
+            }
+            kept.only_hand();
+            kept.stamp = stamp.into();
+        }
+        Ok(kept)
     }
 
     pub fn put(&self, film: &Path, kept: Kept) -> Result<(), String> {

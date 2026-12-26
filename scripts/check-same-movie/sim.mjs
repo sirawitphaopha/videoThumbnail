@@ -55,6 +55,7 @@ function install({ films, start, hasAdult }) {
       running: false,
       other: !!D.now[adult ? "regular" : "adult"].running,
       waiting: false,
+      comparing: false,
       left: null,
       failed: [],
       pairs: adult ? [] : pairs().slice(0, D.now.regular.found ?? 0),

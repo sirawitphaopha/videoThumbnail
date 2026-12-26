@@ -32,6 +32,8 @@ pub trait World: Send + Sync + 'static {
     /// เพลงเปิดกับเพลงปิดจากชื่อบท
     fn chapters(&self, film: &Path) -> [Option<[f64; 2]>; 2];
     fn snap(&self, film: &Path, at: f64) -> f64;
+    /// หนังยาวกี่วินาที อ่านไม่ได้คือ 0
+    fn length(&self, film: &Path) -> f64;
     /// เรื่องนี้หาเสร็จหรือหาไม่ได้แล้ว
     fn tell(&self, film: &Path);
     /// เครื่องกำลังทำงานหนัก หรือกำลังย้ายที่เก็บข้อมูล
@@ -91,8 +93,7 @@ impl Desk {
 
     /// เพลงของเรื่องนี้ ยังไม่ได้หาเข้าคิวให้ · again คือลองใหม่หลังหาไม่ได้
     pub fn ask(&self, film: &Path, again: bool) -> Result<Answer, String> {
-        let stamp = self.world.stamp(film);
-        let kept = self.shelf.get(film, &stamp)?;
+        let kept = self.kept(film)?;
         let answer = |state, why: String| Answer {
             op: kept.op,
             ed: kept.ed,
@@ -144,7 +145,11 @@ impl Desk {
             return Err("ช่วงเพลงต้องยาวอย่างน้อยหนึ่งวินาที".into());
         }
         let by = By::Hand;
-        self.change(film, |kept| *slot(kept, side) = Some(Song { span, by }))
+        let long = self.world.length(film);
+        self.change(film, |kept| {
+            *slot(kept, side) = Some(Song { span, by });
+            kept.long = long;
+        })
     }
 
     /// ลืมที่จำไว้ของเพลงนี้ แล้วหาใหม่ตอนถามครั้งหน้า
@@ -158,9 +163,14 @@ impl Desk {
         self.shelf.follow(pairs, |film| self.world.stamp(film))
     }
 
+    fn kept(&self, film: &Path) -> Result<Kept, String> {
+        let long = || self.world.length(film);
+        self.shelf.get(film, &self.world.stamp(film), long)
+    }
+
     fn change(&self, film: &Path, change: impl FnOnce(&mut Kept)) -> Result<(), String> {
         let _turn = self.write.lock_or_recover();
-        let mut kept = self.shelf.get(film, &self.world.stamp(film))?;
+        let mut kept = self.kept(film)?;
         change(&mut kept);
         self.shelf.put(film, kept)
     }
@@ -208,8 +218,7 @@ impl Desk {
         let Some(me) = all.iter().position(|p| p == film) else {
             return Err("หาไฟล์ไม่เจอ".into());
         };
-        let stamp = self.world.stamp(film);
-        let before = self.shelf.get(film, &stamp)?;
+        let before = self.kept(film)?;
         if before.wants(all.len() - 1) {
             let named = self.world.chapters(film);
             let near = neighbours(all.len(), me, NEAR);
@@ -283,10 +292,7 @@ impl Desk {
     fn queue_rest(&self, all: &[PathBuf], me: usize) {
         let rest = all[me + 1..].iter().chain(all[..me].iter().rev());
         // อ่านดิสก์ก่อนถือล็อก หน้าจอที่ถามอยู่จะได้ไม่รอ
-        let open = |film: &&PathBuf| {
-            let kept = self.shelf.get(film, &self.world.stamp(film));
-            kept.is_ok_and(|k| k.wants(all.len() - 1))
-        };
+        let open = |film: &&PathBuf| self.kept(film).is_ok_and(|k| k.wants(all.len() - 1));
         let rest: Vec<&PathBuf> = rest.take(AHEAD).filter(open).collect();
         let mut g = self.state.lock_or_recover();
         if g.halted {

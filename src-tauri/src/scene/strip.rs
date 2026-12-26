@@ -2,7 +2,7 @@
 //! grab/thumbs.rs ถอดได้เฉพาะเฟรมที่ติดกัน กับคีย์เฟรมทีละภาพ จึงใช้ shots.rs ตัวเดียวกับหน้าปก
 //! เลื่อนเส้นเร็ว ๆ ขอใหม่ทุกจังหวะ คำขอใหม่ของแถวเดิมทำให้คำขอเก่าเลิกก่อนเริ่มภาพถัดไป ffmpeg ทำพร้อมกันไม่เกิน LANES ตัว
 //! ภาพอยู่ในโฟลเดอร์ previews ซึ่งโปรแกรมล้างเองทุกครั้งที่เปิด (app/boot.rs) เรื่องที่ดูอยู่ขอซ้ำไม่ถอดซ้ำ
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
@@ -17,6 +17,9 @@ use crate::media::probe::hex;
 const LANES: usize = 3;
 /// หน้าจอไม่ขอภาพที่พลาดซ้ำ เครื่องที่ encode เต็มทุกคอร์ต้องรอได้นานพอ
 const PATIENCE: Duration = Duration::from_secs(60);
+/// เก็บภาพของหนังกี่เรื่อง · หน้าฉาก คลังภาพ หน้าต่างตัด รายการเล่นต่อกัน หน้าเทียบ และห้องลองค่าใช้ที่เก็บนี้ร่วมกัน เปิดพร้อมกันได้คนละเรื่อง
+/// เดิมเก็บเรื่องเดียว ดูฉากของอีกเรื่องแล้วภาพของเรื่องที่เปิดอยู่หายจากดิสก์ (AUDIT encode ข้อ 53)
+const FILMS: usize = 8;
 /// คำขอหนึ่งครั้งมากสุดกี่ภาพ จอกว้างสุดยังไม่ถึง
 const MOST: usize = 400;
 
@@ -32,8 +35,8 @@ pub struct Want<'a> {
 
 pub struct Strip {
     dir: PathBuf,
-    /// โฟลเดอร์ของเรื่องที่ดูอยู่ เปลี่ยนเรื่องแล้วลบของเรื่องก่อน ไม่สะสมตลอดที่เปิดโปรแกรม
-    home: Mutex<PathBuf>,
+    /// โฟลเดอร์ของเรื่องที่ขอล่าสุด ใช้ล่าสุดอยู่ท้าย เกิน FILMS เรื่องแล้วลบเรื่องที่ไม่ได้ขอนานสุด
+    homes: Mutex<VecDeque<PathBuf>>,
     /// คำขอล่าสุดของแต่ละแถว
     latest: Mutex<HashMap<String, u64>>,
     busy: Mutex<usize>,
@@ -54,7 +57,7 @@ impl Strip {
     pub fn new(dir: PathBuf) -> Self {
         Self {
             dir,
-            home: Mutex::default(),
+            homes: Mutex::default(),
             latest: Mutex::default(),
             busy: Mutex::default(),
             freed: Condvar::new(),
@@ -68,10 +71,7 @@ impl Strip {
         let height = want.height.clamp(32, 720) / 2 * 2;
         let film = &hex(&Sha256::digest(print_of(want.film)))[..16];
         let home = self.dir.join(film);
-        let before = std::mem::replace(&mut *self.home.lock_or_recover(), home.clone());
-        if before != home && before.starts_with(&self.dir) {
-            let _ = std::fs::remove_dir_all(before);
-        }
+        self.settle_in(&home);
         let place = |at: f64| home.join(format!("{height}-{}.jpg", (at * 10_000.0).round()));
         let times = &want.times[..want.times.len().min(MOST)];
         let missing: Vec<f64> = times
@@ -112,6 +112,16 @@ impl Strip {
         paths
             .map(|path| path.map(|path| path.to_string_lossy().to_string()))
             .collect()
+    }
+
+    fn settle_in(&self, home: &Path) {
+        let mut homes = self.homes.lock_or_recover();
+        homes.retain(|known| known != home);
+        homes.push_back(home.into());
+        let old = homes.len().saturating_sub(FILMS);
+        for left in homes.drain(..old) {
+            let _ = std::fs::remove_dir_all(left);
+        }
     }
 
     fn take_turn(&self, row: &str) -> u64 {

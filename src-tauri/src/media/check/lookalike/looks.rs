@@ -18,6 +18,8 @@ const NEAR: f64 = 1.5;
 const GAP: f64 = 12.0;
 /// ต้องเหมือนกันนานเท่านี้ ยาวกว่าเพลงเปิดของอนิเมะทุกเรื่อง ตอนอื่นของเรื่องเดียวกันจึงไม่โดนจับ
 pub const ENOUGH: f64 = 135.0;
+/// ในช่วงที่เหมือนกันต้องมีภาพที่ต่างกันจริงเท่านี้ กล้องนิ่งในห้องเดียวกันเหมือนกันได้นานทั้งที่คนละเรื่อง (AUDIT encode ข้อ 58)
+const VARIED: usize = 4;
 /// ความยาวเรื่องต่างกันได้
 pub const LENGTH: f64 = 0.05;
 
@@ -101,6 +103,17 @@ fn alike(a: Look, b: Look) -> bool {
     (a.hash ^ b.hash).count_ones() <= BITS
 }
 
+/// มีภาพที่ต่างกันจริงกี่ภาพ
+pub fn kinds<'a>(looks: impl Iterator<Item = &'a Look>) -> usize {
+    let mut seen: Vec<Look> = vec![];
+    for look in looks {
+        if seen.iter().all(|s| !alike(*s, *look)) {
+            seen.push(*look);
+        }
+    }
+    seen.len()
+}
+
 /// ภาพเดียวกันของสองไฟล์ วินาทีในไฟล์แรกกับไฟล์ที่สอง
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Match {
@@ -160,19 +173,23 @@ fn at_pace(a: &[Look], b: &[Look], pace: f64) -> Option<Match> {
 /// ช่วงต่อเนื่องยาวสุดที่ภาพตรงกันเมื่อวางสองไฟล์ตามระยะเลื่อนนี้
 fn longest(a: &[Look], b: &[Look], pace: f64, shift: f64) -> Option<Match> {
     let mut best: Option<Match> = None;
-    let mut run: Vec<[f64; 2]> = vec![];
+    let mut run: Vec<(&Look, f64)> = vec![];
     let mut wrong = 0u32;
-    let mut end = |run: &mut Vec<[f64; 2]>, wrong: &mut u32| {
+    let mut end = |run: &mut Vec<(&Look, f64)>, wrong: &mut u32| {
         let secs: f64 = run
             .windows(2)
-            .map(|w| w[1][0] - w[0][0])
+            .map(|w| w[1].0.at - w[0].0.at)
             .filter(|gap| *gap <= GAP)
             .sum();
         // ภาพที่โชว์ให้เทียบเอาจากกลางช่วง
-        if let Some(at) = run.get(run.len() / 2)
+        if let Some((look, other)) = run.get(run.len() / 2)
             && best.is_none_or(|m| secs > m.secs)
+            && kinds(run.iter().map(|(look, _)| *look)) >= VARIED
         {
-            best = Some(Match { secs, at: *at });
+            best = Some(Match {
+                secs,
+                at: [look.at, *other],
+            });
         }
         (*run, *wrong) = (vec![], 0);
     };
@@ -187,7 +204,7 @@ fn longest(a: &[Look], b: &[Look], pace: f64, shift: f64) -> Option<Match> {
             .min_by_key(|y| (x.hash ^ y.hash).count_ones())
             .filter(|y| alike(*x, **y))
         {
-            run.push([x.at, y.at]);
+            run.push((x, y.at));
             wrong = wrong.saturating_sub(1);
         } else {
             wrong += 2;

@@ -87,6 +87,44 @@ fn a_short_clip_is_found_anywhere() {
     assert!((got.offset - 500.0 * FILM).abs() < 0.002, "{got:?}");
 }
 
+/// อ่านทีละช่วงได้เฟรมหลักชุดเดียวกับอ่านทั้งเรื่อง ไม่ขาดไม่ซ้ำตรงรอยต่อ แม้รอยต่อตกบนเฟรมหลักพอดี
+#[test]
+fn key_frames_read_in_pieces_are_the_same_ones() {
+    let dir = TempDir::new("cmp-pieces");
+    let main = lively(dir.path(), "main.mkv", 24);
+    let late = remade(
+        &main,
+        "late.ts",
+        "null",
+        "-c:v libx264 -preset veryfast -g 48 -pix_fmt yuv420p -output_ts_offset 9",
+    );
+    for path in [main, late] {
+        let film = film(&path);
+        with_tool(|tool| {
+            let hunt = Hunt {
+                tool,
+                needle: &film,
+                hay: &film,
+            };
+            let whole = hunt.keys([0.0, 24.0], 100.0).unwrap();
+            assert!(whole.len() >= 12, "{}", whole.len());
+            for piece in [4.0, 5.3, 11.0] {
+                let parts = hunt.keys([0.0, 24.0], piece).unwrap();
+                let times = |all: &[Small]| -> Vec<f64> { all.iter().map(|f| f.at).collect() };
+                assert_eq!(
+                    parts.len(),
+                    whole.len(),
+                    "ช่วงละ {piece} {:?}",
+                    times(&parts)
+                );
+                let near =
+                    |(a, b): (&Small, &Small)| (a.at - b.at).abs() < 0.002 && moved(a, b) < 1.0;
+                assert!(parts.iter().zip(&whole).all(near), "ช่วงละ {piece}");
+            }
+        });
+    }
+}
+
 /// 🔴 จับไม่ได้ต้องบอกว่าไม่ได้ พร้อมเหตุผลที่ตรงกับเรื่อง
 #[test]
 fn never_guesses() {

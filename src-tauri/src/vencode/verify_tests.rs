@@ -34,7 +34,7 @@ fn the_first_different_frame_is_named() {
 }
 
 /// ตัวกรองที่ไม่ได้ทำงานตามที่สั่งต้องถูกจับได้ ไม่ใช่ปล่อยไฟล์ที่จำนวนเฟรมผิดออกไปแล้วบอกว่าเสร็จ
-/// จำลองด้วยตัวเลือกเพิ่มที่บังคับเฟรมเรตคืน คืนฟิล์มจึงไม่มีผล
+/// จำลองด้วยตัวเลือกเพิ่มที่ทิ้งเฟรมเว้นเฟรมหลังเข้ารหัส ทุกเฟรมเป็นเฟรมหลักจึงถอดได้ ผิดแค่จำนวน
 #[test]
 fn a_filter_that_did_nothing_is_refused() {
     let dir = TempDir::new("venc-refuse");
@@ -43,11 +43,11 @@ fn a_filter_that_did_nothing_is_refused() {
     let mut j = job(&src, dir.path(), "x264", "mkv");
     j.spec.picture.filters = set(r#"{ "scan": "ivtc" }"#);
     assert_eq!(made(&j).0.frames, 96);
-    j.spec.video.extra = "-fps_mode:v cfr -r:v 30000/1001".into();
+    j.spec.video.extra = r"-g 1 -bsf:v noise=drop=mod(n\,2)".into();
     let why = run(&j).unwrap_err();
     let said = why.detail.join(" ");
     assert!(
-        said.contains("120 เฟรม") && said.contains("ทำงานไม่ถูก"),
+        said.contains("48 เฟรม") && said.contains("ทำงานไม่ถูก"),
         "{} {said}",
         why.title
     );

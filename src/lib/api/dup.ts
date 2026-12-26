@@ -11,10 +11,13 @@ export type DupState = {
   other: boolean;
   /** รอคิวแปลงวิดีโอจบ */
   waiting: boolean;
+  /** ดูภาพไว้แล้วแต่ยังเทียบกันไม่ครบ เช่นเพิ่งเปิดโปรแกรม */
+  comparing: boolean;
   /** คาดว่าเหลือกี่วินาที */
   left: number | null;
   pairs: DupPair[];
-  failed: { id: string; why: string }[];
+  /** again ลองใหม่แล้วอาจได้ เช่นไดรฟ์หลุด */
+  failed: { id: string; why: string; again: boolean }[];
 };
 
 export const dupApi = {

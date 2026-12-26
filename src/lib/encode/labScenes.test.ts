@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import type { SavedScene } from "../api";
 import type { LabCell, LabScene } from "../api/lab";
-import { filesToCompare, middleOf, sceneFrames, sceneOf } from "./labScenes";
+import { filesToCompare, insideCut, middleOf, sceneFrames, sceneOf } from "./labScenes";
 
 const given: LabScene = { why: "dark", from: 10, to: 14, name: "", note: "" };
 const saved = (from: number, to: number) => ({ id: "s", from, to, name: "ดาวตก" }) as SavedScene;
@@ -32,6 +32,12 @@ it("ฉากที่จำไว้ใช้ไม่เกินสี่ว�
     cut = sceneOf({ given, saved: saved(0, 60) }, fps).to;
   expect(cut).toBeLessThanOrEqual(4);
   expect(cut * fps).toBeCloseTo(95, 6);
+});
+
+it("ฉากที่จำไว้นอกช่วงที่ตัดใช้ลองไม่ได้ ดูแค่สี่วินาทีที่จะลอง", () => {
+  const can = (from: number, to: number) => insideCut({ from, to }, [10, 20]);
+  expect(insideCut({ from: 1, to: 9 }, null)).toBe(true);
+  expect([can(10, 14), can(16, 60), can(9, 13), can(17, 21), can(30, 34)]).toEqual([true, true, false, false, false]);
 });
 
 it("เฟรมที่ส่งไปหน้าเทียบอยู่ในฉากและตรงขอบเฟรมทุกตัว ตัวที่กดอยู่ในรายการ", () => {

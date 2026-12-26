@@ -65,9 +65,13 @@ pub fn sweep(app: &AppHandle) {
     }
 }
 
-/// ฉากมืด เร็ว ไล่สี ของเรื่องนี้
+/// ฉากมืด เร็ว ไล่สี ของเรื่องนี้ · cut ช่วงที่ตัดไว้ วินาที
 #[tauri::command]
-pub async fn lab_scenes(app: AppHandle, path: String) -> Result<Vec<LabScene>, ApplyProblem> {
+pub async fn lab_scenes(
+    app: AppHandle,
+    path: String,
+    cut: Option<[f64; 2]>,
+) -> Result<Vec<LabScene>, ApplyProblem> {
     let turn = Turn::new("", SCENES);
     light(move || {
         let slot = turn.take().ok_or_else(|| cancelled(UNTOUCHED, None))?;
@@ -80,7 +84,7 @@ pub async fn lab_scenes(app: AppHandle, path: String) -> Result<Vec<LabScene>, A
                 stop: cx.stop,
                 hurry: true,
             };
-            scenes::pick(&tool, &Film::new(info.into())).map_err(stumbled)
+            scenes::pick(&tool, &Film::new(info.into()), cut).map_err(stumbled)
         })
     })
     .await

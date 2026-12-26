@@ -85,6 +85,9 @@ impl World for Live {
     fn snap(&self, film: &Path, at: f64) -> f64 {
         listen::snap(&self.tools, film, at)
     }
+    fn length(&self, film: &Path) -> f64 {
+        length_of(&self.tools, film)
+    }
     fn tell(&self, film: &Path) {
         let _ = self.app.emit("intro-found", film.to_string_lossy());
     }
@@ -95,6 +98,10 @@ impl World for Live {
     fn closing(&self) -> bool {
         self.app.state::<Arc<Jobs>>().cancelled()
     }
+}
+
+fn length_of(tools: &Path, film: &Path) -> f64 {
+    head_of(tools, film, listen::PATIENCE).map_or(0.0, |h| h.duration)
 }
 
 /// ตัวเดียวทั้งโปรแกรม เธรดเริ่มเมื่อเปิดดูหนังครั้งแรก
@@ -151,7 +158,8 @@ pub fn followed(app: &AppHandle, pairs: &[Pair]) {
 /// เพลงเปิดที่รู้แล้ว ไม่สั่งหา ไม่รู้คืน None · ตัวหาหนังซ้ำใช้ข้ามช่วงที่ทุกตอนเหมือนกัน
 pub fn known_opening(app: &AppHandle, film: &Path) -> Option<[f64; 2]> {
     let local = app.path().app_local_data_dir().ok()?;
-    let kept = keep::Shelf(local.join("intro")).get(film, &print_of(film));
+    let long = || tools_dir(app).map_or(0.0, |tools| length_of(&tools, film));
+    let kept = keep::Shelf(local.join("intro")).get(film, &print_of(film), long);
     kept.ok()?.op?.span
 }
 

@@ -188,4 +188,9 @@ fn chapter_names_win_and_lookalikes_do_not() {
         [None, None],
         "ยาวเกินเพลง หรือแค่ขึ้นต้นเหมือน"
     );
+    // หนังฝรั่งตั้งชื่อฉากเปิดเรื่องว่า Intro ข้ามแล้วพลาดเนื้อเรื่อง (AUDIT encode ข้อ 55)
+    let film = chapters(&[(0.0, "Intro"), (100.0, "The Heist"), (6000.0, "Credits")]);
+    assert_eq!(from_chapters(&film, 6100.0), [None, None]);
+    let long = chapters(&[(0.0, "Opening"), (240.0, "Part A")]);
+    assert_eq!(from_chapters(&long, 1420.0), [None, None], "ยาวกว่าเพลง");
 }

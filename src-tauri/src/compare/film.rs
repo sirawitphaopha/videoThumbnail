@@ -9,6 +9,33 @@ use crate::vencode::source::SourceInfo;
 /// ไฟล์ที่ไม่บอกเฟรมเรต ถือว่าเท่าหนังทั่วไป
 const USUAL_FPS: f64 = 24_000.0 / 1001.0;
 
+/// เฟรมของไฟล์นี้ที่แสดงภาพเดียวกับเฟรมของต้นฉบับอยู่หลังกี่วินาที · base กับ own หนึ่งเฟรมนานกี่วินาที
+/// เพิ่มเฟรมแล้วเฟรมที่เวลาใกล้สุดอาจยังเป็นภาพก่อนหน้า จึงเล็งกลางช่วงที่ภาพนั้นขึ้นจอ
+pub fn lag(base: f64, own: f64) -> f64 {
+    if same_pace(base, own) {
+        0.0
+    } else {
+        (base - own).max(0.0) / 2.0
+    }
+}
+
+/// เผื่อ MKV ปัดเวลาครึ่งมิลลิวินาที · มากกว่านี้ไฟล์ 50 เฟรมที่ช่องแรกของภาพมาก่อนเวลาจริงได้ภาพก่อนหน้า
+const ROUND: f64 = 0.0008;
+
+/// เวลาในไฟล์นี้ที่ได้ภาพเดียวกับเฟรมของต้นฉบับ เลื่อนจากเวลาเดียวกันกี่วินาที
+/// ต้นฉบับถี่กว่าก็ต้องเลื่อน เฟรมหนึ่งของไฟล์นี้อยู่บนจอหลายช่องของต้นฉบับ ช่องท้าย ๆ เวลาใกล้เฟรมถัดไปแล้ว
+pub fn shift(base: f64, own: f64) -> f64 {
+    if same_pace(base, own) || own < base {
+        lag(base, own)
+    } else {
+        -(own - base) / 2.0 - ROUND
+    }
+}
+
+pub fn same_pace(a: f64, b: f64) -> bool {
+    (a - b).abs() < a * 0.01
+}
+
 #[derive(Clone, Debug)]
 pub struct Film {
     pub path: PathBuf,
@@ -49,6 +76,12 @@ impl Film {
 
     pub fn duration(&self) -> f64 {
         self.info.duration
+    }
+
+    /// ช่วงที่มีภาพของงานที่ตัดไว้ ไม่ได้ตัดคือทั้งเรื่อง
+    pub fn reach(&self, cut: Option<[f64; 2]>) -> [f64; 2] {
+        let [from, to] = cut.unwrap_or([0.0, f64::INFINITY]);
+        [from.max(self.first()), to.min(self.duration())]
     }
 
     /// ป้ายในไฟล์บอกให้หมุนตะแคง

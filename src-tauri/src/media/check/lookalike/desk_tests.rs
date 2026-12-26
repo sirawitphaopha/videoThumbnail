@@ -12,6 +12,8 @@ struct Fake {
     /// แก้ไฟล์แล้วเลขนี้เปลี่ยน
     edits: AtomicUsize,
     songs: bool,
+    /// ไดรฟ์หลุดอยู่ เรื่อง 97 อ่านไม่ได้ชั่วคราว
+    away: AtomicBool,
 }
 fn film(n: usize) -> Film {
     Film {
@@ -50,11 +52,18 @@ impl World for Arc<Fake> {
     fn stamp(&self, film: &Film) -> String {
         format!("{}-{}", film.id, self.edits.load(Ordering::SeqCst))
     }
-    fn read(&self, film: &Film) -> Result<Vec<Look>, String> {
+    fn read(&self, film: &Film) -> Result<Vec<Look>, Unread> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         let n = number(film);
         match n {
-            99 => Err("ไฟล์เสีย".into()),
+            99 => Err(Unread {
+                why: "ไฟล์เสีย".into(),
+                again: false,
+            }),
+            97 if self.away.load(Ordering::SeqCst) => Err(Unread {
+                why: "ไดรฟ์หลุด".into(),
+                again: true,
+            }),
             98 => panic!("ไฟล์แปลก"),
             _ => Ok(looks(
                 (n % 100 / 10) as u64 + 1,
@@ -97,6 +106,17 @@ fn finish(desk: &Arc<Desk>, adult: bool) -> Found {
         std::thread::sleep(Duration::from_millis(20));
     }
     panic!("ไล่ไม่จบ");
+}
+/// รอจนเทียบเรื่องที่รู้ลายแล้วครบ
+fn calm(desk: &Arc<Desk>, adult: bool) -> Found {
+    for _ in 0..600 {
+        let now = desk.found(adult).unwrap();
+        if !now.comparing {
+            return now;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    panic!("เทียบไม่จบ");
 }
 fn ids(found: &Found) -> Vec<[String; 2]> {
     found.pairs.iter().map(|p| p.ids.clone()).collect()
@@ -142,6 +162,48 @@ fn it_goes_on_from_where_it_stopped_even_after_a_restart() {
     assert_eq!((now.done, now.pairs.len()), (0, 0));
 }
 
+/// ไดรฟ์หลุดไม่ใช่ไฟล์เสีย กดเริ่มใหม่แล้วอ่านอีก แม้ปิดเปิดโปรแกรม · ไฟล์เสียไม่อ่านซ้ำ (AUDIT encode ข้อ 56)
+#[test]
+fn a_lost_drive_is_tried_again() {
+    let dir = TempDir::new("lookalike-lost");
+    let (first, fake) = desk(&dir, &[96, 97, 99], false);
+    fake.away.store(true, Ordering::SeqCst);
+    let found = finish(&first, false);
+    assert_eq!((found.done, found.total, found.pairs.len()), (3, 3, 0));
+    let again = |found: &Found| -> Vec<(String, bool)> {
+        let one = |f: &Failed| (f.id.clone(), f.again);
+        found.failed.iter().map(one).collect()
+    };
+    assert_eq!(
+        again(&found),
+        [("id97".into(), true), ("id99".into(), false)]
+    );
+    // ไม่ได้เขียนลงดิสก์ เปิดโปรแกรมใหม่เรื่องนี้ยังไม่ได้ดู
+    let (second, _) = desk(&dir, &[96, 97, 99], false);
+    assert_eq!(second.found(false).unwrap().done, 2);
+    fake.away.store(false, Ordering::SeqCst);
+    let reads = fake.reads.load(Ordering::SeqCst);
+    let found = finish(&first, false);
+    assert_eq!(ids(&found), [two(96, 97)]);
+    assert_eq!(again(&found), [("id99".into(), false)]);
+    assert_eq!(fake.reads.load(Ordering::SeqCst), reads + 1);
+}
+
+/// เปิดโปรแกรมใหม่ คำถามแรกตอบทันทีว่ากำลังเทียบ แล้วคู่เดิมขึ้นเองโดยไม่อ่านหนังซ้ำ (AUDIT encode ข้อ 57)
+#[test]
+fn known_films_are_compared_behind_the_scenes() {
+    let dir = TempDir::new("lookalike-behind");
+    let (first, _) = desk(&dir, &[11, 12, 21, 111, 112], false);
+    finish(&first, false);
+    finish(&first, true);
+    let (again, fake) = desk(&dir, &[11, 12, 21, 111, 112], false);
+    let now = again.found(false).unwrap();
+    assert!(now.comparing && !now.running && now.done == 3);
+    assert_eq!(ids(&calm(&again, false)), [two(11, 12)]);
+    assert_eq!(ids(&calm(&again, true)), [two(111, 112)]);
+    assert_eq!(fake.reads.load(Ordering::SeqCst), 0);
+}
+
 #[test]
 fn saying_not_the_same_is_remembered_and_can_be_taken_back() {
     let dir = TempDir::new("lookalike-not");
@@ -150,10 +212,7 @@ fn saying_not_the_same_is_remembered_and_can_be_taken_back() {
     first.set_apart("id12", "id11", true).unwrap();
     assert!(first.found(false).unwrap().pairs[0].apart);
     let (again, _) = desk(&dir, &[11, 12], false);
-    assert!(
-        again.found(false).unwrap().pairs[0].apart,
-        "เปิดโปรแกรมใหม่ยังจำ"
-    );
+    assert!(calm(&again, false).pairs[0].apart, "เปิดโปรแกรมใหม่ยังจำ");
     again.set_apart("id11", "id12", false).unwrap();
     assert!(!again.found(false).unwrap().pairs[0].apart);
 }

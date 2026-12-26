@@ -118,7 +118,13 @@ pub(super) fn check_extras(f: &mut Found, job: &EncodeJob, src: &SourceInfo, c: 
     if s.cover && src.cover && !c.cover {
         f.tell("cover", format!("{} เก็บปกไม่ได้ ไฟล์ใหม่จะไม่มีปก", c.label));
     }
-    if src.videos > 1 {
+    // เดิมบอกแค่ว่ามีหลายแทร็ก คนที่เปิดแผ่น UHD ตรง ๆ ไม่รู้ว่าเสีย Dolby Vision (AUDIT encode ข้อ 51)
+    if src.dv_apart {
+        f.tell(
+            "video",
+            "Dolby Vision ของไฟล์นี้อยู่ในแทร็กภาพที่แยกออกไป แปลงได้แทร็กแรกแทร็กเดียว ไฟล์ใหม่จะไม่มี Dolby Vision",
+        );
+    } else if src.videos > 1 {
         f.tell("video", "ไฟล์นี้มีภาพหลายแทร็ก จะแปลงแทร็กแรกแทร็กเดียว");
     }
 }

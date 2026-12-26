@@ -38,6 +38,12 @@ pub fn run(ask: &LabAsk, home: &Home, cx: &Ctx, tell: Tell) -> Result<Vec<LabCel
     if scenes.is_empty() {
         return Err(other("ยังไม่มีฉากให้ลอง".into()));
     }
+    if let Some(n) = outside(&scenes, ask.job.as_ref().and_then(|job| job.cut)) {
+        return Err(other(format!(
+            "ฉากที่ {} อยู่นอกช่วงที่ตัดไว้ ไม่มีในไฟล์ใหม่ เลือกฉากอื่น",
+            n + 1
+        )));
+    }
     let src = source::read(cx.tools, Path::new(&ask.path))
         .map_err(|e| fail("badsource", "อ่านไฟล์นี้ไม่ได้", vec![e, UNTOUCHED.into()]))?;
     let room = Room {
@@ -74,6 +80,14 @@ fn usable(scenes: &[LabScene]) -> Vec<LabScene> {
         ..s.clone()
     };
     scenes.iter().filter(fine).map(short).collect()
+}
+
+/// ฉากแรกที่ไม่ได้อยู่ในช่วงที่ตัดไว้ทั้งฉาก · เผื่อเวลาที่ปัดเศษ
+fn outside(scenes: &[LabScene], cut: Option<[f64; 2]>) -> Option<usize> {
+    const SPARE: f64 = 0.05;
+    let [from, to] = cut?;
+    let out = |s: &LabScene| s.from < from - SPARE || s.to > to + SPARE;
+    scenes.iter().position(out)
 }
 
 struct Room<'a> {

@@ -65,6 +65,8 @@ pub(super) fn parse(j: &Value) -> Result<SourceInfo, String> {
             "video" => {
                 if info.videos == 0 {
                     info.video = video_of(st, info.duration);
+                } else if info.video.dv.is_empty() && !video_of(st, info.duration).dv.is_empty() {
+                    info.dv_apart = true;
                 }
                 info.videos += 1;
             }

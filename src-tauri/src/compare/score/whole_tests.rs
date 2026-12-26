@@ -113,3 +113,26 @@ fn half_a_film_is_not_scored_as_the_whole() {
     let sound = run(&long_sound, &long_sound);
     assert!(!sound.partial, "{:?}", sound.score.notes);
 }
+
+/// ไฟล์ที่รวมจากหลายฉากไม่มีระยะเดียวให้เทียบทั้งไฟล์ ต้องบอกเหตุ ไม่ใช่ให้คะแนนของคนละฉาก (AUDIT encode ข้อ 47)
+#[test]
+fn a_file_of_many_scenes_is_not_scored() {
+    let dir = crate::app::testkit::TempDir::new("score-joined");
+    let path = film(dir.path(), "รวม.mkv", 2, 2);
+    let film = crate::compare::testkit::film(&path);
+    let made = Encoded {
+        joined: true,
+        ..Encoded::default()
+    };
+    let whole = Whole {
+        base: &film,
+        film: &film,
+        offset: None,
+        origins: &Origins::default(),
+        made: Some(&made),
+    };
+    let run = super::super::testkit::with_cx(|cx| score(ScoreKind::Xpsnr, &whole, cx, "ลอง"));
+    let score = run.unwrap().score;
+    assert_eq!(score.mean, None);
+    assert!(score.why.contains("หลายฉาก"), "{}", score.why);
+}

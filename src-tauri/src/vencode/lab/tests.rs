@@ -11,6 +11,24 @@ fn values(cells: &[LabCell]) -> Vec<&str> {
     cells.iter().map(|c| c.value.as_str()).collect()
 }
 
+/// ฉากนอกช่วงที่ตัดไว้ไม่เริ่ม บอกว่าฉากไหน (AUDIT encode ข้อ 50)
+#[test]
+fn a_scene_outside_the_cut_never_starts() {
+    let dir = TempDir::new("lab-cut");
+    let path = film(dir.path(), "หนัง.mkv", "320x180", 6);
+    let bench = Bench::new();
+    let mut order = ask("lab-cut", &path, &["30"], &[]);
+    order.scenes = vec![scene(2.0, 3.0), scene(4.5, 5.5)];
+    order.job = Some(EncodeJob {
+        cut: Some([1.0, 5.0]),
+        ..order.job.unwrap_or_default()
+    });
+    let problem = bench.run(&order).unwrap_err();
+    assert!(problem.detail[0].contains("ฉากที่ 2"), "{problem:?}");
+    order.scenes.pop();
+    assert_eq!(bench.run(&order).unwrap()[0].state, CellState::Done);
+}
+
 /// สามระดับ สองฉาก สองแบบวัด · crf ต่ำกว่าได้ไฟล์ใหญ่กว่าและคะแนนดีกว่า ภาพของทุกระดับเป็นเฟรมเดียวกัน
 #[test]
 fn a_whole_room_from_start_to_finish() {

@@ -24,6 +24,8 @@ enum Start {
     Since(f64),
     /// เฟรมที่เวลานี้พอดี วัดหลังตัดแล้ว
     At(f64),
+    /// รวมจากหลายฉาก ไม่มีระยะเดียวที่ใช้ได้ทั้งไฟล์ · เดิมถือว่าเริ่มที่ต้นเรื่อง เอาฉากกลางเรื่องไปเทียบกับโลโก้ (AUDIT encode ข้อ 47)
+    Many,
 }
 
 #[derive(Clone, Debug)]
@@ -115,7 +117,11 @@ impl Origins {
                 } else {
                     Kind::Encoded
                 },
-                start: e.cut.map_or(Start::Whole, |[from, _]| Start::Since(from)),
+                start: match e.cut {
+                    _ if e.joined => Start::Many,
+                    Some([from, _]) => Start::Since(from),
+                    None => Start::Whole,
+                },
                 bytes: e.result.size,
                 spec: Some(e.spec.clone()),
                 label: None,
@@ -143,25 +149,27 @@ impl Origins {
             origin.is_some_and(|o| key(&o.src) == key(&other.info.path))
         };
         if from(own, base) {
-            return Some(own?.start_in(tools, Some(base)) - film.first());
+            return Some(own?.start_in(tools, Some(base))? - film.first());
         }
         if from(theirs, film) {
-            return Some(base.first() - theirs?.start_in(tools, Some(film)));
+            return Some(base.first() - theirs?.start_in(tools, Some(film))?);
         }
         // ทำมาจากไฟล์เดียวกันทั้งคู่ ต้นทางไม่ได้เปิดอยู่
         let (own, theirs) = (own?, theirs?);
         if key(&own.src) != key(&theirs.src) {
             return None;
         }
-        let place = |origin: &Origin, film: &Film| origin.start_in(tools, None) - film.first();
-        Some(place(own, film) - place(theirs, base))
+        let place =
+            |origin: &Origin, film: &Film| Some(origin.start_in(tools, None)? - film.first());
+        Some(place(own, film)? - place(theirs, base)?)
     }
 }
 
 impl Origin {
-    /// เวลาในต้นทางของเฟรมแรก · ต้นทางไม่ได้เปิดอยู่ใช้เวลาที่จดไว้
-    fn start_in(&self, tools: &Path, src: Option<&Film>) -> f64 {
-        match (self.start, src) {
+    /// เวลาในต้นทางของเฟรมแรก · ต้นทางไม่ได้เปิดอยู่ใช้เวลาที่จดไว้ · None คือไม่มีระยะเดียว
+    fn start_in(&self, tools: &Path, src: Option<&Film>) -> Option<f64> {
+        Some(match (self.start, src) {
+            (Start::Many, _) => return None,
             (Start::At(from), _) | (Start::Since(from), None) => from,
             (Start::Whole, None) => 0.0,
             (Start::Whole, Some(src)) => src.first(),
@@ -172,7 +180,7 @@ impl Origin {
                 let first = times.unwrap_or_default().into_iter().map(|t| t - zero);
                 first.into_iter().find(|t| *t >= least).unwrap_or(from)
             }
-        }
+        })
     }
 }
 

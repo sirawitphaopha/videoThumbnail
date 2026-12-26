@@ -16,6 +16,9 @@ export function sceneOf({ given, saved }: SceneSlot, fps: number): LabScene {
     cut = fps > 0 ? from + frames(LONG, fps) / fps : from + LONG;
   return { why: "saved", from, to: Math.min(to, cut), name, note: "" };
 }
+/** ฉากที่จำไว้ใช้ลองได้ไหม ช่วงที่ตัดออกไปแล้วไม่มีในไฟล์ใหม่ · เผื่อเวลาที่ปัดเศษ */
+export const insideCut = ({ from, to }: { from: number; to: number }, cut: [number, number] | null) =>
+  !cut || (from >= cut[0] - 0.05 && Math.min(to, from + LONG) <= cut[1] + 0.05);
 /** เวลาของเฟรมกลางฉาก ภาพเล็กของฉากกับภาพในตารางจึงเป็นเฟรมเดียวกัน */
 export const middleOf = ({ from, to }: LabScene, fps: number) =>
   fps > 0 ? from + Math.round(((to - from) / 2) * fps) / fps : (from + to) / 2;

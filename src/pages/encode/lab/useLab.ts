@@ -5,7 +5,7 @@ import { sceneApi, type EncodeItem, type EncodeJob, type QueueProblem, type Save
 import { labApi, type LabCell, type LabScene, type ScoreKind } from "../../../lib/api/lab";
 import { holdCrf } from "../../../lib/encode/aim";
 import { hearJob, newJobId, type JobStep } from "../../../lib/encode/labJob";
-import { sceneOf, type SceneSlot } from "../../../lib/encode/labScenes";
+import { insideCut, sceneOf, type SceneSlot } from "../../../lib/encode/labScenes";
 import { SCORE_KINDS } from "../../../lib/encode/labScore";
 import { firstValues, valuesWrong, varyOf, type LabWhat } from "../../../lib/encode/labValues";
 import { problemOf } from "../../../lib/encode/problem";
@@ -44,14 +44,15 @@ const halted = (c: LabCell): LabCell => (c.state === "wait" || c.state === "work
 
 /** ฉากของเรื่องที่เคยหาแล้ว ต้องไล่ดูภาพทั้งเรื่องจึงหาครั้งเดียว ลองค่าช่องถัดไปขึ้นทันที */
 const found = new Map<string, Promise<LabScene[]>>();
-function scenesOf(path: string) {
-  const asked =
-    found.get(path) ??
-    labApi.scenes(path).catch((e: unknown) => {
-      found.delete(path);
-      throw e;
-    });
-  found.set(path, asked);
+function scenesOf(path: string, cut: EncodeJob["cut"]) {
+  const key = JSON.stringify([path, cut]),
+    asked =
+      found.get(key) ??
+      labApi.scenes(path, cut).catch((e: unknown) => {
+        found.delete(key);
+        throw e;
+      });
+  found.set(key, asked);
   return asked;
 }
 
@@ -61,23 +62,26 @@ function useScenes({ item, job }: LabProps) {
     [saved, setSaved] = useState<SavedScene[]>([]),
     [failed, setFailed] = useState<QueueProblem | null>(null),
     [tries, setTries] = useState(0),
-    { src } = job,
+    { src, cut } = job,
+    // คิวส่งงานมาใหม่ทุกครั้งที่เปลี่ยน ช่วงเดิมต้องไม่ทำให้หาฉากใหม่แล้วล้างฉากที่สลับไว้
+    span = JSON.stringify(cut),
     { movie } = item;
   useEffect(() => {
     let live = true;
-    scenesOf(src).then(
+    const kept = JSON.parse(span) as EncodeJob["cut"];
+    scenesOf(src, kept).then(
       (list) => live && setSlots(list.map((given) => ({ given, saved: null }))),
       (e: unknown) => live && setFailed(problemOf(e, "หาฉากให้ไม่ได้")),
     );
     // หาฉากที่จำไว้ไม่ได้ ยังลองกับฉากที่โปรแกรมเลือกได้
     sceneApi.list({ movie, path: src }).then(
-      (r) => live && setSaved(r.items),
+      (r) => live && setSaved(r.items.filter((s) => insideCut(s, kept))),
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [src, movie, tries]);
+  }, [src, span, movie, tries]);
   return {
     slots,
     saved,

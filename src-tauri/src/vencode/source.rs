@@ -36,6 +36,9 @@ pub struct SourceInfo {
     pub cover: bool,
     /// จำนวนแทร็กภาพ ไม่นับปก · แปลงแทร็กแรกแทร็กเดียว
     pub videos: usize,
+    /// แทร็กภาพอื่นมีป้าย Dolby Vision แต่แทร็กที่แปลงไม่มี แผ่น UHD เก็บชั้นเสริมแยกแทร็ก
+    #[serde(skip)]
+    pub dv_apart: bool,
     #[serde(skip)]
     pub chapter_starts: Vec<f64>,
     /// เลขสตรีมกับชนิดของรูปปกหลัก

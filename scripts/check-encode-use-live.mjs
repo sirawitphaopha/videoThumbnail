@@ -1,4 +1,4 @@
-// ข้อ 17 ถึง 45 ของรายงานตรวจ encode ในโปรแกรมจริง (BUGS ข้อ 1235 1238 1241 1242)
+// ข้อ 17 ถึง 50 ของรายงานตรวจ encode ในโปรแกรมจริง (BUGS ข้อ 1235 1238 1241 1242 1243)
 // ใช้: node scripts/check-encode-use-live.mjs [--only=ชื่อหรือเลขฉาก เช่น 1,5] [--many=จำนวนไฟล์] จากแท็บ Terminal · เปิดโปรแกรมโหมดพัฒนาก่อน (scripts/dev-app.ps1)
 // หนังทุกเรื่องสร้างเองในโฟลเดอร์ชั่วคราว · ของพี่กันจำไว้ทุกไบต์แล้วคืนให้ แม้ตัวตรวจล้มกลางทาง (check-encode-live/guard.mjs)
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";

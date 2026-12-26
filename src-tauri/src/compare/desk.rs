@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use super::film::Film;
+use super::film::{Film, shift};
 use super::glow::{self, Glow};
 use super::link::{self, Match};
 use super::look::Look;
@@ -142,13 +142,22 @@ impl Desk {
     fn order(&self, set: &CompareSet, at: f64, path: &str) -> Result<Order, String> {
         let file = set.files.iter().find(|f| f.path == path);
         let file = file.ok_or("ไฟล์นี้ไม่ได้อยู่ในชุดที่เทียบ")?;
-        let at = at - file.offset;
+        let film = self.film(path)?;
+        let at = at - file.offset + self.shift(set, &film);
         if !at.is_finite() {
             return Err("เวลาที่ขอไม่ถูกต้อง".into());
         }
-        let film = self.film(path)?;
         let base = self.size_of_base(set);
         Ok(Order { film, base, at })
+    }
+
+    /// เฟรมเรตไม่เท่าต้นฉบับ เวลาเดียวกันอาจตกบนช่องของภาพข้างเคียง (AUDIT encode ข้อ 49)
+    /// ไฟล์ที่เฟรมเรตแปรผันไม่มีจังหวะให้คิด เลือกเฟรมที่ใกล้สุดเหมือนเดิม
+    fn shift(&self, set: &CompareSet, film: &Film) -> f64 {
+        let even = |f: &Film| !f.info.video.vfr;
+        let base = self.film(&set.base).ok().filter(even);
+        base.filter(|_| even(film))
+            .map_or(0.0, |base| shift(base.beat(), film.beat()))
     }
 
     /// ขนาดที่ทุกไฟล์ปรับให้เท่า · ไม่มีต้นฉบับใช้ไฟล์ที่ละเอียดสุด · ต้นฉบับหายไปแล้วใช้ขนาดที่จดไว้ในชุด ไฟล์อื่นยังดูได้

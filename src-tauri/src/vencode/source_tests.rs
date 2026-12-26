@@ -95,6 +95,27 @@ fn pixel_names_give_depth_and_chroma() {
     }
 }
 
+/// แผ่น UHD เก็บ Dolby Vision ไว้แทร็กภาพที่สอง แทร็กแรกไม่มีป้าย (AUDIT encode ข้อ 51)
+#[test]
+fn dolby_vision_in_another_track_is_noticed() {
+    let plain =
+        json!({ "codec_type": "video", "codec_name": "hevc", "color_transfer": "smpte2084" });
+    let mut dolby = plain.clone();
+    dolby["side_data_list"] =
+        json!([{ "side_data_type": "DOVI configuration record", "dv_profile": 7 }]);
+    let read = |streams: &[&serde_json::Value]| parse(&json!({ "streams": streams })).unwrap();
+    let apart = read(&[&plain, &dolby]);
+    assert!(apart.dv_apart && apart.video.dv.is_empty() && apart.videos == 2);
+    for streams in [
+        vec![&plain],
+        vec![&dolby],
+        vec![&dolby, &plain],
+        vec![&plain, &plain],
+    ] {
+        assert!(!read(&streams).dv_apart);
+    }
+}
+
 /// อ่านไฟล์จริงที่มีของครบ
 #[test]
 fn a_full_movie_is_read_whole() {

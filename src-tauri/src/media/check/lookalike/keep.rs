@@ -9,7 +9,7 @@ use super::looks::Look;
 use crate::app::store::write_atomic;
 
 /// เปลี่ยนวิธีทำลายเมื่อไหร่เพิ่มเลข
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// ลายของหนังหนึ่งไฟล์ why คืออ่านไม่ได้เพราะอะไร
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -23,7 +23,7 @@ pub struct Print {
 }
 
 impl Print {
-    pub fn of(stamp: String, read: Result<Vec<Look>, String>) -> Self {
+    pub fn of(stamp: String, read: Result<&[Look], String>) -> Self {
         let (looks, why) = match read {
             Ok(all) => {
                 let one = |l: &Look| format!("{:.2}:{:x}", l.at, l.hash);

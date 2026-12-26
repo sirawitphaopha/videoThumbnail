@@ -74,6 +74,27 @@ fn episodes_that_share_an_opening_are_not_a_pair() {
     assert!(same_film(&clip, &copy(&clip, 0.0, 1.0), [175.0, 175.0]).is_some());
 }
 
+/// กล้องนิ่งในห้องเดียวกัน ภาพเหมือนกันทั้งสี่นาทีทั้งที่คนละเรื่อง ไม่ใช่หลักฐาน (AUDIT encode ข้อ 58)
+#[test]
+fn a_camera_that_never_moves_is_not_evidence() {
+    let still = |kinds: usize| -> Vec<Look> {
+        let scenes = film(5, 0.0, kinds as f64, 1.0);
+        let one = |n: usize| Look {
+            at: 180.0 + 4.0 * n as f64,
+            // มุมกล้องเดิมค้างไว้ช่วงละเท่า ๆ กัน คนขยับเปลี่ยนไม่กี่บิต
+            hash: scenes[n * kinds / 60].hash ^ (1 << (n % 100)),
+        };
+        (0..60).map(one).collect()
+    };
+    for few in 1..VARIED {
+        let room = still(few);
+        assert_eq!(kinds(room.iter()), few);
+        assert_eq!(same_film(&room, &copy(&room, 0.0, 1.0), [HOUR, HOUR]), None);
+    }
+    let film = still(8);
+    assert!(same_film(&film, &copy(&film, 0.0, 1.0), [HOUR, HOUR]).is_some());
+}
+
 /// วาดภาพไล่ระดับที่มีก้อนสว่าง ใส่ขอบดำบนล่างหนา bar จุด
 fn drawn(seed: u64, bar: usize, bright: f64) -> Vec<u8> {
     let mut next = noise(seed);

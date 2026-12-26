@@ -67,8 +67,8 @@ export type LabAsk = {
 };
 
 export const labApi = {
-  /** มืด เคลื่อนไหวเร็ว ไล่สีเรียบ · เรื่องสั้นได้น้อยกว่าสามฉาก */
-  scenes: (path: string) => call<LabScene[]>("lab_scenes", { path }),
+  /** มืด เคลื่อนไหวเร็ว ไล่สีเรียบ · เรื่องสั้นได้น้อยกว่าสามฉาก · cut ช่วงที่ตัดไว้ ฉากอยู่ในช่วงนั้นเท่านั้น */
+  scenes: (path: string, cut: EncodeJob["cut"]) => call<LabScene[]>("lab_scenes", { path, cut }),
   /** หยุดเองล้มด้วย kind เป็น cancelled ช่องที่เสร็จแล้วยังใช้ได้ */
   run: (ask: LabAsk) => call<LabCell[]>("lab_run", { ...ask }),
   /** หยุดงานลองหรืองานวัดคะแนน · clear ปิดห้องแล้ว ลบไฟล์ลองของงานนี้ด้วย */

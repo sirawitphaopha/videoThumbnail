@@ -57,9 +57,9 @@ fn a_job_that_would_fail_is_caught_in_two_seconds() {
     let (made, said) = tried(&j, dir.path());
     made.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
     assert_eq!(said, ["กำลังซ้อมสองวินาทีก่อนแปลงจริง"]);
-    // บังคับจำนวนเฟรมผิด ตัวตรวจจับได้หลังเข้ารหัสจบเท่านั้น
+    // ทิ้งสามในสี่เฟรมหลังเข้ารหัส จำนวนเฟรมผิด ตัวตรวจจับได้หลังเข้ารหัสจบเท่านั้น
     j.spec.picture.filters = set(r#"{ "fps": { "mode": "cfr", "value": "5" } }"#);
-    j.spec.video.extra = "-fps_mode:v cfr -r:v 30".into();
+    j.spec.video.extra = r"-g 1 -bsf:v noise=drop=mod(n\,4)".into();
     let (made, said) = tried(&j, dir.path());
     let why = made.unwrap_err();
     assert!(why.title.contains("ซ้อม"), "{}", why.title);

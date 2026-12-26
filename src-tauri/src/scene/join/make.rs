@@ -96,7 +96,7 @@ fn cut_all(
         if let Some(piece) = known.get(shot.id.as_str()) {
             pieces.push(piece.clone());
         } else {
-            let info = source_of(cx.tools, &shot.film).map_err(Miss::Broken)?;
+            let info = shot.film(cx.tools, shots).map_err(Miss::Broken)?;
             let parts = parts_of(cx.tools, shot.path()).map_err(Miss::Broken)?;
             let film = Film {
                 info: &info,

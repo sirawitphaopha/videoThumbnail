@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use super::super::Size;
+use super::super::film::{lag, same_pace};
 use super::Film;
 use crate::grab::hdr::{ColorInfo, guess_matrix};
 use crate::vencode::source::VideoTrack;
@@ -29,6 +30,13 @@ impl Take {
 
     pub fn one_in(every: usize) -> Self {
         Self { every, run: 1 }
+    }
+
+    /// ข้ามไปกี่เฟรมก่อนหยิบเฟรมแรก · ไฟล์ลองเริ่มด้วยเฟรมหลักซึ่งชัดกว่าเฟรมอื่น ฉากสองวินาทีของ 4K วัดแค่สามเฟรม
+    /// หยิบเฟรมแรกด้วยแล้วหนึ่งในสามเป็นเฟรมหลัก คะแนนสูงกว่าทั้งเรื่องจริง (AUDIT encode ข้อ 46)
+    /// XPSNR วัดเป็นชุดเฟรมติดกัน ชุดแรกต้องเริ่มที่ต้นไฟล์จึงไม่ข้าม
+    fn skip(self) -> usize {
+        if self.run == 1 { self.every / 2 } else { 0 }
     }
 }
 
@@ -225,16 +233,12 @@ impl Side {
     }
 
     fn same_pace(&self, other: &Self) -> bool {
-        (self.beat - other.beat).abs() < self.beat * 0.01
+        same_pace(self.beat, other.beat)
     }
 
-    /// เฟรมของข้างนี้ที่แสดงภาพเดียวกับเฟรมของ base อยู่หลังกี่วินาที · ทำเฟรมซ้ำให้ครบแล้วเฟรมที่เวลาใกล้สุดอาจยังเป็นภาพก่อนหน้า จึงเล็งกลางช่วงที่ภาพนั้นขึ้นจอ
+    /// เฟรมของข้างนี้ที่แสดงภาพเดียวกับเฟรมของ base อยู่หลังกี่วินาที
     pub fn lag(&self, base: &Self) -> f64 {
-        if self.same_pace(base) {
-            0.0
-        } else {
-            (base.beat - self.beat).max(0.0) / 2.0
-        }
+        lag(base.beat, self.beat)
     }
 
     /// ห่างกันได้แค่ไหนยังเป็นเฟรมเดียวกัน
@@ -253,6 +257,8 @@ impl Side {
         if take.every > 1 {
             let round = step * (take.every * take.run) as f64;
             let last = half + step * (take.run - 1) as f64 + near;
+            // บวกให้ครบรอบก่อนลบ mod ของค่าติดลบใน ffmpeg ติดลบด้วย
+            let since = since + round - step * take.skip() as f64;
             keep.push(format!("lte(mod(t+{since:.6},{round:.6}),{last:.6})"));
         }
         if !self.same_pace(other) {

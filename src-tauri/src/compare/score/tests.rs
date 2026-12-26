@@ -353,6 +353,10 @@ fn sampling_measures_the_same_frames() {
         let (all, few) = (run(1), run(5));
         let share = few.len() as f64 / all.len() as f64;
         assert!((0.15..=0.27).contains(&share), "{} {share}", kind.title());
+        // เฟรมแรกของไฟล์เป็นเฟรมหลัก วัดห่างแล้วต้องไม่หยิบ
+        let first = few.first().unwrap().at;
+        let skips = kind != ScoreKind::Xpsnr;
+        assert_eq!(first > 0.04, skips, "{} {first}", kind.title());
         for spot in few.iter().skip(1) {
             let same = all.iter().find(|s| (s.at - spot.at).abs() < 0.001).unwrap();
             let near = (same.value - spot.value).abs() < 0.01;

@@ -156,6 +156,32 @@ async function troubles(t) {
   await t.shot("ดูภาพไม่ได้");
 }
 
+/** ไดรฟ์หลุดตอนอ่าน ดูครบแล้วยังลองใหม่ได้ ไฟล์เสียจริงไม่มีปุ่ม */
+async function lostDrive(t) {
+  await pairs(t, 2);
+  t.same("ปุ่มบอกว่าลองใหม่กี่เรื่อง", (await t.text(Q.start)).trim(), "ลองอ่านอีกครั้ง 1 เรื่อง");
+  await t.shot("ลองอ่านอีกครั้ง");
+  await t.one(Q.start).click();
+  t.same("กดแล้วเริ่มใหม่", await t.sent("dup_start"), { adult: false });
+  await t.eva(() =>
+    window.__dup.step({ running: false, done: 14, failed: [{ id: "x", why: "ไฟล์เสีย", again: false }] }),
+  );
+  t.check("เหลือแต่ไฟล์เสีย ไม่มีปุ่ม", await t.until((q) => !document.querySelector(q), Q.start));
+}
+
+/** เปิดโปรแกรมใหม่ รู้ลายแล้วแต่ยังเทียบไม่ครบ ต้องไม่บอกว่าไม่เจอ */
+async function comparing(t) {
+  t.check(
+    "บอกว่ากำลังเทียบ",
+    await t.until((q) => document.querySelector(q)?.innerText.includes("กำลังเทียบ 14 เรื่อง"), Q.count),
+  );
+  const head = await t.text("[data-dup-none]");
+  t.check("ยังไม่พูดว่าไม่เจอ", head.includes("กำลังเทียบ") && !head.includes("ยังไม่เจอ"), head);
+  await t.shot("กำลังเทียบ");
+  await t.eva(() => window.__dup.step({ comparing: false, found: 2 }));
+  t.check("เทียบเสร็จคู่ขึ้นเอง", await pairs(t, 2));
+}
+
 async function waiting(t) {
   t.check(
     "คิวแปลงวิดีโอทำงานอยู่ บอกว่ารอ",
@@ -206,7 +232,15 @@ export const dupScenes = [
   at("ดูคู่ 1024 มืด", looking, full, { size: [1024, 640], tone: "night" }),
   at("ไม่ใช่เรื่องเดียวกัน", notSame, full),
   at("เทียบทีละเฟรม", compare, full, { icons: undefined }),
-  at("ดูภาพไม่ได้", troubles, { ...full, noShot: true, failed: [{ id: "x", why: "ไฟล์เสีย" }] }),
+  at("ดูภาพไม่ได้", troubles, { ...full, noShot: true, failed: [{ id: "x", why: "ไฟล์เสีย", again: false }] }),
+  at("ไดรฟ์หลุด", lostDrive, {
+    ...full,
+    failed: [
+      { id: "x", why: "ไฟล์เสีย", again: false },
+      { id: "y", why: "อ่านไฟล์ไม่จบ ไดรฟ์อาจหลุดระหว่างอ่าน", again: true },
+    ],
+  }),
+  at("กำลังเทียบ", comparing, { done: 14, comparing: true }, { icons: undefined }),
   at("รอคิวแปลง", waiting, { ...full, done: 5, running: true, waiting: true }),
   at("สองคลัง", libraries, { ...full, running: true }, { sim: { hasAdult: true }, icons: undefined }),
   at("อ่านรายการไม่ได้", broken, full, { sim: { fails: { dup_state: "ดิสก์อ่านไม่ได้" } } }),

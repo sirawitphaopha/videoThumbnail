@@ -49,6 +49,39 @@ async function byBitrate(t) {
   );
 }
 
+/** ตัดช่วงไว้ ฉากที่ลองต้องอยู่ในช่วงนั้น คิวขยับแล้วไม่หาฉากใหม่ */
+async function withCut(t) {
+  const cutTo = (cut) =>
+    t.enc((cut) => {
+      window.__enc.queue.items[0].job.cut = cut;
+      window.__enc.changed();
+    }, cut);
+  await t.part("ตัดช่วงไว้", async () => {
+    await cutTo([600, 660]);
+    await t.enter("rate.crf");
+    const run = await t.whole(["18", "24"]);
+    t.same("ได้สามฉาก", run.ask.scenes.length, 3);
+    t.check(
+      "ทุกฉากอยู่ในช่วงที่ตัด",
+      run.ask.scenes.every((s) => s.from >= 600 && s.to <= 660),
+      run.ask.scenes,
+    );
+    const asked = await t.enc(() => {
+      window.__cutAsked = 0;
+      const own = window.__enc.commands.lab_scenes;
+      window.__enc.commands.lab_scenes = (a) => {
+        window.__cutAsked++;
+        return own(a);
+      };
+      window.__enc.changed();
+      return new Promise((go) => setTimeout(() => go(window.__cutAsked), 200));
+    });
+    t.same("คิวขยับแล้วไม่หาฉากใหม่", asked, 0);
+    await t.tap(LAB.close);
+    await cutTo(null);
+  });
+}
+
 async function wholeQueue(t) {
   await t.part("ตั้งทั้งคิว", async () => {
     await t.enter("rate.crf");
@@ -172,6 +205,7 @@ async function pressedFirst(t) {
 
 export const pathScenes = [
   { name: "บิตเรตกับขนาดไฟล์", weight: 8, sim: { seed: MAIN }, run: byBitrate },
+  { name: "ตัดช่วงแล้วลอง", weight: 8, sim: { seed: MAIN }, run: withCut },
   { name: "ตั้งทั้งคิว", weight: 8, sim: { seed: MAIN }, run: wholeQueue },
   { name: "ช่องที่ไม่ใช่เลขเดี่ยว", weight: 8, sim: { seed: MAIN }, run: oddFields },
   {

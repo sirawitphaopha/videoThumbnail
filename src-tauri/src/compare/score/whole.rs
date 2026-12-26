@@ -125,6 +125,11 @@ impl Whole<'_> {
         {
             return Err(No::Unfit(why));
         }
+        if self.made.is_some_and(|made| made.joined) {
+            return Err(No::Unfit(
+                "ไฟล์นี้รวมจากหลายฉาก แต่ละฉากอยู่คนละที่ของต้นฉบับ จึงยังวัดคะแนนทั้งไฟล์ไม่ได้".into(),
+            ));
+        }
         let known = self.origins.between(cx.tools, self.base, self.film);
         let agrees = |known: f64| {
             let wanted = self.offset.unwrap_or(known);

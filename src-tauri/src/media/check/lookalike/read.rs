@@ -4,8 +4,9 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
+use super::looks::kinds;
 use super::looks::{H, Look, PIXELS, W, looks_of};
-use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, torn};
 
 /// พ้นโลโก้ค่ายกับคำเตือนหน้าแผ่น วินาที
 const FROM: f64 = 180.0;
@@ -17,6 +18,18 @@ const EVERY: f64 = 2.0;
 /// ไฟล์ปกติไม่กี่วินาที ฮาร์ดดิสก์ที่กำลังหมุนขึ้นหรือไฟล์ 4K ช้ากว่านั้นมาก
 const PATIENCE: Duration = Duration::from_secs(300);
 
+/// ภาพต่างกันจริงน้อยกว่านี้คือกล้องนิ่ง ช่วงนั้นบอกไม่ได้ว่าเป็นเรื่องไหน ดูกลางเรื่องเพิ่ม (AUDIT encode ข้อ 58)
+/// หนังจริง 180 เรื่องมีสามเรื่องที่ได้ 1 ถึง 3 ภาพ เรื่องอื่นได้ตั้งแต่ 8 ภาพ
+const LIVELY: usize = 8;
+
+/// อ่านไม่ได้เพราะอะไร
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub why: String,
+    /// ไดรฟ์หลุดหรือเครื่องไม่ตอบ ลองใหม่แล้วอาจได้ · ไม่ใช่คือไฟล์เสีย ลองอีกก็ได้เท่าเดิม
+    pub again: bool,
+}
+
 /// เริ่มตรงไหน ยาวเท่าไหร่ · หนังสั้นใช้เกือบทั้งเรื่อง
 fn window(duration: f64) -> [f64; 2] {
     let from = FROM.min(duration * 0.15);
@@ -24,8 +37,17 @@ fn window(duration: f64) -> [f64; 2] {
 }
 
 /// ลายของหนังหนึ่งเรื่อง
-pub fn read(tools: &Path, film: &Path, duration: f64) -> Result<Vec<Look>, String> {
+pub fn read(tools: &Path, film: &Path, duration: f64) -> Result<Vec<Look>, Unread> {
     let [from, long] = window(duration);
+    let mut looks = look_at(tools, film, [from, long])?;
+    let middle = duration / 2.0;
+    if kinds(looks.iter()) < LIVELY && middle >= from + long && middle + long <= duration {
+        looks.extend(look_at(tools, film, [middle, long])?);
+    }
+    Ok(looks)
+}
+
+fn look_at(tools: &Path, film: &Path, [from, long]: [f64; 2]) -> Result<Vec<Look>, Unread> {
     let keys = frames(tools, film, [from, long], true)?;
     let keys = if (keys.len() as f64) < long / SPARSE {
         frames(tools, film, [from, long], false)?
@@ -42,7 +64,7 @@ fn frames(
     film: &Path,
     [from, long]: [f64; 2],
     keys: bool,
-) -> Result<Vec<(f64, Vec<u8>)>, String> {
+) -> Result<Vec<(f64, Vec<u8>)>, Unread> {
     let mut args: Vec<OsString> = ["-hide_banner", "-nostdin"]
         .iter()
         .map(Into::into)
@@ -70,11 +92,21 @@ fn frames(
             .iter()
             .map(Into::into),
     );
-    let out = run_tool_timeout(tools, "ffmpeg", &args, PATIENCE)?;
-    if !tool_succeeded("ffmpeg", &out.status) && out.stdout.is_empty() {
-        return Err(output_fail("ffmpeg", &out, true));
-    }
+    let out = run_tool_timeout(tools, "ffmpeg", &args, PATIENCE)
+        .map_err(|why| Unread { why, again: true })?;
     let said = String::from_utf8_lossy(&out.stderr);
+    if torn(said.lines()) {
+        return Err(Unread {
+            why: "อ่านไฟล์ไม่จบ ไดรฟ์อาจหลุดระหว่างอ่าน".into(),
+            again: true,
+        });
+    }
+    if !tool_succeeded("ffmpeg", &out.status) && out.stdout.is_empty() {
+        return Err(Unread {
+            why: output_fail("ffmpeg", &out, true),
+            again: !film.is_file(),
+        });
+    }
     let times = said.lines().filter_map(|l| {
         let t = l.split("pts_time:").nth(1)?.split_whitespace().next()?;
         t.parse::<f64>().ok()

@@ -77,10 +77,11 @@ export default function DupPane() {
 
 function Progress({ d: { state, failed } }: { d: DupDesk }) {
   if (!state) return failed ? "" : "กำลังอ่านรายการ";
-  const { done, total, running, waiting, left } = state,
+  const { done, total, running, waiting, comparing, left } = state,
     count = `${done} จาก ${total} เรื่อง`;
   if (waiting) return <Mark icon={<IcClock size={14} />} text={`รอคิวแปลงวิดีโอเสร็จก่อน ดูไปแล้ว ${count}`} />;
   if (running) return <Mark icon={<IcSearch size={14} />} text={`กำลังดู ${count} ${leftText(left)}`} />;
+  if (comparing) return <Mark icon={<IcTwins size={14} />} text={`กำลังเทียบ ${done} เรื่องที่ดูไว้แล้ว`} />;
   if (done && done === total) return <Mark icon={<IbTick size={14} />} text={`ดูครบ ${total} เรื่อง`} />;
   return done ? `ดูไปแล้ว ${count}` : `ยังไม่ได้หา มี ${total} เรื่อง`;
 }
@@ -94,8 +95,10 @@ function Run({ d }: { d: DupDesk }) {
         หยุด
       </button>
     );
-  // ดูครบแล้วสถานะบอกอยู่ มีหนังใหม่เข้ามาปุ่มกลับมาเอง
-  if (state?.total && state.done === state.total) return null;
+  // ดูครบแล้วสถานะบอกอยู่ มีหนังใหม่เข้ามาปุ่มกลับมาเอง · เรื่องที่ไดรฟ์หลุดตอนอ่านยังลองใหม่ได้
+  const whole = !!state?.total && state.done === state.total,
+    again = whole ? state.failed.filter((f) => f.again).length : 0;
+  if (whole && !again) return null;
   const why = !state
     ? "รออ่านรายการก่อน"
     : state.other
@@ -113,7 +116,7 @@ function Run({ d }: { d: DupDesk }) {
       data-dup-start
     >
       <IcSearch size={15} />
-      {state?.done ? "หาต่อ" : "เริ่มหา"}
+      {again ? `ลองอ่านอีกครั้ง ${again} เรื่อง` : state?.done ? "หาต่อ" : "เริ่มหา"}
     </button>
   );
 }
@@ -123,9 +126,11 @@ function List({ d }: { d: DupDesk }) {
   if (shown.length) return shown.map((c) => <DupPair key={c.key} c={c} onSay={(c, on) => void d.say(c, on)} />);
   const [head, more] = apart
     ? ["ไม่มีคู่ที่บอกว่าไม่ใช่เรื่องเดียวกัน", ""]
-    : state?.done
-      ? ["ยังไม่เจอหนังซ้ำ", "คู่ที่เจอจะขึ้นตรงนี้ทันทีระหว่างหา"]
-      : ["หาหนังเรื่องเดียวกันที่มีหลายไฟล์", "ดูจากหน้าตาภาพ ชื่อไฟล์กับความละเอียดต่างกันก็เจอ โปรแกรมไม่ลบไฟล์ให้"];
+    : state?.comparing
+      ? ["กำลังเทียบหนังที่ดูไว้แล้ว", "คู่ที่เจอจะขึ้นตรงนี้เอง"]
+      : state?.done
+        ? ["ยังไม่เจอหนังซ้ำ", "คู่ที่เจอจะขึ้นตรงนี้ทันทีระหว่างหา"]
+        : ["หาหนังเรื่องเดียวกันที่มีหลายไฟล์", "ดูจากหน้าตาภาพ ชื่อไฟล์กับความละเอียดต่างกันก็เจอ โปรแกรมไม่ลบไฟล์ให้"];
   return (
     <div className="dup-none" data-dup-none>
       <IcTwins size={28} />

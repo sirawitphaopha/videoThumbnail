@@ -13,7 +13,7 @@ fn prints_come_back_as_they_were() {
         },
         Look { at: 184.0, hash: 0 },
     ];
-    let good = Print::of("ก".into(), Ok(looks.clone()));
+    let good = Print::of("ก".into(), Ok(&looks));
     let bad = Print::of("ข".into(), Err("ไฟล์เสีย".into()));
     let all = Prints::from([("a".into(), good), ("b".into(), bad)]);
     files.save_prints(&all).unwrap();

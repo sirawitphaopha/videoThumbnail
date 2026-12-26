@@ -84,11 +84,9 @@ pub fn shoot(plan: &Plan, cx: &Ctx, beside: &Path, done: &dyn Fn(f64)) -> Result
     })
 }
 
-/// อ่านไฟล์ต่อไม่ได้กลางทาง ffmpeg ออกรหัสสำเร็จพร้อมภาพเท่าที่อ่านได้ รู้จากข้อความได้ทางเดียว · เนื้อไฟล์เสียเองไม่นับ
+/// อ่านไฟล์ต่อไม่ได้กลางทาง
 fn torn(log: &Log) -> bool {
-    log.lines()
-        .chain(&log.errors)
-        .any(|line| line.contains("Error during demuxing") && !line.contains("Invalid data"))
+    crate::app::tools::torn(log.lines().chain(&log.errors).map(String::as_str))
 }
 
 /// ม้วนบีบแบบไม่เสียคุณภาพเหลือราวครึ่ง ภาพที่มีเม็ดฟิล์มมากบีบได้น้อยกว่านั้น

@@ -76,6 +76,26 @@ fn encoded_and_cut_files_know_their_place() {
     assert!(origins.is_source(&src) && !origins.is_source(&whole));
 }
 
+/// ไฟล์ที่รวมจากหลายฉากยังรู้ว่าแปลงเอง แต่ไม่มีระยะเดียวให้บอก ต้องหาจากภาพ
+#[test]
+fn a_file_of_many_scenes_has_no_single_place() {
+    let dir = TempDir::new("cmp-joined");
+    let src = numbered(dir.path(), "ต้นฉบับ.mkv", "", X264);
+    let made = numbered(dir.path(), "รวม.mkv", "", X264);
+    let whole = numbered(dir.path(), "แปลง.mkv", "", X264);
+    let joined = Encoded {
+        joined: true,
+        ..encoded(&src, &made, None)
+    };
+    let origins = Origins::of(&[joined, encoded(&src, &whole, None)], Scenes::default());
+    let [src, made, whole] = [src, made, whole].map(|p| film(&p));
+    let between = |base: &Film, film: &Film| origins.between(&tools(), base, film);
+    assert_eq!(between(&src, &made), None);
+    assert_eq!(between(&made, &src), None);
+    assert_eq!(between(&whole, &made), None);
+    assert_eq!(origins.of_film(&made).map(|o| o.kind), Some(Kind::Encoded));
+}
+
 /// ภาพของต้นฉบับมาช้ากว่าเสียงครึ่งวินาที ไฟล์ที่แปลงเริ่มที่ศูนย์
 #[test]
 fn late_picture_is_counted() {

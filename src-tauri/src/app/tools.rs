@@ -119,6 +119,13 @@ pub fn timed_out(why: &str) -> bool {
     why.contains(NO_ANSWER)
 }
 
+/// อ่านไฟล์ต่อไม่ได้กลางทาง เช่น ไดรฟ์หลุด · ffmpeg ส่งเท่าที่อ่านได้แล้วบอกว่าสำเร็จ รู้จากข้อความได้ทางเดียว
+/// เนื้อไฟล์เสียเองไม่นับ อ่านกี่ครั้งก็ได้เท่าเดิม
+pub fn torn<'a>(log: impl IntoIterator<Item = &'a str>) -> bool {
+    log.into_iter()
+        .any(|line| line.contains("Error during demuxing") && !line.contains("Invalid data"))
+}
+
 /// รันเครื่องมือแล้วรอไม่เกิน `timeout` · เกินเวลาตัดทิ้ง ไม่ให้หน้าจอค้าง "กำลังเช็ก…" ตลอดไป
 /// (เช่นไฟล์อยู่บนไดรฟ์ USB หรือเครือข่ายที่หลุด) · อ่านท่อผลทั้งสองพร้อมกัน ท่อเต็มแล้วเครื่องมือจะไม่ค้าง
 pub fn run_tool_timeout<I, S>(

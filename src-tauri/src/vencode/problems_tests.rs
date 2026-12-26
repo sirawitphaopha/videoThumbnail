@@ -34,6 +34,17 @@ fn expect(j: &EncodeJob, s: &SourceInfo, field: &str, block: bool, word: &str) {
     );
 }
 
+/// ภาพหลายแทร็กบอกว่าแปลงแทร็กเดียว ถ้าแทร็กที่ไม่ได้แปลงมี Dolby Vision ต้องบอกว่าเสียอะไร
+#[test]
+fn a_second_picture_track_is_told() {
+    let mut s = hdr();
+    s.videos = 2;
+    let j = job("x265", "mkv");
+    expect(&j, &s, "video", false, "หลายแทร็ก");
+    s.dv_apart = true;
+    expect(&j, &s, "video", false, "ไม่มี Dolby Vision");
+}
+
 #[test]
 fn an_ordinary_job_has_nothing_to_say() {
     assert_eq!(problems(&job("x265", "mkv"), &paper()), []);

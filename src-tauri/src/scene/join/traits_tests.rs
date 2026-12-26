@@ -93,6 +93,26 @@ fn each_thing_is_said_in_words_with_both_values() {
     );
 }
 
+/// ภาษาไม่ตรงต้องบอก ไม่รู้ภาษาข้างใดข้างหนึ่งไม่ใช่เหตุ (AUDIT encode ข้อ 52)
+#[test]
+fn a_track_that_changes_language_is_said() {
+    let with = |a: &str, b: &str| {
+        let of = |lang: &str| {
+            let (mut info, parts) = film();
+            info.audio[0].tag.lang = lang.into();
+            Traits::of(&info, &parts)
+        };
+        of(b).differ(&of(a))
+    };
+    assert_eq!(
+        with("jpn", "tha"),
+        ["ภาษาของเสียงแทร็กที่ 1 เป็น tha ฉากแรกเป็น jpn"]
+    );
+    for (a, b) in [("jpn", "jpn"), ("jpn", ""), ("und", "tha"), ("", "")] {
+        assert_eq!(with(a, b), [""; 0], "{a} {b}");
+    }
+}
+
 /// บอกทุกข้อ ไม่ใช่ข้อแรกข้อเดียว แต่ไม่พูดเรื่องเดียวกันสองครั้ง
 #[test]
 fn every_difference_is_listed_once() {

@@ -13,18 +13,12 @@ const EACH: f64 = 360.0;
 
 /// สั้นเกินกว่าจะกระจายฉาก ลองทั้งช่วง
 pub fn tries_all(film: &Film, cut: Option<[f64; 2]>) -> bool {
-    let [from, to] = reach(film, cut);
+    let [from, to] = film.reach(cut);
     to - from < LONG * FEWEST as f64
 }
 
-/// ช่วงที่มีภาพของงานนี้
-fn reach(film: &Film, cut: Option<[f64; 2]>) -> [f64; 2] {
-    let [from, to] = cut.unwrap_or([0.0, f64::INFINITY]);
-    [from.max(film.first()), to.min(film.duration())]
-}
-
 pub fn spread(film: &Film, cut: Option<[f64; 2]>) -> Vec<Span> {
-    let [from, to] = reach(film, cut);
+    let [from, to] = film.reach(cut);
     let (first, beat) = (film.first(), film.beat());
     // เฟรมแรกกับเฟรมหลังสุดของช่วง · เวลาที่ปัดเศษมาแล้วต้องไม่เลื่อนไปอีกเฟรม
     let frame = |at: f64| (at - first) / beat;

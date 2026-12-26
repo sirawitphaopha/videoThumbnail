@@ -1,6 +1,7 @@
 //! สิ่งที่ทุกฉากต้องตรงกันจึงต่อตรง ๆ ได้ (BUGS ข้อ 1112 · แผน encode ชั้น 2.5) · ลำดับในตารางคือลำดับที่บอกเหตุผล
 //! ไฟล์หนึ่งมีค่าหัวของตัวเข้ารหัสได้ชุดเดียว ฉากที่ค่าหัวไม่ตรงต่อแล้วภาพแตกตั้งแต่รอยต่อ แม้ขนาดกับชนิดเท่ากัน
 use super::super::cut::film::Parts;
+use super::order::told;
 use crate::vencode::source::{AudioTrack, SourceInfo, SubTrack};
 
 const HEAD: &str = "ค่าหัวของตัวเข้ารหัส";
@@ -45,6 +46,7 @@ impl Traits {
         all.add("จำนวนแทร็กเสียง", info.audio.len().to_string());
         for (n, track) in info.audio.iter().enumerate() {
             let name = format!("เสียงแทร็กที่ {}", n + 1);
+            all.speak(&name, &track.tag.lang);
             all.add(&name, sound_name(track));
             // 🔴 ตัวถอดเชื่อขนาดบล็อกในหัวของฉากแรก ฉากที่บล็อกใหญ่กว่าเงียบทั้งฉาก (AUDIT encode ข้อ 5)
             if let Some(sizes) = parts.blocks.get(&track.stream) {
@@ -58,11 +60,19 @@ impl Traits {
         all.add("จำนวนแทร็กซับ", info.subs.len().to_string());
         for (n, track) in info.subs.iter().enumerate() {
             let name = format!("ซับแทร็กที่ {}", n + 1);
+            all.speak(&name, &track.tag.lang);
             all.add(&name, sub_name(track));
             // หัวของ ASS คือรูปแบบตัวหนังสือ ของ VobSub คือตารางสี ใช้ของฉากแรกกับฉากอื่นแล้วหน้าตาผิด
             all.hide(&format!("รูปแบบของ{name}"), head(track.stream));
         }
         all
+    }
+
+    /// ไม่รู้ภาษาไม่ใส่ ข้อที่อีกฉากไม่มีไม่ถูกเทียบ
+    fn speak(&mut self, track: &str, lang: &str) {
+        if let Some(lang) = told(lang) {
+            self.add(&format!("ภาษาของ{track}"), lang.into());
+        }
     }
 
     fn add(&mut self, name: &str, value: String) {

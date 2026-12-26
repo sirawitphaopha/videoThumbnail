@@ -3,6 +3,7 @@ import { linkSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DATA, sleep } from "../check-encode-live/guard.mjs";
 import { probe, row } from "../check-encode-live/kit.mjs";
+import { insideTheCut, sixtyFrames } from "./compare.mjs";
 import { busyPoster, estimated, lateStart, typed } from "./later.mjs";
 import { memory } from "./memory.mjs";
 import { poster } from "./poster.mjs";
@@ -285,4 +286,6 @@ export const scenes = [
   { name: "คาดขนาดตามบิตเรต", run: estimated },
   { name: "พิมพ์ค่าเพิ่ม", run: typed },
   { name: "ไฟล์ทีวี", run: lateStart },
+  { name: "ห้องลองค่ากับช่วงที่ตัด", run: insideTheCut },
+  { name: "เทียบ 60 เฟรม", run: sixtyFrames },
 ];

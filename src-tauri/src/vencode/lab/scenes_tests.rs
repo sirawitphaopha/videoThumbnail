@@ -10,13 +10,17 @@ fn open(path: &Path) -> Film {
 }
 
 fn picked(film: &Film) -> Vec<LabScene> {
+    picked_in(film, None)
+}
+
+fn picked_in(film: &Film, cut: Option<[f64; 2]>) -> Vec<LabScene> {
     let dir = tools();
     let tool = Tool {
         dir: &dir,
         stop: &|| false,
         hurry: true,
     };
-    pick(&tool, film).unwrap()
+    pick(&tool, film, cut).unwrap()
 }
 
 fn on_frame(at: f64) -> bool {
@@ -54,6 +58,30 @@ fn a_long_film_is_searched_by_spots() {
         assert!((begins..begins + 24.0).contains(&middle), "{scene:?}");
     }
     assert_eq!(scenes.len(), 3);
+}
+
+/// ตัดช่วงไว้แล้วทุกฉากต้องอยู่ในช่วงนั้น ทั้งเรื่องสั้นและเรื่องที่ดูเป็นจุด · ช่วงสั้นกว่าหนึ่งฉากได้ทั้งช่วง (AUDIT encode ข้อ 50)
+#[test]
+fn scenes_stay_inside_the_cut() {
+    let dir = TempDir::new("lab-scenes-cut");
+    let short = open(&moods(dir.path(), "a.mkv", 8, &["นิ่ง", "ไล่สี", "เร็ว", "มืด"]));
+    let long = ["มืด", "นิ่ง", "เร็ว", "นิ่ง", "ไล่สี", "นิ่ง", "มืด"];
+    let long = open(&moods(dir.path(), "b.mkv", 24, &long));
+    for (film, [from, to], count) in [
+        (&short, [8.3, 23.7], 3),
+        (&short, [9.0, 11.5], 1),
+        (&long, [30.2, 159.9], 3),
+    ] {
+        let scenes = picked_in(film, Some([from, to]));
+        assert_eq!(scenes.len(), count, "{from} {scenes:?}");
+        for scene in &scenes {
+            assert!(
+                scene.from >= from - 1e-3 && scene.to <= to + 1e-3,
+                "{scene:?}"
+            );
+            assert!(on_frame(scene.from) && on_frame(scene.to), "{scene:?}");
+        }
+    }
 }
 
 /// ไม่มีฉากมืดหรือเร็วจริงต้องบอก
@@ -96,7 +124,7 @@ fn short_films_give_what_they_have() {
         stop: &|| false,
         hurry: true,
     };
-    let Err(Miss::Broken(why)) = pick(&tool, &open(&black)) else {
+    let Err(Miss::Broken(why)) = pick(&tool, &open(&black), None) else {
         panic!("จอดำต้องบอกว่าหาไม่ได้");
     };
     assert!(why.contains("ฉากที่จำไว้"), "{why}");

@@ -128,11 +128,13 @@ export function simLab(S) {
   }
 
   const commands = {
-    lab_scenes: async ({ path }) => {
+    lab_scenes: async ({ path, cut }) => {
       await wait(S.labScenesMs);
       if (S.labScenesFail) throw S.fail("badsource", "หาฉากให้ไม่ได้", [S.labScenesFail]);
-      const { duration, video } = S.readSource(path),
-        whole = (at) => round(Math.round(at * video.fps) / video.fps),
+      const { duration: all, video } = S.readSource(path),
+        [begin, end] = cut ?? [0, all],
+        duration = end - begin,
+        whole = (at) => round(Math.round((begin + at) * video.fps) / video.fps),
         kinds = ["dark", "fast", "flat"].slice(0, Math.max(1, Math.min(3, Math.floor(duration / LONG))));
       return kinds.map((why) => {
         const from = whole(Math.min(WHERE[why][0] * duration, Math.max(0, duration - LONG)));

@@ -5,12 +5,17 @@ const SONG: Option<[f64; 2]> = Some([60.0, 150.0]);
 fn song(by: By) -> Option<Song> {
     Some(Song { span: SONG, by })
 }
+/// ไฟล์ไม่เปลี่ยนหรือไม่มีใครตั้งเอง ไม่ต้องอ่านความยาวหนัง
+fn unasked() -> f64 {
+    panic!("ไม่ควรถามความยาวหนัง")
+}
 fn kept(stamp: &str, op: Option<Song>, ed: Option<Song>) -> Kept {
     Kept {
         stamp: stamp.into(),
         op,
         ed,
         among: 3,
+        long: 0.0,
     }
 }
 
@@ -26,14 +31,17 @@ fn each_folder_remembers_its_own_episodes() {
         .put(Path::new("D:\\ข\\01.mkv"), kept("c", None, None))
         .unwrap();
     // Windows ไม่แยกตัวใหญ่ตัวเล็ก
-    assert_eq!(shelf.get(Path::new("d:\\ก\\01.MKV"), "a").unwrap(), mine);
+    assert_eq!(
+        shelf.get(Path::new("d:\\ก\\01.MKV"), "a", unasked).unwrap(),
+        mine
+    );
     assert_eq!(
         std::fs::read_dir(&shelf.0).unwrap().count(),
         2,
         "โฟลเดอร์ละไฟล์"
     );
     // ไฟล์หนังเปลี่ยนแล้ว ที่จำไว้ใช้ไม่ได้
-    let fresh = shelf.get(one, "z").unwrap();
+    let fresh = shelf.get(one, "z", unasked).unwrap();
     assert_eq!(
         (fresh.op, fresh.ed, fresh.stamp.as_str()),
         (None, None, "z")
@@ -56,9 +64,9 @@ fn a_new_way_of_searching_keeps_what_people_set() {
         .path();
     let old = std::fs::read_to_string(&file)
         .unwrap()
-        .replace("\"version\": 1", "\"version\": 0");
+        .replace(&format!("\"version\": {VERSION}"), "\"version\": 0");
     std::fs::write(&file, old).unwrap();
-    let now = shelf.get(film, "a").unwrap();
+    let now = shelf.get(film, "a", unasked).unwrap();
     assert_eq!((now.op, now.ed), (None, song(By::Hand)));
 }
 
@@ -75,7 +83,7 @@ fn a_broken_file_is_not_treated_as_empty() {
         .unwrap()
         .path();
     std::fs::write(&file, b"{broken").unwrap();
-    assert!(shelf.get(film, "a").is_err());
+    assert!(shelf.get(film, "a", unasked).is_err());
     assert!(shelf.put(film, kept("a", None, None)).is_err());
     assert_eq!(
         std::fs::read(&file).unwrap(),
@@ -116,11 +124,11 @@ fn songs_follow_a_file_the_program_moved() {
         (at("ไม่เคยจำ.mkv"), at("3.mkv")),
     ];
     shelf.follow(&pairs, stamp).unwrap();
-    let renamed = shelf.get(&at("หนึ่ง.mkv"), "หนึ่ง|10|a").unwrap();
+    let renamed = shelf.get(&at("หนึ่ง.mkv"), "หนึ่ง|10|a", unasked).unwrap();
     assert_eq!((renamed.op, renamed.ed), (song(By::Sound), song(By::Hand)));
-    let wrapped = shelf.get(&at("2.mkv"), "ใหม่|25|c").unwrap();
+    let wrapped = shelf.get(&at("2.mkv"), "ใหม่|25|c", unasked).unwrap();
     assert_eq!((wrapped.op, wrapped.ed), (None, song(By::Hand)));
-    let never = shelf.get(&at("3.mkv"), "ใหม่|25|c").unwrap();
+    let never = shelf.get(&at("3.mkv"), "ใหม่|25|c", unasked).unwrap();
     assert_eq!((never.op, never.ed), (None, None));
 }
 
@@ -139,6 +147,30 @@ fn two_episodes_that_swap_names_keep_their_own_songs() {
     let stamp = |film: &Path| if film == one { "1|20|b" } else { "2|10|a" }.to_string();
     let pairs = [(one.clone(), two.clone()), (two.clone(), one.clone())];
     shelf.follow(&pairs, stamp).unwrap();
-    assert_eq!(shelf.get(&two, "2|10|a").unwrap().op, song(By::Hand));
-    assert_eq!(shelf.get(&one, "1|20|b").unwrap().ed, song(By::Hand));
+    assert_eq!(
+        shelf.get(&two, "2|10|a", unasked).unwrap().op,
+        song(By::Hand)
+    );
+    assert_eq!(
+        shelf.get(&one, "1|20|b", unasked).unwrap().ed,
+        song(By::Hand)
+    );
+}
+
+/// โปรแกรมอื่นฝังปกหรือแก้ป้าย ขนาดกับเวลาเปลี่ยน หนังยาวเท่าเดิม ที่คนตั้งเองอยู่ครบ ที่หาเองหาใหม่ (AUDIT encode ข้อ 54)
+#[test]
+fn what_people_set_survives_a_new_cover_from_another_program() {
+    let dir = TempDir::new("intro-edited");
+    let shelf = Shelf(dir.path().to_path_buf());
+    let film = Path::new("D:\\ก\\01.mkv");
+    let mine = Kept {
+        long: 1420.5,
+        ..kept("a", song(By::Sound), song(By::Hand))
+    };
+    shelf.put(film, mine).unwrap();
+    let now = shelf.get(film, "b", || 1420.52).unwrap();
+    assert_eq!((now.op, now.ed), (None, song(By::Hand)));
+    assert_eq!(now.stamp, "b");
+    let other = shelf.get(film, "b", || 1390.0).unwrap();
+    assert_eq!((other.op, other.ed), (None, None), "คนละตอนที่ชื่อเดียวกัน");
 }

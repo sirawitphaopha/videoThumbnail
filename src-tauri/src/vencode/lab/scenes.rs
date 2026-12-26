@@ -41,14 +41,21 @@ pub struct Mood {
     pub ramp: f64,
 }
 
-pub fn pick(tool: &Tool, film: &Film) -> Result<Vec<LabScene>, Miss> {
-    let whole = film.duration() - film.first();
-    let moods = if whole <= SHORT {
-        tiles(tool, film)?
+/// cut คือช่วงที่ตัดไว้ ฉากนอกช่วงไม่อยู่ในไฟล์ใหม่ ลองไปก็ไม่ได้ใช้ (AUDIT encode ข้อ 50)
+pub fn pick(tool: &Tool, film: &Film, cut: Option<[f64; 2]>) -> Result<Vec<LabScene>, Miss> {
+    let reach = film.reach(cut);
+    let moods = if reach[1] - reach[0] <= SHORT {
+        tiles(tool, film, reach)?
     } else {
-        finalists(tool, film, &glance(tool, film)?)?
+        // คนที่ตัดช่วงเองเอาหัวกับท้ายเรื่องออกไปแล้ว
+        let middle = if cut.is_some() {
+            reach
+        } else {
+            [HEAD, TAIL].map(|part| film.duration() * part)
+        };
+        finalists(tool, film, &glance(tool, film, middle)?)?
     };
-    let scenes = choose(&moods, film);
+    let scenes = choose(&moods, film, reach);
     if scenes.is_empty() {
         return Err("หาฉากที่จะลองไม่ได้ ถอดภาพไม่ได้หรือเป็นจอดำทั้งเรื่อง เลือกฉากที่จำไว้แทน".into());
     }
@@ -56,8 +63,8 @@ pub fn pick(tool: &Tool, film: &Film) -> Result<Vec<LabScene>, Miss> {
 }
 
 /// ท่อนละสี่วินาทีของเรื่องสั้น · สั้นกว่าหนึ่งท่อนได้ท่อนเดียว
-fn tiles(tool: &Tool, film: &Film) -> Result<Vec<Mood>, Miss> {
-    let frames = small_frames(tool, film, Part::Every(0.0, SHORT * 2.0), 0)?;
+fn tiles(tool: &Tool, film: &Film, [from, to]: [f64; 2]) -> Result<Vec<Mood>, Miss> {
+    let frames = small_frames(tool, film, Part::Every(from, to - from), 0)?;
     let each = (LONG * film.fps()).round().max(1.0) as usize;
     let mut moods: Vec<Mood> = vec![];
     for part in frames.chunks(each) {
@@ -69,10 +76,9 @@ fn tiles(tool: &Tool, film: &Film) -> Result<Vec<Mood>, Miss> {
     Ok(moods)
 }
 
-/// ดูไม่กี่เฟรมหลายสิบจุดทั่วเรื่อง
-fn glance(tool: &Tool, film: &Film) -> Result<Vec<Mood>, Miss> {
-    let whole = film.duration();
-    let (from, long) = (whole * HEAD, whole * (TAIL - HEAD));
+/// ดูไม่กี่เฟรมหลายสิบจุดทั่วช่วง
+fn glance(tool: &Tool, film: &Film, [from, to]: [f64; 2]) -> Result<Vec<Mood>, Miss> {
+    let long = to - from;
     let spots = SPOTS.min((long / APART) as usize).max(1);
     let looks = many(spots, |n| {
         let at = from + long * (n as f64 + 0.5) / spots as f64;
@@ -113,7 +119,7 @@ fn ranked(moods: &[Mood], why: SceneWhy) -> Vec<Mood> {
 }
 
 /// ช่วงหนึ่งเป็นได้แบบเดียว · เรื่องสั้นได้ไม่ครบสามฉาก
-fn choose(moods: &[Mood], film: &Film) -> Vec<LabScene> {
+fn choose(moods: &[Mood], film: &Film, reach: [f64; 2]) -> Vec<LabScene> {
     let mut left = moods.to_vec();
     let mut scenes = vec![];
     for why in ORDER {
@@ -121,7 +127,7 @@ fn choose(moods: &[Mood], film: &Film) -> Vec<LabScene> {
             break;
         };
         left.retain(|m| m.at != best.at);
-        let [from, to] = edges(best.at, film);
+        let [from, to] = edges(best.at, film, reach);
         scenes.push(LabScene {
             why,
             from,
@@ -143,12 +149,15 @@ fn note(why: SceneWhy, mood: &Mood) -> &'static str {
     }
 }
 
-/// ขอบเฟรมที่ใกล้สุด ยาวสี่วินาทีเป็นจำนวนเฟรมเต็ม ไม่เลยท้ายเรื่อง
-fn edges(at: f64, film: &Film) -> [f64; 2] {
+/// ขอบเฟรมที่ใกล้สุด ยาวสี่วินาทีเป็นจำนวนเฟรมเต็ม ไม่ออกนอกช่วง
+fn edges(at: f64, film: &Film, [from, to]: [f64; 2]) -> [f64; 2] {
     let (first, beat) = (film.first(), film.beat());
-    let all = ((film.duration() - first) / beat).round().max(1.0);
-    let count = (LONG / beat).round().clamp(1.0, all);
-    let start = ((at - first) / beat).round().clamp(0.0, all - count);
+    let frame = |at: f64| (at - first) / beat;
+    // เวลาที่ปัดเศษมาแล้วต้องไม่เลื่อนไปอีกเฟรม
+    let least = (frame(from) - 0.01).ceil().max(0.0);
+    let most = (frame(to) + 0.01).floor().max(least + 1.0);
+    let count = (LONG / beat).round().clamp(1.0, most - least);
+    let start = frame(at).round().clamp(least, most - count);
     let round = |v: f64| (v * 1e6).round() / 1e6;
     [
         round(first + start * beat),

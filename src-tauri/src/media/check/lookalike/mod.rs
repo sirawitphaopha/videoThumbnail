@@ -1,6 +1,7 @@
 //! หาหนังซ้ำจากหน้าตาภาพ แท็บในหน้าตรวจไฟล์ (แผน encode ชั้น 6.2 · BUGS ข้อ 1186 · รายงานข้อ 18.7.8)
 //! ขึ้นเป็นคู่ให้ผู้ใช้ดูเทียบ ไม่ลบไม่ย้ายอะไรเอง · วิธีเดียวกับ vid_dup_finder_lib เขียนใหม่ให้ใช้ ffmpeg ที่แนบ หยุดกลางทางและทำต่อได้
 mod desk;
+mod judge;
 mod keep;
 mod looks;
 mod read;
@@ -26,6 +27,7 @@ use crate::vencode::queue::Queue;
 use desk::{Desk, Film, Found, World};
 use keep::Files;
 use looks::Look;
+use read::Unread;
 
 struct Live {
     app: AppHandle,
@@ -51,7 +53,7 @@ impl World for Live {
     fn stamp(&self, film: &Film) -> String {
         print_of(Path::new(&film.path))
     }
-    fn read(&self, film: &Film) -> Result<Vec<Look>, String> {
+    fn read(&self, film: &Film) -> Result<Vec<Look>, Unread> {
         read::read(&self.tools, Path::new(&film.path), film.duration)
     }
     fn opening(&self, film: &Film) -> Option<[f64; 2]> {

@@ -61,7 +61,31 @@ fn a_file_with_one_key_frame_is_read_in_full() {
     assert!(read(&tools(), &path, LONG as f64).unwrap().len() > 60);
     let torn = dir.path().join("เสีย.mkv");
     std::fs::write(&torn, b"not a film").unwrap();
-    assert!(read(&tools(), &torn, 100.0).is_err());
+    assert!(
+        !read(&tools(), &torn, 100.0).unwrap_err().again,
+        "ไฟล์เสียจริง"
+    );
+    let gone = dir.path().join("หาย.mkv");
+    assert!(read(&tools(), &gone, 100.0).unwrap_err().again, "ไดรฟ์ถอดอยู่");
+}
+
+/// ต้นเรื่องกล้องนิ่ง ดูกลางเรื่องเพิ่ม เรื่องที่ภาพเปลี่ยนพอไม่ต้อง (AUDIT encode ข้อ 58)
+#[test]
+fn a_still_beginning_is_followed_by_the_middle() {
+    let dir = TempDir::new("lookalike-still");
+    let still = dir.path().join("นิ่ง.mkv");
+    ffmpeg(
+        "-f lavfi -i testsrc=s=192x108:r=2:d=1 -vf loop=1599:1,setpts=N/2/TB -g 8 -c:v libx264 -preset ultrafast",
+        &[],
+        &still,
+    );
+    let looks = read(&tools(), &still, 800.0).unwrap();
+    assert!(looks.first().unwrap().at < 180.0, "{:?}", looks.first());
+    let late = looks.iter().filter(|l| l.at >= 400.0).count();
+    assert!(late > 20, "{late}");
+    let lively = film(&dir, "ขยับ", 1, "-g 12");
+    let looks = read(&tools(), &lively, LONG as f64).unwrap();
+    assert!(looks.last().unwrap().at < 290.0);
 }
 
 #[test]

@@ -73,6 +73,34 @@ fn every_file_shows_the_same_moment() {
     assert_eq!(seen(&shoot(&desk, &set, 10.0 * FILM, 0)), 10);
 }
 
+/// ไฟล์ที่เพิ่มเฟรม เฟรมของต้นฉบับตกกึ่งกลางสองช่องพอดีได้ ช่องแรกยังเป็นภาพก่อนหน้า (AUDIT encode ข้อ 49)
+#[test]
+fn a_faster_copy_shows_the_same_picture_on_every_frame() {
+    let dir = TempDir::new("cmp-desk-fast");
+    let make = |name: &str, timing: &str| numbered(dir.path(), name, timing, X264);
+    let base = make("ต้นฉบับ.mkv", "");
+    let copies = [48, 50, 60].map(|rate| make(&format!("{rate}.mkv"), &format!(",fps={rate}")));
+    let desk = desk(&dir);
+    let mut files = vec![(base.as_path(), 0.0)];
+    files.extend(copies.iter().map(|copy| (copy.as_path(), 0.0)));
+    let set = set_of(&files);
+    for n in 0..70u32 {
+        let at = f64::from(n) * FILM;
+        for (file, rate) in [(1, 48), (2, 50), (3, 60)] {
+            assert_eq!(seen(&shoot(&desk, &set, at, file)), n, "{rate} เฟรมต่อวินาที");
+        }
+    }
+    // กลับกัน ต้นฉบับเป็นไฟล์ที่ถี่กว่า ทุกช่องของมันต้องได้ภาพเดียวกันจากไฟล์ที่ช้ากว่า
+    for (copy, rate) in copies.iter().zip([48.0, 50.0, 60.0]) {
+        let set = set_of(&[(copy.as_path(), 0.0), (base.as_path(), 0.0)]);
+        for slot in 0..(1.3 * rate) as u32 {
+            let at = f64::from(slot) / rate;
+            let shots = [0, 1].map(|file| seen(&shoot(&desk, &set, at, file)));
+            assert_eq!(shots[0], shots[1], "{rate} ช่องที่ {slot}");
+        }
+    }
+}
+
 /// 🔴 ขนาดเท่ากันแล้วภาพต้องตรงกับที่ ffmpeg แปลงจากไฟล์ครั้งเดียวทุกจุด
 #[test]
 fn picture_is_exactly_what_the_file_holds() {

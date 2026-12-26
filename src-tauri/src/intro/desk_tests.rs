@@ -64,6 +64,9 @@ impl World for Arc<Fake> {
     fn chapters(&self, _: &Path) -> [Option<[f64; 2]>; 2] {
         [self.named.then_some([5.0, 95.0]), None]
     }
+    fn length(&self, _: &Path) -> f64 {
+        1420.0
+    }
     fn snap(&self, _: &Path, at: f64) -> f64 {
         self.snaps.fetch_add(1, Ordering::SeqCst);
         // ภาพตัดทุกสิบวินาที

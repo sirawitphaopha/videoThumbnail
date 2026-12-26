@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use super::super::super::cut::check::times;
 use super::*;
 use crate::app::testkit::{TempDir, tools};
-use crate::scene::testkit::{WITH_B, ctx, ffmpeg, numbered, numbers, packets, span};
+use crate::scene::testkit::{WITH_B, ctx, ffmpeg, numbered, numbers, packets, probe, span};
 
 fn shot(id: &str, film: &Path, from: f64, to: f64) -> Shot {
     Shot {
@@ -26,6 +26,50 @@ fn with_sound(dir: &Path, name: &str, sound: &str) -> PathBuf {
         &out,
     );
     out
+}
+
+/// เรื่องที่สองเรียงแทร็กกลับข้าง ต่อแล้วแต่ละแทร็กยังเป็นภาษาเดิมทั้งไฟล์ · ญี่ปุ่นเป็นเสียงเงียบ ไทยเป็นเสียงโทน (AUDIT encode ข้อ 52)
+#[test]
+fn every_track_keeps_its_language() {
+    let room = TempDir::new("scene-join-lang");
+    let dir = room.path();
+    let two_sounds = |name: &str, japanese_first: bool| {
+        let silent = numbered(dir, &format!("ภาพ-{name}"), "", WITH_B);
+        let silent = silent.to_string_lossy();
+        let (maps, langs) = if japanese_first {
+            ("-map 1:a -map 2:a", ["jpn", "tha"])
+        } else {
+            ("-map 2:a -map 1:a", ["tha", "jpn"])
+        };
+        let out = dir.join(name);
+        ffmpeg(
+            &format!(
+                "-i {silent} -f lavfi -i anullsrc=r=48000:cl=mono:d=3 -f lavfi -i sine=f=440:r=48000:d=3 -map 0:v {maps} \
+                 -t 3 -c:v copy -c:a flac -metadata:s:a:0 language={} -metadata:s:a:1 language={}",
+                langs[0], langs[1]
+            ),
+            &out,
+        );
+        out
+    };
+    let (one, two) = (two_sounds("1.mkv", true), two_sounds("2.mkv", false));
+    let shots = [shot("a", &one, 1.0, 2.0), shot("b", &two, 1.0, 2.0)];
+    let tools = tools();
+    let told = plan(&tools, &shots);
+    assert!(told.ok, "{:?}", told.why);
+    let out = dir.join("ออก");
+    let made = make(&shots, None, (&out, "รวม"), &ctx(&tools, dir), &|_| {}).unwrap();
+    // เสียงเงียบใน FLAC เหลือไม่กี่ไบต์ต่อก้อน
+    let said = probe(Path::new(&made.path), "packet=stream_index,size");
+    let largest = |stream: u32| {
+        let own = format!("stream_index={stream}|size=");
+        let sizes = said
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix(&own)?.parse().ok());
+        sizes.max().unwrap_or(0u32)
+    };
+    let (japanese, thai) = (largest(1), largest(2));
+    assert!(japanese < 64 && thai > 200, "ญี่ปุ่น {japanese} ไทย {thai}");
 }
 
 /// สามฉากจากสองไฟล์ ฉากหนึ่งใช้ซ้ำ เฟรมครบเรียงกัน ภาพห่างเท่ากันทุกเฟรม เสียงไม่ขาดที่รอยต่อ

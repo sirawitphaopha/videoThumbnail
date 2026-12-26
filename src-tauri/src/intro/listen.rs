@@ -83,9 +83,13 @@ pub fn hear(tools: &Path, film: &Path, side: Side) -> Result<Heard, String> {
 }
 
 /// เพลงจากชื่อบท คนทำแผ่นหรือกลุ่มแปลตั้งไว้แล้ว แม่นกว่าที่หาเอง
+/// 🔴 เฉพาะชื่อที่แปลว่าเพลงแน่ ๆ · Intro Outro Credits ของหนังฝรั่งคือฉากเปิดเรื่องกับท้ายเรื่อง เดิมนับด้วยแล้วข้ามเนื้อเรื่องได้ถึงห้านาที (AUDIT encode ข้อ 55)
+/// อนิเมะที่ใช้ชื่อพวกนั้นยังหาเจอจากเสียงที่ซ้ำกันระหว่างตอน
 pub fn from_chapters(chapters: &[Chapter], end: f64) -> [Option<[f64; 2]>; 2] {
-    const OPENING: [&str; 5] = ["op", "opening", "intro", "オープニング", "เพลงเปิด"];
-    const ENDING: [&str; 6] = ["ed", "ending", "outro", "credits", "エンディング", "เพลงปิด"];
+    const OPENING: [&str; 4] = ["op", "opening", "オープニング", "เพลงเปิด"];
+    const ENDING: [&str; 4] = ["ed", "ending", "エンディング", "เพลงปิด"];
+    /// เพลงเต็มของตอนพิเศษยาวกว่าปกติได้
+    const SONG: std::ops::RangeInclusive<f64> = 20.0..=150.0;
     let find = |names: &[&str]| {
         let named = |title: &str| {
             let low = title.trim().to_lowercase();
@@ -96,7 +100,7 @@ pub fn from_chapters(chapters: &[Chapter], end: f64) -> [Option<[f64; 2]>; 2] {
         let n = chapters.iter().position(|c| named(&c.title))?;
         let from = chapters.get(n)?.start;
         let to = chapters.get(n + 1).map_or(end, |c| c.start);
-        (20.0..=300.0).contains(&(to - from)).then_some([from, to])
+        SONG.contains(&(to - from)).then_some([from, to])
     };
     [find(&OPENING), find(&ENDING)]
 }
