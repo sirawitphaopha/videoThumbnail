@@ -110,6 +110,9 @@ impl Host for Real {
     fn free(&self, dir: &str) -> u64 {
         crate::app::drives::drive_free(dir).free
     }
+    fn memory(&self) -> Option<u64> {
+        segment::room::free()
+    }
     fn adult(&self, path: &str) -> bool {
         let settings = self.0.state::<SettingsStore>();
         let set = settings.current.lock_or_recover();
@@ -130,6 +133,9 @@ impl Host for Real {
     }
     fn changed(&self, queue: &EncodeQueue) {
         let _ = self.0.emit("venc-queue", queue);
+    }
+    fn learned(&self, items: &[EncodeItem]) {
+        let _ = self.0.emit("venc-queue-items", items);
     }
     fn now(&self) -> i64 {
         crate::grab::now_ms()

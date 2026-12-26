@@ -7,12 +7,49 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::Plan;
-use crate::app::tools::tool_command;
+use crate::app::tools::{is_time_note, tool_command};
 
 pub enum Done {
     Ok,
+    /// ได้ไฟล์แล้ว แต่ต้นฉบับมีช่วงที่ถอดไม่ได้ ffmpeg ข้ามช่วงนั้นแล้วทำต่อ
+    Flawed(Flaws),
     Cancelled,
     Failed(String),
+}
+
+/// จุดเสียของเสียงต้นฉบับ
+#[derive(Debug, PartialEq, Eq)]
+pub struct Flaws {
+    pub count: u64,
+    /// ข้อความแรกของ ffmpeg
+    pub first: String,
+}
+
+/// ffmpeg จบสำเร็จ said คือที่พิมพ์ไว้ · ถูกสั่งให้พิมพ์เฉพาะข้อผิดพลาด ทุกบรรทัดจึงเป็นจุดที่ถอดไม่ได้
+pub(in crate::audio) fn finished(said: &str) -> Done {
+    let lines = said.lines().map(str::trim);
+    let mut bad = lines
+        .filter(|l| !l.is_empty() && !is_time_note(l))
+        .peekable();
+    let Some(first) = bad.peek().map(|l| plain(l).chars().take(160).collect()) else {
+        return Done::Ok;
+    };
+    // บรรทัดที่ซ้ำกัน ffmpeg รวบเป็นบรรทัดเดียวบอกจำนวน
+    let times = |l: &str| {
+        let more = l.strip_prefix("Last message repeated ")?;
+        more.split(' ').next()?.parse::<u64>().ok()
+    };
+    let count = bad.map(|l| times(l).unwrap_or(1)).sum();
+    Done::Flawed(Flaws { count, first })
+}
+
+/// ตัดป้ายหน้าบรรทัดแบบ [ac3 @ 0000015535b56800] ที่คนอ่านไม่ได้ใช้
+fn plain(line: &str) -> &str {
+    let tagged = line.strip_prefix('[').and_then(|l| l.split_once("] "));
+    match tagged {
+        Some((tag, rest)) if tag.contains(" @ ") => plain(rest),
+        _ => line,
+    }
 }
 
 /// รันงานแปลง · dir_of = โฟลเดอร์ของตัวแปลงแต่ละตัว (ตัวที่แนบมา หรือโฟลเดอร์ตัวแปลงที่ใส่เอง) · progress รับเปอร์เซ็นต์ (ต้องรู้ความยาวต้นทาง)
@@ -175,5 +212,9 @@ pub fn run(
         )));
     }
     progress(100.0);
-    Ok(Done::Ok)
+    Ok(finished(&ff_msg))
 }
+
+#[cfg(test)]
+#[path = "runner_tests.rs"]
+mod tests;

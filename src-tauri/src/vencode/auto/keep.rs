@@ -1,6 +1,6 @@
 //! encode-auto.json โฟลเดอร์ที่เฝ้ากับคำสั่งหลังแปลงเสร็จ (แผน encode ชั้น 5.4 · BUGS ข้อ 1171)
 //! ไฟล์เสียแล้วไม่ถือว่าว่าง ไม่เขียนทับ และไม่เฝ้าโฟลเดอร์ไหน (javmeta/jsonfile.rs)
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
@@ -40,6 +40,8 @@ pub struct Saved {
     pub folders: Vec<Folder>,
     /// ไฟล์ที่เคยเห็นแล้วของทุกโฟลเดอร์ (ripe::mark) ปิดเปิดโปรแกรมแล้วไม่ใส่คิวซ้ำ
     pub seen: HashSet<String>,
+    /// เลขประจำไฟล์ของไฟล์ใน seen ตัวเฝ้าเติมเอง ใช้รู้ว่าไฟล์ชื่อใหม่คือไฟล์เดิมที่เปลี่ยนชื่อ (follow.rs)
+    pub ids: HashMap<String, String>,
 }
 
 pub struct Keep {

@@ -6,9 +6,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::args::words;
+use super::count;
 use super::proc::{self, End};
 use super::run::{self, Work};
-use super::source::count_packets;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::cover::rename::{RenameProblem, move_no_replace};
 
@@ -80,7 +80,7 @@ fn cut(
     }
     let mut found = 0;
     for file in &files {
-        found += count_packets(w.cx.tools, file).map_err(bad)?;
+        found += count::frames(w.cx, file).map_err(|miss| w.uncounted(miss, bad))?;
     }
     if found != frames {
         return Err(bad(format!(

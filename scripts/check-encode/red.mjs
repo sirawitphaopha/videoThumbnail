@@ -13,6 +13,14 @@ export const CASES = [
     want: "ขึ้นสองแถว",
   },
   {
+    name: "หน้าจอไม่ฟังผลอ่านไฟล์ที่ส่งแยกจากคิว",
+    file: `${L}queue.ts`,
+    from: '"venc-queue-items"',
+    to: '"venc-queue-items-x"',
+    scene: "ใส่ไฟล์",
+    want: "อ่านไฟล์เสร็จแล้วขึ้นข้อมูลของเดิม",
+  },
+  {
     name: "ปุ่มเริ่มกดได้ทั้งที่มีข้อห้าม",
     file: `${P}startBlock.ts`,
     from: "if (!first) return null;",

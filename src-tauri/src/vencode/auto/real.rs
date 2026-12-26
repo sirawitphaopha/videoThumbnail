@@ -11,10 +11,26 @@ use super::ripe::Shape;
 use super::watch::World;
 use crate::app::jobs::Jobs;
 use crate::app::outfile::no_writer;
+use crate::app::winutil::file_id;
 use crate::vencode::history;
-use crate::vencode::queue::{AddFile, Queue, Recipe, videos_in};
+use crate::vencode::queue::{self, AddFile, Queue, Recipe, videos_in};
+use crate::vencode::shelf::key;
 
 pub struct Real(pub AppHandle);
+
+pub(super) fn shape_of(file: &str) -> Option<Shape> {
+    let about = std::fs::metadata(file).ok()?;
+    let time = about.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some(Shape {
+        size: about.len(),
+        time: i64::try_from(time.as_millis()).ok()?,
+    })
+}
+
+/// ไฟล์นี้คือไฟล์ที่แปลงแล้วไฟล์นั้น · ที่อยู่เดิมไม่มีไฟล์แล้วและขนาดเท่ากันทุกไบต์ คือไฟล์เดิมที่ผู้ใช้ย้ายหรือเปลี่ยนชื่อ
+fn is_made(file: &str, size: u64, (made, made_size): (&Path, u64)) -> bool {
+    key(&made.to_string_lossy()) == key(file) || (size == made_size && size > 0 && !made.exists())
+}
 
 impl Real {
     fn queue(&self) -> Arc<Queue> {
@@ -28,15 +44,7 @@ impl World for Real {
         std::fs::read_dir(root).map_err(|_| "ไม่เจอโฟลเดอร์นี้ หรือเปิดไม่ได้".to_string())?;
         let mut files = vec![];
         videos_in(root, sub, &mut files);
-        let shape = |file: String| {
-            let about = std::fs::metadata(&file).ok()?;
-            let time = about.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-            let shape = Shape {
-                size: about.len(),
-                time: i64::try_from(time.as_millis()).ok()?,
-            };
-            Some((file, shape))
-        };
+        let shape = |file: String| shape_of(&file).map(|shape| (file, shape));
         Ok(files.into_iter().filter_map(shape).collect())
     }
 
@@ -44,23 +52,27 @@ impl World for Real {
         no_writer(Path::new(file))
     }
 
-    fn ours(&self, file: &str) -> Result<bool, String> {
-        let same = |made: &Path| {
-            made.to_string_lossy().eq_ignore_ascii_case(file)
-                || made.to_string_lossy().to_lowercase() == file.to_lowercase()
-        };
+    fn ours(&self, file: &str, size: u64) -> Result<bool, String> {
         let queue = self.queue();
-        let made_now = queue.view().items.iter().any(|i| {
-            let made = i.result.as_ref();
-            made.is_some_and(|r| r.files().any(|(f, _)| same(f)))
-        });
-        if made_now {
+        let items = queue.view().items;
+        let mut now = items.iter().filter_map(|i| i.result.as_ref());
+        if now.any(|r| r.files().any(|made| is_made(file, size, made))) {
             return Ok(true);
         }
         let all = history::all(&queue.history())?;
-        Ok(all
-            .iter()
-            .any(|e| same(Path::new(&e.path)) || e.result.files().any(|(f, _)| same(f))))
+        Ok(all.iter().any(|e| {
+            let main = (Path::new(&e.path), e.result.size);
+            let mut made = std::iter::once(main).chain(e.result.files());
+            made.any(|made| is_made(file, size, made))
+        }))
+    }
+
+    fn id(&self, file: &str) -> Option<String> {
+        file_id(Path::new(file))
+    }
+
+    fn renamed(&self, from: &str, to: &str) {
+        queue::followed(&self.0, &[(from.to_string(), to.to_string())]);
     }
 
     fn queue(&self, folder: &Folder, files: &[String]) -> Result<u32, String> {
@@ -92,3 +104,7 @@ impl World for Real {
         super::cmds::told(&self.0, trouble);
     }
 }
+
+#[cfg(test)]
+#[path = "real_tests.rs"]
+mod tests;

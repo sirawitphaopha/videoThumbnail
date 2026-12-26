@@ -43,6 +43,7 @@ pub(super) const BASE: Codec = Codec {
     tunes: &[],
     profiles: &[],
     hdr: false,
+    colors: false,
     vfr: true,
     quality: Quality::Crf,
     pixels: Pixels::Planar,
@@ -56,6 +57,7 @@ pub(super) const H264: Codec = Codec {
     raw_ext: "264",
     raw_why: "",
     raw_muxer: "h264",
+    colors: true,
     ..BASE
 };
 pub(super) const H265: Codec = Codec {
@@ -66,6 +68,7 @@ pub(super) const H265: Codec = Codec {
     raw_why: "",
     raw_muxer: "hevc",
     hdr: true,
+    colors: true,
     ..BASE
 };
 pub(super) const AV1: Codec = Codec {
@@ -76,6 +79,7 @@ pub(super) const AV1: Codec = Codec {
     raw_why: "",
     raw_muxer: "obu",
     hdr: true,
+    colors: true,
     crf: crf(0.0, 63.0, 30.0),
     ..BASE
 };
@@ -213,6 +217,7 @@ pub const CODECS: [Codec; 26] = [
         speed_param: "preset",
         presets: &["faster", "fast", "medium", "slow", "slower"],
         hdr: true,
+        colors: true,
         vfr: false,
         quality: Quality::Qp,
         ..BASE

@@ -158,3 +158,17 @@ fn measured_field_order_is_used() {
         "ไม่ได้แก้สลับเส้น ไม่แตะป้าย"
     );
 }
+
+/// ภาพ 10 บิตแยกเป็นสองสาย สายที่คัดต้องปล่อยเฟรมเป็นระยะ ไม่งั้นอีกสายกองในแรมตลอดช่วงภาพนิ่ง (BUGS ข้อ 1235)
+#[test]
+fn still_pictures_do_not_pile_up_in_memory() {
+    let mut film = tv();
+    let set = set(r#"{ "dedup": true }"#);
+    film.bits = 10;
+    assert!(dedup(&set, &film).unwrap().contains(":max=24,"));
+    film.bits = 8;
+    assert!(
+        !dedup(&set, &film).unwrap().contains("max="),
+        "สายเดียว ไม่มีอะไรกอง"
+    );
+}

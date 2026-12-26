@@ -1,3 +1,4 @@
+use super::super::EncodeQueue;
 use super::super::testkit::*;
 use super::*;
 use crate::app::testkit::TempDir;
@@ -175,9 +176,38 @@ fn many_files_are_read_once_each() {
     reads.sort();
     reads.dedup();
     assert_eq!(reads.len(), 60);
+    // ผลอ่านกับผลหาขอบดำส่งเฉพาะเรื่องที่รู้เพิ่ม ทั้งคิวส่งแค่ตอนใส่ไฟล์
     let said = b.world.said.lock().unwrap().len();
-    // ขอบดำของจริงใช้เวลาเรื่องละหลายวินาที จึงส่งเรื่องละครั้ง ส่วนการอ่านต้องรวบส่ง
-    assert!(said < 60 + 15, "ส่งหน้าจอ {said} ครั้ง");
+    assert_eq!(said, 2, "ส่งทั้งคิวกี่ครั้ง");
+}
+
+/// ไฟล์จริงอ่านช้ากว่าที่รวบส่งทัน ไฟล์คิวต้องไม่ถูกเขียนใหม่ทุกเรื่อง และหน้าจอได้เฉพาะเรื่องที่เปลี่ยน (BUGS ข้อ 1235)
+#[test]
+fn slow_reads_do_not_rewrite_the_queue_each_time() {
+    let b = bench("venc-q-gather");
+    b.world.slow_reads.store(120, Ordering::SeqCst);
+    b.world.slow_looks.store(true, Ordering::SeqCst);
+    let names: Vec<String> = (0..16).map(|n| format!("n{n}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    b.add_as(&names, &recipe("crf")).unwrap();
+    let known = |q: &EncodeQueue| q.items.iter().filter(|i| i.source.is_some()).count();
+    b.until("อ่านได้ครึ่งหนึ่ง", |q| {
+        known(q) >= 8
+    });
+    let written = |b: &Bench| {
+        let items = b.saved()["items"].as_array().unwrap().clone();
+        items.iter().filter(|i| !i["source"].is_null()).count()
+    };
+    assert_eq!(written(&b), 0, "ยังไม่ครบสามวินาที ไม่เขียนทั้งก้อน");
+    b.until("อ่านครบ", |q| known(q) == 16);
+    b.until("เขียนลงไฟล์", |_| {
+        b.queue.look(|g| !g.unsaved).unwrap()
+    });
+    assert_eq!(written(&b), 16);
+    let learned = b.world.learned.lock().unwrap().clone();
+    assert_eq!(learned.iter().flatten().count(), 16, "ส่งเรื่องละครั้ง");
+    assert!(learned.iter().flatten().all(|i| i.source.is_some()));
+    b.world.slow_looks.store(false, Ordering::SeqCst);
 }
 
 /// ไฟล์ที่ทำให้ตัวอ่านล้ม ไม่ลากไฟล์อื่นค้างไปด้วย

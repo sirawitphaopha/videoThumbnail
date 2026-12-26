@@ -21,6 +21,10 @@ pub struct Container {
     pub cover: bool,
     /// เก็บเวลาของแต่ละเฟรมได้ · ไม่ได้คือต้องเป็นเฟรมเรตคงที่
     pub vfr: bool,
+    /// มีที่จดป้ายสี · ไม่มี ป้าย HDR อยู่ได้เฉพาะชนิดภาพที่จดไว้ในตัวเอง (Codec.colors)
+    /// ลองตัวเข้ารหัสซีพียูเก้าตัวกับทุกกล่องที่ใส่ได้ 39 คู่ 26 ธ.ค. 2569 หายแค่ FFV1 กับ CineForm ใน AVI และ VP9 แบบวิดีโอล้วน
+    #[serde(skip)]
+    pub colors: bool,
     /// ชื่อตัวเขียนใน ffmpeg
     #[serde(skip)]
     pub muxer: &'static str,
@@ -38,6 +42,7 @@ const RAW: Container = Container {
     fonts: false,
     cover: false,
     vfr: false,
+    colors: false,
     muxer: "",
 };
 
@@ -55,6 +60,7 @@ pub const CONTAINERS: [Container; 9] = [
         fonts: true,
         cover: true,
         vfr: true,
+        colors: true,
         muxer: "matroska",
         ..RAW
     },
@@ -67,6 +73,7 @@ pub const CONTAINERS: [Container; 9] = [
         chapters: true,
         cover: true,
         vfr: true,
+        colors: true,
         muxer: "mp4",
         ..RAW
     },
@@ -93,6 +100,7 @@ pub const CONTAINERS: [Container; 9] = [
         chapters: true,
         cover: true,
         vfr: true,
+        colors: true,
         muxer: "mov",
         ..RAW
     },
@@ -104,6 +112,7 @@ pub const CONTAINERS: [Container; 9] = [
         text_subs: "webvtt",
         chapters: true,
         vfr: true,
+        colors: true,
         muxer: "webm",
         ..RAW
     },
@@ -114,6 +123,7 @@ pub const CONTAINERS: [Container; 9] = [
         audio: TS_AUDIO,
         image_subs: &["hdmv_pgs_subtitle", "dvb_subtitle"],
         vfr: true,
+        colors: true,
         muxer: "mpegts",
         ..RAW
     },
@@ -124,6 +134,7 @@ pub const CONTAINERS: [Container; 9] = [
         audio: TS_AUDIO,
         image_subs: &["hdmv_pgs_subtitle", "dvb_subtitle"],
         vfr: true,
+        colors: true,
         muxer: "mpegts",
         ..RAW
     },
@@ -140,6 +151,7 @@ pub const CONTAINERS: [Container; 9] = [
         label: "MXF",
         ext: "mxf",
         audio: &["pcm_s16le", "pcm_s24le"],
+        colors: true,
         muxer: "mxf",
         ..RAW
     },

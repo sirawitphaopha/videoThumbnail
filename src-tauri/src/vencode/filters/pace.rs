@@ -275,9 +275,10 @@ pub(super) fn dedup(f: &PictureFilters, v: &VideoTrack) -> Option<String> {
         return Some(NEARLY.into());
     }
     // ตัวเทียบรับแค่ 8 บิต ให้เลือกจากสำเนา แล้วหยิบเฟรมจริงที่เวลาเดียวกัน
+    // 🔴 ช่วงภาพนิ่งไม่มีเฟรมให้จับคู่ เฟรมจริงกองรอในแรม ต้องมีเพดาน · 1080p นิ่ง 20 วินาทีใช้ 2.92 GB ใส่แล้วเหลือ 0.34 GB (BUGS ข้อ 1235)
     let (eight, own) = (planar(8, &v.chroma), planar(v.bits, &v.chroma));
     Some(format!(
-        "split[every][less];[less]format={eight},{NEARLY},format={own}[pick];[pick][every]blend=all_opacity=0:eof_action=endall"
+        "split[every][less];[less]format={eight},{NEARLY}:max=24,format={own}[pick];[pick][every]blend=all_opacity=0:eof_action=endall"
     ))
 }
 

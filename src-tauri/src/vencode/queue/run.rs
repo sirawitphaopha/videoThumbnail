@@ -216,6 +216,9 @@ impl Queue {
         if pick.room > 0 && self.host.free(&pick.folder) < pick.room {
             return Ok(Step::Rest);
         }
+        if set.jobs > 1 && !self.has_memory(&pick.id)? {
+            return Ok(Step::Rest);
+        }
         if let Some(turn) = self.take(&pick)? {
             let queue = self.clone();
             std::thread::spawn(move || queue.work(turn));

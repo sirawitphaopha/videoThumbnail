@@ -120,14 +120,11 @@ pub(super) fn convert(
     .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.clone()]))?;
     add_tag_args(&mut plan, &f, cover_file.as_ref(), own_tag, opus_native);
     let (cmd, tool) = cmd_and_tool(&ctx, &spec_r, req, &f, &plan);
-    run_encode(&ctx, &plan, &f, codec, (base, span))?;
+    let flaw_note = run_encode(&ctx, &plan, &f, codec, (base, span))?;
 
     // ข้อมูลเพลงกับปก
     emit("กำลังใส่ข้อมูลเพลง", 97.0, None);
-    let mut notes = vec![];
-    if let Some(n) = loud_note {
-        notes.push(n);
-    }
+    let mut notes: Vec<String> = loud_note.into_iter().chain(flaw_note).collect();
     let (tags_n, cover_ok, final_tmp, _g3) = add_meta(
         &ctx,
         &Meta {

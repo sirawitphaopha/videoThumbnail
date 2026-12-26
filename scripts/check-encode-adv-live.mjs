@@ -197,7 +197,10 @@ try {
       wrong: wrong.map(([n, v]) => `${n} ตั้ง ${v} ฝัง ${told?.[n]}`),
       text: text?.slice(0, 200),
     });
-    const back = await t.invoke("venc_embedded", { path: result.path }),
+    const back = await t.invoke("venc_embedded", {
+        path: result.path,
+        spec: (await t.ours(TEMP)).find((i) => i.id === item.id).job.spec,
+      }),
       odd = Object.entries(r.set).filter(([n, v]) => back.spec.video.params[n] !== v);
     check(`${r.id} ดึงค่าจากไฟล์นี้กลับมาได้ค่าเดิม`, back.encoder === r.id && !odd.length, { odd, taken: back.taken });
   }

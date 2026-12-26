@@ -60,6 +60,11 @@ pub fn mark(file: &str, shape: Shape) -> String {
     format!("{}|{}|{}", file.to_lowercase(), shape.size, shape.time)
 }
 
+/// ที่อยู่กับรูปร่างที่จดไว้ใน mark · ชื่อไฟล์ของ Windows มีขีดตั้งไม่ได้
+pub fn parts(mark: &str) -> (&str, &str) {
+    mark.split_once('|').unwrap_or((mark, ""))
+}
+
 #[cfg(test)]
 #[path = "ripe_tests.rs"]
 mod tests;

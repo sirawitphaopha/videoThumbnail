@@ -159,6 +159,14 @@ export const pasteScenes = [
         await from("main");
         await t.until(() => document.querySelectorAll("[data-adv-taken]").length > 3);
         const said = await t.text(UI.pasteDlg);
+        const open = (await t.lastJob()).spec.video,
+          sent = (await t.calls("venc_embedded")).at(-1)?.args.spec?.video;
+        // ในไฟล์ไม่ได้บอกเรื่องพวกนี้ Rust ต้องได้ชุดที่เปิดอยู่ไปเติม ไม่งั้นที่เลือกไว้หาย (BUGS ข้อ 1235)
+        t.same(
+          "ส่งชุดที่เปิดอยู่ไปให้เติม",
+          [sent?.hdr, sent?.device, sent?.keysAtChapters, sent?.encoder],
+          [open.hdr, open.device, open.keysAtChapters, open.encoder],
+        );
         t.check("บอกตัวเข้ารหัสกับรุ่น", /x264/.test(said) && /165/.test(said), said.slice(0, 200));
         await t.shot("ดึงจากไฟล์");
         await t.page.click(UI.pasteOk);

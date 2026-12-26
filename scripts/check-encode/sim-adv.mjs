@@ -63,7 +63,6 @@ export function simAdv(S) {
     if (error) throw error;
     return ok;
   };
-  const baseSpec = () => S.fullSpec(S.presets.find((p) => p.id === S.seedPreset).spec);
 
   /** ตัวเข้ารหัสต้นฉบับที่งานเลือก null คือตัวที่แนบ (sim-exe.mjs) */
   const exeOf = (job) => S.exeOf?.(job) ?? null;
@@ -89,9 +88,9 @@ export function simAdv(S) {
     },
     venc_command: ({ job }) => ask("line", job, S.readSource(job.src), exeOf(job)),
     venc_parse: ({ text, spec }) => ask("parse", text, S.fullSpec(spec)),
-    venc_embedded: async ({ path }) => {
+    venc_embedded: async ({ path, spec }) => {
       await wait(S.readMs);
-      return ask("embedded", Object.keys(S.files).find((k) => S.files[k].path === path) ?? "", baseSpec());
+      return ask("embedded", Object.keys(S.files).find((k) => S.files[k].path === path) ?? "", S.fullSpec(spec));
     },
     venc_gpu: async ({ again }) => {
       if (!cards || again) {

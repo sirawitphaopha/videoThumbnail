@@ -35,6 +35,21 @@ pub(crate) fn ffmpeg(args: &str, inputs: &[&Path], out: &Path) {
     );
 }
 
+/// จำนวนเฟรมในไฟล์ นับจากไฟล์จริง
+pub(crate) fn frames_in(file: &Path) -> Result<u64, super::count::Miss> {
+    let work = std::env::temp_dir();
+    let cx = Ctx {
+        tools: &tools(),
+        work: &work,
+        user_encoders: &work,
+        priority: "normal",
+        expect: None,
+        stop: &|| false,
+        emit: &|_| {},
+    };
+    super::count::frames(&cx, file)
+}
+
 impl VideoJob<'_> {
     /// คำทั้งหมดของคำสั่งที่ ffmpeg เข้ารหัสเอง ไม่แยกว่ามาจากช่องไหน
     pub(super) fn args(&self, pass: Pass, kbps: u32, out: &str) -> Vec<String> {

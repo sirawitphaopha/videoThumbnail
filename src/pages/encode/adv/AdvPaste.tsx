@@ -24,7 +24,7 @@ function useParsed(text: string, path: string | null, spec: Adv["spec"]): Got & 
     let live = true;
     const wait = window.setTimeout(
       () => {
-        const ask: Promise<Parsed> = path ? vencodeApi.embedded(path) : vencodeApi.parse(asked, spec);
+        const ask: Promise<Parsed> = path ? vencodeApi.embedded(path, spec) : vencodeApi.parse(asked, spec);
         ask.then(
           (parsed) => live && setGot({ parsed, error: null, asked }),
           (e: unknown) => live && setGot({ parsed: null, error: String(e), asked }),

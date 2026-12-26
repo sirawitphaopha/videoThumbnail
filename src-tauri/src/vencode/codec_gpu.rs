@@ -49,6 +49,7 @@ const fn on(card: Codec, kind: Codec) -> Codec {
         raw_why: kind.raw_why,
         raw_muxer: kind.raw_muxer,
         hdr: kind.hdr,
+        colors: kind.colors,
         ..card
     }
 }

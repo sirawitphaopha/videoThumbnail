@@ -25,20 +25,35 @@ pub(super) fn deblock(f: &PictureFilters) -> Option<String> {
     ))
 }
 
-/// กันสั่น แก้วูบวาบ แล้วลดนอยส์ ก่อนแตะสีหรือย่อ
-pub(super) fn steady(f: &PictureFilters) -> Vec<String> {
+/// กันสั่น แก้วูบวาบ แล้วลดนอยส์ ก่อนแตะสีหรือย่อ · ตัวแรกบอกว่าทำได้แค่ 8 บิต
+fn steady(f: &PictureFilters) -> Vec<(bool, String)> {
     let mut steps = vec![];
     if f.deshake {
-        steps.push("deshake".to_string());
+        steps.push((true, "deshake".to_string()));
     }
     if f.deflicker {
-        steps.push("deflicker=size=5:mode=pm".into());
+        steps.push((false, "deflicker=size=5:mode=pm".into()));
     }
-    steps.extend(denoise(f));
+    steps.extend(denoise(f).map(|step| (f.noise.kind == "nlmeans", step)));
     if let Some(threshold) = at(f.chroma, [15, 25, 35, 50, 75]) {
-        steps.push(format!("chromanr=thres={threshold}"));
+        steps.push((false, format!("chromanr=thres={threshold}")));
     }
     steps
+}
+
+/// ขั้นทำความสะอาดกับขั้นแปลง HDR เรียงกัน to_sdr ว่างคือไม่ได้แปลง
+/// ตัวที่ทำได้แค่ 8 บิตไปอยู่หลังแปลง ภาพ HDR ที่เหลือ 8 บิตก่อนแล้วค่อยยืดกลับ สีเป็นแถบ (BUGS ข้อ 1235)
+pub(super) fn around(f: &PictureFilters, to_sdr: String) -> Vec<String> {
+    let steps = steady(f);
+    if to_sdr.is_empty() {
+        return steps.into_iter().map(|(_, step)| step).collect();
+    }
+    let (rough, fine): (Vec<_>, Vec<_>) = steps.into_iter().partition(|(rough, _)| *rough);
+    let text = |all: Vec<(bool, String)>| all.into_iter().map(|(_, step)| step);
+    text(fine)
+        .chain(std::iter::once(to_sdr))
+        .chain(text(rough))
+        .collect()
 }
 
 fn denoise(f: &PictureFilters) -> Option<String> {

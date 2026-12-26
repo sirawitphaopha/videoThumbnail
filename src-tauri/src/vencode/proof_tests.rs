@@ -210,6 +210,7 @@ fn judged(j: &EncodeJob, file: &Path, frames: u64) -> Result<Vec<Row>, ApplyProb
         video_secs: src.duration,
         reframed: false,
         range: None,
+        lag: 0.0,
     };
     verify::run(&w, file, &want).map(|checked| checked.proof)
 }

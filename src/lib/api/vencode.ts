@@ -179,7 +179,7 @@ export type EncodeResult = {
   srcSize: number;
   duration: number;
   frames: number;
-  /** ต้นฉบับมีจุดเสีย ภาพในไฟล์ใหม่แตกหรือหายตรงนั้น */
+  /** ต้นฉบับมีจุดเสีย ภาพหรือเสียงในไฟล์ใหม่เสียตรงนั้น */
   damaged: boolean;
   took: number;
   commands: string[];
@@ -316,7 +316,7 @@ export const vencodeApi = {
   /** อ่านคำสั่งของคนอื่น ไม่บอกตัวเข้ารหัสใช้ตัวใน spec */
   parse: (text: string, spec: VideoEncodeSpec) => call<ParsedCommand>("venc_parse", { text, spec }),
   /** ค่าที่ x264 กับ x265 ฝังไว้ในไฟล์ */
-  embedded: (path: string) => call<EmbeddedCommand>("venc_embedded", { path }),
+  embedded: (path: string, spec: VideoEncodeSpec) => call<EmbeddedCommand>("venc_embedded", { path, spec }),
   /** ผลจำไว้ตลอดที่เปิดโปรแกรม again คือลองใหม่ */
   gpu: (again: boolean) => call<EncodeGpu[]>("venc_gpu", { again }),
   /** ลองเข้ารหัสจริงสี่ช่วง · หยุดด้วย stop เลขงานเดียวกัน */

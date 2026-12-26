@@ -11,6 +11,7 @@ use super::timing::Timing;
 
 pub(super) fn check_picture(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
     check_hdr(f, job, v);
+    check_label(f, v);
     check_light(f, job, v);
     let src = v.src;
     let exact = job.spec.video.rate.mode == "lossless";
@@ -20,6 +21,15 @@ pub(super) fn check_picture(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
         check_loss(f, &v.format, src);
     }
     check_filters(f, job, v);
+    if let Some(profile) = v.codec.missing_profile(&job.spec.video, &v.format) {
+        f.tell(
+            "params.profile",
+            format!(
+                "{} ต้องมี profile ยังไม่ได้เลือก โปรแกรมใช้ {profile} ตามบิตกับสีของภาพ",
+                v.codec.label
+            ),
+        );
+    }
     if let Timing::Constant(rate) = v.timing
         && src.video.vfr
     {
@@ -97,6 +107,20 @@ fn check_hdr(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
         );
     }
     // เก็บ Dolby Vision กับ HDR10+ ได้ไหมขึ้นใต้ตัวเลือก HDR กับป้ายในคิวแล้ว (venc_dynamic) ไม่บอกซ้ำตรงนี้
+}
+
+/// ป้าย HDR ไม่มีที่อยู่ในไฟล์ใหม่ ตัวตรวจท้ายงานไม่รับ จึงบอกก่อนเริ่ม ไม่ใช่หลังแปลงจบทั้งเรื่อง (BUGS ข้อ 1235)
+fn check_label(f: &mut Found, v: &VideoJob) {
+    let hdr = matches!(v.transfer(), "smpte2084" | "arib-std-b67");
+    if hdr && !v.codec.is_copy() && v.codec.hdr && !v.codec.colors && !v.container.colors {
+        f.block(
+            "container",
+            format!(
+                "{} ไม่มีที่จดว่า {} เป็นภาพ HDR เปิดแล้วสีจะซีดทั้งเรื่อง เลือก MKV หรือแปลงเป็นภาพธรรมดา",
+                v.container.label, v.codec.label
+            ),
+        );
+    }
 }
 
 /// ป้ายบอกจอว่าภาพนี้สว่างแบบไหน แก้ป้ายไม่ได้แก้ภาพ ป้ายไม่ตรงภาพแล้วสีซีดหรือจ้าทั้งเรื่อง (AUDIT encode ข้อ 4)

@@ -113,7 +113,7 @@ impl Queue {
             let read = queue.unread().and_then(|todo| {
                 queue.read_many(&todo, &|| queue.host.closing(), |batch| queue.keep(&batch))
             });
-            if let Err(why) = read {
+            if let Err(why) = read.and_then(|()| queue.settle()) {
                 actlog::note("อ่านไฟล์ในคิว encode ไม่ได้", &why);
             }
             queue.look_missing();
@@ -178,12 +178,15 @@ impl Queue {
     }
 
     pub(super) fn keep(&self, batch: &[Read]) -> Result<(), String> {
-        self.record(|g| {
+        self.learn(|g| {
+            let mut known = HashSet::new();
             for (id, read) in batch {
                 if let Some(item) = g.item(id) {
                     item.learn(read);
+                    known.insert(id.clone());
                 }
             }
+            known
         })
     }
 }

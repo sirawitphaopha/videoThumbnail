@@ -18,7 +18,7 @@ pub(super) fn words(item: &EncodeItem, left: usize) -> Option<(String, String)> 
         }
     };
     let hurt = if made.damaged {
-        "ต้นฉบับมีจุดเสีย ภาพอาจแตกบางช่วง\n"
+        "ต้นฉบับมีจุดเสีย ภาพหรือเสียงอาจเสียบางช่วง\n"
     } else {
         ""
     };

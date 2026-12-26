@@ -22,6 +22,10 @@ pub struct Sound {
     /// ต้องเลื่อนไปเท่าไหร่ให้ตรงกับไฟล์ใหม่ วินาที
     pub shift: f64,
     pub bytes: u64,
+    /// เสียงแรกที่ถอดได้ช้ากว่าที่หัวไฟล์บอกกี่วินาที · WMA จดว่าเริ่มที่ 0 แต่ถอดได้จริงที่ 0.09
+    pub lag: f64,
+    /// ต้นฉบับมีช่วงที่ถอดไม่ได้ ไฟล์ใหม่ฟังแล้วอาจขาดทั้งที่ตัวไฟล์ดูสะอาด
+    pub damaged: bool,
 }
 
 /// แปลงทุกแทร็กที่ตั้งให้แปลง เรียงตามลำดับใน tracks.audio เฉพาะตัวที่มี convert
@@ -97,7 +101,7 @@ impl One<'_> {
         commands: &mut Vec<String>,
     ) -> Result<Sound, ApplyProblem> {
         let (path, stream) = rest.input(self.track.stream);
-        let first = first_time(self.w.cx.tools, path, stream).map_err(|e| self.bad(e))?;
+        let (first, lag) = first_time(self.w.cx.tools, path, stream).map_err(|e| self.bad(e))?;
         let src = path.to_string_lossy().to_string();
         let mut spec = self.spec.clone();
         spec.src_rate = Some(self.track.rate);
@@ -108,7 +112,8 @@ impl One<'_> {
             self.measure(&mut spec, &src, stream)?;
         }
         let made = self.encode(&spec, &src, stream, commands)?;
-        self.settle(made, first + rest.shift + delay, commands)
+        let sound = self.settle(made, first + rest.shift + delay, commands)?;
+        Ok(Sound { lag, ..sound })
     }
 
     /// ความดังมาตรฐานวัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงจะปรับเท่ากันทั้งเรื่อง
@@ -140,7 +145,7 @@ impl One<'_> {
         src: &str,
         stream: u64,
         commands: &mut Vec<String>,
-    ) -> Result<PathBuf, ApplyProblem> {
+    ) -> Result<(PathBuf, bool), ApplyProblem> {
         let pcm = spec.codec == "pcm";
         let ext = if pcm { "mka" } else { spec.ext() };
         let out = self
@@ -167,7 +172,14 @@ impl One<'_> {
         )
         .map_err(|e| self.bad(e))?;
         match r {
-            Done::Ok => Ok(out),
+            Done::Ok => Ok((out, false)),
+            Done::Flawed(flaws) => {
+                self.w.note(format!(
+                    "เสียงที่ {} ของต้นฉบับมีจุดเสีย {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
+                    self.n, flaws.count, flaws.first
+                ));
+                Ok((out, true))
+            }
             Done::Cancelled => Err(self.w.stopped()),
             Done::Failed(m) => Err(self.bad(m)),
         }
@@ -177,7 +189,7 @@ impl One<'_> {
     /// MKV ผ่าน ffmpeg อีกรอบให้ช่วงเงียบหัวไฟล์ของ AAC กับ MP3 จดเป็น CodecDelay · mkvmerge อ่านตรงแล้วเสียงช้าไปราว 21 ถึง 50 มิลลิวินาที
     fn settle(
         &self,
-        made: PathBuf,
+        (made, damaged): (PathBuf, bool),
         at: f64,
         commands: &mut Vec<String>,
     ) -> Result<Sound, ApplyProblem> {
@@ -212,6 +224,8 @@ impl One<'_> {
             bytes: std::fs::metadata(&path).map_or(0, |m| m.len()),
             path,
             shift: at - start,
+            lag: 0.0,
+            damaged,
         })
     }
 }
@@ -253,8 +267,8 @@ fn pcm_plan(
     Ok(plan)
 }
 
-/// เวลาของเสียงแรกที่ถอดได้จริง หัวไฟล์นับช่วงเงียบที่ตัวเข้ารหัสเติมไว้ด้วย
-fn first_time(tools: &Path, path: &Path, stream: u64) -> Result<f64, String> {
+/// เวลาของเสียงแรกที่ถอดได้จริง กับที่ช้ากว่าหัวไฟล์ · หัวไฟล์นับช่วงเงียบที่ตัวเข้ารหัสเติมไว้ด้วย
+fn first_time(tools: &Path, path: &Path, stream: u64) -> Result<(f64, f64), String> {
     let pick = stream.to_string();
     let mut args: Vec<OsString> = [
         "-v",
@@ -264,7 +278,7 @@ fn first_time(tools: &Path, path: &Path, stream: u64) -> Result<f64, String> {
         "-read_intervals",
         "%+#20",
         "-show_entries",
-        "frame=pts_time",
+        "frame=pts_time:stream=start_time",
         "-of",
         "json",
     ]
@@ -277,12 +291,15 @@ fn first_time(tools: &Path, path: &Path, stream: u64) -> Result<f64, String> {
         return Err("อ่านเวลาเริ่มของเสียงไม่ได้".into());
     }
     let j: Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-    j["frames"]
+    let secs = |v: &Value| v.as_str()?.parse::<f64>().ok();
+    let first = j["frames"]
         .as_array()
         .into_iter()
         .flatten()
-        .find_map(|f| f["pts_time"].as_str()?.parse().ok())
-        .ok_or_else(|| "แทร็กเสียงนี้ถอดไม่ได้ ไฟล์อาจเสีย".into())
+        .find_map(|f| secs(&f["pts_time"]))
+        .ok_or("แทร็กเสียงนี้ถอดไม่ได้ ไฟล์อาจเสีย")?;
+    let told = secs(&j["streams"][0]["start_time"]);
+    Ok((first, told.map_or(0.0, |told| first - told)))
 }
 
 fn start_of(tools: &Path, path: &Path) -> Result<f64, String> {

@@ -31,7 +31,7 @@ export function simLook(S) {
       const still = q.items.find((i) => i.id === item.id);
       if (still && !still.look && still.source) {
         still.look = S.lookOf(still.job.src);
-        S.changed();
+        S.learned(still);
       } else next();
     }, S.lookMs);
   }

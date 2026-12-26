@@ -178,14 +178,14 @@ pub(super) fn cmd_and_tool(
     (cmd, tool)
 }
 
-/// รันตัวแปลง เปอร์เซ็นต์เริ่มที่ base กว้าง span · หยุดหรือล้มคืนข้อผิดพลาด
+/// รันตัวแปลง เปอร์เซ็นต์เริ่มที่ base กว้าง span · หยุดหรือล้มคืนข้อผิดพลาด · คืนหมายเหตุเมื่อต้นฉบับมีจุดเสีย
 pub(super) fn run_encode(
     c: &Ctx,
     plan: &encode::Plan,
     f: &AudioFile,
     codec: &str,
     (base, span): (f64, f64),
-) -> Result<(), ApplyProblem> {
+) -> Result<Option<String>, ApplyProblem> {
     let phase = format!(
         "กำลังแปลงเป็น {}",
         match codec {
@@ -211,8 +211,12 @@ pub(super) fn run_encode(
         &mut |p| (c.emit)(&phase, base + p * span / 100.0, eta(p)),
     )
     .map_err(|e| fail("tool", "แปลงไม่สำเร็จ", vec![e, c.untouched.into()]))?;
-    match r {
-        encode::Done::Ok => {}
+    let note = match r {
+        encode::Done::Ok => None,
+        encode::Done::Flawed(flaws) => Some(format!(
+            "เสียงต้นฉบับมีจุดที่ถอดไม่ได้ {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
+            flaws.count, flaws.first
+        )),
         encode::Done::Cancelled => {
             return Err(fail(
                 "cancelled",
@@ -223,7 +227,7 @@ pub(super) fn run_encode(
         encode::Done::Failed(m) => {
             return Err(fail("tool", "แปลงไม่สำเร็จ", vec![m, c.untouched.into()]));
         }
-    }
+    };
     if (c.stop)() {
         return Err(fail(
             "cancelled",
@@ -231,7 +235,7 @@ pub(super) fn run_encode(
             vec!["ไฟล์ที่ทำค้างถูกลบ".into(), c.untouched.into()],
         ));
     }
-    Ok(())
+    Ok(note)
 }
 
 /// ข้อมูลเพลงที่ใส่ลงไฟล์ใหม่

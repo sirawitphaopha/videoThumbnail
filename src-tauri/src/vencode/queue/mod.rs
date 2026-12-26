@@ -26,6 +26,7 @@ mod host;
 mod intake;
 mod langs;
 mod looks;
+mod memory;
 mod notice;
 mod parts;
 mod real;

@@ -26,7 +26,7 @@ mod crew;
 mod cuts;
 mod join;
 mod keep;
-mod room;
+pub(super) mod room;
 
 pub use able::{Known, LONG};
 pub use keep::{discard, doubt, kept};

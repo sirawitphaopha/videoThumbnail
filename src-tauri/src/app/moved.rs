@@ -12,7 +12,7 @@ use crate::app::library::{LibraryStore, id_of};
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::media::check::lookalike;
-use crate::vencode::{queue, shelf};
+use crate::vencode::{auto, queue, shelf};
 use crate::{filmtag, intro, scene};
 
 /// ที่เดิมกับที่ใหม่ของไฟล์หนึ่งไฟล์ · เหมือนกันคือไฟล์ใหม่ทับชื่อเดิม
@@ -25,6 +25,7 @@ pub fn files_moved(app: &AppHandle, pairs: &[Pair]) {
     }
     shelf::followed(app, pairs);
     queue::followed(app, pairs);
+    auto::followed(app, pairs);
     scene::followed(app, pairs);
     filmtag::followed(app, pairs);
     let ends = settled(pairs);
@@ -40,6 +41,7 @@ pub fn files_moved(app: &AppHandle, pairs: &[Pair]) {
 pub fn file_edited(app: &AppHandle, path: &Path) {
     shelf::edited(app, path);
     queue::edited(app, path);
+    auto::edited(app, path);
     let place = path.to_string_lossy().to_string();
     intro::followed(app, &[(place.clone(), place)]);
 }

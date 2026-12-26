@@ -146,11 +146,3 @@ fn a_script_without_its_engine_says_what_to_install() {
         Err(why) => assert!(why.contains("ยังไม่มี AviSynth+"), "{why}"),
     }
 }
-
-/// นับเฟรมต้องอ่านทั้งไฟล์ ไฟล์ใหญ่ให้เวลามากขึ้นตามขนาด
-#[test]
-fn a_big_file_is_given_time_to_be_read() {
-    assert_eq!(read_time(1_000_000), PROBE_TIMEOUT);
-    let film = read_time(60_000_000_000);
-    assert_eq!(film, PROBE_TIMEOUT + Duration::from_secs(3000));
-}

@@ -30,6 +30,7 @@ mod codec_gpu;
 mod codec_table;
 pub mod codecs;
 pub mod containers;
+mod count;
 mod devices;
 pub mod disc;
 pub mod dynamic;
@@ -207,6 +208,8 @@ mod encode_tests;
 mod full_tests;
 #[cfg(test)]
 mod golden_tests;
+#[cfg(test)]
+mod late_tests;
 #[cfg(test)]
 #[path = "picture_kit_tests.rs"]
 mod picture_kit;

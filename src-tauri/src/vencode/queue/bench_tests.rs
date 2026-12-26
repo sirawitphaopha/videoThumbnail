@@ -86,6 +86,10 @@ impl Bench {
                     .all(|i| i.look.is_some() || i.title.contains("ดูไม่ได้"))
             });
         }
+        // เขียนผลที่ค้างอยู่หลังหาครบ เทสที่แก้ไฟล์คิวเองต้องไม่โดนทับ
+        self.until("เขียนผลลงไฟล์", |q| {
+            q.broken.is_some() || self.queue.look(|g| !g.unsaved).unwrap()
+        });
         ids
     }
     pub fn add_as(&self, names: &[&str], recipe: &Recipe) -> Result<Vec<String>, QueueProblem> {

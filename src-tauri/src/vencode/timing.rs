@@ -3,9 +3,8 @@
 //! เฟรมเรตแปรผันต้องคงเวลาเดิมทุกเฟรม ถ้าจัดลงช่องเท่ากันเฟรมจะหายหรือซ้ำเงียบ ๆ
 use std::ffi::OsString;
 use std::path::Path;
-use std::time::Duration;
 
-use super::source::{PROBE_TIMEOUT, whole_read};
+use super::source::PROBE_TIMEOUT;
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
 
 /// เศษส่วนของเฟรมเรต เช่น 24000/1001
@@ -125,18 +124,13 @@ pub fn sample(tools: &Path, path: &Path, duration: f64) -> Result<Sampled, Strin
     } else {
         "%+30".into()
     };
-    let text = shown_times(tools, path, &spots, PROBE_TIMEOUT)?.unwrap_or_default();
+    let text = shown_times(tools, path, &spots)?.unwrap_or_default();
     Ok(Sampled(runs_of(&text)))
 }
 
 /// เวลาแสดงของภาพในช่วงที่บอก บรรทัดละเฟรมตามลำดับที่เก็บ · อ่านช่วงนั้นไม่ได้คืนว่าง
-fn shown_times(
-    tools: &Path,
-    path: &Path,
-    spot: &str,
-    wait: Duration,
-) -> Result<Option<String>, String> {
-    let out = run_tool_timeout(tools, "ffprobe", shown_args(path, spot), wait)?;
+fn shown_times(tools: &Path, path: &Path, spot: &str) -> Result<Option<String>, String> {
+    let out = run_tool_timeout(tools, "ffprobe", shown_args(path, spot), PROBE_TIMEOUT)?;
     Ok(tool_succeeded("ffprobe", &out.status)
         .then(|| String::from_utf8_lossy(&out.stdout).to_string()))
 }
@@ -165,7 +159,7 @@ pub fn shown_args(path: &Path, spot: &str) -> Vec<OsString> {
 /// เวลาของภาพแรกที่แสดง · หัวไฟล์บอกเวลาของเฟรมแรกที่เก็บ ซึ่ง H.266 เก็บเฟรมที่แสดงทีหลังไว้ก่อนได้เกือบหนึ่งวินาที
 /// AVI ไม่จดเวลาแสดงของ H.264 จดแค่ลำดับ ไฟล์จึงเริ่มที่ 0 เสมอ
 pub fn first_shown(tools: &Path, path: &Path) -> Result<f64, String> {
-    let runs = runs_of(&shown_times(tools, path, "%+#120", PROBE_TIMEOUT)?.unwrap_or_default());
+    let runs = runs_of(&shown_times(tools, path, "%+#120")?.unwrap_or_default());
     Ok(Sampled(runs).first().unwrap_or(0.0))
 }
 
@@ -174,7 +168,7 @@ pub fn last_shown(tools: &Path, path: &Path, end: f64) -> Result<Option<f64>, St
     // เสียงหรือซับยาวกว่าภาพได้หลายวินาที ไม่เจอในช่วงสั้นค่อยย้อนไกลขึ้น
     for back in [15.0, 120.0] {
         let spot = format!("{:.3}%+{}", (end - back).max(0.0), back * 2.0);
-        let text = shown_times(tools, path, &spot, PROBE_TIMEOUT)?.unwrap_or_default();
+        let text = shown_times(tools, path, &spot)?.unwrap_or_default();
         let last = runs_of(&text).into_iter().flatten().max_by(f64::total_cmp);
         if last.is_some() {
             return Ok(last);
@@ -186,7 +180,7 @@ pub fn last_shown(tools: &Path, path: &Path, end: f64) -> Result<Option<f64>, St
 /// เวลาของทุกเฟรมที่แสดงในช่วงนี้ เรียงจากน้อยไปมาก
 pub fn shown_between(tools: &Path, path: &Path, from: f64, to: f64) -> Result<Vec<f64>, String> {
     let spot = format!("{:.3}%{to:.3}", from.max(0.0));
-    let text = shown_times(tools, path, &spot, PROBE_TIMEOUT)?.unwrap_or_default();
+    let text = shown_times(tools, path, &spot)?.unwrap_or_default();
     let mut all: Vec<f64> = runs_of(&text).into_iter().flatten().collect();
     all.sort_by(f64::total_cmp);
     all.dedup();
@@ -194,32 +188,14 @@ pub fn shown_between(tools: &Path, path: &Path, from: f64, to: f64) -> Result<Ve
     Ok(all)
 }
 
-/// มีกี่เวลาที่ไม่ซ้ำกันทั้งไฟล์ · จำนวนเฟรมครบแต่เวลาซ้ำหรือหาย ภาพจะไม่ตรงเสียง
-pub fn count_times(tools: &Path, path: &Path) -> Result<u64, String> {
-    let text = shown_times(tools, path, "%+999999", whole_read(path))?.unwrap_or_default();
-    let mut all: Vec<f64> = runs_of(&text).into_iter().flatten().collect();
-    all.sort_by(f64::total_cmp);
-    all.dedup();
-    Ok(all.len() as u64)
-}
-
-/// เฟรมเรตของช่วงที่เร็วสุดทั้งเรื่อง อ่านหัวแพ็กเก็ตทั้งไฟล์ ใช้เฉพาะเมื่อสุ่มดูแล้วพลาด
-pub fn peak_of(tools: &Path, path: &Path) -> Result<Option<f64>, String> {
-    let text = shown_times(tools, path, "%+999999", whole_read(path))?.unwrap_or_default();
-    Ok(Sampled(runs_of(&text)).peak())
-}
-
 /// เฟรม B เก็บสลับลำดับได้ไม่ถึงวินาที ห่างกว่านี้คือคนละจุดที่สุ่มดู
 const NEW_SPOT: f64 = 1.5;
 
 /// แบ่งเวลาที่อ่านต่อกันมาเป็นช่วง แต่ละช่วงเรียงตามเวลาที่แสดง
-pub(super) fn runs_of(text: &str) -> Vec<Vec<f64>> {
+pub(super) fn runs(times: impl Iterator<Item = f64>) -> Vec<Vec<f64>> {
     let mut all: Vec<Vec<f64>> = vec![];
     let mut last = f64::MAX;
-    for t in text
-        .lines()
-        .filter_map(|l| l.trim().trim_end_matches(',').parse::<f64>().ok())
-    {
+    for t in times {
         if (t - last).abs() > NEW_SPOT {
             all.push(vec![]);
         }
@@ -233,6 +209,11 @@ pub(super) fn runs_of(text: &str) -> Vec<Vec<f64>> {
         run.dedup();
     }
     all
+}
+
+pub(super) fn runs_of(text: &str) -> Vec<Vec<f64>> {
+    let times = text.lines().map(|l| l.trim().trim_end_matches(','));
+    runs(times.filter_map(|t| t.parse().ok()))
 }
 
 /// เฟรมท้ายช่วงที่อ่านยังมาไม่ครบ เพราะเฟรม B เก็บสลับลำดับ ไม่นับช่องว่างตรงนั้น

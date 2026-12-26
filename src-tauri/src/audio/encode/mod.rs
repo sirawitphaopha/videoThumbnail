@@ -170,6 +170,7 @@ pub mod loud;
 mod polish;
 pub use polish::Polish;
 mod runner;
+pub(in crate::audio) use runner::finished;
 pub use runner::{Done, run};
 
 #[cfg(test)]

@@ -142,7 +142,7 @@ function Done({ it }: { it: EncodeItem }) {
     <>
       {r.damaged ? (
         <Pill kind="warn" icon={stateMark("fail")}>
-          เสร็จ ภาพมีจุดเสีย
+          เสร็จ ต้นฉบับมีจุดเสีย
         </Pill>
       ) : (
         <Pill kind="ok" icon={stateMark("done")}>

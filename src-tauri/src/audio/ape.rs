@@ -16,7 +16,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::app::tools::tool_command;
-use crate::audio::encode::{Done, Plan};
+use crate::audio::encode::{Done, Plan, finished};
 
 // ---------------------------------------------------------------- MACDll64.dll
 
@@ -342,7 +342,7 @@ pub fn run(
         )));
     }
     progress(100.0);
-    Ok(Done::Ok)
+    Ok(finished(&msg))
 }
 
 /// รหัสผิดพลาดของ MACDll64 เป็นประโยคไทย (BUGS ข้อ 150) · ตาราง APE_ERROR_* จาก Shared/All.h ใน MAC_1346_SDK.zip (vendor/monkeys-audio)

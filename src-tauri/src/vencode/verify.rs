@@ -28,6 +28,8 @@ pub struct Expected {
     pub reframed: bool,
     /// จำนวนเฟรมที่คาดเมื่อตัวกรองเปลี่ยนจำนวนเฟรม เช่น คืนฟิล์มเหลือสี่ในห้า ไม่มีคือเท่าต้นฉบับ
     pub range: Option<RangeInclusive<u64>>,
+    /// เสียงแรกที่แปลง เริ่มจริงช้ากว่าที่หัวไฟล์ต้นฉบับบอกกี่วินาที (sound.rs)
+    pub lag: f64,
 }
 
 pub struct Checked {
@@ -49,7 +51,7 @@ pub fn run(w: &Work, file: &Path, want: &Expected) -> Result<Checked, ApplyProbl
     let mut why = tracks_differ(w, &new);
     why.extend(picture_differs(w, &new));
     why.extend(length_differs(w, &new, want));
-    why.extend(sync_differs(w, &new));
+    why.extend(sync_differs(w, &new, want));
     if !why.is_empty() {
         return Err(bad(w, "ไฟล์ใหม่ไม่ตรงกับที่ตั้งไว้", why));
     }
@@ -116,13 +118,7 @@ fn picture_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
         ));
     }
     // กล่องหรือชนิดที่ไม่มีที่จดป้ายสี ffprobe บอกว่าว่าง ไม่นับว่าผิด · จดไว้แต่เป็นคนละอย่างคือสีเพี้ยน
-    let expect = if w.video.picture().makes_sdr() {
-        "bt709"
-    } else if w.spec.video.color.transfer.is_empty() {
-        src.transfer.as_str()
-    } else {
-        w.spec.video.color.transfer.as_str()
-    };
+    let expect = w.video.transfer();
     let hdr = src.is_hdr() || expect == "smpte2084" || expect == "arib-std-b67";
     if hdr && v.transfer != expect && !(expect == "bt709" && v.transfer.is_empty()) {
         why.push(format!(
@@ -177,7 +173,7 @@ fn length_differs(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<String> {
 }
 
 /// เวลาเริ่มของเสียงแรกเทียบกับภาพ ต้องเท่าต้นฉบับบวกระยะที่ตั้งให้เลื่อน
-fn sync_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
+fn sync_differs(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<String> {
     // AVI เขียนช่องว่างหัวไฟล์เป็นเฟรมเปล่า ffprobe จึงบอกว่าเริ่มที่ 0 ทั้งที่เล่นตรง
     let blind = matches!(w.video.container.id, "avi" | "mxf" | "raw");
     let (Some(out), Some(from)) = (new.audio.first(), w.tracks.audio.first()) else {
@@ -186,7 +182,7 @@ fn sync_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
     if blind || w.video.cut.is_some() {
         return vec![];
     }
-    let start = from.src.start + from.delay;
+    let start = from.src.start + from.delay + want.lag;
     // เลื่อนไปก่อนต้นเรื่อง ตัวรวมไฟล์ตัดต้นเสียงออกทีละก้อน ที่เหลือเริ่มช้าได้ไม่เกินหนึ่งก้อน เวลาของเสียงยังตรง
     let trimmed = start < w.src.start;
     let late = MAX_DRIFT + if trimmed { LONGEST_PIECE } else { 0.0 };

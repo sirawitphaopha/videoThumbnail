@@ -21,7 +21,7 @@ function pillsOf(it: EncodedItem, away: EncodedAway): Pill[] {
     ...(it.onShelf
       ? [{ kind: "ok" as const, icon: it.adult ? <IcAdult size={12} /> : <IcShelf size={12} />, text: "อยู่บนชั้น" }]
       : []),
-    ...(it.damaged ? [{ kind: "warn" as const, icon: <IcWarn size={12} />, text: "ภาพมีจุดเสีย" }] : []),
+    ...(it.damaged ? [{ kind: "warn" as const, icon: <IcWarn size={12} />, text: "ต้นฉบับมีจุดเสีย" }] : []),
   ];
 }
 

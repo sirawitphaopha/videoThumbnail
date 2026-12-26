@@ -130,7 +130,11 @@ impl EncodedMore {
 
 /// ค่าที่ใช้เข้ารหัสแบบย่อของไฟล์ไหนก็ได้ · ไม่ได้แปลงในโปรแกรมนี้ อ่านจากที่ x264 กับ x265 ฝังไว้ในไฟล์ ไม่มีได้ข้อความว่าง (หน้าเทียบเฟรม)
 pub fn line_of(tools: &Path, file: &Path, spec: Option<&EncodeSpec>) -> String {
-    let embedded = || embedded::of_file(tools, file).ok().map(|e| e.spec);
+    let embedded = || {
+        embedded::of_file(tools, file, EncodeSpec::default())
+            .ok()
+            .map(|e| e.spec)
+    };
     let spec = spec.cloned().or_else(embedded);
     spec.map(|s| line::short(&s)).unwrap_or_default()
 }

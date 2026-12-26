@@ -89,7 +89,7 @@ const Card = memo(function Card({ it, cover, coverAspect, slot, sel, onSel, used
         // ไฟล์ไม่อยู่ ดึงภาพจากหนังไม่ได้
         showFrames={frames && !away}
         name={null}
-        state={away ? AWAY_NAME[away] : it.damaged ? "ภาพมีจุดเสีย" : "แปลงแล้ว"}
+        state={away ? AWAY_NAME[away] : it.damaged ? "ต้นฉบับมีจุดเสีย" : "แปลงแล้ว"}
       />
       {/* กดที่ข้อความก็เลือกได้ แป้นพิมพ์ใช้ที่ปก */}
       <div className="es-under" onClick={() => onSel(it.id)}>

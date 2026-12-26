@@ -1,19 +1,24 @@
 //! ตัวคิว ข้อมูลหนึ่งก้อนหลังล็อกหนึ่งตัว กับทางแก้สามทาง (BUGS ข้อ 1069)
 //! edit คำสั่งของผู้ใช้ บันทึกไม่ได้คืนของเดิมทั้งหมด · record ความจริงที่เกิดแล้วระหว่างเดินคิว บันทึกไม่ได้ก็ไม่ย้อน · steer ธงที่ไม่จำข้ามการเปิดโปรแกรม
+//! learn ของที่หาใหม่ได้จากไฟล์หนัง เช่นผลอ่านไฟล์ เขียนลงดิสก์เป็นช่วง ส่งหน้าจอเฉพาะเรื่องที่เปลี่ยน
 //! 🔴 ห้ามถือล็อกของคิวระหว่างเรียกเครื่องมือหรือส่งหน้าจอ · ล็อกเป็นพิษคืนข้อผิดพลาด ไม่บันทึกข้อมูลครึ่งทางทับของดี (app/lock.rs)
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::host::Host;
+use super::memory::Memory;
 use super::parts::Home;
 use super::sources::Sources;
 use super::{EncodeItem, EncodeQueue, Finished, QueueProblem, file};
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::vencode::power::After;
+
+/// ผลที่หาใหม่ได้เขียนลงดิสก์ห่างกันอย่างน้อยเท่านี้ ใส่ทั้งคลังเขียนทั้งก้อนทุกเรื่องคือเขียนหลาย GB (BUGS ข้อ 1235)
+const LEARN_GAP: Duration = Duration::from_secs(3);
 
 pub struct Queue {
     folder: PathBuf,
@@ -31,6 +36,7 @@ pub struct Queue {
     /// หาขอบดำเบื้องหลังทีละเรื่อง จำไฟล์ที่หาไม่ได้
     pub(super) unlookable: Mutex<HashSet<String>>,
     pub(super) sources: Sources,
+    pub(super) memory: Mutex<Memory>,
     pub(super) host: Box<dyn Host>,
 }
 
@@ -52,6 +58,10 @@ pub(super) struct Inner {
     pub missed: Option<QueueProblem>,
     broken: Option<String>,
     main_ok: bool,
+    /// มีผลที่ยังไม่ได้เขียนลงดิสก์
+    pub unsaved: bool,
+    /// เขียนลงดิสก์ครั้งล่าสุด
+    saved: Option<Instant>,
 }
 
 impl Inner {
@@ -80,6 +90,7 @@ impl Queue {
             reading: Mutex::default(),
             unlookable: Mutex::default(),
             sources: Sources::default(),
+            memory: Mutex::default(),
             host,
         });
         // ปิดโปรแกรมไปก่อนอ่านไฟล์ครบ หรือกลางเรื่องที่แบ่งท่อน
@@ -178,6 +189,49 @@ impl Queue {
         Ok(made)
     }
 
+    /// จดผลที่หาใหม่ได้จากไฟล์หนัง change คืนเลขเรื่องที่เปลี่ยน · ไฟดับก่อนเขียน เปิดใหม่แล้วหาใหม่
+    pub(super) fn learn(
+        &self,
+        change: impl FnOnce(&mut Inner) -> HashSet<String>,
+    ) -> Result<(), String> {
+        let ids = {
+            let mut g = self.inner.lock_strict()?;
+            let ids = change(&mut g);
+            g.unsaved |= !ids.is_empty();
+            if g.saved.is_none_or(|at| at.elapsed() >= LEARN_GAP) {
+                self.write_learned(&mut g);
+            }
+            ids
+        };
+        {
+            let _turn = self.turn.lock_or_recover();
+            // อ่านใหม่หลังได้คิวส่ง ก้อนที่ส่งทีหลังจึงใหม่กว่าเสมอ
+            let items = self.look(|g| {
+                let ours = g.items.iter().filter(|i| ids.contains(&i.id));
+                ours.cloned().collect::<Vec<_>>()
+            })?;
+            if !items.is_empty() {
+                self.host.learned(&items);
+            }
+        }
+        self.woken.notify_all();
+        Ok(())
+    }
+
+    /// หาครบแล้ว เขียนที่ค้างอยู่
+    pub(super) fn settle(&self) -> Result<(), String> {
+        self.write_learned(&mut *self.inner.lock_strict()?);
+        Ok(())
+    }
+
+    fn write_learned(&self, g: &mut Inner) {
+        if g.unsaved
+            && let Err(why) = self.save(g)
+        {
+            actlog::note("คิว encode", &why);
+        }
+    }
+
     /// ธงของการเดินคิว ไม่ลงไฟล์
     pub(super) fn steer<T>(&self, change: impl FnOnce(&mut Inner) -> T) -> Result<T, String> {
         let made = change(&mut *self.inner.lock_strict()?);
@@ -186,6 +240,8 @@ impl Queue {
     }
 
     fn save(&self, g: &mut Inner) -> Result<(), String> {
+        // เขียนไม่ได้ก็นับว่าลองแล้ว ผลที่หาใหม่ได้ไม่ลองถี่ทุกเรื่อง
+        g.saved = Some(Instant::now());
         if g.broken.is_some() {
             return Err("ไฟล์คิวเสีย ไม่เขียนทับ".into());
         }
@@ -195,6 +251,7 @@ impl Queue {
         };
         file::save(&self.folder.join("encode-queue.json"), &all, g.main_ok)?;
         g.main_ok = true;
+        g.unsaved = false;
         Ok(())
     }
 

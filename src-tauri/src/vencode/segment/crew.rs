@@ -18,8 +18,7 @@ use crate::vencode::codecs::Codec;
 use crate::vencode::problems::count_text;
 use crate::vencode::proc::{self, End, Failure, Log, Progress};
 use crate::vencode::run::Work;
-use crate::vencode::source::count_packets;
-use crate::vencode::{Ctx, encoder_name, why};
+use crate::vencode::{Ctx, count, encoder_name, why};
 
 /// ท่อนที่รอทำ
 struct Task {
@@ -258,7 +257,10 @@ impl<'a> Bench<'a> {
                 return Err(Fault::Failed(why.line()));
             }
         };
-        let counted = count_packets(self.tools, &task.draft).map_err(Fault::Failed)?;
+        let counted = count::frames(&quiet, &task.draft).map_err(|miss| match miss {
+            count::Miss::Stopped => Fault::Stopped,
+            count::Miss::Failed(why) => Fault::Failed(why),
+        })?;
         if (p.frame, p.dropped + p.repeated, counted) != (task.frames, 0, task.frames) {
             let [got, all] = [counted, task.frames].map(count_text);
             let hurt = if log.flaws(task.jumped) > 0 {

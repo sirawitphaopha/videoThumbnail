@@ -34,6 +34,9 @@ impl Queue {
                     }
                 }
             }
+            if let Err(why) = queue.settle() {
+                actlog::note("จดผลหาขอบดำลงคิว encode ไม่ได้", &why);
+            }
         });
     }
 
@@ -83,10 +86,13 @@ impl Queue {
     }
 
     fn seen(&self, path: &str, found: &EncodeLook) {
-        let kept = self.record(|g| {
-            for item in g.items.iter_mut().filter(|i| i.job.src == path) {
+        let kept = self.learn(|g| {
+            let same = g.items.iter_mut().filter(|i| i.job.src == path);
+            same.map(|item| {
                 item.look = Some(found.clone());
-            }
+                item.id.clone()
+            })
+            .collect()
         });
         if let Err(why) = kept {
             actlog::note("จดผลหาขอบดำลงคิว encode ไม่ได้", &why);

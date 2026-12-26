@@ -1,7 +1,5 @@
 use super::super::keep::Piece;
-use super::super::testkit::numbered;
 use super::*;
-use crate::app::testkit::{TempDir, tools};
 
 /// เฟรมขาดกลางท่อนแรกครึ่งวินาที ท่อนถัดไปต้องเริ่มตามเวลาจริง ไม่ใช่ตามจำนวนเฟรม · เวลาที่ปัดเป็นมิลลิวินาทีกลับลงช่องของเฟรมเรต
 #[test]
@@ -27,14 +25,4 @@ fn each_piece_starts_on_its_own_frame_slot() {
     );
     assert_eq!(lines[2], "duration 2.502500", "หกสิบช่อง");
     assert_eq!(lines[4], "duration 2.002000", "สี่สิบแปดช่อง");
-}
-
-#[test]
-fn frames_are_counted_from_the_file() {
-    let dir = TempDir::new("venc-seg-count");
-    let film = numbered(dir.path(), "ก.mkv", 37, "384x64");
-    assert_eq!(count_packets(&tools(), &film).unwrap(), 37);
-    let fake = dir.path().join("ปลอม.mkv");
-    std::fs::write(&fake, "ไม่ใช่หนัง").unwrap();
-    assert!(count_packets(&tools(), &fake).is_err());
 }

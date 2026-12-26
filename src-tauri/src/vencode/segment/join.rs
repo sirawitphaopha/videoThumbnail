@@ -10,11 +10,11 @@ use super::keep::Parts;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::{free_space, is_away};
 use crate::vencode::args::{head, words};
+use crate::vencode::count;
 use crate::vencode::problems::count_text;
 use crate::vencode::proc::{self, End, Progress};
 use crate::vencode::run::Work;
-use crate::vencode::source::count_packets;
-use crate::vencode::timing::{Rational, count_times};
+use crate::vencode::timing::Rational;
 
 fn bad(w: &Work, why: String) -> ApplyProblem {
     fail("tool", "ต่อท่อนไม่สำเร็จ", vec![why, w.untouched.into()])
@@ -137,10 +137,9 @@ pub(super) fn join(
 
 /// จำนวนเฟรมหรือเวลาของเฟรมในไฟล์ที่ต่อแล้วไม่ครบ
 fn miscounted(w: &Work, parts: &Parts, out: &Path) -> Result<Option<ApplyProblem>, ApplyProblem> {
-    let (frames, want) = (
-        count_packets(w.cx.tools, out).map_err(|e| bad(w, e))?,
-        parts.frames(),
-    );
+    let uncounted = |miss| w.uncounted(miss, |why| bad(w, why));
+    let want = parts.frames();
+    let frames = count::frames(w.cx, out).map_err(uncounted)?;
     if frames != want {
         let [got, all] = [frames, want].map(count_text);
         return Ok(Some(fail(
@@ -152,7 +151,7 @@ fn miscounted(w: &Work, parts: &Parts, out: &Path) -> Result<Option<ApplyProblem
             ],
         )));
     }
-    let times = count_times(w.cx.tools, out).map_err(|e| bad(w, e))?;
+    let times = count::times(w.cx, out).map_err(uncounted)?;
     if times != want {
         let [got, all] = [times, want].map(count_text);
         let why = format!("ต่อท่อนแล้วเหลือเวลาของเฟรม {got} จาก {all} เฟรม ภาพจะไม่ตรงเสียง");

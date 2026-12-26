@@ -38,6 +38,8 @@ pub trait Host: Send + Sync + 'static {
     ) -> Result<EncodeResult, ApplyProblem>;
     /// ที่ว่างของไดรฟ์ที่โฟลเดอร์นี้อยู่ โฟลเดอร์ยังไม่มีก็ได้
     fn free(&self, dir: &str) -> u64;
+    /// แรมว่าง ไบต์ · ถามไม่ได้คือไม่รู้ · ถามครั้งละราวหนึ่งวินาที
+    fn memory(&self) -> Option<u64>;
     /// ไฟล์นี้อยู่ในโฟลเดอร์ของคลังหนังผู้ใหญ่
     fn adult(&self, path: &str) -> bool;
     /// โปรแกรมกำลังปิด
@@ -48,6 +50,8 @@ pub trait Host: Send + Sync + 'static {
     fn hold(&self) -> Box<dyn Any>;
     fn trash(&self, file: &Path) -> Result<(), String>;
     fn changed(&self, queue: &EncodeQueue);
+    /// รู้เพิ่มเฉพาะเรื่องพวกนี้ ลำดับกับสถานะของคิวเหมือนเดิม
+    fn learned(&self, items: &[EncodeItem]);
     /// เวลาของเครื่อง มิลลิวินาทีนับจาก 1970
     fn now(&self) -> i64;
     /// แจ้งเตือนของ Windows

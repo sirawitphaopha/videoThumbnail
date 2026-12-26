@@ -124,10 +124,12 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
 
     let mut order = vec!["0:0".to_string()];
     let kept = Kept::of(w, p, own);
-    // สคริปต์ที่ไม่มีเสียงไม่มีอะไรให้เอา และ mkvmerge อ่านสคริปต์ไม่ได้
-    if !is_script(&p.rest.path) {
+    // เลขไฟล์ของ mkvmerge นับตามลำดับที่ใส่ ไฟล์ภาพเป็น 0
+    let mut file = 1;
+    if needs_rest(w, p) {
         a.extend(rest_args(w, p, &kept, own));
         a.push(p.rest.path.to_string_lossy().to_string());
+        file += 1;
     }
 
     let mut n = 0;
@@ -152,7 +154,8 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
         a.extend(mkv_flags(&t.src.tag.flags));
         a.extend(["--sync".into(), format!("0:{}", millis(sound.shift))]);
         a.push(sound.path.to_string_lossy().to_string());
-        order.push(format!("{}:0", n + 1));
+        order.push(format!("{file}:0"));
+        file += 1;
     }
     order.extend(kept.subs.iter().map(|id| format!("1:{id}")));
 
@@ -216,6 +219,22 @@ impl Kept {
                 .collect(),
         }
     }
+}
+
+/// มีอะไรให้เอาจากไฟล์นี้ไหม · ไม่มีแล้วยังใส่ในคำสั่ง ไฟล์ชนิดที่ mkvmerge ไม่รู้จัก เช่น WMV กับสคริปต์ ล้มทั้งงานหลังเข้ารหัสภาพจบ (BUGS ข้อ 1235)
+fn needs_rest(w: &Work, p: &Parts) -> bool {
+    let sounds = w.tracks.audio.iter().any(|t| t.convert.is_none());
+    // MKV มีป้ายของทั้งไฟล์ติดไปด้วย
+    if sounds || !w.tracks.subs.is_empty() || p.rest.prepared || w.src.is_mkv() {
+        return true;
+    }
+    w.spec.chapters && w.src.chapters > 0 && w.video.cut.is_none() && mkvmerge_reads(w)
+}
+
+/// ชนิดไฟล์ที่ ffmpeg อ่านได้แต่ mkvmerge อ่านไม่ได้
+fn mkvmerge_reads(w: &Work) -> bool {
+    let unknown = ["asf", "mxf", "nut", "gxf", "dv"];
+    !is_script(Path::new(&w.src.path)) && !unknown.contains(&w.src.container.as_str())
 }
 
 /// ตัวเลือกของไฟล์ที่ให้เสียงกับซับ

@@ -17,13 +17,16 @@ fn levels_are_all_different() {
     graphs(&|n| deblock(&set(&format!(r#"{{ "deblock": {n} }}"#))).unwrap());
     for kind in ["hqdn3d", "nlmeans", "bm3d"] {
         graphs(&|n| {
-            steady(&set(&format!(
-                r#"{{ "noise": {{ "kind": "{kind}", "level": {n} }} }}"#
-            )))
+            around(
+                &set(&format!(
+                    r#"{{ "noise": {{ "kind": "{kind}", "level": {n} }} }}"#
+                )),
+                String::new(),
+            )
             .join(",")
         });
     }
-    graphs(&|n| steady(&set(&format!(r#"{{ "chroma": {n} }}"#))).join(","));
+    graphs(&|n| around(&set(&format!(r#"{{ "chroma": {n} }}"#)), String::new()).join(","));
     graphs(&|n| finish(&set(&format!(r#"{{ "deband": {n} }}"#))).join(","));
     for kind in ["unsharp", "cas"] {
         graphs(&|n| {

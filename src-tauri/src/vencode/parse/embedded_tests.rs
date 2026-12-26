@@ -12,7 +12,7 @@ fn embedded_settings_survive_the_library_name() {
         ("x264", "x264 - core 165 r3222", x264),
         ("x265", "x265 - 4.1+1:[Windows][GCC 14]", x265),
     ] {
-        let direct = embedded::values_of(codecs::find(codec).unwrap(), text);
+        let direct = embedded::values_of(codecs::find(codec).unwrap(), text, EncodeSpec::default());
         for pasted in [
             text.to_string(),
             format!(
@@ -33,7 +33,7 @@ Encoding settings : {text}"
             assert_eq!(p.spec.video.rate.crf, direct.spec.video.rate.crf);
         }
     }
-    let p = embedded::values_of(codecs::find("x264").unwrap(), x264);
+    let p = embedded::values_of(codecs::find("x264").unwrap(), x264, EncodeSpec::default());
     assert_eq!(
         (got(&p, "encoder"), got(&p, "crf")),
         ("x264".into(), "17.5".into())
@@ -44,7 +44,7 @@ Encoding settings : {text}"
         p.spec.video.params
     );
     let codec = codecs::find("x265").unwrap();
-    let p = embedded::values_of(codec, x265);
+    let p = embedded::values_of(codec, x265, EncodeSpec::default());
     let now = InUse::of(codec, &p.spec.video).unwrap();
     for (name, value) in [
         ("sao", "0"),
@@ -60,7 +60,7 @@ Encoding settings : {text}"
 #[test]
 fn embedded_names_and_shifts_are_undone() {
     let read = |codec: &str, text: &str, name: &str| {
-        let p = embedded::values_of(codecs::find(codec).unwrap(), text);
+        let p = embedded::values_of(codecs::find(codec).unwrap(), text, EncodeSpec::default());
         p.spec.video.params.get(name).cloned().unwrap_or_default()
     };
     let x264 = |more: &str| {
@@ -134,7 +134,7 @@ fn one_matching_value_is_not_a_tune() {
 #[test]
 fn facts_about_another_film_stay_with_that_film() {
     let x265 = "cpuid=1111039 / rc=crf / crf=19.0 / bframes=8 / aq-mode=3 / colorprim=9 / transfer=16 / colormatrix=9 / range=1 / chromaloc=2 / sar=4 / master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1) / cll=1000,400 / hdr10-opt";
-    let p = embedded::values_of(codecs::find("x265").unwrap(), x265);
+    let p = embedded::values_of(codecs::find("x265").unwrap(), x265, EncodeSpec::default());
     assert_eq!(p.spec.video.color, Default::default());
     let set: Vec<_> = p.spec.video.params.keys().map(String::as_str).collect();
     assert!(set.contains(&"aq-mode"), "{set:?}");
@@ -158,6 +158,31 @@ fn facts_about_another_film_stay_with_that_film() {
         assert!(told, "ไม่บอกว่าไม่เอา {name} {:?}", p.left);
     }
     let x264 = "cabac=1 / ref=9 / analyse=0x3:0x133 / me=umh / rc=crf / crf=17.5 / interlaced=tff";
-    let p = embedded::values_of(codecs::find("x264").unwrap(), x264);
+    let p = embedded::values_of(codecs::find("x264").unwrap(), x264, EncodeSpec::default());
     assert!(!p.spec.video.params.contains_key("tff"));
+}
+
+/// ขอแค่ค่าของตัวเข้ารหัส เรื่องที่เลือกเองต้องอยู่ครบ ค่าเดิมของตัวเข้ารหัสไม่เหลือ (BUGS ข้อ 1235)
+#[test]
+fn what_the_file_does_not_say_stays_as_chosen() {
+    let text = "cabac=1 / ref=3 / analyse=0x3:0x113 / me=hex / subme=7 / rc=crf / crf=18.0";
+    for encoder in ["x264", "x265"] {
+        let mut open = EncodeSpec::default();
+        open.video.encoder = encoder.into();
+        open.video.hdr = "sdr".into();
+        open.video.device = "tv".into();
+        open.video.keys_at_chapters = true;
+        open.video.bits = 10;
+        open.video.rate.max_kbps = 9000;
+        open.video.params.insert("merange".into(), "57".into());
+        open.video.extra = "-tune film".into();
+        let video = embedded::values_of(codecs::find("x264").unwrap(), text, open)
+            .spec
+            .video;
+        assert_eq!((video.encoder.as_str(), video.rate.crf), ("x264", 18.0));
+        assert_eq!((video.hdr.as_str(), video.device.as_str()), ("sdr", "tv"));
+        assert!(video.keys_at_chapters && video.bits == 10);
+        assert_eq!((video.rate.max_kbps, video.extra.as_str()), (0, ""));
+        assert!(!video.params.contains_key("merange"), "{encoder}");
+    }
 }

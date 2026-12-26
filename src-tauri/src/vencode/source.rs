@@ -8,7 +8,6 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::args::words;
 use super::source_parse::{add_frame_info, canvas_of, number, parse};
 use super::timing::{self, Rational, Sampled};
 use super::view::View;
@@ -220,38 +219,6 @@ fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
         ));
     }
     serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้ {e}"))
-}
-
-/// อ่านหัวแพ็กเก็ตทั้งไฟล์ หนังบลูเรย์ 50 GB บนฮาร์ดดิสก์ใช้หลายนาที เผื่อที่ 20 MB ต่อวินาที
-pub(super) fn whole_read(file: &Path) -> Duration {
-    read_time(std::fs::metadata(file).map_or(0, |m| m.len()))
-}
-
-fn read_time(bytes: u64) -> Duration {
-    PROBE_TIMEOUT + Duration::from_secs(bytes / 20_000_000)
-}
-
-/// จำนวนเฟรมในไฟล์ อ่านแค่หัวแพ็กเก็ต ไม่ถอดภาพ
-pub(super) fn count_packets(tools: &Path, file: &Path) -> Result<u64, String> {
-    let mut args: Vec<OsString> =
-        words("-v error -select_streams V:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0")
-            .into_iter()
-            .map(OsString::from)
-            .collect();
-    args.push(file.into());
-    let said = run_tool_timeout(tools, "ffprobe", &args, whole_read(file))?;
-    if !tool_succeeded("ffprobe", &said.status) {
-        return Err(output_fail("ffprobe", &said, true));
-    }
-    let text = String::from_utf8_lossy(&said.stdout);
-    let number = text.trim().trim_end_matches(',');
-    // ไฟล์ที่มีแต่หัว ไม่มีเฟรมเลย ffprobe จบสำเร็จแต่ไม่ตอบอะไร
-    if number.is_empty() {
-        return Ok(0);
-    }
-    number
-        .parse()
-        .map_err(|_| format!("นับเฟรมในไฟล์ไม่ได้ ได้คำตอบว่า {number:?}"))
 }
 
 /// ผืนของไฟล์ซับภาพ อ่านไม่ได้คือไม่รู้

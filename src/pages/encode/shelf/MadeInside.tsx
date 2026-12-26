@@ -134,7 +134,7 @@ function Outcome({ it, more }: { it: EncodedItem; more: EncodedMore | null }) {
           "check",
           <IcCheck size={14} />,
           "ผลตรวจ",
-          <b className={it.damaged ? "grew" : "saved"}>{it.damaged ? "เสร็จ แต่ภาพมีจุดเสีย" : "ตรวจผ่าน"}</b>,
+          <b className={it.damaged ? "grew" : "saved"}>{it.damaged ? "เสร็จ แต่ต้นฉบับมีจุดเสีย" : "ตรวจผ่าน"}</b>,
         )}
         {more?.found && <MadeAimed found={more.found} encoder={more.spec.video.encoder} />}
         <MadeScore it={it} more={more} />

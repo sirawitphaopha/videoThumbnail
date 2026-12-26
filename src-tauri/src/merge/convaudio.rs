@@ -120,6 +120,10 @@ pub(crate) fn convert_audio(
             .map_err(|e| fail("tool", "แปลงเสียงไม่สำเร็จ", vec![e, untouched.into()]))?;
             match r {
                 crate::audio::encode::Done::Ok => {}
+                crate::audio::encode::Done::Flawed(flaws) => notes.push(format!(
+                    "เสียง {n} ของต้นฉบับมีจุดที่ถอดไม่ได้ {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
+                    flaws.count, flaws.first
+                )),
                 crate::audio::encode::Done::Cancelled => return Err(cancelled(untouched, None)),
                 crate::audio::encode::Done::Failed(m) => {
                     return Err(fail("tool", "แปลงเสียงไม่สำเร็จ", vec![m, untouched.into()]));

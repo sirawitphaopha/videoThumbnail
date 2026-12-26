@@ -33,7 +33,7 @@ fn encoded(encoder: &str, set: &Values, out: &Path) -> Option<Embedded> {
         return None;
     }
     // ปิด info แล้วตัวเข้ารหัสไม่ฝังอะไรเลย
-    of_file(&tools(), out).ok()
+    of_file(&tools(), out, EncodeSpec::default()).ok()
 }
 
 /// ค่าหนึ่งค่าที่ต่างจากค่าตั้งต้น ใกล้กลางช่วง ไม่ให้หลายช่องรวมกันแล้วสุดโต่ง

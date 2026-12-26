@@ -224,6 +224,13 @@ fn eight_bit_filters_admit_it() {
     deep.video.hdr = "hdr10".into();
     deep.video.transfer = "smpte2084".into();
     expect(&j, &deep, "picture.filters", "HDR แล้วสีเป็นแถบ", true);
+    expect(
+        &j,
+        &deep,
+        "picture.filters",
+        "เลือก BM3D หรือ hqdn3d แทน",
+        true,
+    );
     j.spec.video.hdr = "sdr".into();
     expect(&j, &deep, "picture.filters", "หยาบลง", false);
 }

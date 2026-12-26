@@ -49,7 +49,7 @@ fn the_film_comes_out_whole() {
         let info = read(&made.to_string_lossy());
         let langs: Vec<&str> = info.audio.iter().map(|a| a.tag.lang.as_str()).collect();
         assert_eq!((langs, info.chapters), (vec!["eng", "jpn"], 2));
-        let frames = source::count_packets(&tools(), &made).unwrap();
+        let frames = crate::vencode::testkit::frames_in(&made).unwrap();
         assert!((1676..=1680).contains(&frames), "{frames}");
     }
 }

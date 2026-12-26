@@ -58,6 +58,13 @@ pub struct World {
     /// บอกว่ารายการไฟล์ที่แปลงเปลี่ยนกี่ครั้ง
     pub listed: AtomicUsize,
     pub said: Mutex<Vec<EncodeQueue>>,
+    /// ผลอ่านไฟล์กับผลหาขอบดำที่ส่งแยก
+    pub learned: Mutex<Vec<Vec<EncodeItem>>>,
+    /// แรมว่าง ไม่บอกคือไม่รู้ และถามไปกี่ครั้ง
+    pub memory: Mutex<Option<u64>>,
+    pub memory_asked: AtomicUsize,
+    /// อ่านไฟล์หนึ่งใช้กี่มิลลิวินาที
+    pub slow_reads: AtomicUsize,
     pub toasts: Mutex<Vec<(String, usize)>>,
     /// กำลังถือตัวกันปิดโปรแกรมกับกันหลับอยู่กี่ชุด
     pub held: AtomicUsize,
@@ -134,6 +141,8 @@ impl Host for Fake {
     fn source(&self, path: &Path) -> Result<SourceInfo, String> {
         let name = name_of(&path.to_string_lossy());
         self.reads.lock().unwrap().push(name.clone());
+        let slow = self.slow_reads.load(Ordering::SeqCst) as u64;
+        std::thread::sleep(Duration::from_millis(slow));
         if self.engine.load(Ordering::SeqCst) {
             return source::read(&tools(), path);
         }
@@ -249,6 +258,10 @@ impl Host for Fake {
     fn free(&self, _dir: &str) -> u64 {
         self.free.load(Ordering::SeqCst) as u64
     }
+    fn memory(&self) -> Option<u64> {
+        self.memory_asked.fetch_add(1, Ordering::SeqCst);
+        *self.memory.lock().unwrap()
+    }
     fn adult(&self, path: &str) -> bool {
         path.contains("คลังผู้ใหญ่")
     }
@@ -268,6 +281,9 @@ impl Host for Fake {
     }
     fn changed(&self, queue: &EncodeQueue) {
         self.said.lock().unwrap().push(queue.clone());
+    }
+    fn learned(&self, items: &[EncodeItem]) {
+        self.learned.lock().unwrap().push(items.to_vec());
     }
     fn now(&self) -> i64 {
         self.clock.load(Ordering::SeqCst)

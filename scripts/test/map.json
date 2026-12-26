@@ -250,6 +250,7 @@
         "encode-disc-live",
         "encode-auto",
         "encode-auto-live",
+        "encode-use-live",
         "encode-sound",
         "encode-sound-live",
         "lab",
@@ -513,6 +514,7 @@
       "test-levels",
       "heavy-turn",
       "test-order-guard",
+      "keep-open-guard",
       "thai-reply-guard"
     ]
   },

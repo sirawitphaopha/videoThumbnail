@@ -19,6 +19,11 @@ export function simItems(S) {
       window.__emit("venc-queue", structuredClone(q));
     });
   };
+  /** รู้เพิ่มเรื่องเดียว ส่งเฉพาะเรื่องนั้น (queue/store.rs learn) */
+  S.learned = (item) => {
+    if (!q.broken) sessionStorage.setItem("enc-sim-queue", JSON.stringify(q.items));
+    window.__emit("venc-queue-items", structuredClone([item]));
+  };
   const byId = (id) => q.items.find((i) => i.id === id);
 
   function newItem(f, o) {
@@ -77,7 +82,7 @@ export function simItems(S) {
           item.bad = String(e);
         }
         delete item.reading;
-        S.changed();
+        S.learned(item);
         readNext();
       }, S.readMs);
     }

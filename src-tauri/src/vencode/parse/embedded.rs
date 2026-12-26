@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::super::codecs::{self, Codec};
 use super::super::fields::Fields;
 use super::super::source::PROBE_TIMEOUT;
-use super::super::spec::EncodeSpec;
+use super::super::spec::{EncodeSpec, VideoSpec};
 use super::embedded_step::{OF_FILM, Step, Values, x264, x265};
 use super::fill::Fill;
 use super::{Left, Parsed, Taken};
@@ -31,7 +31,8 @@ pub struct Embedded {
     pub left: Vec<Left>,
 }
 
-pub fn of_file(tools: &Path, path: &Path) -> Result<Embedded, String> {
+/// open คือชุดที่เปิดอยู่
+pub fn of_file(tools: &Path, path: &Path, open: EncodeSpec) -> Result<Embedded, String> {
     if !path.is_file() {
         return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into());
     }
@@ -58,7 +59,7 @@ pub fn of_file(tools: &Path, path: &Path) -> Result<Embedded, String> {
     let version = library
         .split_once(' ')
         .map_or("", |(_, v)| v.trim_start_matches("- "));
-    let made = values_of(codec, &text);
+    let made = values_of(codec, &text, open);
     Ok(Embedded {
         encoder: codec.id.into(),
         version: version.into(),
@@ -70,10 +71,12 @@ pub fn of_file(tools: &Path, path: &Path) -> Result<Embedded, String> {
 }
 
 /// รู้จากไฟล์แล้วว่าเป็นค่าของตัวไหน อ่านตรง ๆ · ให้ตัวเดาว่าเป็นข้อความแบบไหนอ่านแล้วชื่อ x264 ถูกมองเป็นบรรทัดคำสั่ง ค่าหายทุกตัว
-pub(super) fn values_of(codec: &'static Codec, text: &str) -> Parsed {
-    let mut spec = EncodeSpec::default();
-    spec.video.encoder = codec.id.into();
-    let mut fill = Fill::new(spec, codec);
+/// ในไฟล์มีครบแค่ค่าของตัวเข้ารหัส เรื่องอื่นของชุดที่เปิดอยู่ เช่นแปลง HDR เครื่องเล่น บิต และสี คงไว้ (BUGS ข้อ 1235)
+pub(super) fn values_of(codec: &'static Codec, text: &str, mut open: EncodeSpec) -> Parsed {
+    open.video.rate = VideoSpec::default().rate;
+    open.video.extra.clear();
+    let was = codecs::find(&open.video.encoder).unwrap_or(codec);
+    let mut fill = Fill::new(open, was);
     fill.turn_to(codec, true);
     read(text, &mut fill);
     fill.done()

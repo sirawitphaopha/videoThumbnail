@@ -137,6 +137,13 @@ function take(next: EncodeQueue) {
   redraw();
 }
 
+/** รู้เพิ่มเฉพาะบางเรื่อง เช่นอ่านไฟล์เสร็จ · เรื่องที่ยังไม่ขึ้นบนจอมากับคิวทั้งก้อนที่ตามมา */
+function learn(items: EncodeItem[]) {
+  if (!server) return;
+  const fresh = new Map(items.map((x) => [x.id, x]));
+  take({ ...server, items: server.items.map((x) => fresh.get(x.id) ?? x) });
+}
+
 /** เรื่องที่รออยู่ตั้งแต่ก่อนเปิดโปรแกรมรอบนี้ */
 const leftOver = (q: EncodeQueue) =>
   !q.running && q.items.some((x) => x.state === "wait" && x.added < performance.timeOrigin);
@@ -149,6 +156,7 @@ async function load() {
     // ฟังก่อนถาม คิวที่เปลี่ยนระหว่างรอคำตอบจะได้ไม่หาย
     await Promise.all([
       listen<EncodeQueue>("venc-queue", (e) => take(e.payload)),
+      listen<EncodeItem[]>("venc-queue-items", (e) => learn(e.payload)),
       listen<EncodeProgress>("venc-progress", (e) => putSteps({ ...steps, [e.payload.id]: e.payload.step })),
       listen<CrfRounds>("crf-round", (e) => putRounds({ ...rounds, [e.payload.id]: e.payload.rounds })),
       listen<EncodeFinished>("venc-finished", (e) => put({ finished: e.payload })),

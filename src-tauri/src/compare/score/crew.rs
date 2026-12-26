@@ -2,9 +2,9 @@
 //! 🔴 คู่ที่รออยู่มีไม่เกินหนึ่งคู่ คนให้คะแนนช้ากว่าคนถอดภาพเสมอ ไม่จำกัดแล้วหนังทั้งเรื่องมากองในแรม
 use std::ffi::OsString;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::{Condvar, Mutex, PoisonError};
 
 use super::eyes::Sight;
 use super::feed::{Feed, Frame};
@@ -18,6 +18,42 @@ use crate::vencode::Ctx;
 /// จุดภาพที่ให้คะแนนพร้อมกันได้ สี่ภาพของ 1080p หรือหนึ่งภาพของ 4K · ระหว่างคิดภาพ 1080p คู่หนึ่งกินแรมราว 480 MB (วัดจากเครื่องจริง)
 /// 🔴 รวมแล้วราว 2 GB คอมที่แรม 8 GB ยังใช้งานอย่างอื่นได้
 const DOTS_AT_ONCE: usize = 4 * 1920 * 1080;
+
+/// โควตาจุดภาพก้อนเดียวของทั้งโปรแกรม · หลายเรื่องหา crf พร้อมกัน ห้องลองค่ากับปุ่มวัดคะแนนใช้ก้อนเดียวกัน (BUGS ข้อ 1235)
+struct Quota {
+    used: Mutex<usize>,
+    freed: Condvar,
+}
+
+static QUOTA: Quota = Quota {
+    used: Mutex::new(0),
+    freed: Condvar::new(),
+};
+
+/// ที่ว่างของภาพหนึ่งคู่ คืนเองเมื่อให้คะแนนเสร็จหรือล้ม
+struct Seat<'a>(&'a Quota, usize);
+
+impl Quota {
+    /// รอจนมีที่ว่าง · ภาพใหญ่กว่าโควตาได้คิดทีละภาพ
+    fn seat(&self, dots: usize) -> Seat<'_> {
+        let mut used = self.used.lock_or_recover();
+        while *used > 0 && *used + dots > DOTS_AT_ONCE {
+            used = self
+                .freed
+                .wait(used)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        *used += dots;
+        Seat(self, dots)
+    }
+}
+
+impl Drop for Seat<'_> {
+    fn drop(&mut self) {
+        *self.0.used.lock_or_recover() -= self.1;
+        self.0.freed.notify_all();
+    }
+}
 
 /// กี่เธรด · เว้นไว้ให้ตัวถอดภาพกับหน้าจอ
 fn hands(sight: &Sight) -> usize {
@@ -55,6 +91,7 @@ pub fn measure(
         open(film, base, lag, Which::Film)?,
     );
     let judge = Judge {
+        dots: sight.size.width as usize * sight.size.height as usize,
         score: |base: &[u8], film: &[u8]| sight.score(kind, base, film),
         scored: Mutex::default(),
         failed: Mutex::default(),
@@ -97,6 +134,8 @@ fn deal(pairs: &mut Pairs, send: SyncSender<Pair>, on: &mut dyn FnMut(f64)) -> R
 }
 
 struct Judge<S> {
+    /// จุดภาพของหนึ่งภาพ
+    dots: usize,
     /// ให้คะแนนหนึ่งคู่ ต้นฉบับก่อน
     score: S,
     scored: Mutex<Vec<Spot>>,
@@ -117,6 +156,7 @@ impl<S: Fn(&[u8], &[u8]) -> Result<f64, String> + Sync> Judge<S> {
                 continue;
             }
             // ห้องสมุดล้มกลางภาพต้องกลายเป็นข้อผิดพลาด เธรดตายครบทุกตัวแล้วคนส่งภาพรอช่องว่างไปตลอด
+            let _seat = QUOTA.seat(self.dots);
             let score = catch_unwind(AssertUnwindSafe(|| (self.score)(&base.dots, &film.dots)))
                 .unwrap_or_else(|_| Err("ตัวให้คะแนนหยุดทำงานกลางภาพ".into()));
             match score {

@@ -150,7 +150,7 @@ fn an_empty_h266_is_made_again_and_others_are_not() {
         assert!(log.lines().any(|l| l.contains("nothing was encoded")));
         assert_eq!(rounds, want, "{encoder}");
         let made = dir.path().join(out);
-        let frames = crate::vencode::source::count_packets(&tools(), &made);
+        let frames = crate::vencode::testkit::frames_in(&made);
         assert_eq!(frames, Ok(0), "{encoder} ไม่มีเฟรมคือศูนย์ ไม่ใช่อ่านไม่ได้");
     }
 }

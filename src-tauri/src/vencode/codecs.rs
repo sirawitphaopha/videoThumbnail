@@ -103,6 +103,9 @@ pub struct Codec {
     pub profiles: &'static [&'static str],
     /// ข้อมูลจอกับ MaxCLL ติดไปครบ (ลองแล้วทุกตัวที่เป็นจริง)
     pub hdr: bool,
+    /// จดป้ายสีไว้ในเนื้อภาพเอง กล่องที่ไม่มีที่จดก็ยังไม่หาย
+    #[serde(skip)]
+    pub colors: bool,
     /// เก็บเฟรมเรตแปรผันได้
     pub vfr: bool,
     #[serde(skip)]
@@ -199,6 +202,12 @@ impl Format {
                 chroma_label(chroma)
             ));
         }
+        // DNxHR แบบ 4:4:4 มีแค่ 10 บิต
+        let bits = if codec.id == "dnxhr" && chroma == "444" {
+            10
+        } else {
+            bits
+        };
         Ok(Self {
             bits,
             chroma: chroma.into(),
@@ -226,6 +235,18 @@ impl Format {
             } else {
                 pix_name(codec.pixels, src.bits, &src.chroma)
             },
+        })
+    }
+}
+
+impl Codec {
+    /// profile ที่ต้องมีเสมอแต่ผู้ใช้ไม่ได้เลือก · DNxHR ไม่บอก profile แล้ว ffmpeg ใช้แบบ DNxHD เดิมที่รับแค่บางขนาด ล้มทุกขนาดที่ลอง (BUGS ข้อ 1235)
+    pub fn missing_profile(&self, spec: &VideoSpec, format: &Format) -> Option<&'static str> {
+        let missing = self.id == "dnxhr" && !spec.params.contains_key("profile");
+        missing.then_some(match (format.chroma.as_str(), format.bits) {
+            ("444", _) => "dnxhr_444",
+            (_, 8) => "dnxhr_hq",
+            _ => "dnxhr_hqx",
         })
     }
 }

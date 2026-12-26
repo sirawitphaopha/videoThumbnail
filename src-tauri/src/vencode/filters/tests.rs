@@ -225,3 +225,21 @@ fn deband_works_at_the_depth_it_will_be_stored() {
         shot.graph()
     );
 }
+
+/// ตัวที่ทำได้แค่ 8 บิตอยู่หลังแปลง HDR ไม่งั้นภาพ HDR เหลือ 8 บิตก่อนแล้วค่อยยืดกลับ สีเป็นแถบ (BUGS ข้อ 1235)
+#[test]
+fn eight_bit_steps_come_after_the_hdr_conversion() {
+    let mut shot = Shot::of(with(
+        r#"{ "noise": { "kind": "nlmeans" }, "deshake": true, "deflicker": true, "rotate": 180 }"#,
+    ));
+    let plain = ["deshake", "deflicker", "nlmeans", "hflip"];
+    in_order(&shot.graph(), &plain);
+    shot.video.hdr = "sdr".into();
+    shot.src.hdr = "hdr10".into();
+    shot.src.transfer = "smpte2084".into();
+    shot.src.bits = 10;
+    in_order(
+        &shot.graph(),
+        &["deflicker", "tonemap=", "deshake", "nlmeans", "hflip"],
+    );
+}

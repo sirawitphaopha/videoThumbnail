@@ -13,6 +13,9 @@ struct Fake {
     refuse: Mutex<bool>,
     gone: Mutex<bool>,
     told: Mutex<Vec<HashMap<String, String>>>,
+    ids: Mutex<HashMap<String, String>>,
+    asked: Mutex<u32>,
+    renamed: Mutex<Vec<(String, String)>>,
 }
 
 /// ตัวเฝ้าอยู่เธรดเดียวในเทส ล็อกไม่เคยเป็นพิษ
@@ -26,8 +29,16 @@ impl World for Arc<Fake> {
     fn free(&self, _: &str) -> bool {
         true
     }
-    fn ours(&self, file: &str) -> Result<bool, String> {
+    fn ours(&self, file: &str, _: u64) -> Result<bool, String> {
         Ok(self.ours.iter().any(|f| f == file))
+    }
+    fn id(&self, file: &str) -> Option<String> {
+        *self.asked.lock().unwrap() += 1;
+        self.ids.lock().unwrap().get(file).cloned()
+    }
+    fn renamed(&self, from: &str, to: &str) {
+        let pair = (from.to_string(), to.to_string());
+        self.renamed.lock().unwrap().push(pair);
     }
     fn queue(&self, _: &Folder, files: &[String]) -> Result<u32, String> {
         if *self.refuse.lock().unwrap() {
@@ -163,4 +174,35 @@ fn a_file_the_queue_refused_is_tried_again() {
     r.at(12);
     r.at(22);
     assert_eq!(r.queued(), ["a.mkv"]);
+}
+
+/// เปลี่ยนชื่อใน Explorer ไม่ใช่หนังใหม่ และคิวที่รอเรื่องนั้นอยู่ต้องรู้ชื่อใหม่ (BUGS ข้อ 1235)
+#[test]
+fn a_file_renamed_outside_is_not_queued_again() {
+    let (old, new) = (r"D:\เข้า\เก่า.mkv", r"D:\เข้า\ใหม่.mkv");
+    let mut r = room(with(&[old]), true);
+    let id = |file: &str| HashMap::from([(file.to_string(), "7-7".to_string())]);
+    *r.world.ids.lock().unwrap() = id(old);
+    r.at(0);
+    r.at(10);
+    r.at(12);
+    assert_eq!(r.queued(), [old]);
+    *r.world.files.lock().unwrap() = vec![film(new)];
+    *r.world.ids.lock().unwrap() = id(new);
+    r.at(20);
+    r.at(30);
+    assert_eq!(r.queued(), [old]);
+    let renamed = r.world.renamed.lock().unwrap().clone();
+    assert_eq!(renamed, [(old.to_lowercase(), new.to_string())]);
+}
+
+/// ไดรฟ์เครือข่ายบางตัวไม่มีเลขประจำไฟล์ ถามครั้งเดียวพอ
+#[test]
+fn a_file_without_an_id_is_asked_once() {
+    let mut r = room(with(&["a.mkv"]), true);
+    for secs in [0, 10, 12, 30, 45, 60] {
+        r.at(secs);
+    }
+    // ครั้งแรกตอนจะใส่คิว ครั้งที่สองตอนจำ
+    assert_eq!(*r.world.asked.lock().unwrap(), 2);
 }

@@ -6,8 +6,8 @@ use super::args::{Pass, VideoJob};
 use super::proc::{End, Log, Progress};
 use super::run::Work;
 use super::spec::EncodeJob;
-use super::timing::{self, Timing};
-use super::{card_turn, encoder_name, problems, segment, size};
+use super::timing::Timing;
+use super::{card_turn, count, encoder_name, problems, segment, size};
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพที่เข้ารหัสเสร็จ ยังไม่ได้รวมกับเสียงและซับ
@@ -35,10 +35,11 @@ pub fn encode(
         return Ok(p);
     }
     let v = &w.src.video;
-    let peak = timing::peak_of(w.cx.tools, Path::new(&w.src.path))
-        .ok()
-        .flatten()
-        .unwrap_or(v.peak_fps.max(v.avg_fps));
+    let peak = match count::peak(w.cx, Path::new(&w.src.path)) {
+        Err(count::Miss::Stopped) => return Err(w.stopped()),
+        seen => seen.ok().flatten(),
+    };
+    let peak = peak.unwrap_or(v.peak_fps.max(v.avg_fps));
     let timing = w.video.uneven(peak);
     w.note(match timing {
         Timing::Constant(rate) => format!(

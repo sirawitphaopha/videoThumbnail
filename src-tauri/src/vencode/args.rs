@@ -158,6 +158,18 @@ impl<'a> VideoJob<'a> {
     }
 
     /// รอบทั้งหมดของงาน เท่าที่ตัวเข้ารหัสทำได้ · crf กับ lossless รอบเดียวเสมอ
+    /// ป้ายการแปลงแสงที่ไฟล์ใหม่ต้องมี ว่างคือต้นฉบับไม่ได้บอก
+    pub fn transfer(&self) -> &str {
+        let told = self.spec.video.color.transfer.as_str();
+        if self.picture().makes_sdr() {
+            "bt709"
+        } else if told.is_empty() {
+            &self.src.video.transfer
+        } else {
+            told
+        }
+    }
+
     pub fn plan(&self) -> Vec<Pass> {
         let r = &self.spec.video.rate;
         if matches!(r.mode.as_str(), "bitrate" | "size") {
@@ -326,6 +338,9 @@ impl<'a> VideoJob<'a> {
         let v = &self.spec.video;
         let exact = v.rate.mode == "lossless";
         let mut set = v.params.clone();
+        if let Some(profile) = self.codec.missing_profile(v, &self.format) {
+            set.insert("profile".into(), profile.into());
+        }
         let zones = self.zone_text();
         let fine = self.fine_quality();
         let mut more = vec![];

@@ -43,11 +43,15 @@ pub async fn venc_parse(text: String, spec: EncodeSpec) -> Result<Parsed, String
     blocking(move || Ok(parse::parse(&text, spec))).await
 }
 
-/// ค่าที่ x264 กับ x265 ฝังไว้ในไฟล์
+/// ค่าที่ x264 กับ x265 ฝังไว้ในไฟล์ เติมลงชุดที่เปิดอยู่
 #[tauri::command]
-pub async fn venc_embedded(app: AppHandle, path: String) -> Result<Embedded, String> {
+pub async fn venc_embedded(
+    app: AppHandle,
+    path: String,
+    spec: EncodeSpec,
+) -> Result<Embedded, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
-    blocking(move || embedded::of_file(&tools, Path::new(&path))).await
+    blocking(move || embedded::of_file(&tools, Path::new(&path), spec)).await
 }
 
 /// ตัวเข้ารหัสของการ์ดจอตัวไหนใช้กับเครื่องนี้ได้ · again ลองใหม่ ไม่ใช้ผลที่จำไว้

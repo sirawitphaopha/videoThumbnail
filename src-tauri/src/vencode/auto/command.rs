@@ -1,6 +1,6 @@
 //! คำสั่งของผู้ใช้หลังแปลงเสร็จ (แผน encode ชั้น 5.4 · BUGS ข้อ 1171)
 //! 🔴 ปิดเป็นค่าตั้งต้น เปิดได้เมื่อหน้าจอส่งคำสั่งเต็มที่ผู้ใช้เห็นตอนยืนยันกลับมาตรงกับที่จะรันจริง · อยู่ในไฟล์ของตัวเอง ชุดค่าที่นำเข้าจากคนอื่นแตะไม่ถึง
-//! 🔴 ไม่ผ่านเชลล์ ชื่อไฟล์ไปเป็นอาร์กิวเมนต์แยกตัวเดียวเสมอ อักขระพิเศษในชื่อจึงไม่กลายเป็นคำสั่ง · .bat กับ .cmd ผ่าน cmd.exe จึงไม่รับ
+//! 🔴 ไม่ผ่านเชลล์ ชื่อไฟล์ไปเป็นอาร์กิวเมนต์แยกตัวเดียวเสมอ อักขระพิเศษในชื่อจึงไม่กลายเป็นคำสั่ง · .bat กับ .cmd ผ่าน cmd.exe จึงไม่รับ · โปรแกรมที่อ่านทุกช่องเป็นคำสั่งเองอยู่ shells.rs
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use super::shells;
 use crate::app::tools::CREATE_NO_WINDOW;
 
 /// โปรแกรมของผู้ใช้ที่ไม่จบเอง คิวจะค้างอยู่ที่เรื่องนี้ทั้งคืน
@@ -89,10 +90,16 @@ impl AfterCommand {
             return Some(format!("ไม่เจอโปรแกรม {}", tool.display()));
         }
         let known = slots(self.when);
-        self.args.iter().find_map(|arg| {
+        let unknown = self.args.iter().find_map(|arg| {
             let slot = unknown_slot(arg, known)?;
             Some(format!("ใช้ช่อง {{{slot}}} กับแบบนี้ไม่ได้"))
-        })
+        });
+        // จำนวนเรื่องเป็นตัวเลขล้วน เติมให้โปรแกรมไหนก็ได้
+        let named = |arg: &str| {
+            let mut names = slots(When::Each).iter();
+            self.when == When::Each && names.any(|s| arg.contains(&format!("{{{s}}}")))
+        };
+        unknown.or_else(|| shells::problem(tool, &self.args, named))
     }
 
     /// คำสั่งเต็มที่ผู้ใช้อ่านก่อนยืนยัน

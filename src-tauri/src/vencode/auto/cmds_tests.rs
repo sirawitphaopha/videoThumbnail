@@ -17,9 +17,13 @@ impl World for Disk {
     fn free(&self, _: &str) -> bool {
         true
     }
-    fn ours(&self, _: &str) -> Result<bool, String> {
+    fn ours(&self, _: &str, _: u64) -> Result<bool, String> {
         Ok(false)
     }
+    fn id(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn renamed(&self, _: &str, _: &str) {}
     fn queue(&self, _: &Folder, _: &[String]) -> Result<u32, String> {
         Ok(0)
     }

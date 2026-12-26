@@ -222,10 +222,15 @@ fn check_depth(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
                 ""
             };
             if kept_hdr {
+                let other = if name.ends_with("NLMeans") {
+                    "เลือก BM3D หรือ hqdn3d แทน"
+                } else {
+                    "ปิดตัวนี้"
+                };
                 f.block(
                     "picture.filters",
                     format!(
-                        "{name}{gap}ทำได้แค่ 8 บิต ใช้กับภาพ HDR แล้วสีเป็นแถบ ปิดตัวนี้หรือแปลงเป็นภาพธรรมดา"
+                        "{name}{gap}ทำได้แค่ 8 บิต ใช้กับภาพ HDR แล้วสีเป็นแถบ {other} หรือแปลงเป็นภาพธรรมดา"
                     ),
                 );
             } else {

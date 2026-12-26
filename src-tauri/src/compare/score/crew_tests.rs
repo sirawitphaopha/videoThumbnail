@@ -31,6 +31,7 @@ fn a_failure_ends_the_whole_crew() {
         scored: Mutex::default(),
         failed: Mutex::default(),
         quit: AtomicBool::new(false),
+        dots: 64 * 48,
     };
     let mut given = 0;
     let mut frame = || {
@@ -67,6 +68,7 @@ fn a_crashing_scorer_does_not_hang_the_crew() {
         scored: Mutex::default(),
         failed: Mutex::default(),
         quit: AtomicBool::new(false),
+        dots: 1,
     };
     let numbered = || {
         let mut n = 0;
@@ -91,4 +93,31 @@ fn a_crashing_scorer_does_not_hang_the_crew() {
     });
     let why = judge.failed.lock_or_recover().take();
     assert_eq!(why.as_deref(), Some("ตัวให้คะแนนหยุดทำงานกลางภาพ"));
+}
+
+/// วัดสองเรื่องพร้อมกันใช้โควตาก้อนเดียว ภาพ 4K จึงคิดทีละภาพ (BUGS ข้อ 1235)
+#[test]
+fn all_measurements_share_one_quota() {
+    let quota = Quota {
+        used: Mutex::new(0),
+        freed: Condvar::new(),
+    };
+    let most = Mutex::new(0);
+    std::thread::scope(|s| {
+        for dots in [3840 * 2160, 3840 * 2160, 1920 * 1080, 7680 * 4320] {
+            let (quota, most) = (&quota, &most);
+            s.spawn(move || {
+                for _ in 0..20 {
+                    let _seat = quota.seat(dots);
+                    let used = *quota.used.lock_or_recover();
+                    // ภาพที่ใหญ่กว่าโควตาอยู่คนเดียว
+                    assert!(used <= DOTS_AT_ONCE || used == 7680 * 4320, "{used}");
+                    let mut most = most.lock_or_recover();
+                    *most = used.max(*most);
+                }
+            });
+        }
+    });
+    assert_eq!(*quota.used.lock_or_recover(), 0, "คืนครบ");
+    assert!(*most.lock_or_recover() > 0);
 }

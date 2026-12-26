@@ -272,7 +272,7 @@ pub fn size_probe(
                 vec!["-map_metadata".into(), "-1".into()],
             );
             match encode::run(dir_of, &plan, Some(*len), &|| false, &mut |_| {})? {
-                encode::Done::Ok => {}
+                encode::Done::Ok | encode::Done::Flawed(_) => {}
                 encode::Done::Cancelled => return Err("หยุดแล้ว".into()),
                 encode::Done::Failed(m) => return Err(m),
             }

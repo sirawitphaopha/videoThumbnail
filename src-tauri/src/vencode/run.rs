@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use super::args::VideoJob;
+use super::count::Miss;
 use super::dynamic::Pulled;
 use super::meter::Meter;
 use super::mux::{self, Extras, Parts};
@@ -54,6 +55,13 @@ impl Work<'_> {
     }
     pub fn stopped(&self) -> ApplyProblem {
         cancelled(self.untouched, Some(self.scratch.dir()))
+    }
+    /// นับเฟรมไม่ได้ · bad คือหัวเรื่องของขั้นที่นับ
+    pub fn uncounted(&self, miss: Miss, bad: impl Fn(String) -> ApplyProblem) -> ApplyProblem {
+        match miss {
+            Miss::Stopped => self.stopped(),
+            Miss::Failed(why) => bad(why),
+        }
     }
     pub fn readable(&self, tool: &str, args: &[String]) -> String {
         self.scratch.readable(&super::command_text(tool, args))
@@ -261,6 +269,7 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
         video_secs: picture.secs,
         reframed: picture.reframed,
         range: expected_frames(w, picture.damaged),
+        lag: first_sound(w, &sounds).map_or(0.0, |s| s.lag),
     };
     let checked = verify::run(w, &path, &want)?;
     if let Some((light, from)) = light.as_ref().zip(put) {
@@ -270,8 +279,14 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
         path,
         checked,
         encoder: picture.encoder,
-        damaged: picture.damaged,
+        damaged: picture.damaged || sounds.iter().any(|s| s.damaged),
     })
+}
+
+/// แทร็กเสียงแรกของไฟล์ใหม่ เมื่อเป็นแทร็กที่แปลง
+fn first_sound<'a>(w: &Work, sounds: &'a [sound::Sound]) -> Option<&'a sound::Sound> {
+    let first = w.tracks.audio.first()?;
+    sounds.first().filter(|_| first.convert.is_some())
 }
 
 /// ช่วงจำนวนเฟรมที่ควรได้เมื่อตัวกรองเปลี่ยนจำนวนเฟรม · ไม่ได้เปลี่ยนได้ None เทียบกับที่ตัวเข้ารหัสรายงานพอ
