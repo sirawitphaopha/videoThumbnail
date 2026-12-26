@@ -1,12 +1,14 @@
 /* หน้าผังไฟล์ของหัวข้อบรรทัดโค้ด ต้นไม้ของทุกไฟล์ บอกว่าไฟล์นั้นทำอะไร เกิดวันไหน ยาวกี่บรรทัด (BUGS ข้อ 1181 · docs/wiki/ผังไฟล์.md)
-   บนลงล่าง แถวปุ่ม TreeBar แถบเวลา TreeTime แล้วเป็นผังหนึ่งหรือสองฝั่ง TreePane กดไฟล์เปิด TreeInfo
+   บนลงล่าง แถวปุ่ม TreeBar แถบเวลา TreeTime แล้วเป็นผังหนึ่งหรือสองฝั่ง TreePane กดไฟล์เปิดกล่องรายละเอียด card/FileCard ไฟล์ที่ไม่มีแล้วเปิด GoneInfo
    สร้างต้นไม้อยู่ treeCalc ธีมอยู่ treeThemes ข้อมูลอยู่ treeData ค่าที่จำอยู่ useTreeState */
 import { useEffect, useMemo, useState } from "react";
 import { Skel } from "../../../../components/ui";
 import { searchByName } from "../../../../lib/thaiSearch";
+import { useCards } from "../card/cardData";
+import FileCard, { CardWait } from "../card/FileCard";
 import { darkBg } from "../lineData";
+import GoneInfo from "./GoneInfo";
 import TreeBar from "./TreeBar";
-import TreeInfo from "./TreeInfo";
 import TreePane from "./TreePane";
 import TreeTime from "./TreeTime";
 import { buildTree } from "./treeCalc";
@@ -36,21 +38,19 @@ function Loaded({ tree }: { tree: Tree }) {
     [tree, at, s.preset, s.sort, q],
   );
   const born = useMemo(() => tree.files.filter((f) => f.run[0] === at).length, [tree, at]);
-  const parent = useMemo(() => {
-    if (!file?.from) return null;
-    const name = file.from.slice(file.from.lastIndexOf("/") + 1);
-    const same = tree.files.filter((f) => f.name === name && f.full && f.p !== file.p);
-    return same.length === 1 ? same[0] : null;
-  }, [tree, file]);
+  const cards = useCards(tree),
+    path = file && !file.gone ? file.p : null;
   const t = themeOf(s.theme),
     dark = darkBg(),
     pair = s.look === "pair";
-  const goTo = (f: TreeFile) => {
+  /** ในกล่องกดไปดูไฟล์อื่นได้ ปิดแล้วผังไปอยู่ที่ไฟล์สุดท้ายที่ดู */
+  const close = (last?: string) => {
+    setFile(null);
+    if (!last || last === path) return;
     setTyped("");
     setDay(end);
-    st.setOpen("a", [...new Set([...s.open.a, ...above(f.p)])]);
-    setJump((j) => ({ path: f.p, n: (j?.n ?? 0) + 1 }));
-    setFile(f);
+    st.setOpen("a", [...new Set([...s.open.a, ...above(last)])]);
+    setJump((j) => ({ path: last, n: (j?.n ?? 0) + 1 }));
   };
   return (
     <div className="tree" data-tree-view={s.look}>
@@ -73,7 +73,12 @@ function Loaded({ tree }: { tree: Tree }) {
           />
         ))}
       </div>
-      <TreeInfo f={file} days={tree.days} dark={dark} parent={parent} onGo={goTo} onClose={() => setFile(null)} />
+      {file?.gone && <GoneInfo f={file} dark={dark} onClose={close} />}
+      {typeof cards === "string" || !cards ? (
+        path && <CardWait none={cards === "none"} onClose={close} />
+      ) : (
+        <FileCard all={cards} path={path} onClose={close} />
+      )}
     </div>
   );
 }

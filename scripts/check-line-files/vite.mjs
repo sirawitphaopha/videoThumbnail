@@ -12,5 +12,9 @@ export async function startVite(url) {
   if (await up()) return () => {};
   const vite = openVite(new URL(url).port);
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
+  if (!(await up())) {
+    vite.kill();
+    throw new Error(`เปิดเซิร์ฟเวอร์ทดสอบไม่ขึ้นใน 30 วินาที ${url}`);
+  }
   return () => vite.kill();
 }

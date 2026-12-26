@@ -9,7 +9,7 @@ default:
     @just --list
 
 # ตรวจก่อนรายงานงาน Rust ทุกครั้ง · ราวกั้น unsafe unwrap · Rust กับหน้าจอคุยตรงกัน · clippy ต้องเป็นศูนย์ · ไม่มีเทส Rust (BUGS ข้อ 1216) เทสส่วนที่เขียนใช้ test-part รอบรวมทุกไฟล์ที่แตะคือ test-file
-check: fmt-edit-fix guard contract clippy
+check: fmt-edit-fix guard contract about clippy
 
 # ── เทสตามระดับ (BUGS ข้อ 852) ตารางเต็มอยู่สกิล rust-guardrails ไฟล์ test-tools.md ข้อ 6 ──
 
@@ -98,7 +98,7 @@ mutants *point:
     node scripts/mutants.mjs {{point}}
 
 # รันทุกครั้งที่แก้หน้าจอ เฉพาะไฟล์ที่แก้ในงานนั้น · จัดบรรทัด จับโค้ดน่าสงสัย ตัวนับที่ห้ามเพิ่ม และชนิดข้อมูล (BUGS ข้อ 726)
-ui: fmt-ui-fix lint-ui debt-ui contract test-ui
+ui: fmt-ui-fix lint-ui debt-ui contract about test-ui
     npx tsc --noEmit -p .
 
 # จับโค้ดน่าสงสัยเฉพาะไฟล์หน้าจอกับสคริปต์ที่แก้ในงานนี้ เหมือน clippy ของ Rust (BUGS ข้อ 722.3)
@@ -106,6 +106,11 @@ lint-ui:
     node scripts/lint-edited-ui.mjs
     node scripts/check-no-popup.mjs
     node scripts/check-stale-selectors.mjs
+
+# ไฟล์ใหม่ต้องมีคำแปลของชื่อกับคำอธิบายว่าทำอะไร ขึ้นในกล่องรายละเอียดของผังไฟล์ (BUGS ข้อ 1214.3 1225.7)
+about:
+    node scripts/check-name-words.mjs
+    node scripts/check-file-about.mjs
 
 # เทสตัวคิดฝั่งหน้าจอด้วย Vitest เฉพาะเทสที่เกี่ยวกับไฟล์ที่แก้ (BUGS ข้อ 729.2)
 test-ui:

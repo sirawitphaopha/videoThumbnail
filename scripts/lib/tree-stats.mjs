@@ -5,45 +5,19 @@ import { existsSync, readFileSync, statSync } from "fs";
 import { join } from "path";
 import { roleOf } from "./file-class.mjs";
 import { describe, folderNote } from "./file-desc.mjs";
+import { rawLinks } from "./file-links.mjs";
+import { fileLogs } from "./file-logs.mjs";
 
 const inTree = (p) => {
   const r = roleOf(p);
   return r != null && r !== "shot";
 };
 
-/** ไล่ประวัติจากเก่าไปใหม่ คืน ชื่อปัจจุบัน → { born, last, edits } ลำดับ commit ตรงกับ points ของกราฟ */
-function history(git) {
-  const at = new Map();
-  let i = -1;
-  const rows = git(
-    "log",
-    "--first-parent",
-    "--diff-merges=first-parent",
-    "--reverse",
-    "-M",
-    "--name-status",
-    "--format=format:@",
-    "HEAD",
-  );
-  for (const row of rows.split("\n")) {
-    if (row === "@") {
-      i++;
-      continue;
-    }
-    const [kind, a, b] = row.split("\t");
-    if (!a) continue;
-    if (kind === "D") at.delete(a);
-    else if (kind[0] === "R") {
-      const was = at.get(a) ?? { born: i, edits: 0 };
-      at.delete(a);
-      at.set(b, { born: was.born, last: i, edits: was.edits + (kind === "R100" ? 0 : 1) });
-    } else {
-      const was = kind === "A" ? null : at.get(a);
-      at.set(b ?? a, { born: was?.born ?? i, last: i, edits: (was?.edits ?? 0) + 1 });
-    }
-  }
-  return at;
-}
+/** วันเกิด วันแก้ล่าสุด และจำนวนครั้งที่แก้ · ย้ายที่อย่างเดียวไม่นับว่าแก้ */
+const lifeOf = (log) =>
+  log
+    ? [log[0][0], log.at(-1)[0], log.filter(([, kind, add, del]) => kind !== "move" || add + del > 0).length]
+    : [-1, -1, 0];
 
 /** commit สุดท้ายของแต่ละวัน [วันที่, รหัส] */
 function lastOfDays(points, hashes) {
@@ -74,9 +48,9 @@ function linesAt(h, git, linesOf, readBlobs) {
   return out;
 }
 
-/** git ตัวเรียก git · points ของกราฟ · hashes รหัสเต็มของแต่ละจุด · linesOf(ที่อยู่, รหัสเนื้อไฟล์) · readBlobs อ่านเนื้อไฟล์จาก git · disk ผลนับของไฟล์ในเครื่อง · days ผลรายวันที่เก็บไว้ */
-export function treeStats({ root, git, points, hashes, linesOf, readBlobs, disk, days, texts }) {
-  const past = history(git),
+/** git ตัวเรียก git · points ของกราฟ · hashes รหัสเต็มของแต่ละจุด · linesOf(ที่อยู่, รหัสเนื้อไฟล์) · readBlobs อ่านเนื้อไฟล์จาก git · disk ผลนับของไฟล์ในเครื่อง · days logs ผลที่เก็บไว้รอบก่อน */
+export function treeStats({ root, git, points, hashes, linesOf, readBlobs, disk, days, texts, logs }) {
+  const past = fileLogs({ git, readBlobs, hashes, keep: inTree, saved: logs }),
     dayList = lastOfDays(points, hashes),
     keep = {};
   // ไฟล์ → [ลำดับวัน, บรรทัด, …] เก็บเฉพาะวันที่เปลี่ยน −1 คือวันที่ไฟล์หายไป
@@ -104,7 +78,7 @@ export function treeStats({ root, git, points, hashes, linesOf, readBlobs, disk,
     if (old?.[0] === mtimeMs && old[1] === size) seen[p] = old;
     else {
       const t = PICTURE.test(p) ? "" : readFileSync(join(root, p), "utf8");
-      seen[p] = [mtimeMs, size, ...describe(p, t), countLines(t.replace(/\r\n/g, "\n"))];
+      seen[p] = [mtimeMs, size, ...describe(p, t), countLines(t.replace(/\r\n/g, "\n")), rawLinks(p, t)];
     }
     about[p] = [size, seen[p][2], seen[p][3]];
     now[p] = counted || seen[p][4];
@@ -113,11 +87,10 @@ export function treeStats({ root, git, points, hashes, linesOf, readBlobs, disk,
   const roles = [],
     roleId = (r) => (roles.includes(r) ? roles.indexOf(r) : roles.push(r) - 1);
   const files = [...runs].map(([p, run]) => {
-    const h = past.get(p),
-      a = about[p];
+    const a = about[p];
     // ไฟล์ที่ไม่อยู่แล้วเก็บแค่ชื่อ หน้าที่ กับช่วงที่มีอยู่ ไว้ให้แถบเวลา
     if (!a) return [p, roleId(roleOf(p)), run];
-    return [p, roleId(roleOf(p)), run, a[0], a[1], a[2], h ? h.born : -1, h ? h.last : -1, h?.edits ?? 0];
+    return [p, roleId(roleOf(p)), run, a[0], a[1], a[2], ...lifeOf(past.logs[p])];
   });
   const folders = {};
   for (const p of Object.keys(about))
@@ -125,5 +98,5 @@ export function treeStats({ root, git, points, hashes, linesOf, readBlobs, disk,
       const dir = p.slice(0, cut);
       folders[dir] ??= folderNote(dir, (x) => about[x]?.[1]);
     }
-  return { tree: { days: dayList, roles, files, folders }, days: keep, texts: seen };
+  return { tree: { days: dayList, roles, files, folders }, days: keep, texts: seen, logs: past };
 }

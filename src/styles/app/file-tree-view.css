@@ -147,20 +147,6 @@
   color: var(--txt3);
   overflow-wrap: anywhere;
 }
-.tree-lead {
-  margin: 0;
-  font-size: 15px;
-}
-.tree-full {
-  display: grid;
-  gap: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  color: var(--txt2);
-}
-.tree-full p {
-  margin: 0;
-}
 .tree-info dl {
   display: grid;
   gap: 7px;
@@ -177,10 +163,6 @@
 .tree-info dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.tree-commit {
-  display: block;
-  color: var(--txt3);
 }
 .tree-role {
   display: inline-flex;
@@ -211,18 +193,4 @@
 .tree-grow figcaption {
   display: flex;
   justify-content: space-between;
-}
-.tree-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-ink);
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.tree-link:hover {
-  color: var(--accent);
 }

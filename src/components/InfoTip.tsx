@@ -154,9 +154,11 @@ export default function InfoTip({
   plain,
   wide,
   lane,
+  icons,
 }: {
   title: string;
   tip: Tip;
+  /** ไอคอนหน้าหัวข้อย่อย ตามลำดับของ o ใช้กับกล่องที่อธิบายแถวปุ่ม ให้ตรงกับไอคอนบนปุ่มจริง */ icons?: ReactNode[];
   children?: ReactNode;
   btnClass?: string;
   noAbbr?: boolean;
@@ -202,7 +204,7 @@ export default function InfoTip({
               pos ? { top: pos.top, left: pos.left, maxHeight: pos.max } : { top: 0, left: 0, visibility: "hidden" }
             }
           >
-            <TipBody title={title} tip={tip} noAbbr={noAbbr} onClose={close} />
+            <TipBody title={title} tip={tip} noAbbr={noAbbr} icons={icons} onClose={close} />
             {read && (
               <button
                 type="button"
@@ -244,11 +246,13 @@ export function TipBody({
   title,
   tip,
   noAbbr,
+  icons,
   onClose,
 }: {
   title: string;
   tip: Tip;
   noAbbr?: boolean;
+  icons?: ReactNode[];
   onClose?: () => void;
 }) {
   const ex = abbrer(!noAbbr);
@@ -269,8 +273,8 @@ export function TipBody({
       <p className="tw">{ex(tip.w)}</p>
       {tip.o?.map(([n, e, p, c], i) => (
         <div className="to" key={n}>
-          <b className={tip.marks?.[i] && `tmark ${tip.marks[i]}`}>
-            {MARKS[tip.marks?.[i] ?? ""]}
+          <b className={icons?.[i] ? "tmark" : tip.marks?.[i] && `tmark ${tip.marks[i]}`}>
+            {icons?.[i] ?? MARKS[tip.marks?.[i] ?? ""]}
             {ex(n)}
           </b>{" "}
           {ex(e)}

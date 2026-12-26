@@ -22,6 +22,15 @@
 .ftree.glow {
   text-shadow: 0 0 6px color-mix(in srgb, var(--ft-ink) 55%, transparent);
 }
+/* รูปตัวอย่างในช่องเลือกธีม สีต้องตรงกับธีม จึงไม่จางตามไอคอนทั่วไปของดรอปดาวน์ */
+.opt-i:has(.theme-thumb) {
+  opacity: 1;
+}
+.theme-thumb {
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--txt) 22%, var(--win));
+  border-radius: 5px;
+}
 .ft-row {
   display: grid;
   grid-template-columns: minmax(230px, 36%) minmax(0, 1fr) 70px 62px 62px;

@@ -1,0 +1,353 @@
+/* กรอบกล่องรายละเอียดไฟล์ ขนาด บาร์บน ที่อยู่ไฟล์ และการแบ่งฝั่ง สีใช้ตัวแปรของโทน (BUGS ข้อ 1225.7) */
+/* ฟอนต์ของชื่อไฟล์ทุกที่ในกล่อง พี่กันเลือก Roboto Mono แนบมากับโปรแกรม (src/main.tsx) */
+:root {
+  --fc-name: "Roboto Mono", Roboto, var(--font);
+}
+.dlg:has([data-fcard]),
+.dlg:has([data-fc-dict]) {
+  overflow: hidden;
+  gap: 14px;
+}
+/* ขนาดคิดจากหน้าต่างอย่างเดียว ไม่ขึ้นกับไฟล์ จอ 1280 ได้ 1160 × 700 จอ 2K ได้ 1840 × 1120 */
+.dlg:has([data-fcard]) {
+  --fs: clamp(14px, 0.35vw + 7.6px, 16.5px);
+  /* ความกว้างฝั่งซ้าย บาร์บนใช้ค่าเดียวกัน เส้นแบ่งบนล่างจึงตรงกัน */
+  --fc-side: clamp(300px, 17vw, 440px);
+  width: min(100%, clamp(1160px, 72vw, 1840px));
+  height: clamp(700px, 78vh, 1120px);
+}
+.dlg:has([data-fcard].full) {
+  width: 100%;
+  height: calc(100vh - 48px);
+}
+.dlg:has([data-fc-dict]) {
+  --fs: clamp(14px, 0.35vw + 7.6px, 16.5px);
+  width: min(100%, clamp(1000px, 58vw, 1480px));
+  height: clamp(640px, 70vh, 1000px);
+}
+.dlg:has([data-fcard]) h5,
+.dlg:has([data-fc-dict]) h5 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--fs);
+  color: var(--accent-ink);
+}
+h5 > svg {
+  flex: none;
+}
+.fc-head,
+.fc-dicthead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fc-headleft {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fc-headleft > svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  margin-left: 4px;
+}
+.fc-title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.35;
+}
+.fc-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-nameline {
+  display: flex;
+  align-items: center;
+}
+/* ชื่อไฟล์ไล่โทนสีคู่เดียวกับปุ่มเข้ม เปลี่ยนตามโทนของโปรแกรม */
+.fc-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 18px / 1.35 var(--fc-name);
+  color: transparent;
+  background: linear-gradient(90deg, var(--btn-a), color-mix(in oklab, var(--btn-b) 85%, var(--btn-a)));
+  background-clip: text;
+}
+.fc-nameline .fc-today {
+  flex: none;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.fc-crumbs i {
+  margin: 0 1px;
+  font-style: normal;
+  opacity: 0.6;
+}
+.fc-crumbs button {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.fc-crumbs button:first-child {
+  margin-left: -3px;
+}
+.fc-crumbs button:is(:hover, [aria-expanded="true"]) {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+/* กล่องของในโฟลเดอร์ สูงเท่ากันทุกโฟลเดอร์ เข้าออกชั้นแล้วกล่องไม่กระโดด */
+.infotip.fc-dirbox {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  height: 400px;
+  padding: 8px;
+}
+.fc-dirhead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.fc-dirhead .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.fc-dirbox small {
+  margin-left: auto;
+  color: var(--txt3);
+}
+.fc-dirlist {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 14px 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-dirlist button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  text-align: left;
+  color: var(--txt);
+  background: none;
+  cursor: pointer;
+}
+.fc-dirlist button > svg {
+  flex: none;
+}
+.fc-dirlist button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-dirlist [data-fc-dirfile] > span {
+  font-family: var(--fc-name);
+}
+.fc-dirlist button:hover {
+  background: var(--win2);
+}
+.fc-dirlist button.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.fc-title small,
+.fc-dicthead small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--txt3);
+}
+.fc-gap {
+  flex: 1;
+}
+.fc-head .btn:disabled,
+.fc-code :is(.btn, .icon-btn):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.fcard,
+.fc-dict {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  font-size: var(--fs);
+  text-align: left;
+}
+.fcard p,
+.fc-dict p {
+  margin: 0;
+}
+.fc-none {
+  color: var(--txt3);
+}
+
+/* เส้นแบ่ง ใส่เฉพาะตรงที่เปลี่ยนเรื่อง ใต้หัวกล่อง ระหว่างฝั่ง และระหว่างหมวด */
+.dlg:has([data-fcard]) > h4,
+.dlg:has([data-fc-dict]) > h4 {
+  margin: 0 -20px;
+  padding: 0 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.fcard :is(.fc-right, .fc-cols > * + *),
+.fc-dictfiles {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.fcard .fc-cols {
+  gap: 20px;
+}
+.fc-two.full .fc-right {
+  padding-left: 0;
+  border-left: 0;
+}
+.fc-tab > .fc-wide {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+/* ข้อมูลอยู่ซ้าย หัวข้อที่เลือกอยู่ขวา */
+.fc-two {
+  display: grid;
+  grid-template-columns: var(--fc-side) minmax(0, 1fr);
+  gap: 22px;
+  min-height: 0;
+}
+.fc-left {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-height: 0;
+  overflow: auto;
+}
+.fc-right {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.fc-tab {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-tab.code {
+  display: block;
+  overflow: hidden;
+}
+.fc-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.fc-cols > div {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.fc-two.full {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fc-two.full .fc-left {
+  display: none;
+}
+
+/* จอใหญ่ มีที่เหลือ ใส่ของเพิ่มแทนการปล่อยโล่ง */
+.fcard .fc-wide {
+  display: none;
+}
+@media (min-width: 1900px) and (min-height: 1000px) {
+  .fcard .fc-wide {
+    display: grid;
+  }
+}
+
+/* แถบเลื่อนของโปรแกรมลอยทับขอบขวาของช่อง เว้นที่ให้ทุกช่องที่เลื่อนได้ เนื้อหาจึงไม่โดนทับ
+   ช่องที่ข้างขวามีที่ว่างอยู่แล้ว ยื่นแถบออกไปในที่ว่างนั้น เนื้อหากว้างเท่าเดิม */
+:is(.fc-left, .fc-tab:not(.code), .fc-dictlist, .fc-dictfiles > div, .fc-left .fc-dotlist) {
+  padding-right: 14px;
+}
+:is(.fc-left, .fc-left .fc-dotlist) {
+  margin-right: -14px;
+}
+.fc-tab:not(.code) {
+  width: calc(100% + 14px);
+}
+
+/* ปุ่มหัวข้อบนบาร์บน เส้นแบ่งซ้ายตรงกับเส้นแบ่งฝั่งข้างล่าง */
+.fc-head .fc-headleft {
+  flex: 0 0 calc(var(--fc-side) + 14px);
+}
+.fc-headtabs {
+  flex: none;
+  padding: 0 20px;
+  border: solid var(--line);
+  border-width: 0 1px;
+}
+/* สูงเท่าช่องค้นกับช่องธีม */
+.fc-headtabs .seg {
+  align-items: stretch;
+  height: 38px;
+}
+.fc-headtabs .seg.sm button {
+  height: auto;
+}
+/* ช่องค้นยืดจนช่องธีมชิดปุ่มพจนานุกรม มีเส้นแบ่งคั่น */
+.fc-tabslot:not(:empty) {
+  flex: 1;
+  margin-left: 12px;
+}
+.fc-tabslot:not(:empty) + .fc-gap {
+  flex: none;
+  width: 1px;
+  height: 38px;
+  margin: 0 12px;
+  background: var(--line);
+}
+:is(.fc-tabslot, .fc-findrow) .fc-find {
+  flex: 1;
+}
+:is(.fc-tabslot, .fc-findrow) .fc-find > .search {
+  width: 100% !important;
+}
+.fc-findrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fc-tabslot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fc-tabslot .fc-tool {
+  height: 34px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fcard * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

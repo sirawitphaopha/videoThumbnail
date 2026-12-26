@@ -1,0 +1,66 @@
+/* พจนานุกรมชื่อไฟล์ รายการคำกับไฟล์ที่ใช้คำนั้น (BUGS ข้อ 1225.7) */
+.fc-dict {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.fc-dictlist {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-dictlist button {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.3fr) 44px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
+}
+.fc-dictlist button:hover {
+  background: var(--win2);
+}
+.fc-dictlist button.on {
+  background: var(--accent-soft);
+}
+.fc-dictlist b {
+  font-family: var(--fc-name);
+  color: var(--accent-ink);
+  overflow-wrap: anywhere;
+}
+.fc-dictlist em {
+  font-style: normal;
+  color: var(--txt3);
+}
+.fc-dictlist small {
+  text-align: right;
+  color: var(--txt3);
+}
+.fc-dictfiles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+.fc-dictfiles h5 {
+  font: 600 22px var(--fc-name) !important;
+}
+.fc-dictfiles > small {
+  color: var(--txt3);
+}
+.fc-dictfiles > div {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  margin-top: 6px;
+  overflow: auto;
+}

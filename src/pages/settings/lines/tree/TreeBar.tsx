@@ -4,6 +4,7 @@ import InfoTip from "../../../../components/InfoTip";
 import SearchBox from "../../../../components/SearchBox";
 import { Seg } from "../../../../components/ui";
 import { tip } from "../../../../lib/tips";
+import ThemeThumb from "./ThemeThumb";
 import type { Preset, Sort } from "./treeCalc";
 import { THEMES } from "./treeThemes";
 import type { Look, TreeState } from "./useTreeState";
@@ -60,7 +61,13 @@ export default function TreeBar({ st, q, onQ, swap }: Props) {
           label="ธีม"
           value={s.theme}
           onChange={(theme) => save({ theme })}
-          options={THEMES.map((t) => ({ value: t.id, label: t.name, group: t.group, hint: t.about }))}
+          options={THEMES.map((t) => ({
+            value: t.id,
+            label: t.name,
+            group: t.group,
+            hint: t.about,
+            icon: <ThemeThumb t={t} />,
+          }))}
         />
       </span>
       <span className="tree-pick tree-look">

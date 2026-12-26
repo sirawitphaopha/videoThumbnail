@@ -1,0 +1,102 @@
+/* ไอคอนของกล่องรายละเอียดไฟล์ สลับชุดตามที่เลือกในหน้าตั้งค่าได้ เส้นหนาเท่ากันทุกตัว (BUGS ข้อ 1225.7) */
+import {
+  AArrowDown,
+  AArrowUp,
+  AlignLeft,
+  ArrowDownToLine,
+  Baby,
+  BookA,
+  CakeSlice,
+  ChartArea,
+  ChevronDown,
+  ChevronRight,
+  CodeXml,
+  Dices,
+  FileInput,
+  FileSymlink,
+  FlaskConical,
+  Folder,
+  FolderInput,
+  FoldVertical,
+  GitBranch,
+  Import,
+  Info,
+  Layers,
+  LayoutGrid,
+  Map as MapIcon,
+  MessageSquareText,
+  Network,
+  Pause,
+  PencilLine,
+  Play,
+  Plus,
+  Quote,
+  RotateCcw,
+  Route,
+  Scissors,
+  Shapes,
+  Shrink,
+  Sparkles,
+  Square,
+  WrapText,
+  type LucideIcon,
+} from "lucide-react";
+import { Swap } from "../../../../components/icons";
+import { svg } from "../../../../components/icons/svg";
+
+/** L ตัวของ Lucide · d เส้นของชุดเดิม */
+const mk = (L: LucideIcon, d: string) =>
+  function I({ size = 15 }: { size?: number }) {
+    return <Swap L={L} c={svg(size, 1.9, "currentColor", <path d={d} />)} />;
+  };
+
+export const ic = {
+  what: mk(Sparkles, "M12 3l2 6 6 3-6 2-2 7-2-7-6-2 6-3zM19 3v4M17 5h4"),
+  name: mk(BookA, "M5 4h14v16H7a2 2 0 0 1-2-2zM9 14l3-7 3 7M10 12h4"),
+  notes: mk(Quote, "M4 7h6v6H4zM10 13c0 3-2 4-4 4M14 7h6v6h-6zM20 13c0 3-2 4-4 4"),
+  fact: mk(Info, "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 11v5M12 8v.01"),
+  inside: mk(Layers, "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"),
+  grow: mk(ChartArea, "M3 3v18h18M7 16v-4l4-5 4 4 5-5v10z"),
+  log: mk(
+    Route,
+    "M6 16a3 3 0 1 0 0 5a3 3 0 0 0 0-5M18 3a3 3 0 1 0 0 5a3 3 0 0 0 0-5M9 19h7a3 3 0 0 0 0-7H8a3 3 0 0 1 0-6h7",
+  ),
+  kin: mk(Network, "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"),
+  code: mk(CodeXml, "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"),
+  home: mk(LayoutGrid, "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"),
+  from: mk(FileInput, "M6 9V3h9l4 4v14H6v-4M2 13h9M8 10l3 3-3 3"),
+  kids: mk(GitBranch, "M6 3v12M18 9a9 9 0 0 1-9 9M18 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6M6 15a3 3 0 1 0 0 6a3 3 0 0 0 0-6"),
+  tests: mk(FlaskConical, "M9 3h6M10 3v6L4 20h16L14 9V3M7 15h10"),
+  usedBy: mk(Import, "M12 3v12M8 11l4 4 4-4M8 5H4v14h16V5h-4"),
+  uses: mk(FileSymlink, "M5 11V3h10l4 4v14H5M3 17h8M8 14l3 3-3 3"),
+  age: mk(CakeSlice, "M3 20h18v-8L9 7 3 12zM3 16h18M9 7V4"),
+  rank: mk(ArrowDownToLine, "M12 3v13M6 11l6 6 6-6M5 21h14"),
+  twins: mk(Shapes, "M8 3l5 8H3zM4 15h7v6H4zM17 14a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7"),
+  bigger: mk(AArrowUp, "M3 18l5-12 5 12M5 14h6M18 17V7M15 10l3-3 3 3"),
+  smaller: mk(AArrowDown, "M3 18l5-12 5 12M5 14h6M18 7v10M15 14l3 3 3-3"),
+  wrap: mk(WrapText, "M3 6h18M3 12h15a3 3 0 0 1 0 6h-4M16 16l-2 2 2 2M3 18h7"),
+  pack: mk(Shrink, "M9 4v5H4M4 4l5 5M15 20v-5h5M20 20l-5-5M15 4v5h5M20 4l-5 5M9 20v-5H4M4 20l5-5"),
+  dir: mk(Folder, "M3 6h6l2 2h10v11H3z"),
+  fold: mk(FoldVertical, "M12 3v6M9 6l3 3 3-3M12 21v-6M9 18l3-3 3 3M4 12h16"),
+  shut: mk(ChevronRight, "M9 6l6 6-6 6"),
+  opened: mk(ChevronDown, "M6 9l6 6 6-6"),
+  note: mk(MessageSquareText, "M4 4h16v12H9l-5 4zM8 8h8M8 12h5"),
+  map: mk(MapIcon, "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"),
+  play: mk(Play, "M7 4l13 8-13 8z"),
+  pause: mk(Pause, "M7 4h3v16H7zM14 4h3v16h-3z"),
+  stop: mk(Square, "M5 5h14v14H5z"),
+  dice: mk(Dices, "M3 9h12v12H3zM7 13v.01M11 17v.01M9 9V3h12v12h-6M17 7v.01"),
+  reset: mk(RotateCcw, "M4 4v5h5M4 9a8 8 0 1 1-1 5"),
+};
+/** สิ่งที่ commit ทำกับไฟล์ */
+export const kindIcon = {
+  born: mk(Baby, "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 11v.01M15 11v.01M9 15c2 2 4 2 6 0"),
+  grow: mk(Plus, "M12 5v14M5 12h14"),
+  edit: mk(PencilLine, "M4 20h4L19 9l-4-4L4 16zM13 20h7"),
+  split: mk(
+    Scissors,
+    "M6 4a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M6 15a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M8 8l12 11M8 16L20 5",
+  ),
+  tidy: mk(AlignLeft, "M4 6h16M4 12h10M4 18h13"),
+  move: mk(FolderInput, "M3 9V6h6l2 2h10v11H3v-3M2 13h9M8 10l3 3-3 3"),
+};

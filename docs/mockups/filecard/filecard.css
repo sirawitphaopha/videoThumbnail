@@ -1,0 +1,1728 @@
+/* หน้าตาของมอคกล่องรายละเอียดไฟล์ 4 แบบ (BUGS ข้อ 1214.2) สีใช้ตัวแปรของโทน สีในช่องโค้ดผสมกับสีตัวหนังสือจึงอ่านได้ทั้งพื้นสว่างและมืด */
+/* ฟอนต์ของชื่อไฟล์ทุกที่ในกล่อง พี่กันเลือก Roboto Mono · มอคใช้ตัวที่ลงใน Windows ลงโปรแกรมจริงต้องแนบฟอนต์ไปด้วย */
+:root {
+  --fc-name: "Roboto Mono", Roboto, var(--font);
+}
+.dlg:has([data-fcard]),
+.dlg:has([data-fc-dict]) {
+  overflow: hidden;
+  gap: 14px;
+}
+/* ขนาดคิดจากหน้าต่างอย่างเดียว ไม่ขึ้นกับไฟล์ จอ 1280 ได้ 1160 × 700 จอ 2K ได้ 1840 × 1120 */
+.dlg:has([data-fcard]) {
+  --fs: clamp(14px, 0.35vw + 7.6px, 16.5px);
+  /* ความกว้างฝั่งซ้ายของแบบ 1 บาร์บนใช้ค่าเดียวกัน เส้นแบ่งบนล่างจึงตรงกัน */
+  --fc-side: clamp(300px, 17vw, 440px);
+  width: min(100%, clamp(1160px, 72vw, 1840px));
+  height: clamp(700px, 78vh, 1120px);
+}
+.dlg:has([data-fcard].full) {
+  width: 100%;
+  height: calc(100vh - 48px);
+}
+.dlg:has([data-fc-dict]) {
+  --fs: clamp(14px, 0.35vw + 7.6px, 16.5px);
+  width: min(100%, clamp(1000px, 58vw, 1480px));
+  height: clamp(640px, 70vh, 1000px);
+}
+.dlg:has([data-fcard]) h5,
+.dlg:has([data-fc-dict]) h5 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--fs);
+  color: var(--accent-ink);
+}
+h5 > svg {
+  flex: none;
+}
+.fc-head,
+.fc-dicthead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fc-headleft {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fc-headleft > svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  margin-left: 4px;
+}
+.fc-title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.35;
+}
+.fc-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-nameline {
+  display: flex;
+  align-items: center;
+}
+/* ชื่อไฟล์ไล่โทนสีคู่เดียวกับปุ่มเข้ม เปลี่ยนตามโทนของโปรแกรม */
+.fc-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 18px / 1.35 var(--fc-name);
+  color: transparent;
+  background: linear-gradient(90deg, var(--btn-a), color-mix(in oklab, var(--btn-b) 85%, var(--btn-a)));
+  background-clip: text;
+}
+.fc-nameline .fc-today {
+  flex: none;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.fc-crumbs i {
+  margin: 0 1px;
+  font-style: normal;
+  opacity: 0.6;
+}
+.fc-crumbs button {
+  padding: 0 3px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.fc-crumbs button:first-child {
+  margin-left: -3px;
+}
+.fc-crumbs button:is(:hover, [aria-expanded="true"]) {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+/* กล่องของในโฟลเดอร์ สูงเท่ากันทุกโฟลเดอร์ เข้าออกชั้นแล้วกล่องไม่กระโดด */
+.infotip.fc-dirbox {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  height: 400px;
+  padding: 8px;
+}
+.fc-dirhead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.fc-dirhead .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.fc-dirbox small {
+  margin-left: auto;
+  color: var(--txt3);
+}
+.fc-dirlist {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 14px 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-dirlist button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  text-align: left;
+  color: var(--txt);
+  background: none;
+  cursor: pointer;
+}
+.fc-dirlist button > svg {
+  flex: none;
+}
+.fc-dirlist button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-dirlist [data-fc-dirfile] > span {
+  font-family: var(--fc-name);
+}
+.fc-dirlist button:hover {
+  background: var(--win2);
+}
+.fc-dirlist button.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.fc-title small,
+.fc-dicthead small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--txt3);
+}
+.fc-gap {
+  flex: 1;
+}
+.fc-head .btn:disabled,
+.fc-code :is(.btn, .icon-btn):disabled,
+.fc-heroline .icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.fcard,
+.fc-dict {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  font-size: var(--fs);
+  text-align: left;
+}
+.fcard p,
+.fc-dict p {
+  margin: 0;
+}
+.fc-none {
+  color: var(--txt3);
+}
+
+/* ข้อความอ่านง่าย */
+.fc-about {
+  display: grid;
+  gap: 5px;
+  font-size: calc(var(--fs) + 1px);
+  line-height: 1.65;
+}
+.fc-headnote {
+  display: grid;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 13px / 1.6 var(--mono);
+  user-select: text;
+}
+.fc-headnote code {
+  min-height: 1.6em;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fc-sec,
+.fc-group {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.fc-group h5 small {
+  font-weight: 400;
+  color: var(--txt3);
+}
+.fc-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.fc-facts > div {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 8px;
+}
+.fc-facts dt {
+  color: var(--txt3);
+}
+.fc-facts dd {
+  margin: 0;
+}
+
+.fc-golog {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: -2px -7px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  color: var(--accent-ink);
+  background: none;
+  cursor: pointer;
+}
+.fc-golog:hover {
+  background: var(--accent-soft);
+}
+.fc-today {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  color: color-mix(in srgb, seagreen 78%, var(--txt));
+  background: color-mix(in srgb, seagreen 16%, var(--win));
+}
+
+/* ความหมายของชื่อ */
+.fc-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* การ์ดคำ แถบไล่โทนข้างซ้าย ชี้แล้วเด้งขึ้น */
+.fc-names button {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 128px;
+  padding: 10px 18px 11px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(120deg, var(--accent-soft), var(--win) 62%);
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.8, 0.5, 1),
+    border-color 0.18s,
+    box-shadow 0.24s;
+}
+.fc-names button::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: linear-gradient(var(--btn-a), var(--btn-b));
+  transition: width 0.24s;
+}
+.fc-names button:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--win));
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+  transform: translateY(-4px) scale(1.03);
+  /* ขยายจากขอบซ้าย ไม่ล้นไปโดนขอบช่องตัด */
+  transform-origin: left center;
+}
+.fc-names button:is(:hover, :focus-visible)::before {
+  width: 8px;
+}
+.fc-names button:active {
+  transform: translateY(0) scale(0.97);
+}
+.fc-names b {
+  font: 700 17px / 1.35 var(--fc-name);
+  color: transparent;
+  background: linear-gradient(90deg, var(--btn-a), color-mix(in oklab, var(--btn-b) 85%, var(--btn-a)));
+  background-clip: text;
+}
+.fc-names em {
+  font-size: 13px;
+  font-style: normal;
+  color: var(--txt3);
+}
+
+/* แถวไฟล์ที่กดไปต่อได้ */
+.fc-file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.fc-file:hover {
+  background: var(--accent-soft);
+}
+.fc-file svg {
+  flex: none;
+}
+.fc-file b {
+  flex: none;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--fc-name);
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.fc-file span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--txt3);
+}
+
+/* เส้นโยงไฟล์แบบเดียวกับกิ่งในผัง ลูกศรบอกทิศ ชี้ออกคือไฟล์นี้ไปหาเขา ชี้ขึ้นคือเขาเข้ามาหาไฟล์นี้ */
+.fc-wires {
+  --wire: color-mix(in srgb, var(--accent) 52%, var(--win));
+  display: grid;
+}
+.fc-wire {
+  position: relative;
+  display: grid;
+  padding: 1px 0 1px 24px;
+}
+.fc-wire::before,
+.fc-wire:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 0;
+  border-left: 1.5px solid var(--wire);
+}
+.fc-wire::before {
+  bottom: 50%;
+  width: 14px;
+  border-bottom: 1.5px solid var(--wire);
+  border-bottom-left-radius: 8px;
+}
+.fc-wire:not(:last-child)::after {
+  bottom: 0;
+}
+.fc-wire:first-child::before,
+.fc-wire:first-child:not(:last-child)::after {
+  top: -4px;
+}
+.fc-tip {
+  position: absolute;
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fc-tip.right {
+  left: 16px;
+  top: calc(50% - 4.75px);
+}
+.fc-tip.up {
+  left: 3.75px;
+  top: -6px;
+}
+
+/* เส้นทาง */
+.fc-kind {
+  --k: var(--txt3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--k) 72%, var(--txt));
+  background: color-mix(in srgb, var(--k) 16%, var(--win));
+}
+.k-born {
+  --k: seagreen;
+}
+.k-grow {
+  --k: var(--accent);
+}
+.k-edit {
+  --k: royalblue;
+}
+.k-split {
+  --k: darkorange;
+}
+.k-tidy {
+  --k: gray;
+}
+.k-move {
+  --k: mediumpurple;
+}
+.fc-log {
+  display: grid;
+}
+.fc-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fc-step {
+  display: grid;
+  grid-template-columns: 104px 240px 92px 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+}
+.fc-log .fc-step + .fc-step {
+  border-top: 1px solid var(--line);
+}
+/* สีจางเฉพาะในแถว commit */
+.fc-step .fc-when {
+  color: var(--txt2);
+}
+.fc-when > :first-child {
+  text-align: right;
+}
+.fc-when {
+  display: inline-grid;
+  grid-template-columns: 1.1em 2.12em 2.24em 2.56em 0.93em auto;
+  gap: 0.34em;
+  justify-content: start;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fc-delta {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fc-delta .add {
+  color: var(--ok-ink);
+}
+.fc-delta .del {
+  color: var(--bad-ink);
+}
+.fc-len {
+  color: var(--txt2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fc-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-hash {
+  font: 12px var(--mono);
+  color: var(--txt3);
+}
+.fc-step.slim {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 0;
+  font-size: 13px;
+}
+.fc-step.slim .fc-subject {
+  grid-column: 1 / -1;
+  color: var(--txt3);
+}
+.fc-strip .fc-log .fc-step {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+.fc-strip .fc-log .fc-subject {
+  grid-column: 1 / -1;
+  color: var(--txt3);
+}
+.fc-strip .fc-log :is(.fc-hash, .fc-len) {
+  display: none;
+}
+
+/* กราฟ */
+.fc-growbox {
+  display: grid;
+  gap: 6px;
+}
+.fc-grow {
+  margin: 0;
+}
+.fc-grow svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.fc-grow .fill {
+  fill: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.fc-grow .line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 60%, var(--win));
+  stroke-width: 2;
+}
+.fc-plot {
+  position: relative;
+}
+.fc-grow .line {
+  stroke-dasharray: 1;
+  animation: fc-draw 0.75s ease-out both;
+}
+.fc-grow .fill {
+  animation: fc-fade 0.75s ease-out both;
+}
+@keyframes fc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fc-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fc-pop {
+  from {
+    transform: scale(0);
+  }
+}
+.fc-grow .cross {
+  pointer-events: none;
+  transition: transform 0.09s ease-out;
+}
+.fc-grow .cross path {
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--win));
+  stroke-dasharray: 3 3;
+}
+.fc-grow .cross circle {
+  fill: var(--win);
+  stroke: var(--accent);
+  stroke-width: 2;
+  transition: transform 0.14s ease-out;
+}
+.fc-grow .dot {
+  cursor: pointer;
+  outline: none;
+  animation: fc-pop 0.32s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+}
+.fc-grow .ball {
+  r: 5px;
+  fill: var(--k);
+  stroke: var(--win);
+  stroke-width: 2;
+  transition:
+    r 0.16s ease-out,
+    stroke 0.16s;
+}
+.fc-grow .many .ball {
+  r: 8px;
+}
+.fc-grow .hit {
+  fill: transparent;
+}
+.fc-grow .dot text {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--win);
+  pointer-events: none;
+}
+.fc-grow .dot:is(.on, :hover, :focus-visible) .ball {
+  r: 7px;
+  stroke: var(--txt);
+}
+.fc-grow .many:is(.on, :hover, :focus-visible) .ball {
+  r: 10px;
+}
+
+/* ป้ายที่ลอยตามเมาส์ */
+.fc-bubble {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  top: 0;
+  padding: 1px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--win));
+  border-radius: 8px;
+  background: var(--win);
+  box-shadow: 0 3px 10px rgba(60, 25, 40, 0.14);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: transform 0.09s ease-out;
+}
+.fc-bubble.fc-onplot {
+  left: 0;
+}
+/* ชิดขวาเสมอ ไม่ทับหัวข้อกับปุ่ม ⓘ ทางซ้าย */
+.fc-bubble.fc-onbar {
+  top: -32px;
+  right: 0;
+  left: auto;
+}
+.fc-grow figcaption {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ข้างใน กับเกร็ด */
+.fc-inside {
+  display: grid;
+  gap: 2px;
+}
+.fc-insidebar {
+  position: relative;
+  display: flex;
+  height: 19px;
+}
+/* ปุ่มสูงกว่าแถบที่เห็นข้างละ 5 จุด ชี้ง่ายขึ้น แถบนูนขึ้นได้โดยไม่ดันของข้างล่าง */
+.fc-insidebar button {
+  display: grid;
+  align-items: center;
+  flex-basis: 0;
+  min-width: 5px;
+  padding: 0 1px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+.fc-insidebar i {
+  height: 9px;
+  border-radius: 3px;
+  transform-origin: left;
+  animation: fc-grow-x 0.5s ease-out both;
+  transition:
+    height 0.16s ease-out,
+    opacity 0.16s;
+}
+@keyframes fc-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fc-insidebar .on i {
+  height: 17px;
+}
+.fc-inside.pick .fc-insidebar button:not(.on) i,
+.fc-inside.pick .fc-insidekey button:not(.on) {
+  opacity: 0.42;
+}
+.fc-insidekey button {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  transition: opacity 0.16s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fcard * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.fc-insidekey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.fc-insidekey i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 3px;
+}
+.p-code {
+  background: var(--accent);
+}
+.p-note {
+  background: mediumseagreen;
+}
+.p-blank {
+  background: color-mix(in srgb, var(--txt3) 38%, var(--win));
+}
+.fc-trivia {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.fc-trivia > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 9px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--win2);
+}
+.fc-trivia svg {
+  grid-row: span 2;
+  color: var(--accent);
+}
+.fc-trivia small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--txt3);
+}
+.fc-trivia b {
+  font-size: 13.5px;
+}
+
+/* ช่องโค้ด */
+.fc-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.fc-codebar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+/* แถวเดียวทุกขนาด คิดจากความกว้างของช่องโค้ดเอง ไม่ใช่ของจอ
+   แคบ ไอคอนล้วน · 880 ขึ้นไป คัดลอกกับขยายมีชื่อ · 1220 ขึ้นไป ทุกปุ่มมีชื่อ */
+.fc-code {
+  container: fccode / inline-size;
+}
+.fc-themebox {
+  flex: none;
+}
+.fc-hits {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.fc-hits .icon-btn {
+  width: 25px;
+}
+.fc-find {
+  position: relative;
+  flex: none;
+}
+.fc-where {
+  position: absolute;
+  top: 50%;
+  right: 32px;
+  padding-left: 6px;
+  translate: 0 -50%;
+  background: var(--win);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.fc-codebar .fc-tool {
+  height: 34px;
+}
+.fc-tool:not(.fc-hits *) {
+  width: 30px;
+}
+.fc-tool {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.12s;
+}
+/* เปิดอยู่ มีเส้นกรอบ ใช้เส้นใสที่ปุ่มมีอยู่แล้ว ปุ่มจึงกว้างเท่าเดิม สีทึบขอบจึงคม */
+.fc-tool.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--win));
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+/* ตอนกด ปุ่มยุบและสีเข้มขึ้น รู้ว่ากดติด */
+.fc-tool:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 26%, var(--win));
+  transform: scale(0.93);
+}
+.fc-cut {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--line);
+}
+.fc-codebar .fc-end {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.fc-toolname,
+.fc-btnname {
+  display: none;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+@container fccode (min-width: 880px) {
+  .fc-btnname {
+    display: inline;
+  }
+  .fc-codebar .fc-end {
+    width: auto;
+    padding: 0 12px;
+  }
+}
+@container fccode (min-width: 1220px) {
+  .fc-toolname {
+    display: inline;
+  }
+  .fc-tool:has(.fc-toolname) {
+    width: auto;
+    gap: 5px;
+    padding: 0 7px;
+  }
+}
+@media (min-width: 1900px) {
+  .fc-head .fc-toolname {
+    display: inline;
+  }
+  /* ก่อนหน้ากับถัดไปกว้างเท่ากัน */
+  .fc-head > .icon-btn {
+    justify-content: center;
+    width: 96px;
+    gap: 5px;
+    padding: 0 10px;
+  }
+}
+.fc-codebox,
+.fc-peek,
+.fc-headnote,
+.fc-thumb {
+  --cd-bg: var(--win2);
+  --cd-ink: var(--txt);
+  --cd-no: color-mix(in srgb, var(--txt3) 70%, var(--win));
+  --cd-c: color-mix(in srgb, seagreen 72%, var(--txt));
+  --cd-s: color-mix(in srgb, chocolate 72%, var(--txt));
+  --cd-n: color-mix(in srgb, royalblue 72%, var(--txt));
+  --cd-k: var(--accent-ink);
+  --cd-t: color-mix(in srgb, darkcyan 74%, var(--txt));
+  --cd-f: color-mix(in srgb, slateblue 74%, var(--txt));
+  --cd-hit: var(--accent-soft);
+  --cd-size: 13px;
+  color: var(--cd-ink);
+  background: var(--cd-bg);
+}
+.fc-codebox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.fc-codescroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  user-select: text;
+}
+.fc-codescroll > .fc-none {
+  padding: 16px;
+  color: var(--cd-ink);
+}
+.fc-lines {
+  min-width: max-content;
+  margin: 0;
+  padding: 8px 0;
+  font: var(--cd-size) / 1.6 var(--mono);
+}
+.fcard .fc-line {
+  display: flex;
+  text-align: left;
+  text-wrap: nowrap;
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--cd-size) * 1.6);
+}
+.fc-line i {
+  flex: none;
+  width: 5ch;
+  margin-right: 1.6ch;
+  text-align: right;
+  font-style: normal;
+  color: var(--cd-no);
+  user-select: none;
+}
+.fc-line code {
+  font: inherit;
+  white-space: pre;
+  padding-right: 20px;
+}
+.fc-line.hit {
+  background: var(--cd-hit);
+}
+.wrap .fc-lines {
+  min-width: 0;
+}
+.wrap .fc-line code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ink-c {
+  color: var(--cd-c);
+}
+.ink-s {
+  color: var(--cd-s);
+}
+.ink-n {
+  color: var(--cd-n);
+}
+.ink-k {
+  color: var(--cd-k);
+}
+.ink-t {
+  color: var(--cd-t);
+}
+.ink-f {
+  color: var(--cd-f);
+}
+.fc-load {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+}
+.fc-pic {
+  max-width: 100%;
+  padding: 16px;
+}
+.fc-map {
+  position: relative;
+  flex: none;
+  max-width: 55%;
+  border-left: 1px solid color-mix(in srgb, var(--cd-no) 30%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+/* ขอบลากกว้าง 9 จุด คร่อมเส้นแบ่ง ชี้แล้วเส้นหนาขึ้นให้รู้ว่าจับได้ */
+.fc-mapedge {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 -5px;
+  width: 9px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.fc-mapedge::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.fc-mapedge:is(:hover, :active, :focus-visible)::after {
+  opacity: 0.75;
+}
+.fc-mapreset {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--cd-no) 45%, var(--cd-bg));
+  border-radius: 6px;
+  background: var(--cd-bg);
+  color: var(--cd-ink);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.fc-mapreset:hover {
+  border-color: var(--accent);
+}
+.fc-map:active {
+  cursor: grabbing;
+}
+.fc-map:is(:hover, :active) .fc-mapused i {
+  background: color-mix(in srgb, var(--cd-ink) 22%, transparent);
+}
+.fc-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fc-mapused {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.fc-mapused i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  min-height: 8px;
+  background: color-mix(in srgb, var(--cd-ink) 14%, transparent);
+}
+
+/* เส้นแบ่ง ใส่เฉพาะตรงที่เปลี่ยนเรื่อง ใต้หัวกล่อง ระหว่างฝั่ง และระหว่างหมวดในแถบยาว · กระดานการ์ดมีกรอบอยู่แล้ว ไม่ใส่ */
+.dlg:has([data-fcard]:not([data-fcard="3"])) > h4,
+.dlg:has([data-fc-dict]) > h4 {
+  margin: 0 -20px;
+  padding: 0 20px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.fcard :is(.fc-right, .fc-cols > * + *, .fc-three > * + *),
+.fc-dictfiles {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.fcard .fc-cols,
+.fcard .fc-three {
+  gap: 20px;
+}
+.fc-two.full .fc-right {
+  padding-left: 0;
+  border-left: 0;
+}
+.fc-part {
+  display: grid;
+  gap: 18px;
+}
+.fc-part + .fc-part,
+.fc-tab > .fc-wide {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+/* แบบ 1 */
+.fc-two {
+  display: grid;
+  grid-template-columns: var(--fc-side) minmax(0, 1fr);
+  gap: 22px;
+  min-height: 0;
+}
+.fc-left {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-height: 0;
+  overflow: auto;
+}
+.fc-right {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.fc-tab {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-tab.code {
+  display: block;
+  overflow: hidden;
+}
+.fc-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.fc-cols > div {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.fc-two.full {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fc-two.full .fc-left {
+  display: none;
+}
+
+/* เส้นแบ่งระหว่างข้อมูลของไฟล์กับกราฟ */
+.fc-left > .fc-sec:has(.fc-growbox) {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+/* สามเกร็ดใต้กราฟ แถวละเรื่อง ช่องแคบจึงวางชื่อกับค่าบรรทัดเดียวกัน */
+.fc-left .fc-trivia {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.fc-left .fc-trivia > div {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  padding: 7px 10px;
+}
+.fc-left .fc-trivia svg {
+  grid-row: auto;
+}
+.fc-left .fc-trivia b {
+  text-align: right;
+}
+
+/* ลูกศรเลื่อนทีละ commit ใต้กราฟ มีทุกไฟล์ ความสูงจึงไม่เปลี่ยน */
+.fc-pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.fc-pager .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+.fc-pager span {
+  margin-left: 4px;
+}
+.fc-pager b {
+  margin-left: auto;
+}
+
+/* ทุก commit ของจุดที่ชี้ในกราฟ มีเฉพาะฝั่งซ้ายของแบบ 1 บนจอใหญ่ */
+.fc-dotlist {
+  display: none;
+}
+@media (min-width: 1900px) and (min-height: 1000px) {
+  .fc-left {
+    display: flex;
+    flex-direction: column;
+  }
+  .fc-left > .fc-sec:has(.fc-growbox) {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    min-height: 320px;
+  }
+  .fc-left .fc-growbox {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .fc-left .fc-growbox > .fc-step {
+    display: none;
+  }
+  .fc-left .fc-grow {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .fc-left .fc-dotlist {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 4px;
+    min-height: 0;
+    margin-top: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .fc-dotlist button {
+    flex: none;
+    padding: 7px 9px;
+    border: 0;
+    border-radius: 9px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+  }
+  .fc-dotlist button:is(:hover, .on) {
+    background: var(--win2);
+  }
+  .fc-dotlist .fc-step .fc-subject {
+    overflow: visible;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* แบบ 2 */
+.fc-codefirst {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 21vw, 540px);
+  gap: 18px;
+  min-height: 0;
+}
+.fc-strip {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-height: 0;
+  padding-right: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-strip .fc-trivia {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fc-codefirst.full {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fc-codefirst.full .fc-strip {
+  display: none;
+}
+
+/* แบบ 3 */
+.fc-board {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr) 126px;
+  grid-template-areas: "what fact grow" "name kin uses" "code code fun";
+  gap: 12px;
+  min-height: 0;
+}
+.fc-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.fc-tile.plain {
+  padding: 0;
+  border: 0;
+  justify-content: center;
+}
+.fc-tile.plain .fc-trivia {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.fc-tile.plain .fc-trivia > div {
+  grid-template-columns: auto 124px minmax(0, 1fr);
+}
+.fc-tile.plain .fc-trivia svg {
+  grid-row: auto;
+}
+.fc-tilebody {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.fc-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--txt3);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.fc-more:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.fc-more.back {
+  justify-self: start;
+  margin: 0;
+}
+.fc-peek {
+  overflow: hidden;
+  border-radius: 8px;
+  --cd-size: 12px;
+}
+.fc-bigtile {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.fc-board .fc-group {
+  gap: 5px;
+}
+.fc-board .fc-tilebody {
+  gap: 7px;
+}
+
+/* จอใหญ่ มีที่เหลือ ใส่ของเพิ่มแทนการปล่อยโล่ง */
+.fcard .fc-wide {
+  display: none;
+}
+@media (min-width: 1900px) and (min-height: 1000px) {
+  .fcard .fc-wide {
+    display: grid;
+  }
+  /* คำอธิบายเขียนต่อกันเป็นย่อหน้าเดียว จอเล็กแยกบรรทัดละประโยค */
+  .fc-about[data-fc-about] {
+    display: block;
+  }
+  .fc-about[data-fc-about] p {
+    display: inline;
+  }
+  .fc-board {
+    grid-template-rows: 340px 210px minmax(0, 1fr) 126px;
+    grid-template-areas: "what fact grow" "name kin uses" "code code uses" "code code fun";
+  }
+  .fcard :is(.fc-trivia b, .fc-insidekey, .fc-more, .fc-file span, .fc-names em, .fc-step.slim) {
+    font-size: calc(var(--fs) - 1px);
+  }
+  .fc-step {
+    grid-template-columns: 124px 256px 112px 104px minmax(0, 1fr) auto;
+  }
+  .fc-facts > div {
+    grid-template-columns: 92px minmax(0, 1fr);
+  }
+}
+
+/* แบบ 4 */
+.fc-time {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+.fc-hero {
+  display: grid;
+  gap: 4px;
+}
+.fc-heroline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: var(--win2);
+}
+.fc-lowbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.fc-three {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 22px;
+  min-height: 0;
+}
+.fc-three > div {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-time.full {
+  grid-template-rows: minmax(0, 1fr);
+}
+.fc-time.full :is(.fc-hero, .fc-lowbar) {
+  display: none;
+}
+
+/* พจนานุกรม */
+.fc-dict {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.fc-dictlist {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fc-dictlist button {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.3fr) 44px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
+}
+.fc-dictlist button:hover {
+  background: var(--win2);
+}
+.fc-dictlist button.on {
+  background: var(--accent-soft);
+}
+.fc-dictlist b {
+  font-family: var(--fc-name);
+  color: var(--accent-ink);
+  overflow-wrap: anywhere;
+}
+.fc-dictlist em {
+  font-style: normal;
+  color: var(--txt3);
+}
+.fc-dictlist small {
+  text-align: right;
+  color: var(--txt3);
+}
+.fc-dictfiles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+.fc-dictfiles h5 {
+  font: 600 22px var(--fc-name) !important;
+}
+.fc-dictfiles > small {
+  color: var(--txt3);
+}
+.fc-dictfiles > div {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  margin-top: 6px;
+  overflow: auto;
+}
+
+/* แถบเลื่อนของโปรแกรมลอยทับขอบขวาของช่อง เว้นที่ให้ทุกช่องที่เลื่อนได้ เนื้อหาจึงไม่โดนทับ
+   ช่องที่ข้างขวามีที่ว่างอยู่แล้ว ยื่นแถบออกไปในที่ว่างนั้น เนื้อหากว้างเท่าเดิม */
+:is(
+  .fc-left,
+  .fc-tab:not(.code),
+  .fc-strip,
+  .fc-tilebody,
+  .fc-three > div,
+  .fc-dictlist,
+  .fc-dictfiles > div,
+  .fc-left .fc-dotlist
+) {
+  padding-right: 14px;
+}
+:is(.fc-left, .fc-tilebody, .fc-left .fc-dotlist) {
+  margin-right: -14px;
+}
+.fc-tab:not(.code) {
+  width: calc(100% + 14px);
+}
+
+/* ช่องแคบ เลขบรรทัดอยู่แถวเดียวกับข้อความ วันที่กับเลขรุ่นจึงไม่ชนกัน */
+:is(.fc-growbox > .fc-step.slim, .fc-strip .fc-log .fc-step) .fc-when {
+  grid-column: 2 / -1;
+}
+:is(.fc-growbox > .fc-step.slim, .fc-strip .fc-log .fc-step) .fc-subject {
+  grid-area: 2 / 1 / 3 / 3;
+}
+:is(.fc-growbox > .fc-step.slim, .fc-strip .fc-log .fc-step) .fc-delta {
+  grid-area: 2 / 3;
+}
+
+.fc-inside button[aria-disabled="true"] {
+  cursor: default;
+}
+.fc-insidekey button:not([aria-disabled="true"]):hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* บีบอัดแล้วเหลือกี่บรรทัด อยู่ในที่ว่างของแถวปุ่ม ปุ่มอื่นจึงไม่ขยับ */
+.fc-packed {
+  margin-right: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.fc-packed b {
+  color: var(--accent-ink);
+}
+
+/* พับก้อนโค้ด */
+.fc-foldslot {
+  flex: none;
+  width: 18px;
+  margin-left: -10px;
+  user-select: none;
+}
+.fc-foldslot button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: calc(var(--cd-size) * 1.6);
+  padding: 0;
+  border: 0;
+  color: var(--cd-no);
+  background: none;
+  cursor: pointer;
+}
+.fc-foldslot button:hover {
+  color: var(--cd-ink);
+}
+.fc-folded {
+  margin-left: 10px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--cd-ink) 26%, transparent);
+  border-radius: 6px;
+  font: 0.85em / 1.4 var(--font);
+  color: var(--cd-no);
+  background: none;
+  cursor: pointer;
+  user-select: none;
+}
+.fc-folded:hover {
+  color: var(--cd-ink);
+  border-color: currentColor;
+}
+/* ช่องแคบ เหลือเส้นแบ่งเส้นเดียว พอวางปุ่มแถวเดียว */
+@container fccode (max-width: 879px) {
+  .fc-codebar > .fc-cut:not(.fc-hits + .fc-cut) {
+    display: none;
+  }
+}
+
+/* ปุ่มหัวข้อบนบาร์บน เส้นแบ่งซ้ายตรงกับเส้นแบ่งฝั่งข้างล่าง */
+.fc-head.fc-hastabs .fc-headleft {
+  flex: 0 0 calc(var(--fc-side) + 14px);
+}
+.fc-headtabs {
+  flex: none;
+  padding: 0 20px;
+  border: solid var(--line);
+  border-width: 0 1px;
+}
+/* สูงเท่าช่องค้นกับช่องธีม */
+.fc-headtabs .seg {
+  align-items: stretch;
+  height: 38px;
+}
+.fc-headtabs .seg.sm button {
+  height: auto;
+}
+/* ช่องค้นยืดจนช่องธีมชิดปุ่มพจนานุกรม มีเส้นแบ่งคั่น */
+.fc-tabslot:not(:empty) {
+  flex: 1;
+  margin-left: 12px;
+}
+.fc-tabslot:not(:empty) + .fc-gap {
+  flex: none;
+  width: 1px;
+  height: 38px;
+  margin: 0 12px;
+  background: var(--line);
+}
+:is(.fc-tabslot, .fc-findrow) .fc-find {
+  flex: 1;
+}
+:is(.fc-tabslot, .fc-findrow) .fc-find > .search {
+  width: 100% !important;
+}
+.fc-findrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fc-tabslot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fc-tabslot .fc-tool {
+  height: 34px;
+}
+
+/* ป้ายนับในหน้าเส้นทาง ตรึงไว้ตอนเลื่อน พื้นทึบ แถวข้างล่างลอดใต้ */
+.fc-sum {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  align-items: center;
+  margin-bottom: -10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win);
+}
+.fc-sum > button:not(.infob) {
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  font: inherit;
+  background: none;
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    transform 0.12s;
+}
+.fc-sum .fc-kind {
+  border: 1px solid transparent;
+}
+.fc-sum button:is(:hover, [aria-pressed="true"]) .fc-kind {
+  border-color: color-mix(in srgb, var(--k) 65%, var(--win));
+}
+.fc-sum.some button[aria-pressed="false"]:not(:hover) {
+  opacity: 0.45;
+}
+.fc-sum > button:not(.infob):active {
+  transform: scale(0.94);
+}
+
+/* ไอคอนไปไฟล์ที่แบ่งออกมา สีเดียวกับป้ายแบ่งออกไป */
+.fc-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  margin-right: 7px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, darkorange 45%, var(--win));
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12.5px;
+  vertical-align: middle;
+  color: color-mix(in srgb, darkorange 72%, var(--txt));
+  background: color-mix(in srgb, darkorange 10%, var(--win));
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.12s;
+}
+.fc-jump:is(:hover, [aria-expanded="true"]) {
+  background: color-mix(in srgb, darkorange 24%, var(--win));
+}
+.fc-jump:active {
+  transform: scale(0.92);
+}
+.infotip.fc-jumpbox {
+  display: grid;
+  gap: 2px;
+  width: 460px;
+  padding: 10px 14px 10px 10px;
+}
+.fc-jumphead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+}
+.fc-jumphead small {
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}

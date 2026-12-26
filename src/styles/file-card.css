@@ -1,0 +1,9 @@
+/* กล่องรายละเอียดไฟล์ของหน้าผังไฟล์ สารบัญของ src/styles/file-card/ ลำดับคือลำดับความสำคัญของกฎ ห้ามสลับ (BUGS ข้อ 1225.7) */
+@import "./file-card/frame.css";
+@import "./file-card/parts.css";
+@import "./file-card/log.css";
+@import "./file-card/grow.css";
+@import "./file-card/code.css";
+@import "./file-card/map.css";
+@import "./file-card/dict.css";
+@import "./file-card/small.css";

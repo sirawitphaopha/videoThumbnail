@@ -1,9 +1,13 @@
 // คำอธิบายว่าไฟล์นี้ทำอะไร ใช้กับหน้าผังไฟล์ในหน้าตั้งค่า (BUGS ข้อ 1181 · docs/wiki/ผังไฟล์.md)
 // อ่านจากความเห็นหัวไฟล์ แก้หัวไฟล์เมื่อไหร่ผังเปลี่ยนตาม · เทส Rust ที่ไม่มีหัว บอกว่าเทสของไฟล์ไหนจากชื่อ
 // ไฟล์ที่เขียนความเห็นไม่ได้ เช่น json กับรูป และชื่อโฟลเดอร์ อยู่ตาราง file-notes.json บรรทัดแรกที่ตรงชนะ
+import { createHash } from "crypto";
 import { readFileSync } from "fs";
 
-const NOTES = JSON.parse(readFileSync(new URL("./file-notes.json", import.meta.url), "utf8"));
+const RAW = readFileSync(new URL("./file-notes.json", import.meta.url), "utf8");
+const NOTES = JSON.parse(RAW);
+/** เปลี่ยนเมื่อแก้ตารางคำอธิบาย ตัวนับที่จำผลเก่าไว้จะได้อ่านใหม่ */
+export const NOTES_ID = createHash("sha1").update(RAW).digest("hex").slice(0, 12);
 const FILE_NOTES = NOTES.files.map(([re, text]) => [new RegExp(re), text]);
 const THAI = /[ก-๙]/;
 /** หัวไฟล์อ่านแค่นี้พอ ความเห็นกลางไฟล์ไม่ใช่คำอธิบายของไฟล์ */

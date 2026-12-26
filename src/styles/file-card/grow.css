@@ -1,0 +1,206 @@
+/* กราฟความยาวของไฟล์ จุดบนเส้น ป้ายตามเมาส์ และรายการ commit ของจุดที่ชี้ (BUGS ข้อ 1225.7) */
+/* กราฟ */
+.fc-growbox {
+  display: grid;
+  gap: 6px;
+}
+.fc-grow {
+  margin: 0;
+}
+.fc-grow svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.fc-grow .fill {
+  fill: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.fc-grow .line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 60%, var(--win));
+  stroke-width: 2;
+}
+.fc-plot {
+  position: relative;
+}
+.fc-grow .line {
+  stroke-dasharray: 1;
+  animation: fc-draw 0.75s ease-out both;
+}
+.fc-grow .fill {
+  animation: fc-fade 0.75s ease-out both;
+}
+@keyframes fc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fc-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fc-pop {
+  from {
+    transform: scale(0);
+  }
+}
+.fc-grow .cross {
+  pointer-events: none;
+  transition: transform 0.09s ease-out;
+}
+.fc-grow .cross path {
+  stroke: color-mix(in srgb, var(--accent) 55%, var(--win));
+  stroke-dasharray: 3 3;
+}
+.fc-grow .cross circle {
+  fill: var(--win);
+  stroke: var(--accent);
+  stroke-width: 2;
+  transition: transform 0.14s ease-out;
+}
+.fc-grow .dot {
+  cursor: pointer;
+  outline: none;
+  animation: fc-pop 0.32s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+}
+.fc-grow .ball {
+  r: 5px;
+  fill: var(--k);
+  stroke: var(--win);
+  stroke-width: 2;
+  transition:
+    r 0.16s ease-out,
+    stroke 0.16s;
+}
+.fc-grow .many .ball {
+  r: 8px;
+}
+.fc-grow .hit {
+  fill: transparent;
+}
+.fc-grow .dot text {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--win);
+  pointer-events: none;
+}
+.fc-grow .dot:is(.on, :hover, :focus-visible) .ball {
+  r: 7px;
+  stroke: var(--txt);
+}
+.fc-grow .many:is(.on, :hover, :focus-visible) .ball {
+  r: 10px;
+}
+
+/* ป้ายที่ลอยตามเมาส์ */
+.fc-bubble {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  top: 0;
+  padding: 1px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--win));
+  border-radius: 8px;
+  background: var(--win);
+  box-shadow: 0 3px 10px rgba(60, 25, 40, 0.14);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: transform 0.09s ease-out;
+}
+.fc-bubble.fc-onplot {
+  left: 0;
+}
+/* ชิดขวาเสมอ ไม่ทับหัวข้อกับปุ่ม ⓘ ทางซ้าย */
+.fc-bubble.fc-onbar {
+  top: -32px;
+  right: 0;
+  left: auto;
+}
+.fc-grow figcaption {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ลูกศรเลื่อนทีละ commit ใต้กราฟ มีทุกไฟล์ ความสูงจึงไม่เปลี่ยน */
+.fc-pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.fc-pager .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+.fc-pager span {
+  margin-left: 4px;
+}
+.fc-pager b {
+  margin-left: auto;
+}
+
+/* ทุก commit ของจุดที่ชี้ในกราฟ มีเฉพาะจอใหญ่ */
+.fc-dotlist {
+  display: none;
+}
+@media (min-width: 1900px) and (min-height: 1000px) {
+  .fc-left {
+    display: flex;
+    flex-direction: column;
+  }
+  .fc-left > .fc-sec:has(.fc-growbox) {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    min-height: 320px;
+  }
+  .fc-left .fc-growbox {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .fc-left .fc-growbox > .fc-step {
+    display: none;
+  }
+  .fc-left .fc-grow {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .fc-left .fc-dotlist {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 4px;
+    min-height: 0;
+    margin-top: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .fc-dotlist button {
+    flex: none;
+    padding: 7px 9px;
+    border: 0;
+    border-radius: 9px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+  }
+  .fc-dotlist button:is(:hover, .on) {
+    background: var(--win2);
+  }
+  .fc-dotlist .fc-step .fc-subject {
+    overflow: visible;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

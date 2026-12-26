@@ -436,9 +436,11 @@
 
 })();
 </script>
-<!-- ?ocr=<สภาพ> เปิดมอคอัประบบ OCR (src/mockups/ocr/main.tsx) ซึ่งเป็นโปรแกรมจริงทั้งตัวกับหน้า OCR ที่ยังไม่ได้ลงโปรแกรม · ไม่ใส่ เปิดโปรแกรมจริงตามเดิม -->
+<!-- ?ocr=<สภาพ> เปิดมอคอัประบบ OCR (src/mockups/ocr/main.tsx) ซึ่งเป็นโปรแกรมจริงทั้งตัวกับหน้า OCR ที่ยังไม่ได้ลงโปรแกรม · ไม่ใส่ เปิดโปรแกรมจริงตามเดิม
+     ?filecard=<0 ถึง 4> มอคกล่องรายละเอียดไฟล์ในผังไฟล์ (docs/mockups/filecard/main.tsx BUGS ข้อ 1214.2 แบบ 1 ลงโปรแกรมจริงแล้ว) -->
 <script type="module">
-  if (new URLSearchParams(location.search).has("ocr")) import("/src/mockups/ocr/main.tsx"); else import("/src/main.tsx");
+  const q = new URLSearchParams(location.search);
+  if (q.has("ocr")) import("/src/mockups/ocr/main.tsx"); else if (q.has("filecard")) import("/docs/mockups/filecard/main.tsx"); else import("/src/main.tsx");
 </script>
 </head>
 <body><div id="root"></div></body>

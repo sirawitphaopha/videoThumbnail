@@ -219,6 +219,7 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | ฟอนต์ Gloock | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Duarte Pires · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Gloock](https://fonts.google.com/specimen/Gloock) |
 | ฟอนต์ DM Serif Display | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Colophon Foundry · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/DM+Serif+Display](https://fonts.google.com/specimen/DM+Serif+Display) |
 | ฟอนต์ Roboto | – | รหัสเรื่องในหน้าตรวจทานปก · Christian Robertson · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Roboto](https://fonts.google.com/specimen/Roboto) |
+| ฟอนต์ Roboto Mono | – | ชื่อไฟล์ในกล่องรายละเอียดของผังไฟล์ · Christian Robertson · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Roboto+Mono](https://fonts.google.com/specimen/Roboto+Mono) |
 | ฟอนต์ Yu Gothic | – | อักษรญี่ปุ่นทั้งโปรแกรมตั้งต้น · JIYUKOBO · ใช้ตัวที่มากับ Windows ไม่ได้แนบไฟล์ | ข้อตกลง MS | [learn.microsoft.com](https://learn.microsoft.com/typography/font-list/yu-gothic) |
 | ฟอนต์ Zen Kaku Gothic New | – | ฟอนต์อักษรญี่ปุ่นที่เลือกได้ · Yoshimichi Ohira · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Zen+Kaku+Gothic+New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New) |
 | ฟอนต์ IBM Plex Sans JP | – | ฟอนต์อักษรญี่ปุ่นที่เลือกได้ · IBM · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/IBM+Plex+Sans+JP](https://fonts.google.com/specimen/IBM+Plex+Sans+JP) |

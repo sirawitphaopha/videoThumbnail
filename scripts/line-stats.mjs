@@ -10,16 +10,20 @@ import { execFileSync, spawnSync } from "child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
+import { packOf } from "./lib/code-bundle.mjs";
 import { classOf } from "./lib/file-class.mjs";
+import { NOTES_ID } from "./lib/file-desc.mjs";
 import { GROUPS, countFile, groupOf } from "./lib/line-count.mjs";
+import { treeCards } from "./lib/tree-cards.mjs";
 import { treeStats } from "./lib/tree-stats.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "src/generated/lineStats.json");
-const TREE = join(ROOT, "src/generated/fileTree.json");
+const TREE = join(ROOT, "src/generated/fileTree.json"),
+  CARDS = join(ROOT, "src/generated/fileCards.json");
 const CACHE = join(ROOT, "node_modules/.cache/line-stats.json");
 /** ขยับเมื่อเปลี่ยนวิธีเก็บข้อมูลผังไฟล์ ทิ้งเฉพาะผลของผัง ไม่ต้องนับย้อนใหม่ทั้งหมด */
-const TREE_RULES = 3;
+const TREE_RULES = 4;
 const RULES = 5; // 5 = แยก Other scripts เป็นห้ากลุ่ม · 3 ขึ้นไป = จัดกลุ่มใหม่ นับไฟล์ทุกชนิด เวลาไทย (BUGS ข้อ 1179) · เปลี่ยนกติกาการนับแล้วขยับเลขนี้ ผลที่เก็บไว้ทิ้งทั้งหมด
 /** ไฟล์ที่ยาวที่สุดเก็บกี่ไฟล์ต่อชนิด */
 const LONGEST = 10;
@@ -181,7 +185,8 @@ function readCache() {
         commits: c.commits ?? {},
         disk: c.disk ?? {},
         days: (c.tree === TREE_RULES && c.days) || {},
-        texts: (c.tree === TREE_RULES && c.texts) || {},
+        texts: (c.tree === TREE_RULES && c.notes === NOTES_ID && c.texts) || {},
+        logs: c.tree === TREE_RULES ? c.logs : undefined,
       };
   } catch {
     /* ยังไม่มี */
@@ -214,10 +219,10 @@ function deltaWriter() {
   };
 }
 
-/** ข้อมูลของหน้าผังไฟล์ ใช้ผลนับที่มีอยู่แล้ว ล้มแล้วกราฟยังใช้ได้ */
+/** ข้อมูลของหน้าผังไฟล์กับกล่องรายละเอียด ใช้ผลนับที่มีอยู่แล้ว ล้มแล้วกราฟยังใช้ได้ */
 function writeTree(points, hashes, cache) {
   try {
-    const { tree, days, texts } = treeStats({
+    const { tree, days, texts, logs } = treeStats({
       root: ROOT,
       git,
       points,
@@ -227,12 +232,17 @@ function writeTree(points, hashes, cache) {
       disk: Object.fromEntries(Object.entries(cache.disk).map(([p, v]) => [p, partLines(v[3] ?? {})])),
       days: cache.days,
       texts: cache.texts,
+      logs: cache.logs,
     });
-    cache.days = days;
-    cache.texts = texts;
+    Object.assign(cache, { days, texts, logs });
     // เครื่องที่ยังไม่เคยนับ โฟลเดอร์นี้ยังไม่มี
     mkdirSync(dirname(TREE), { recursive: true });
     writeFileSync(TREE, JSON.stringify(tree));
+    const parts = Object.fromEntries(Object.entries(cache.disk).flatMap(([p, v]) => (v[3] ? [[p, v[3]]] : [])));
+    writeFileSync(
+      CARDS,
+      JSON.stringify(treeCards({ files: tree.files, logs: logs.logs, texts, parts, packs: packOf(ROOT) })),
+    );
   } catch (e) {
     console.error("เก็บข้อมูลผังไฟล์ไม่สำเร็จ", e?.message ?? e);
   }
@@ -277,7 +287,7 @@ function main() {
   writeTree(points, hashes, cache);
   try {
     mkdirSync(dirname(CACHE), { recursive: true });
-    writeFileSync(CACHE, JSON.stringify({ rules: RULES, tree: TREE_RULES, ...cache }));
+    writeFileSync(CACHE, JSON.stringify({ rules: RULES, tree: TREE_RULES, notes: NOTES_ID, ...cache }));
   } catch {
     /* เก็บผลไม่ได้ รอบหน้าช้าลงเท่านั้น */
   }

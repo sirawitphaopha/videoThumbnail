@@ -6,4 +6,7 @@ node scripts/file-size.mjs --staged
 node scripts/check-rust-guard.mjs --staged
 # Prettier ทั้งโค้ดหน้าจอและสคริปต์ scripts/*.mjs (BUGS ข้อ 1058) ดูเนื้อที่กำลังจะ commit เตือนอย่างเดียว ไม่กัน commit
 node scripts/fmt-edited-ui.mjs --staged
+# ไฟล์ใหม่ยังไม่มีคำแปลชื่อหรือคำอธิบาย (BUGS ข้อ 1225.7) เตือนอย่างเดียว ไม่กัน commit
+node scripts/check-name-words.mjs
+node scripts/check-file-about.mjs --look
 exit 0

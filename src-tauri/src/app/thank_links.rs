@@ -244,6 +244,10 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "fonts.google.com/specimen/Roboto",
         "https://fonts.google.com/specimen/Roboto",
     ),
+    (
+        "fonts.google.com/specimen/Roboto+Mono",
+        "https://fonts.google.com/specimen/Roboto+Mono",
+    ),
     // ฟอนต์อักษรญี่ปุ่น (BUGS ข้อ 1034)
     (
         "learn.microsoft.com/typography/font-list/yu-gothic",

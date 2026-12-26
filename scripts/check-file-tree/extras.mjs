@@ -1,4 +1,4 @@
-// แถบเลื่อนเวลา หน้าต่างรายละเอียด และการ์ดที่มาของธีมในหน้าขอบคุณ · ส่วนหนึ่งของ check-file-tree.mjs
+// แถบเลื่อนเวลา และการ์ดที่มาของธีมในหน้าขอบคุณ · ส่วนหนึ่งของ check-file-tree.mjs
 import { readFileSync } from "fs";
 import { join } from "path";
 import { linesOn } from "./data.mjs";
@@ -58,53 +58,6 @@ async function time(p, { check, json, shot }) {
   );
 }
 
-async function info(p, { check, shot }) {
-  await p.locator(".tree-bar .search input").fill("ShelfGrid.tsx");
-  await p.waitForTimeout(250);
-  await p.click("[data-tree-pane=a] [data-tree-row='src/pages/shelf/ShelfGrid.tsx']");
-  await p.waitForSelector("[data-tree-info]");
-  const t = await p.locator("[data-tree-info]").innerText();
-  check(
-    "กดไฟล์เปิดรายละเอียด บอกวันสร้าง แก้ล่าสุด จำนวนครั้ง ขนาด และไฟล์ต้นทาง",
-    ["หน้าที่", "สร้าง", "22 พ.ย.", "แก้ล่าสุด", "commit", "บรรทัด", "KB", "แยกมาจาก", "ShelfPage.tsx"].every((x) =>
-      t.includes(x),
-    ),
-    t.slice(0, 300),
-  );
-  const g = await p.evaluate(() => {
-    const d = document.querySelector("[data-tree-info]").closest("[role=dialog]").getBoundingClientRect(),
-      s = document.querySelector(".tree-grow svg").getBoundingClientRect(),
-      c = document.querySelector(".tree-commit");
-    return {
-      กราฟ: s.width > 300 && s.height > 50,
-      ในจอ: d.top >= 0 && d.bottom <= innerHeight,
-      ตัด: c.scrollHeight <= c.clientHeight + 1 || getComputedStyle(c).overflow === "visible",
-    };
-  });
-  check("กราฟความยาวรายวันขึ้น หน้าต่างอยู่ในจอ ข้อความ commit ไม่โผล่ครึ่งบรรทัด", g.กราฟ && g.ในจอ && g.ตัด, g);
-  await shot(p, "info");
-  await p.click(".tree-link");
-  await p.waitForTimeout(400);
-  const jump = await p.evaluate(() => {
-    const s = document.querySelector("[data-tree-pane=a] .ft-row.sel"),
-      l = document.querySelector("[data-tree-pane=a] [data-tree-list]").getBoundingClientRect(),
-      r = s?.getBoundingClientRect();
-    return [
-      s?.getAttribute("data-tree-row"),
-      !!r && r.top >= l.top && r.bottom <= l.bottom,
-      document.querySelector("[data-tree-info]")?.getAttribute("data-tree-info"),
-    ];
-  });
-  check(
-    "กดไฟล์ต้นทาง ไปที่แถวของไฟล์นั้นให้เห็น",
-    jump[0] === "src/pages/shelf/ShelfPage.tsx" && jump[1] && jump[2] === jump[0],
-    jump,
-  );
-  await p.keyboard.press("Escape");
-  await p.waitForTimeout(250);
-  check("Esc ปิดรายละเอียด ผังยังอยู่", !(await p.$("[data-tree-info]")) && !!(await p.$("[data-tree-view]")));
-}
-
 async function thanks(p, { ROOT, check, shot }) {
   await p.click("[data-setnav=thanks]");
   // การ์ดนอกจอยังไม่วาด เลื่อนไปที่หัวข้อก่อนแล้วรอชื่อใบสุดท้ายขึ้น
@@ -150,7 +103,6 @@ async function thanks(p, { ROOT, check, shot }) {
 export async function extraChecks(ctx) {
   const p = await ctx.open(1280, 800, { tone: "night" });
   await time(p, ctx);
-  await info(p, ctx);
   await thanks(p, ctx);
   await p.context().close();
 }

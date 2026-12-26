@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <title>เลือกแบบ กล่องรายละเอียดไฟล์</title>
+    <!-- หน้าเลือกแบบกล่องรายละเอียดไฟล์ในผังไฟล์ (BUGS ข้อ 1214.2 · docs/wiki/กล่องรายละเอียดไฟล์.md)
+         แต่ละกรอบคือโปรแกรมจริงขนาดหน้าต่าง 1280 × 800 กล่องแบบใหม่อยู่ docs/mockups/filecard กรอบโหลดเมื่อเลื่อนไปถึง
+         ข้อมูลเก็บใหม่ด้วย node docs/mockups/file-card-data.mjs -->
+    <link rel="stylesheet" href="/node_modules/@fontsource/sarabun/thai-400.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/sarabun/latin-400.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/sarabun/thai-700.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/sarabun/latin-700.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 28px 24px 60px;
+        background: #fffafb;
+        color: #3a2630;
+        font: 16px/1.65 Sarabun, "Noto Sans Thai", Tahoma, sans-serif;
+      }
+      main {
+        width: 1280px;
+        margin: 0 auto;
+        display: grid;
+        gap: 44px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 26px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 20px;
+      }
+      p {
+        margin: 0;
+        color: #6b4f5c;
+      }
+      .top {
+        display: flex;
+        align-items: end;
+        gap: 24px;
+        margin-bottom: 12px;
+      }
+      .top div {
+        flex: 1;
+      }
+      a {
+        flex: none;
+        color: #b0355f;
+      }
+      iframe {
+        display: block;
+        width: 1280px;
+        height: 800px;
+        border: 1px solid #e8cdd6;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>กล่องรายละเอียดไฟล์ 4 แบบ</h1>
+        <p>
+          ทุกกรอบเป็นโปรแกรมจริงที่กดได้ ข้อมูลเป็นของจริงทุกไฟล์ ปิดกล่องแล้วกดไฟล์อื่นในผังได้เลย
+          ทั้งสี่แบบมีข้อมูลและปุ่มเหมือนกัน ต่างกันที่อะไรเด่นที่สุด กรอบในหน้านี้ขนาด 1280 × 800
+          อยากดูตอนจอ 2K กดเปิดเต็มแท็บที่มุมขวาของแต่ละแบบ
+        </p>
+      </header>
+      <section>
+        <div class="top">
+          <div>
+            <h2>กล่องที่ใช้อยู่ตอนนี้</h2>
+            <p>แนวตั้ง ความสูงเปลี่ยนตามข้อมูลของแต่ละไฟล์</p>
+          </div>
+        </div>
+        <iframe loading="lazy" title="กล่องที่ใช้อยู่ตอนนี้" src="theme-live-app.html?filecard=0"></iframe>
+      </section>
+      <section>
+        <div class="top">
+          <div>
+            <h2>แบบ 1 ข้อมูลอยู่ซ้าย แท็บอยู่ขวา เคาะแล้ว 26 ธ.ค. 2569</h2>
+            <p>ประวัติกับกราฟเห็นตลอด ฝั่งขวาเลือกดูภาพรวม เส้นทาง ครอบครัว หรือโค้ด</p>
+          </div>
+          <a href="theme-live-app.html?filecard=1" target="_blank">เปิดเต็มแท็บ</a>
+        </div>
+        <iframe loading="lazy" title="แบบ 1" src="theme-live-app.html?filecard=1"></iframe>
+      </section>
+      <section>
+        <div class="top">
+          <div>
+            <h2>แบบ 2 โค้ดเด่น ข้อมูลเป็นแถบข้าง</h2>
+            <p>เปิดมาเห็นโค้ดทันที ข้อมูลทั้งหมดเรียงในแถบขวา เลื่อนอ่านลงไปได้</p>
+          </div>
+          <a href="theme-live-app.html?filecard=2" target="_blank">เปิดเต็มแท็บ</a>
+        </div>
+        <iframe loading="lazy" title="แบบ 2" src="theme-live-app.html?filecard=2"></iframe>
+      </section>
+      <section>
+        <div class="top">
+          <div>
+            <h2>แบบ 3 กระดานการ์ด</h2>
+            <p>เห็นทุกเรื่องพร้อมกันอย่างละนิด กดหัวการ์ดเพื่อเปิดเรื่องนั้นเต็มกล่อง</p>
+          </div>
+          <a href="theme-live-app.html?filecard=3" target="_blank">เปิดเต็มแท็บ</a>
+        </div>
+        <iframe loading="lazy" title="แบบ 3" src="theme-live-app.html?filecard=3"></iframe>
+      </section>
+      <section>
+        <div class="top">
+          <div>
+            <h2>แบบ 4 กราฟเส้นเวลาเด่น</h2>
+            <p>กราฟใหญ่เต็มความกว้าง กดจุดไหนก็บอกว่าวันนั้นเกิดอะไร ครึ่งล่างสลับระหว่างข้อมูลกับโค้ด</p>
+          </div>
+          <a href="theme-live-app.html?filecard=4" target="_blank">เปิดเต็มแท็บ</a>
+        </div>
+        <iframe loading="lazy" title="แบบ 4" src="theme-live-app.html?filecard=4"></iframe>
+      </section>
+    </main>
+  </body>
+</html>

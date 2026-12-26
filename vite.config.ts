@@ -1,14 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "url";
+import codeBundle from "./scripts/lib/code-bundle.mjs";
 import liveLineStats from "./scripts/lib/live-line-stats.mjs";
 import simGrab from "./scripts/lib/sim-grab.mjs";
 
+const ROOT = fileURLToPath(new URL(".", import.meta.url));
 // หน้าจอของโปรแกรมชั้นหนัง · Tauri เปิดหน้านี้ที่พอร์ต 1420 ตอนทดสอบ
 export default defineConfig({
   // liveLineStats นับบรรทัดโค้ดใหม่เองตอนแก้ไฟล์หรือ commit เฉพาะโหมดพัฒนา (BUGS ข้อ 165) หัวข้อบรรทัดโค้ดในหน้าตั้งค่าขยับตาม
   // simGrab ภาพเต็มจำลองของหน้าเฟรมให้ระบบจำลองหน้าโปรแกรมบนเว็บ เฉพาะเซิร์ฟเวอร์ทดสอบ (BUGS ข้อ 170)
-  plugins: [react(), liveLineStats(fileURLToPath(new URL(".", import.meta.url))), simGrab()],
+  // codeBundle แนบโค้ดให้กล่องรายละเอียดไฟล์เปิดอ่าน (BUGS ข้อ 1225.7)
+  plugins: [react(), liveLineStats(ROOT), codeBundle(ROOT), simGrab()],
   clearScreen: false,
   server: {
     port: 1420,

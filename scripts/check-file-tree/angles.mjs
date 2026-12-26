@@ -209,7 +209,7 @@ async function everySize({ open, check, shot }) {
   await p.context().close();
 }
 
-/** สถานะที่เจอไม่บ่อย ไฟล์ที่ไม่มีแล้ว ไฟล์ยังไม่ commit รูป ชุดไอคอนเดิม กล่อง ⓘ และช่องเลือก */
+/** สถานะที่เจอไม่บ่อย ไฟล์ที่ไม่มีแล้ว ชุดไอคอนเดิม กล่อง ⓘ และช่องเลือก · ไฟล์ที่ยังอยู่ตรวจที่ card.mjs */
 async function everyState({ open, check, json, shot }) {
   const p = await open(1280, 800, { saved: { open: OPEN } });
   const find = async (q) => {
@@ -240,32 +240,6 @@ async function everyState({ open, check, json, shot }) {
   );
   await p.locator(".tree-time .range").focus();
   await p.keyboard.press("End");
-  const pic = json.files.find((f) => f[0].endsWith("icon.png"));
-  await find(pic[0]);
-  const img = await info(pic[0]);
-  check("ไฟล์รูปไม่มีจำนวนบรรทัด บอกแค่ขนาด", /ขนาด\s+[\d,]+ KB/.test(img) && !img.includes("0 บรรทัด"), img);
-  const fresh = json.files.find((f) => f.length > 3 && f[6] === -1 && f[4]);
-  if (fresh) {
-    await find(fresh[0]);
-    check("ไฟล์ที่ยังไม่ commit บอกว่ายังไม่ commit", (await info(fresh[0])).includes("ยังไม่ได้ commit"));
-  }
-  // ข้อความทุกตัวในรายละเอียดของไฟล์ที่หัวไฟล์ยาวที่สุดต้องอยู่ในหน้าต่าง
-  const long = json.files.filter((f) => f.length > 3).sort((a, b) => b[4].length - a[4].length)[0];
-  await find(long[0]);
-  await p.click(`[data-tree-pane=a] [data-tree-row='${long[0]}']`);
-  await p.waitForSelector("[data-tree-info]");
-  const fit = await p.evaluate(() => {
-    const d = document.querySelector("[data-tree-info]").closest("[role=dialog]"),
-      r = d.getBoundingClientRect(),
-      half = [...d.querySelectorAll(".tree-commit, .tree-lead, dd, p")].filter(
-        (e) =>
-          e.scrollWidth > e.clientWidth + 1 ||
-          (getComputedStyle(e).overflow === "hidden" && e.scrollHeight > e.clientHeight + 1),
-      );
-    return { ในจอ: r.top >= 0 && r.bottom <= innerHeight, ล้น: half.map((e) => e.className || e.tagName) };
-  });
-  check("รายละเอียดของไฟล์ที่คำอธิบายยาวที่สุด อยู่ในจอ ไม่มีข้อความโดนตัด", fit.ในจอ && !fit.ล้น.length, fit);
-  await p.keyboard.press("Escape");
   await find("");
   // กล่อง ⓘ ทุกปุ่มของหน้านี้ กับช่องเลือกธีม ต้องกางอยู่ในจอ
   const tips = p.locator("[data-tree-view] [data-info]"),
@@ -293,6 +267,25 @@ async function everyState({ open, check, json, shot }) {
     const r = document.querySelector("[role=listbox]").getBoundingClientRect();
     return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
   });
+  // รูปตัวอย่างของทุกธีมต้องมี ไม่จาง และพื้นตรงกับธีมนั้นจริง
+  const thumbs = await p.evaluate(() =>
+    [...document.querySelectorAll("[role=listbox] [role=option]")].map((o) => {
+      const s = o.querySelector("[data-thumb]");
+      return (
+        s && [
+          s.dataset.thumb,
+          getComputedStyle(s.querySelector("rect")).fill,
+          getComputedStyle(s.parentElement).opacity,
+        ]
+      );
+    }),
+  );
+  check(
+    "ช่องเลือกธีมมีรูปตัวอย่างครบ 22 ธีม",
+    thumbs.length === 22 && thumbs.every((x) => x?.[2] === "1") && new Set(thumbs.map((x) => x?.[0])).size === 22,
+    thumbs,
+  );
+  check("รูปตัวอย่างของ Dracula พื้นตรงกับธีม", thumbs.find((x) => x?.[0] === "dracula")?.[1] === "rgb(40, 42, 54)");
   await shot(p, "menu");
   await p.keyboard.press("Escape");
   check("ช่องเลือกธีมกางอยู่ในจอที่ 1280", menu);

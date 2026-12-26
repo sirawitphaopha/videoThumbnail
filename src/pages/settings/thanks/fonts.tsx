@@ -37,6 +37,13 @@ export const FONT_ROWS: ThanksGroup["rows"] = [
     tag: "OFL",
     url: "fonts.google.com/specimen/Roboto",
   },
+  {
+    icon: <b style={{ fontFamily: "'Roboto Mono'" }}>M</b>,
+    name: "ฟอนต์ Roboto Mono",
+    what: "ชื่อไฟล์ในกล่องรายละเอียดของผังไฟล์\nออกแบบโดย Christian Robertson ใช้ชุดจาก Fontsource",
+    tag: "OFL",
+    url: "fonts.google.com/specimen/Roboto+Mono",
+  },
   // ฟอนต์อักษรญี่ปุ่นที่เลือกได้ในหน้าตั้งค่า หัวข้อฟอนต์ (BUGS ข้อ 1034) · ลิงก์อยู่ THANK_LINKS ของ thank_links.rs
   {
     icon: <b lang="ja">の</b>,

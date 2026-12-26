@@ -1,0 +1,81 @@
+/* กล่องรายละเอียดไฟล์บนหน้าต่างที่ไม่ใหญ่ เช่น 1280 × 800 กับ 1600 × 852 จอใหญ่ไม่โดนไฟล์นี้ (BUGS ข้อ 1225.7)
+   เห็นข้อมูลฝั่งซ้ายครบโดยไม่ต้องเลื่อน อ่านโค้ดได้เต็มความกว้าง และข้อความ commit ได้ทั้งแถว */
+@media (max-width: 1899px), (max-height: 999px) {
+  .dlg:has([data-fcard]:not(.full)) {
+    width: min(100%, clamp(1160px, 94vw, 1500px));
+    height: clamp(592px, 100vh - 64px, 860px);
+  }
+  /* พอวางวันที่ รุ่น และป้ายวันนี้ในแถวเดียว */
+  .dlg:has([data-fcard]) {
+    --fc-side: 338px;
+  }
+  .fcard .fc-left {
+    gap: 14px;
+  }
+  .fcard .fc-left > .fc-sec:has(.fc-growbox) {
+    padding-top: 14px;
+  }
+
+  /* แท็บโค้ด ซ่อนข้อมูลฝั่งซ้าย บรรทัดยาวไม่ต้องเลื่อน */
+  .fc-two:has(> .fc-right > .fc-tab.code) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fc-two:has(> .fc-right > .fc-tab.code) > .fc-left {
+    display: none;
+  }
+  .fcard .fc-two:has(> .fc-right > .fc-tab.code) > .fc-right {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* ข้อความ commit ลงแถวที่สอง ได้ความกว้างทั้งแถว */
+  .fc-log .fc-step {
+    grid-template-columns: 104px auto minmax(0, 1fr) auto auto;
+    gap: 3px 14px;
+  }
+  .fc-log .fc-subject {
+    grid-area: 2 / 2 / 3 / -1;
+    color: var(--txt2);
+  }
+  .fc-log .fc-len {
+    justify-self: end;
+  }
+
+  .fc-back {
+    width: 38px;
+    padding: 0;
+  }
+  .fc-backname {
+    display: none;
+  }
+}
+
+/* หน้าต่างแคบสุดที่โปรแกรมยอมให้ย่อ ชื่อไฟล์หดได้ พจนานุกรมเหลือไอคอน */
+@media (max-width: 1180px) {
+  .fc-head .fc-headleft {
+    flex: 1 1 0;
+  }
+  .fc-headtabs {
+    padding: 0 10px;
+  }
+  .fc-dictname {
+    display: none;
+  }
+  .fc-head > .fc-gap,
+  .fc-head > .fc-tabslot {
+    display: none;
+  }
+}
+
+/* จอ 1920 × 1032 ก็สูงไม่พอให้เกร็ดเป็นการ์ด */
+@media (max-width: 1899px), (max-height: 1200px) {
+  /* เกร็ดสามข้อเป็นแถวเตี้ย ไม่มีพื้น */
+  .fc-left .fc-trivia {
+    gap: 0;
+  }
+  .fc-left .fc-trivia > div {
+    padding: 4px 0;
+    border-radius: 0;
+    background: none;
+  }
+}

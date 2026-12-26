@@ -1,0 +1,198 @@
+/* เส้นทางของไฟล์ ป้ายว่า commit ทำอะไร แถวละหนึ่ง commit และไอคอนไปไฟล์ที่แบ่งออก (BUGS ข้อ 1225.7) */
+/* เส้นทาง */
+.fc-kind {
+  --k: var(--txt3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--k) 72%, var(--txt));
+  background: color-mix(in srgb, var(--k) 16%, var(--win));
+}
+.k-born {
+  --k: seagreen;
+}
+.k-grow {
+  --k: var(--accent);
+}
+.k-edit {
+  --k: royalblue;
+}
+.k-split {
+  --k: darkorange;
+}
+.k-tidy {
+  --k: gray;
+}
+.k-move {
+  --k: mediumpurple;
+}
+.fc-log {
+  display: grid;
+}
+.fc-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fc-step {
+  display: grid;
+  grid-template-columns: 104px 240px 92px 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+}
+.fc-log .fc-step + .fc-step {
+  border-top: 1px solid var(--line);
+}
+/* สีจางเฉพาะในแถว commit */
+.fc-step .fc-when {
+  color: var(--txt2);
+}
+.fc-when > :first-child {
+  text-align: right;
+}
+.fc-when {
+  display: inline-grid;
+  grid-template-columns: 1.1em 2.12em 2.24em 2.56em 0.93em auto;
+  gap: 0.34em;
+  justify-content: start;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fc-delta {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fc-delta .add {
+  color: var(--ok-ink);
+}
+.fc-delta .del {
+  color: var(--bad-ink);
+}
+.fc-len {
+  color: var(--txt2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fc-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-hash {
+  font: 12px var(--mono);
+  color: var(--txt3);
+}
+.fc-step.slim {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 0;
+  font-size: 13px;
+}
+.fc-step.slim .fc-subject {
+  grid-column: 1 / -1;
+  color: var(--txt3);
+}
+
+/* ช่องแคบ เลขบรรทัดอยู่แถวเดียวกับข้อความ วันที่กับเลขรุ่นจึงไม่ชนกัน */
+.fc-growbox > .fc-step.slim .fc-when {
+  grid-column: 2 / -1;
+}
+.fc-growbox > .fc-step.slim .fc-subject {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.fc-growbox > .fc-step.slim .fc-delta {
+  grid-area: 2 / 3;
+}
+
+/* ป้ายนับในหน้าเส้นทาง ตรึงไว้ตอนเลื่อน พื้นทึบ แถวข้างล่างลอดใต้ */
+.fc-sum {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  align-items: center;
+  margin-bottom: -10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win);
+}
+.fc-sum > button:not(.infob) {
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  font: inherit;
+  background: none;
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    transform 0.12s;
+}
+.fc-sum .fc-kind {
+  border: 1px solid transparent;
+}
+.fc-sum button:is(:hover, [aria-pressed="true"]) .fc-kind {
+  border-color: color-mix(in srgb, var(--k) 65%, var(--win));
+}
+.fc-sum.some button[aria-pressed="false"]:not(:hover) {
+  opacity: 0.45;
+}
+.fc-sum > button:not(.infob):active {
+  transform: scale(0.94);
+}
+
+/* ไอคอนไปไฟล์ที่แบ่งออกมา สีเดียวกับป้ายแบ่งออกไป */
+.fc-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  margin-right: 7px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, darkorange 45%, var(--win));
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12.5px;
+  vertical-align: middle;
+  color: color-mix(in srgb, darkorange 72%, var(--txt));
+  background: color-mix(in srgb, darkorange 10%, var(--win));
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.12s;
+}
+.fc-jump:is(:hover, [aria-expanded="true"]) {
+  background: color-mix(in srgb, darkorange 24%, var(--win));
+}
+.fc-jump:active {
+  transform: scale(0.92);
+}
+.infotip.fc-jumpbox {
+  display: grid;
+  gap: 2px;
+  width: 460px;
+  padding: 10px 14px 10px 10px;
+}
+.fc-jumphead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+}
+.fc-jumphead small {
+  font-variant-numeric: tabular-nums;
+  color: var(--txt3);
+}
+
+@media (min-width: 1900px) and (min-height: 1000px) {
+  .fcard .fc-step.slim {
+    font-size: calc(var(--fs) - 1px);
+  }
+  .fc-step {
+    grid-template-columns: 124px 256px 112px 104px minmax(0, 1fr) auto;
+  }
+}
