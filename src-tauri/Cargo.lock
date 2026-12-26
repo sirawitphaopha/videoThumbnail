@@ -2577,7 +2577,7 @@ dependencies = [
 
 [[package]]
 name = "medikammer"
-version = "0.14.3"
+version = "0.14.4"
 dependencies = [
  "av1-grain",
  "base64 0.22.1",
