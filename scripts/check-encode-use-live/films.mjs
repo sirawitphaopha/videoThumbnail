@@ -44,6 +44,20 @@ export function films(temp) {
         name,
         `${picture("3840x2160", 3)} -pix_fmt yuv420p10le -c:v libx265 -preset ultrafast -x265-params log-level=error`,
       ),
+    /** 720p หนึ่งนาที แปลงช้าพอให้ทำอย่างอื่นกับไฟล์ระหว่างนั้น */
+    slow: (name) => make(name, `${picture("1280x720", 60)} ${quick}`),
+    /** ไฟล์ทีวี เวลาเริ่มที่ 5,000 วินาที ครึ่งแรก 25 เฟรม ครึ่งหลัง 50 */
+    tv: (name) => {
+      const parts = [25, 50].map((rate) =>
+        make(
+          `ทีวี-${rate}.ts`,
+          `-f lavfi -i testsrc2=s=640x360:r=${rate}:d=60 ${quick} -g ${rate} -output_ts_offset ${rate === 25 ? 5000 : 5060}`,
+        ),
+      );
+      const all = join(temp, name);
+      writeFileSync(all, Buffer.concat(parts.map((p) => readFileSync(p))));
+      return all;
+    },
     /** ภาพดี เสียงเสียสี่ช่วง หัวเฟรมยังดี ตัวแยกเฟรมจึงไม่ทิ้ง */
     hurt: (name) => {
       const sound = make("เสียงเสีย.ac3", `${tone(4)} -c:a ac3 -b:a 192k`),

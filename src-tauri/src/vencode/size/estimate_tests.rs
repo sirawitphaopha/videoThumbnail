@@ -123,3 +123,106 @@ fn a_calm_film_is_guessed_close() {
         r.size
     );
 }
+
+/// ตั้งบิตเรตไว้แล้ว ขนาดคือบิตเรตคูณเวลา ไม่ใช่เลขที่หักเฟรมหลักออกจากผลลอง (AUDIT encode ข้อ 31)
+#[test]
+fn a_chosen_bitrate_is_the_size() {
+    let measured = Estimate {
+        bytes: 3_800_000_000,
+        low: 3_000_000_000,
+        high: 4_600_000_000,
+        fps: 50.0,
+        seconds: 9000.0,
+    };
+    let mut rate = Rate {
+        mode: "bitrate".into(),
+        ..Rate::default()
+    };
+    let e = as_set(measured.clone(), &rate, 7_200_000_000);
+    assert_eq!((e.bytes, e.low), (7_200_000_000, 3_000_000_000));
+    assert_eq!(e.high, 7_560_000_000);
+    assert_eq!((e.fps, e.seconds), (50.0, 9000.0), "ความเร็วยังมาจากที่ลอง");
+    // ตั้งขนาดไว้ ไม่เกินขนาดที่ตั้ง
+    (rate.mode, rate.size_mb) = ("size".into(), 7000.0);
+    let e = as_set(measured.clone(), &rate, 7_200_000_000);
+    assert_eq!((e.bytes, e.high), (7_000_000_000, 7_000_000_000));
+    rate.mode = "crf".into();
+    assert_eq!(as_set(measured.clone(), &rate, 1), measured);
+}
+
+/// หนังหนึ่งนาทีที่ตั้งบิตเรต คาดไว้ต้องใกล้ของที่ได้จริง
+#[test]
+fn a_film_with_a_chosen_bitrate_is_guessed_close() {
+    let dir = TempDir::new("venc-est-rate");
+    let src = dir.path().join("ต้น.mkv");
+    ffmpeg(
+        "-f lavfi -i testsrc2=s=640x360:r=24:d=60 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -crf 10",
+        &[],
+        &src,
+    );
+    let mut j = job(&src, dir.path(), "x264", "mkv");
+    (j.spec.video.rate.mode, j.spec.video.rate.kbps) = ("bitrate".into(), 1000);
+    let e = guess(&j);
+    let (r, _) = made(&j);
+    let ratio = e.bytes as f64 / r.size as f64;
+    assert!(
+        (0.93..1.07).contains(&ratio),
+        "คาด {} ได้ {}",
+        e.bytes,
+        r.size
+    );
+    assert!(e.high >= r.size, "{e:?} {}", r.size);
+}
+
+/// เสียงที่หัวไฟล์ไม่จดบิตเรต ได้เลขจากของจริง ไม่ใช่ที่เดาตามชนิด (AUDIT encode ข้อ 32)
+#[test]
+fn sound_without_a_bitrate_is_weighed() {
+    let dir = TempDir::new("venc-est-sound");
+    let src = dir.path().join("เสียง.mkv");
+    ffmpeg(
+        "-f lavfi -i testsrc=s=160x90:r=24:d=40 -f lavfi -i anoisesrc=d=40:r=48000:a=0.3 -c:v libx264 -preset ultrafast -c:a flac",
+        &[],
+        &src,
+    );
+    let mut info = source::read(&tools(), &src).unwrap();
+    assert_eq!(info.audio[0].bitrate, None);
+    weigh_sound(&mut info, &tools(), &windows(0.0, 40.0));
+    let told = info.audio[0].bitrate.unwrap() as f64;
+    let only = dir.path().join("เสียง.flac");
+    ffmpeg("-i @ -map 0:a -c copy", &[&src], &only);
+    let real = std::fs::metadata(&only).unwrap().len() as f64 * 8.0 / 40.0;
+    assert!((told / real - 1.0).abs() < 0.03, "วัดได้ {told} จริง {real}");
+}
+
+/// ลองครบแปดช่วงแล้ว ไฟล์ลองต้องไม่เคยอยู่พร้อมกันเกินหนึ่งไฟล์ (AUDIT encode ข้อ 33)
+#[test]
+fn only_one_tried_file_exists_at_a_time() {
+    let dir = TempDir::new("venc-est-room");
+    let src = dir.path().join("ต้น.mkv");
+    ffmpeg(
+        "-f lavfi -i testsrc=s=160x90:r=24:d=40 -pix_fmt yuv420p -c:v libx264 -preset ultrafast",
+        &[],
+        &src,
+    );
+    let work = TempDir::new("venc-est-room-work");
+    let most = std::sync::atomic::AtomicUsize::new(0);
+    let count = |_: Step| {
+        let folders = std::fs::read_dir(work.path()).unwrap().flatten();
+        let files = folders.filter_map(|f| std::fs::read_dir(f.path()).ok());
+        let tried = files
+            .flat_map(Iterator::flatten)
+            .filter(|f| f.file_name().to_string_lossy().contains("partial-try"));
+        most.fetch_max(tried.count(), std::sync::atomic::Ordering::SeqCst);
+    };
+    let cx = Ctx {
+        tools: &tools(),
+        work: work.path(),
+        user_encoders: work.path(),
+        priority: "normal",
+        expect: None,
+        stop: &|| false,
+        emit: &count,
+    };
+    estimate(&job(&src, dir.path(), "x264", "mkv"), &cx).unwrap();
+    assert_eq!(most.into_inner(), 1);
+}

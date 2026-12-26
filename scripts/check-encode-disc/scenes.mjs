@@ -8,6 +8,17 @@ const PAGE = "[data-encodepage]",
       for (const type of ["enter", "drop"])
         window.__emit(`tauri://drag-${type}`, { paths, position: { x: 500, y: 400 } });
     }, paths);
+/** ช่องไฟที่ตาเห็นระหว่างไอคอนเตือนกับตัวหนังสือที่ตามมา หน่วยเป็นจุดของหน้าจอ */
+const iconGap = (t, sel) =>
+  t.page
+    .locator(sel)
+    .first()
+    .evaluate((el) => {
+      const icon = el.querySelector("svg").getBoundingClientRect(),
+        text = document.createRange();
+      text.selectNodeContents(el.querySelector("svg").nextSibling);
+      return Math.round(text.getClientRects()[0].left - icon.right);
+    });
 /** เลือกในดรอปดาวน์ของแถวหนึ่ง */
 const choose = async (t, row, text) => {
   await t.page.click(`[data-enc-out="${row}"] .dd`);
@@ -34,6 +45,7 @@ const film = {
       );
       t.check("เสียงที่แผ่นไม่บอกภาษาพูดตรง ๆ", /ไม่บอกภาษา/.test(rows[2]) && /ไม่มีซับ/.test(rows[2]), rows[2]);
       t.check("บอกว่ามีคลิปสั้นที่ไม่แสดง", await t.says("[data-disc-short]", "31"));
+      t.check("แผ่นที่เปิดได้ครบ ไม่ขึ้นคำเตือน", !(await t.page.locator("[data-disc-broken], [data-disc-over]").count()));
       t.same("ชื่อไฟล์มาจากชื่อแผ่น", await t.page.inputValue(DISC.name), "SOME MOVIE");
       await t.shot("รายชื่อเรื่อง");
       await t.rename("หนังดี");
@@ -72,6 +84,10 @@ const series = {
     await t.part("ทุกตอน", async () => {
       await dropFiles(t, [SERIES]);
       t.check("ลากไฟล์ ISO มาวางแล้วเปิดหน้าต่างเลือกเรื่อง ไม่เข้าคิวทั้งแผ่น", await t.has(DISC.state("list")));
+      t.check("บอกเรื่องที่เปิดไม่ได้", await t.says("[data-disc-broken]", "เปิดไม่ได้ 2 เรื่อง"));
+      t.check("บอกเรื่องที่เกินจำนวนที่แสดง", await t.says("[data-disc-over]", "อีก 3 เรื่อง"));
+      t.same("ไอคอนเตือนห่างจากข้อความ", await iconGap(t, "[data-disc-broken]"), 6);
+      await t.shot("เรื่องที่ไม่ได้แสดง");
       t.same("เลือกทุกตอนให้", (await t.picks()).sort(), [1, 2, 3, 4]);
       await t.page.click(DISC.title(4));
       await t.page.click(DISC.go);
@@ -84,6 +100,21 @@ const series = {
       ]);
       t.same("เข้าคิวครบทุกตอน", (await t.items()).length, 3);
     });
+    await t.part("แผ่นมีรอย", async () => {
+      await t.enc(() => (window.__enc.discScar = 1));
+      await t.insert(SERIES, DISC.iso);
+      await t.has(DISC.state("list"));
+      const before = (await t.items()).length;
+      await t.rename("มีรอย");
+      await t.page.click(DISC.go);
+      t.check("บอกว่าเรื่องไหนมีจุดเสีย หน้าต่างยังเปิด", await t.says("[data-disc-warned]", "มีรอย 01"));
+      t.same("ไอคอนเตือนห่างจากข้อความ แผ่นมีรอย", await iconGap(t, "[data-disc-warned]"), 6);
+      await t.shot("แผ่นมีรอย");
+      t.same("ทุกตอนยังเข้าคิว", (await t.items()).length, before + 4);
+      await t.enc(() => (window.__enc.discScar = null));
+      await t.page.keyboard.press("Escape");
+      await t.gone(DISC.dlg);
+    });
     await t.part("ตอนหนึ่งอ่านไม่ได้", async () => {
       await t.enc(() => (window.__enc.discFail = 2));
       await t.insert(SERIES, DISC.iso);
@@ -92,7 +123,7 @@ const series = {
       await t.page.click(DISC.go);
       t.check("บอกว่าล้มเพราะอะไร หน้าต่างยังเปิด", await t.says(DISC.failed, "อ่านไม่ได้บางช่วง"));
       t.same("ชื่อใหม่ใช้กับทุกตอน", (await t.copies()).at(-1).name, "รอบสอง 02");
-      t.same("ตอนที่เสร็จก่อนล้มยังเข้าคิว", (await t.items()).length, 4);
+      t.same("ตอนที่เสร็จก่อนล้มยังเข้าคิว", (await t.items()).length, 8);
     });
   },
 };

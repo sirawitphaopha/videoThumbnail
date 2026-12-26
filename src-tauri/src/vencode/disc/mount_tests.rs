@@ -18,6 +18,9 @@ fn disc(dir: &TempDir) -> PathBuf {
     let inside = dir.path().join("แผ่น 'ลอง'.iso.dir");
     std::fs::create_dir(&inside).unwrap();
     std::fs::write(inside.join("a.txt"), "สวัสดี").unwrap();
+    // ตัวเขียนแผ่นของ Windows ใช้ไฟล์พักชื่อเดียวกัน สร้างพร้อมกันแล้วบางครั้งล้มด้วย 0xC0AAB138 (BUGS ข้อ 1242)
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock_or_recover();
     windows(MAKE, &iso).unwrap();
     iso
 }

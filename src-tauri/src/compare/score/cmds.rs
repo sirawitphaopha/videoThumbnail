@@ -36,7 +36,7 @@ pub async fn score(app: AppHandle, ask: Ask) -> Result<ScoreRun, Fault> {
         let id = ask.id.clone().unwrap_or_else(|| format!("score {}", ask.b));
         let work = |cx: &Ctx| run(&ask, &all, &origins, cx).map_err(stumbled);
         let (run, ours) = with_ctx(&app, &id, work).map_err(fault)?;
-        if ours && note(&encodes, &ask.b, &run.score) {
+        if ours && !run.partial && note(&encodes, &ask.b, &run.score) {
             shelf::changed(&app);
         }
         Ok(run)

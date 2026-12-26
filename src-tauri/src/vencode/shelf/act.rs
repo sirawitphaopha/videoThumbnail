@@ -8,7 +8,8 @@ use serde::Serialize;
 use super::super::history::{self, Encoded};
 use super::key;
 use super::presence::{Ask, Away};
-use crate::app::outfile::{drive_is_fixed, not_in_use};
+use crate::app::outfile::drive_is_fixed;
+use crate::app::reading;
 use crate::app::winutil::file_id;
 
 /// เรื่องที่ไม่ได้ทำ พร้อมเหตุผล
@@ -153,8 +154,8 @@ fn check(e: &Encoded, all: &[Encoded], needed: &[String]) -> Result<(), &'static
         if std::fs::metadata(rest).is_ok_and(|m| m.len() != was) {
             return Err(CHANGED);
         }
-        if rest.exists() && !not_in_use(rest) {
-            return Err("ไฟล์เปิดอยู่ในโปรแกรมอื่น ปิดก่อนแล้วลองใหม่");
+        if rest.exists() {
+            must_be_free(rest)?;
         }
     }
     // ชื่อต่างกันแต่เป็นไฟล์เดียวกันได้ (hard link ทางลัดของโฟลเดอร์) จึงดูเลขประจำไฟล์ · ไฟล์เดียวกันขนาดเท่ากันเสมอ ไม่ต้องเปิดทุกต้นฉบับ
@@ -166,10 +167,15 @@ fn check(e: &Encoded, all: &[Encoded], needed: &[String]) -> Result<(), &'static
     if !drive_is_fixed(path) {
         return Err("ไดรฟ์นี้ไม่มีถังขยะ ลบแล้วกู้คืนไม่ได้ จึงไม่ลบให้");
     }
-    if !not_in_use(path) {
-        return Err("ไฟล์เปิดอยู่ในโปรแกรมอื่น ปิดก่อนแล้วลองใหม่");
+    must_be_free(path)
+}
+
+fn must_be_free(path: &Path) -> Result<(), &'static str> {
+    if reading::is_free(path) {
+        return Ok(());
     }
-    Ok(())
+    let other = "ไฟล์เปิดอยู่ในโปรแกรมอื่น ปิดก่อนแล้วลองใหม่";
+    Err(reading::by_us(path).map_or(other, |_| reading::BY_US))
 }
 
 #[cfg(test)]

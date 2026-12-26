@@ -204,6 +204,7 @@ fn judged(j: &EncodeJob, file: &Path, frames: u64) -> Result<Vec<Row>, ApplyProb
         untouched: "ต้นฉบับไม่ถูกแตะ",
         split: None,
         notes: &RefCell::default(),
+        before: &std::cell::Cell::default(),
     };
     let want = Expected {
         frames,

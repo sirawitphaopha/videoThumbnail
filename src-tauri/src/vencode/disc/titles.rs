@@ -16,8 +16,22 @@ const SHORT: f64 = 60.0;
 /// แสดงแค่นี้ แผ่นซีรีส์ที่ตอนเยอะสุดราวยี่สิบกว่า
 const MOST: usize = 40;
 
+/// เรื่องที่เจอ กับจำนวนที่ไม่ได้แสดงแยกตามเหตุ
+#[derive(Default)]
+struct Listed {
+    titles: Vec<DiscTitle>,
+    short: usize,
+    broken: usize,
+    over: usize,
+}
+
 pub fn look(tools: &Path, place: &Place, name: String) -> Result<Disc, String> {
-    let (mut titles, short) = match place.kind {
+    let Listed {
+        mut titles,
+        short,
+        broken,
+        over,
+    } = match place.kind {
         DiscKind::Bluray => bluray(tools, &place.root)?,
         DiscKind::Dvd => dvd(tools, &place.root)?,
     };
@@ -27,6 +41,8 @@ pub fn look(tools: &Path, place: &Place, name: String) -> Result<Disc, String> {
         name,
         titles,
         short,
+        broken,
+        over,
     })
 }
 
@@ -38,7 +54,7 @@ fn once(all: Vec<(u32, Vec<Clip>)>) -> Vec<(u32, Vec<Clip>)> {
         .collect()
 }
 
-fn bluray(tools: &Path, root: &Path) -> Result<(Vec<DiscTitle>, usize), String> {
+fn bluray(tools: &Path, root: &Path) -> Result<Listed, String> {
     let all = once(playlist::all(root));
     if all.is_empty() {
         return Err("อ่านรายการเล่นของแผ่นไม่ได้ แผ่นอาจคัดลอกมาไม่ครบ".into());
@@ -51,6 +67,8 @@ fn bluray(tools: &Path, root: &Path) -> Result<(Vec<DiscTitle>, usize), String> 
         .collect();
     let short = total - long.len();
     long.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let over = long.len().saturating_sub(MOST);
+    let asked = long.len() - over;
     let titles = long.into_iter().take(MOST).filter_map(|(no, secs)| {
         let file = playlist_file(root, no);
         let said = run_tool_timeout(
@@ -68,7 +86,13 @@ fn bluray(tools: &Path, root: &Path) -> Result<(Vec<DiscTitle>, usize), String> 
             &serde_json::from_slice(&said.stdout).ok()?,
         ))
     });
-    Ok((titles.collect(), short))
+    let titles: Vec<DiscTitle> = titles.collect();
+    Ok(Listed {
+        broken: asked - titles.len(),
+        titles,
+        short,
+        over,
+    })
 }
 
 pub(super) fn playlist_file(root: &Path, no: u32) -> std::path::PathBuf {
@@ -116,24 +140,51 @@ fn lang_of(v: &Value) -> String {
     }
 }
 
-/// เลขเรื่องของ DVD เรียงติดกันตั้งแต่ 1 ถามจนไม่มี
-fn dvd(tools: &Path, root: &Path) -> Result<(Vec<DiscTitle>, usize), String> {
-    let mut titles = vec![];
-    let mut short = 0;
-    for id in 1..=99 {
-        let Some(title) = dvd_title(tools, root, id)? else {
-            break;
-        };
-        if title.seconds >= SHORT {
-            titles.push(title);
-        } else {
-            short += 1;
+fn dvd(tools: &Path, root: &Path) -> Result<Listed, String> {
+    let folder = root.join("VIDEO_TS");
+    // BUP คือสำเนาของ IFO ที่แผ่นเก็บไว้คนละที่
+    let count = ["VIDEO_TS.IFO", "VIDEO_TS.BUP"]
+        .iter()
+        .find_map(|name| title_count(&std::fs::read(folder.join(name)).ok()?));
+    every(count, &|id| dvd_title(tools, root, id))
+}
+
+/// แผ่นมีกี่เรื่อง จากสารบัญของแผ่น · ช่องที่ 0xC4 บอกเซกเตอร์ของตารางเรื่อง สองไบต์แรกของตารางคือจำนวน
+fn title_count(ifo: &[u8]) -> Option<u32> {
+    if !ifo.starts_with(b"DVDVIDEO-VMG") {
+        return None;
+    }
+    let sector = u32::from_be_bytes(ifo.get(0xC4..0xC8)?.try_into().ok()?);
+    let at = usize::try_from(sector).ok()?.checked_mul(2048)?;
+    let count = u16::from_be_bytes(ifo.get(at..at.checked_add(2)?)?.try_into().ok()?);
+    (1..=99).contains(&count).then_some(count.into())
+}
+
+/// ไล่ครบทุกเรื่องตามสารบัญ เรื่องที่เปิดไม่ได้ข้ามแล้วนับ · เดิมหยุดที่เรื่องแรกที่เปิดไม่ได้ หนังหลักที่อยู่หลังจากนั้นหายไปเงียบ ๆ (AUDIT encode ข้อ 36)
+/// อ่านสารบัญไม่ได้ ถามจนไม่มี
+fn every(
+    count: Option<u32>,
+    ask: &dyn Fn(u32) -> Result<Option<DiscTitle>, String>,
+) -> Result<Listed, String> {
+    let mut found = Listed::default();
+    let mut why = None;
+    for id in 1..=count.unwrap_or(99) {
+        match ask(id) {
+            Ok(Some(title)) if title.seconds >= SHORT => found.titles.push(title),
+            Ok(Some(_)) => found.short += 1,
+            Ok(None) if count.is_none() => break,
+            Ok(None) => found.broken += 1,
+            Err(e) => {
+                found.broken += 1;
+                why = Some(e);
+            }
         }
     }
-    if titles.is_empty() && short == 0 {
-        return Err("อ่านรายชื่อเรื่องในแผ่นไม่ได้ แผ่นอาจคัดลอกมาไม่ครบ".into());
+    if found.titles.is_empty() && found.short == 0 {
+        let unread = "อ่านรายชื่อเรื่องในแผ่นไม่ได้ แผ่นอาจคัดลอกมาไม่ครบ";
+        return Err(why.unwrap_or_else(|| unread.into()));
     }
-    Ok((titles, short))
+    Ok(found)
 }
 
 /// คำสั่งส่วนที่ชี้เรื่องหนึ่งใน DVD ใช้ทั้งตอนถามและตอนคัดลอก

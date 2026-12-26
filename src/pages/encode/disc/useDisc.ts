@@ -19,7 +19,8 @@ export function useDisc(pg: EncodePg, first?: string) {
     [picked, setPicked] = useState<number[]>([]),
     [name, setName] = useState(""),
     [copying, setCopying] = useState<Copying | null>(null),
-    [failed, setFailed] = useState<string[] | null>(null);
+    [failed, setFailed] = useState<string[] | null>(null),
+    [warned, setWarned] = useState<string[]>([]);
   const job = useRef(""),
     stopped = useRef(false);
 
@@ -27,6 +28,7 @@ export function useDisc(pg: EncodePg, first?: string) {
   const insert = (next: string) => {
     setState({ kind: "read" });
     setFailed(null);
+    setWarned([]);
     setAsked(({ turn }) => ({ path: next, turn: turn + 1 }));
   };
   // เปิดแผ่นใหม่ระหว่างอ่านแผ่นเก่า ผลของแผ่นเก่าต้องไม่ทับ
@@ -60,15 +62,19 @@ export function useDisc(pg: EncodePg, first?: string) {
         name.trim(),
         titles.map((t) => t.id),
       ),
-      made: string[] = [];
+      made: string[] = [],
+      told: string[] = [];
     stopped.current = false;
     setFailed(null);
+    setWarned([]);
     try {
       for (const [i, t] of titles.entries()) {
         job.current = `disc-${Date.now()}-${t.id}`;
         setCopying({ n: i + 1, of: titles.length, pct: 0 });
         const pick = { path, title: t.id, seconds: t.seconds, dir: pg.set.dir, name: names[i]! };
-        made.push(await discApi.copy(job.current, pick));
+        const { path: file, notes } = await discApi.copy(job.current, pick);
+        made.push(file);
+        told.push(...notes.map((note) => `${pick.name}  ${note}`));
         if (stopped.current) break;
       }
     } catch (e) {
@@ -77,15 +83,17 @@ export function useDisc(pg: EncodePg, first?: string) {
     }
     job.current = "";
     setCopying(null);
+    setWarned(told);
     // ตอนที่คัดลอกเสร็จก่อนล้มหรือก่อนหยุดยังใช้ได้
     const ok = made.length ? await pg.acts.add(made.map((file) => ({ path: file }))) : false;
-    if (ok && made.length === titles.length) pg.setDlg(null);
+    // มีเรื่องที่ควรรู้ เปิดหน้าต่างค้างไว้ให้อ่านก่อน
+    if (ok && made.length === titles.length && !told.length) pg.setDlg(null);
   };
   const stop = () => {
     stopped.current = true;
     void discApi.stop(job.current);
   };
   const toggle = (id: number) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
-  return { path, insert, state, picked, toggle, name, setName, copying, failed, go, stop } as const;
+  return { path, insert, state, picked, toggle, name, setName, copying, failed, warned, go, stop } as const;
 }
 export type DiscTools = ReturnType<typeof useDisc>;

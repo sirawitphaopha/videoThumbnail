@@ -12,7 +12,7 @@ const title = (id: number, minutes: number): DiscTitle => ({
   audio: [],
   subs: [],
 });
-const disc = (...titles: DiscTitle[]): Disc => ({ kind: "bluray", name: "", titles, short: 0 });
+const disc = (...titles: DiscTitle[]): Disc => ({ kind: "bluray", name: "", titles, short: 0, broken: 0, over: 0 });
 
 test("แผ่นหนังเลือกเรื่องยาวสุดเรื่องเดียว แม้มีรายการเล่นยาวใกล้กัน", () => {
   expect(picksOf(disc(title(800, 120), title(801, 119), title(802, 118), title(5, 20)))).toEqual([800]);

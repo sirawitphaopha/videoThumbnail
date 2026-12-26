@@ -1,15 +1,17 @@
 //! ใส่ข้อมูลรายเฟรมกลับในภาพที่เพิ่งเข้ารหัส (BUGS ข้อ 1169) · เฟรมเท่ากันจับคู่ตามลำดับที่ขึ้นจอ
-//! เฟรมไม่เท่ากันเพราะเปลี่ยนเฟรมเรตหรือต้นฉบับมีจุดเสีย จับคู่กับเฟรมที่เวลาใกล้สุด เฟรมที่ซ้ำได้ข้อมูลชุดเดียวกัน
+//! เฟรมไม่เท่ากันเพราะเปลี่ยนเฟรมเรตหรือต้นฉบับมีจุดเสีย จับคู่ด้วยกติกาเดียวกับตัวกรองเฟรมเรต เฟรมที่ซ้ำได้ข้อมูลชุดเดียวกัน
 use std::path::PathBuf;
 
 use super::boxes::{Badge, Film};
 use super::plan::Dovi;
 use super::{Pulled, av1, hevc};
 use crate::app::finish::{ApplyProblem, fail};
+use crate::vencode::args::VideoJob;
 use crate::vencode::run::Work;
+use crate::vencode::timing::{Rational, Timing};
 use crate::vencode::video_stage::Picture;
 
-/// เวลาของสองไฟล์ต่างกันได้ไม่เกินกี่เฟรมของต้นฉบับ มากกว่านี้คือไม่ใช่เฟรมเดียวกัน
+/// เฟรมที่เลยท้ายต้นฉบับไม่เกินกี่เฟรมของต้นฉบับ ยังใช้ของเฟรมสุดท้าย
 const NEAR: f64 = 1.5;
 /// อยู่กึ่งกลางพอดี ใช้ของเฟรมก่อนหน้า · MKV ปัดเวลาเป็นมิลลิวินาที จึงไม่เคยเท่ากันเป๊ะ
 const TIE: f64 = 0.0015;
@@ -55,23 +57,61 @@ pub(super) fn badge(dv: Dovi, level: u8) -> Vec<u8> {
     out
 }
 
-/// คู่ของแต่ละเฟรมในไฟล์ใหม่ · หาเฟรมที่เวลาใกล้พอไม่ได้คืนจำนวนที่หาไม่ได้
-fn pairs(times: &[f64], pulled: &Pulled, frame: f64) -> Result<Vec<usize>, usize> {
-    if times.len() == pulled.len() {
+/// จังหวะของสองไฟล์ เฟรมต่อวินาที · ไม่มีคือเวลาไม่เท่ากันจริง
+struct Beats {
+    source: Option<f64>,
+    made: Option<f64>,
+}
+
+impl Beats {
+    fn of(v: &VideoJob) -> Self {
+        let source = &v.src.video;
+        Self {
+            source: (!source.vfr).then(|| source.rate.fps()),
+            made: match v.timing {
+                Timing::Constant(rate) => Some(rate.fps()),
+                Timing::Exact => None,
+                Timing::Grid => v.pace().grid.map(Rational::fps),
+            },
+        }
+    }
+
+    /// เฟรมของต้นฉบับที่เวลานี้ลงช่องไหนของไฟล์ใหม่ · อยู่กึ่งกลางพอดีลงช่องหลัง
+    /// MKV ปัดเวลาเป็นมิลลิวินาที จัดกลับลงช่องของต้นฉบับก่อนแบบเดียวกับที่ตัวกรองทำ (filters/pace.rs)
+    fn slot(&self, at: f64, made: f64) -> f64 {
+        let at = self.source.map_or(at, |fps| (at * fps).round() / fps);
+        (at * made + 0.5 + 1e-6).floor()
+    }
+}
+
+/// คู่ของแต่ละเฟรมในไฟล์ใหม่ · source กับ times คือเวลานับจากเฟรมแรก · เฟรมที่อยู่เลยท้ายต้นฉบับหาคู่ไม่ได้ คืนจำนวน
+/// 🔴 ตัวกรอง fps ค้างเฟรมล่าสุดที่เวลาปัดลงช่องแล้ว ไม่ใช่เฟรมที่เวลาใกล้สุด ลองจริง 24 เป็น 60 แบบใกล้สุดผิด 79 จาก 240 เฟรม
+/// เห็นตรงรอยตัดฉาก หนึ่งเฟรมได้ความสว่างของฉากถัดไป (AUDIT encode ข้อ 42) · เฟรมที่เติมในช่วงภาพค้างก็ใช้ของเฟรมก่อนหน้า (ข้อ 43)
+fn pairs(times: &[f64], source: &[f64], beats: &Beats) -> Result<Vec<usize>, usize> {
+    if times.len() == source.len() {
         return Ok((0..times.len()).collect());
     }
-    let (mut near, mut lost, mut all) = (0, 0, vec![]);
-    for at in times {
-        let gap = |i: usize| pulled.since_first(i).map(|t| (t - at).abs());
-        while gap(near + 1).is_some_and(|next| gap(near).is_some_and(|now| next < now - TIE)) {
-            near += 1;
-        }
-        if gap(near).is_none_or(|g| g > frame * NEAR) {
-            lost += 1;
-        }
-        all.push(near);
+    let last = source.last().copied().unwrap_or(0.0);
+    let reach = last + NEAR / beats.source.unwrap_or(24.0).clamp(1.0, 1000.0);
+    let lost = times.iter().filter(|at| **at > reach).count();
+    if lost > 0 || source.is_empty() {
+        return Err(lost.max(1));
     }
-    if lost == 0 { Ok(all) } else { Err(lost) }
+    let ahead = |now: f64, next: f64, at: f64| match beats.made {
+        Some(made) => beats.slot(next, made) <= (at * made).round(),
+        None => (next - at).abs() < (at - now).abs() - TIE,
+    };
+    let mut from = 0;
+    let mut all = Vec::with_capacity(times.len());
+    for at in times {
+        while let Some(next) = source.get(from + 1)
+            && ahead(source[from], *next, *at)
+        {
+            from += 1;
+        }
+        all.push(from);
+    }
+    Ok(all)
 }
 
 /// ใส่ข้อมูลกลับทุกเฟรม · จับคู่เฟรมไม่ได้ บอกแล้วคืนภาพเดิม
@@ -85,8 +125,10 @@ pub fn put(
         fail("tool", title, vec![e, w.untouched.into()])
     };
     let film = Film::open(&picture.path).map_err(bad)?;
-    let frame = 1.0 / w.src.video.fps.clamp(1.0, 1000.0);
-    let from = match pairs(&film.times, pulled, frame) {
+    let source: Vec<f64> = (0..pulled.len())
+        .filter_map(|i| pulled.since_first(i))
+        .collect();
+    let from = match pairs(&film.times, &source, &Beats::of(w.video)) {
         Ok(from) => from,
         Err(lost) => {
             let why = format!(

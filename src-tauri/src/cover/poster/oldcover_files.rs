@@ -2,6 +2,7 @@
 //! แยกจาก oldcover.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) · ไม่พึ่งหน้าต่างโปรแกรม เทสลองกับไฟล์ MKV จริงได้ (ข้อ 840.5)
 use super::attached::{old_covers, verify_cover};
 use super::*;
+use crate::app::reading;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// ที่เก็บปกเดิมกับเจ้าของปก · ผู้เรียกถามจากค่าตั้งและคลังมาให้
@@ -114,8 +115,9 @@ pub(super) fn put_back(
     if !img.exists() {
         return Err("ไฟล์รูปของปกเดิมนี้หายไปแล้ว".into());
     }
-    if !not_in_use(file) {
-        return Err("ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น ปิดโปรแกรมเล่นหนังก่อน".into());
+    if !reading::is_free(file) {
+        let (title, advice) = reading::held(file);
+        return Err(format!("{title} {advice}"));
     }
     let (w, h) = image::image_dimensions(&img).map_err(|e| format!("อ่านรูปปกเดิมไม่ได้ {e}"))?;
     let land = w > h;

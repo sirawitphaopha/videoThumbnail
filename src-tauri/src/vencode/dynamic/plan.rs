@@ -54,6 +54,14 @@ pub fn own_colors(dv: &str) -> bool {
     dv.starts_with("5.") || dv == "10.0"
 }
 
+/// ภาพที่ถอดได้สีเพี้ยน บอกเหตุให้คนอ่าน · ใช้ทุกที่ที่เทียบหรือวัดคะแนนภาพ (AUDIT encode ข้อ 45)
+pub fn odd_colors(dv: &str) -> Option<String> {
+    own_colors(dv).then(|| {
+        let profile = if dv.starts_with("5.") { "5" } else { dv };
+        format!("ไฟล์เป็น Dolby Vision Profile {profile} ตัวถอดแปลงสีให้ไม่ได้")
+    })
+}
+
 /// ตัวเข้ารหัสที่ลองใส่แล้วอ่านกลับครบทุกเฟรม
 const TRIED: [&str; 6] = ["x265", "svt-av1", "aom", "rav1e", "hevc_nvenc", "av1_nvenc"];
 

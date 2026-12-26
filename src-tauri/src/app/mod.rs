@@ -21,6 +21,7 @@ pub mod long_path;
 pub mod moved;
 pub mod outfile;
 pub mod precheck;
+pub mod reading;
 pub mod rename;
 pub mod store;
 pub mod streams;

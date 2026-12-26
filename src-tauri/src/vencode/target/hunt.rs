@@ -18,7 +18,7 @@ use super::search::{MOST, Search};
 use super::{CrfFound, CrfRound, Span, scenes, short_of};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::{drive_letter, eta, fmt_gb, free_space};
-use crate::compare::score::{Film, Miss, Score, Spot};
+use crate::compare::score::{Film, Miss, Score, Spot, unmeasurable};
 
 const UNTOUCHED: &str = "ไฟล์ต้นฉบับไม่ถูกแตะ";
 /// ส่วนของแถบที่การลองใช้ ที่เหลือคาดขนาด
@@ -110,6 +110,8 @@ fn refuse(job: &EncodeJob, src: &SourceInfo) -> Result<(ScoreAim, &'static Codec
         .filter(|p| p.block)
         .map(|p| p.text)
         .collect();
+    // คะแนนของภาพที่สีเพี้ยนเลือกค่าให้ผิด บอกก่อนเริ่ม ไม่ใช่หลังลองไปแล้วหนึ่งฉาก
+    why.extend(unmeasurable(&src.video.dv));
     let codec = codecs::find(&job.spec.video.encoder);
     match (job.spec.video.rate.aim(), codec) {
         (Some(aim), Some(codec)) if why.is_empty() => return Ok((aim, codec)),
@@ -252,3 +254,7 @@ fn plain(span: Span) -> LabScene {
         note: String::new(),
     }
 }
+
+#[cfg(test)]
+#[path = "hunt_tests.rs"]
+mod tests;

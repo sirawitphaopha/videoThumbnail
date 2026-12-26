@@ -6,7 +6,8 @@ use std::path::Path;
 use super::edit::file_name;
 use super::key;
 use super::saved::{Scene, SceneFile};
-use crate::app::outfile::{drive_is_fixed, not_in_use};
+use crate::app::outfile::drive_is_fixed;
+use crate::app::reading;
 use crate::app::winutil::file_id;
 
 /// ดูทุกไฟล์ก่อนส่งไฟล์แรก มีไฟล์ที่ส่งไม่ได้ไม่ส่งเลย · คืนที่อยู่ของไฟล์ที่ไม่อยู่ในโฟลเดอร์แล้ว รวมที่หายไปก่อนหน้านี้
@@ -62,8 +63,9 @@ fn check(scene: &Scene, file: &SceneFile) -> Result<(), &'static str> {
     if !drive_is_fixed(path) {
         return Err("ไดรฟ์นี้ไม่มีถังขยะ ลบแล้วกู้คืนไม่ได้");
     }
-    if !not_in_use(path) {
-        return Err("ไฟล์เปิดอยู่ในโปรแกรมอื่น");
+    if !reading::is_free(path) {
+        let other = "ไฟล์เปิดอยู่ในโปรแกรมอื่น";
+        return Err(reading::by_us(path).map_or(other, |_| reading::BY_US));
     }
     Ok(())
 }

@@ -5,8 +5,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::app::outfile::{
-    ApplyProblem, Run, cancelled, drive_letter, eta, fail, fmt_gb, free_space, not_in_use, run_live,
+    ApplyProblem, Run, cancelled, drive_letter, eta, fail, fmt_gb, free_space, run_live,
 };
+use crate::app::reading;
 use crate::app::tool_reason::is_time_note;
 
 /// ตัวบอกความคืบหน้า (ขั้น เปอร์เซ็นต์ เวลาที่เหลือ ขั้นถัดไป)
@@ -23,16 +24,13 @@ pub fn movie_size(src: &Path) -> Result<u64, ApplyProblem> {
     })
 }
 
-/// ไฟล์ต้องไม่ถูกโปรแกรมอื่นเปิดอยู่
+/// ไฟล์ต้องไม่มีใครเปิดอยู่ ทั้งโปรแกรมอื่นและงานเบื้องหลังของโปรแกรมเอง
 pub fn must_be_free(src: &Path, untouched: &str) -> Result<(), ApplyProblem> {
-    if not_in_use(src) {
+    if reading::is_free(src) {
         return Ok(());
     }
-    Err(fail(
-        "inuse",
-        "ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น",
-        vec!["ปิดโปรแกรมเล่นหนังก่อน แล้วกดลองใหม่".into(), untouched.into()],
-    ))
+    let (title, advice) = reading::held(src);
+    Err(fail("inuse", title, vec![advice, untouched.into()]))
 }
 
 /// ที่ว่างในไดรฟ์ของโฟลเดอร์นี้ต้องพอ

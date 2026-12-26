@@ -6,6 +6,7 @@ use super::Size;
 use super::film::Film;
 use super::glow::Glow;
 use crate::grab::hdr::sdr_pre;
+use crate::vencode::dynamic::plan::odd_colors;
 
 /// ภาพกว้างกว่านี้ต่อความสูงคือจอกว้าง แคบกว่า SQUARE คือหนังสี่ต่อสาม
 const WIDESCREEN: f64 = 1.7;
@@ -71,12 +72,9 @@ impl Look {
             ));
         }
         notes.extend(glow.note(film));
-        if film.info.video.dv.starts_with('5') {
-            // ชั้นภาพของโปรไฟล์นี้ไม่ใช่สีแบบ HDR10 ต้องใช้ข้อมูล Dolby Vision แปลง ซึ่งตัวถอดที่แนบมาไม่ได้ทำ
-            notes.push(
-                "ไฟล์เป็น Dolby Vision Profile 5 ตัวถอดแปลงสีให้ไม่ได้ สีจึงเพี้ยนจากตอนเล่นบนเครื่องที่รองรับ"
-                    .into(),
-            );
+        // ชั้นภาพของโปรไฟล์พวกนี้ไม่ใช่สีแบบ HDR10 ต้องใช้ข้อมูล Dolby Vision แปลง ซึ่งตัวถอดที่แนบมาไม่ได้ทำ
+        if let Some(why) = odd_colors(&film.info.video.dv) {
+            notes.push(format!("{why} สีจึงเพี้ยนจากตอนเล่นบนเครื่องที่รองรับ"));
         }
         Self {
             shown,

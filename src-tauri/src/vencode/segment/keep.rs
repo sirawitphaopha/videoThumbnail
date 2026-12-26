@@ -5,7 +5,7 @@
 //! 🔴 ท่อนเสร็จเมื่อเขียนจบ นับเฟรมครบ ลงดิสก์ เปลี่ยนชื่อ แล้วจึงจด ไฟดับก่อนจดคือยังไม่เสร็จ
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -111,6 +111,8 @@ struct Book {
     stumbled: bool,
     /// เรื่องนี้แบ่งไม่ได้เพราะอะไร รู้หลังลงมือแล้ว
     barred: Option<String>,
+    /// เวลาที่ใช้จนถึงท่อนล่าสุดที่เสร็จ รวมทุกรอบที่ทำ วินาที
+    spent: f64,
     pieces: Vec<Piece>,
 }
 
@@ -118,6 +120,9 @@ struct Book {
 pub(super) struct Parts {
     dir: PathBuf,
     book: Book,
+    /// รอบนี้เริ่มเมื่อไหร่ กับเวลาที่รอบก่อน ๆ ใช้ไปแล้ว
+    begun: Instant,
+    before: f64,
 }
 
 /// โฟลเดอร์ของเรื่องนี้ · เลขเรื่องมาจากไฟล์คิว เอาเฉพาะตัวอักษรกับเลข ชี้ออกนอกโฟลเดอร์ปลายทางไม่ได้
@@ -175,17 +180,24 @@ pub fn doubt(out: &Path, id: &str) {
 
 impl Parts {
     pub fn new(out: &Path, id: &str, w: &Work, basis: Basis, pieces: Vec<Piece>) -> Self {
+        let book = Book {
+            version: VERSION,
+            id: id.into(),
+            title: w.src.name.clone(),
+            ext: w.video.stage_box().0.into(),
+            basis,
+            pieces,
+            ..Book::default()
+        };
+        Self::of(folder(out, id), book)
+    }
+
+    fn of(dir: PathBuf, book: Book) -> Self {
         Self {
-            dir: folder(out, id),
-            book: Book {
-                version: VERSION,
-                id: id.into(),
-                title: w.src.name.clone(),
-                ext: w.video.stage_box().0.into(),
-                basis,
-                pieces,
-                ..Book::default()
-            },
+            dir,
+            begun: Instant::now(),
+            before: book.spent,
+            book,
         }
     }
 
@@ -200,7 +212,7 @@ impl Parts {
         };
         let ours = |b: &Book| b.id == id && b.version == VERSION && !b.pieces.is_empty();
         let book = serde_json::from_slice(&text).ok().filter(ours);
-        Ok(book.map(|book| Self { dir, book }))
+        Ok(book.map(|book| Self::of(dir, book)))
     }
 
     /// สร้างโฟลเดอร์แล้วเขียนสมุดก่อนลงมือท่อนแรก ไฟดับตรงไหนก็ยังรู้ว่าโฟลเดอร์นี้เป็นของเรื่องไหน
@@ -240,6 +252,10 @@ impl Parts {
     }
     pub fn stumbled(&self) -> bool {
         self.book.stumbled
+    }
+    /// เวลาที่รอบก่อน ๆ ใช้ไปกับท่อนที่ยังใช้อยู่ วินาที (AUDIT encode ข้อ 40)
+    pub fn before(&self) -> f64 {
+        self.before
     }
     /// จุดเสียของต้นฉบับทุกท่อนรวมกัน
     pub fn flaws(&self) -> u64 {
@@ -313,6 +329,7 @@ impl Parts {
     pub fn finish(&mut self, n: usize, made: Made) -> Result<(), String> {
         let piece = &mut self.book.pieces[n];
         (piece.bytes, piece.flaws) = (Some(made.bytes), made.flaws);
+        self.book.spent = self.before + self.begun.elapsed().as_secs_f64();
         if self.book.encoder.is_empty() {
             self.book.encoder = made.encoder;
         }

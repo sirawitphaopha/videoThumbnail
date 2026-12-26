@@ -6,13 +6,17 @@ use super::super::known::Origins;
 use super::level::{Level, trim};
 use super::{
     Bout, Film, Miss, Score, ScoreKind, ScoreRun, Side, Tool, measure, one_in, place, refusal,
-    tally,
+    tally, unmeasurable,
 };
+use crate::media::check::fmt_time;
 use crate::vencode::Ctx;
 use crate::vencode::history::Encoded;
 use crate::vencode::lab::reference;
 use crate::vencode::scratch::Scratch;
+use crate::vencode::timing::last_shown;
 
+/// ท้ายเรื่องขาดได้เท่านี้ วินาที
+const SPARE: f64 = 3.0;
 /// จุดบนกราฟ
 const POINTS: usize = 2000;
 /// วัดราวกี่เฟรมที่ขนาด 1080p ภาพใหญ่กว่าวัดน้อยลงตามจำนวนจุดภาพ · ได้ราวห้าถึงแปดเฟรมต่อวินาที หนังสองชั่วโมงใช้ไม่ถึงสิบนาที
@@ -38,6 +42,8 @@ struct Ready {
     level: Level,
     /// เวลาของเฟรมแรกที่เทียบในต้นฉบับ
     from: f64,
+    /// เฟรมเดียวกันในไฟล์ที่เทียบ
+    film_from: f64,
     seconds: f64,
 }
 
@@ -47,6 +53,7 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
     let refused = |why: String| ScoreRun {
         score: Score::refused(kind, why),
         points: vec![],
+        partial: false,
     };
     let ready = match whole.ready(cx, &scratch) {
         Ok(ready) => ready,
@@ -79,12 +86,22 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
         });
     };
     let mut spots = measure(kind, &bout, cx, &mut on)?;
+    let reached = spots.last().map_or(0.0, |spot| spot.at);
+    let partial = whole.stopped_early(cx, &ready, reached, every);
+    if partial {
+        notes.push(format!(
+            "วัดได้ถึง {} จาก {} แล้วอ่านไฟล์ต่อไม่ได้ ไดรฟ์อาจหลุดหรือไฟล์เสีย คะแนนนี้ไม่ใช่ของทั้งเรื่องและไม่ได้จดไว้",
+            fmt_time(reached),
+            fmt_time(ready.seconds)
+        ));
+    }
     for spot in &mut spots {
         spot.at += ready.from;
     }
     Ok(ScoreRun {
         points: tally::points(kind, &spots, POINTS),
         score: Score::of(kind, &spots, notes),
+        partial,
     })
 }
 
@@ -102,10 +119,11 @@ impl From<Miss> for No {
 
 impl Whole<'_> {
     fn ready(&self, cx: &Ctx, scratch: &Scratch) -> Result<Ready, No> {
-        if self.base.info.video.dv.starts_with('5') || self.film.info.video.dv.starts_with('5') {
-            return Err(No::Unfit(
-                "ไฟล์เป็น Dolby Vision Profile 5 ตัวถอดแปลงสีให้ไม่ได้ จึงยังวัดไม่ได้".into(),
-            ));
+        if let Some(why) = [self.base, self.film]
+            .iter()
+            .find_map(|film| unmeasurable(&film.info.video.dv))
+        {
+            return Err(No::Unfit(why));
         }
         let known = self.origins.between(cx.tools, self.base, self.film);
         let agrees = |known: f64| {
@@ -138,8 +156,23 @@ impl Whole<'_> {
             film,
             level,
             from: reference.from,
+            film_from: self.film.first(),
             seconds,
         }))
+    }
+
+    /// วัดจบก่อนเวลาเพราะอ่านไฟล์ต่อไม่ได้ไหม · ffmpeg ล้มหลังได้เฟรมแล้วถือว่าจบปกติ เดิมคะแนนครึ่งเรื่องถูกจดเป็นทั้งเรื่อง (AUDIT encode ข้อ 44)
+    /// ความยาวในหัวไฟล์รวมเสียงที่ยาวกว่าภาพ จึงถามก่อนว่าภาพของสองไฟล์จบตรงนั้นจริงไหม
+    fn stopped_early(&self, cx: &Ctx, ready: &Ready, reached: f64, every: usize) -> bool {
+        let step = every as f64 * ready.base.beat.max(ready.film.beat);
+        let near = |end: f64| end - reached <= step + SPARE;
+        let ends_here = |film: &Film, from: f64| {
+            let info = &film.info;
+            let last = last_shown(cx.tools, &film.path, info.start + info.duration);
+            matches!(last, Ok(Some(at)) if near(at - info.start - from))
+        };
+        !near(ready.seconds)
+            && !(ends_here(self.base, ready.from) && ends_here(self.film, ready.film_from))
     }
 
     /// ดูจากขนาดกับเวลาของสองไฟล์
@@ -187,6 +220,7 @@ impl Whole<'_> {
             film: film_side,
             level,
             from,
+            film_from: from - offset,
             seconds,
         })
     }

@@ -136,3 +136,28 @@ fn packet_times_come_out_in_display_order() {
         "อ่านเวลาไม่ได้เลย เชื่อหัวไฟล์"
     );
 }
+
+/// ไฟล์ทีวีที่เวลาเริ่มไกลจากศูนย์ ต้องได้ดูทั้งเรื่อง ไม่ใช่ต้นเรื่องซ้ำแปดครั้ง (AUDIT encode ข้อ 35)
+#[test]
+fn a_recording_that_starts_late_is_seen_to_the_end() {
+    assert_eq!(spots(0.0, 20.0), "%+30");
+    assert!(spots(40_000.0, 7200.0).starts_with("40000.000%+2,40900.000%+2"));
+    let dir = crate::app::testkit::TempDir::new("timing-late");
+    let film = dir.path().join("ทีวี.ts");
+    crate::vencode::testkit::ffmpeg(
+        "-f lavfi -i testsrc=s=160x90:r=25:d=80 -c:v libx264 -preset ultrafast -g 25 -output_ts_offset 5000",
+        &[],
+        &film,
+    );
+    let info = crate::vencode::source::read(&crate::app::testkit::tools(), &film).unwrap();
+    assert!(info.start > 4999.0, "{}", info.start);
+    let seen = sample(
+        &crate::app::testkit::tools(),
+        &film,
+        info.start,
+        info.duration,
+    )
+    .unwrap();
+    let last = seen.0.iter().flatten().copied().fold(0.0, f64::max);
+    assert!(last > info.start + 65.0, "ดูถึงแค่ {last}");
+}

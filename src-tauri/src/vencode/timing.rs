@@ -113,18 +113,19 @@ impl Timing {
 /// เวลาเฟรมที่สุ่มดูหลายจุดทั้งเรื่อง จุดละรายการ เรียงตามเวลาที่แสดง
 pub struct Sampled(pub(super) Vec<Vec<f64>>);
 
+/// จุดที่ดู เป็นเวลาจริงในไฟล์ · ไฟล์ทีวีกับไฟล์จากแผ่นเริ่มที่หลายหมื่นวินาทีได้ ไม่บวกเวลาเริ่มแล้วได้ต้นเรื่องซ้ำทั้งแปดจุด (AUDIT encode ข้อ 35)
+fn spots(start: f64, duration: f64) -> String {
+    if duration <= 30.0 {
+        return "%+30".into();
+    }
+    let at = |i: i32| format!("{:.3}%+2", start + duration * f64::from(i) / 8.0);
+    (0..8).map(at).collect::<Vec<_>>().join(",")
+}
+
 /// ดู 8 จุด จุดละ 2 วินาที อ่านแค่หัวแพ็กเก็ต ไม่ถอดภาพ · เรื่องสั้นดูทั้งเรื่อง
 /// ถาม ffprobe ครั้งเดียวทั้งแปดจุด เปิดโปรแกรมแปดครั้งช้ากว่าราวเจ็ดเท่า
-pub fn sample(tools: &Path, path: &Path, duration: f64) -> Result<Sampled, String> {
-    let spots = if duration > 30.0 {
-        (0..8)
-            .map(|i| format!("{:.3}%+2", duration * f64::from(i) / 8.0))
-            .collect::<Vec<_>>()
-            .join(",")
-    } else {
-        "%+30".into()
-    };
-    let text = shown_times(tools, path, &spots)?.unwrap_or_default();
+pub fn sample(tools: &Path, path: &Path, start: f64, duration: f64) -> Result<Sampled, String> {
+    let text = shown_times(tools, path, &spots(start, duration))?.unwrap_or_default();
     Ok(Sampled(runs_of(&text)))
 }
 

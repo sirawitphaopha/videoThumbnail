@@ -235,7 +235,7 @@ fn a_new_frame_rate_pairs_by_time() {
     let dir = TempDir::new("venc-dyn-fps");
     let src = film(dir.path(), "ต้น", Sample::default());
     let out = TempDir::new("venc-dyn-fps-out");
-    for (rate, frames, step) in [("12", 24, 2.0), ("48", 96, 0.5)] {
+    for (rate, frames, step) in [("12", 24, 2.0), ("48", 96, 0.5), ("60", 120, 0.4)] {
         let mut j = to(&src, &out, "x265", "mkv");
         j.spec.picture.filters.fps.mode = "cfr".into();
         j.spec.picture.filters.fps.value = rate.into();
@@ -245,8 +245,10 @@ fn a_new_frame_rate_pairs_by_time() {
         for (i, (dv, plus)) in got.dv.iter().zip(&got.plus).enumerate() {
             let (dv, plus) = (dv.unwrap() - DV_FROM, plus.unwrap() - PLUS_FROM);
             assert_eq!(dv, plus, "{rate} เฟรม {i}");
-            let far = (dv as f64 - i as f64 * step).abs();
-            assert!(far <= 1.0, "{rate} เฟรม {i} ได้ของเฟรม {dv}");
+            // เฟรมล่าสุดที่เวลาปัดลงช่องนี้แล้ว (AUDIT encode ข้อ 42)
+            let slot = |k: &u32| (f64::from(*k) / step + 0.5).floor() as usize;
+            let kept = (0..48u32).rev().find(|k| slot(k) <= i).unwrap();
+            assert_eq!(dv, u64::from(kept), "{rate} เฟรม {i}");
         }
     }
 }

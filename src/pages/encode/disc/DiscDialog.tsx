@@ -85,6 +85,12 @@ export default function DiscDialog({ pg, path }: { pg: EncodePg; path?: string }
             <progress max={100} value={copying.pct} aria-label="คัดลอกไปแล้ว" />
           </div>
         )}
+        {tools.warned.map((text) => (
+          <p key={text} className="enc-dlgbad disc-warn" role="alert" data-disc-warned>
+            <IcWarn size={15} />
+            <Phr>{text}</Phr>
+          </p>
+        ))}
         {tools.failed && (
           <p className="enc-dlgbad" role="alert" data-disc-failed>
             <Phr>{tools.failed.join("  ")}</Phr>
@@ -156,7 +162,7 @@ function Titles({ tools, disc }: { tools: DiscTools; disc: Disc }) {
           />
         ))}
         {!disc.titles.length && (
-          <p className="enc-dlgbad disc-none">
+          <p className="enc-dlgbad disc-warn">
             <IcWarn size={15} />
             ในแผ่นไม่มีเรื่องที่ยาวเกินหนึ่งนาที
           </p>
@@ -165,6 +171,17 @@ function Titles({ tools, disc }: { tools: DiscTools; disc: Disc }) {
       {disc.short > 0 && (
         <p className="small" data-disc-short>
           มีคลิปสั้นกว่าหนึ่งนาทีอีก {disc.short} รายการ เช่นเมนูกับโลโก้ ไม่ได้แสดง
+        </p>
+      )}
+      {disc.over > 0 && (
+        <p className="small" data-disc-over>
+          แสดงเรื่องที่ยาวสุด {disc.titles.length} เรื่อง ยังมีอีก {disc.over} เรื่อง
+        </p>
+      )}
+      {disc.broken > 0 && (
+        <p className="enc-dlgbad disc-warn" role="status" data-disc-broken>
+          <IcWarn size={15} />
+          <Phr>{`เปิดไม่ได้ ${disc.broken} เรื่อง จึงไม่ได้แสดง แผ่นอาจมีรอยหรือคัดลอกมาไม่ครบ`}</Phr>
         </p>
       )}
     </>

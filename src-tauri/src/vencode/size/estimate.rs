@@ -1,20 +1,21 @@
 //! คาดขนาดกับเวลาจากการลองเข้ารหัสจริงหลายช่วง แล้วคูณขยายตามความยาว (BUGS ข้อ 1068 1162)
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{known_bytes, out_secs, planned_kbps};
+use super::{known_bytes, need_bytes, out_secs, planned_kbps};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::tools::run_tool_timeout;
 use crate::scene::{SceneJob, coded};
 use crate::vencode::args::{Pass, VideoJob, words};
 use crate::vencode::codecs::Quality;
 use crate::vencode::proc::End;
-use crate::vencode::run::Work;
+use crate::vencode::run::{Work, check_space};
 use crate::vencode::scratch::Scratch;
-use crate::vencode::source::PROBE_TIMEOUT;
-use crate::vencode::spec::EncodeJob;
+use crate::vencode::source::{PROBE_TIMEOUT, SourceInfo};
+use crate::vencode::spec::{EncodeJob, Rate};
 use crate::vencode::{Ctx, Step, card_turn, exe, look, setup, side_files, source, tracks};
 
 /// ขนาดกับเวลาที่คาดจากการลองจริง · คิวจำไว้ในไฟล์ (queue/)
@@ -64,6 +65,9 @@ fn margin(rates: &[f64], mean: f64) -> f64 {
 /// เฟรมหลักของหนังจริงห่างกันได้ถึงเท่านี้ ค่าตั้งต้นของ x264 กับ x265 · ที่มาก่อนเพราะฉากเปลี่ยนอยู่ในช่วงที่ลองแล้ว
 const KEY_EVERY: f64 = 250.0;
 
+/// ตั้งบิตเรตแล้วตัวเข้ารหัสเกินได้ราวหนึ่งในยี่สิบ
+const LOOSE: u64 = 20;
+
 struct Tried {
     bytes: f64,
     /// ขนาดของเฟรมแรก เป็นเฟรมหลักเสมอ อ่านไม่ได้คือศูนย์
@@ -105,6 +109,67 @@ fn first_frame(tools: &Path, file: &Path) -> Option<f64> {
         .ok()
 }
 
+/// เสียงแทร็กหนึ่งในทุกช่วงที่ดู · TrueHD ไม่บอกว่าแพ็กเก็ตยาวเท่าไหร่ จึงนับจากเวลาของแพ็กเก็ตถัดไป
+#[derive(Default)]
+struct Heard {
+    last: Option<(f64, f64)>,
+    secs: f64,
+    bytes: f64,
+}
+
+impl Heard {
+    fn add(&mut self, at: f64, bytes: f64) {
+        // ห่างกว่านี้คือขึ้นช่วงใหม่
+        if let Some((from, size)) = self
+            .last
+            .filter(|(from, _)| (0.0..1.0).contains(&(at - from)))
+        {
+            self.secs += at - from;
+            self.bytes += size;
+        }
+        self.last = Some((at, bytes));
+    }
+
+    fn rate(&self) -> Option<u64> {
+        (self.secs > 0.5).then(|| (self.bytes * 8.0 / self.secs) as u64)
+    }
+}
+
+/// บิตเรตของเสียงที่หัวไฟล์ไม่จด วัดจากแพ็กเก็ตในช่วงเดียวกับที่ลองภาพ ไม่ต้องถอดเสียง (AUDIT encode ข้อ 32)
+/// อ่านไม่ได้ปล่อยว่างไว้ ตัวคิดขนาดเดาตามชนิดเสียงเอง (copied_rate)
+fn weigh_sound(src: &mut SourceInfo, tools: &Path, spots: &[[f64; 2]]) {
+    if src.audio.iter().all(|a| a.bitrate.is_some()) {
+        return;
+    }
+    let span = |[from, to]: &[f64; 2]| format!("{:.3}%+{:.3}", src.start + from, to - from);
+    let spans: Vec<String> = spots.iter().map(span).collect();
+    let mut args: Vec<OsString> = words("-v error -select_streams a -read_intervals")
+        .into_iter()
+        .map(OsString::from)
+        .collect();
+    args.push(spans.join(",").into());
+    args.extend(
+        words("-show_entries packet=stream_index,pts_time,size -of csv=p=0")
+            .into_iter()
+            .map(OsString::from),
+    );
+    args.push(src.path.clone().into());
+    let Ok(said) = run_tool_timeout(tools, "ffprobe", &args, PROBE_TIMEOUT) else {
+        return;
+    };
+    let mut heard: HashMap<u64, Heard> = HashMap::new();
+    for line in String::from_utf8_lossy(&said.stdout).lines() {
+        let mut cells = line.trim_end_matches(',').split(',');
+        let mut number = || cells.next()?.parse::<f64>().ok();
+        if let (Some(stream), Some(at), Some(bytes)) = (number(), number(), number()) {
+            heard.entry(stream as u64).or_default().add(at, bytes);
+        }
+    }
+    for track in src.audio.iter_mut().filter(|a| a.bitrate.is_none()) {
+        track.bitrate = heard.get(&track.stream).and_then(Heard::rate);
+    }
+}
+
 /// ลองเข้ารหัสหลายช่วงด้วยค่าเดียวกับงานจริง แล้วคูณขยายตามความยาว · ไม่เขียนอะไรข้างหนัง
 pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     if let Some(SceneJob::Join(join)) = &job.scene {
@@ -114,9 +179,11 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     let tool = |e: String| fail("other", "คาดขนาดไม่ได้", vec![e]);
     let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);
+    let secs = out_secs(&src, job.cut);
+    let spots = windows(job.cut.map_or(0.0, |c| c[0]), secs);
+    weigh_sound(&mut src, cx.tools, &spots);
     let v = VideoJob::new(job, &src).map_err(tool)?;
     exe::confirm(&v, cx, "ไฟล์ต้นฉบับไม่ถูกแตะ")?;
-    let secs = out_secs(&src, job.cut);
     let t = tracks::resolve(job, &src, v.container);
     let other = known_bytes(&src, &t, job.cut);
     if v.codec.is_copy() {
@@ -134,14 +201,29 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
         });
     }
     let kbps = planned_kbps(job, &src, &t).map_err(tool)?;
+    // ไฟล์ลองอยู่ในโฟลเดอร์ของโปรแกรมบนไดรฟ์ C มีได้ทีละช่วง
+    let one = EncodeJob {
+        cut: spots.first().copied(),
+        ..job.clone()
+    };
+    check_space(need_bytes(&v, &one, &t, None), cx.work, "ไฟล์ต้นฉบับไม่ถูกแตะ")?;
     let scratch = Scratch::new(cx.work, "estimate", cx.work).map_err(tool)?;
-    let spots = windows(job.cut.map_or(0.0, |c| c[0]), secs);
     let mut tried = vec![];
     for (i, spot) in spots.iter().enumerate() {
         let turn = (i, spots.len());
         tried.push(try_spot(&v, job, cx, &scratch, turn, *spot, kbps)?);
     }
-    Ok(sum_up(&tried, &v, v.plan().len(), secs, other))
+    let measured = sum_up(&tried, &v, v.plan().len(), secs, other);
+    // เรื่องสั้นลองมาทั้งเรื่องแล้ว ขนาดที่ได้คือขนาดจริง
+    if spots.len() == 1 {
+        return Ok(measured);
+    }
+    let set = u64::from(kbps) * 125;
+    Ok(as_set(
+        measured,
+        &job.spec.video.rate,
+        (set as f64 * secs) as u64 + other,
+    ))
 }
 
 /// เวลาทั้งงานที่คาดจากการลองช่วงเดียวกลางเรื่อง วินาที · บอกได้แค่ว่างานยาวหรือสั้น ใช้เวลาหนึ่งในแปดของการคาดขนาด
@@ -211,10 +293,13 @@ fn try_spot(
     if p.frame == 0 {
         return Err(tool(format!("ลองที่ {:.0} วินาทีแล้วไม่ได้ภาพ", spot[0])));
     }
+    let first = first_frame(cx.tools, &out).unwrap_or(0.0);
+    // ไม่เสียคุณภาพที่ 4K ช่วงเดียวเกือบหนึ่ง GB เก็บไว้ครบแปดช่วงแล้วไดรฟ์ C เต็มได้ (AUDIT encode ข้อ 33)
+    let _ = std::fs::remove_file(&out);
     let pace = part.pace();
     Ok(Tried {
         bytes: bytes as f64,
-        first: first_frame(cx.tools, &out).unwrap_or(0.0),
+        first,
         frames: p.frame as f64,
         took: t0.elapsed().as_secs_f64(),
         secs: if pace.full {
@@ -251,22 +336,32 @@ fn sum_up(tried: &[Tried], v: &VideoJob, rounds: usize, secs: f64, other: u64) -
     } else {
         1.1
     };
-    let mut e = Estimate {
+    Estimate {
         bytes: size(per_sec),
         low: size(per_sec - spread),
         high: size(per_sec + spread),
         fps,
         seconds: frames / fps.max(0.01) * rounds * checks,
-    };
-    let rate = &v.spec.video.rate;
-    if rate.mode == "size" {
-        // ขนาดถูกล็อกไว้แล้ว ที่ลองบอกได้แค่ความเร็ว
-        let limit = (rate.size_mb * 1e6) as u64;
-        e.bytes = e.bytes.min(limit);
-        e.low = e.low.min(e.bytes);
-        e.high = limit;
     }
-    e
+}
+
+/// ตั้งบิตเรตหรือขนาดไว้แล้ว ขนาดรู้จากที่ตั้ง ที่ลองบอกได้แค่ความเร็ว · planned คือขนาดทั้งไฟล์ตามบิตเรตของภาพ
+/// ที่ลองได้เล็กกว่ายังบอกเป็นช่วงต่ำ ภาพนิ่งหรือดำใช้ไม่ถึงที่ตั้งได้จริง (AUDIT encode ข้อ 31)
+fn as_set(e: Estimate, rate: &Rate, planned: u64) -> Estimate {
+    let (bytes, high) = match rate.mode.as_str() {
+        "bitrate" => (planned, planned + planned / LOOSE),
+        "size" => {
+            let limit = (rate.size_mb * 1e6) as u64;
+            (planned.min(limit), limit)
+        }
+        _ => return e,
+    };
+    Estimate {
+        bytes,
+        low: e.low.min(bytes),
+        high,
+        ..e
+    }
 }
 
 #[cfg(test)]

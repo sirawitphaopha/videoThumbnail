@@ -6,6 +6,7 @@ pub mod cmds;
 mod copy;
 mod find;
 mod guard;
+mod holes;
 mod mount;
 mod playlist;
 #[cfg(test)]
@@ -64,4 +65,8 @@ pub struct Disc {
     pub titles: Vec<DiscTitle>,
     /// เรื่องสั้นที่ไม่ได้แสดง
     pub short: usize,
+    /// เรื่องที่เปิดไม่ได้
+    pub broken: usize,
+    /// เรื่องที่เกินจำนวนที่แสดง
+    pub over: usize,
 }

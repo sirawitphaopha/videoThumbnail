@@ -12,6 +12,7 @@ use crate::app::actlog;
 use crate::app::finish::ApplyProblem;
 use crate::app::jobs::Jobs;
 use crate::app::lock::LockExt;
+use crate::app::reading::reading;
 use crate::app::store::SettingsStore;
 use crate::vencode::auto::{self, Done, When};
 use crate::vencode::cmds::{Before, look_queued, run_queued, settings};
@@ -22,6 +23,9 @@ use crate::vencode::source::{self, SourceInfo};
 use crate::vencode::spec::{EncodeJob, EncodeResult};
 use crate::vencode::target::{CrfFound, cmds::hunt_aloud};
 use crate::vencode::{Ctx, EncodeSet, power, rehearsal, run, shelf};
+
+/// บอกคนที่จะแก้ไฟล์ตอนคิวใช้อยู่
+const CONVERTING: &str = "กำลังแปลงหนังเรื่องนี้ในคิว encode";
 
 pub struct Real(pub AppHandle);
 
@@ -60,12 +64,15 @@ impl Host for Real {
         settings(&self.0)
     }
     fn source(&self, path: &Path) -> Result<SourceInfo, String> {
+        let _open = reading(&path.to_string_lossy(), "กำลังอ่านข้อมูลไฟล์ให้คิว encode");
         source::read(&crate::app::tools::tools_dir(&self.0)?, path)
     }
     fn look(&self, path: &str, stop: Stop) -> Result<EncodeLook, ApplyProblem> {
+        let _open = reading(path, "กำลังหาขอบดำให้คิว encode");
         look_queued(&self.0, path, stop)
     }
     fn estimate(&self, id: &str, job: &EncodeJob, stop: Stop) -> Result<Estimate, ApplyProblem> {
+        let _open = reading(&job.src, CONVERTING);
         run_queued(&self.0, id, job, Before::default(), stop, size::estimate)
     }
     fn hunt(
@@ -75,6 +82,7 @@ impl Host for Real {
         before: Before,
         stop: Stop,
     ) -> Result<CrfFound, ApplyProblem> {
+        let _open = reading(&job.src, CONVERTING);
         run_queued(&self.0, id, job, before, stop, |job, cx| {
             hunt_aloud(&self.0, id, job, cx)
         })
@@ -86,6 +94,7 @@ impl Host for Real {
         before: Before,
         stop: Stop,
     ) -> Result<EncodeResult, ApplyProblem> {
+        let _open = reading(&job.src, CONVERTING);
         let set = self.settings();
         let split = Split {
             id,

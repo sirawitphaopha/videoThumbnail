@@ -191,11 +191,10 @@ pub fn move_no_replace(old: &Path, new: &Path) -> Result<(), RenameProblem> {
     }
     let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
     Err(match code {
-        32 | 33 => problem(
-            "inuse",
-            "ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น",
-            Some("ปิดโปรแกรมเล่นหนังก่อน แล้วกดลองใหม่  แถบนี้ไม่หายเอง".into()),
-        ),
+        32 | 33 => {
+            let (title, advice) = crate::app::reading::held(old);
+            problem("inuse", title, Some(format!("{advice}  แถบนี้ไม่หายเอง")))
+        }
         80 | 183 => problem("duplicate", "ในโฟลเดอร์นี้มีไฟล์ชื่อนี้อยู่แล้ว ตั้งชื่ออื่น", None),
         2 | 3 => problem(
             "missing",

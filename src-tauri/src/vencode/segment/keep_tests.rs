@@ -7,10 +7,7 @@ const ID: &str = "enc-42";
 impl Parts {
     /// ท่อนที่ไม่มีไฟล์จริง
     pub fn on_paper(out: &str, pieces: Vec<Piece>) -> Self {
-        Self {
-            dir: folder(Path::new(out), ID),
-            book: Book { pieces, ..book(0) },
-        }
+        Self::of(folder(Path::new(out), ID), Book { pieces, ..book(0) })
     }
 }
 
@@ -38,10 +35,7 @@ fn book(pieces: usize) -> Book {
 
 /// ท่อนที่วางแผนไว้สามท่อน เสร็จแล้วหนึ่ง
 fn started(out: &Path) -> Parts {
-    let mut parts = Parts {
-        dir: folder(out, ID),
-        book: book(3),
-    };
+    let mut parts = Parts::of(folder(out, ID), book(3));
     parts
         .begin(vec!["ก".into(), "ข".into(), "ค".into()])
         .unwrap();
@@ -154,13 +148,11 @@ fn each_change_has_its_own_reason() {
         tool: tool.into(),
         files: vec![file.into()],
     };
-    let parts = Parts {
-        dir: PathBuf::new(),
-        book: Book {
-            basis: basis("ก", "9.1", "ซับ"),
-            ..book(1)
-        },
+    let own = Book {
+        basis: basis("ก", "9.1", "ซับ"),
+        ..book(1)
     };
+    let parts = Parts::of(PathBuf::new(), own);
     assert_eq!(parts.differs(&basis("ก", "9.1", "ซับ")), None);
     assert!(
         parts
@@ -261,4 +253,20 @@ fn flaws_of_every_piece_are_added_up() {
             .unwrap();
     }
     assert_eq!(open(dir.path()).flaws(), 4);
+}
+
+/// เวลาของทุกรอบรวมกัน ไม่นับช่วงที่ปิดโปรแกรมอยู่ (AUDIT encode ข้อ 40)
+#[test]
+fn time_adds_up_over_every_sitting() {
+    let dir = TempDir::new("venc-keep-time");
+    let mut parts = started(dir.path());
+    assert_eq!(parts.before(), 0.0);
+    assert!(parts.book.spent > 0.0);
+    parts.book.spent = 3600.0;
+    parts.save().unwrap();
+    let mut again = open(dir.path());
+    assert_eq!(again.before(), 3600.0);
+    again.finish(1, made(5)).unwrap();
+    let last = open(dir.path()).before();
+    assert!((3600.0..3660.0).contains(&last), "{last}");
 }

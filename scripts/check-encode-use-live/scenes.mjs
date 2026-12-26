@@ -3,47 +3,26 @@ import { linkSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DATA, sleep } from "../check-encode-live/guard.mjs";
 import { probe, row } from "../check-encode-live/kit.mjs";
+import { busyPoster, estimated, lateStart, typed } from "./later.mjs";
 import { memory } from "./memory.mjs";
+import { poster } from "./poster.mjs";
 
 const sdr = (s) => {
   s.video.hdr = "sdr";
 };
-/** ใส่โปสเตอร์ในไฟล์นี้ด้วยคำสั่งชุดเดียวกับหน้าใส่โปสเตอร์ */
-async function poster(t, film, image) {
-  const { crop } = await t.invoke("poster_open", { path: image }),
-    [x, y, w, h] = crop;
-  await t.invoke("poster_render", {
-    req: {
-      geo: { rotate: 0, flip: false, mode: "crop", x, y, w, h, pad: "#ffffff" },
-      format: "jpg",
-      quality: 90,
-      choose: true,
-      sizes: false,
-    },
-  });
-  return t.invoke("poster_apply", {
-    req: { path: film, output: "mkv", checkSource: false, checkOutput: false, original: "keep" },
-  });
-}
 
 /** ข้อ 17 ใส่โปสเตอร์ให้หนังที่รออยู่ในคิว แล้วค่อยแปลง */
 async function queued({ t, check, add, spec, films, ours }) {
   const film = films.plain("รอในคิว.mkv"),
     { id } = await add(film, spec()),
     size = statSync(film).size;
-  // โปรแกรมเปิดไฟล์ที่เพิ่งใส่คิวหาขอบดำกับทำภาพเล็ก ใส่โปสเตอร์ตอนนั้นไม่ได้ ต้องปล่อยเองในไม่กี่วินาที
-  const image = films.jpg("ปก.jpg"),
-    from = Date.now();
-  let held = "";
-  const put = () =>
-    poster(t, film, image).then(
-      () => true,
-      (e) => ((held = String(e?.message ?? e)), false),
+  // โปรแกรมเปิดไฟล์ที่เพิ่งใส่คิวหาขอบดำกับทำภาพเล็กอยู่ ต้องรอให้เอง ไม่บอกให้ปิดโปรแกรมเล่นหนัง (BUGS ข้อ 1241)
+  const from = Date.now(),
+    said = await poster(t, film, films.jpg("ปก.jpg")).then(
+      () => "",
+      (e) => String(e?.message ?? e),
     );
-  check("โปรแกรมปล่อยไฟล์ในคิวให้ใส่โปสเตอร์ได้", await t.until(put, 20_000, 500), {
-    รอเป็นวินาที: (Date.now() - from) / 1000,
-    ที่บอกครั้งสุดท้าย: held.slice(0, 160),
-  });
+  check("ข้อ 1241 หนังที่เพิ่งเข้าคิว ใส่โปสเตอร์ได้ในครั้งเดียว", said === "", { said, วินาที: (Date.now() - from) / 1000 });
   check("ใส่โปสเตอร์แล้วไฟล์เปลี่ยนจริง", statSync(film).size !== size);
   await t.until(async () => !!(await ours())[0].source, 20_000);
   await t.invoke("venc_queue_start", { ids: [id] });
@@ -302,4 +281,8 @@ export const scenes = [
   { name: "ภาพนิ่ง", run: still },
   { name: "สองเรื่องพร้อมกัน", run: together },
   { name: "ทั้งคลัง", run: library },
+  { name: "โปสเตอร์ตอนแปลง", run: busyPoster },
+  { name: "คาดขนาดตามบิตเรต", run: estimated },
+  { name: "พิมพ์ค่าเพิ่ม", run: typed },
+  { name: "ไฟล์ทีวี", run: lateStart },
 ];

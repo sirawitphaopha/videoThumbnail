@@ -61,20 +61,59 @@ struct Memory {
 pub struct Presence {
     disk: Box<dyn Disk>,
     memory: Mutex<Memory>,
-    /// ไดรฟ์ที่ยังถามค้างอยู่ ไม่ถามซ้อน เรียกหลายครั้งแล้วเธรดไม่กอง
-    asking: Mutex<HashSet<PathBuf>>,
+    /// ไดรฟ์ที่ยังถามค้างอยู่ กับคำถามที่มาทีหลัง ไม่ถามซ้อน เรียกหลายครั้งแล้วเธรดไม่กอง
+    asking: Mutex<HashMap<PathBuf, Question>>,
     late: Box<dyn Fn() + Send + Sync>,
 }
 
-/// คืนไดรฟ์ให้ถามใหม่ได้ แม้เธรดล้มกลางทาง
+/// ไฟล์ที่ถาม กับคนที่รอคำตอบ
+#[derive(Default)]
+struct Question {
+    files: HashSet<PathBuf>,
+    told: Vec<Sender<(PathBuf, Away)>>,
+}
+
+impl Question {
+    fn join(&mut self, other: Self) {
+        self.files.extend(other.files);
+        self.told.extend(other.told);
+    }
+}
+
+/// ไดรฟ์ที่เธรดหนึ่งรับหน้าที่ถามอยู่
 struct Asking {
     of: Arc<Presence>,
     root: PathBuf,
+    /// ไม่มีคำถามรอแล้ว เอาชื่อออกไปแล้ว คนอื่นอาจเริ่มถามไดรฟ์นี้ใหม่
+    over: bool,
 }
 
+impl Asking {
+    /// ตอบคำถามแรก แล้วตอบคำถามที่มาต่อระหว่างนั้นจนหมด · เดิมข้ามไปเฉย ๆ
+    /// สลับหน้าทั่วไปกับผู้ใหญ่ตอนไดรฟ์เพิ่งตื่น เรื่องของหน้าที่สองค้างว่าไดรฟ์ยังไม่ตอบ (AUDIT encode ข้อ 41)
+    fn serve(mut self, first: Question) {
+        let mut next = Some(first);
+        while let Some(question) = next {
+            self.of.ask(&self.root, &question);
+            let mut asking = self.of.asking.lock_or_recover();
+            next = asking
+                .get_mut(&self.root)
+                .map(std::mem::take)
+                .filter(|q| !q.told.is_empty());
+            if next.is_none() {
+                asking.remove(&self.root);
+                self.over = true;
+            }
+        }
+    }
+}
+
+/// คืนไดรฟ์ให้ถามใหม่ได้ แม้เธรดล้มกลางทาง
 impl Drop for Asking {
     fn drop(&mut self) {
-        self.of.asking.lock_or_recover().remove(&self.root);
+        if !self.over {
+            self.of.asking.lock_or_recover().remove(&self.root);
+        }
     }
 }
 
@@ -101,22 +140,29 @@ impl Presence {
         wait: Duration,
     ) -> HashMap<PathBuf, Away> {
         let until = Instant::now() + wait;
-        let mut drives: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+        let mut drives: HashMap<PathBuf, Question> = HashMap::new();
         for path in &paths {
-            let files = drives.entry(root_of(path)).or_default();
-            files.push(path.clone());
+            let question = drives.entry(root_of(path)).or_default();
+            question.files.insert(path.clone());
         }
         let (told, answers) = mpsc::channel();
-        for (root, files) in drives {
-            if !self.asking.lock_or_recover().insert(root.clone()) {
-                continue;
+        for (root, mut question) in drives {
+            question.told.push(told.clone());
+            match self.asking.lock_or_recover().entry(root.clone()) {
+                Entry::Occupied(mut busy) => {
+                    busy.get_mut().join(question);
+                    continue;
+                }
+                Entry::Vacant(free) => {
+                    free.insert(Question::default());
+                }
             }
             let turn = Asking {
                 of: self.clone(),
                 root,
+                over: false,
             };
-            let told = told.clone();
-            std::thread::spawn(move || turn.of.ask(&turn.root, &files, &told));
+            std::thread::spawn(move || turn.serve(question));
         }
         drop(told);
         let mut found = HashMap::with_capacity(paths.len());
@@ -140,16 +186,19 @@ impl Presence {
         found
     }
 
-    fn ask(&self, root: &Path, files: &[PathBuf], told: &Sender<(PathBuf, Away)>) {
+    fn ask(&self, root: &Path, question: &Question) {
+        let files: Vec<&PathBuf> = question.files.iter().collect();
         let tell = |path: &PathBuf, away: Away| {
             let mut memory = self.memory.lock_or_recover();
             memory.seen.insert(path.clone(), away);
             // หมดเวลาแล้วไม่มีคนรับ ยังจำไว้ใช้ครั้งหน้า
-            let _ = told.send((path.clone(), away));
+            for told in &question.told {
+                let _ = told.send((path.clone(), away));
+            }
         };
         // ที่อยู่ที่ไม่มีไดรฟ์ดูไม่ได้ว่าไดรฟ์ต่ออยู่ไหม ดูที่ไฟล์เลย
         if !root.as_os_str().is_empty() && !self.disk.drive(root) {
-            for path in files {
+            for path in &files {
                 tell(path, Away::Drive);
             }
         } else {
@@ -166,18 +215,18 @@ impl Presence {
                 }
             });
         }
-        if self.guessed_wrong(files) {
+        if self.guessed_wrong(&files) {
             (self.late)();
         }
     }
 
     /// คำตอบจริงต่างจากที่บอกหน้าจอไปก่อนหน้า · เหมือนเดิมไม่ปลุก ไม่งั้นไดรฟ์ที่ช้าตลอดทำให้หน้าจอถามวนไม่จบ
-    fn guessed_wrong(&self, files: &[PathBuf]) -> bool {
+    fn guessed_wrong(&self, files: &[&PathBuf]) -> bool {
         let mut memory = self.memory.lock_or_recover();
         let mut wrong = false;
         for path in files {
-            if let Some(guess) = memory.guessed.remove(path) {
-                wrong |= memory.seen.get(path) != Some(&guess);
+            if let Some(guess) = memory.guessed.remove(*path) {
+                wrong |= memory.seen.get(*path) != Some(&guess);
             }
         }
         wrong

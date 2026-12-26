@@ -178,7 +178,7 @@ pub fn read(tools: &Path, path: &Path) -> Result<SourceInfo, String> {
     // ขนาดของสคริปต์ไม่ใช่ขนาดของหนัง เทียบกับไฟล์ใหม่ไม่ได้
     let script = crate::app::frameserver::is_script(path);
     info.size = if script { 0 } else { meta.len() };
-    let seen = timing::sample(tools, path, info.duration)?;
+    let seen = timing::sample(tools, path, info.start, info.duration)?;
     let v = &mut info.video;
     if let Some(frame) = opening_frame(tools, path, &seen)? {
         v.first = frame.time;

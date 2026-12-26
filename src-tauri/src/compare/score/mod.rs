@@ -32,6 +32,7 @@ pub(crate) use side::{Paint, Side};
 
 use super::Size;
 use crate::vencode::Ctx;
+use crate::vencode::dynamic::plan::odd_colors;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -102,6 +103,9 @@ pub struct ScoreRun {
     pub score: Score,
     /// คู่ละ [วินาทีของต้นฉบับ คะแนน] เรียงตามเวลา
     pub points: Vec<[f64; 2]>,
+    /// อ่านไฟล์ไม่จบ คะแนนเป็นของส่วนที่ได้ ห้ามจดเป็นของทั้งไฟล์
+    #[serde(skip)]
+    pub partial: bool,
 }
 
 /// การวัดหนึ่งรอบ · เวลา 0 ของทั้งสองข้างคือเฟรมแรกที่จะเทียบ
@@ -135,6 +139,12 @@ pub(crate) fn measure(
         ScoreKind::Ssimulacra2 | ScoreKind::Butteraugli => crew::measure(kind, bout, cx, on),
         ScoreKind::Vmaf | ScoreKind::Xpsnr => meters::measure(kind, bout, cx, on),
     }
+}
+
+/// สีที่ถอดได้ไม่ใช่สีจริง วัดแล้วได้คะแนนความเหมือนของภาพที่เพี้ยนทั้งคู่ · dv คือโปรไฟล์ Dolby Vision ของไฟล์
+/// หน้าเทียบ ห้องลองค่า และตัวหา crf ถามที่นี่ที่เดียว
+pub(crate) fn unmeasurable(dv: &str) -> Option<String> {
+    odd_colors(dv).map(|why| format!("{why} จึงยังวัดคะแนนไม่ได้"))
 }
 
 /// แบบวัดนี้ใช้กับภาพคู่นี้ไม่ได้เพราะอะไร

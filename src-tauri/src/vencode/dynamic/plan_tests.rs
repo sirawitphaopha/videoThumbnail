@@ -184,3 +184,13 @@ fn copying_and_ordinary_movies_need_nothing() {
     assert_eq!(wanted(&VideoJob::new(&j, &v).unwrap()), Wanted::default());
     assert!(told(&to("x265", "mkv"), &paper()).is_empty());
 }
+
+/// โปรไฟล์ที่ถอดธรรมดาแล้วสีเพี้ยนมีสองตัว บอกชื่อตามที่คนเรียก (AUDIT encode ข้อ 45)
+#[test]
+fn only_two_profiles_come_out_with_odd_colors() {
+    for dv in ["", "7.6", "8.1", "8.4", "10.1", "10.4"] {
+        assert_eq!(odd_colors(dv), None, "{dv}");
+    }
+    assert!(odd_colors("5.0").unwrap().contains("Profile 5 "));
+    assert!(odd_colors("10.0").unwrap().contains("Profile 10.0 "));
+}

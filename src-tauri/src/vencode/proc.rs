@@ -78,7 +78,7 @@ impl Log {
     }
 
     /// ข้อผิดพลาดที่ตัดป้ายหน้าบรรทัดกับบรรทัดซ้ำความออก · ไม่มีเลยใช้ทุกบรรทัด
-    fn causes(&self) -> Vec<String> {
+    pub(super) fn causes(&self) -> Vec<String> {
         let real: Vec<String> = self
             .errors
             .iter()

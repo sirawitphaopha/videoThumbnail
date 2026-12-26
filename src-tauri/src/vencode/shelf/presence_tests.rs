@@ -155,3 +155,36 @@ fn two_thousand_real_files_answer_at_once() {
     });
     assert!(took < Duration::from_millis(500), "{took:?}");
 }
+
+/// หน้าที่สองถามไดรฟ์ที่หน้าแรกรออยู่ คนละไฟล์กัน ต้องได้คำตอบของตัวเองด้วย (AUDIT encode ข้อ 41)
+#[test]
+fn a_second_question_waits_its_turn_on_the_same_drive() {
+    let b = bench();
+    assert_eq!(b.look(&["H:\\ทั่วไป.mkv"], SHORT), [Away::Slow]);
+    assert_eq!(
+        b.look(&["H:\\ผู้ใหญ่.mkv", "H:\\หาย.mkv"], SHORT),
+        [Away::Slow, Away::Slow]
+    );
+    b.wake();
+    assert_eq!(b.late(), 2, "ปลุกหน้าจอให้ทั้งสองคำถาม");
+    assert_eq!(
+        b.look(&["H:\\ผู้ใหญ่.mkv", "H:\\หาย.mkv"], SHORT),
+        [Away::No, Away::Gone],
+        "จำคำตอบไว้แล้ว ไม่ต้องสลับหน้าใหม่"
+    );
+    b.wake();
+}
+
+/// ไดรฟ์ตื่นทันเวลา คนที่ถามทีหลังได้คำตอบในรอบเดียวกัน
+#[test]
+fn a_waiting_question_is_answered_as_soon_as_the_drive_wakes() {
+    let b = bench();
+    assert_eq!(b.look(&["H:\\ก.mkv"], SHORT), [Away::Slow]);
+    let gate = b.disk.awake.clone();
+    let opener = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        gate.set(true);
+    });
+    assert_eq!(b.look(&["H:\\ข.mkv"], Duration::from_secs(60)), [Away::No]);
+    opener.join().unwrap();
+}

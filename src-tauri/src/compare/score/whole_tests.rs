@@ -21,6 +21,7 @@ fn ready(seconds: f64, width: u32, height: u32) -> Ready {
         film: side,
         level,
         from: 0.0,
+        film_from: 0.0,
         seconds,
     }
 }
@@ -51,4 +52,64 @@ fn a_scene_keeps_to_its_budget() {
     assert_eq!(one_in(96.0, size(3840, 2160), 32.0), 12);
     assert_eq!(one_in(96.0, size(320, 180), 32.0), 3);
     assert_eq!(one_in(24.0, size(1920, 1080), 32.0), 1);
+}
+
+/// หนังทดสอบ ภาพยาว video วินาที เสียงยาว sound วินาที
+fn film(dir: &std::path::Path, name: &str, video: u32, sound: u32) -> std::path::PathBuf {
+    let to = dir.join(name);
+    crate::vencode::testkit::ffmpeg(
+        &format!(
+            "-f lavfi -i testsrc=s=160x90:r=24:d={video} -f lavfi -i sine=d={sound} -c:v libx264 -preset ultrafast -g 24 -c:a aac"
+        ),
+        &[],
+        &to,
+    );
+    to
+}
+
+/// ไฟล์ขาดกลางเรื่อง วัดได้แค่ครึ่ง ต้องบอกและไม่นับเป็นของทั้งเรื่อง · เสียงยาวกว่าภาพไม่ใช่ไฟล์ขาด (AUDIT encode ข้อ 44)
+#[test]
+fn half_a_film_is_not_scored_as_the_whole() {
+    let dir = crate::app::testkit::TempDir::new("score-half");
+    let base = film(dir.path(), "ต้น.mkv", 20, 20);
+    let long_sound = film(dir.path(), "เสียงยาว.mkv", 20, 40);
+    let torn = dir.path().join("ขาด.mkv");
+    let whole = std::fs::read(&base).unwrap();
+    std::fs::write(&torn, &whole[..whole.len() / 2]).unwrap();
+    let work = crate::app::testkit::TempDir::new("score-half-work");
+    let tools = crate::app::testkit::tools();
+    let cx = Ctx {
+        tools: &tools,
+        work: work.path(),
+        user_encoders: work.path(),
+        priority: "normal",
+        expect: None,
+        stop: &|| false,
+        emit: &|_| {},
+    };
+    let open = |path: &std::path::Path| {
+        Film::new(crate::vencode::source::read(&tools, path).unwrap().into())
+    };
+    let run = |a: &std::path::Path, b: &std::path::Path| {
+        let (base, film) = (open(a), open(b));
+        let whole = Whole {
+            base: &base,
+            film: &film,
+            offset: Some(0.0),
+            origins: &Origins::default(),
+            made: None,
+        };
+        score(ScoreKind::Xpsnr, &whole, &cx, "ลอง").unwrap()
+    };
+    let half = run(&base, &torn);
+    assert!(half.partial, "{:?}", half.score);
+    let told = half.score.notes.join(" ");
+    assert!(
+        told.contains("วัดได้ถึง") && half.score.mean.is_some(),
+        "{told}"
+    );
+    let fine = run(&base, &base);
+    assert!(!fine.partial, "{:?}", fine.score.notes);
+    let sound = run(&long_sound, &long_sound);
+    assert!(!sound.partial, "{:?}", sound.score.notes);
 }

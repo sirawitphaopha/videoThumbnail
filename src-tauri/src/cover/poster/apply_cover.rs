@@ -4,6 +4,7 @@ use super::attached::{old_covers, verify_cover};
 use super::cover_plan::{plan_cover, propedit_args};
 use super::*;
 use crate::app::precheck::{EmitFn, ReadAll, read_all};
+use crate::app::reading;
 
 /// เก็บปกเดิมของไฟล์นี้ก่อนแก้ (รายการไฟล์แนบ เลขที่จะหาย ลายนิ้วมือของรูปใหม่) คืนจำนวนที่เก็บ · ตัวจริงคือ oldcover::keep_old
 pub(crate) type KeepOldFn<'a> =
@@ -101,12 +102,13 @@ pub(crate) fn replace_cover(
         ));
     }
     // เช็กซ้ำตรงจังหวะที่เขียนจริง · ตรวจไฟล์ต้นทางของไฟล์ใหญ่ใช้หลายนาที ระหว่างนั้นผู้ใช้อาจเปิดหนังเรื่องนี้ดู (ผู้ช่วยตรวจโค้ดเจอ)
-    if !not_in_use(src) {
+    if !reading::is_free(src) {
+        let (title, advice) = reading::held(src);
         return Err(fail(
             "inuse",
-            "ไฟล์ถูกเปิดอยู่ในโปรแกรมอื่น",
+            title,
             vec![
-                "ถูกเปิดระหว่างตรวจไฟล์ต้นทาง ยังไม่ได้แก้ไฟล์ ปิดโปรแกรมเล่นหนังก่อน แล้วกดลองใหม่".into(),
+                format!("ถูกเปิดระหว่างตรวจไฟล์ต้นทาง ยังไม่ได้แก้ไฟล์ {advice}"),
                 untouched.to_string(),
             ],
         ));

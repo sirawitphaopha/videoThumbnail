@@ -44,7 +44,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.disc-none {
+/* ไอคอนเตือนกับข้อความ ห่างกันเท่ากันทุกที่ในหน้าต่างนี้ */
+.disc-warn {
   display: flex;
   align-items: center;
   gap: 6px;

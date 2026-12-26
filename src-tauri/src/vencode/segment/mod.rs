@@ -149,6 +149,7 @@ fn divided(
         }
     })?;
     note_flaws(w, parts.flaws());
+    w.before.set(parts.before());
     Ok(Some(Picture {
         path,
         frames: parts.frames(),

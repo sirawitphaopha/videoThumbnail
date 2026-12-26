@@ -128,11 +128,19 @@ fn stopping_mid_piece_goes_on_from_the_finished_ones() {
     let first = folder_of(dir.path()).join("0001.mkv");
     let before = std::fs::metadata(&first).unwrap().modified().unwrap();
 
+    // รอบก่อนใช้ไปหนึ่งพันวินาที ต้องรวมกับรอบนี้ (AUDIT encode ข้อ 40)
+    let book = folder_of(dir.path()).join("segments.json");
+    let mut page: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&book).unwrap()).unwrap();
+    assert!(page["spent"].as_f64().unwrap() > 0.0);
+    page["spent"] = 1000.0.into();
+    std::fs::write(&book, page.to_string()).unwrap();
     let steps: RefCell<Vec<Step>> = RefCell::default();
     let made = run_split(&j, &two_seconds(), &|| false, &|s| {
         steps.borrow_mut().push(s)
     })
     .unwrap();
+    assert!((1000.0..1600.0).contains(&made.took), "{}", made.took);
     assert!(
         made.notes.is_empty(),
         "เรื่องปกติไม่ขึ้นเป็นคำเตือน {:?}",

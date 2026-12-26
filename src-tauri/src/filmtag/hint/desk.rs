@@ -18,6 +18,7 @@ use crate::app::actlog;
 use crate::app::jobs::Jobs;
 use crate::app::library::id_of;
 use crate::app::lock::LockExt;
+use crate::app::reading::reading;
 use crate::app::store::SettingsStore;
 use crate::app::tools::tools_dir;
 use crate::filmtag::book::Place;
@@ -165,6 +166,7 @@ impl Shop {
         progress: &dyn Fn(Progress),
     ) -> Result<(), Miss> {
         let broken = |why: String| Miss::Broken(why);
+        let _open = reading(&job.path, "กำลังให้ AI ดูหนังเรื่องนี้");
         let desk = Desk::of(&self.0).map_err(broken)?;
         let tools = tools_dir(&self.0).map_err(broken)?;
         let (mut film, own) =

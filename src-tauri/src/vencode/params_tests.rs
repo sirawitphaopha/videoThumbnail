@@ -143,3 +143,36 @@ fn typed_extra_cannot_add_a_second_output() {
         assert!(split_extra(bad).is_err(), "{bad}");
     }
 }
+
+/// ใส่ป้ายสตรีมต่อท้ายหรือใช้อีกชื่อ ก็ทับช่องบนจอไม่ได้ (AUDIT encode ข้อ 34)
+#[test]
+fn typed_extra_cannot_replace_what_the_screen_sets() {
+    let why = |text: &str| split_extra(text).unwrap_err();
+    for text in [
+        "-crf:v 10",
+        "-b:v:0 5M",
+        "-c:v:0 libx265",
+        "-filter:v null",
+        "-r:v 30",
+    ] {
+        assert!(why(text).contains("โปรแกรมตั้งให้เอง"), "{text}");
+    }
+    assert!(why("-vframes 100").contains("ไม่เต็มเรื่อง"));
+    assert!(why("-frames:v 100").contains("ไม่เต็มเรื่อง"));
+    assert!(why("-fs 100M").contains("ไม่เต็มเรื่อง"));
+    assert!(why("-s 1280x720").contains("ย่อขนาด"));
+    for text in ["-cq 10", "-q:v 2", "-qp 20", "-global_quality 20"] {
+        assert!(why(text).contains("คุณภาพ"), "{text}");
+    }
+    assert!(why("-maxrate 5M").contains("เพดานบิตเรต"));
+    // ชื่อที่ขึ้นต้นเหมือนกันแต่เป็นคนละตัวเลือก และค่าติดลบที่มีเครื่องหมาย : ยังใช้ได้
+    for text in [
+        "-bf 3",
+        "-refs 4",
+        "-sc_threshold 40",
+        "-qmin 5",
+        "-deblock -1:-1",
+    ] {
+        assert!(split_extra(text).is_ok(), "{text}");
+    }
+}

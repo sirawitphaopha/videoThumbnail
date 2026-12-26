@@ -6,7 +6,7 @@ use super::filters::Pace;
 use super::proc::{self, End};
 use super::rest::Rest;
 use super::run::Work;
-use super::source::SourceInfo;
+use super::source::{AudioTrack, SourceInfo};
 use super::spec::EncodeJob;
 use super::tracks::{Tracks, converted_codec};
 use crate::app::finish::{ApplyProblem, fail};
@@ -18,6 +18,9 @@ pub use estimate::{Estimate, estimate, quick_seconds};
 const MIN_KBPS: f64 = 24.0;
 /// เล็งต่ำกว่าเพดานเล็กน้อย ตัวเข้ารหัสสองรอบคลาดได้ราวหนึ่งในร้อย
 const AIM: f64 = 0.985;
+
+/// DTS บนแผ่นใช้บิตเรตนี้แทบทุกแผ่น
+const DTS: f64 = 1_509_000.0;
 
 /// ความยาวของไฟล์ใหม่ วินาที
 pub fn out_secs(src: &SourceInfo, cut: Option<[f64; 2]>) -> f64 {
@@ -35,7 +38,7 @@ pub fn known_bytes(src: &SourceInfo, t: &Tracks, cut: Option<[f64; 2]>) -> u64 {
         .audio
         .iter()
         .map(|a| match &a.convert {
-            None => a.src.bitrate.map_or(192_000.0, |b| b as f64),
+            None => copied_rate(a.src),
             Some(spec) => {
                 let set = spec.p.get("bitrate").and_then(|v| {
                     v.as_f64()
@@ -49,7 +52,7 @@ pub fn known_bytes(src: &SourceInfo, t: &Tracks, cut: Option<[f64; 2]>) -> u64 {
                     "aac" | "opus" | "mp3" | "ac3" | "eac3" => {
                         set.map_or(ch * 96_000.0, |k| k * 1000.0)
                     }
-                    _ => ch * hz * f64::from(a.src.bits.unwrap_or(24)) * 0.6,
+                    _ => squeezed(ch * hz * f64::from(a.src.bits.unwrap_or(24))),
                 }
             }
         })
@@ -57,6 +60,30 @@ pub fn known_bytes(src: &SourceInfo, t: &Tracks, cut: Option<[f64; 2]>) -> u64 {
     // ซับข้อความเล็กจนไม่นับ ซับภาพราว 30 kbps
     let subs = t.subs.iter().filter(|s| !s.src.text).count() as f64 * 30_000.0;
     ((rate + subs) * secs / 8.0) as u64
+}
+
+/// เสียงไม่เสียคุณภาพบีบได้ราวหกในสิบของเสียงดิบ
+fn squeezed(raw: f64) -> f64 {
+    raw * 0.6
+}
+
+/// บิตเรตของเสียงที่คัดลอก · ไฟล์ที่ไม่ได้ทำด้วย mkvmerge มักไม่จดของ TrueHD FLAC กับ DTS-HD ไว้ จึงเดาตามชนิด
+/// เดิมเดาเท่ากันหมดที่ 192 kbps TrueHD สองชั่วโมงขาดไปกว่า 3 GB (AUDIT encode ข้อ 32)
+fn copied_rate(a: &AudioTrack) -> f64 {
+    if let Some(told) = a.bitrate {
+        return told as f64;
+    }
+    let ch = f64::from(a.channels.max(1));
+    let hz = f64::from(if a.rate > 0 { a.rate } else { 48_000 });
+    let raw = ch * hz * f64::from(a.bits.unwrap_or(24));
+    match a.codec.as_str() {
+        "truehd" | "mlp" | "flac" | "alac" | "wavpack" | "tta" | "ape" => squeezed(raw),
+        "dts" if a.profile.contains("MA") => squeezed(raw).max(DTS),
+        "dts" => DTS,
+        "ac3" | "eac3" if a.channels > 2 => 640_000.0,
+        codec if codec.starts_with("pcm") => raw,
+        _ => ch * 96_000.0,
+    }
 }
 
 /// ส่วนที่กล่องไฟล์ใช้เอง · TS ห่อทุก 184 ไบต์ด้วยหัว 4 ไบต์ และเติมท้ายเฟรมให้เต็มห่อ

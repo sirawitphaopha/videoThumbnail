@@ -109,3 +109,28 @@ fn space_covers_both_copies() {
         "ไม่เผื่อจนเครื่องที่พอแล้วเริ่มไม่ได้"
     );
 }
+
+/// หัวไฟล์ไม่จดบิตเรตของเสียง เดาตามชนิด ไม่ใช่ 192 kbps ทุกแบบ (AUDIT encode ข้อ 32)
+#[test]
+fn copied_sound_without_a_bitrate_is_guessed_by_its_kind() {
+    let track = |codec: &str, profile: &str, channels: u32, bits: Option<u32>| AudioTrack {
+        codec: codec.into(),
+        profile: profile.into(),
+        channels,
+        bits,
+        rate: 48_000,
+        ..AudioTrack::default()
+    };
+    let kbps = |a: AudioTrack| (copied_rate(&a) / 1000.0).round() as u32;
+    assert_eq!(kbps(track("truehd", "", 6, Some(24))), 4147);
+    assert_eq!(kbps(track("flac", "", 2, Some(16))), 922);
+    assert_eq!(kbps(track("dts", "DTS-HD MA", 6, Some(24))), 4147);
+    assert_eq!(kbps(track("dts", "DTS", 6, None)), 1509);
+    assert_eq!(kbps(track("ac3", "", 6, None)), 640);
+    assert_eq!(kbps(track("aac", "LC", 2, None)), 192);
+    assert_eq!(kbps(track("pcm_s16le", "", 2, Some(16))), 1536);
+    // จดไว้ใช้ที่จด
+    let mut told = track("truehd", "", 8, Some(24));
+    told.bitrate = Some(3_000_000);
+    assert_eq!(kbps(told), 3000);
+}

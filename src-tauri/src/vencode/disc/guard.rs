@@ -41,6 +41,8 @@ fn biggest(place: &Place) -> Option<PathBuf> {
         .map(|f| f.path())
 }
 
+/// DVD จดธงไว้ที่หัวของก้อนภาพ เสียง และซับ · ก้อนหัวระบบ 0xBB ก้อนเติมที่ว่าง 0xBE และก้อนนำทาง 0xBF ไม่มีธงนี้
+/// ก้อนเติมที่ว่างมีแต่ 0xFF ตรงนั้น นับด้วยแล้วแผ่นที่ไม่ได้ล็อกถูกบอกว่ากันสำเนา (AUDIT encode ข้อ 37)
 fn scrambled(file: &Path, kind: DiscKind) -> bool {
     let total = std::fs::metadata(file).map_or(0, |m| m.len()) / SECTOR as u64;
     let (mut clear, mut hidden) = (0, 0);
@@ -58,6 +60,7 @@ fn scrambled(file: &Path, kind: DiscKind) -> bool {
                     .0
                     .iter()
                     .filter(|s| s.starts_with(&[0, 0, 1, 0xba]))
+                    .filter(|s| !matches!(s.get(17), Some(0xbb | 0xbe | 0xbf)))
                 {
                     if pack.get(20).is_some_and(|b| b & 0x30 != 0) {
                         hidden += 1;

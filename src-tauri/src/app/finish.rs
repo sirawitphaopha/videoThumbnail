@@ -7,7 +7,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::app::lock::LockExt;
-use crate::app::outfile::{drive_is_fixed, drive_letter, not_in_use};
+use crate::app::outfile::{drive_is_fixed, drive_letter};
+use crate::app::reading;
 use crate::app::trash::to_trash;
 
 #[derive(Serialize, Clone, Debug)]
@@ -126,8 +127,11 @@ pub(crate) fn place_output(
         notes.push(b.into());
     }
     // ไฟล์เดิมถูกเปิดระหว่างทำ · ไม่ย้าย ไม่ลบ ทิ้งไว้ที่เดิม (เช็กซ้ำตรงจังหวะที่ย้ายจริง)
-    let moved = if !not_in_use(src) {
-        Err("ไฟล์เดิมถูกเปิดอยู่ในโปรแกรมอื่น".to_string())
+    let moved = if !reading::is_free(src) {
+        Err(reading::by_us(src).map_or_else(
+            || "ไฟล์เดิมถูกเปิดอยู่ในโปรแกรมอื่น".to_string(),
+            |work| format!("โปรแกรมกำลังใช้ไฟล์เดิมอยู่เอง {work}"),
+        ))
     } else if trash {
         to_trash(src).map(|_| {
             original = "trash".into();

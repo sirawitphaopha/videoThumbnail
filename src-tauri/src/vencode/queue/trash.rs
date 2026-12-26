@@ -4,7 +4,8 @@ use std::path::Path;
 
 use super::{EncodeItem, EncodeState, Queue, QueueProblem};
 use crate::app::actlog;
-use crate::app::outfile::{drive_is_fixed, not_in_use};
+use crate::app::outfile::drive_is_fixed;
+use crate::app::reading;
 use crate::app::winutil::file_id;
 use crate::vencode::history;
 use crate::vencode::spec::EncodeResult;
@@ -99,8 +100,9 @@ fn check_files(src: &Path, made: &EncodeResult) -> Result<(), &'static str> {
     if src.to_string_lossy().encode_utf16().count() >= 260 {
         return Err("ที่อยู่ไฟล์ยาวเกินที่ถังขยะของ Windows รับได้");
     }
-    if !not_in_use(src) {
-        return Err("ต้นฉบับเปิดอยู่ในโปรแกรมอื่น ปิดก่อนแล้วลองใหม่");
+    if !reading::is_free(src) {
+        let other = "ต้นฉบับเปิดอยู่ในโปรแกรมอื่น ปิดก่อนแล้วลองใหม่";
+        return Err(reading::by_us(src).map_or(other, |_| reading::BY_US));
     }
     Ok(())
 }

@@ -11,13 +11,15 @@ use super::reference::{self, Reference};
 use super::{LabScene, UNTOUCHED};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::compare::score::{
-    self, Bout, Film, Level, Miss, ScoreKind, Side, Spot, one_in, refusal, trim,
+    self, Bout, Film, Level, Miss, ScoreKind, Side, Spot, one_in, refusal, trim, unmeasurable,
 };
 
 pub struct Trial {
     pub film: PathBuf,
     pub bytes: u64,
     pub reference: Reference,
+    /// โปรไฟล์ Dolby Vision ของต้นฉบับ ว่างคือไม่มี
+    dv: String,
     /// ไฟล์ซับที่กราฟของ reference อ้างอยู่ในนี้ ต้องอยู่จนวัดคะแนนเสร็จ
     scratch: Scratch,
 }
@@ -38,6 +40,9 @@ impl Trial {
         cx: &Ctx,
         on: &mut dyn FnMut(f64),
     ) -> Result<(Vec<Spot>, Vec<String>), Miss> {
+        if let Some(why) = unmeasurable(&self.dv).or_else(|| unmeasurable(&film.info.video.dv)) {
+            return Err(Miss::Broken(why));
+        }
         let film = Side::of_film(cx.tools, film, film.first(), seconds);
         let base = &self.reference.side;
         let level = Level::new(base, &film, trim(base, &film))?;
@@ -119,6 +124,7 @@ pub fn encode(
         film: to.into(),
         bytes,
         reference: reference::of_job(&part),
+        dv: whole.src.video.dv.clone(),
         scratch,
     })
 }

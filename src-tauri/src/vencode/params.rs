@@ -78,8 +78,8 @@ static ROUTES: LazyLock<HashMap<&'static str, HashMap<String, Route>>> = LazyLoc
     .collect()
 });
 
-/// ตัวเลือกที่โปรแกรมใส่เองจากช่องอื่น ตั้งซ้ำแล้วคำสั่งขัดกันเอง
-const MANAGED: [&str; 27] = [
+/// ตัวเลือกที่โปรแกรมใส่เองจากช่องอื่น ตั้งซ้ำแล้วคำสั่งขัดกันเอง · ชื่อไม่มีป้ายสตรีม เทียบด้วย base
+const MANAGED: [&str; 23] = [
     "-i",
     "-map",
     "-y",
@@ -90,24 +90,57 @@ const MANAGED: [&str; 27] = [
     "-ss",
     "-vf",
     "-filter",
-    "-filter:v",
     "-filter_complex",
     "-c",
-    "-c:v",
     "-codec",
-    "-codec:v",
     "-vcodec",
     "-pass",
     "-passlogfile",
     "-pix_fmt",
     "-crf",
-    "-b:v",
+    "-b",
     "-r",
     "-fps_mode",
     "-enc_time_base",
-    "-frames:v",
     "-loglevel",
 ];
+
+/// ห้ามเฉพาะในช่องพิมพ์ค่าเพิ่ม พร้อมที่ที่ต้องไปตั้งแทน · พิมพ์แล้วทับช่องบนจอ ได้หนังไม่เต็มเรื่อง หรือถูกลบตอนตรวจท้ายงาน
+/// (AUDIT encode ข้อ 34)
+const ELSEWHERE: [(&[&str], &str); 6] = [
+    (&["-s", "-aspect"], "ตั้งที่ ย่อขนาด ในหน้าต่างปรับภาพ"),
+    (
+        &["-frames", "-vframes", "-fs"],
+        "ทำให้ได้หนังไม่เต็มเรื่อง ใช้ช่วงเวลาหรือจำกัดขนาดไฟล์แทน",
+    ),
+    (
+        &[
+            "-cq",
+            "-qp",
+            "-qp_i",
+            "-q",
+            "-qscale",
+            "-global_quality",
+            "-rc",
+        ],
+        "ตั้งที่ คุณภาพ",
+    ),
+    (&["-maxrate", "-bufsize"], "ตั้งที่ เพดานบิตเรต"),
+    (&["-vsync"], "ตั้งที่ เฟรมเรต ในหน้าต่างปรับภาพ"),
+    (
+        &["-force_key_frames"],
+        "ทับเฟรมหลักตรงต้นบทกับรอยต่อท่อนที่โปรแกรมใส่",
+    ),
+];
+
+/// ชื่อตัวเลือกไม่รวมป้ายสตรีม เช่น -crf:v กับ -b:v:0
+fn base(option: &str) -> &str {
+    option.split(':').next().unwrap_or(option)
+}
+
+fn managed(option: &str) -> bool {
+    MANAGED.contains(&base(option))
+}
 
 fn route_of(item: &Item) -> Route {
     match item.ffmpeg.as_str() {
@@ -115,7 +148,7 @@ fn route_of(item: &Item) -> Route {
         "own" => {
             let mut words = item.note.split_whitespace();
             match (words.next(), words.next(), words.next()) {
-                (Some(option), _, _) if MANAGED.contains(&option) => {
+                (Some(option), _, _) if managed(option) => {
                     Route::Never("โปรแกรมตั้งให้เองจากช่องอื่น".into())
                 }
                 (Some(option), None, _) => Route::Option(option.into()),
@@ -144,7 +177,7 @@ fn route(codec: &Codec, name: &str) -> Route {
         let option = format!("-{name}");
         return if !plain_name(name) {
             Route::Never("ชื่อค่าใช้ได้แค่ตัวอักษรอังกฤษ ตัวเลข ขีด และขีดล่าง".into())
-        } else if MANAGED.contains(&option.as_str()) {
+        } else if managed(&option) {
             Route::Never("โปรแกรมตั้งให้เองจากช่องอื่น".into())
         } else if name == "profile" {
             Route::Option("-profile:v".into())
@@ -317,8 +350,11 @@ fn check_extra(words: &[String]) -> Result<(), String> {
     for w in words {
         // เลขติดลบเป็นค่า ไม่ใช่ตัวเลือก
         if w.starts_with('-') && w.parse::<f64>().is_err() {
-            if MANAGED.contains(&w.as_str()) {
+            if managed(w) {
                 return Err(format!("{w} โปรแกรมตั้งให้เองจากช่องอื่น"));
+            }
+            if let Some((_, instead)) = ELSEWHERE.iter().find(|(all, _)| all.contains(&base(w))) {
+                return Err(format!("{w} ใช้ในช่องนี้ไม่ได้ {instead}"));
             }
             after_option = true;
         } else if after_option {

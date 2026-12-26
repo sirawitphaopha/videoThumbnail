@@ -46,3 +46,31 @@ fn a_scrambled_dvd_is_told_apart() {
     std::fs::write(&film, &data).unwrap();
     assert!(locked(&place));
 }
+
+/// ก้อนเติมที่ว่าง ก้อนหัวระบบ และก้อนนำทาง ไม่ใช่เนื้อที่ถูกสลับ (AUDIT encode ข้อ 37)
+#[test]
+fn padding_in_a_plain_dvd_is_not_a_lock() {
+    let dir = TempDir::new("disc-padding");
+    std::fs::create_dir(dir.path().join("VIDEO_TS")).unwrap();
+    let place = Place {
+        kind: DiscKind::Dvd,
+        root: dir.path().into(),
+    };
+    let pack = |id: u8, flags: u8| {
+        let mut pack = vec![0xff; SECTOR];
+        pack[..4].copy_from_slice(&[0, 0, 1, 0xba]);
+        pack[14..21].copy_from_slice(&[0, 0, 1, id, 7, 0xec, flags]);
+        pack
+    };
+    let mut film: Vec<Vec<u8>> = [(0xe0, 0x80), (0xbe, 0xff), (0xbb, 0xff), (0xbf, 0xff)]
+        .iter()
+        .map(|(id, flags)| pack(*id, *flags))
+        .collect();
+    let file = dir.path().join("VIDEO_TS").join("VTS_01_1.VOB");
+    std::fs::write(&file, film.concat().repeat(80)).unwrap();
+    assert!(!locked(&place));
+    // ก้อนภาพที่ถูกสลับจริงยังต้องเจอ
+    film[0] = pack(0xe0, 0xb0);
+    std::fs::write(&file, film.concat().repeat(80)).unwrap();
+    assert!(locked(&place));
+}

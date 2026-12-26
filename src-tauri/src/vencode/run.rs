@@ -2,7 +2,7 @@
 //! ลำดับ อ่านและไล่ค่า → แยกเสียงกับซับ (เฉพาะที่ต้องแยก) → แปลงเสียง → เข้ารหัสภาพ → รวมไฟล์ → ตรวจ → ตั้งชื่อจริง
 //! ภาพกับการรวมไฟล์แยกขั้นกัน ชั้นหลังเปลี่ยนตัวเข้ารหัสเป็น exe ต้นฉบับหรือแบ่งท่อนได้โดยไม่แตะขั้นอื่น
 //! 🔴 ต้นทางอ่านอย่างเดียว · ไม่เขียนทับไฟล์ใด · หยุดหรือล้มตรงไหนก็ไม่เหลือไฟล์ทำค้าง (scratch.rs)
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -40,6 +40,8 @@ pub struct Work<'a> {
     /// แบ่งท่อนได้ มีเฉพาะเรื่องในคิว
     pub split: Option<&'a Split<'a>>,
     pub notes: &'a RefCell<Vec<String>>,
+    /// เวลาที่รอบก่อน ๆ ใช้ไปแล้วกับเรื่องที่ทำต่อ วินาที
+    pub before: &'a Cell<f64>,
 }
 
 impl Work<'_> {
@@ -119,7 +121,7 @@ fn encode_as(
     let scratch = Scratch::new(&dir, &stem, cx.work).map_err(other)?;
     setup::ready(&mut video, job, cx, &scratch, job.cut)?;
     let video = video;
-    let notes = RefCell::new(vec![]);
+    let (notes, before) = (RefCell::new(vec![]), Cell::new(0.0));
     let meter = Meter::new(cx.emit, &video, &tracks);
     let mut commands = vec![];
 
@@ -135,6 +137,7 @@ fn encode_as(
         untouched: &untouched,
         split,
         notes: &notes,
+        before: &before,
     };
     let done = stages(&w, job, &mut commands).inspect_err(|why| {
         // ไฟล์ที่ต่อจากท่อนตรวจไม่ผ่าน ครั้งหน้าต้องไม่ใช้ท่อนเดิมโดยไม่ดู
@@ -166,7 +169,7 @@ fn encode_as(
         duration: done.checked.duration,
         frames: done.checked.frames,
         damaged: done.damaged,
-        took: t0.elapsed().as_secs_f64(),
+        took: before.get() + t0.elapsed().as_secs_f64(),
         commands,
         encoder: done.encoder,
         notes: notes.into_inner(),
@@ -216,7 +219,8 @@ fn place(job: &EncodeJob, src: &SourceInfo) -> Result<(PathBuf, String), String>
     Ok((dir, stem))
 }
 
-fn check_space(need: u64, dir: &Path, untouched: &str) -> Result<(), ApplyProblem> {
+/// ที่ว่างของไดรฟ์ที่โฟลเดอร์นี้อยู่ต้องพอ
+pub(super) fn check_space(need: u64, dir: &Path, untouched: &str) -> Result<(), ApplyProblem> {
     let free = free_space(dir);
     if free >= need {
         return Ok(());

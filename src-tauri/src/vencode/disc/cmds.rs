@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use tauri::AppHandle;
 
-use super::copy::{Pick, copy};
+use super::copy::{Copied, Pick, copy};
 use super::mount::{Opened, is_iso};
 use super::{Disc, Place, find, guard, titles};
 use crate::app::finish::{ApplyProblem, fail};
@@ -62,13 +62,9 @@ pub struct DiscPick {
     pub name: String,
 }
 
-/// คัดลอกเรื่องที่เลือก คืนที่อยู่ของไฟล์ MKV
+/// คัดลอกเรื่องที่เลือก คืนที่อยู่ของไฟล์ MKV กับเรื่องที่ควรรู้
 #[tauri::command]
-pub async fn disc_copy(
-    app: AppHandle,
-    id: String,
-    pick: DiscPick,
-) -> Result<PathBuf, ApplyProblem> {
+pub async fn disc_copy(app: AppHandle, id: String, pick: DiscPick) -> Result<Copied, ApplyProblem> {
     let other = |why: String| fail("other", "คัดลอกจากแผ่นไม่สำเร็จ", vec![why]);
     let work = move || {
         let (_opened, place) = open(&pick.path).map_err(other)?;

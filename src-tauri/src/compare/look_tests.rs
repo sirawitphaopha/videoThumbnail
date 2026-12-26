@@ -114,7 +114,8 @@ fn dolby_profile_five_is_told() {
         let film = film(1920, 1080, |v| v.dv = dv.into());
         Look::new(&film, Some(HD), Glow::Real).notes
     };
-    assert!(notes("5.0")[0].contains("Profile 5"));
+    assert!(notes("5.0")[0].contains("Profile 5 "));
+    assert!(notes("10.0")[0].contains("Profile 10.0"));
     assert!(notes("8.1").is_empty());
 }
 

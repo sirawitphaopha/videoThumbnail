@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::app::outfile::{
     ApplyProblem, Counts, Run, StreamInfo, cancelled, count, drive_letter, duration_of, eta, fail,
     ffprobe_json, finish_output, free_space, has_attached_pic, kind_word, mkv_attachments,
-    not_in_use, run_live, scopeguard, streams_of,
+    run_live, scopeguard, streams_of,
 };
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
 use crate::cover::poster_image::{self as pi, Geometry};
