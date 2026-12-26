@@ -148,7 +148,9 @@ const checks = [
   ],
   [
     "av-wiki ต่อท้ายรหัสค่ายทั่วไปกับหนังสมัครเล่นของ MGStage (ชนิด mgs)",
-    /"mgs" => vec!\["av-wiki"\]/.test(more) && /"libredmm", "DLgetchu", "av-wiki"\]/.test(more),
+    /"mgs" => vec!\["av-wiki"\]/.test(more) &&
+      /"standard" if has_cids => vec!\["Jav321", "DLgetchu", "av-wiki"\]/.test(more) &&
+      /"standard" => vec!\["DLgetchu", "av-wiki"\]/.test(more),
   ],
   [
     "av-wiki อยู่ในรายชื่อเว็บทั้ง Rust หน้าตั้งค่า และตัวทดสอบเว็บรายวัน",
@@ -405,8 +407,9 @@ const checks = [
   ],
   [
     "รูปใหญ่ในแผงนักแสดง มีรูปแล้วกดขยายเต็มจอ ไม่เปิดหน้าต่างเลือกไฟล์ ไม่มีรูปกดกรอบว่างเลือกรูป รูปเล็กไม่มีปุ่มขยาย (ข้อ 584.218 584.219)",
-    /onClick=\{photoUrl \? undefined : \(\) => void pickPhoto\(\)\}/.test(rd("src/pages/shelf/JavActressDetail.tsx")) &&
-      /<HoverBig src=\{photoUrl\} noPop clickOpen/.test(rd("src/pages/shelf/JavActressDetail.tsx")) &&
+    /onPick=\{\(\) => void pickPhoto\(\)\}/.test(rd("src/pages/shelf/JavActressDetail.tsx")) &&
+      /onClick=\{url \? undefined : onPick\}/.test(rd("src/pages/shelf/JavActressBig.tsx")) &&
+      /<HoverBig src=\{url\} noPop clickOpen/.test(rd("src/pages/shelf/JavActressBig.tsx")) &&
       !/HoverBig/.test(rd("src/pages/shelf/JavActressPhotos.tsx")),
   ],
   [

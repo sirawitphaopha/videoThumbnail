@@ -7,7 +7,7 @@ use super::Miss;
 use super::brain::Brain;
 use super::kinds::HintSound;
 use super::mel::{BANDS, FRAMES, LENGTH, Mel};
-use super::sound::{RATE, listen};
+use super::sound::{For, RATE, listen};
 use super::spans::join;
 use super::work::Pieces;
 
@@ -116,14 +116,14 @@ impl Listener<'_> {
         let mel = Mel::new();
         let from = work.done.len() as f64 * EVERY;
         // หนึ่งก้อนคือยี่สิบวินาที ใช้เฉพาะสิบวินาทีแรก
-        let size = RATE * EVERY as usize * 2;
-        let mut sound = listen(self.tools, self.film, from, move |_| size)?;
+        let size = RATE * EVERY as usize * 4;
+        let mut sound = listen(self.tools, self.film, from, For::Kinds, move |_| size)?;
         while let Some(block) = sound.next(self.over)? {
-            let (values, _) = block.as_chunks::<2>();
+            let (values, _) = block.as_chunks::<4>();
             let wave: Vec<f32> = values
                 .iter()
                 .take(LENGTH)
-                .map(|v| f32::from(i16::from_le_bytes(*v)) / 32768.0)
+                .map(|v| f32::from_le_bytes(*v))
                 .collect();
             if wave.len() < LENGTH {
                 break;

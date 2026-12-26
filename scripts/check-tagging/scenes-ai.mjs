@@ -147,6 +147,8 @@ export const aiScenes = [
       t.check("ปุ่มบอกขนาดก่อนโหลด", /1\.55 GB/.test(await t.text("[data-tg-get]")), await t.text("[data-tg-get]"));
       await shoot(t, "แผง AI ต้องโหลดโมเดล");
       await t.one(AI.do("start")).click({ force: true });
+      // คำสั่งออกหลังกดไปหนึ่งจังหวะ นับทันทีจะผ่านทั้งที่หน้าจอส่งไปแล้ว
+      await t.page.waitForTimeout(500);
       t.same("ยังไม่มีโมเดล กดแล้วไม่ใส่คิว", (await calls(t, "filmhint_add")).length, 0);
       await t.one("[data-tg-get]").click();
       await t.eva(() => window.__emit("film-hint-failed", "เน็ตหลุดกลางทาง"));

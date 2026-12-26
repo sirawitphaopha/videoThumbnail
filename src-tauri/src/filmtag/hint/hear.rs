@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use super::Miss;
 use super::pipe::Tied;
-use super::sound::{RATE, listen};
+use super::sound::{For, RATE, listen};
 use super::words::CHUNK;
 use super::work::Pieces;
 use crate::app::tools::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
@@ -93,7 +93,9 @@ impl Ears<'_> {
         let _clean = Scratch(self.scratch);
         let begin = work.done.len();
         let from = start_of(begin) as f64 / RATE as f64;
-        let mut sound = listen(self.tools, self.film, from, move |n| bytes_of(begin + n))?;
+        let mut sound = listen(self.tools, self.film, from, For::Words, move |n| {
+            bytes_of(begin + n)
+        })?;
         loop {
             let first = work.done.len();
             let mut count = 0;

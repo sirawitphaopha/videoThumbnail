@@ -200,10 +200,11 @@ fn file_types_match_frontend() {
 /// ทุกลิงก์บนการ์ดขอบคุณในหน้าตั้งค่ากดเปิดได้ · เพิ่มการ์ดแล้วลืมเพิ่มที่อยู่ในรายการตายตัว ปุ่มบนการ์ดจะขึ้นว่าไม่รู้จักลิงก์นี้ (BUGS ข้อ 122 เพิ่ม mpv กับ Subtitle Edit)
 #[test]
 fn every_thanks_card_link_is_in_the_fixed_list() {
-    // รายการขอบคุณแบ่งเป็นสามไฟล์ในโฟลเดอร์ thanks (BUGS ข้อ 726)
+    // รายการขอบคุณแบ่งเป็นหลายไฟล์ในโฟลเดอร์ thanks (BUGS ข้อ 726)
     let files = [
         include_str!("../../../src/pages/settings/thanks/ideas.tsx"),
         include_str!("../../../src/pages/settings/thanks/tools.tsx"),
+        include_str!("../../../src/pages/settings/thanks/toolsAi.tsx"),
         include_str!("../../../src/pages/settings/thanks/build.tsx"),
         include_str!("../../../src/pages/settings/thanks/fonts.tsx"),
         include_str!("../../../src/pages/settings/thanks/quality.tsx"),

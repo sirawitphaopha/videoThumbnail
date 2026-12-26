@@ -29,7 +29,10 @@ fn chunks_keep_their_time_from_any_start() {
         );
         for first in [0usize, 1, 2] {
             let from = start_of(first) as f64 / RATE as f64;
-            let mut sound = listen(&tools(), &film, from, move |n| bytes_of(first + n)).unwrap();
+            let mut sound = listen(&tools(), &film, from, For::Words, move |n| {
+                bytes_of(first + n)
+            })
+            .unwrap();
             let mut n = first;
             let mut loud = vec![];
             while let Some(chunk) = sound.next(&|| false).unwrap() {
@@ -56,7 +59,7 @@ fn a_silent_film_says_so() {
     let dir = TempDir::new("hint-hear");
     let film = dir.path().join("เงียบ.mp4");
     ffmpeg("-f lavfi -i testsrc2=s=64x48:r=5:d=2 -c:v libx264", &film);
-    let quiet = listen(&tools(), &film, 0.0, bytes_of).err();
+    let quiet = listen(&tools(), &film, 0.0, For::Words, bytes_of).err();
     assert_eq!(quiet, Some(Miss::Broken("ไฟล์นี้ไม่มีเสียงให้ฟัง".into())));
 }
 
@@ -101,24 +104,24 @@ fn chunks_are_cut_like_the_first_trial() {
     assert!((0..2000).all(|n| (0.0..0.064).contains(&far(n))));
 }
 
-/// สองช่องที่ดังเต็มรวมกันแล้วไม่แตก
+/// สองช่องที่ดังเต็มรวมกันแล้วไม่แตก เสียงเบาดังขึ้นจนใกล้กัน
 #[test]
-fn two_full_channels_do_not_clip() {
+fn loud_and_soft_come_out_even_without_clipping() {
     let dir = TempDir::new("hint-hear");
-    let film = dir.path().join("ก.mkv");
-    ffmpeg(
-        "-f lavfi -i aevalsrc='0.9*sin(2764*t)|0.9*sin(2764*t)':s=48000:d=3 -c:a flac",
-        &film,
-    );
-    let mut sound = listen(&tools(), &film, 0.0, bytes_of).unwrap();
-    let chunk = sound.next(&|| false).unwrap().unwrap();
-    let (values, _) = chunk.as_chunks::<2>();
-    let loud = values
-        .iter()
-        .map(|v| i16::from_le_bytes(*v).unsigned_abs())
-        .max();
-    assert!(
-        loud.is_some_and(|loud| (28_000..31_000).contains(&loud)),
-        "{loud:?}"
-    );
+    let loudest = |level: &str| {
+        let film = dir.path().join(format!("{level}.mkv"));
+        let wave = format!("{level}*sin(2764*t)");
+        ffmpeg(
+            &format!("-f lavfi -i aevalsrc='{wave}|{wave}':s=48000:d=12 -c:a flac"),
+            &film,
+        );
+        let mut sound = listen(&tools(), &film, 0.0, For::Words, bytes_of).unwrap();
+        let chunk = sound.next(&|| false).unwrap().unwrap();
+        let (values, _) = chunk.as_chunks::<2>();
+        let values = values.iter().map(|v| i16::from_le_bytes(*v).unsigned_abs());
+        values.max().unwrap()
+    };
+    let (loud, soft) = (loudest("0.9"), loudest("0.1"));
+    assert!((25_000..32_000).contains(&loud), "{loud}");
+    assert!((25_000..32_000).contains(&soft), "{soft}");
 }

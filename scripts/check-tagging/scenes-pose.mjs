@@ -93,6 +93,13 @@ export const poseScenes = [
       `Kiss ${590 * F}-${600 * F - 1}`,
       `Missionary ${590 * F}-${600 * F - 1}`,
     ]);
+    const near = await t.eva(() => {
+      const edge = document.querySelector(".tg-swap").getBoundingClientRect().right;
+      return [...document.querySelectorAll("[data-tg-act]")]
+        .filter((e) => edge - e.getBoundingClientRect().right < 10)
+        .map((e) => e.dataset.tgAct);
+    });
+    t.same("แถบเลื่อนไม่ทับปุ่มการกระทำ", near, []);
     await t.shot("การกระทำ-1280");
   }),
   page("ปุ่มเริ่มกับจบ และลากบนแผนที่", { film: "a1" }, async (t) => {

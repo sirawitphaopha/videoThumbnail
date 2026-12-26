@@ -87,9 +87,11 @@ for (const name of Object.keys(real)) {
 }
 // ---- ทุกการ์ดที่มีเลขรุ่น ตรงกับ README และแถวล่าสุดของประวัติรุ่นในหน้าขอบคุณ (BUGS ข้อ 728.2) เคยอัปเดต Monkey's Audio แล้ว README ค้างรุ่นเก่า
 const dir = "src/pages/settings/",
-  all = [...(read(`${dir}thanks/tools.tsx`) + cards + quality).matchAll(/name: "([^"]+)",\s*ver: "([^"]+)"/g)].map(
-    (m) => [m[1], m[2]],
-  );
+  all = [
+    ...(read(`${dir}thanks/tools.tsx`) + read(`${dir}thanks/toolsAi.tsx`) + cards + quality).matchAll(
+      /name: "([^"]+)",\s*ver: "([^"]+)"/g,
+    ),
+  ].map((m) => [m[1], m[2]]);
 /** ชื่อบนการ์ดที่รวมหลายตัว หรือเรียกต่างจากประวัติ */
 const inHistory = {
   FLAC: ["flac"],

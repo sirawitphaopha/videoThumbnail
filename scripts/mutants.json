@@ -8,5 +8,6 @@
   { "id": "วางไฟล์", "file": "src/app/finish.rs", "tests": "app::finish::", "why": "วางไฟล์ใหม่แทนไฟล์เดิม ย้ายต้นฉบับไปถังขยะ ผิดแล้วหนังต้นฉบับหาย" },
   { "id": "ไฟล์ค้าง", "file": "src/app/inflight.rs", "tests": "app::inflight::", "why": "ลบหรือย้ายไฟล์ทำค้างหลังไฟดับ ผิดแล้วลบไฟล์ของผู้ใช้ที่ไม่ใช่ไฟล์ค้าง" },
   { "id": "ท่อน", "file": "src/vencode/segment/keep.rs", "tests": "vencode::segment::keep::", "why": "เก็บและลบท่อนที่แปลงไว้ทำต่อหลังปิดเครื่อง ผิดแล้วงานหลายชั่วโมงหาย" },
-  { "id": "ลบปก", "file": "src/vencode/shelf/covers/clear.rs", "tests": "vencode::shelf::covers::", "why": "ลบปกขนาดเต็มที่ไม่ใช้แล้ว ผิดแล้วลบปกที่ยังใช้อยู่" }
+  { "id": "ลบปก", "file": "src/vencode/shelf/covers/clear.rs", "tests": "vencode::shelf::covers::", "why": "ลบปกขนาดเต็มที่ไม่ใช้แล้ว ผิดแล้วลบปกที่ยังใช้อยู่" },
+  { "id": "แท็ก", "file": "src/filmtag/keep.rs", "tests": "filmtag::keep::", "why": "บันทึกและกู้แท็กฉากที่ผู้ใช้ติดเอง ผิดแล้วแท็กทั้งเรื่องหายหรือถูกเขียนทับ" }
 ]

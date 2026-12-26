@@ -134,4 +134,12 @@ export const redCases = [
     scene: "โมเดลยังไม่มีในเครื่อง",
     want: "กดแล้วไม่ใส่คิว",
   },
+  {
+    name: "แถบเลื่อนทับปุ่มการกระทำ",
+    file: "src/pages/tagging/ActPick.tsx",
+    from: 'className="tg-acts"',
+    to: 'className="tg-acts" style={{ paddingRight: 0 }}',
+    scene: "การกระทำซ้อนท่าได้",
+    want: "แถบเลื่อนไม่ทับปุ่มการกระทำ",
+  },
 ];

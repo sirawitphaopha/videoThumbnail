@@ -46,3 +46,30 @@ fn counts_the_listens_of_a_film() {
     assert_eq!(Listener::total(30.2), 1);
     assert_eq!(Listener::total(30.3), 2);
 }
+
+/// ชนิดเสียงฟังที่ความดังเดิม
+#[test]
+fn kinds_hear_the_real_level() {
+    let dir = crate::app::testkit::TempDir::new("hint-sounds");
+    let film = dir.path().join("ก.mkv");
+    crate::scene::testkit::ffmpeg(
+        "-f lavfi -i aevalsrc='0.1*sin(2764*t)':s=48000:d=3 -c:a flac",
+        &film,
+    );
+    let size = RATE * 4;
+    let mut sound = listen(
+        &crate::app::testkit::tools(),
+        &film,
+        0.0,
+        For::Kinds,
+        move |_| size,
+    )
+    .unwrap();
+    let block = sound.next(&|| false).unwrap().unwrap();
+    let (values, _) = block.as_chunks::<4>();
+    let loud = values
+        .iter()
+        .map(|v| f32::from_le_bytes(*v))
+        .fold(0.0, f32::max);
+    assert!((loud - 0.1).abs() < 0.01, "{loud}");
+}

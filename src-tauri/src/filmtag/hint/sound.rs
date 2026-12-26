@@ -13,12 +13,38 @@ pub const RATE: usize = 16_000;
 const EARLY: f64 = 20.0;
 const PATIENCE: Duration = Duration::from_secs(60);
 
+/// ฟังเอาอะไร
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum For {
+    /// คำพูด · เร่งเสียงเบาให้ดังเท่ากันทั้งเรื่อง หนังพวกนี้พูดเกือบกระซิบ APAA-384 ไม่เร่งแล้วได้ยินคำว่าใส่แค่สองจากสี่จุด · ตัวเลข 16 บิต
+    Words,
+    /// ชนิดเสียง · ดังเท่าเดิม โมเดลใช้ความดังด้วย · ตัวเลขทศนิยม 32 บิต
+    Kinds,
+}
+
+impl For {
+    fn change(self) -> &'static str {
+        match self {
+            Self::Words => "dynaudnorm=f=250:g=15,",
+            Self::Kinds => "",
+        }
+    }
+
+    fn format(self) -> &'static str {
+        match self {
+            Self::Words => "-c:a pcm_s16le -f s16le -",
+            Self::Kinds => "-c:a pcm_f32le -f f32le -",
+        }
+    }
+}
+
 /// เสียงตั้งแต่วินาทีที่ from เป็นก้อน size บอกว่าก้อนที่ n ยาวกี่ไบต์ · ช่วงที่ไฟล์ไม่มีเสียงเป็นความเงียบ เวลาจึงไม่เลื่อน
-/// ตัวเลข 16 บิต · รวมสองช่องแบบหารสอง (-ac 1) เสียงไม่ดังเกินจนแตก
+/// รวมสองช่องตอนยังเป็นทศนิยม ดังเกินหนึ่งก็ไม่แตก
 pub fn listen(
     tools: &Path,
     film: &Path,
     from: f64,
+    what: For,
     size: impl Fn(usize) -> usize + Send + 'static,
 ) -> Result<Blocks, Miss> {
     if !head_of(tools, film, PATIENCE)?.sound {
@@ -35,13 +61,12 @@ pub fn listen(
     args.extend(words("-map 0:a:0 -vn -sn -af"));
     args.push(
         format!(
-            "aresample=async=1:first_pts=0,atrim=start={:.6}",
+            "aresample=async=1:first_pts=0,aformat=sample_fmts=flt:sample_rates={RATE}:channel_layouts=mono,{}atrim=start={:.6}",
+            what.change(),
             from - start
         )
         .into(),
     );
-    args.extend(words(&format!(
-        "-ac 1 -ar {RATE} -c:a pcm_s16le -f s16le -"
-    )));
+    args.extend(words(what.format()));
     Blocks::start(tool_command(tools, "ffmpeg", args), size)
 }

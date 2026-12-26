@@ -1,16 +1,14 @@
 /* แผงขวาแสดงรายละเอียดนักแสดงที่ชอบ — รูปใหญ่ ปุ่มใส่/เปลี่ยน/ลบรูป และลิสต์หนังทั้งหมดของนักแสดงคนนั้น */
-import JavCode from "../../components/JavCode";
 import { Swap } from "../../components/icons";
-import { User as LuUser, X as LuX } from "lucide-react";
-import HoverBig from "../../components/HoverBig";
+import { X as LuX } from "lucide-react";
 import { useState } from "react";
 import { useSlideIn } from "../../lib/slideIn";
 import JavActressAliases from "./JavActressAliases";
 import JavActressPhotos from "./JavActressPhotos";
-import { withCover } from "./ShelfGrid";
-import CoverPeek from "../../components/CoverPeek";
+import JavActressBig from "./JavActressBig";
+import JavActressMovies from "./JavActressMovies";
 import JavActressProfile from "./JavActressProfile";
-import { IbCrop, IbPlay, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
+import { IbCrop, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { getActressPhoto, isFavActress, toggleFavActress } from "../../lib/javMeta";
@@ -71,8 +69,6 @@ export default function JavActressDetail(p: {
   };
 
   const box = useSlideIn<HTMLElement>();
-  // ปกเต็มตอนชี้ปกเล็กในรายการหนัง (BUGS ข้อ 584.83)
-  const [peek, setPeek] = useState<{ src: string; anchor: DOMRect } | null>(null);
   return (
     <aside ref={box} className="detail" data-jav-actress-detail>
       <div className="dhead">
@@ -98,40 +94,7 @@ export default function JavActressDetail(p: {
         </button>
       </div>
       <div>
-        {/* มีรูปแล้ว กดรูปขยายเต็มจอ ใส่รูปเองใช้ปุ่มใส่รูปเองใต้รูป · ไม่มีรูป กดกรอบว่างเลือกรูป (BUGS ข้อ 584.219 พี่กัน "ทำไมมันกดเเล้วมันให้เลือกรูปวะ") */}
-        <div
-          className={"javact-detail-photo" + (photoUrl ? " has" : "")}
-          onClick={photoUrl ? undefined : () => void pickPhoto()}
-          title={photoUrl ? "กดดูรูปเต็มจอ" : "กดเพื่อใส่รูปนักแสดงเอง เลือกรูปจากเครื่องแล้วครอป"}
-        >
-          {photoUrl ? (
-            // ปุ่มมุมขยายเต็มจอ สีจากมุมรูป ตัวเดียวกับหน้ารายละเอียดไฟล์ กดตัวรูปก็ขยาย (BUGS ข้อ 584.218 584.219)
-            <HoverBig src={photoUrl} noPop clickOpen name={p.name} className="dpbig javact-photo-hb">
-              <img src={photoUrl} alt={p.name} draggable={false} />
-            </HoverBig>
-          ) : (
-            <div className="javact-none">
-              <Swap
-                L={LuUser}
-                c={
-                  <svg
-                    width="36"
-                    height="36"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
-                  </svg>
-                }
-              />
-              <span>กดเพื่อใส่รูปนักแสดง</span>
-            </div>
-          )}
-        </div>
+        <JavActressBig name={p.name} url={photoUrl} onPick={() => void pickPhoto()} />
         {/* รูปทุกรูปของคนนี้ กดสลับ ลบ ดึงจากเว็บ (BUGS ข้อ 584.50) */}
         <JavActressPhotos
           name={p.name}
@@ -219,63 +182,7 @@ export default function JavActressDetail(p: {
         <div style={{ fontWeight: 700, fontSize: 13, marginTop: 14, marginBottom: 6, color: "var(--txt2)" }}>
           รายการหนัง ({list.length})
         </div>
-        {list.length === 0 ? (
-          <div className="small" style={{ color: "var(--txt3)" }}>
-            ยังไม่มีหนังของนักแสดงคนนี้ในคลัง
-          </div>
-        ) : (
-          <div className="javact-movies">
-            {peek && <CoverPeek src={peek.src} anchor={peek.anchor} />}
-            {list.map((m) => {
-              const meta = p.javMap[m.id];
-              // ปกจับคู่ก่อน ไม่มีค่อยใช้ปกในไฟล์ แบบเดียวกับชั้นวาง (BUGS ข้อ 584.68 พี่กัน "ใส่ปกด้วย" · เดิมใช้แค่ปกในไฟล์ หนังที่จับคู่ปกไว้ขึ้นขีด)
-              const thumb = thumbUrl(withCover(m, "tall").thumb);
-              const full = thumbUrl(withCover(m, "wide").thumb) || thumb;
-              return (
-                <div key={m.id} className="javact-mrow" onClick={() => p.onOpenMovie(m.id)}>
-                  <div
-                    className="javact-mthumb"
-                    onMouseEnter={(e) => {
-                      if (full) setPeek({ src: full, anchor: e.currentTarget.getBoundingClientRect() });
-                    }}
-                    onMouseLeave={() => setPeek(null)}
-                  >
-                    {thumb ? (
-                      <img src={thumb} alt="" loading="lazy" draggable={false} />
-                    ) : (
-                      <span className="small" style={{ color: "var(--txt3)" }}>
-                        —
-                      </span>
-                    )}
-                  </div>
-                  <div className="javact-minfo">
-                    <div className="javact-mcode">{meta?.code ? <JavCode>{meta.code}</JavCode> : m.name}</div>
-                    <div className="javact-mttl">{meta?.titleOrig || meta?.titleEn || m.name}</div>
-                    {meta?.studio && (
-                      <div className="small" style={{ color: "var(--txt3)" }}>
-                        {meta.studio}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className={"btn btn-sm " + (m.missing ? "btn-wait" : "btn-ghost")}
-                    style={{ padding: "0 7px", flex: "none" }}
-                    aria-disabled={m.missing || undefined}
-                    title={m.missing ? "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่" : "เปิดเล่น"}
-                    aria-label="เปิดเล่น"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!m.missing) p.onPlay(m);
-                    }}
-                  >
-                    <IbPlay size={13} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <JavActressMovies list={list} javMap={p.javMap} onOpenMovie={p.onOpenMovie} onPlay={p.onPlay} />
       </div>
       {cropPath && <JavActressCrop actressName={p.name} imagePath={cropPath} onClose={() => setCropPath(null)} />}
     </aside>

@@ -372,6 +372,10 @@
 .tg-fold.open > svg:last-child {
   rotate: 180deg;
 }
+/* ที่ของแถบเลื่อน ไม่ทับปุ่มขวาสุด */
+.tg-acts {
+  padding-right: 12px;
+}
 .tg-acts > div {
   display: flex;
   flex-wrap: wrap;
