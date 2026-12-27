@@ -11,6 +11,7 @@ import {
   IcPlus,
   IcRefresh,
 } from "../../components/icons";
+import { IcWarn } from "../../components/icons/encode";
 import { SelectAllBtn } from "../../components/ClearAllBtn";
 import { CardIcon, Phr, Skel, dropClick } from "../../components/ui";
 import type { EncodeItem } from "../../lib/api";
@@ -37,6 +38,7 @@ export default function QueuePane({ pg }: { pg: EncodePg }) {
   return (
     <section className={"enc-queue" + (pg.over && pg.view === "list" ? " over" : "")} aria-label="คิวแปลงวิดีโอ">
       {pg.view === "list" && <QueueHead pg={pg} />}
+      {pg.queue?.unwritten && <Unwritten pg={pg} why={pg.queue.unwritten} />}
       {pg.resume && pg.waiting.length > 0 && <Resume pg={pg} />}
       {pg.view === "loading" && <Loading />}
       {(pg.view === "broken" || pg.view === "failed") && <Unreadable pg={pg} />}
@@ -158,6 +160,22 @@ function Resume({ pg }: { pg: EncodePg }) {
         data-enc-resume-x
       >
         <IbCross size={14} />
+      </button>
+    </div>
+  );
+}
+
+/** เรื่องที่เสร็จแล้วอยู่ในหน้าจอแต่ยังไม่ลงไฟล์ เช่นไดรฟ์เต็ม · เขียนได้เมื่อไหร่แถบนี้หายเอง */
+function Unwritten({ pg, why }: { pg: EncodePg; why: string }) {
+  return (
+    <div className="enc-resume" role="alert" data-enc-unwritten>
+      <IcWarn size={16} />
+      <span title={why}>
+        <b>จดคิวลงไฟล์ไม่ได้</b> <Phr>ปิดโปรแกรมตอนนี้ เรื่องที่เพิ่งเสร็จจะกลับเป็นรอ เพิ่มที่ว่างในไดรฟ์ที่เก็บข้อมูลของโปรแกรมแล้วจดใหม่</Phr>
+      </span>
+      <button type="button" className="btn btn-main btn-sm" onClick={() => void pg.acts.writeAgain()} data-enc-write>
+        <IcRefresh size={14} />
+        จดใหม่
       </button>
     </div>
   );

@@ -118,6 +118,68 @@ for (const size of [
         barTop: bar.top,
       };
     });
+  const stuck = await p.evaluate(() => {
+    const bar = document.querySelector("[data-wtopbar]").getBoundingClientRect(),
+      out = new Set();
+    for (let x = bar.left + 1; x < bar.right; x += 6)
+      for (const y of [bar.top + 3, bar.top + bar.height / 2, bar.bottom - 3]) {
+        const e = document.elementFromPoint(x, y);
+        if (e && !e.closest("button") && !e.hasAttribute("data-tauri-drag-region"))
+          out.add(e.className?.toString() || e.tagName);
+      }
+    return [...out];
+  });
+  check(`1256 เปิดหนังแล้วลากหน้าต่างจากแถบชื่อได้ทุกจุดที่ไม่ใช่ปุ่ม ${at}`, stuck.length === 0, stuck);
+  const vbox = await p.evaluate(() => {
+      const r = document.querySelector("[data-wvolbox]").getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    }),
+    vol = () =>
+      p.evaluate(() => ({
+        at: window.__watch().volume,
+        bar: Number(document.querySelector("[data-wvol]").value),
+        saved: Number(localStorage.getItem("watch-vol")),
+      })),
+    v0 = (await vol()).at;
+  await p.mouse.move(...vbox);
+  for (let i = 0; i < 3; i++) await p.mouse.wheel(0, 100);
+  await p.waitForTimeout(200);
+  const down = await vol();
+  await p.mouse.wheel(0, -100);
+  await p.waitForTimeout(200);
+  const up1 = await vol();
+  check(
+    `1249 หมุนล้อบนแถบเสียง ลงสามรอบเบาลง 15 ขึ้นหนึ่งรอบดังขึ้น 5 แถบขยับตามและจำไว้ ${at}`,
+    down.at === v0 - 15 && up1.at === v0 - 10 && up1.bar === up1.at && up1.saved === up1.at,
+    { v0, down, up1 },
+  );
+  await p.mouse.wheel(0, -10000);
+  await p.waitForTimeout(200);
+  const top = (await vol()).at;
+  await p.mouse.wheel(0, 10000);
+  await p.waitForTimeout(200);
+  check(`1249 หมุนสุดทางได้ 150 กับ 0 ไม่เลย ${at}`, top === 150 && (await vol()).at === 0, { top, low: (await vol()).at });
+  const fbox = await p.evaluate(() => {
+    const r = document.querySelector("[data-vframe]").getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 3];
+  });
+  await p.mouse.move(...fbox);
+  for (let i = 0; i < 4; i++) await p.mouse.wheel(0, -100);
+  await p.waitForTimeout(200);
+  const onFrame = await vol();
+  check(`1249.1 หมุนล้อบนจอหนังสี่รอบดังขึ้น 20 แถบเสียงขยับตาม ${at}`, onFrame.at === 20 && onFrame.bar === 20, onFrame);
+  const panel = await p.evaluate(() => {
+    const el = document.createElement("div");
+    el.dataset.overmpv = "";
+    el.id = "fake-panel";
+    el.style.cssText = "position:absolute;inset:0;z-index:9";
+    document.querySelector("[data-vframe]").append(el);
+    return true;
+  });
+  await p.mouse.wheel(0, -100);
+  await p.waitForTimeout(200);
+  check(`1249.1 หมุนล้อบนแผงที่ทับจอหนัง เสียงไม่เปลี่ยน ${at}`, panel && (await vol()).at === 20, await vol());
+  await p.evaluate(() => document.getElementById("fake-panel").remove());
   const [W, H] = [size.width, size.height],
     c = [W / 2, H / 2];
   await p.mouse.move(...c);

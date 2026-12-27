@@ -93,6 +93,9 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         for n in crate::app::inflight::init(local.join("inflight.json")) {
             crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n);
         }
+        // ไดรฟ์ของ ISO ที่โปรแกรมเปิดไว้แล้วล้มไปก่อนถอด (AUDIT encode ข้อ 86) · ถาม Windows ช้าได้หลายวินาที
+        let mounted = local.join("disc-mounted.json");
+        std::thread::spawn(move || crate::vencode::disc::mount::init(mounted));
         std::thread::spawn(|| {
             for n in crate::app::inflight::revisit() {
                 crate::app::actlog::note("เก็บกวาดไฟล์ทำค้าง", &n);

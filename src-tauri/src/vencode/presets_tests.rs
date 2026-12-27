@@ -48,3 +48,44 @@ fn lossless_presets_take_ten_bit_sources_as_they_are() {
         assert_eq!(v.format.pix, "yuv420p10le", "{}", p.name);
     }
 }
+
+/// ทุกชุดกับหนัง HDR 4K ชุดที่เริ่มได้ต้องได้ไฟล์ที่สีถูก คือยังเป็น HDR สิบบิตขึ้นไป หรือแปลงเป็นภาพธรรมดา · ชุดที่เริ่มไม่ได้ต้องบอกว่าเพราะ HDR (AUDIT encode ข้อ 71)
+#[test]
+fn every_preset_is_honest_about_a_4k_hdr_film() {
+    let mut src = paper();
+    let v = &mut src.video;
+    (v.width, v.height, v.bits) = (3840, 2160, 10);
+    (v.codec, v.pix_fmt) = ("hevc".into(), "yuv420p10le".into());
+    (v.primaries, v.transfer) = ("bt2020".into(), "smpte2084".into());
+    (v.matrix, v.range, v.hdr) = ("bt2020nc".into(), "tv".into(), "hdr10".into());
+    let (mut starts, mut stops) = (0, 0);
+    for p in all().unwrap() {
+        let job = EncodeJob {
+            src: src.path.clone(),
+            spec: p.spec.clone(),
+            ..Default::default()
+        };
+        let who = format!("{} {}", p.group, p.name);
+        let found = problems(&job, &src);
+        let why: Vec<&str> = found
+            .iter()
+            .filter(|x| x.block)
+            .map(|x| x.text.as_str())
+            .collect();
+        if !why.is_empty() {
+            assert!(why.iter().all(|t| t.contains("HDR")), "{who} {why:?}");
+            stops += 1;
+            continue;
+        }
+        starts += 1;
+        let v = crate::vencode::args::VideoJob::new(&job, &src).unwrap();
+        let kept = v.transfer() == "smpte2084" && v.format.bits >= 10;
+        assert!(
+            v.codec.is_copy() || kept || v.picture().makes_sdr(),
+            "{who} ได้ {} {} บิตโดยไม่บอก",
+            v.transfer(),
+            v.format.bits
+        );
+    }
+    assert!(starts > 20 && starts + stops >= 55, "{starts} {stops}");
+}

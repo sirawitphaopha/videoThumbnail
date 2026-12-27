@@ -1,5 +1,5 @@
 /* กรอบภาพหนังกับแถบล่างตอนเต็มจอ แยกจาก WatchPage.tsx ตามตัวเฝ้าขนาดไฟล์ (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173) */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { VidTable } from "../../lib/api";
 import { nudgeMpv } from "../../lib/mpvView";
 
@@ -10,13 +10,22 @@ function aspectOf({ dar, w, h }: Pick<VidTable, "dar" | "w" | "h">) {
   return v > 0.2 && v < 5 ? v : w / Math.max(1, h) || 16 / 9;
 }
 
-/** กล่องภาพพอดีกรอบตามอัตราส่วนของหนัง */
-export function useFrameFit(table: VidTable | null, opened: boolean) {
+/** กล่องภาพพอดีกรอบตามอัตราส่วนของหนัง
+ * bind วางที่ ref ของกรอบ กรอบถูกสร้างใหม่เมื่อไหร่วัดตัวใหม่ทันที เดิมวัดตัวเก่าที่หลุดจากหน้าไปแล้วได้ขนาดศูนย์
+ * ภาพหนังจึงค้างขนาดเดิม ไม่ขยายตามจอ (BUGS ข้อ 1257) */
+export function useFrameFit(table: VidTable | null) {
   const frame = useRef<HTMLDivElement | null>(null),
+    [el, setEl] = useState<HTMLDivElement | null>(null),
+    bind = useCallback(
+      (node: HTMLDivElement | null) => {
+        frame.current = node;
+        setEl(node);
+      },
+      [setEl],
+    ),
     [fit, setFit] = useState({ width: 0, height: 0 }),
     aspect = table ? aspectOf(table) : 16 / 9;
   useLayoutEffect(() => {
-    const el = frame.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect(),
@@ -25,8 +34,8 @@ export function useFrameFit(table: VidTable | null, opened: boolean) {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [aspect, opened]);
-  return { frame, fit };
+  }, [aspect, el]);
+  return { frame, bind, fit };
 }
 
 /** เต็มจอแล้วแถบล่างซ่อน เมาส์ถึงขอบล่างแถบขึ้นทับบนภาพ ภาพไม่ย่อ ออกจากแถบแล้วหายทันที แบบ MPC-HC (BUGS ข้อ 701)

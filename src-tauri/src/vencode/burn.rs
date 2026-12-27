@@ -14,8 +14,12 @@ use super::spec::EncodeJob;
 use super::{Ctx, Step, script};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 
-/// อ่านซับย้อนก่อนช่วงที่ป้อน ซับที่ขึ้นค้างอยู่ตอนเริ่มจะได้ไม่หาย
-const LEAD: f64 = 30.0;
+/// อ่านซับย้อนก่อนต้นช่วงกี่วินาที ซับที่ขึ้นค้างอยู่ตอนเริ่มจะได้ไม่หาย
+/// ซับตัวหนังสือของแฟนซับมีป้ายชื่อกลุ่มที่ค้างทั้งเพลงเปิด 90 วินาที เผื่อสองเท่า (AUDIT encode ข้อ 64)
+/// ไม่อ่านจากต้นเรื่อง ตัวอ่านต้องผ่านทั้งไฟล์ ตัดฉากท้ายหนัง 40 GB จะรอหลายนาที
+pub(super) fn lead(text: bool) -> f64 {
+    if text { 180.0 } else { 30.0 }
+}
 
 const LINES: &str = "partial-lines.ass";
 const BURN: &str = "partial-burn.ass";
@@ -64,7 +68,7 @@ pub fn prepare(
                 .iter()
                 .find(|s| s.stream == *stream)
                 .ok_or_else(|| bad("ไม่มีแทร็กซับที่เลือกไว้ในไฟล์นี้"))?;
-            let from = window.map(|w| (w[0] - LEAD).max(0.0));
+            let from = window.map(|w| (w[0] - lead(track.text)).max(0.0));
             if track.text {
                 let until = window.map(|w| w[1]);
                 let bytes = extract(v, cx, scratch, track, from.zip(until))?;
@@ -226,7 +230,7 @@ pub fn planned(v: &VideoJob, job: &EncodeJob) -> Art {
     match &job.burn {
         Some(Burn::Track { stream }) => match v.src.subs.iter().find(|s| s.stream == *stream) {
             Some(s) if !s.text => {
-                let from = job.cut.map(|c| (c[0] - LEAD).max(0.0));
+                let from = job.cut.map(|c| (c[0] - lead(false)).max(0.0));
                 art.images = Some(from_movie(v, s, from));
             }
             _ => art.subs = lines,

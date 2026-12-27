@@ -25,11 +25,12 @@ use windows_sys::Win32::Graphics::Gdi::{
     CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, GetClientRect, HWND_TOP, SWP_ASYNCWINDOWPOS, SWP_HIDEWINDOW, SWP_NOACTIVATE,
+    EnumChildWindows, GetClientRect, SWP_ASYNCWINDOWPOS, SWP_HIDEWINDOW, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SetWindowPos,
 };
 
 mod open;
+pub mod peekwin;
 pub mod play;
 mod tracks;
 use open::disable_one;
@@ -73,7 +74,7 @@ pub(crate) fn place(wnd: isize, x: i32, y: i32, w: i32, h: i32, show: bool) {
     unsafe {
         SetWindowPos(
             wnd as HWND,
-            HWND_TOP,
+            peekwin::above_film(),
             x,
             y,
             w.max(1),
@@ -227,6 +228,7 @@ pub fn mpv_volume(volume: f64) {
 #[tauri::command]
 pub fn mpv_stop(unload: bool) -> Option<f64> {
     super::mpvwatch::watch_off();
+    peekwin::hide();
     let m = cur()?;
     let _ = m.set("pause", "yes");
     let t = m.get("time-pos").and_then(|v| v.parse().ok());

@@ -134,7 +134,7 @@ unsafe extern "system" fn wnd_proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> L
 }
 
 /// หน้าต่างลูกพื้นดำของหน้าต่างโปรแกรม (สร้างบนเธรดหลักที่มีวงรับข้อความ) ซ่อนไว้ก่อน ปิดรับเมาส์และคีย์บอร์ด
-fn create_child(parent: isize) -> isize {
+pub(super) fn create_child(parent: isize, ex_style: u32) -> isize {
     unsafe {
         let class = wide(OsStr::new("MovieShelfMpvView"));
         let inst = GetModuleHandleW(std::ptr::null());
@@ -155,7 +155,7 @@ fn create_child(parent: isize) -> isize {
         RegisterClassW(&wc);
         let title = wide(OsStr::new("mpv"));
         CreateWindowExW(
-            0,
+            ex_style,
             class.as_ptr(),
             title.as_ptr(),
             WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_DISABLED,
@@ -238,7 +238,7 @@ pub(crate) fn load(app: &AppHandle) -> Result<Mpv, String> {
     // หน้าต่างลูกต้องสร้างบนเธรดหลัก (เธรดนั้นรับข้อความของหน้าต่าง)
     let (tx, rx) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
-        let _ = tx.send(create_child(parent));
+        let _ = tx.send(create_child(parent, 0));
     })
     .map_err(|e| e.to_string())?;
     let wnd = rx

@@ -1,5 +1,6 @@
 /* ชื่อหนังกับปุ่มดูข้างนอก เปิดไฟล์อื่น ปิดหนัง อยู่บนแถบชื่อโปรแกรม ไม่กินแถวของตัวเอง (BUGS ข้อ 175.79 "เอาทั้งหมด ไปอยู่บนบาร์")
-   แยกจาก WatchPage.tsx (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173) */
+   แยกจาก WatchPage.tsx (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173)
+   ทุกชิ้นที่ไม่ใช่ปุ่มใส่ data-tauri-drag-region เอง ป้ายที่ตัวแม่ไม่คลุมถึงลูก ลากหน้าต่างไม่ได้ (BUGS ข้อ 1256) */
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { IbPlay, IcClose, IcFile, IcWatch } from "../../components/icons";
@@ -35,26 +36,28 @@ export default function WatchTop({
   if (!slot) return null;
   const cover = movie?.thumb ?? movie?.linked?.[0]?.thumb ?? null;
   return createPortal(
-    <div className="wtop wtop-bar" data-wtopbar>
-      <div className="fchip">
+    <div className="wtop wtop-bar" data-wtopbar data-tauri-drag-region>
+      <div className="fchip" data-tauri-drag-region>
         {cover ? (
-          <img className="fthumb" src={thumbUrl(cover) ?? ""} alt="" />
+          <img className="fthumb" src={thumbUrl(cover) ?? ""} alt="" draggable={false} data-tauri-drag-region />
         ) : (
-          <div className="fnote">
+          <div className="fnote" data-tauri-drag-region>
             <IcWatch size={22} />
           </div>
         )}
-        <div>
-          <div className="nm" title={w.movie ?? undefined}>
+        <div data-tauri-drag-region>
+          <div className="nm" title={w.movie ?? undefined} data-tauri-drag-region>
             {name.replace(/\.[^.]+$/, "")}
-            <span className="ext">{/\.[^.]+$/.exec(name)?.[0] ?? ""}</span>
+            <span className="ext" data-tauri-drag-region>
+              {/\.[^.]+$/.exec(name)?.[0] ?? ""}
+            </span>
           </div>
-          <div className="meta" data-wmeta>
+          <div className="meta" data-wmeta data-tauri-drag-region>
             {metaOf(w)}
           </div>
         </div>
       </div>
-      <span className="wspace" />
+      <span className="wspace" data-tauri-drag-region />
       <button
         type="button"
         className="btn btn-ghost btn-sm"

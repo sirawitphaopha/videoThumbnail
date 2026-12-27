@@ -72,11 +72,14 @@ impl VideoJob<'_> {
             (typed, true)
         } else if self.picture().makes_sdr() {
             (sdr, false)
-        } else if src.chroma == "rgb" && matches!(tag, Tag::Matrix | Tag::Range) {
-            // ภาพ RGB ถูกแปลงเป็น YUV ก่อนเข้ารหัส ตารางกับช่วงของต้นฉบับใช้ไม่ได้แล้ว
-            ("", false)
         } else {
-            (own, false)
+            // ภาพ RGB ถูกแปลงเป็น YUV ก่อนเข้ารหัส ตารางกับช่วงไม่ใช่ของต้นฉบับแล้ว
+            let label = match tag {
+                Tag::Matrix => self.picture().matrix_label(),
+                Tag::Range => self.picture().range_label(),
+                _ => own.as_str(),
+            };
+            (label, false)
         }
     }
 

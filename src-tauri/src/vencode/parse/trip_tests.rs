@@ -108,6 +108,7 @@ fn samples(f: &Field) -> Vec<String> {
             "0,100,q=20/200,300,b=1.5".into(),
             "a\\b'c".into(),
         ]),
+        Kind::Times => all.push("0,61.5".into()),
         Kind::File => all.push("D:\\ตาราง\\a b.txt".into()),
     }
     all

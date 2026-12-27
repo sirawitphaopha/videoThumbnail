@@ -163,3 +163,19 @@ fn a_finished_film_is_noted_before_the_users_command() {
     assert_eq!(b.item(&id).state, EncodeState::Done);
     assert_eq!(b.item(&id).result.unwrap().path, path);
 }
+
+/// คำสั่งหลังเสร็จไม่ยอมจบ กดหยุดแล้วต้องหยุดจริง เรื่องที่แปลงเสร็จแล้วยังเสร็จ (AUDIT encode ข้อ 79)
+#[test]
+fn a_stuck_command_ends_when_asked() {
+    let b = bench("venc-q-stuck");
+    b.add(&["a"]);
+    b.world.slow_command.store(true, Ordering::SeqCst);
+    b.queue.start(None).unwrap();
+    b.until("เรียกคำสั่ง", |_| {
+        !b.world.commands.lock().unwrap().is_empty()
+    });
+    assert!(b.saved()["items"][0]["result"].is_object(), "จดก่อนเรียกคำสั่ง");
+    b.queue.stop(None).unwrap();
+    b.until_idle();
+    assert_eq!(b.states(), "a done");
+}

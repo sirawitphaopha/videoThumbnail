@@ -149,6 +149,7 @@ impl Picture<'_> {
         let (f, v) = (&self.spec.filters, self.src);
         let shape = self.shape();
         let mut steps = vec![start(clock.lead)];
+        steps.extend(self.turn_rgb());
         steps.extend(pace::scan(f, v, tools));
         steps.extend(clean::deblock(f));
         steps.extend(shape.crop.clone());
@@ -186,19 +187,20 @@ impl Picture<'_> {
             color::Tone {
                 pix: &pix,
                 bits,
-                full: v.range == "pc" && !self.makes_sdr(),
+                full: self.full(),
             },
         ));
         if !tone.is_empty() {
             tone.insert(0, format!("format={pix}"));
         }
-        let unknown = color::missing_matrix(v).filter(|_| !self.makes_sdr());
+        let known = self.makes_sdr() || self.turned_rgb().is_some();
+        let unknown = color::missing_matrix(v).filter(|_| !known);
         let easel = draw::Easel {
             shape,
             overlay: overlay_format(self.format),
             plate: plate_format(self.format),
             matrix: self.matrix(unknown),
-            full: v.range == "pc" && !self.makes_sdr(),
+            full: self.full(),
             hdr: self.light(),
             rate: self.pace().grid,
             origin: clock.origin,
@@ -220,7 +222,7 @@ impl Picture<'_> {
         if self.makes_sdr() {
             return "bt709";
         }
-        match guess.unwrap_or(&self.src.matrix) {
+        match guess.or(self.turned_rgb()).unwrap_or(&self.src.matrix) {
             "bt2020nc" | "bt2020c" => "bt2020",
             "smpte170m" | "bt470bg" => "bt601",
             "smpte240m" => "smpte240m",
@@ -243,6 +245,57 @@ impl Picture<'_> {
             steps.push(format!("fade=t=out:st={from:.6}:d={}", plain(d)));
         }
         steps
+    }
+}
+
+/// ป้ายกับตารางสีของภาพที่ออกจากกราฟ
+impl<'a> Picture<'a> {
+    /// ตารางที่ใช้แปลงต้นฉบับ RGB เป็น YUV ไม่ได้แปลงได้ None · FFV1 เก็บ RGB ได้ตรงตัว และขั้นแปลง HDR มีตารางของมันเอง
+    pub fn turned_rgb(self) -> Option<&'static str> {
+        let turns = self.src.chroma == "rgb" && self.format.chroma != "rgb" && !self.makes_sdr();
+        turns.then(|| color::rgb_matrix(self.src, &self.video.color.matrix))
+    }
+
+    /// ป้ายตารางสีของภาพที่ออกจากกราฟ ว่างคือไม่รู้
+    pub fn matrix_label(self) -> &'a str {
+        let typed = self.video.color.matrix.as_str();
+        match self.turned_rgb() {
+            _ if !typed.is_empty() => typed,
+            _ if self.makes_sdr() => "bt709",
+            Some(matrix) => matrix,
+            None => &self.src.matrix,
+        }
+    }
+
+    /// ป้ายช่วงค่าของภาพที่ออกจากกราฟ tv หรือ pc ว่างคือไม่รู้
+    pub fn range_label(self) -> &'a str {
+        let typed = self.video.color.range.as_str();
+        if !typed.is_empty() {
+            typed
+        } else if self.makes_sdr() || self.turned_rgb().is_some() {
+            "tv"
+        } else {
+            &self.src.range
+        }
+    }
+
+    /// ค่าดำถึงขาวเต็มช่วงระหว่างแตะสี · ภาพ YUV ป้ายที่ผู้ใช้ตั้งไม่ได้แปลงค่า จึงดูจากต้นฉบับ
+    fn full(self) -> bool {
+        if self.turned_rgb().is_some() {
+            self.range_label() == "pc"
+        } else {
+            self.src.range == "pc" && !self.makes_sdr()
+        }
+    }
+
+    /// แปลง RGB เป็น YUV ก่อนตัวกรองอื่น ตัวกรองกับป้ายถัดไปจะได้รู้ตารางสีแน่นอน
+    fn turn_rgb(self) -> Option<String> {
+        let matrix = self.turned_rgb()?;
+        let pix = planar(self.src.bits.max(self.format.bits), "444");
+        let range = self.range_label();
+        Some(format!(
+            "scale=out_color_matrix={matrix}:out_range={range},format={pix}"
+        ))
     }
 }
 

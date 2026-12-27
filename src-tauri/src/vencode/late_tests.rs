@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use super::problems::problems;
-use super::testkit::{clip, ffmpeg, hdr10, job, made, read};
+use super::testkit::{clip, ffmpeg, hdr10, job, made, read, run};
 use crate::app::testkit::TempDir;
 
 /// mkvmerge อ่าน WMV ไม่ได้ ไม่เอาอะไรจากต้นฉบับแล้วต้องไม่เปิดมัน
@@ -118,4 +118,59 @@ fn hdr_starts_only_where_its_label_survives() {
         let found = problems(&j, &info);
         assert!(!found.iter().any(|p| p.text.contains("ไม่มีที่จดว่า")));
     }
+}
+
+/// ตัวเข้ารหัสที่เหลือกับการ์ดจอ แปลง HDR จริง ป้ายสีต้องอยู่ ข้อมูลจอหายได้แต่ต้องบอก · การ์ดที่เครื่องนี้ไม่มีข้ามไป (AUDIT encode ข้อ 71)
+#[test]
+fn hdr_from_every_other_encoder_is_labelled_or_told() {
+    let dir = TempDir::new("venc-hdr-rest");
+    let film = hdr10(dir.path());
+    let was = read(&film.to_string_lossy()).video;
+    let mut tried = vec![];
+    for (encoder, container) in [
+        ("aom", "mkv"),
+        ("rav1e", "mkv"),
+        ("dnxhr", "mov"),
+        ("cineform", "mov"),
+        ("hevc_nvenc", "mkv"),
+        ("av1_nvenc", "mkv"),
+        ("hevc_amf", "mkv"),
+        ("hevc_qsv", "mkv"),
+    ] {
+        let mut j = job(&film, dir.path(), encoder, container);
+        j.name = encoder.into();
+        j.spec.audio.mode = "none".into();
+        if ["dnxhr", "cineform"].contains(&encoder) {
+            j.spec.video.rate.mode = "fixed".into();
+        }
+        if encoder == "dnxhr" {
+            j.spec.video.params = [("profile".to_string(), "dnxhr_hqx".to_string())].into();
+        }
+        let card = encoder.contains('_');
+        let r = match run(&j) {
+            Ok(r) => r,
+            Err(_) if card => continue,
+            Err(p) => panic!("{encoder} {} {:?}", p.title, p.detail),
+        };
+        let v = read(&r.path).video;
+        assert_eq!(v.transfer, "smpte2084", "{encoder}");
+        assert!(v.bits >= 10, "{encoder} {} บิต", v.bits);
+        let told = |word: &str| r.notes.iter().any(|n| n.contains(word));
+        assert_eq!(
+            v.mastering.is_empty(),
+            told("ข้อมูลจอของ HDR10 ไม่ติดไป"),
+            "{encoder} {:?}",
+            r.notes
+        );
+        assert_eq!(
+            v.max_cll.is_empty(),
+            told("MaxCLL ไม่ติดไป"),
+            "{encoder} {:?}",
+            r.notes
+        );
+        assert!(!was.mastering.is_empty() && !was.max_cll.is_empty());
+        tried.push(encoder);
+    }
+    println!("ลองจริง {tried:?}");
+    assert!(tried.len() >= 4, "{tried:?}");
 }

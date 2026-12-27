@@ -73,3 +73,11 @@ fn the_first_frame_of_a_run_is_left_out() {
     let left: Vec<f64> = heard.after_a_neighbour(0.04).iter().map(|s| s.at).collect();
     assert_eq!(left, [0.0, 0.04, 0.08, 1.04, 2.04]);
 }
+
+/// คนละแบบจำลองเทียบเลขกันไม่ได้ ต้องบอกเฉพาะตอนที่ใช้ของจอ 4K จริง (AUDIT encode ข้อ 94)
+#[test]
+fn the_large_screen_model_is_told() {
+    assert!(model_note(ScoreKind::Vmaf, 3840).is_some_and(|n| n.contains("4K")));
+    assert_eq!(model_note(ScoreKind::Vmaf, 1920), None);
+    assert_eq!(model_note(ScoreKind::Xpsnr, 3840), None);
+}

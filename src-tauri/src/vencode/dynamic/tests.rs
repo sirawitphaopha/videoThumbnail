@@ -272,7 +272,10 @@ fn holes_in_the_source_are_told() {
     want[100] = want[99];
     assert_eq!(seen(&path(&r)).dv, want);
     assert!(
-        r.notes.iter().any(|n| n.contains("ขาดไป 1 เฟรม")),
+        ["Dolby Vision", "HDR10+"].iter().all(|kind| {
+            let told = format!("{kind} ขาดไป 1 เฟรม");
+            r.notes.iter().any(|n| n.contains(&told))
+        }),
         "{:?}",
         r.notes
     );
@@ -286,6 +289,20 @@ fn holes_in_the_source_are_told() {
     assert_eq!(info.video.transfer, "smpte2084");
     assert!(
         r.notes.iter().any(|n| n.contains("ขาดหาย 10 จาก 48 เฟรม")),
+        "{:?}",
+        r.notes
+    );
+
+    // คลิปมือถือพื้นเป็น HLG ห้ามบอกว่าเหลือ HDR10
+    let phone = Sample {
+        dv: "84",
+        plus: false,
+        hole: [10, 20],
+        ..Sample::default()
+    };
+    let (r, _) = made(&to(&film(dir.path(), "มือถือ", phone), &out, "x265", "mkv"));
+    assert!(
+        r.notes.iter().any(|n| n.contains("จึงเหลือ HLG")),
         "{:?}",
         r.notes
     );
@@ -406,5 +423,82 @@ fn films_for_the_live_check() {
         };
         let made = film(dir.path(), name, sample);
         std::fs::copy(&made, out.join(format!("{name}.mkv"))).unwrap();
+    }
+}
+
+/// หนังจริงเก็บเฟรมสลับลำดับ ข้อมูลต้องตามลำดับที่ขึ้นจอ ทั้งตัวเข้ารหัสที่สลับและไม่สลับ (AUDIT encode ข้อ 98)
+#[test]
+fn frames_stored_out_of_order_keep_their_own_data() {
+    let dir = TempDir::new("venc-dyn-b");
+    let sample = Sample {
+        b_frames: true,
+        ..Sample::default()
+    };
+    let src = film(dir.path(), "ต้น", sample);
+    assert_eq!(seen(&src).dv, rising(DV_FROM, 48), "หนังตัวอย่างต้องถูกก่อน");
+    let out = TempDir::new("venc-dyn-b-out");
+    for (encoder, container) in [("x265", "mkv"), ("x265", "mp4"), ("svt-av1", "mkv")] {
+        for cut in [None, Some([0.5, 1.5])] {
+            let mut j = to(&src, &out, encoder, container);
+            j.cut = cut;
+            let (r, _) = made(&j);
+            let (from, frames) = if cut.is_some() { (12, 24) } else { (0, 48) };
+            let got = seen(&path(&r));
+            let who = format!("{encoder} {container} {cut:?}");
+            assert_eq!(got.dv, rising(DV_FROM + from, frames), "{who}");
+            assert_eq!(got.plus, rising(PLUS_FROM + from, frames), "{who}");
+        }
+    }
+}
+
+/// คลิปมือถือเวลาไม่เท่ากัน คงเวลาเดิมข้อมูลครบทุกเฟรม ทำเป็นเฟรมเรตคงที่ได้ข้อมูลของเฟรมที่ขึ้นจออยู่จริง (AUDIT encode ข้อ 90 98)
+#[test]
+fn an_uneven_film_keeps_data_with_its_picture() {
+    let dir = TempDir::new("venc-dyn-vfr");
+    let even = film(dir.path(), "ต้น", Sample::default());
+    // ทุกสี่เฟรมมีสองเฟรมลงช่องเดียวกันกับหนึ่งช่องที่ว่าง จำนวนเฟรมที่ 24 ต่อวินาทีจึงเท่าเดิมพอดี แต่ทิ้งกับเติมทุกกลุ่ม
+    let times: Vec<f64> = (0..48u32)
+        .map(|i| (f64::from(i / 4 * 4) + [0.0, 0.3, 2.0, 3.2][i as usize % 4]) / 24.0)
+        .collect();
+    let src = with_times(&even, &times);
+    assert!(read(&src.to_string_lossy()).video.vfr);
+    let out = TempDir::new("venc-dyn-vfr-out");
+    let (r, _) = made(&to(&src, &out, "x265", "mkv"));
+    assert_eq!(seen(&path(&r)).dv, rising(DV_FROM, 48), "คงเวลาเดิม");
+    let mut j = to(&src, &out, "x265", "mkv");
+    j.spec.picture.filters.fps.mode = "cfr".into();
+    j.spec.picture.filters.fps.value = "24".into();
+    let (r, _) = made(&j);
+    let got = seen(&path(&r));
+    assert!(got.frames.abs_diff(48) <= 1, "{}", got.frames);
+    for (i, (dv, plus)) in got.dv.iter().zip(&got.plus).enumerate() {
+        let (dv, plus) = (dv.unwrap() - DV_FROM, plus.unwrap() - PLUS_FROM);
+        assert_eq!(dv, plus, "เฟรม {i}");
+        let slot = |t: &f64| (t * 24.0 + 0.5 + 1e-6).floor() as usize;
+        let kept = times.iter().rposition(|t| slot(t) <= i).unwrap();
+        assert_eq!(dv, kept as u64, "เฟรม {i}");
+    }
+}
+
+/// ภาพที่ได้กลับมาเวลายืดเป็นสองเท่า จับคู่ไม่ได้ · โปรไฟล์ 5 ไม่มีภาพ HDR10 ให้เหลือ ต้องล้มตรงนั้น โปรไฟล์ 8 ไปต่อจนตัวตรวจเป็นคนไม่รับ (AUDIT encode ข้อ 98)
+#[test]
+fn frames_without_a_partner_never_pass() {
+    let dir = TempDir::new("venc-dyn-lost");
+    for (dv, kind) in [("5", "tool"), ("81", "verify")] {
+        let sample = Sample {
+            dv,
+            plus: false,
+            ..Sample::default()
+        };
+        let src = film(dir.path(), dv, sample);
+        let out = TempDir::new("venc-dyn-lost-out");
+        let mut j = to(&src, &out, "x265", "mkv");
+        j.spec.picture.filters.fps.mode = "cfr".into();
+        j.spec.picture.filters.fps.value = "48".into();
+        j.spec.video.extra = "-bsf:v setts=ts=TS*3:duration=DURATION*3".into();
+        let p = run(&j).unwrap_err();
+        assert_eq!(p.kind, kind, "{dv} {p:?}");
+        assert_eq!(p.detail[0].contains("ไม่ตรงกับเฟรมไหน"), dv == "5", "{p:?}");
+        assert!(listing(out.path()).is_empty());
     }
 }

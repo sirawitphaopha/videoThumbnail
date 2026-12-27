@@ -2,6 +2,7 @@
 // 24 ธ.ค. 2569 ผู้ช่วยคอมไพล์ซ้อนกับเทสคอมมิต ffmpeg ในเทสไม่ได้คิวซีพียูจนหมดเวลา ตก 5 ข้อทั้งที่โค้ดไม่ผิด
 // ตัวที่ถือคิวเปิดช่องสื่อสารชื่อเดียวกันไว้ Windows ยอมให้เปิดได้ตัวเดียว และปิดให้เองเมื่อโปรแกรมนั้นจบหรือถูกปิดกลางทาง คิวจึงไม่ค้าง
 // ตัวที่รอวางบัตรคิวไว้ เทสก่อน commit ได้คิวก่อน ที่เหลือตามลำดับที่มา · งานที่ตัวถือคิวเรียกต่อไม่ต้องเข้าคิวซ้ำ
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -48,6 +49,40 @@ export function holder() {
   }
 }
 
+// ตัวคอมไพล์ที่กำลังทำงาน ไม่นับ cargo เพราะ tauri dev เปิดค้างไว้ตลอดทั้งที่คอมไพล์เสร็จแล้ว · ตัวตรวจใส่ชื่อปลอม
+const COMPILERS = (process.env.MS_COMPILERS ?? "rustc.exe,clippy-driver.exe,rust-lld.exe").split(",");
+
+/** ตัวคอมไพล์ที่รันอยู่ทั้งเครื่อง รวมงานที่ไม่ได้เข้าคิว เช่น เปิดโหมดพัฒนา หรือโปรเจกต์อื่น (BUGS ข้อ 1254) */
+export function compiling() {
+  if (process.platform !== "win32") return [];
+  try {
+    const out = execFileSync("tasklist", ["/FO", "CSV", "/NH"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 15_000,
+    });
+    return out
+      .split("\n")
+      .map((l) => l.match(/^"([^"]+)","(\d+)"/))
+      .filter((m) => m && COMPILERS.includes(m[1].toLowerCase()))
+      .map((m) => `${m[1]} หมายเลข ${m[2]}`);
+  } catch {
+    return [];
+  }
+}
+
+/** รอจนไม่มีใครคอมไพล์สองรอบติด ช่วงต่อระหว่างไฟล์ตัวคอมไพล์หายไปแวบหนึ่ง */
+async function quiet(tell) {
+  let told = false;
+  for (let clear = 0; clear < 2;) {
+    const busy = compiling();
+    clear = busy.length ? 0 : clear + 1;
+    if (busy.length && !told) tell(`⏳ มีคนคอมไพล์อยู่นอกคิว รอให้จบก่อน ${busy[0]}`);
+    told ||= busy.length > 0;
+    if (clear < 2) await sleep(POLL);
+  }
+}
+
 /**
  * ขอคิว ได้แล้วคืนฟังก์ชันคืนคิว · ไม่คืนเองก็ได้ จบโปรแกรมแล้วคิวหลุดเอง
  * first ได้คิวก่อนงานทั่วไป · wait เป็นเท็จ ไม่ว่างแล้วคืน null ทันที
@@ -59,6 +94,10 @@ export async function takeTurn(what, { first = false, wait = true, tell = consol
     ticket = join(QUEUE, mine),
     from = Date.now();
   let told = "";
+  if (!wait && compiling().length) {
+    tell(`🛑 มีคนคอมไพล์อยู่นอกคิว ${compiling()[0] ?? ""}`);
+    return null;
+  }
   writeFileSync(ticket, what);
   try {
     for (;;) {
@@ -67,6 +106,7 @@ export async function takeTurn(what, { first = false, wait = true, tell = consol
         door.unref();
         process.env.MS_HEAVY_TURN = NAME;
         writeFileSync(HOLDER, JSON.stringify({ pid: process.pid, at: new Date().toLocaleString("th-TH"), cmd: what }));
+        await quiet(tell);
         if (told) tell(`▶️ ได้คิวแล้ว รอไป ${Math.round((Date.now() - from) / 1000)} วินาที`);
         return () => {
           delete process.env.MS_HEAVY_TURN;

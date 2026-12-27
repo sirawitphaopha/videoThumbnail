@@ -1,10 +1,12 @@
 /* ชิ้นส่วนที่วาดของเส้นเวลา แยกจาก Timeline.tsx (BUGS ข้อ 203.69 1112 · กฎแบ่งไฟล์ BUGS ข้อ 173)
    TlPeek กล่องภาพตอนชี้พร้อมเวลาและชื่อบท · TlMarks ขีดกับหัวใจบนเส้น · TlRange แถบช่วงที่เลือกกับปุ่มจับปลาย
    TlLoadBar แถบสีอ่านภาพตัวอย่างทั้งเรื่องถึงไหนแล้ว · TlScale เวลากำกับใต้เส้น */
+import { useLayoutEffect, useRef, useState } from "react";
 import { IcLike, LIKE_PINK } from "../../components/icons";
 import type { Framerate } from "../../lib/vidFrames";
 import { clock, type Range } from "../framegrab/grabCalc";
 import { trickProgress } from "./peekCache";
+import { hidePeekWin, showPeekWin, usesPeekWin } from "./peekWin";
 import type { TimelineProps } from "./Timeline";
 import { marks, niceStep, spreadTicks, TICK_GAP } from "./timelineCalc";
 import type { TimelineView } from "./useTimelineView";
@@ -18,12 +20,38 @@ export function TlPeek(p: {
   at: number;
   chapName: string;
 }) {
+  const box = useRef<HTMLDivElement>(null),
+    [win, setWin] = useState(false);
+  // บนภาพหนัง กล่องนี้มีไว้วัดตำแหน่ง ที่ตาเห็นอยู่ในหน้าต่างลอย (peekWin.ts)
+  const show = () => {
+    const on = usesPeekWin(box.current);
+    if (on !== win) setWin(on);
+    if (on && box.current) showPeekWin(box.current);
+  };
+  useLayoutEffect(show);
+  useLayoutEffect(() => hidePeekWin, []);
   return (
-    <div className="wtl-peek" style={{ left: p.x }} data-wtlpeek data-overmpv>
+    <div
+      ref={box}
+      className="wtl-peek"
+      style={{ left: p.x }}
+      data-wtlpeek
+      data-overmpv
+      data-peekwin={win ? "" : undefined}
+    >
       {/* ภาพยังไม่มา ขึ้นกล่องขนาดเท่าภาพพร้อมตัวหมุน (BUGS ข้อ 175.1 เดิมเป็นกล่องดำเปล่า ดูเหมือนค้าง) */}
       {p.img ? (
         <span className="wtl-peekimg">
-          <img src={p.img} alt="" style={{ width: p.peekW }} data-wtlexact="1" />
+          {/* ถอดภาพให้เสร็จก่อนวาด เลื่อนเร็วแล้วกรอบไม่ดำแวบระหว่างรอภาพใหม่ (BUGS ข้อ 1260) */}
+          <img
+            src={p.img}
+            alt=""
+            crossOrigin="anonymous"
+            decoding="sync"
+            onLoad={show}
+            style={{ width: p.peekW }}
+            data-wtlexact="1"
+          />
         </span>
       ) : (
         <span className="wtl-peekwait" style={{ width: p.waitW }} role="status" aria-label="กำลังโหลดภาพ" data-wtlwait>

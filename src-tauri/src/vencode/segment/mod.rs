@@ -182,7 +182,7 @@ fn ready(w: &Work, job: &EncodeJob, split: &Split) -> Result<Option<Parts>, Halt
         fail("other", title, vec![why, next.into(), w.untouched.into()])
     })?;
     if let Some(old) = old
-        && let Some(parts) = go_on(w, old, &basis)?
+        && let Some(parts) = go_on(w, old, &basis, (job, out))?
     {
         return Ok(Some(parts));
     }
@@ -203,7 +203,12 @@ fn uneven(v: &VideoJob) -> Option<String> {
 }
 
 /// ท่อนเดิมใช้ต่อได้ไหม · ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยน ลบทิ้งแล้วบอกว่าเพราะอะไร
-fn go_on(w: &Work, mut old: Parts, basis: &Basis) -> Result<Option<Parts>, Halt> {
+fn go_on(
+    w: &Work,
+    mut old: Parts,
+    basis: &Basis,
+    (job, out): (&EncodeJob, &Path),
+) -> Result<Option<Parts>, Halt> {
     let differs = old.differs(basis).or_else(|| {
         let same = (0..old.len()).all(|n| same_work(old.command(n), &command(w, &old, n).0));
         (!same).then_some("ค่าที่ตั้งไว้เปลี่ยนไปจากตอนที่ทำค้าง")
@@ -219,6 +224,7 @@ fn go_on(w: &Work, mut old: Parts, basis: &Basis) -> Result<Option<Parts>, Halt>
         return Err(Halt::Unfit(why.into()));
     }
     join::recheck(w, &mut old)?;
+    room_to_go_on(w, job, &old, out)?;
     Ok(Some(old))
 }
 
@@ -234,12 +240,39 @@ fn worthwhile(w: &Work, job: &EncodeJob, split: &Split) -> Result<bool, ApplyPro
     Ok(able::long_enough(seconds))
 }
 
-/// ท่อน ไฟล์ที่ต่อแล้ว และไฟล์ที่รวมเสียงแล้ว อยู่พร้อมกันจนตรวจผ่าน จึงใช้ที่สามเท่า ทำรวดเดียวใช้สองเท่า
+/// ที่ต้องใช้ ไบต์ · ท่อน ไฟล์ที่ต่อแล้ว และไฟล์ที่รวมเสียงแล้ว อยู่พร้อมกันจนตรวจผ่าน จึงใช้ที่สามเท่า ทำรวดเดียวใช้สองเท่า
+/// ท่อนที่เสร็จแล้วกินที่ไปแล้ว ไม่ต้องมีที่ให้อีก
+fn room_for(one: u64, kept: u64) -> u64 {
+    one.saturating_mul(3).saturating_sub(kept)
+}
+
+fn guessed(w: &Work, job: &EncodeJob) -> u64 {
+    size::need_bytes(w.video, job, w.tracks, None) / 2
+}
+
+/// ทำต่อก็ต้องมีที่พอสำหรับตอนต่อท่อน เดิมไม่ถาม ไดรฟ์เต็มตอนเกือบเสร็จ (AUDIT encode ข้อ 80)
+/// 🔴 ที่ไม่พอแล้วหยุด ไม่กลับไปทำรวดเดียว ท่อนที่ทำไว้ต้องอยู่ครบ
+fn room_to_go_on(w: &Work, job: &EncodeJob, parts: &Parts, out: &Path) -> Result<(), Halt> {
+    let kept = parts.kept();
+    // ท่อนที่เสร็จแล้วบอกขนาดทั้งเรื่องได้ใกล้กว่าการเดา เผื่อเสียงกับช่วงที่ภาพยาก
+    let seen = parts.whole_bytes().map(|b| b.saturating_add(b / 4));
+    let guess = || guessed(w, job).min(seen.unwrap_or(u64::MAX));
+    let need = room_for(w.cx.expect.unwrap_or_else(guess), kept.bytes);
+    let free = free_space(out);
+    if free >= need {
+        return Ok(());
+    }
+    let why = vec![
+        format!("ทำต่อจนจบต้องใช้ที่ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),
+        format!("ท่อนที่เสร็จแล้ว {} ท่อนยังอยู่ เพิ่มที่ว่างแล้วทำต่อได้", kept.done),
+        w.untouched.into(),
+    ];
+    Err(fail("space", "ที่ว่างไม่พอสำหรับทำต่อ", why).into())
+}
+
 fn enough_room(w: &Work, job: &EncodeJob, out: &Path) -> Result<(), Halt> {
-    let one =
-        w.cx.expect
-            .unwrap_or_else(|| size::need_bytes(w.video, job, w.tracks, None) / 2);
-    let (need, free) = (one.saturating_mul(3), free_space(out));
+    let one = w.cx.expect.unwrap_or_else(|| guessed(w, job));
+    let (need, free) = (room_for(one, 0), free_space(out));
     if free >= need {
         return Ok(());
     }

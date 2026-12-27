@@ -49,6 +49,7 @@ macro_rules! with_studio {
             vencode::queue::cmds::venc_queue_at,
             vencode::queue::cmds::venc_queue_halt,
             vencode::queue::cmds::venc_queue_missed_seen,
+            vencode::queue::cmds::venc_queue_write,
             vencode::auto::cmds::venc_auto,
             vencode::auto::cmds::venc_auto_folder,
             vencode::auto::cmds::venc_auto_folder_remove,

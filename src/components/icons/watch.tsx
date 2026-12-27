@@ -1,8 +1,9 @@
 /* ไอคอนของหน้าดูหนัง ใช้ในแถบล่างกับเมนูคลิกขวา ย้ายจาก WatchMenu.tsx ตอนแบ่งไฟล์ (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173) */
+import { FastForward, Rewind } from "lucide-react";
+import { make } from "./text";
 import { BookmarkPlus, SkipForward, VolumeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import type { P } from "./svg";
-import { make } from "./text";
 
 const svg = (d: ReactNode, size = 15) => (
   <svg
@@ -84,3 +85,24 @@ export const IcSkipSong = make("M5 5l10 7-10 7zM19 5v14", SkipForward);
 export const IcNoSong = make("M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5", VolumeOff);
 /** จำฉาก */
 export const IcSceneKeep = make("M6 3h12v18l-6-4.5L6 21zM12 6.5v6M9 9.5h6", BookmarkPlus);
+
+/** ช้าลงกับเร็วขึ้น สามเหลี่ยมซ้อนแบบแถบปุ่มของ MPC-HC (BUGS ข้อ 1263) */
+export const IcSlower = make("M20 5l-8 7 8 7zM12 5l-8 7 8 7z", Rewind);
+export const IcFaster = make("M4 5l8 7-8 7zM12 5l8 7-8 7z", FastForward);
+/** ข้ามเป็นวินาที ลูกศรวนพร้อมตัวเลขว่าไปกี่วินาที แยกจากปุ่มเร่งความเร็วได้ทันที (BUGS ข้อ 1258) */
+export const IcSkip = ({ dir, sec }: { dir: 1 | -1; sec: number }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+    <g
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      transform={dir < 0 ? "translate(24 0) scale(-1 1)" : undefined}
+    >
+      <path d="M12 4a8.5 8.5 0 1 0 8.5 8.5" />
+      <path d="m11.5 1 3.2 3-3.2 3" />
+    </g>
+    <text x="12" y="16" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor" stroke="none">
+      {sec}
+    </text>
+  </svg>
+);

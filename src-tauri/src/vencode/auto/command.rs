@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::shells;
 use crate::app::tools::CREATE_NO_WINDOW;
+use crate::vencode::exe::stamp;
 
 /// โปรแกรมของผู้ใช้ที่ไม่จบเอง คิวจะค้างอยู่ที่เรื่องนี้ทั้งคืน
 const LIMIT: Duration = Duration::from_secs(3600);
@@ -36,6 +37,8 @@ pub struct AfterCommand {
     /// ช่องละหนึ่งอาร์กิวเมนต์
     pub args: Vec<String>,
     pub when: When,
+    /// ขนาดกับเวลาแก้ของโปรแกรมตอนที่ผู้ใช้ยืนยัน · ไฟล์จากรุ่นก่อนไม่มี
+    pub stamp: Option<(u64, u64)>,
 }
 
 /// ค่าที่เติมในอาร์กิวเมนต์ได้
@@ -108,6 +111,16 @@ impl AfterCommand {
         parts.map(quoted).collect::<Vec<_>>().join(" ")
     }
 
+    /// ค่าที่จะบันทึก พร้อมจำว่าโปรแกรมที่ยืนยันคือไฟล์ตัวไหน · ไม่เปลี่ยนอะไรใช้ตัวที่ยืนยันไว้เดิม
+    pub fn confirmed(mut self, seen: Option<&str>, old: &Self) -> Result<Self, String> {
+        self.stamp = old.stamp;
+        self.allowed(seen, old)?;
+        if seen.is_some() || !old.on || *old != self {
+            self.stamp = stamp(Path::new(self.tool.trim()));
+        }
+        Ok(self)
+    }
+
     /// บันทึกได้ไหม · เปิดสวิตช์ต้องมีข้อความที่ผู้ใช้เพิ่งยืนยัน และต้องตรงกันทุกตัวอักษร
     pub fn allowed(&self, seen: Option<&str>, old: &Self) -> Result<(), String> {
         if !self.on {
@@ -161,6 +174,10 @@ impl AfterCommand {
     pub fn run(&self, done: &Done, stop: &dyn Fn() -> bool) -> Result<(), String> {
         if let Some(why) = self.problem() {
             return Err(why);
+        }
+        // ไฟล์ถูกเปลี่ยนหลังยืนยัน ไม่ใช่โปรแกรมที่ผู้ใช้ตกลงให้รัน (AUDIT encode ข้อ 88)
+        if self.stamp.is_some() && stamp(Path::new(self.tool.trim())) != self.stamp {
+            return Err("ไฟล์โปรแกรมเปลี่ยนไปจากตอนที่ยืนยัน จึงไม่รัน ปิดแล้วเปิดคำสั่งนี้ใหม่เพื่อยืนยันอีกครั้ง".into());
         }
         let mut child = Command::new(self.tool.trim())
             .args(self.filled(done))

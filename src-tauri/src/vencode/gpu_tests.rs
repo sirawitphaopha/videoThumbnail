@@ -59,16 +59,11 @@ fn the_card_name_is_read_from_the_driver() {
     assert_eq!(name("อย่างอื่น"), None);
 }
 
-/// ลองจริงกับเครื่องที่รันเทส ไม่ผูกกับการ์ดรุ่นไหน
+/// ลองจริงกับเครื่องที่รันเทส ไม่ผูกกับการ์ดรุ่นไหน · ไม่จับเวลา เครื่องที่เทสอื่นรันเต็มอยู่ช้าได้โดยโค้ดไม่ผิด (AUDIT encode ข้อ 71)
 #[test]
-fn every_card_encoder_gets_an_answer_quickly() {
+fn every_card_encoder_gets_an_answer() {
     let began = Instant::now();
     let all = probe(&tools(), &|| false);
-    assert!(
-        began.elapsed() < Duration::from_secs(30),
-        "{:?}",
-        began.elapsed()
-    );
     let want: Vec<&str> = codecs::table()
         .codecs
         .iter()

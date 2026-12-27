@@ -112,6 +112,7 @@ fn metadata_follows_the_frame_the_filter_keeps() {
         let beats = Beats {
             source: Some(fps(from)),
             made: Some(fps(to)),
+            every: false,
         };
         let times: Vec<f64> = (0..real.len()).map(|i| i as f64 / fps(to)).collect();
         let ours = pairs(&times, &steady(fps(from), frames), &beats).unwrap();
@@ -126,6 +127,7 @@ fn a_held_picture_keeps_its_metadata() {
     let beats = Beats {
         source: None,
         made: Some(24.0),
+        every: false,
     };
     let times: Vec<f64> = (0..28).map(|i| f64::from(i) / 24.0).collect();
     let from = pairs(&times, &source, &beats).unwrap();
@@ -143,8 +145,28 @@ fn uneven_times_pair_with_the_nearest() {
     let beats = Beats {
         source: None,
         made: None,
+        every: true,
     };
     let source = [0.0, 0.040, 0.090, 0.200, 0.240];
     let times = [0.0, 0.090, 0.201, 0.240];
     assert_eq!(pairs(&times, &source, &beats).unwrap(), [0, 2, 3, 4]);
+}
+
+/// คลิปมือถือที่ทิ้งหนึ่งเฟรมช่วงถี่และเติมหนึ่งเฟรมช่วงห่าง จำนวนเท่าเดิมพอดีแต่ลำดับไม่ตรงกัน (AUDIT encode ข้อ 90)
+#[test]
+fn an_equal_count_is_not_proof_of_the_same_frames() {
+    let source = [0.0, 0.1, 0.15, 0.2, 0.3, 0.5, 0.6];
+    let times: Vec<f64> = (0..7).map(|i| f64::from(i) / 10.0).collect();
+    let mut beats = Beats {
+        source: None,
+        made: Some(10.0),
+        every: false,
+    };
+    let from = pairs(&times, &source, &beats).unwrap();
+    assert_eq!(from, [0, 1, 3, 4, 4, 5, 6]);
+    beats.every = true;
+    assert_eq!(
+        pairs(&times, &source, &beats).unwrap(),
+        [0, 1, 2, 3, 4, 5, 6]
+    );
 }

@@ -85,9 +85,13 @@ pub(crate) fn convert_audio(
                     crate::audio::encode::loud::Measure::Cancelled => {
                         return Err(cancelled(untouched, None));
                     }
-                    crate::audio::encode::loud::Measure::Done(None) => notes.push(format!(
-                        "เสียง {n} เงียบทั้งแทร็ก วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน"
-                    )),
+                    crate::audio::encode::loud::Measure::Silent => {
+                        spec.loudnorm = false;
+                        notes.push(format!("เสียง {n} เงียบทั้งแทร็ก จึงไม่ได้ปรับความดัง"));
+                    }
+                    crate::audio::encode::loud::Measure::Done(None) => {
+                        notes.push(format!("เสียง {n} วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน"))
+                    }
                     crate::audio::encode::loud::Measure::Done(m) => spec.loud_measured = m,
                 }
             }

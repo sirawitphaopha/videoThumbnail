@@ -209,6 +209,46 @@ fn a_guessed_matrix_never_leaves_the_graph() {
     assert!(!shot.graph().contains("setparams"), "ไม่ได้แตะสี ไม่ต้องติดอะไร");
 }
 
+/// 🔴 RGB ต้องบอกตารางสีก่อนตัวกรองอื่น ไม่บอกแล้ว ffmpeg ใช้ BT.601 กับภาพ HD (AUDIT encode ข้อ 68)
+#[test]
+fn rgb_turns_into_a_known_matrix_first() {
+    let mut shot = Shot::of(with(r#"{ "color": { "temperature": 20 } }"#));
+    shot.src.chroma = "rgb".into();
+    shot.src.matrix = "gbr".into();
+    shot.src.range = "pc".into();
+    let turn =
+        |m: &str, r: &str| format!("scale=out_color_matrix={m}:out_range={r},format=yuv444p");
+    in_order(
+        &shot.graph(),
+        &[
+            "setpts",
+            &turn("bt709", "tv"),
+            "colortemperature",
+            "format=yuv420p",
+        ],
+    );
+    shot.src.matrix.clear();
+    assert!(
+        !shot.graph().contains("colorspace=unknown"),
+        "ป้ายต้องอยู่ถึงไฟล์"
+    );
+    (shot.src.width, shot.src.height) = (640, 360);
+    assert!(shot.graph().contains(&turn("bt470bg", "tv")), "ภาพ SD");
+    shot.video.color.matrix = "bt709".into();
+    shot.video.color.range = "pc".into();
+    assert!(shot.graph().contains(&turn("bt709", "pc")), "ตามป้ายที่ตั้งเอง");
+    shot.src.transfer = "smpte2084".into();
+    shot.src.hdr = "hdr10".into();
+    shot.video.color = Default::default();
+    assert!(shot.graph().contains(&turn("bt2020nc", "tv")));
+    shot.format.chroma = "rgb".into();
+    shot.format.pix = "gbrp".into();
+    assert!(
+        !shot.graph().contains("out_color_matrix"),
+        "เก็บเป็น RGB ไม่ต้องแปลง"
+    );
+}
+
 /// ภาพ 8 บิตที่เก็บเป็น 10 บิต ยกบิตก่อนเกลี่ยสี ไม่งั้นแถบสียังเป็นขั้น
 #[test]
 fn deband_works_at_the_depth_it_will_be_stored() {

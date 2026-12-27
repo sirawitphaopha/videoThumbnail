@@ -7,9 +7,12 @@
 //!   โฟลเดอร์ชั่วคราวของงาน encode ก็จดแบบ Temp ลบเฉพาะไฟล์ข้างในที่ชื่อขึ้นต้นด้วย partial แล้วลบโฟลเดอร์เมื่อว่าง (BUGS ข้อ 1068)
 //! ③ Old ไฟล์รุ่นก่อนที่ย้ายหลบ ปลายทางหาย ย้ายกลับที่เดิม ปลายทางมีแล้ว ส่งลงถังขยะ
 //! ลบไม่ได้เพราะไดรฟ์ไม่ได้ต่อหรือไฟล์ถูกถือไว้ ชื่ออยู่ในทะเบียนต่อ ลองใหม่ทุกครั้งที่เปิดโปรแกรม (BUGS ข้อ 1217)
+//! ทะเบียนเองเขียนลงดิสก์จริงก่อนเปลี่ยนชื่อและมีไฟล์สำรอง ไฟดับตอนจดแล้วยังรู้ว่ามีอะไรค้าง (BUGS ข้อ 1271 · AUDIT encode ข้อ 74)
 //! กันลบไฟล์ของผู้ใช้ผิดตัว ชื่อที่ลบหรือย้ายต้องมีคำว่า partial หรือ .old เท่านั้น
+use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::outfile::{drive_is_fixed, is_away};
+use crate::app::store::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -37,20 +40,43 @@ struct State {
     items: Vec<Entry>,
     /// ของรอบก่อนบนไดรฟ์ถอดได้กับเครือข่าย รอ revisit
     far: Vec<Entry>,
+    /// ไฟล์หลักบนดิสก์อ่านได้ คัดลอกเป็นไฟล์สำรองได้ ไม่เอาไฟล์เสียไปทับไฟล์สำรองที่ดี
+    main_ok: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
     file: None,
     items: vec![],
     far: vec![],
+    main_ok: false,
 });
 
-fn persist(s: &State) {
+/// จดไม่ได้ งานเดินต่อ เสียแค่ตัวกวาดครั้งหน้าไม่รู้จักไฟล์นี้
+fn persist(s: &mut State) {
     let Some(f) = &s.file else { return };
-    if let Ok(b) = serde_json::to_vec_pretty(&s.items) {
-        let tmp = f.with_extension("json.tmp");
-        if std::fs::write(&tmp, b).is_ok() {
-            let _ = std::fs::rename(&tmp, f);
+    let made = serde_json::to_vec_pretty(&s.items)
+        .map_err(std::io::Error::other)
+        .and_then(|bytes| write_atomic(f, &bytes, s.main_ok));
+    match made {
+        Ok(()) => s.main_ok = true,
+        Err(e) => actlog::note("จดทะเบียนไฟล์ทำค้างไม่ได้", &e.to_string()),
+    }
+}
+
+/// ทะเบียนของรอบก่อน กับไฟล์หลักอ่านได้ไหม · ไฟล์หลักเสียใช้ไฟล์สำรอง ชื่อที่จบงานไปแล้วในไฟล์สำรองไม่มีไฟล์ให้กวาด
+fn read(file: &Path) -> (Vec<Entry>, bool) {
+    let load = |path: &Path| -> std::io::Result<Vec<Entry>> {
+        Ok(serde_json::from_slice(&std::fs::read(path)?)?)
+    };
+    match load(file) {
+        Ok(items) => (items, true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (vec![], false),
+        Err(e) => {
+            actlog::note("อ่านทะเบียนไฟล์ทำค้างไม่ได้ ใช้ไฟล์สำรอง", &e.to_string());
+            (
+                load(&file.with_extension("json.bak")).unwrap_or_default(),
+                false,
+            )
         }
     }
 }
@@ -70,7 +96,7 @@ impl Tracked {
         if let Some(e) = s.items.iter_mut().find(|e| e.path == self.path) {
             e.kind = Kind::Ready;
         }
-        persist(&s);
+        persist(&mut s);
         Ok(())
     }
 
@@ -92,7 +118,7 @@ impl Drop for Tracked {
         let before = s.items.len();
         s.items.retain(|e| e.path != self.path);
         if s.items.len() != before {
-            persist(&s);
+            persist(&mut s);
         }
     }
 }
@@ -107,7 +133,7 @@ pub fn track(path: &Path, target: Option<&Path>, kind: Kind) -> Result<Tracked, 
         target: target.map(|t| t.display().to_string()),
         kind,
     });
-    persist(&s);
+    persist(&mut s);
     Ok(Tracked {
         path: p,
         left: false,
@@ -221,28 +247,25 @@ pub fn revisit() -> Vec<String> {
     let (left, notes) = clean(far.clone());
     if let Ok(mut s) = STATE.lock_strict() {
         s.items.retain(|e| !far.contains(e) || left.contains(e));
-        persist(&s);
+        persist(&mut s);
     }
     notes
 }
 
 /// ตอนเปิดโปรแกรม · อ่านทะเบียนของรอบก่อน กวาด แล้วเริ่มทะเบียนใหม่จากที่ยังลบไม่ได้ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนเขียนไฟล์)
 pub fn init(file: PathBuf) -> Vec<String> {
-    let old: Vec<Entry> = std::fs::read(&file)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
+    let (old, main_ok) = read(&file);
     let near = |e: &Entry| drive_is_fixed(Path::new(&e.path));
     let (here, far): (Vec<Entry>, Vec<Entry>) = old.iter().cloned().partition(near);
     let (left, notes) = clean(here);
     let Ok(mut s) = STATE.lock_strict() else {
         return notes;
     };
-    s.file = Some(file);
+    (s.file, s.main_ok) = (Some(file), main_ok);
     s.items.retain(|e| !old.contains(e));
     s.items.extend(left.into_iter().chain(far.iter().cloned()));
     s.far = far;
-    persist(&s);
+    persist(&mut s);
     notes
 }
 

@@ -175,8 +175,12 @@ fn a_cut_is_compared_with_its_own_span() {
     );
 }
 
-/// ตรวจไฟล์นี้ในฐานะไฟล์ใหม่ของงานนี้ เหมือนขั้นสุดท้ายของการแปลง
-fn judged(j: &EncodeJob, file: &Path, frames: u64) -> Result<Vec<Row>, ApplyProblem> {
+/// ตรวจไฟล์นี้ในฐานะไฟล์ใหม่ของงานนี้ เหมือนขั้นสุดท้ายของการแปลง · ได้ใบตรวจกับหมายเหตุ
+fn judged(
+    j: &EncodeJob,
+    file: &Path,
+    frames: u64,
+) -> Result<(Vec<Row>, Vec<String>), ApplyProblem> {
     let (work, tools) = (TempDir::new("venc-proof-work"), tools());
     let src = source::read(&tools, Path::new(&j.src)).unwrap();
     let video = VideoJob::new(j, &src).unwrap();
@@ -192,6 +196,7 @@ fn judged(j: &EncodeJob, file: &Path, frames: u64) -> Result<Vec<Row>, ApplyProb
         emit: &|_| {},
     };
     let meter = Meter::new(cx.emit, &video, &kept);
+    let notes = RefCell::default();
     let w = Work {
         cx: &cx,
         src: &src,
@@ -203,7 +208,7 @@ fn judged(j: &EncodeJob, file: &Path, frames: u64) -> Result<Vec<Row>, ApplyProb
         secs: src.duration,
         untouched: "ต้นฉบับไม่ถูกแตะ",
         split: None,
-        notes: &RefCell::default(),
+        notes: &notes,
         before: &std::cell::Cell::default(),
     };
     let want = Expected {
@@ -211,9 +216,34 @@ fn judged(j: &EncodeJob, file: &Path, frames: u64) -> Result<Vec<Row>, ApplyProb
         video_secs: src.duration,
         reframed: false,
         range: None,
-        lag: 0.0,
+        lags: vec![0.0; kept.audio.len()],
     };
-    verify::run(&w, file, &want).map(|checked| checked.proof)
+    let checked = verify::run(&w, file, &want)?;
+    Ok((checked.proof, notes.take()))
+}
+
+/// บท ฟอนต์ ปกที่หาย และแทร็กรองที่เลื่อน ต้องมีหมายเหตุ ไม่ใช่เห็นแล้วเงียบ (AUDIT encode ข้อ 73)
+#[test]
+fn what_got_lost_is_said_out_loud() {
+    let dir = TempDir::new("venc-proof-told");
+    let src = full(dir.path(), "เต็ม.mkv", 0.0);
+    let j = job(&src, dir.path(), "x264", "mkv");
+    let (_, notes) = judged(&j, &src, 48).unwrap_or_else(|p| panic!("{:?}", p.detail));
+    assert_eq!(notes, Vec::<String>::new(), "ครบแล้วไม่ต้องพูด");
+    let bare = dir.path().join("ขาด.mkv");
+    ffmpeg(
+        "-i @ -itsoffset 0.2 -i @ -map 0:v:0 -map 0:a:0 -map 1:a:1 -map 0:s -map_chapters -1 -c copy",
+        &[&src, &src],
+        &bare,
+    );
+    let (_, notes) = judged(&j, &bare, 48).unwrap_or_else(|p| panic!("{:?}", p.detail));
+    let told = |words: &str| notes.iter().any(|n| n.contains(words));
+    assert!(told("บทไม่ครบ ต้นฉบับมี 2 บท ไฟล์ใหม่มี 0"), "{notes:?}");
+    assert!(told("ฟอนต์ไม่ครบ") && told("ปกไม่ติดไป"), "{notes:?}");
+    assert!(
+        told("เสียงที่ 2 ภาษาไทย") && told("เลื่อนจากภาพ 200"),
+        "{notes:?}"
+    );
 }
 
 /// 🔴 ไดรฟ์สะดุดตอนรวมไฟล์ ภาพครบทุกเฟรม ความยาวถูก จำนวนแทร็กถูก แต่เสียงหยุดกลางเรื่อง ต้องไม่บอกว่าเสร็จ (AUDIT encode ข้อ 3)
@@ -232,7 +262,7 @@ fn a_file_whose_sound_stops_halfway_is_never_let_out() {
         &half,
     );
     let j = job(&src, dir.path(), "x264", "mkv");
-    let rows = judged(&j, &src, 288).unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    let (rows, _) = judged(&j, &src, 288).unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
     assert_eq!(rows[1].verdict, Verdict::Exact, "ไฟล์เดียวกันตรงทุกไบต์");
     let why = judged(&j, &half, 288).unwrap_err();
     assert!(

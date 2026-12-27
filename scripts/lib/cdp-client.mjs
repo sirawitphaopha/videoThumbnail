@@ -6,6 +6,7 @@ import { mouse } from "./cdp-client/mouse.mjs";
 import { pages } from "./cdp-client/pages.mjs";
 import { shots } from "./cdp-client/shot.mjs";
 import { openSocket, PORT, sleep } from "./cdp-client/socket.mjs";
+import { stampReal } from "./real-stamp.mjs";
 import { guardSettings } from "./settings-guard.mjs";
 
 export { PORT, sleep };
@@ -14,6 +15,7 @@ export { PORT, sleep };
 export async function connect({ guard = true } = {}) {
   const { send, on, evaluate, close } = await openSocket();
   if (guard) await guardSettings(evaluate, PORT);
+  stampReal("any");
   const m = mouse({ send, evaluate });
 
   // หน้าเพิ่งโหลดใหม่ เมนูซ้ายยังไม่ขึ้น ตัวตรวจกดเมนูไม่ติดแล้วตกทั้งไฟล์ รอให้หน้าจอพร้อมก่อน ไม่เกิน 15 วินาที

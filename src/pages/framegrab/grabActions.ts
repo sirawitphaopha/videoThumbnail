@@ -160,14 +160,17 @@ export async function copyFrame(gm: GrabMovie, item: SaveItem, toast: ToastFn, s
 /** เหตุผลที่กดหัวใจไม่ได้ · null = กดได้ */
 export const likeWhy = (id: string | null) => (id ? null : "ไฟล์นี้ไม่อยู่บนชั้นวาง จึงจดหัวใจไว้ไม่ได้");
 
+/** คืนจริงเมื่อจดสำเร็จ หน้าที่เรียกบอกผลเอง */
 export async function setLike(id: string | null, items: { n: number; ms: number }[], on: boolean, toast: ToastFn) {
   if (!id) {
     toast({ kind: "warn", title: "กดหัวใจไม่ได้", detail: likeWhy(id)! });
-    return;
+    return false;
   }
   try {
     for (const it of items) await grabApi.like(id, it.n, it.ms, on);
+    return true;
   } catch (e) {
     toast({ kind: "bad", title: on ? "กดหัวใจไม่สำเร็จ" : "เลิกหัวใจไม่สำเร็จ", detail: String(e) });
+    return false;
   }
 }

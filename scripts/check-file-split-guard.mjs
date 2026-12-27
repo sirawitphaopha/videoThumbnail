@@ -1,4 +1,5 @@
 // ตัวตรวจตัวบังคับแบ่งไฟล์ ~/.claude/hooks/file-split-guard.mjs (BUGS ข้อ 1027) · เตือนเฉพาะแชทที่แก้ไฟล์นั้นเอง
+// บังคับแบ่งเฉพาะที่เกิน 600 บรรทัดหรือ CSS เกิน 200 กฎ ที่เหลือเตือนครั้งเดียวไม่กัน (BUGS ข้อ 1270.8)
 // สร้างที่เก็บ git กับบันทึกบทสนทนาจำลองในโฟลเดอร์ชั่วคราว ไม่แตะของจริง · node scripts/check-file-split-guard.mjs [ที่อยู่ตัวบังคับ]
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -18,7 +19,7 @@ const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "split-"))),
 mkdirSync(join(repo, "src"), { recursive: true });
 mkdirSync(chats, { recursive: true });
 execFileSync("git", ["init", "-q"], { cwd: repo, windowsHide: true });
-writeFileSync(file, "const a = 1;\n".repeat(460));
+writeFileSync(file, "const a = 1;\n".repeat(610));
 
 const T0 = Date.now() - 600_000; // เริ่มตอบเมื่อสิบนาทีก่อน
 const at = (sec) => new Date(T0 + sec * 1000).toISOString();
@@ -35,28 +36,32 @@ const tool = (name, input, from, to, result = "ok") => {
   };
   return to === null ? [use] : [use, done];
 };
-const edit = (from) =>
-  tool("Edit", { file_path: file.replaceAll("/", "\\"), old_string: "a", new_string: "b" }, from, from + 1);
+const editOf = (path, from) =>
+  tool("Edit", { file_path: path.replaceAll("/", "\\"), old_string: "a", new_string: "b" }, from, from + 1);
+const edit = (from) => editOf(file, from);
 const bash = (command, from, to, result) => tool("Bash", { command }, from, to, result);
 
 let pass = 0,
   fail = 0;
-/** changed ไฟล์ถูกแก้วินาทีที่เท่าไหร่ · me กับ other เครื่องมือที่แต่ละแชทใช้ */
-function run(name, want, changed, me, other) {
-  const t = new Date(T0 + changed * 1000);
-  utimesSync(file, t, t);
-  const put = (f, list) =>
-    writeFileSync(join(chats, f), [prompt(0), ...list.flat()].map((x) => JSON.stringify(x)).join("\n"));
-  put("me.jsonl", me);
-  rmSync(join(chats, "other.jsonl"), { force: true });
-  if (other) put("other.jsonl", other);
-  rmSync(join(dir, "state.json"), { force: true });
-  const out = spawnSync(process.execPath, [HOOK], {
+const put = (f, list) =>
+  writeFileSync(join(chats, f), [prompt(0), ...list.flat()].map((x) => JSON.stringify(x)).join("\n"));
+const stop = () =>
+  spawnSync(process.execPath, [HOOK], {
     input: JSON.stringify({ session_id: "me", cwd: repo, transcript_path: join(chats, "me.jsonl") }),
     encoding: "utf8",
     windowsHide: true,
     env: { ...process.env, SPLIT_GUARD_STATE: join(dir, "state.json"), SPLIT_GUARD_DEBUG: "1" },
   });
+const fresh = () => rmSync(join(dir, "state.json"), { force: true });
+/** changed ไฟล์ถูกแก้วินาทีที่เท่าไหร่ · me กับ other เครื่องมือที่แต่ละแชทใช้ */
+function run(name, want, changed, me, other) {
+  const t = new Date(T0 + changed * 1000);
+  utimesSync(file, t, t);
+  put("me.jsonl", me);
+  rmSync(join(chats, "other.jsonl"), { force: true });
+  if (other) put("other.jsonl", other);
+  fresh();
+  const out = stop();
   const ok = out.stdout.includes("Page.tsx") === want && !out.stderr;
   if (ok) pass++;
   else fail++;
@@ -108,6 +113,72 @@ run("แก้นอกแชท ไม่มีแชทไหนรันอ�
 // ของเดิมยังอยู่
 writeFileSync(file, "const a = 1;\n".repeat(440));
 run("ไฟล์ไม่เกินเกณฑ์", false, 60, [edit(60)]);
+rmSync(file);
+
+// ระดับ บังคับ เตือน เงียบ (BUGS ข้อ 1270.8)
+const ALLOW = "scripts/file-size-allow.json";
+mkdirSync(join(repo, "scripts"));
+const kindOf = (out) => {
+  if (out.stderr) return out.stderr;
+  if (out.stdout.includes('"decision":"block"')) return "บังคับ";
+  return out.stdout.includes('"additionalContext"') ? "เตือน" : "เงียบ";
+};
+/** แก้ไฟล์หนึ่งไฟล์แล้วจบคำตอบตามจำนวนครั้งใน want */
+function level(name, want, rel, text, allow = {}) {
+  const path = join(repo, rel);
+  writeFileSync(join(repo, ALLOW), JSON.stringify({ files: allow }));
+  writeFileSync(path, text);
+  const t = new Date(T0 + 60_000);
+  utimesSync(path, t, t);
+  put("me.jsonl", [editOf(path, 60)]);
+  fresh();
+  const got = want.map(() => kindOf(stop()));
+  const ok = got.join() === want.join();
+  if (ok) pass++;
+  else fail++;
+  console.log(`${ok ? "✅" : "❌"} ${want.join(" แล้ว ")} · ${name}${ok ? "" : `  ได้ ${got.join(" แล้ว ")}`}`);
+}
+const ts = (n) => "const a = 1;\n".repeat(n);
+const css = (n) => ".a { top: 0 }\n".repeat(n);
+const fn = (name, n) => `fn ${name}() {\n${"    work();\n".repeat(n)}}\n`;
+level("โค้ด 601 บรรทัด บังคับสามครั้งแล้วปล่อย", ["บังคับ", "บังคับ", "บังคับ", "เงียบ"], "src/a.ts", ts(601));
+level("โค้ด 600 บรรทัด เตือนครั้งเดียว", ["เตือน", "เงียบ"], "src/a.ts", ts(600));
+level("โค้ด 450 บรรทัด", ["เงียบ"], "src/a.ts", ts(450));
+level("ไฟล์ข้อมูลในรายการยกเว้น ไม่มีเพดาน", ["เงียบ"], "src/a.ts", ts(900), { "src/a.ts": { why: "ข้อมูล" } });
+level("ไฟล์ยกเว้นยังไม่เกินเพดานของมัน", ["เงียบ"], "src/a.ts", ts(700), { "src/a.ts": { max: 700, why: "เรื่องเดียว" } });
+level("ไฟล์ยกเว้นโตเกินเพดาน", ["เตือน", "เงียบ"], "src/a.ts", ts(701), { "src/a.ts": { max: 700, why: "เรื่องเดียว" } });
+level("CSS 201 กฎ", ["บังคับ"], "src/a.css", css(201));
+level("CSS 151 กฎ", ["เตือน", "เงียบ"], "src/a.css", css(151));
+level("ฟังก์ชัน Rust 122 บรรทัดในไฟล์ใหม่", ["เตือน", "เงียบ"], "src/a.rs", fn("long", 120));
+const git = (...a) =>
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], {
+    cwd: repo,
+    windowsHide: true,
+    stdio: "ignore",
+  });
+git("add", "src/a.rs");
+git("commit", "-qm", "t");
+level("แก้ฟังก์ชันสั้น ฟังก์ชันยาวในไฟล์เดียวกันไม่ได้แตะ", ["เงียบ"], "src/a.rs", fn("long", 120) + fn("short", 3));
+level("แก้ฟังก์ชันยาวตัวนั้นเอง", ["เตือน", "เงียบ"], "src/a.rs", fn("long", 121));
+// งานจิ๋ว แก้ไม่เกิน 20 บรรทัดในไฟล์ที่เกิน 600 อยู่แล้ว แค่เตือน (BUGS ข้อ 1270.9)
+const old = (n) => Array.from({ length: n }, (_, i) => `const a${i} = 1;\n`);
+const turned = (n) =>
+  old(700)
+    .map((l, i) => (i < n ? l.replace("= 1", "= 9") : l))
+    .join("");
+const past = { GIT_AUTHOR_DATE: at(-3600), GIT_COMMITTER_DATE: at(-3600) };
+writeFileSync(join(repo, "src/big.ts"), old(700).join(""));
+git("add", "src/big.ts");
+execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "b"], {
+  cwd: repo,
+  windowsHide: true,
+  stdio: "ignore",
+  env: { ...process.env, ...past },
+});
+level("ไฟล์ 700 บรรทัด แก้ 20 บรรทัด", ["เตือน", "เงียบ"], "src/big.ts", turned(20));
+level("ไฟล์ 700 บรรทัด แก้ 21 บรรทัด", ["บังคับ"], "src/big.ts", turned(21));
+git("commit", "-qam", "c");
+level("แก้ 21 บรรทัดแล้ว commit ไปในคำตอบนี้ ยังนับ", ["บังคับ"], "src/big.ts", turned(21));
 rmSync(dir, { recursive: true, force: true });
 console.log(`\nผ่าน ${pass} ตก ${fail}`);
 process.exit(fail ? 1 : 0);

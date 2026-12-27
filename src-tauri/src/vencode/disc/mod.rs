@@ -7,7 +7,7 @@ mod copy;
 mod find;
 mod guard;
 mod holes;
-mod mount;
+pub mod mount;
 mod playlist;
 #[cfg(test)]
 #[path = "testkit_tests.rs"]

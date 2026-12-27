@@ -78,6 +78,13 @@
    "allowFile": 0,
    "allowLine": 0
   },
+  "video/mpvplay/peekwin.rs": {
+   "unwrap": 0,
+   "expect": 0,
+   "unsafe": 4,
+   "allowFile": 1,
+   "allowLine": 0
+  },
   "video/mpvplay.rs": {
    "unwrap": 0,
    "expect": 0,

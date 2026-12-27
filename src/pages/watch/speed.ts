@@ -10,6 +10,8 @@ export const SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
 export const FAST = [4, 8, 16] as const;
 /** เร็วเกินนี้ฟังไม่รู้เรื่อง ปิดเสียงให้ กลับมาช้าลงแล้วเสียงกลับมาดังเท่าเดิม */
 export const isFast = (v: number) => v > 2;
+/** เร่งหรือลดทีละเท่าตัวแบบปุ่มของ MPC-HC (BUGS ข้อ 1263) · ช้าสุดหนึ่งในสี่ เร็วสุดสิบหกเท่า */
+export const stepSpeed = (v: number, dir: 1 | -1) => Math.min(16, Math.max(0.25, dir > 0 ? v * 2 : v / 2));
 // ความเร็วตอนเปิดโปรแกรมตามค่าตั้งการเล่นวิดีโอ (BUGS ข้อ 256.1 เดิมเริ่มที่ 1 เสมอ)
 let speed = getWatchPrefs().speed;
 const subs = new Set<() => void>();

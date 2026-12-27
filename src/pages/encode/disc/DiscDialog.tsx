@@ -69,7 +69,7 @@ export default function DiscDialog({ pg, path }: { pg: EncodePg; path?: string }
           </Phr>
         </p>
         <Ask tools={tools} />
-        {state.kind === "read" && <Reading />}
+        {state.kind === "read" && <Reading told={tools.reading} />}
         {state.kind === "bad" && (
           <p className="enc-dlgbad" role="alert" data-disc-bad>
             <Phr>{state.text}</Phr>
@@ -140,8 +140,11 @@ function Ask({ tools }: { tools: DiscTools }) {
   );
 }
 
-const Reading = () => (
+const Reading = ({ told }: { told: string }) => (
   <div className="disc-list" aria-label="กำลังอ่านแผ่น" data-disc-reading>
+    <p className="small" role="status" data-disc-told>
+      {told || "กำลังเปิดแผ่น"}
+    </p>
     {[1, 2, 3].map((k) => (
       <Skel key={k} w="100%" h={58} r={10} />
     ))}

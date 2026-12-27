@@ -109,7 +109,7 @@
 [data-watch] .wgrab {
   justify-content: center;
 }
-@container wbar (max-width: 1560px) {
+@container wbar (max-width: 1730px) {
   [data-watch] .wsc-word {
     display: none;
   }
@@ -119,12 +119,12 @@
     padding: 0;
   }
 }
-@container wbar (max-width: 1400px) {
+@container wbar (max-width: 1570px) {
   [data-watch] .wrlong {
     display: none;
   }
 }
-@container wbar (max-width: 930px) {
+@container wbar (max-width: 1275px) {
   [data-watch] .wword {
     display: none;
   }
@@ -135,8 +135,19 @@
   }
 }
 /* หน้าต่างเล็กสุด 1024 ตอนตั้งจุดอยู่ เหลือความยาวฉากไว้ เลขเฟรมกับกล่องอธิบายดูได้หลังล้างจุด */
-@container wbar (max-width: 860px) {
+@container wbar (max-width: 1145px) {
   [data-watch] .wrow:has(.wrinfo) :is(.wfno, .infob) {
+    display: none;
+  }
+}
+/* แคบสุด ปุ่มเล็กลงนิด ความยาวทั้งเรื่องดูจากปลายเส้นเวลาได้ (BUGS ข้อ 1258) */
+@container wbar (max-width: 1030px) {
+  [data-watch] .wrow :is(.btn-icon, .btn-sm) {
+    width: 29px;
+    height: 32px;
+  }
+  [data-watch] .wrow .wtime > :not(:first-child),
+  [data-watch] .wrow .wfno {
     display: none;
   }
 }

@@ -53,15 +53,10 @@ pub fn prepare(v: &VideoJob, dir: &Path) -> Result<(), String> {
 }
 
 fn table(v: &VideoJob, iso_setting: u32) -> GrainTableSegment {
-    let (picture, typed) = (v.picture(), &v.spec.video.color);
+    let picture = v.picture();
     let size = picture.size();
-    let curve = match typed.transfer.as_str() {
+    let curve = match v.spec.video.color.transfer.as_str() {
         "" => picture.light(),
-        typed => typed,
-    };
-    let range = match typed.range.as_str() {
-        "" if picture.makes_sdr() => "tv",
-        "" => &v.src.video.range,
         typed => typed,
     };
     let args = NoiseGenArgs {
@@ -74,7 +69,7 @@ fn table(v: &VideoJob, iso_setting: u32) -> GrainTableSegment {
         } else {
             TransferFunction::BT1886
         },
-        full_range: range == "pc",
+        full_range: picture.range_label() == "pc",
         chroma_grain: false,
         // เลขตั้งต้นของเครต แปลงซ้ำแล้วได้ไฟล์เหมือนเดิม
         random_seed: None,

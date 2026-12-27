@@ -201,3 +201,15 @@ fn progress_waits_for_the_encoder() {
     assert!((at(None) - 10.0).abs() < 1e-9, "อ่านไม่ออกใช้ของ ffmpeg");
     assert!((at(Some(120)) - 10.0).abs() < 1e-9);
 }
+
+/// เหตุที่มีเลขเฟรมต้องไปอยู่ในบันทึก ไม่ใช่กลายเป็นความคืบหน้า (AUDIT encode ข้อ 84)
+#[test]
+fn a_reason_that_names_a_frame_is_kept() {
+    let mut both = Both::default();
+    for line in ["12 frames: 2.60 fps", "x265 [error]: failed at 120 frame"] {
+        both.note(Heard::Encoder(line.into()));
+    }
+    assert_eq!(both.reached.encoded, Some(12));
+    let why = said::complaint(both.encoder.lines());
+    assert_eq!(why.as_deref(), Some("failed at 120 frame"));
+}

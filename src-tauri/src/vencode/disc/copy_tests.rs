@@ -153,3 +153,41 @@ fn the_room_is_known_before_copying() {
     pick.seconds = 1.0;
     assert_eq!(room(&place, &pick), 1_260_000);
 }
+
+/// ชื่อที่ Windows ไม่รับต้องรู้ก่อนคัดลอก ไม่ใช่หลังคัดลอกครบทั้งแผ่นแล้วลบทิ้ง (AUDIT encode ข้อ 86)
+#[test]
+fn a_name_that_cannot_be_used_is_told_first() {
+    let dir = TempDir::new("disc-name");
+    let place = Place {
+        kind: DiscKind::Bluray,
+        root: dir.path().join("ไม่มีแผ่น"),
+    };
+    let (tools, asked) = (tools(), AtomicU32::new(0));
+    let cx = Ctx {
+        tools: &tools,
+        work: dir.path(),
+        user_encoders: dir.path(),
+        priority: "normal",
+        expect: None,
+        stop: &|| {
+            asked.fetch_add(1, Ordering::SeqCst);
+            false
+        },
+        emit: &|_| {},
+    };
+    let long = "ก".repeat(300);
+    let late = format!("{} ตอนที่ 1: เริ่ม", "ชื่อหนัง".repeat(6));
+    for name in [long.as_str(), late.as_str()] {
+        let pick = Pick {
+            id: 800,
+            seconds: 70.0,
+            dir: dir.path(),
+            name,
+        };
+        let p = copy(&cx, &place, &pick).unwrap_err();
+        assert_eq!(p.title, "คัดลอกจากแผ่นไม่สำเร็จ");
+        assert!(p.detail[0].contains("ชื่อ"), "{p:?}");
+    }
+    assert_eq!(asked.into_inner(), 0, "ยังไม่ได้เริ่มเครื่องมือ");
+    assert!(listing(dir.path()).is_empty());
+}

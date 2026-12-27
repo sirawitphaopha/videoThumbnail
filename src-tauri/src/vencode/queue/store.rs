@@ -57,6 +57,8 @@ pub(super) struct Inner {
     pub start_at: Option<i64>,
     pub missed: Option<QueueProblem>,
     broken: Option<String>,
+    /// สิ่งที่เกิดขึ้นแล้วแต่จดลงไฟล์ไม่ได้ เพราะอะไร · เขียนได้เมื่อไหร่หายเอง
+    unwritten: Option<String>,
     main_ok: bool,
     /// มีผลที่ยังไม่ได้เขียนลงดิสก์
     pub unsaved: bool,
@@ -137,6 +139,7 @@ impl Queue {
             stopping: g.stopping,
             after: g.after,
             broken: g.broken.clone(),
+            unwritten: g.unwritten.clone(),
             start_at: g.start_at,
             missed: g.missed.clone(),
         }
@@ -175,13 +178,15 @@ impl Queue {
         Ok(made)
     }
 
-    /// จดสิ่งที่เกิดขึ้นแล้ว เช่น แปลงเสร็จ · บันทึกลงไฟล์ไม่ได้ก็ยังเป็นความจริง จดลงบันทึกการใช้งานแล้วเดินต่อ
+    /// จดสิ่งที่เกิดขึ้นแล้ว เช่น แปลงเสร็จ · บันทึกลงไฟล์ไม่ได้ก็ยังเป็นความจริง เดินต่อแล้วบอกบนจอ
+    /// เดิมจดลงบันทึกการใช้งานอย่างเดียว ปิดโปรแกรมแล้วเรื่องที่เสร็จกลับเป็นรอโดยไม่มีใครรู้ (AUDIT encode ข้อ 72)
     pub(super) fn record<T>(&self, change: impl FnOnce(&mut Inner) -> T) -> Result<T, String> {
         let made = {
             let mut g = self.inner.lock_strict()?;
             let made = change(&mut g);
             if let Err(why) = self.save(&mut g) {
                 actlog::note("คิว encode", &why);
+                g.unwritten = Some(why);
             }
             made
         };
@@ -194,15 +199,19 @@ impl Queue {
         &self,
         change: impl FnOnce(&mut Inner) -> HashSet<String>,
     ) -> Result<(), String> {
-        let ids = {
+        let (ids, caught_up) = {
             let mut g = self.inner.lock_strict()?;
+            let behind = g.unwritten.is_some();
             let ids = change(&mut g);
             g.unsaved |= !ids.is_empty();
             if g.saved.is_none_or(|at| at.elapsed() >= LEARN_GAP) {
                 self.write_learned(&mut g);
             }
-            ids
+            (ids, behind && g.unwritten.is_none())
         };
+        if caught_up {
+            self.announce();
+        }
         {
             let _turn = self.turn.lock_or_recover();
             // อ่านใหม่หลังได้คิวส่ง ก้อนที่ส่งทีหลังจึงใหม่กว่าเสมอ
@@ -216,6 +225,13 @@ impl Queue {
         }
         self.woken.notify_all();
         Ok(())
+    }
+
+    /// ผู้ใช้ทำที่ว่างแล้ว จดที่ค้างอยู่ลงไฟล์อีกครั้ง
+    pub fn write_again(&self) -> Result<(), QueueProblem> {
+        let made = self.save(&mut *self.inner.lock_strict()?);
+        self.announce();
+        Ok(made?)
     }
 
     /// หาครบแล้ว เขียนที่ค้างอยู่
@@ -251,7 +267,7 @@ impl Queue {
         };
         file::save(&self.folder.join("encode-queue.json"), &all, g.main_ok)?;
         g.main_ok = true;
-        g.unsaved = false;
+        (g.unsaved, g.unwritten) = (false, None);
         Ok(())
     }
 

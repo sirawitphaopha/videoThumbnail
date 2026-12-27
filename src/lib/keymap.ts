@@ -133,10 +133,17 @@ export const ACTIONS: KeyAction[] = [
   { id: "graph.loop", group: "graph", label: "เปิดปิดเล่นวน", keys: [] },
   // หน้าดูหนัง (BUGS ข้อ 170 · แคลร์ตั้งคีย์ตั้งต้นแบบโปรแกรมเล่นทั่วไป)
   { id: "watch.play", group: "watch", label: "เล่นหรือหยุดชั่วคราว", keys: ["Space"], noButton: true },
-  { id: "watch.next", group: "watch", label: "เดินหน้าหนึ่งเฟรม", keys: ["ArrowRight"] },
-  { id: "watch.prev", group: "watch", label: "ถอยหลังหนึ่งเฟรม", keys: ["ArrowLeft"] },
-  { id: "watch.fwd", group: "watch", label: "ข้ามไปข้างหน้า (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["Shift+ArrowRight"] },
-  { id: "watch.back", group: "watch", label: "ย้อนกลับ (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["Shift+ArrowLeft"] },
+  // ลูกศรแบบ MPC-HC ลูกศรเฉย ๆ ข้ามเป็นวินาที Ctrl เดินทีละเฟรม Shift ไปคีย์เฟรม (BUGS ข้อ 1258 พี่กันสั่ง "ไปเปลี่ยน เเล้วเพิ่ม icon ด้วย")
+  { id: "watch.next", group: "watch", label: "เดินหน้าหนึ่งเฟรม", keys: ["Ctrl+ArrowRight"] },
+  { id: "watch.prev", group: "watch", label: "ถอยหลังหนึ่งเฟรม", keys: ["Ctrl+ArrowLeft"] },
+  { id: "watch.fwd", group: "watch", label: "ข้ามไปข้างหน้า (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["ArrowRight"] },
+  { id: "watch.back", group: "watch", label: "ย้อนกลับ (ตั้งวินาทีในหัวข้อการเล่นวิดีโอ)", keys: ["ArrowLeft"] },
+  { id: "watch.key-next", group: "watch", label: "ไป keyframe ถัดไป", keys: ["Shift+ArrowRight"] },
+  { id: "watch.key-prev", group: "watch", label: "ไป keyframe ก่อนหน้า", keys: ["Shift+ArrowLeft"] },
+  { id: "watch.faster", group: "watch", label: "เล่นเร็วขึ้นหนึ่งเท่าตัว", keys: ["Ctrl+ArrowUp"] },
+  { id: "watch.slower", group: "watch", label: "เล่นช้าลงหนึ่งเท่าตัว", keys: ["Ctrl+ArrowDown"] },
+  { id: "watch.speed-reset", group: "watch", label: "กลับไปความเร็วปกติ", keys: ["Ctrl+KeyR"] },
+  { id: "watch.next-file", group: "watch", label: "ดูหนังเรื่องถัดไปในโฟลเดอร์", keys: ["KeyN"] },
   { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของฉากหรือช่วง", keys: ["KeyI"] },
   { id: "watch.mark-out", group: "watch", label: "ตั้งจุดจบของฉากหรือช่วง", keys: ["KeyO"] },
   // อยู่ติดกับ I และ O กดต่อกันได้มือเดียว (BUGS ข้อ 1112 แคลร์ตั้งคีย์)

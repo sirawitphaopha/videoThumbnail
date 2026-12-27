@@ -318,7 +318,9 @@ export default function CtxMenu({
         )}
       </div>
       {openItem && (
+        // กล่องใหม่ทุกข้อ ไม่ใช้กล่องเดิมซ้ำ หน้าดูหนังจึงเห็นว่ากล่องเก่าไปกล่องใหม่มา แล้วย้ายช่องในภาพหนังตามทันที (BUGS ข้อ 1250)
         <div
+          key={openItem.id}
           ref={flyRef}
           className="mm mm-fly"
           role="menu"
@@ -340,6 +342,7 @@ export default function CtxMenu({
       )}
       {openItem && openItem2 && (
         <div
+          key={openItem2.id}
           ref={fly2Ref}
           className="mm mm-fly"
           role="menu"

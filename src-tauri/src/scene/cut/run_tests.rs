@@ -394,3 +394,28 @@ fn a_file_of_two_frames_is_judged_by_its_own_times() {
     let made = cut(&case, room.path(), 48, 49);
     assert_eq!(numbers(&made.file), [48, 49]);
 }
+
+/// ตัดหนัง Dolby Vision โดยไม่เข้ารหัสใหม่ ข้อมูลรายเฟรมต้องเป็นของเฟรมนั้น และหัวไฟล์ยังบอกว่ามี ทั้ง MKV กับ MP4 (AUDIT encode ข้อ 103)
+#[test]
+fn dolby_vision_survives_a_cut() {
+    use crate::vencode::dynamic::testkit::{self as light, Sample};
+    let dir = TempDir::new("scene-cut-dv");
+    let mkv = light::film(dir.path(), "dv", Sample::default());
+    let mp4 = dir.path().join("dv.mp4");
+    let from = mkv.to_string_lossy().replace(' ', "");
+    ffmpeg(&format!("-i {from} -c copy -strict unofficial"), &mp4);
+    for file in [mkv, mp4] {
+        assert_eq!(light::header(&file).0, "8.1", "ต้นฉบับ {}", file.display());
+        let case = Case {
+            name: "dv",
+            file,
+            keys: vec![0, 24],
+        };
+        let made = cut(&case, dir.path(), 24, 47);
+        let got = light::seen(&made.file);
+        let who = made.file.display();
+        assert_eq!(got.dv, light::rising(light::DV_FROM + 24, 24), "{who}");
+        assert_eq!(got.plus, light::rising(light::PLUS_FROM + 24, 24), "{who}");
+        assert_eq!(light::header(&made.file).0, "8.1", "{who}");
+    }
+}

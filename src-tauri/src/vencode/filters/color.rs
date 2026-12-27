@@ -157,19 +157,37 @@ fn levels(c: &ColorAdjust, tone: Tone) -> Option<String> {
     (!parts.is_empty()).then(|| format!("lutyuv={}", parts.join(":")))
 }
 
+/// ตารางที่ใช้แปลงภาพ RGB เป็น YUV ชื่อเดียวกับป้ายในไฟล์ · ไม่บอก ffmpeg แล้วมันใช้ BT.601 และไม่ติดป้าย
+/// ตัวเล่นเดาว่าภาพ HD เป็น BT.709 แดงกับเขียวจึงเพี้ยนทั้งเรื่อง (AUDIT encode ข้อ 68)
+/// typed คือป้ายที่ผู้ใช้ตั้ง แปลงตามป้ายนั้นให้ป้ายตรงกับภาพ
+pub(super) fn rgb_matrix(v: &VideoTrack, typed: &str) -> &'static str {
+    match typed {
+        "bt709" => "bt709",
+        "smpte170m" | "bt470bg" => "bt470bg",
+        "smpte240m" => "smpte240m",
+        "fcc" => "fcc",
+        "bt2020nc" => "bt2020nc",
+        _ if v.is_hdr() || v.primaries == "bt2020" => "bt2020nc",
+        _ if guessed(v) == "bt709" => "bt709",
+        _ => "bt470bg",
+    }
+}
+
 /// ตารางสีของไฟล์ที่ไม่ได้ติดป้าย เดาแบบเดียวกับตัวเล่น · ติดป้ายแล้วได้ None
 pub(super) fn missing_matrix(v: &VideoTrack) -> Option<&'static str> {
-    v.matrix.is_empty().then(|| {
-        let size = crate::grab::hdr::ColorInfo {
-            width: v.width,
-            height: v.height,
-            ..Default::default()
-        };
-        match crate::grab::hdr::guess_matrix(&size) {
-            "bt709" => "bt709",
-            _ => "smpte170m",
-        }
-    })
+    v.matrix.is_empty().then(|| guessed(v))
+}
+
+fn guessed(v: &VideoTrack) -> &'static str {
+    let size = crate::grab::hdr::ColorInfo {
+        width: v.width,
+        height: v.height,
+        ..Default::default()
+    };
+    match crate::grab::hdr::guess_matrix(&size) {
+        "bt709" => "bt709",
+        _ => "smpte170m",
+    }
 }
 
 #[cfg(test)]

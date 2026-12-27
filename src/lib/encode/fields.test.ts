@@ -62,6 +62,13 @@ describe("ข้อมูลช่องของตัวเข้ารหั�
   });
 });
 
+it("ช่องบังคับเฟรมหลักรับเฉพาะเวลา ตรงกับ Kind::Times ของ Rust", async () => {
+  const f = field(await load("svt-av1"), "force-key-frames");
+  for (const fine of ["0,61.5", "3s, 7.25s"]) expect(badValue(f, fine), fine).toBeNull();
+  for (const wrong of ["expr:gte(t,n_forced*5)", "มั่ว", "1,,2", "-3", "100f", "1."])
+    expect(badValue(f, wrong), wrong).toContain("วินาที");
+});
+
 it("จำนวนเต็มไม่รับทศนิยม ช่องที่ตัวเข้ารหัสรับทศนิยมยังใส่ได้", async () => {
   const d = (await encodeFields("x265"))!,
     bad = (name: string, value: string) => badValue(field(d, name), value);

@@ -25,6 +25,8 @@ export function PlayerBar({
   onFull,
   onGrab,
   onKeep,
+  next,
+  onNext,
 }: {
   pg: WatchCtx;
   /** ฉากที่จำไว้ของเรื่องนี้ ยังไม่ได้คำตอบเป็น null */
@@ -33,6 +35,8 @@ export function PlayerBar({
   onFull: () => void;
   onGrab: () => void;
   onKeep: () => void;
+  next: string | null | undefined;
+  onNext: () => void;
 }) {
   const { w, durMs, frame, seekMs } = pg;
   // hook ต้องเรียกก่อนบรรทัดออกก่อน (ผู้ช่วยตรวจทาน ข้อ 16)
@@ -68,6 +72,7 @@ export function PlayerBar({
         fr={fr}
         count={count}
         durMs={durMs}
+        loadBar
         posMs={w.posMs}
         toFile={(ms) => fileSec(t, ms)}
         keys={t?.keys ?? []}
@@ -92,7 +97,15 @@ export function PlayerBar({
         {w.edge && <SceneEdge edge={w.edge} fr={fr} posMs={w.posMs} durMs={durMs} />}
       </Timeline>
       <div className="wrow">
-        <PlayGroup pg={pg} durMs={durMs} noTable={noTable} precise={cuts.precise} onJump={jump} />
+        <PlayGroup
+          pg={pg}
+          durMs={durMs}
+          noTable={noTable}
+          precise={cuts.precise}
+          onJump={jump}
+          next={next}
+          onNext={onNext}
+        />
         <RangeInfo w={w} fr={fr} />
         <span className="wfill" />
         <SceneGroup w={w} noTable={noTable} onMark={pg.mark} onKeep={onKeep} />

@@ -197,3 +197,34 @@ fn what_cannot_be_removed_stays_in_the_ledger() {
     assert!(shared.join("ของผู้ใช้.mkv").exists());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// ไฟดับตอนจดทะเบียน ไฟล์หลักว่างหรือขาดครึ่ง ต้องยังรู้ว่ามีอะไรค้างจากไฟล์สำรอง และไม่เอาไฟล์เสียทับไฟล์สำรองที่ดี (AUDIT encode ข้อ 74)
+#[test]
+fn a_torn_ledger_falls_back_to_its_copy() {
+    let d = tmpdir("torn");
+    let ledger = d.join("inflight.json");
+    let bak = d.join("inflight.json.bak");
+    let left = e(&d.join("ค้าง.partial-1.mkv"), None, Kind::Temp);
+    let good = serde_json::to_vec(&[&left]).unwrap();
+    assert_eq!(read(&ledger), (vec![], false), "ยังไม่เคยมีทะเบียน");
+    std::fs::write(&bak, &good).unwrap();
+    assert_eq!(read(&ledger), (vec![], false), "ไม่มีไฟล์หลักคือไม่มีของค้าง");
+    for torn in [&b""[..], &good[..good.len() / 2], &[0; 64]] {
+        std::fs::write(&ledger, torn).unwrap();
+        assert_eq!(read(&ledger), (vec![left.clone()], false));
+    }
+    let mut s = State {
+        file: Some(ledger.clone()),
+        items: vec![],
+        far: vec![],
+        main_ok: false,
+    };
+    persist(&mut s);
+    assert_eq!(std::fs::read(&bak).unwrap(), good);
+    assert_eq!(read(&ledger), (vec![], true));
+    s.items.push(left.clone());
+    persist(&mut s);
+    assert_eq!(read(&bak), (vec![], true), "ไฟล์สำรองช้ากว่าหนึ่งก้าว");
+    assert_eq!(read(&ledger), (vec![left], true));
+    let _ = std::fs::remove_dir_all(&d);
+}

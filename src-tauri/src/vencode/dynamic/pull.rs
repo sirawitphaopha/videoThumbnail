@@ -18,6 +18,7 @@ use crate::vencode::filters::Placed;
 use crate::vencode::proc::{self, End, Progress};
 use crate::vencode::run::Work;
 use crate::vencode::scratch::Scratch;
+use crate::vencode::source::SourceInfo;
 use crate::vencode::{Ctx, timing};
 
 /// เริ่มอ่านก่อนช่วงที่ตัดเท่านี้ · ไฟล์ทีวีไม่มีดัชนี กระโดดแล้วได้ตั้งแต่คีย์เฟรมถัดไป ซึ่งห่างกันได้ราวสิบวินาที
@@ -291,6 +292,23 @@ fn fill(frames: &mut [Frame], pick: fn(&mut Frame) -> &mut Option<Span>) -> usiz
     lost
 }
 
+/// เฟรมที่ข้อมูลหาย · น้อยพอให้เติมจากเฟรมก่อนหน้าได้หมายเหตุ ครบไม่มีหมายเหตุ · มากเกินได้เหตุที่ใช้ข้อมูลชุดนี้ไม่ได้
+fn holes(name: &str, lost: usize, all: usize) -> Result<Option<String>, String> {
+    if all == 0 || lost as f64 > all as f64 * MOST_LOST {
+        return Err(format!("ข้อมูล {name} ของต้นฉบับขาดหาย {lost} จาก {all} เฟรม"));
+    }
+    Ok((lost > 0).then(|| format!("ข้อมูล {name} ขาดไป {lost} เฟรม ใช้ของเฟรมก่อนหน้าแทน")))
+}
+
+/// ภาพที่เหลือเมื่อไม่มีข้อมูลรายฉาก · คลิปมือถือโปรไฟล์ 8.4 พื้นเป็น HLG
+pub(super) fn base_name(src: &SourceInfo) -> &'static str {
+    if src.video.transfer == "arib-std-b67" {
+        "HLG"
+    } else {
+        "HDR10"
+    }
+}
+
 impl Pulled {
     /// เหลือเฉพาะเฟรมที่ตัวเข้ารหัสได้รับ ขอบเดียวกับที่สั่งตัดภาพ
     fn within(&mut self, v: &VideoJob) {
@@ -350,29 +368,25 @@ pub fn pull(w: &Work) -> Result<Option<Pulled>, ApplyProblem> {
     w.meter.finish(w.meter.light);
     pulled.within(v);
     let all = pulled.frames.len();
-    let too_many = |lost: usize| all == 0 || lost as f64 > all as f64 * MOST_LOST;
     if want.dv.is_some() {
         let lost = fill(&mut pulled.frames, |f| &mut f.rpu);
-        if too_many(lost) {
-            let why = format!("ข้อมูล Dolby Vision ของต้นฉบับขาดหาย {lost} จาก {all} เฟรม");
-            if want.dv.is_some_and(|d| d.compat == 0) {
-                return Err(bad(why));
+        match holes("Dolby Vision", lost, all) {
+            Ok(told) => told.into_iter().for_each(|text| w.note(text)),
+            Err(why) if want.dv.is_some_and(|d| d.compat == 0) => return Err(bad(why)),
+            Err(why) => {
+                w.note(format!("{why} ไฟล์ใหม่จึงเหลือ {}", base_name(v.src)));
+                want.dv = None;
             }
-            w.note(format!("{why} ไฟล์ใหม่จึงเหลือ HDR10"));
-            want.dv = None;
-        } else if lost > 0 {
-            w.note(format!(
-                "ข้อมูล Dolby Vision ขาดไป {lost} เฟรม ใช้ของเฟรมก่อนหน้าแทน"
-            ));
         }
     }
     if want.plus {
         let lost = fill(&mut pulled.frames, |f| &mut f.plus);
-        if too_many(lost) {
-            w.note(format!(
-                "ข้อมูล HDR10+ ของต้นฉบับขาดหาย {lost} จาก {all} เฟรม จึงไม่ได้ใส่ให้"
-            ));
-            want.plus = false;
+        match holes("HDR10+", lost, all) {
+            Ok(told) => told.into_iter().for_each(|text| w.note(text)),
+            Err(why) => {
+                w.note(format!("{why} จึงไม่ได้ใส่ให้"));
+                want.plus = false;
+            }
         }
     }
     pulled.keep(want);

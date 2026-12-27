@@ -121,13 +121,31 @@ pub fn run_split(
     stop: &(dyn Fn() -> bool + Sync),
     emit: &dyn Fn(Step),
 ) -> Result<EncodeResult, ApplyProblem> {
+    run_as(job, split, None, (stop, emit))
+}
+
+/// รู้ขนาดของไฟล์ใหม่ก่อนเริ่ม ไบต์
+pub fn run_expecting(
+    job: &EncodeJob,
+    split: &Split,
+    expect: Option<u64>,
+) -> Result<EncodeResult, ApplyProblem> {
+    run_as(job, split, expect, (&|| false, &|_| {}))
+}
+
+fn run_as(
+    job: &EncodeJob,
+    split: &Split,
+    expect: Option<u64>,
+    (stop, emit): (&(dyn Fn() -> bool + Sync), &dyn Fn(Step)),
+) -> Result<EncodeResult, ApplyProblem> {
     let work = TempDir::new("venc-seg-work");
     let cx = Ctx {
         tools: &tools(),
         work: work.path(),
         user_encoders: work.path(),
         priority: "normal",
-        expect: None,
+        expect,
         stop,
         emit,
     };

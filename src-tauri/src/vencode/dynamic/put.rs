@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use super::boxes::{Badge, Film};
 use super::plan::Dovi;
+use super::pull::base_name;
 use super::{Pulled, av1, hevc};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::vencode::args::VideoJob;
@@ -61,6 +62,8 @@ pub(super) fn badge(dv: Dovi, level: u8) -> Vec<u8> {
 struct Beats {
     source: Option<f64>,
     made: Option<f64>,
+    /// ทุกเฟรมของต้นฉบับไปถึงไฟล์ใหม่ ไม่มีเฟรมถูกทิ้งหรือเติม
+    every: bool,
 }
 
 impl Beats {
@@ -73,6 +76,7 @@ impl Beats {
                 Timing::Exact => None,
                 Timing::Grid => v.pace().grid.map(Rational::fps),
             },
+            every: !matches!(v.timing, Timing::Constant(_)) && !v.pace().changes(),
         }
     }
 
@@ -85,10 +89,11 @@ impl Beats {
 }
 
 /// คู่ของแต่ละเฟรมในไฟล์ใหม่ · source กับ times คือเวลานับจากเฟรมแรก · เฟรมที่อยู่เลยท้ายต้นฉบับหาคู่ไม่ได้ คืนจำนวน
+/// จำนวนเท่ากันใช้ลำดับได้เฉพาะงานที่ไม่ทิ้งและไม่เติมเฟรม คลิปมือถือที่ทิ้งกับเติมเท่ากันพอดีต้องดูเวลา (AUDIT encode ข้อ 90)
 /// 🔴 ตัวกรอง fps ค้างเฟรมล่าสุดที่เวลาปัดลงช่องแล้ว ไม่ใช่เฟรมที่เวลาใกล้สุด ลองจริง 24 เป็น 60 แบบใกล้สุดผิด 79 จาก 240 เฟรม
 /// เห็นตรงรอยตัดฉาก หนึ่งเฟรมได้ความสว่างของฉากถัดไป (AUDIT encode ข้อ 42) · เฟรมที่เติมในช่วงภาพค้างก็ใช้ของเฟรมก่อนหน้า (ข้อ 43)
 fn pairs(times: &[f64], source: &[f64], beats: &Beats) -> Result<Vec<usize>, usize> {
-    if times.len() == source.len() {
+    if beats.every && times.len() == source.len() {
         return Ok((0..times.len()).collect());
     }
     let last = source.last().copied().unwrap_or(0.0);
@@ -139,7 +144,8 @@ pub fn put(
                 return Err(bad(why));
             }
             w.note(format!(
-                "{why} จึงใส่ข้อมูลความสว่างรายฉากให้ไม่ได้ ไฟล์ใหม่เหลือ HDR10"
+                "{why} จึงใส่ข้อมูลความสว่างรายฉากให้ไม่ได้ ไฟล์ใหม่เหลือ {}",
+                base_name(w.src)
             ));
             return Ok((picture, None));
         }

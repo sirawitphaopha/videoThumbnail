@@ -8,7 +8,7 @@ use super::copy::{Copied, Pick, copy};
 use super::mount::{Opened, is_iso};
 use super::{Disc, Place, find, guard, titles};
 use crate::app::finish::{ApplyProblem, fail};
-use crate::app::tools::tools_dir;
+use crate::vencode::Ctx;
 use crate::vencode::lab::cmds::with_ctx;
 
 const LOCKED: &str = "แผ่นนี้เข้ารหัสกันสำเนาไว้ โปรแกรมนี้ไม่ถอดให้ เปิดได้เฉพาะแผ่นที่ไม่ได้เข้ารหัสหรือที่ถอดมาแล้ว";
@@ -23,9 +23,13 @@ fn open(path: &Path) -> Result<(Opened, Place), String> {
     Ok((opened, place))
 }
 
+fn unopened(why: String) -> ApplyProblem {
+    fail("other", why, vec![])
+}
+
 /// ที่อยู่ไหนในรายการเป็นแผ่น หน้าจอถามก่อนใส่คิว · ISO ดูแค่นามสกุล ยังไม่เปิด
 #[tauri::command]
-pub async fn disc_find(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+pub async fn disc_find(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, String> {
     let ask = |p: &PathBuf| {
         if p.is_file() {
             is_iso(p)
@@ -33,23 +37,26 @@ pub async fn disc_find(paths: Vec<PathBuf>) -> Vec<PathBuf> {
             find::find(p).is_some()
         }
     };
-    paths.into_iter().filter(ask).collect()
+    // ไดรฟ์ที่หลับอยู่ตอบช้าเป็นวินาที คำสั่งอื่นต้องไม่รอ (AUDIT encode ข้อ 86)
+    tauri::async_runtime::spawn_blocking(move || paths.into_iter().filter(ask).collect())
+        .await
+        .map_err(|e| e.to_string())
 }
 
+/// ถึงเรื่องไหนแล้วส่งทาง venc-progress ด้วย id เดียวกัน
 #[tauri::command]
-pub async fn disc_look(app: AppHandle, path: PathBuf) -> Result<Disc, String> {
-    let tools = tools_dir(&app)?;
-    let look = move || {
-        let (_opened, place) = open(&path)?;
+pub async fn disc_look(app: AppHandle, id: String, path: PathBuf) -> Result<Disc, ApplyProblem> {
+    let look = |path: PathBuf, cx: &Ctx| {
+        let (_opened, place) = open(&path).map_err(unopened)?;
         let own = if is_iso(&path) { &path } else { &place.root };
         let name = own
             .file_stem()
             .map_or_else(String::new, |n| n.to_string_lossy().to_string());
-        titles::look(&tools, &place, name)
+        titles::look(cx, &place, name)
     };
-    tauri::async_runtime::spawn_blocking(look)
+    tauri::async_runtime::spawn_blocking(move || with_ctx(&app, &id, |cx| look(path, cx)))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| unopened(e.to_string()))?
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -66,7 +73,7 @@ pub struct DiscPick {
 #[tauri::command]
 pub async fn disc_copy(app: AppHandle, id: String, pick: DiscPick) -> Result<Copied, ApplyProblem> {
     let other = |why: String| fail("other", "คัดลอกจากแผ่นไม่สำเร็จ", vec![why]);
-    let work = move || {
+    let work = move |cx: &Ctx| {
         let (_opened, place) = open(&pick.path).map_err(other)?;
         let film = Pick {
             id: pick.title,
@@ -74,9 +81,9 @@ pub async fn disc_copy(app: AppHandle, id: String, pick: DiscPick) -> Result<Cop
             dir: &pick.dir,
             name: pick.name.trim(),
         };
-        with_ctx(&app, &id, |cx| copy(cx, &place, &film))
+        copy(cx, &place, &film)
     };
-    tauri::async_runtime::spawn_blocking(work)
+    tauri::async_runtime::spawn_blocking(move || with_ctx(&app, &id, work))
         .await
         .map_err(|e| other(e.to_string()))?
 }

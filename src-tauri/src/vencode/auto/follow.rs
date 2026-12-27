@@ -1,6 +1,7 @@
 //! ไฟล์ที่ตัวเฝ้าเห็นแล้ว เปลี่ยนชื่อ ย้าย ห่อใหม่ หรือถูกแก้ ยังนับเป็นไฟล์เดิม (BUGS ข้อ 1235 · AUDIT encode ข้อ 18)
 //! ไม่ตามแล้วใส่โปสเตอร์ให้หนังเก่าในโฟลเดอร์ที่เฝ้า หนังเรื่องนั้นเข้าคิวแปลงเอง
 //! ที่โปรแกรมทำเอง app/moved.rs เป็นคนบอก · ที่ผู้ใช้เปลี่ยนชื่อใน Explorer ดูจากเลขประจำไฟล์ของ Windows
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -57,6 +58,27 @@ impl Keep {
 }
 
 impl Saved {
+    /// จำไฟล์ที่เห็นแล้ว · ไฟล์ที่ถูกแก้หรือแทนด้วยไฟล์ใหม่ชื่อเดิม รูปร่างเก่าไม่ต้องจำต่อ
+    pub(super) fn saw(&mut self, marks: &[String]) {
+        let places: HashSet<&str> = marks.iter().map(|m| parts(m).0).collect();
+        self.seen.retain(|m| !places.contains(parts(m).0));
+        self.seen.extend(marks.iter().cloned());
+        let seen = &self.seen;
+        self.ids.retain(|m, _| seen.contains(m));
+    }
+
+    /// เลิกจำไฟล์ของโฟลเดอร์ที่ไม่ได้อยู่ในรายการแล้ว ไม่งั้นไฟล์ที่จำไว้โตอย่างเดียว (AUDIT encode ข้อ 88)
+    /// ไฟล์ที่หายไปจากโฟลเดอร์ที่ยังเฝ้าอยู่จำต่อ ไดรฟ์อ่านได้ไม่ครบชั่วครู่แล้วเลิกจำ หนังทั้งโฟลเดอร์จะเข้าคิวใหม่
+    pub(super) fn forget_left(&mut self) {
+        let dirs: Vec<String> = self.folders.iter().map(|f| f.dir.to_lowercase()).collect();
+        let watched = |m: &String| {
+            let place = Path::new(parts(m).0);
+            dirs.iter().any(|dir| place.starts_with(dir))
+        };
+        self.seen.retain(watched);
+        self.ids.retain(|m, _| watched(m));
+    }
+
     /// ชื่อเดิมของไฟล์นี้ในโฟลเดอร์เดียวกัน · เลขประจำไฟล์ ขนาด และเวลาต้องตรงทั้งหมด
     /// ย้ายมาจากโฟลเดอร์อื่นไม่นับ ผู้ใช้อาจย้ายมาเพื่อให้แปลง
     pub(super) fn old_name(&self, dir: &str, file: &str, shape: Shape, id: &str) -> Option<&str> {

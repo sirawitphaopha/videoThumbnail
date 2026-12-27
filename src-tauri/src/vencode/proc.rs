@@ -30,6 +30,8 @@ pub struct Log {
     pub error_count: u64,
     /// ข้อผิดพลาดที่บ่นว่าหาภาพอ้างอิงไม่เจอ นับอยู่ใน error_count ด้วย
     pub lost_refs: u64,
+    /// ข้อผิดพลาดของตัวถอดเสียง นับอยู่ใน error_count ด้วย
+    pub of_sound: u64,
 }
 
 /// หนังจากแผ่นเข้ารหัสแบบ open GOP เริ่มถอดกลางเรื่องแล้วภาพก่อนจุดเริ่มอ้างถึงภาพที่ไม่ได้อ่าน ภาพพวกนั้นถูกทิ้งอยู่แล้ว
@@ -47,12 +49,26 @@ fn lost_ref(line: &str) -> bool {
     .any(|said| line.contains(said))
 }
 
+/// ตัวถอดเสียงของ ffmpeg ชื่อขึ้นต้นด้วยคำพวกนี้
+const SOUND_DECODERS: [&str; 15] = [
+    "aac", "ac3", "eac3", "dca", "truehd", "mlp", "flac", "mp1", "mp2", "mp3", "opus", "vorbis",
+    "pcm_", "wma", "alac",
+];
+
+/// บรรทัดนี้ตัวถอดเสียงเป็นคนพูด · ffmpeg ลองถอดเสียงตอนเปิดไฟล์แม้สั่งดูแค่ภาพ
+/// เดิมนับเป็นภาพเสีย เสียงที่คัดลอกมาเสียต้นเรื่องแล้วไฟล์ใหม่ทั้งเรื่องถูกทิ้ง (BUGS ข้อ 1271.4)
+pub(super) fn is_sound(line: &str) -> bool {
+    let who = line.strip_prefix('[').and_then(|l| l.split_once(" @"));
+    who.is_some_and(|(name, _)| SOUND_DECODERS.iter().any(|d| name.starts_with(d)))
+}
+
 impl Log {
     pub(super) fn add(&mut self, line: String) {
         let bad = line.contains("[error]") || line.contains("[fatal]");
         if bad && !is_time_note(&line) {
             self.error_count += 1;
             self.lost_refs += u64::from(lost_ref(&line));
+            self.of_sound += u64::from(is_sound(&line));
             if self.errors.len() < TAIL_LINES {
                 self.errors.push(line.clone());
             }
@@ -67,10 +83,10 @@ impl Log {
         self.tail.push_back(line);
     }
 
-    /// จุดเสียของต้นฉบับ · jumped คือเริ่มถอดกลางเรื่อง
+    /// จุดเสียของภาพ · jumped คือเริ่มถอดกลางเรื่อง
     pub fn flaws(&self, jumped: bool) -> u64 {
         let noise = if jumped { self.lost_refs } else { 0 };
-        self.error_count - noise
+        self.error_count - self.of_sound - noise
     }
 
     pub fn lines(&self) -> impl Iterator<Item = &String> {
@@ -273,6 +289,8 @@ fn once(
 /// ความคืบหน้าจาก -progress ของ ffmpeg สะสมทีละบรรทัด
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct Progress {
+    /// กำลังห่อภาพที่เข้ารหัสเสร็จแล้วเป็นกล่องไฟล์ เสร็จไปเท่าไหร่ 0 ถึง 1 (exe/stage.rs)
+    pub boxing: Option<f64>,
     pub frame: u64,
     pub fps: f64,
     pub bytes: u64,

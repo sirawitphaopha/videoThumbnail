@@ -162,6 +162,8 @@ macro_rules! handlers {
             video::mpvplay::mpv_state,
             video::mpvplay::mpv_rect,
             video::mpvplay::mpv_holes,
+            video::mpvplay::peekwin::mpv_peek,
+            video::mpvplay::peekwin::mpv_peek_hide,
             video::mpvplay::mpv_sub,
             video::mpvplay::mpv_volume,
             video::mpvplay::mpv_stop,

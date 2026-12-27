@@ -168,3 +168,32 @@ fn the_screen_gets_the_agreed_names() {
         serde_json::json!({ "done": 1, "failed": 0, "damaged": 0, "saved": 300_000_000, "after": "" })
     );
 }
+
+/// ไดรฟ์เต็มตอนจดว่าเสร็จ เรื่องยังเสร็จบนจอแต่ต้องบอกว่ายังไม่ได้จด · จดได้เมื่อไหร่เลิกบอก (AUDIT encode ข้อ 72)
+#[test]
+fn a_result_that_cannot_be_written_is_told() {
+    let b = bench("venc-q-full");
+    let ids = b.add(&["a"]);
+    b.until("อ่าน", |q| !q.items[0].unread());
+    b.queue.settle().unwrap();
+    assert_eq!(b.queue.view().unwritten, None);
+    // เขียนไฟล์พักไม่ได้ เหมือนไดรฟ์เต็ม
+    let tmp = b.queue_file().with_extension("json.tmp");
+    std::fs::create_dir(&tmp).unwrap();
+    let done = |g: &mut Inner| g.items[0].state = crate::vencode::queue::EncodeState::Done;
+    b.queue.record(done).unwrap();
+    assert_eq!(b.states(), "a done");
+    assert_eq!(b.saved()["items"][0]["state"], "wait");
+    assert!(b.queue.view().unwritten.is_some());
+    let told = b.world.said.lock().unwrap().last().cloned().unwrap();
+    assert!(told.unwritten.is_some(), "หน้าจอต้องรู้ด้วย");
+    assert!(b.queue.write_again().is_err());
+    assert!(b.queue.view().unwritten.is_some());
+    // คำสั่งของผู้ใช้ที่จดไม่ได้ถูกคืนอยู่แล้ว ไม่ล้างคำเตือนเดิม
+    assert!(b.queue.remove(&ids).is_err());
+    assert!(b.queue.view().unwritten.is_some());
+    std::fs::remove_dir(&tmp).unwrap();
+    b.queue.write_again().unwrap();
+    assert_eq!(b.queue.view().unwritten, None);
+    assert_eq!(b.saved()["items"][0]["state"], "done");
+}

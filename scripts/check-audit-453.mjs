@@ -74,7 +74,7 @@ check(
 check("ข้อ 52 ท่อเสียงดิบส่ง pcm_s32le ได้", enc.includes('32 => "pcm_s32le"'), null);
 check("ข้อ 52 คำอธิบายบอกว่าลดเป็น 24 บิต", dep.includes("ลดเป็น 24 บิต เสียงจึงไม่ครบทุกบิต"), null);
 // แบ่งไฟล์แล้ว อ่านต่อกัน ยุบช่องว่าง (BUGS ข้อ 1194)
-const conv = ["run", "run_steps", "exact", "remux"]
+const conv = ["run", "run_steps", "run_tags", "exact", "remux"]
   .map((n) => rd(`src-tauri/src/audio/convert/${n}.rs`))
   .join("\n")
   .replace(/\s+/g, " ");

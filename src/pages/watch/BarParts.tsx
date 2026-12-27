@@ -19,10 +19,12 @@ import { FixedTime } from "../../components/ui";
 import type { Tip } from "../../lib/codecAdv";
 import { keyLabel } from "../../lib/keymap";
 import { fillTip, tip } from "../../lib/tips";
+import { useVolumeWheel } from "../../lib/useVolumeWheel";
 import type { Framerate } from "../../lib/vidFrames";
 import { setRange, setRangeMode, setVolume, type WatchSt } from "../../lib/watchJob";
 import { clock } from "../framegrab/grabCalc";
 import { grabWhy, lengthText, type Side } from "./sceneMarkCalc";
+import { NextBtn, SkipBtn, SpeedBtn, SpeedNow } from "./JumpBtns";
 import { keepWhy } from "./useSceneKeep";
 import type { WatchCtx } from "./useWatch";
 
@@ -45,18 +47,40 @@ export function PlayGroup({
   noTable,
   precise,
   onJump,
+  next,
+  onNext,
 }: {
   pg: WatchCtx;
   durMs: number;
   noTable?: string;
   precise: boolean;
   onJump: (d: 1 | -1) => void;
+  /** หนังเรื่องถัดไปในโฟลเดอร์ (nextFile.ts) */
+  next: string | null | undefined;
+  onNext: () => void;
 }) {
   const { w, frame, ready, step, toggle } = pg,
     wait = ready ? undefined : "กำลังเปิดหนัง รอสักครู่",
     playName = w.playing ? "หยุดชั่วคราว" : "เล่น";
   return (
     <div className="wgrp">
+      {/* ปุ่มเดินหนังทั้งหมดอยู่ด้วยกัน ปุ่มเล่นอยู่กลาง ยิ่งไกลยิ่งข้ามไกล (BUGS ข้อ 1258 "เอาไปใส่ด้วยกันสิ") */}
+      <button
+        type="button"
+        className="btn btn-ghost btn-icon wneed"
+        aria-disabled={!!noTable || undefined}
+        onClick={() => onJump(-1)}
+        aria-label="ไปฉากก่อนหน้า"
+        title={
+          noTable ??
+          `${withKey("ไปฉากก่อนหน้า", "watch.scene-prev")} จุดเปลี่ยนฉากจาก${precise ? "การหาแบบละเอียด" : " keyframe ในตัวหนัง"}`
+        }
+        data-wscene="-1"
+      >
+        <IbJumpStart />
+      </button>
+      <SpeedBtn dir={-1} />
+      <SkipBtn pg={pg} dir={-1} />
       <button
         type="button"
         className="btn btn-ghost btn-icon"
@@ -88,6 +112,20 @@ export function PlayGroup({
       >
         <IbFrameNext />
       </button>
+      <SkipBtn pg={pg} dir={1} />
+      <SpeedBtn dir={1} />
+      <button
+        type="button"
+        className="btn btn-ghost btn-icon wneed"
+        aria-disabled={!!noTable || undefined}
+        onClick={() => onJump(1)}
+        aria-label="ไปฉากถัดไป"
+        title={noTable ?? withKey("ไปฉากถัดไป", "watch.scene-next")}
+        data-wscene="1"
+      >
+        <IbJumpEnd />
+      </button>
+      <NextBtn next={next} onNext={onNext} />
       <span className="wtime" data-wtime>
         <FixedTime t={clock(w.posMs)} longest={clock(9 * 3_600_000)} />
         <span className="wsep">จาก</span>
@@ -102,31 +140,7 @@ export function PlayGroup({
         <span className="wdropn">ตก {w.drop.toLocaleString("en-US")}</span>
         <InfoTip title="เฟรมที่ตก" tip={DROP_TIP} />
       </span>
-      <button
-        type="button"
-        className="btn btn-ghost btn-icon wneed"
-        aria-disabled={!!noTable || undefined}
-        onClick={() => onJump(-1)}
-        aria-label="ไปฉากก่อนหน้า"
-        title={
-          noTable ??
-          `${withKey("ไปฉากก่อนหน้า", "watch.scene-prev")} จุดเปลี่ยนฉากจาก${precise ? "การหาแบบละเอียด" : " keyframe ในตัวหนัง"}`
-        }
-        data-wscene="-1"
-      >
-        <IbJumpStart />
-      </button>
-      <button
-        type="button"
-        className="btn btn-ghost btn-icon wneed"
-        aria-disabled={!!noTable || undefined}
-        onClick={() => onJump(1)}
-        aria-label="ไปฉากถัดไป"
-        title={noTable ?? withKey("ไปฉากถัดไป", "watch.scene-next")}
-        data-wscene="1"
-      >
-        <IbJumpEnd />
-      </button>
+      <SpeedNow />
     </div>
   );
 }
@@ -264,11 +278,12 @@ export function RangeGroup({
 
 /** เลือกเสียงกับซับอยู่เมนูคลิกขวาบนภาพหนัง ไม่กินที่แถบล่าง (BUGS ข้อ 175.87 277) */
 export function SoundGroup({ volume, full, onFull }: { volume: number; full: boolean; onFull: () => void }) {
+  const wheelBox = useVolumeWheel<HTMLLabelElement>(volume, 150, setVolume);
   const fullName = full ? "ออกจากเต็มจอ" : "เต็มจอ";
   return (
     <div className="wgrp">
       {/* ไอคอนลำโพงแบบแถบเล่นเสียงของหน้ากราฟ ตัวเลขเปอร์เซ็นต์ดูได้ตอนชี้ ใส่ตัวเลขแล้วแถวปุ่มล้นหน้าต่าง 1280 บอกว่าเป็นที่ปรับเสียง (BUGS ข้อ 175.51 "ไหน icon ที่บ่งบอกว่ามันคือที่เพิ่มเสียง") */}
-      <label className="gp-vol" title={`ความดัง ${volume}%`} data-wvolbox>
+      <label className="gp-vol" ref={wheelBox} title={`ความดัง ${volume}%`} data-wvolbox>
         <svg
           width="16"
           height="16"

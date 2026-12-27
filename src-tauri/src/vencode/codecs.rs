@@ -271,9 +271,10 @@ fn nearest(have: &[u8], want: u8) -> u8 {
 
 fn nearest_chroma(have: &'static [&'static str], want: &str) -> &'static str {
     // ภาพขาวดำใช้ 4:2:0 ได้โดยไม่เสียอะไร · RGB ไม่ลดสีต้องเป็น 4:4:4
+    // 4:4:0 เก็บสีเต็มแนวนอน 4:1:1 ของเทป DV เก็บเต็มแนวตั้ง ลง 4:2:0 แล้วแนวนั้นเสียไปครึ่งหนึ่ง (AUDIT encode ข้อ 67)
     let want = match want {
-        "444" | "rgb" => "444",
-        "422" => "422",
+        "444" | "rgb" | "440" => "444",
+        "422" | "411" => "422",
         _ => "420",
     };
     let up = have.iter().copied().filter(|c| *c >= want).min();
@@ -283,6 +284,18 @@ fn nearest_chroma(have: &'static [&'static str], want: &str) -> &'static str {
 fn list(bits: &[u8]) -> String {
     let all: Vec<String> = bits.iter().map(|b| format!("{b} บิต")).collect();
     all.join(" ")
+}
+
+/// จุดสีหนึ่งจุดคลุมกี่จุดภาพ แนวนอนกับแนวตั้ง · RGB กับภาพขาวดำไม่มีช่องสีแยก
+pub fn chroma_step(chroma: &str) -> (u32, u32) {
+    match chroma {
+        "420" => (2, 2),
+        "422" => (2, 1),
+        "440" => (1, 2),
+        "411" => (4, 1),
+        "410" => (4, 4),
+        _ => (1, 1),
+    }
 }
 
 /// 420 เป็น 4:2:0

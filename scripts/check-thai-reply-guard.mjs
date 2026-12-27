@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "os";
 import { join } from "path";
 import { spawnSync } from "child_process";
-import { englishLines, assistantParts, assistantTexts, badOf, hasHomeGuard } from "./hooks/thai-reply-guard.mjs";
+import { assistantTexts, badOf, hasHomeGuard } from "./hooks/thai-reply-guard.mjs";
 
 const results = [];
 const check = (name, ok, got) => {
@@ -36,15 +36,20 @@ const thai = [
   "| | ค่า |\n|---|---|",
   "- `cargo check --tests --message-format short`",
 ].join("\n");
-check("ข้อความไทยปนคำเทคนิค ลิงก์ โค้ด ตาราง ไม่โดนจับ", englishLines(thai).length === 0, englishLines(thai));
+check("ข้อความไทยปนคำเทคนิค ลิงก์ โค้ด ตาราง ไม่โดนจับ", badOf(thai).length === 0, badOf(thai));
 
-const eng = "ตอนนี้กำลังทำข้อ 72\nNow writing merge tests.\nTaking a look at the screenshot of the new chip.\nOK\nทำต่อค่ะ";
-const got = englishLines(eng);
+// ข้อ 1253 ดูทั้งข้อความ คำตอบไทยที่มีบรรทัดอังกฤษแทรกไม่โดน ข้อความอังกฤษเกือบทั้งก้อนโดน
+const answer =
+  "**วิธีลดขนาดไฟล์แรมสำรอง**\n1. กด Win + R แล้วกด Enter\n3. เอาติ๊ก **Automatically manage paging file size for all drives** ออก\n4. กด Set as default for all of the files in this folder\nLooks good. Let me check.\nรีสตาร์ตเครื่องแล้วไดรฟ์จะว่างเพิ่มค่ะ";
+check("1253 คำตอบไทยที่มีชื่อปุ่มกับบรรทัดอังกฤษแทรก ไม่โดนจับ", badOf(answer).length === 0, badOf(answer));
 check(
-  "บรรทัดอังกฤษล้วนโดนจับครบ บรรทัดไทยไม่โดน",
-  got.length === 2 && got[0] === "Now writing merge tests." && got[1].startsWith("Taking a look"),
-  got,
+  "1253 บรรทัดที่โดนเตือนผิด 27 ธ.ค. 2569 อยู่เดี่ยว ๆ ก็ไม่โดน",
+  badOf(answer.split("\n")[2]).length === 0,
+  badOf(answer.split("\n")[2]),
 );
+const almost =
+  "I changed the setting and restarted the server, then ran every check again to be sure.\nThe page now loads quickly and the menu works as expected.\nเสร็จแล้วค่ะ";
+check("1253 ข้อความอังกฤษเกือบทั้งก้อน มีไทยปิดท้ายสั้น ๆ ยังโดนจับ", badOf(almost).length === 2, badOf(almost));
 // ข้อ 502 ประโยคอังกฤษที่แปะคำไทยคำเดียวต้องโดนจับ (ประโยคที่หลุดจริง 14 ธ.ค. 2569) ข้อความไทยปนชื่อเทคนิคไม่โดน
 const mixedBad = [
   "While the tests run, แคลร์ will update BUGS items 500.7 (clippy) and 500.8.",
@@ -53,8 +58,8 @@ const mixedBad = [
 ];
 check(
   "502 ประโยคอังกฤษที่มีคำว่า แคลร์ ปนโดนจับครบ",
-  mixedBad.every((l) => englishLines(l).length === 1),
-  mixedBad.map((l) => englishLines(l).length),
+  mixedBad.every((l) => badOf(l).length === 1),
+  mixedBad.map((l) => badOf(l).length),
 );
 const mixedOk = [
   "2. กฎ just check กับ just audit ลง CLAUDE.md และสกิล rust-guardrails",
@@ -65,43 +70,20 @@ const mixedOk = [
 ];
 check(
   "502 ข้อความไทยปนชื่อเทคนิคหรือคำอังกฤษไม่เกิน 3 คำไม่โดนจับ",
-  mixedOk.every((l) => englishLines(l).length === 0),
-  mixedOk.map((l) => englishLines(l)),
+  mixedOk.every((l) => badOf(l).length === 0),
+  mixedOk.map((l) => badOf(l)),
 );
-check(
-  "คำอังกฤษสั้นสองคำไม่นับ (เช่น OK หรือ Linear Log)",
-  englishLines("OK\nLinear Log").length === 0,
-  englishLines("OK\nLinear Log"),
-);
+check("คำอังกฤษสั้นสองคำไม่นับ (เช่น OK หรือ Linear Log)", badOf("OK\nLinear Log").length === 0, badOf("OK\nLinear Log"));
 check(
   "บรรทัดหลังบล็อกโค้ดยังชี้บรรทัดถูก",
-  englishLines("```\na\nb\n```\nThis line is English text").join() === "This line is English text",
-  englishLines("```\na\nb\n```\nThis line is English text"),
+  badOf("```\na\nb\n```\nThis line is English text").join() === "This line is English text",
+  badOf("```\na\nb\n```\nThis line is English text"),
 );
 
 const line = (role, content, side = false) =>
   JSON.stringify({ type: role, isSidechain: side, message: { role, content } });
-// 830 ความคิดที่ขึ้นจอก็ตรวจ (พี่กันเคาะ 21 ธ.ค. 2569 "ตรวจด้วย") · ความคิดที่ระบบซ่อนเนื้อ (ว่าง) ไม่นับ
-const parts = assistantParts(
-  line("assistant", [
-    { type: "thinking", thinking: "This is all English thinking here" },
-    { type: "thinking", thinking: "", signature: "x" },
-    { type: "tool_use", input: { command: "echo Now writing tests here" } },
-    { type: "text", text: "ข้อความไทย" },
-  ]),
-);
 check(
-  "830 อ่านทั้งความคิดกับข้อความตอบ ไม่อ่านเครื่องมือ ความคิดว่างไม่นับ",
-  JSON.stringify(parts.map((x) => x.kind)) === '["thinking","text"]' && badOf(parts[0].text).length === 1,
-  parts,
-);
-check(
-  "830 ความคิดภาษาไทยปนชื่อเทคนิคไม่โดนจับ",
-  badOf("ต้องแก้ assistantParts ใน thai-reply-guard.mjs ให้คืนความคิดด้วย แล้วรัน check ซ้ำ").length === 0,
-  badOf("ต้องแก้ assistantParts ใน thai-reply-guard.mjs ให้คืนความคิดด้วย แล้วรัน check ซ้ำ"),
-);
-check(
-  "อ่านข้อความที่แคลร์พิมพ์ ไม่อ่านเครื่องมือ หรือผู้ช่วยย่อย",
+  "อ่านข้อความที่แคลร์พิมพ์ ไม่อ่านความคิด เครื่องมือ หรือผู้ช่วยย่อย",
   assistantTexts(
     line("assistant", [
       { type: "thinking", thinking: "This is all English thinking here" },
@@ -129,6 +111,26 @@ const run = () => {
   return r.stdout;
 };
 check("ตอบไทยล้วน hook ปล่อยผ่าน ไม่พิมพ์อะไร", run() === "", run());
+// 1274 เตือนเรื่องความคิดแล้วระบบของ Claude บล็อกทั้งแชท ทุกจังหวะต้องเงียบ แม้ความคิดเป็นอังกฤษล้วน
+{
+  const only = join(dir, "thinking.jsonl");
+  writeFileSync(
+    only,
+    [
+      line("user", "ทำข้อ 72"),
+      line("assistant", [{ type: "thinking", thinking: "This is all English thinking here" }]),
+      line("assistant", [{ type: "tool_use", input: {} }]),
+    ].join("\n") + "\n",
+  );
+  const said = ["pre", "post", "stop"].map(
+    (mode) =>
+      spawnSync(process.execPath, ["scripts/hooks/thai-reply-guard.mjs", mode], {
+        input: JSON.stringify({ transcript_path: only, session_id: `chk-think-${process.pid}-${mode}` }),
+        encoding: "utf8",
+      }).stdout,
+  );
+  check("1274 ความคิดภาษาอังกฤษ ไม่เตือนและไม่กันทั้งสามจังหวะ", said.join("") === "", said);
+}
 appendFileSync(
   tp,
   line("assistant", [{ type: "text", text: "Now writing the merge module that combines sites." }]) + "\n",
@@ -169,8 +171,8 @@ const okLines = [
 ];
 check(
   "528 ชื่อเทคนิค ที่อยู่ไฟล์ ตารางรายชื่อ บรรทัดไทยที่มีชื่อคำสั่ง ไม่โดนจับ",
-  okLines.every((l) => englishLines(l).length === 0),
-  okLines.map((l) => englishLines(l).length),
+  okLines.every((l) => badOf(l).length === 0),
+  okLines.map((l) => badOf(l).length),
 );
 const badLines = [
   "I fixed it.",
@@ -182,8 +184,8 @@ const badLines = [
 ];
 check(
   "528 ประโยคสั้นอังกฤษ และไทยปนประโยคอังกฤษที่มีคำโครงสร้างสองคำ โดนจับ",
-  badLines.every((l) => englishLines(l).length === 1),
-  badLines.map((l) => englishLines(l).length),
+  badLines.every((l) => badOf(l).length === 1),
+  badLines.map((l) => badOf(l).length),
 );
 // ข้อ 515 โหมดก่อนเรียกเครื่องมือ กันทันทีด้วยรหัสออก 2 ข้อความใน stderr
 const pre = () =>
@@ -268,7 +270,7 @@ const ask = line("user", "ทำต่อเลย");
 }
 {
   const t = talk(ask, say("แก้เสร็จแล้วค่ะ\nLooks good. Let me check.\nไปต่อข้อถัดไป เรื่องหน้าตั้งค่ากับตัวตรวจ"));
-  check("598 บรรทัดอังกฤษสั้นแทรกในข้อความไทยโดนเตือน (ตัวในบ้านเดิมปล่อยผ่าน)", t.call("pre") === "เตือน", null);
+  check("1253 บรรทัดอังกฤษสั้นแทรกในข้อความไทย ไม่เตือนและไม่กัน", t.call("pre") === "ผ่าน" && t.call("stop") === "ผ่าน", null);
 }
 {
   const t = talk(ask, say("Checking the output of the last run."), ...tool());
@@ -325,7 +327,7 @@ check(
 );
 check(
   "598 ก้อนอังกฤษที่แตกเป็นบรรทัดสั้น โดนจับทั้งก้อน",
-  badOf("Reading files\nWriting notes\nSaving output").length === 1,
+  badOf("Reading files\nWriting notes\nSaving output").length === 3,
   badOf("Reading files\nWriting notes\nSaving output"),
 );
 // เครื่องที่มีตัวในบ้าน ตัวในโปรเจกต์หลบ

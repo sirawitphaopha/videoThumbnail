@@ -28,6 +28,8 @@ pub enum Kind {
     File,
     Parts,
     Matrix,
+    /// เวลาเป็นวินาทีคั่นด้วยจุลภาค
+    Times,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -324,9 +326,28 @@ impl Field {
                 };
                 (!cells.iter().all(fits)).then(|| "แต่ละช่องรับตั้งแต่ 1 ถึง 255".into())
             }
+            Kind::Times => (!value.split(',').all(|at| seconds(at).is_some()))
+                .then(|| "ใส่เวลาเป็นวินาที คั่นด้วยจุลภาค เช่น 0,61.5".into()),
             Kind::Text | Kind::File => None,
         }
     }
+}
+
+/// 61.5 หรือ 61.5s เป็นตัวเลข
+fn seconds(at: &str) -> Option<&str> {
+    let at = at.trim();
+    let at = at.strip_suffix('s').unwrap_or(at);
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let (whole, rest) = at.split_once('.').unwrap_or((at, "0"));
+    (digits(whole) && digits(rest)).then_some(at)
+}
+
+/// จุดที่พิมพ์ไว้ในช่องบังคับเฟรมหลัก ทีละจุด · ตัวต้นฉบับอ่านเลขเปล่าเป็นเลขเฟรม จึงให้คนเรียกใส่หน่วยเอง
+/// เขียนไม่ถูกถูกกันก่อนเริ่มแล้ว ส่งตามที่พิมพ์
+pub fn typed_times(value: &str) -> impl Iterator<Item = &str> {
+    value
+        .split(',')
+        .map(|at| seconds(at).unwrap_or_else(|| at.trim()))
 }
 
 /// ค่าที่มีผลจริงของทุกช่อง ที่ตั้งเองชนะค่าที่ตัวเข้ารหัสใช้เอง

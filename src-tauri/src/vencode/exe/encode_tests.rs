@@ -206,11 +206,14 @@ fn chapter_starts_become_frame_numbers() {
     assert!(line(&j, &src, Pass::Single, 0).contains("--qpfile partial-keys.txt"));
     let svt = job("svt-av1", |j| {
         on(j);
-        let typed = ("force-key-frames".into(), "5.0s".into());
+        let typed = ("force-key-frames".into(), "5.0, 61.5s".into());
         j.spec.video.params.extend([typed]);
     });
     let got = line(&svt, &src, Pass::Single, 0);
-    assert!(got.contains("--force-key-frames 1439f,999f,5.0s"), "{got}");
+    assert!(
+        got.contains("--force-key-frames 1439f,999f,5.0s,61.5s"),
+        "{got}"
+    );
     assert_eq!(got.matches("--force-key-frames").count(), 1, "{got}");
     src.video.vfr = true;
     let v = VideoJob::new(&j, &src).unwrap();

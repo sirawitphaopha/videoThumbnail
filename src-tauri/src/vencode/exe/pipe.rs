@@ -225,7 +225,7 @@ impl Both {
                     self.reached.fed.read(&line);
                 }
             }
-            Heard::Encoder(line) => match said::frames(&line) {
+            Heard::Encoder(line) => match said::frames(&line).filter(|_| !said::blames(&line)) {
                 Some(n) => self.reached.encoded = Some(n),
                 None => self.encoder.add(line),
             },

@@ -226,3 +226,17 @@ fn only_one_tried_file_exists_at_a_time() {
     estimate(&job(&src, dir.path(), "x264", "mkv"), &cx).unwrap();
     assert_eq!(most.into_inner(), 1);
 }
+
+/// หัวไฟล์ไม่จดบิตเรตของภาพ เอาเสียงออกแล้วขนาดต้องลด และบอกเป็นช่วง (AUDIT encode ข้อ 63)
+#[test]
+fn a_copied_picture_does_not_carry_the_sound() {
+    let mut src = crate::vencode::testkit::paper();
+    let sound = 448_000 * 100 / 8;
+    let mute = copied(&src, 100.0, 0);
+    assert_eq!(mute.bytes, src.size - sound);
+    assert_eq!(copied(&src, 100.0, sound).bytes, src.size);
+    assert!(mute.low < mute.bytes && mute.bytes < mute.high);
+    src.video.bitrate = Some(8_000_000);
+    let known = copied(&src, 100.0, 0);
+    assert_eq!((known.low, known.high), (100_000_000, 100_000_000));
+}

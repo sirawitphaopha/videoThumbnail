@@ -1,7 +1,8 @@
 //! ค่าที่ขัดกันเรื่องแทร็กเสียง ซับ ของแนบ และขนาดไฟล์ (BUGS ข้อ 1068) · แยกจาก problems.rs ที่ไล่เรื่องภาพ
+use super::args::VideoJob;
 use super::containers::Container;
 use super::filters::Pace;
-use super::problems::Found;
+use super::problems::{Found, count_text};
 use super::size;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
@@ -129,19 +130,41 @@ pub(super) fn check_extras(f: &mut Found, job: &EncodeJob, src: &SourceInfo, c: 
     }
 }
 
-pub(super) fn check_size(f: &mut Found, job: &EncodeJob, src: &SourceInfo, t: &Tracks) {
+/// v ไม่มีคืองานที่เริ่มไม่ได้อยู่แล้ว ใช้ขนาดของต้นฉบับแทน
+pub(super) fn check_size(
+    f: &mut Found,
+    job: &EncodeJob,
+    src: &SourceInfo,
+    t: &Tracks,
+    v: Option<&VideoJob>,
+) {
     let known = size::known_bytes(src, t, job.cut);
     match size::video_kbps(job, src, known) {
         Err(e) => f.block("video.rate.sizeMb", e),
         Ok(kbps) => {
-            let v = &src.video;
-            let pace = Pace::of(&job.spec.picture.filters, v);
-            let pixels = f64::from(v.width) * f64::from(v.height) * pace.avg.max(1.0);
+            let film = &src.video;
+            let (w, h) = v.map_or((film.width, film.height), |v| {
+                let size = v.picture().size();
+                (size.w, size.h)
+            });
+            let pace = Pace::of(&job.spec.picture.filters, film);
+            let pixels = f64::from(w) * f64::from(h) * pace.avg.max(1.0);
             // ต่ำกว่านี้ x264 กับ x265 ที่ 1080p เหลือแค่เค้าโครงของภาพ
             if pixels > 0.0 && f64::from(kbps) * 1000.0 / pixels < 0.012 {
                 f.tell(
                     "video.rate.sizeMb",
                     format!("เหลือให้ภาพแค่ {kbps} kbps ภาพจะแตก ควรย่อขนาดภาพ ตัดให้สั้นลง หรือเพิ่มขนาดไฟล์"),
+                );
+            }
+            let cap = job.spec.video.rate.max_kbps;
+            if cap > 0 && cap < kbps {
+                f.block(
+                    "video.rate.maxKbps",
+                    format!(
+                        "ขนาดที่ตั้งต้องใช้บิตเรตราว {} kbps สูงกว่าเพดาน {} kbps เพิ่มเพดาน หรือลดขนาดไฟล์",
+                        count_text(kbps.into()),
+                        count_text(cap.into())
+                    ),
                 );
             }
         }

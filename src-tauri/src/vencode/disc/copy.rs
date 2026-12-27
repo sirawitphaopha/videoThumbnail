@@ -12,7 +12,7 @@ use super::titles::{dvd_input, dvd_json, playlist_file};
 use super::{DiscKind, Place, holes, playlist};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::media::check::fmt_time;
-use crate::vencode::args::words;
+use crate::vencode::args::{head, words};
 use crate::vencode::proc::{self, End, Progress};
 use crate::vencode::run;
 use crate::vencode::scratch::Scratch;
@@ -68,6 +68,8 @@ fn bad(why: String) -> ApplyProblem {
 }
 
 pub fn copy(cx: &Ctx, place: &Place, pick: &Pick) -> Result<Copied, ApplyProblem> {
+    // เดิมรู้ว่าชื่อใช้ไม่ได้ตอนคัดลอกครบทั้งแผ่นแล้ว ไฟล์ที่ได้ถูกลบทิ้ง (AUDIT encode ข้อ 86)
+    run::good_name(pick.dir, pick.name).map_err(bad)?;
     std::fs::create_dir_all(pick.dir)
         .map_err(|_| bad(format!("เปิดโฟลเดอร์เก็บไฟล์ไม่ได้ {}", pick.dir.display())))?;
     run::check_space(room(place, pick), pick.dir, UNTOUCHED)?;
@@ -180,11 +182,7 @@ fn bluray(place: &Place, id: u32, out: &Path) -> Vec<OsString> {
 
 fn dvd(cx: &Ctx, place: &Place, id: u32, out: &Path) -> Result<Vec<OsString>, String> {
     let j = dvd_json(cx.tools, &place.root, id)?.ok_or("หาเรื่องนี้ในแผ่นไม่เจอ")?;
-    let mut args: Vec<OsString> =
-        words("-hide_banner -nostdin -nostats -loglevel level+info -progress pipe:1 -n")
-            .into_iter()
-            .map(OsString::from)
-            .collect();
+    let mut args: Vec<OsString> = head().into_iter().map(OsString::from).collect();
     args.extend(dvd_input(&place.root, id));
     args.extend(["-map", "0", "-c", "copy"].map(OsString::from));
     let sounds = j["streams"].as_array().into_iter().flatten();

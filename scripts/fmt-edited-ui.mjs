@@ -47,7 +47,11 @@ for (const f of files) {
       [near, max] = css ? [CSS_WARN, CSS_MAX] : [450, 600],
       unit = css ? " กฎ" : "";
     const long =
-      size > max ? ` 🔴 เกิน ${max}${unit} แบ่งไฟล์ในงานนี้` : size > near ? ` 🟠 เกิน ${near}${unit} แบ่งไฟล์ในงานนี้` : "";
+      size > max
+        ? ` 🔴 เกิน ${max}${unit} แบ่งตามเรื่องหลังงานเสร็จ`
+        : size > near
+          ? ` 🟠 เกิน ${near}${unit} แบ่งเฉพาะที่หลายเรื่องปนกัน`
+          : "";
     console.log(`จัดแล้ว ${f} ${lines(src)} → ${n} บรรทัด${long}`);
   }
 }

@@ -34,7 +34,8 @@ export type DiscPick = { path: string; title: number; seconds: number; dir: stri
 export const discApi = {
   /** ที่อยู่ไหนในรายการเป็นแผ่น */
   find: (paths: string[]) => call<string[]>("disc_find", { paths }),
-  look: (path: string) => call<Disc>("disc_look", { path }),
+  /** ถึงเรื่องไหนแล้วมาทาง venc-progress ด้วย id เดียวกัน หยุดด้วย stop */
+  look: (id: string, path: string) => call<Disc>("disc_look", { id, path }),
   /** คืนที่อยู่ของไฟล์ MKV ที่คัดลอกได้ กับเรื่องที่ควรรู้ */
   copy: (id: string, pick: DiscPick) => call<DiscCopied>("disc_copy", { id, pick }),
   stop: (id: string) => call<void>("venc_stop", { id }),

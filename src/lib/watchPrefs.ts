@@ -14,7 +14,7 @@ export type WatchPrefs = {
   resume: boolean;
   /** ④ ความดังตอนเปิดหนัง 0 ถึง 150 · -1 = ใช้ความดังล่าสุด (แบบเดิม) */
   volume: number;
-  /** ⑤ Shift+ลูกศรข้ามทีละกี่วินาที (เดิมตายตัว 10) */
+  /** ⑤ ลูกศรซ้ายขวาข้ามทีละกี่วินาที ตั้งต้น 5 เท่า MPC-HC (BUGS ข้อ 1258 เดิม 10) */
   seekSec: number;
   /** ⑥ ความเร็วตอนเปิดโปรแกรม (เดิม 1) */
   speed: number;
@@ -38,7 +38,7 @@ export const WATCH_PREFS_DEFAULT: WatchPrefs = {
   subOff: false,
   resume: true,
   volume: -1,
-  seekSec: 10,
+  seekSec: 5,
   speed: 1,
   hwdec: true,
   hdrPass: false,

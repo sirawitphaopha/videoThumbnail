@@ -115,6 +115,7 @@ fn progress_is_read_one_block_at_a_time() {
         secs: 2.0,
         dropped: 2,
         repeated: 1,
+        boxing: None,
     };
     assert_eq!(p, whole);
     for odd in ["out_time_us=N/A", "total_size=N/A", "fps=", "ไม่มีเท่ากับ"]

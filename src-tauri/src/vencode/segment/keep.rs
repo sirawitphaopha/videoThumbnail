@@ -325,6 +325,14 @@ impl Parts {
         }
     }
 
+    /// ภาพทั้งเรื่องน่าจะกี่ไบต์ คิดจากท่อนที่เสร็จแล้ว
+    pub fn whole_bytes(&self) -> Option<u64> {
+        let done = self.book.pieces.iter().filter(|p| p.bytes.is_some());
+        let frames: u64 = done.map(|p| p.frames).sum();
+        let share = self.frames() as f64 / frames as f64;
+        (frames > 0).then(|| (self.kept().bytes as f64 * share) as u64)
+    }
+
     /// จดว่าท่อนนี้เสร็จ
     pub fn finish(&mut self, n: usize, made: Made) -> Result<(), String> {
         let piece = &mut self.book.pieces[n];

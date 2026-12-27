@@ -13,6 +13,7 @@ use super::proc::{self, End, Log, Progress};
 use super::proof;
 use super::run::Work;
 use super::source::{self, SourceInfo};
+use super::tracks::audio_label;
 use crate::app::finish::{ApplyProblem, fail};
 
 /// ภาพกับเสียงคลาดกันเกินนี้ถือว่าเลื่อน · น้อยกว่าหนึ่งเฟรมของหนัง
@@ -28,8 +29,8 @@ pub struct Expected {
     pub reframed: bool,
     /// จำนวนเฟรมที่คาดเมื่อตัวกรองเปลี่ยนจำนวนเฟรม เช่น คืนฟิล์มเหลือสี่ในห้า ไม่มีคือเท่าต้นฉบับ
     pub range: Option<RangeInclusive<u64>>,
-    /// เสียงแรกที่แปลง เริ่มจริงช้ากว่าที่หัวไฟล์ต้นฉบับบอกกี่วินาที (sound.rs)
-    pub lag: f64,
+    /// เสียงแต่ละแทร็กเริ่มจริงช้ากว่าที่หัวไฟล์ต้นฉบับบอกกี่วินาที (sound.rs)
+    pub lags: Vec<f64>,
 }
 
 pub struct Checked {
@@ -51,9 +52,25 @@ pub fn run(w: &Work, file: &Path, want: &Expected) -> Result<Checked, ApplyProbl
     let mut why = tracks_differ(w, &new);
     why.extend(picture_differs(w, &new));
     why.extend(length_differs(w, &new, want));
-    why.extend(sync_differs(w, &new, want));
+    let drifts = drifts(w, &new, want);
+    why.extend(
+        drifts
+            .first()
+            .copied()
+            .flatten()
+            .map(|off| format!("เสียงเลื่อนจากภาพ {off:.0} มิลลิวินาทีเมื่อเทียบกับต้นฉบับ")),
+    );
     if !why.is_empty() {
         return Err(bad(w, "ไฟล์ใหม่ไม่ตรงกับที่ตั้งไว้", why));
+    }
+    // แทร็กรองเลื่อน บอกไว้พอ ไม่ทิ้งงานหลายชั่วโมงเพราะเสียงบรรยาย
+    for (out, off) in w.tracks.audio.iter().zip(&drifts).skip(1) {
+        if let Some(off) = off {
+            w.note(format!(
+                "{} เลื่อนจากภาพ {off:.0} มิลลิวินาทีเมื่อเทียบกับต้นฉบับ",
+                audio_label(w.src, out.src)
+            ));
+        }
     }
     color_notes(w, &new);
     if let Some(text) = w.video.view.missing(new.video.view) {
@@ -63,6 +80,9 @@ pub fn run(w: &Work, file: &Path, want: &Expected) -> Result<Checked, ApplyProbl
     let proof = proof::make(w, file, &new, (frames, exact))?;
     if !proof.refuse.is_empty() {
         return Err(bad(w, "เสียงไม่ครบเรื่อง", proof.refuse));
+    }
+    for text in proof.rows.iter().filter_map(proof::Row::missing) {
+        w.note(text);
     }
     Ok(Checked {
         duration: new.duration,
@@ -172,30 +192,25 @@ fn length_differs(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<String> {
     }
 }
 
-/// เวลาเริ่มของเสียงแรกเทียบกับภาพ ต้องเท่าต้นฉบับบวกระยะที่ตั้งให้เลื่อน
-fn sync_differs(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<String> {
+/// เวลาเริ่มของเสียงแต่ละแทร็กเทียบกับภาพ ต้องเท่าต้นฉบับบวกระยะที่ตั้งให้เลื่อน · ได้มิลลิวินาทีที่คลาด ตรงคือ None
+fn drifts(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<Option<f64>> {
     // AVI เขียนช่องว่างหัวไฟล์เป็นเฟรมเปล่า ffprobe จึงบอกว่าเริ่มที่ 0 ทั้งที่เล่นตรง
     let blind = matches!(w.video.container.id, "avi" | "mxf" | "raw");
-    let (Some(out), Some(from)) = (new.audio.first(), w.tracks.audio.first()) else {
-        return vec![];
-    };
     if blind || w.video.cut.is_some() {
         return vec![];
     }
-    let start = from.src.start + from.delay + want.lag;
-    // เลื่อนไปก่อนต้นเรื่อง ตัวรวมไฟล์ตัดต้นเสียงออกทีละก้อน ที่เหลือเริ่มช้าได้ไม่เกินหนึ่งก้อน เวลาของเสียงยังตรง
-    let trimmed = start < w.src.start;
-    let late = MAX_DRIFT + if trimmed { LONGEST_PIECE } else { 0.0 };
-    let was = start.max(w.src.start) - w.src.video.first;
-    let now = out.start - new.video.first;
-    if now < was - MAX_DRIFT || now > was + late {
-        vec![format!(
-            "เสียงเลื่อนจากภาพ {:.0} มิลลิวินาทีเมื่อเทียบกับต้นฉบับ",
-            (now - was) * 1000.0
-        )]
-    } else {
-        vec![]
-    }
+    let pairs = new.audio.iter().zip(&w.tracks.audio).zip(&want.lags);
+    pairs
+        .map(|((out, from), lag)| {
+            let start = from.src.start + from.delay + lag;
+            // เลื่อนไปก่อนต้นเรื่อง ตัวรวมไฟล์ตัดต้นเสียงออกทีละก้อน ที่เหลือเริ่มช้าได้ไม่เกินหนึ่งก้อน เวลาของเสียงยังตรง
+            let trimmed = start < w.src.start;
+            let late = MAX_DRIFT + if trimmed { LONGEST_PIECE } else { 0.0 };
+            let was = start.max(w.src.start) - w.src.video.first;
+            let now = out.start - new.video.first;
+            (now < was - MAX_DRIFT || now > was + late).then_some((now - was) * 1000.0)
+        })
+        .collect()
 }
 
 /// ถอดทั้งเรื่อง คืนจำนวนเฟรม กับเทียบทุกจุดกับต้นฉบับแล้วไหม
@@ -204,17 +219,19 @@ fn decode(w: &Work, file: &Path, want: &Expected) -> Result<(u64, bool), ApplyPr
     let hashes = if exact { Some("partial-new.txt") } else { None };
     let phase = "กำลังตรวจไฟล์ใหม่";
     let (frames, log) = read_all(w, file, 0, "0:V:0", hashes, phase)?;
-    if log.error_count > 0 {
+    let flaws = log.flaws(false);
+    if flaws > 0 {
         if w.video.codec.is_copy() {
-            w.note(format!(
-                "ภาพที่คัดลอกมามีจุดเสีย {} จุดเหมือนต้นฉบับ",
-                log.error_count
-            ));
+            w.note(format!("ภาพที่คัดลอกมามีจุดเสีย {flaws} จุดเหมือนต้นฉบับ"));
         } else {
             return Err(bad(
                 w,
                 "ไฟล์ใหม่ถอดภาพแล้วมีข้อผิดพลาด",
-                log.errors.into_iter().take(3).collect(),
+                log.errors
+                    .into_iter()
+                    .filter(|l| !proc::is_sound(l))
+                    .take(3)
+                    .collect(),
             ));
         }
     }

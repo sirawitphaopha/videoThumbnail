@@ -86,7 +86,7 @@ impl Round<'_> {
                 after: vec![],
             });
         }
-        self.wrap(cx, scratch, &raw, (log, progress))
+        self.wrap(cx, scratch, &raw, (log, progress), on)
     }
 
     /// ไฟล์ที่ท่อจะอ่านกับเขียน · ทำรอบเดิมซ้ำได้ ไฟล์เก่าต้องไม่อยู่ เพราะ ffmpeg ไม่เขียนทับ
@@ -128,6 +128,7 @@ impl Round<'_> {
         scratch: &Scratch,
         raw: &str,
         (log, mut progress): (Log, Progress),
+        on: &mut dyn FnMut(&Progress),
     ) -> Result<Ran, String> {
         let cwd = scratch.cwd();
         let wrap = Wrap {
@@ -139,10 +140,30 @@ impl Round<'_> {
         let clock = wrap.clock(cwd, progress.frame)?;
         progress.secs = clock.secs(progress.frame);
         let mut after = vec![];
-        for (i, step) in wrap.steps(&clock).into_iter().enumerate() {
+        let steps = wrap.steps(&clock);
+        let count = steps.len() as f64;
+        for (i, step) in steps.into_iter().enumerate() {
+            // ไม่บอกแล้วแถบค้างอยู่ที่เดิมหลายนาทีเหมือนโปรแกรมค้าง (AUDIT encode ข้อ 82)
+            let mut tell = |own: f64| {
+                let part = (i as f64 + own.clamp(0.0, 1.0)) / count;
+                on(&Progress {
+                    boxing: Some(part),
+                    ..progress.clone()
+                });
+            };
+            tell(0.0);
+            let mut copied = Progress::default();
+            let mut heard = |line: &str| {
+                if let Some(pct) = line.strip_prefix("#GUI#progress ") {
+                    let pct = pct.trim_end_matches('%').parse::<f64>().unwrap_or(0.0);
+                    tell(pct / 100.0);
+                } else if copied.read(line) {
+                    tell(copied.secs / progress.secs.max(0.1));
+                }
+            };
             after.push(scratch.readable(&command_text(step.tool, &step.args)));
             let args: Vec<OsString> = step.args.into_iter().map(OsString::from).collect();
-            let end = proc::run(cx, cwd, step.tool, &args, &mut |_| {})?;
+            let end = proc::run(cx, cwd, step.tool, &args, &mut heard)?;
             if !matches!(end, End::Done(_)) {
                 return Ok(Ran {
                     end,

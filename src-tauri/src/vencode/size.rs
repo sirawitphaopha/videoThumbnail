@@ -19,6 +19,9 @@ const MIN_KBPS: f64 = 24.0;
 /// เล็งต่ำกว่าเพดานเล็กน้อย ตัวเข้ารหัสสองรอบคลาดได้ราวหนึ่งในร้อย
 const AIM: f64 = 0.985;
 
+/// ซับภาพหนึ่งแทร็ก บิตต่อวินาที · ซับข้อความเล็กจนไม่นับ
+const IMAGE_SUBS: f64 = 30_000.0;
+
 /// DTS บนแผ่นใช้บิตเรตนี้แทบทุกแผ่น
 const DTS: f64 = 1_509_000.0;
 
@@ -57,9 +60,15 @@ pub fn known_bytes(src: &SourceInfo, t: &Tracks, cut: Option<[f64; 2]>) -> u64 {
             }
         })
         .sum();
-    // ซับข้อความเล็กจนไม่นับ ซับภาพราว 30 kbps
-    let subs = t.subs.iter().filter(|s| !s.src.text).count() as f64 * 30_000.0;
+    let subs = t.subs.iter().filter(|s| !s.src.text).count() as f64 * IMAGE_SUBS;
     ((rate + subs) * secs / 8.0) as u64
+}
+
+/// ไบต์ของเสียงกับซับทุกแทร็กในต้นฉบับ ไม่ว่าจะเอาไปด้วยไหม
+fn source_extras(src: &SourceInfo) -> u64 {
+    let sound: f64 = src.audio.iter().map(copied_rate).sum();
+    let pictures = src.subs.iter().filter(|s| !s.text).count() as f64;
+    ((sound + pictures * IMAGE_SUBS) * src.duration / 8.0) as u64
 }
 
 /// เสียงไม่เสียคุณภาพบีบได้ราวหกในสิบของเสียงดิบ

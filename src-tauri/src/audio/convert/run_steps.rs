@@ -1,4 +1,4 @@
-//! ขั้นย่อยของการแปลงหนึ่งไฟล์ ที่ว่าง รูปปกสำหรับแท็ก วัดความดัง อาร์กิวเมนต์แท็ก คำสั่งกับชื่อตัวแปลง รันตัวแปลง ใส่ข้อมูลเพลง ตรวจไฟล์ใหม่ และย้ายชื่อ
+//! ขั้นย่อยของการแปลงหนึ่งไฟล์ ที่ว่าง วัดความดัง คำสั่งกับชื่อตัวแปลง รันตัวแปลง ตรวจไฟล์ใหม่ และย้ายชื่อ · แท็กกับรูปปกอยู่ run_tags.rs
 //! แยกจาก convert ใน run.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) · เนื้อโค้ดแต่ละขั้นเดิมทุกบรรทัด ต่างแค่รับค่าทาง Ctx กับพารามิเตอร์
 use super::*;
 
@@ -49,33 +49,6 @@ pub(super) fn check_space(
     Ok(())
 }
 
-/// รูปปกสำหรับ opusenc กับแท็ก APEv2 ดึงลงโฟลเดอร์ชั่วคราว · คืนไฟล์ ข้อมูล และตัวลบไฟล์
-pub(super) fn cover_for_tags(
-    c: &Ctx,
-    src: &Path,
-    work: &Path,
-    f: &AudioFile,
-    want: bool,
-) -> (Option<(PathBuf, Vec<u8>)>, Option<TempFile>) {
-    let mut cover_file: Option<(PathBuf, Vec<u8>)> = None;
-    let mut g2 = None;
-    if let Some(cv) = &f.cover
-        && want
-        && let Ok(b) = cover_bytes(c.tools, src, cv.stream)
-    {
-        let p = work.join(format!(
-            "conv-cover-{}.{}",
-            crate::cover::poster_image::unique(),
-            cover_ext(&cv.codec)
-        ));
-        if std::fs::write(&p, &b).is_ok() {
-            g2 = Some(scopeguard(p.clone()));
-            cover_file = Some((p, b));
-        }
-    }
-    (cover_file, g2)
-}
-
 /// ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ · แทร็กเงียบคืนข้อความบอก
 pub(super) fn measure_loud(
     c: &Ctx,
@@ -105,42 +78,16 @@ pub(super) fn measure_loud(
                 vec!["ยังไม่ได้เขียนไฟล์ใหม่".into(), c.untouched.into()],
             ));
         }
+        encode::loud::Measure::Silent => {
+            spec_r.loudnorm = false;
+            loud_note = Some("แทร็กนี้เงียบทั้งแทร็ก จึงไม่ได้ปรับความดัง".to_string());
+        }
         encode::loud::Measure::Done(None) => {
-            loud_note = Some("แทร็กนี้เงียบ วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน".to_string())
+            loud_note = Some("วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน".to_string())
         }
         encode::loud::Measure::Done(m) => spec_r.loud_measured = m,
     }
     Ok(loud_note)
-}
-
-/// ชนิดที่โปรแกรมใส่ข้อมูลเพลงเอง ให้ ffmpeg ไม่ส่งข้อมูลเพลง · Opus ส่งแท็กกับรูปปกให้ opusenc
-pub(super) fn add_tag_args(
-    plan: &mut encode::Plan,
-    f: &AudioFile,
-    cover_file: Option<&(PathBuf, Vec<u8>)>,
-    own_tag: bool,
-    opus_native: bool,
-) {
-    if own_tag || opus_native {
-        insert_before(
-            &mut plan.steps[0].args,
-            "-vn",
-            vec!["-map_metadata".into(), "-1".into()],
-        );
-    }
-    if opus_native && plan.steps.len() > 1 {
-        let mut add = vec![];
-        for t in &f.tags {
-            add.extend([
-                "--comment".to_string(),
-                format!("{}={}", vorbis_key(&t.key), t.value),
-            ]);
-        }
-        if let Some((p, _)) = cover_file {
-            add.extend(["--picture".to_string(), p.to_string_lossy().to_string()]);
-        }
-        insert_before(&mut plan.steps[1].args, "-", add);
-    }
 }
 
 /// คำสั่งที่แสดงในผล กับชื่อตัวแปลงพร้อมรุ่น
@@ -236,147 +183,6 @@ pub(super) fn run_encode(
         ));
     }
     Ok(note)
-}
-
-/// ข้อมูลเพลงที่ใส่ลงไฟล์ใหม่
-pub(super) struct Meta<'a> {
-    pub(super) req: &'a ConvReq,
-    pub(super) f: &'a AudioFile,
-    pub(super) codec: &'a str,
-    pub(super) has_meta: bool,
-    pub(super) partial: &'a Path,
-    pub(super) dir: &'a Path,
-    pub(super) stem: &'a str,
-    pub(super) ext: &'a str,
-    pub(super) cover_file: Option<&'a (PathBuf, Vec<u8>)>,
-    pub(super) opus_native: bool,
-    pub(super) own_tag: bool,
-}
-
-/// ผลของการใส่ข้อมูลเพลง จำนวนแท็ก ใส่ปกได้ไหม ไฟล์ที่ได้ และตัวลบไฟล์ชั่วคราวรอบสอง
-pub(super) type MetaOut = (
-    usize,
-    bool,
-    PathBuf,
-    Option<(TempFile, Option<crate::app::inflight::Tracked>)>,
-);
-
-/// ใส่ข้อมูลเพลงกับรูปปก · FLAC MP3 M4A ให้ ffmpeg คัดลอกเสียงพร้อมข้อมูล · Opus ใส่ไปตอนแปลงแล้ว · WavPack APE TAK เขียนแท็ก APEv2 เอง
-pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
-    let Meta {
-        req,
-        f,
-        codec,
-        has_meta,
-        partial,
-        dir,
-        stem,
-        ext,
-        cover_file,
-        opus_native,
-        own_tag,
-    } = *m;
-    let mut tags_n = 0usize;
-    let mut cover_ok = false;
-    let mut final_tmp = partial.to_path_buf();
-    let mut _g3 = None;
-    if remux_kind(codec) && has_meta {
-        let p2 = dir.join(format!(
-            "{stem}.partial-{}.{ext}",
-            crate::cover::poster_image::unique()
-        ));
-        _g3 = Some((
-            scopeguard(p2.clone()),
-            crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp).ok(),
-        ));
-        let cover_fits = f
-            .cover
-            .as_ref()
-            .is_some_and(|c| matches!(c.codec.as_str(), "mjpeg" | "png"));
-        let try_once = |with_cover: bool| -> bool {
-            let _ = std::fs::remove_file(&p2);
-            let a = remux_args(
-                &partial.to_string_lossy(),
-                &req.path,
-                &p2.to_string_lossy(),
-                codec,
-                f,
-                with_cover,
-            );
-            // ฟังตัวหยุดระหว่างคัดลอกเสียงลงไฟล์ชั่วคราวที่สอง · ปิดโปรแกรมแล้วงานจบเอง ลบไฟล์ทำค้างได้ (ผู้ช่วยตรวจขั้น 10 ข้อ 10 · เดิมรอได้ถึง 600 วินาที)
-            let a: Vec<std::ffi::OsString> = a.iter().map(std::ffi::OsString::from).collect();
-            matches!(crate::app::outfile::run_live(c.tools, "ffmpeg", &a, c.stop, &mut |_| {}), Ok(crate::app::outfile::Run::Done(st, _)) if tool_succeeded("ffmpeg", &st))
-        };
-        if try_once(cover_fits) {
-            cover_ok = cover_fits;
-            tags_n = f.tags.len();
-            final_tmp.clone_from(&p2);
-        } else if cover_fits && try_once(false) {
-            tags_n = f.tags.len();
-            final_tmp.clone_from(&p2);
-            notes.push("ใส่รูปปกไม่ได้ ใส่แค่ข้อมูลเพลง".into());
-        } else {
-            notes.push("ใส่ข้อมูลเพลงกับรูปปกไม่ได้ ไฟล์ใหม่ไม่มีข้อมูลเพลง".into());
-        }
-        if f.cover.is_some() && !cover_fits {
-            notes.push(format!(
-                "รูปปกเดิมเป็น {} ไฟล์ชนิดนี้เก็บได้แค่ JPG กับ PNG",
-                f.cover
-                    .as_ref()
-                    .map(|c| c.codec.to_uppercase())
-                    .unwrap_or_default()
-            ));
-        }
-    } else if codec == "opus" {
-        tags_n = f.tags.len();
-        if opus_native {
-            cover_ok = cover_file.is_some();
-        } else if f.cover.is_some() {
-            notes.push("Opus ที่แปลงด้วย ffmpeg ใส่รูปปกไม่ได้  ถ้าอยากได้รูปปกให้ใช้ตัวต้นฉบับ opusenc".into());
-        }
-    } else if own_tag && has_meta {
-        if crate::audio::ape::has_ape_tag(&final_tmp) {
-            notes.push("ตัวแปลงเขียนข้อมูลเพลงไว้แล้ว ไม่เขียนซ้อน".into());
-        } else {
-            let mut items: Vec<crate::audio::ape::ApeItem> = f
-                .tags
-                .iter()
-                .map(|t| crate::audio::ape::ApeItem {
-                    key: ape_key(&t.key),
-                    value: t.value.as_bytes().to_vec(),
-                    binary: false,
-                })
-                .collect();
-            if let Some((p, b)) = cover_file {
-                let mut v = format!(
-                    "cover.{}",
-                    p.extension()
-                        .map_or_else(|| "jpg".into(), |e| e.to_string_lossy().to_string())
-                )
-                .into_bytes();
-                v.push(0);
-                v.extend_from_slice(b);
-                items.push(crate::audio::ape::ApeItem {
-                    key: "Cover Art (Front)".into(),
-                    value: v,
-                    binary: true,
-                });
-            }
-            match crate::audio::ape::append_tag(&final_tmp, &items) {
-                Ok(()) => {
-                    tags_n = f.tags.len();
-                    cover_ok = cover_file.is_some();
-                }
-                Err(e) => notes.push(e),
-            }
-        }
-    } else if has_meta && matches!(codec, "ac3" | "eac3") {
-        notes.push(format!(
-            "{} ไม่มีที่เก็บข้อมูลเพลงกับรูปปก",
-            if codec == "ac3" { "AC-3" } else { "E-AC-3" }
-        ));
-    }
-    (tags_n, cover_ok, final_tmp, _g3)
 }
 
 /// ตรวจไฟล์ใหม่ ชนิดตรง ความยาวตรง

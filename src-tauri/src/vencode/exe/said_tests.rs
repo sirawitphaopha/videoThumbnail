@@ -69,3 +69,23 @@ fn the_reason_is_the_line_that_names_the_value() {
     }
     assert_eq!(of("x264 [info]: profile High\nencoded 24 frames"), None);
 }
+
+/// เหตุที่ล้มพูดถึงเลขเฟรมได้ ต้องไม่ถูกอ่านเป็นความคืบหน้า (AUDIT encode ข้อ 84)
+#[test]
+fn a_reason_with_a_frame_number_is_still_a_reason() {
+    for line in [
+        "x265 [error]: encoding failed at 120 frame",
+        "Error: Failed to encode frame 12/11",
+        "SVT-ERROR: 48 frames could not be written",
+    ] {
+        assert!(frames(line).is_some() && blames(line), "{line}");
+    }
+    for line in [
+        "8 frames: 2.60 fps, 1000.00 kb/s",
+        "Pass 1/1 frame   24/22",
+        "encoded 14 frames, 3.2 fps",
+        "x265 [warn]: 3 frames must be dropped",
+    ] {
+        assert!(!blames(line), "{line}");
+    }
+}

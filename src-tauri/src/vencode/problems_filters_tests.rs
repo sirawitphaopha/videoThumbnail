@@ -65,6 +65,12 @@ fn borders_must_fit_the_colour_and_leave_a_picture() {
     expect(&cropped(0, 0, 5, 0), &wide, "crop", "4:2:2", true);
     wide.video.chroma = "444".into();
     assert!(find(&problems(&cropped(21, 3, 5, 7), &wide), "crop", "").is_none());
+    // เทป DV จุดสีหนึ่งจุดคลุมสี่จุดภาพ (AUDIT encode ข้อ 67)
+    wide.video.chroma = "411".into();
+    expect(&cropped(0, 0, 6, 0), &wide, "crop", "หารด้วยสี่", true);
+    assert!(find(&problems(&cropped(21, 0, 8, 0), &wide), "crop", "").is_none());
+    wide.video.chroma = "440".into();
+    expect(&cropped(21, 0, 5, 0), &wide, "crop", "ขอบบน 21", true);
     expect(&cropped(600, 480, 0, 0), &src(), "crop", "1920 × 0", true);
     expect(&cropped(0, 0, u32::MAX, 10), &src(), "crop", "เล็กเกิน", true);
     let mut tv = src();
@@ -171,6 +177,18 @@ fn frame_rates_explain_their_cost() {
         "สองเท่าพอดีไม่กระตุก"
     );
     assert!(find(&problems(&of("cfr", "24000/1001"), &src()), field, "").is_none());
+    let at = |fps: f64| {
+        let mut s = src();
+        (s.video.fps, s.video.avg_fps, s.video.peak_fps) = (fps, fps, fps);
+        s.video.rate = crate::vencode::timing::Rational::near(fps);
+        s
+    };
+    // จำกัดเพดานแล้วจัดเฟรมใหม่เหมือนตั้งคงที่ เดิมเงียบ (AUDIT encode ข้อ 61)
+    expect(&of("cap", "30"), &at(50.0), field, "กระตุก", false);
+    for calm in [24.0, 30.0, 60.0] {
+        let all = problems(&of("cap", "30"), &at(calm));
+        assert!(find(&all, field, "").is_none(), "{calm} {all:?}");
+    }
     expect(&of("smooth", "60"), &src(), field, "หนึ่งเฟรมต่อวินาที", false);
     expect(&of("smooth", "24"), &src(), field, "มากกว่าของเดิม 24", false);
     let mut j = job(r#"{ "dedup": true }"#);

@@ -14,7 +14,6 @@ import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { useSavedScenes } from "../../lib/savedScenes";
 import { scenesOf, sceneStep } from "../../lib/sceneJob";
 import { firstMs, getWatch, setRangeMode } from "../../lib/watchJob";
-import { getWatchPrefs } from "../../lib/watchPrefs";
 import { itemOf, saveFrames } from "../framegrab/grabActions";
 import RangeDialog from "../framegrab/RangeDialog";
 import "../../styles/watch.css";
@@ -27,7 +26,8 @@ import { grabWhy } from "./sceneMarkCalc";
 import SceneNoteBar from "./SceneNoteBar";
 import SongBar from "./SongBar";
 import { songRows } from "./songCalc";
-import { useSpeed } from "./speed";
+import { useNextFile } from "./nextFile";
+import { setSpeed, stepSpeed, useSpeed } from "./speed";
 import { refreshTracks } from "./tracks";
 import { useChapters } from "./useChapters";
 import { keepWhy, useSceneKeep } from "./useSceneKeep";
@@ -60,9 +60,13 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   const chs = useChapters(w.movie);
   const speed = useSpeed();
   const [infoPop, setInfoPop] = useState(false);
-  const stage = useFrameFit(w.table, !!w.movie);
+  const stage = useFrameFit(w.table);
   const barOn = useFullBar(full, !!menu, active && !!w.movie, () => setFull(false));
   const { open, pick } = useWatchOpen(movies);
+  const next = useNextFile(w.movie),
+    toNext = () => {
+      if (next) open(next, null);
+    };
   const saved = useSavedScenes(w.movie ? { movie: movieRec?.id, path: w.movie } : null);
   const scene = useSceneKeep(movieRec?.id ?? null);
   const songs = useSongs(pg, active, scene.say);
@@ -101,8 +105,14 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       hk("watch.next", () => pg.step(1)),
       hk("watch.prev", () => pg.step(-1)),
       // ข้ามทีละกี่วินาทีตามค่าตั้งการเล่นวิดีโอ (BUGS ข้อ 256.1 เดิมตายตัว 10 วินาที)
-      hk("watch.fwd", () => pg.seekMs(w.posMs + getWatchPrefs().seekSec * 1000)),
-      hk("watch.back", () => pg.seekMs(w.posMs - getWatchPrefs().seekSec * 1000)),
+      hk("watch.fwd", () => pg.skip(1)),
+      hk("watch.back", () => pg.skip(-1)),
+      hk("watch.key-next", () => pg.toKey(1)),
+      hk("watch.key-prev", () => pg.toKey(-1)),
+      hk("watch.faster", () => setSpeed(stepSpeed(speed, 1))),
+      hk("watch.slower", () => setSpeed(stepSpeed(speed, -1))),
+      hk("watch.speed-reset", () => setSpeed(1)),
+      hk("watch.next-file", toNext),
       hk("watch.mark-in", () => pg.mark("a")),
       hk("watch.mark-out", () => pg.mark("b")),
       // กดค้างไว้นับครั้งเดียว ไม่งั้นรอบซ้ำขึ้นว่ายังไม่ได้ตั้งจุด ทับแถบที่มีปุ่มเลิกทำ
@@ -130,6 +140,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       <WatchFrame
         pg={pg}
         frame={stage.frame}
+        bind={stage.bind}
         fit={stage.fit}
         menuOpen={!!menu}
         onMenu={openMenu}
@@ -150,6 +161,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
           onFull={() => setFull(!full)}
           onGrab={() => grab()}
           onKeep={scene.keep}
+          next={next}
+          onNext={toNext}
         />
       )}
       {ask && table && fr && (

@@ -12,6 +12,8 @@ param([switch]$Built, [switch]$Front, [switch]$Still)
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'dev.ps1')
 Set-Location $root
+# ไม่คอมไพล์ซ้อนกับงานอื่น รอให้คิวงานหนักว่างก่อน (BUGS ข้อ 1254)
+node (Join-Path $root 'scripts\wait-heavy.mjs')
 if ($Built) {
   npm run tauri build -- --debug --no-bundle
   if ($LASTEXITCODE -ne 0) { Write-Host 'สร้างโปรแกรมไม่สำเร็จ'; exit 1 }

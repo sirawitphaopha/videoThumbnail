@@ -65,6 +65,7 @@ impl Trial {
         let spots = score::measure(kind, &bout, cx, on)?;
         let mut notes = self.reference.notes.clone();
         notes.extend_from_slice(&level.notes);
+        notes.extend(score::kind_note(kind, &level));
         if every > 1 {
             notes.push(format!("วัดหนึ่งในทุก {every} เฟรมกระจายทั้งฉาก"));
         }

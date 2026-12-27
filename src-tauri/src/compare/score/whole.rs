@@ -5,8 +5,8 @@ use super::super::key;
 use super::super::known::Origins;
 use super::level::{Level, trim};
 use super::{
-    Bout, Film, Miss, Score, ScoreKind, ScoreRun, Side, Tool, measure, one_in, place, refusal,
-    tally, unmeasurable,
+    Bout, Film, Miss, Score, ScoreKind, ScoreRun, Side, Tool, kind_note, measure, one_in, place,
+    refusal, tally, unmeasurable,
 };
 use crate::media::check::fmt_time;
 use crate::vencode::Ctx;
@@ -65,6 +65,7 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
     }
     let every = every(kind, &ready);
     let mut notes = ready.level.notes.clone();
+    notes.extend(kind_note(kind, &ready.level));
     if every > 1 {
         notes.push(format!("วัดหนึ่งในทุก {every} เฟรมกระจายทั้งเรื่อง"));
     }

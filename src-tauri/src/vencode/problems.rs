@@ -13,6 +13,7 @@ use super::problems_picture::check_picture;
 use super::problems_tracks::{check_extras, check_size, check_split, check_tracks};
 use super::problems_view::check_view;
 use super::problems_zones::check_zones;
+use super::size::planned_kbps;
 use super::source::SourceInfo;
 use super::spec::{EncodeJob, Problem, Rate};
 use super::{target, tracks};
@@ -76,16 +77,18 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
         Err(e) => f.block(format_field(codec, job, src), e.as_str()),
     }
     check_zones(&mut f, job, codec, video.as_ref().ok());
+    let t = tracks::resolve(job, src, container);
     if let Ok(v) = &video {
-        check_device(&mut f, v);
+        // ตั้งขนาดไฟล์ไว้ บิตเรตของภาพรู้ได้หลังหักเสียงกับซับ คิดไม่ได้มีคำเตือนของตัวเองแล้ว (check_size)
+        let kbps = planned_kbps(job, src, &t).unwrap_or(0);
+        check_device(&mut f, v, kbps);
         check_view(&mut f, job, v);
     }
-    let t = tracks::resolve(job, src, container);
     check_tracks(&mut f, job, src, container, &t);
     check_extras(&mut f, job, src, container);
     check_split(&mut f, job, container);
     if job.spec.video.rate.mode == "size" && codec.takes("size") {
-        check_size(&mut f, job, src, &t);
+        check_size(&mut f, job, src, &t, video.as_ref().ok());
     }
     // ข้อที่เริ่มไม่ได้ขึ้นก่อน
     f.0.sort_by_key(|p| !p.block);

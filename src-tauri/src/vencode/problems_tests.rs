@@ -231,6 +231,53 @@ fn depth_and_chroma_losses_are_told() {
     expect(&j, &s, "video.chroma", true, "4:4:4");
 }
 
+/// สีของเทป DV กับ 4:4:0 เก็บเต็มอยู่แนวเดียว ใช้แบบที่ไม่เสียแนวนั้น เก็บไม่ได้ต้องบอก (AUDIT encode ข้อ 67)
+#[test]
+fn odd_chroma_goes_up_or_is_told() {
+    for (chroma, kept) in [("411", "422"), ("440", "444"), ("410", "420")] {
+        let mut s = paper();
+        s.video.chroma = chroma.into();
+        s.video.pix_fmt = format!("yuv{chroma}p");
+        let j = job("x264", "mkv");
+        let v = crate::vencode::args::VideoJob::new(&j, &s).unwrap();
+        assert_eq!(v.format.chroma, kept, "{chroma}");
+        assert!(!has(&problems(&j, &s), "video.chroma", false, ""));
+        let told = has(
+            &problems(&job("svt-av1", "mkv"), &s),
+            "video.chroma",
+            false,
+            "ขอบสี",
+        );
+        assert_eq!(told, chroma != "410", "{chroma} ลง 4:2:0");
+    }
+    let mut gray = paper();
+    gray.video.chroma = "gray".into();
+    gray.video.pix_fmt = "gray".into();
+    assert!(!has(
+        &problems(&job("x264", "mkv"), &gray),
+        "video.chroma",
+        false,
+        ""
+    ));
+}
+
+/// ย่อแล้วต้องเลิกบอกให้ย่อ และเพดานที่ต่ำกว่าบิตเรตที่คิดได้ต้องกัน (AUDIT encode ข้อ 59 60)
+#[test]
+fn a_size_is_judged_by_the_picture_it_makes() {
+    let mut s = paper();
+    (s.video.width, s.video.height) = (3840, 2160);
+    let mut j = job("x265", "mkv");
+    j.spec.video.rate.mode = "size".into();
+    j.spec.video.rate.size_mb = 25.0;
+    expect(&j, &s, "video.rate.sizeMb", false, "ภาพจะแตก");
+    j.spec.picture.short = 720;
+    assert!(!has(&problems(&j, &s), "video.rate.sizeMb", false, ""));
+    j.spec.video.rate.max_kbps = 1000;
+    expect(&j, &s, "video.rate.maxKbps", true, "สูงกว่าเพดาน 1,000");
+    j.spec.video.rate.max_kbps = 4000;
+    assert!(!has(&problems(&j, &s), "video.rate.maxKbps", true, ""));
+}
+
 #[test]
 fn lossless_says_when_it_is_not() {
     let mut s = paper();

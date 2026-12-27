@@ -22,6 +22,12 @@ const RUN: usize = 8;
 /// กว้างตั้งแต่เท่านี้ใช้แบบจำลองของจอ 4K
 const FOUR_K: u32 = 2600;
 
+/// VMAF ของภาพใหญ่ใช้แบบจำลองคนละตัว เลขเอาไปเทียบกับที่วัดจาก 1080p ไม่ได้ ต้องบอกทุกครั้ง (AUDIT encode ข้อ 94)
+pub fn model_note(kind: ScoreKind, wide: u32) -> Option<String> {
+    let large = kind == ScoreKind::Vmaf && wide >= FOUR_K;
+    large.then(|| "ใช้แบบจำลอง VMAF ของจอ 4K เทียบเลขกับที่วัดจากภาพ 1080p ไม่ได้".into())
+}
+
 pub fn measure(
     kind: ScoreKind,
     bout: &Bout,

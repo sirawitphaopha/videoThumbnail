@@ -1,9 +1,10 @@
 /* กรอบภาพของหน้าดูหนัง แยกจาก WatchPage.tsx (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173)
-   หน้าต่างลูกของ mpv วางทับกล่อง data-wbox · คลิกหยุดหรือเล่น ดับเบิลคลิกเต็มจอ · ข้อความตอนเปิดหนังไม่ได้ */
+   หน้าต่างลูกของ mpv วางทับกล่อง data-wbox · คลิกหยุดหรือเล่น ดับเบิลคลิกเต็มจอ หมุนล้อปรับเสียง · ข้อความตอนเปิดหนังไม่ได้ */
 import { useRef, type ReactNode, type RefObject } from "react";
 import { thumbUrl } from "../../lib/api";
 import { brokenText } from "../../lib/status";
-import { watchRetry } from "../../lib/watchJob";
+import { useVolumeWheel } from "../../lib/useVolumeWheel";
+import { setVolume, watchRetry } from "../../lib/watchJob";
 import type { WatchCtx } from "./useWatch";
 
 /** ของที่กางค้างอยู่ เมนูคลิกขวา ดรอปดาวน์ กล่อง ⓘ · มีอยู่ตอนกดเมาส์ลงบนภาพหนัง คลิกนั้นไม่หยุดหนัง (BUGS ข้อ 177.7)
@@ -14,6 +15,7 @@ const popOpen = () => [...document.querySelectorAll(POPS)].some((el) => el.getCl
 export default function WatchFrame({
   pg,
   frame,
+  bind,
   fit,
   menuOpen,
   onMenu,
@@ -22,6 +24,8 @@ export default function WatchFrame({
 }: {
   pg: WatchCtx;
   frame: RefObject<HTMLDivElement | null>;
+  /** วางที่ ref ของกรอบ ให้ตัววัดขนาดตามกรอบที่อยู่บนหน้าจริง (useFrameFit) */
+  bind: (node: HTMLDivElement | null) => void;
   fit: { width: number; height: number };
   menuOpen: boolean;
   onMenu: (e: React.MouseEvent) => void;
@@ -32,6 +36,8 @@ export default function WatchFrame({
   const { w } = pg,
     fileError = pg.movieRec?.error,
     img = w.still ? thumbUrl(w.still) : pg.simImg;
+  // หมุนล้อบนจอหนังปรับเสียงแบบ MPC-HC (BUGS ข้อ 1249.1 "เราต้องการมันเปลี่ยนตอนเอาเมาส์ชี้จอด้วย")
+  useVolumeWheel(w.volume, 150, setVolume, !w.movie, frame);
   /** ตอนกดเมาส์ลงบนภาพหนัง มีเมนูคลิกขวาหรือของที่กางค้างอยู่ไหม (BUGS ข้อ 177.7) */
   const popAtDown = useRef(false);
   // คลิกซ้ายที่ภาพหนังหยุดหรือเล่นสลับกัน ปุ่มหรือของที่กดได้ในกรอบไม่นับ (BUGS ข้อ 175.50 "เอาเมาส์คลิกที่จอก็คือการหยุดเเละเล่น")
@@ -48,7 +54,7 @@ export default function WatchFrame({
     // (BUGS ข้อ 177.7 "ตั้งเงื่อนไขว่าคลิกซ้ายที่จอเเล้วหยุดจะต้องไม่มี popup คลิกขวา")
     <div
       className="wframe"
-      ref={frame}
+      ref={bind}
       data-vframe
       onContextMenu={onMenu}
       onMouseDownCapture={() => {

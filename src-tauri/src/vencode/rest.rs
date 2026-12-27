@@ -6,6 +6,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::args::{head, words};
+use super::burn::lead;
 use super::proc::{self, End, Progress};
 use super::run::Work;
 use super::source::TrackTag;
@@ -27,8 +28,6 @@ pub struct Rest {
 const HEAD: f64 = 1.0;
 /// สั่ง ffmpeg อ่านเลยท้ายช่วงเท่านี้ แล้วตัดเองให้พอดี · แทร็กที่คัดลอกมันหยุดก่อนถึงท้ายได้เท่ากับที่เลื่อนเวลาไว้ เสียงท้ายช่วงเคยหายไปหนึ่งวินาที (BUGS ข้อ 1137)
 const SPARE: f64 = HEAD + 2.0;
-/// อ่านซับย้อนก่อนช่วงที่ตัด ซับที่ขึ้นค้างอยู่ตอนเริ่มจะได้ไม่หาย
-const SUB_LEAD: f64 = 30.0;
 
 /// แทร็กที่ต้องเอามาจากต้นทาง เสียงก่อนซับ ไม่ซ้ำแม้ใช้สองครั้ง
 fn wanted(w: &Work) -> Vec<Want> {
@@ -195,10 +194,16 @@ fn inputs(w: &Work, subs: bool) -> Vec<String> {
     };
     let mut a = part(from, to - from);
     if subs {
-        let lead = (from - SUB_LEAD).max(0.0);
-        a.extend(part(lead, to - lead));
+        let from = subs_from(w, from);
+        a.extend(part(from, to - from));
     }
     a
+}
+
+/// เริ่มอ่านซับที่วินาทีไหน เมื่อช่วงที่ตัดเริ่มที่ from
+fn subs_from(w: &Work, from: f64) -> f64 {
+    let text = w.tracks.subs.iter().any(|s| s.src.text);
+    (from - lead(text)).max(0.0)
 }
 
 /// ตัดเสียงให้พอดีช่วง ก้อนที่คร่อมต้นหรือท้ายช่วงเก็บไว้ทั้งก้อน
@@ -208,8 +213,9 @@ fn trim_sound([from, to]: [f64; 2]) -> String {
 }
 
 /// ตัดซับให้พอดีช่วง ขึ้นค้างก่อนเริ่มให้เริ่มที่ต้นช่วง ค้างเลยท้ายให้จบที่ท้ายช่วง นอกช่วงทิ้ง
-fn trim_subs([from, to]: [f64; 2]) -> String {
-    let moved = from - (from - SUB_LEAD).max(0.0);
+/// start คือที่เริ่มอ่านซับ
+fn trim_subs(start: f64, [from, to]: [f64; 2]) -> String {
+    let moved = from - start;
     let begin = moved + HEAD;
     let end = begin + to - from;
     format!(
@@ -244,7 +250,7 @@ fn prepare_args(w: &Work, list: &[Want], out: &Path) -> Vec<String> {
             a.extend(["-bsf:a".into(), trim_sound(cut)]);
         }
         if subs > 0 {
-            a.extend(["-bsf:s".into(), trim_subs(cut)]);
+            a.extend(["-bsf:s".into(), trim_subs(subs_from(w, cut[0]), cut)]);
         }
     }
     a.extend(words("-f matroska"));

@@ -25,6 +25,7 @@ import { getPlayPrefs, usePlayPrefs } from "../../lib/playPrefs";
 import { Keep } from "../../components/ui";
 import { tip } from "../../lib/tips";
 import { useLatestRef } from "../../lib/useLatestRef";
+import { useVolumeWheel } from "../../lib/useVolumeWheel";
 
 /** คำบนปุ่มเล่น · ปุ่มกว้างเท่าคำที่ยาวที่สุดเสมอ ไม่หดขยายตอนสลับ */
 const PLAY_LBL = ["เล่นในหน้านี้", "หยุดชั่วคราว"];
@@ -154,6 +155,7 @@ const withKey = (label: string, id: string) => {
 /** แถบเล่นใต้แถวปุ่มมุมมอง · ปุ่มควบคุมแบบ Audacity เวลาที่เล่น ความดังลำโพง (BUGS ข้อ 163.4 163.5) */
 export function PlayBar({ ctl, dur, at }: { ctl: GPlayCtl; dur: number; at: number }) {
   const { playing, paused, err, vol, loop, note, noteWhy } = useGPlay();
+  const wheelBox = useVolumeWheel<HTMLLabelElement>(Math.round(vol * 100), 100, (v) => gSetVol(v / 100));
   const time = useRef<HTMLSpanElement>(null);
   const digits = 3;
   useFrames((now) => {
@@ -225,7 +227,7 @@ export function PlayBar({ ctl, dur, at }: { ctl: GPlayCtl; dur: number; at: numb
         </span>
         <em> จาก {tfmtD(dur, 0)}</em>
       </span>
-      <label className="gp-vol" title={`ความดังลำโพง ${Math.round(vol * 100)}%`}>
+      <label className="gp-vol" ref={wheelBox} title={`ความดังลำโพง ${Math.round(vol * 100)}%`}>
         <svg
           width="16"
           height="16"

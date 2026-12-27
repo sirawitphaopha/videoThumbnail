@@ -164,6 +164,10 @@ fn one_pass(
     };
     let ran = order
         .run(w.cx, w.scratch, &mut |p| {
+            if let Some(part) = p.boxing {
+                let phase = format!("กำลังห่อไฟล์ภาพ {:.0}%", part * 100.0);
+                return w.meter.show(&phase, weight, 1.0, None, p.bytes);
+            }
             let part = p.secs / w.secs.max(0.1);
             w.meter.show(&phase, weight, part, Some(p.fps), p.bytes);
         })

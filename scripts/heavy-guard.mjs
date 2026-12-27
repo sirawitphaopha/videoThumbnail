@@ -5,6 +5,7 @@
 //   คำสั่ง cargo กับ npm run tauri รันผ่าน powershell ที่เรียก dev.ps1 ให้เอง (8 เธรด ความสำคัญต่ำสุด)
 //   จำนวนงานคอมไพล์ตามแรมว่างตอนเริ่ม (ข้อ 203.10) ว่าง 3 GB ขึ้นไป 4 งาน · 2 GB ขึ้นไป 3 งาน · น้อยกว่านั้น 2 งาน ส่งผ่าน MS_JOBS ให้ dev.ps1
 //   เกณฑ์เริ่มต่ำ เพราะเครื่องพี่กันตอนว่างก็เหลือแรมราว 1.6 GB (โครมกินไว้) ตัวบอกว่าคอมจะค้างจริงคือการย้ายแรมลงดิสก์กับดิสก์ไม่ว่าง จึงใช้สองตัวนั้นเป็นตัวหยุดหลัก
+//   คอมบ้าน จำนวนงานตามแรมที่ Windows ยังให้จองได้โดยไม่ขยายไฟล์แรมสำรองบนไดรฟ์ D งานละราว 1 GB ไม่ต่ำกว่า 4 งาน (BUGS ข้อ 1254)
 // ① แรมว่างไม่ถึง --min-start MB ไม่เริ่ม บอกโปรแกรมที่กินแรมมากสุด
 // ② งานหนักรันทีละอย่างทั้งเครื่อง (lib/heavy-turn.mjs · BUGS ข้อ 1158 พี่กันสั่ง "เธอควรจัดสรรค์การทำานเรื่องนี้มากกว่านะ ว่าจะทำยังไงไม่ซ้อนกัน")
 //    คอมบ้านรอคิวเองจนว่าง · คอมห้องยาหรือใส่ --no-wait ไม่รอ ออกรหัส 74 · --first ได้คิวก่อนงานทั่วไป
@@ -120,12 +121,38 @@ const FULL = STRONG || (opts.includes("--full") && f0 >= 6000);
 if (opts.includes("--full") && !FULL)
   console.error(`⚠️ --full ใช้ไม่ได้ แรมว่าง ${f0} MB ไม่ถึง 6000 MB ใช้จำนวนงานตามแรมแทน`);
 const CPUS = availableParallelism();
-const JOBS = FULL ? CPUS : f0 >= 3000 ? 4 : f0 >= 2000 ? 3 : 2;
+/** แรมจริงที่ยังไม่มีใครจอง (GB) · จองเกินแรมจริงเมื่อไหร่ Windows ขยาย pagefile.sys บน D ถึงแรมที่ใช้จริงจะยังไม่เต็ม
+ * และขนาดไฟล์แรมสำรองตอนนี้ (GB) · อ่านไม่ได้คืนค่าว่าง ใช้เต็มเครื่องตามเดิม */
+function memory() {
+  try {
+    const out = execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "$o=Get-CimInstance Win32_OperatingSystem; $p=(Get-CimInstance Win32_PageFileUsage | Measure-Object AllocatedBaseSize -Sum).Sum; '{0} {1}' -f [long](($o.TotalVisibleMemorySize-($o.TotalVirtualMemorySize-$o.FreeVirtualMemory))/1024), [long]$p",
+      ],
+      { encoding: "utf8", windowsHide: true, timeout: 15000 },
+    );
+    const [room, page] = out
+      .trim()
+      .split(" ")
+      .map((x) => Number(x) / 1024);
+    return { room, page };
+  } catch {
+    return { room: null, page: null };
+  }
+}
+const mem0 = STRONG && process.platform === "win32" ? memory() : { room: null, page: null };
+const d0 = STRONG ? freeD() : null;
+const FIT = mem0.room === null ? CPUS : Math.min(CPUS, Math.max(4, Math.floor(mem0.room)));
+const JOBS = FULL ? FIT : f0 >= 3000 ? 4 : f0 >= 2000 ? 3 : 2;
 process.env.MS_JOBS = String(JOBS);
 process.env.MS_TEST_THREADS = String(STRONG ? CPUS : FULL ? 8 : Math.min(3, JOBS));
 if (FULL) process.env.MS_FULL = "1";
 console.error(
-  `ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน${FULL ? ` เต็มเครื่อง ${CPUS} เธรด เทสพร้อมกัน ${process.env.MS_TEST_THREADS} ตัว` : ""}`,
+  `ℹ️ ตัวคุมงานหนัก แรมว่าง ${f0} MB คอมไพล์พร้อมกัน ${JOBS} งาน${FULL ? ` ใช้ได้ ${CPUS} เธรด เทสพร้อมกัน ${process.env.MS_TEST_THREADS} ตัว` : ""}${mem0.room === null ? "" : ` · แรมที่ยังจองได้ ${mem0.room.toFixed(1)} GB ไฟล์แรมสำรอง ${mem0.page.toFixed(1)} GB ไดรฟ์ D ว่าง ${d0.toFixed(1)} GB`}`,
 );
 
 // คำสั่งสร้างโปรแกรมรันผ่าน dev.ps1 ให้ได้ค่าจำกัดงานกับความสำคัญต่ำสุด
@@ -257,5 +284,9 @@ child.on("exit", (code) => {
   console.error(
     `ℹ️ ตัวคุมงานหนัก แรมว่างตอนเริ่ม ${f0} MB ต่ำสุด ${minFree} MB · ดิสก์ว่างต่ำสุด ${minIdle.toFixed(0)}% · ย้ายแรมลงดิสก์สูงสุด ${maxPages.toFixed(0)} หน้าต่อวินาที · CPU สูงสุด ${maxCpu.toFixed(0)}% · ค่าทุก 2 วินาทีอยู่ ${CSV}${killed ? (full ? " · หยุดเพราะไดรฟ์ D เต็ม" : " · หยุดเพราะแรมหรือดิสก์") : ""}`,
   );
+  if (mem0.room !== null)
+    console.error(
+      `ℹ️ ไดรฟ์ D ว่าง ${d0.toFixed(1)} → ${freeD().toFixed(1)} GB · ไฟล์แรมสำรอง ${mem0.page.toFixed(1)} → ${memory().page?.toFixed(1) ?? "อ่านไม่ได้"} GB`,
+    );
   process.exit(full ? 76 : killed ? 75 : (code ?? 1));
 });

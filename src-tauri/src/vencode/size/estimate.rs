@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{known_bytes, need_bytes, out_secs, planned_kbps};
+use super::{known_bytes, need_bytes, out_secs, planned_kbps, source_extras};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::tools::run_tool_timeout;
 use crate::scene::{SceneJob, coded};
@@ -187,18 +187,7 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     let t = tracks::resolve(job, &src, v.container);
     let other = known_bytes(&src, &t, job.cut);
     if v.codec.is_copy() {
-        let video = src
-            .video
-            .bitrate
-            .map_or(src.size, |b| (b as f64 * secs / 8.0) as u64);
-        let bytes = video + other;
-        return Ok(Estimate {
-            bytes,
-            low: bytes,
-            high: bytes,
-            fps: 0.0,
-            seconds: 0.0,
-        });
+        return Ok(copied(&src, secs, other));
     }
     let kbps = planned_kbps(job, &src, &t).map_err(tool)?;
     // ไฟล์ลองอยู่ในโฟลเดอร์ของโปรแกรมบนไดรฟ์ C มีได้ทีละช่วง
@@ -224,6 +213,25 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
         &job.spec.video.rate,
         (set as f64 * secs) as u64 + other,
     ))
+}
+
+/// คัดลอกภาพเดิมไม่ต้องลอง · หัวไฟล์ไม่จดบิตเรตของภาพ ภาพคือที่เหลือของไฟล์หลังหักเสียงกับซับทุกแทร็ก (AUDIT encode ข้อ 63)
+/// เสียงที่หักมาจากการวัดบางช่วง จึงเผื่อหนึ่งในสิบของที่หัก
+fn copied(src: &SourceInfo, secs: f64, other: u64) -> Estimate {
+    let (video, doubt) = match src.video.bitrate {
+        Some(rate) => ((rate as f64 * secs / 8.0) as u64, 0),
+        None => {
+            let extras = source_extras(src);
+            (src.size.saturating_sub(extras), extras / 10)
+        }
+    };
+    let bytes = video + other;
+    Estimate {
+        bytes,
+        low: bytes.saturating_sub(doubt),
+        high: bytes + doubt,
+        ..Estimate::default()
+    }
 }
 
 /// เวลาทั้งงานที่คาดจากการลองช่วงเดียวกลางเรื่อง วินาที · บอกได้แค่ว่างานยาวหรือสั้น ใช้เวลาหนึ่งในแปดของการคาดขนาด

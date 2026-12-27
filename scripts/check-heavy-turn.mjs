@@ -49,7 +49,9 @@ const [, , log, name, ms] = process.argv;
 appendFileSync(log, \`เริ่ม \${name}\\n\`);
 setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
   );
-  const env = { ...process.env, MS_TURN_NAME: name };
+  // ตัวคอมไพล์ปลอม คือ ping ที่เปลี่ยนชื่อ ไม่ปนกับตัวคอมไพล์จริงที่อาจรันอยู่
+  const fake = `fake-rustc-${process.pid}.exe`,
+    env = { ...process.env, MS_TURN_NAME: name, MS_COMPILERS: fake };
   delete env.MS_HEAVY_TURN;
   const startIn = (env, ...a) => {
     const kid = spawn(process.execPath, a, { env, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
@@ -142,6 +144,30 @@ setTimeout(() => appendFileSync(log, \`จบ \${name}\\n\`), Number(ms));\n`,
     check("บัตรของตัวที่ปิดไปแล้วไม่ขวางคิว", await wrote("จบ ก"), lines());
     check("เก็บบัตรนั้นทิ้งให้ด้วย", !existsSync(ticket));
   }
+  if (process.platform === "win32") {
+    fresh();
+    const exe = join(dir, fake);
+    copyFileSync("C:/Windows/System32/PING.EXE", exe);
+    const other = spawn(exe, ["-n", "60", "127.0.0.1"], { windowsHide: true, stdio: "ignore" });
+    kids.push(other);
+    const a = heavy("ก", 100),
+      app = start(join(from, "wait-heavy.mjs")),
+      no = heavy("ไม่รอ", 100, "--no-wait");
+    check(
+      "มีคนคอมไพล์นอกคิว งานในคิวรอและบอกว่ารอใคร",
+      await until(() => a.said.includes(fake) || app.said.includes(fake)),
+      a.said,
+    );
+    await over(no);
+    check("มีคนคอมไพล์นอกคิว งานแบบไม่รอออกรหัส 74", no.exitCode === 74, [no.exitCode, no.said]);
+    await sleep(2500);
+    check("ระหว่างนั้นงานต้องไม่เริ่ม และตัวเปิดโปรแกรมต้องไม่ผ่าน", !lines().includes("เริ่ม ก") && app.exitCode === null, lines());
+    other.kill();
+    check("คนนั้นคอมไพล์จบ ทั้งสองงานไปต่อเอง", (await wrote("จบ ก")) && (await over(app)) && app.exitCode === 0, [
+      lines(),
+      app.said,
+    ]);
+  }
   for (const kid of kids) if (kid.exitCode === null) kid.kill();
   rmSync(join(HOME, name), { recursive: true, force: true });
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -177,6 +203,7 @@ async function red() {
     ["บัตรเก่าค้างในคิว", "lib/heavy-turn.mjs", "if (!waiting) rmSync(ticket, { force: true });", ""],
     ["ไม่บอกว่ารอใคร", "lib/heavy-turn.mjs", "if (line !== told) tell(", "if (false) tell("],
     ["คอมห้องยารอคิวด้วย", "heavy-guard.mjs", '&& !opts.includes("--no-wait")', ""],
+    ["ไม่ดูตัวคอมไพล์นอกคิว", "lib/heavy-turn.mjs", "await quiet(tell);", ""],
     ["ตัวรันเทสไม่ถือคิว", "test/level.mjs", "if (!plan) await takeTurn(", "if (false) await takeTurn("],
   ];
   const dir = mkdtempSync(join(tmpdir(), "heavy-turn-red-"));
@@ -184,7 +211,7 @@ async function red() {
     const at = join(dir, String(n));
     mkdirSync(join(at, "lib"), { recursive: true });
     mkdirSync(join(at, "test"));
-    for (const f of ["heavy-guard.mjs", "lib/heavy-turn.mjs", "test/level.mjs"])
+    for (const f of ["heavy-guard.mjs", "wait-heavy.mjs", "lib/heavy-turn.mjs", "test/level.mjs"])
       copyFileSync(join(from, f), join(at, f));
     const code = readFileSync(join(at, file), "utf8");
     if (!code.includes(was)) throw new Error(`หาจุดที่จะทำพังไม่เจอ ${what}`);

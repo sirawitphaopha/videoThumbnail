@@ -153,6 +153,12 @@ pub async fn venc_queue_halt(queue: State<'_, Arc<Queue>>, id: String, on: bool)
     with_queue(queue, move |q| q.set_halt(&id, on)).await
 }
 
+/// จดผลที่ค้างอยู่ลงไฟล์คิวอีกครั้ง
+#[tauri::command]
+pub async fn venc_queue_write(queue: State<'_, Arc<Queue>>) -> Answer<()> {
+    with_queue(queue, |q| q.write_again()).await
+}
+
 /// อ่านเหตุที่เริ่มเองไม่ได้แล้ว
 #[tauri::command]
 pub async fn venc_queue_missed_seen(queue: State<'_, Arc<Queue>>) -> Answer<()> {

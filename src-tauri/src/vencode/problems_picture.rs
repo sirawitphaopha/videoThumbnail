@@ -1,7 +1,7 @@
 //! ค่าที่ขัดกันเรื่องภาพ ชนิดภาพ บิต สี HDR lossless และเฟรมเรตแปรผัน (BUGS ข้อ 1068 1074) · แยกจาก problems.rs ตอนเพิ่มตัวกรอง
 //! ตัวกรอง ขอบ และซับที่ฝังอยู่ problems_filters.rs
 use super::args::VideoJob;
-use super::codecs::{Format, chroma_label};
+use super::codecs::{Format, chroma_label, chroma_step};
 use super::dynamic::plan::{self, Fate};
 use super::problems::{Found, fps_text};
 use super::problems_filters::check_filters;
@@ -193,12 +193,9 @@ fn check_loss(f: &mut Found, format: &Format, src: &SourceInfo) {
             ),
         );
     }
-    let depth = |c: &str| match c {
-        "444" | "rgb" => 3,
-        "422" => 2,
-        _ => 1,
-    };
-    if depth(&format.chroma) < depth(&v.chroma) {
+    let (had, kept) = (chroma_step(&v.chroma), chroma_step(&format.chroma));
+    let coarser = kept.0 > had.0 || kept.1 > had.1;
+    if coarser && v.chroma != "gray" {
         f.tell(
             "video.chroma",
             format!(

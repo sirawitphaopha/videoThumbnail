@@ -240,3 +240,24 @@ fn main_only_devices_are_told_about_high() {
         assert_eq!(about(&j, &paper()), [""; 0], "{name}");
     }
 }
+
+/// ตั้งขนาดไฟล์ บิตเรตมาจากการคิด ไม่ใช่เลขที่ค้างในช่องบิตเรต (AUDIT encode ข้อ 60)
+#[test]
+fn a_size_is_checked_by_the_rate_it_needs() {
+    let limit = devices::all()
+        .iter()
+        .find_map(|d| Some((d.id.clone(), d.codecs.get("h264")?.max_kbps?)));
+    let (id, most) = limit.expect("ต้องมีเครื่องที่จำกัดบิตเรตของ H.264");
+    let mut j = job(&id, "x264", "mkv");
+    let rate = &mut j.spec.video.rate;
+    rate.mode = "size".into();
+    let over = |all: &[String]| {
+        all.iter()
+            .any(|t| t.contains("รับบิตเรตไม่เกิน") && t.contains("ไฟล์ใหม่"))
+    };
+    rate.size_mb = f64::from(most) * 125.0 * 100.0 * 1.5 / 1e6;
+    assert!(over(&about(&j, &paper())), "{id} {most}");
+    let rate = &mut j.spec.video.rate;
+    (rate.size_mb, rate.kbps) = (f64::from(most) * 125.0 * 100.0 * 0.5 / 1e6, most * 2);
+    assert!(!over(&about(&j, &paper())), "เลขที่ค้างจากโหมดบิตเรตไม่นับ");
+}

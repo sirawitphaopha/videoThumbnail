@@ -2,6 +2,7 @@
 // ใช้: node scripts/check-encode-auto-live.mjs จากแท็บ Terminal · เปิดโปรแกรมโหมดพัฒนาก่อน (scripts/dev-app.ps1)
 // ของพี่กันจำไว้ทุกไบต์แล้วคืนให้ แม้ตัวตรวจล้มกลางทาง (check-encode-live/guard.mjs)
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { AUTO } from "./check-encode-auto/names.mjs";
@@ -30,7 +31,7 @@ const quit = (why) => {
   console.log(`✗ ยังไม่เริ่ม ${why}`);
   process.exit(1);
 };
-const { dropNote, guard, invoker, putBack, sleep } = await import("./check-encode-live/guard.mjs"),
+const { DATA, dropNote, guard, invoker, putBack, sleep } = await import("./check-encode-live/guard.mjs"),
   { PORT, connect } = await import("./lib/cdp-client.mjs"),
   c = await connect();
 if (
@@ -109,6 +110,58 @@ async function watch() {
   check("นับว่าใส่ไปหนึ่งไฟล์ และไม่มีเหตุขัดข้อง", mine.added === 1 && !mine.trouble, mine);
   await idle();
   return mine;
+}
+
+/** ทอร์เรนต์ที่จองที่เต็มขนาดแล้วหยุดกลางทาง · โหลดต่อจนครบแล้วเข้าคิวเอง (BUGS ข้อ 1271 · AUDIT encode ข้อ 88) */
+async function halfDownloaded() {
+  const path = join(IN, "โหลดค้าง.mkv"),
+    folder = async () => (await auto()).folders.find((f) => f.dir === IN);
+  writeFileSync(path, Buffer.concat([randomBytes(2 << 20), Buffer.alloc(1 << 20), randomBytes(1 << 20)]));
+  const told = await t.until(async () => /โหลดค้าง\.mkv.*ช่องว่าง/.test((await folder()).trouble ?? ""), 40_000, 500);
+  check("ไฟล์ที่ยังโหลดไม่ครบ บอกเหตุที่โฟลเดอร์", told, await folder());
+  check("และไม่เข้าคิว", !(await named("โหลดค้าง.mkv")));
+  await t.page("encode");
+  await c.click(AUTO.open);
+  const shown = () => t.text(AUTO.trouble);
+  check("หน้าต่างเฝ้าโฟลเดอร์ขึ้นข้อความนั้น", await t.until(async () => /ช่องว่าง/.test(await shown()), 5000), await shown());
+  await c.shot(`${SHOTS}/โหลดค้าง.png`);
+  await c.key("Escape");
+  copyFileSync(join(TEMP, "ของกลาง.mkv"), path);
+  check("โหลดครบแล้วเข้าคิวเอง", await t.until(async () => !!(await named("โหลดค้าง.mkv")), 60_000, 500));
+  check("เลิกบอกเหตุ", await t.until(async () => !(await folder()).trouble, 20_000, 500), await folder());
+  await t.until(async () => (await named("โหลดค้าง.mkv"))?.state === "done", 60_000, 500);
+  await idle();
+}
+
+/** ไดรฟ์เต็มตอนจดว่าเสร็จ · จำลองด้วยโฟลเดอร์ชื่อเดียวกับไฟล์พักของคิว (AUDIT encode ข้อ 72) */
+async function unwritten() {
+  const block = join(DATA, "encode-queue.json.tmp"),
+    BAR = "[data-enc-unwritten]",
+    saved = () => JSON.parse(readFileSync(join(DATA, "encode-queue.json"), "utf8")).items,
+    state = () => saved().find((i) => i.job.src.endsWith("จดไม่ลง.mkv"))?.state;
+  const id = await add("จดไม่ลง.mkv");
+  await t.page("encode");
+  check("ปกติไม่มีแถบเตือน", !(await t.has(BAR)));
+  await sleep(3500);
+  mkdirSync(block);
+  try {
+    await t.invoke("venc_queue_start", { ids: [id] });
+    await t.until(async () => (await named("จดไม่ลง.mkv")).state === "done", 60_000, 300);
+    check("จดลงไฟล์ไม่ได้แล้วขึ้นแถบเตือน", await t.until(() => t.has(BAR), 5000));
+    check("บนจอเสร็จแต่ในไฟล์ยังไม่ใช่", state() !== "done", state());
+    const fits = await c.evaluate(`((e) => e.scrollWidth <= e.clientWidth + 1)(document.querySelector("${BAR}"))`);
+    check("แถบเตือนไม่ล้น", fits);
+    await c.shot(`${SHOTS}/จดคิวไม่ลง.png`);
+    await c.click("[data-enc-write]");
+    await sleep(800);
+    check("กดจดใหม่ทั้งที่ยังเต็ม แถบยังอยู่", await t.has(BAR));
+  } finally {
+    rmSync(block, { recursive: true, force: true });
+  }
+  await c.click("[data-enc-write]");
+  check("มีที่แล้วกดจดใหม่ แถบหาย", await t.until(async () => !(await t.has(BAR)), 5000));
+  check("ในไฟล์เป็นเสร็จแล้ว", state() === "done", state());
+  await idle();
 }
 
 async function command(folder) {
@@ -257,7 +310,10 @@ try {
     20_000,
   );
   check("เข้าหน้า encode", await t.until(() => t.page("encode").catch(() => false), 40_000));
-  await command(await watch());
+  const folder = await watch();
+  await halfDownloaded();
+  await command(folder);
+  await unwritten();
   await timing();
   await naming();
   await line();

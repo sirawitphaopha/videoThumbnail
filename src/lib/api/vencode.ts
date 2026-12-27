@@ -258,6 +258,8 @@ export type EncodeQueue = {
   after: EncodeAfter;
   /** อ่าน encode-queue.json ไม่ได้เพราะอะไร */
   broken: string | null;
+  /** จดผลล่าสุดลงไฟล์คิวไม่ได้เพราะอะไร ปิดโปรแกรมตอนนี้แล้วผลนั้นหาย */
+  unwritten?: string | null;
   /** ตั้งไว้ให้เริ่มเองเมื่อไร มิลลิวินาทีนับจาก 1970 */
   startAt?: number | null;
   /** ถึงเวลาแล้วเริ่มไม่ได้เพราะอะไร */
@@ -353,6 +355,7 @@ export const vencQueueApi = {
   at: (at: number | null) => call<void>("venc_queue_at", { at }),
   halt: (id: string, on: boolean) => call<void>("venc_queue_halt", { id, on }),
   missedSeen: () => call<void>("venc_queue_missed_seen"),
+  writeAgain: () => call<void>("venc_queue_write"),
   /** ให้เครื่องหลับหรือปิดจริง หน้าจอนับถอยหลังให้ยกเลิกได้ก่อนเรียก */
   power: (kind: EncodeAfter) => call<void>("venc_power", { kind }),
   trashSource: (id: string) => call<void>("venc_trash_source", { id }),

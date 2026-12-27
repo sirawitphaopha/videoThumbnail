@@ -141,6 +141,8 @@ pub struct EncodeQueue {
     pub after: After,
     /// อ่าน encode-queue.json ไม่ได้เพราะอะไร
     pub broken: Option<String>,
+    /// จดผลล่าสุดลงไฟล์คิวไม่ได้เพราะอะไร ปิดโปรแกรมตอนนี้แล้วผลนั้นหาย
+    pub unwritten: Option<String>,
     /// เวลาที่ตั้งให้เริ่มเอง มิลลิวินาทีนับจาก 1970
     #[serde(rename = "startAt")]
     pub start_at: Option<i64>,

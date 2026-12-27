@@ -3,6 +3,8 @@
 import { useEffect, type MutableRefObject } from "react";
 import { thumbUrl, vidApi, type MpvRect } from "../../lib/api";
 import { mpvGeomOf, mpvStill, onNudgeMpv, sameGeom } from "../../lib/mpvView";
+import { coverScan } from "../../lib/coverScan";
+import { holeSender, leaveGhost, type Hole } from "../../lib/mpvHoles";
 import { getWatch, setWatch } from "../../lib/watchJob";
 import { readClock } from "./playerClock";
 
@@ -19,6 +21,9 @@ const loadImg = (src: string) =>
     i.onerror = () => res();
     i.src = src;
   });
+
+/** เฟรมที่รอให้ของลอยขึ้นจอจริงก่อนเจาะ · วัดในโปรแกรมจริง รอหนึ่งเฟรมเห็นพื้นดำทุกครั้ง รอสองเฟรมยังเห็นบางรอบ (BUGS ข้อ 1250) */
+const PAINTED = 3;
 
 export function useMpvFollow(
   active: boolean,
@@ -44,32 +49,22 @@ export function useMpvFollow(
     const waitCls = (on: boolean) => document.documentElement.classList.toggle("mpv-cover-wait", on);
     /** วางกรอบภาพของ mpv ให้ตรงกล่อง · คืนจริงถ้าตำแหน่งหรือขนาดเปลี่ยน */
     // ช่องที่เจาะในภาพของ mpv ตรงเมนู ดรอปดาวน์ กล่อง ⓘ ภาพตอนชี้ หนังเล่นต่อรอบ ๆ ไม่ขึ้นภาพนิ่ง (BUGS ข้อ 175.67)
-    // ช่องเปลี่ยน ของลอยซ่อนไว้จนเจาะเสร็จ แล้วขึ้นพร้อมกันทั้งก้อน ไม่โผล่ครึ่งเดียว (175.48)
-    let holeKey = "",
-      holeSeq = 0;
-    const holeCls = (on: boolean) => document.documentElement.classList.toggle("mpv-hole-wait", on);
-    const setHoles = (hs: [number, number, number, number, number][]) => {
-      const k = JSON.stringify(hs);
-      if (k === holeKey) return;
-      // ซ่อนรอเจาะเฉพาะตอนมีของลอยเพิ่มขึ้นมาใหม่ กรอบขยับตามแอนิเมชันไม่ซ่อน เดิมซ่อนทุกครั้งที่กรอบเปลี่ยน เมนูกระพริบ (BUGS ข้อ 175.74)
-      const grew = hs.length > (holeKey ? JSON.parse(holeKey).length : 0);
-      holeKey = k;
-      const n = ++holeSeq;
-      // ไม่ทำให้ของลอยโปร่งใสระหว่างเจาะ เดิมช่องเจาะเสร็จก่อนของลอยกลับมาชัด เห็นพื้นมืดของกรอบหนังแวบ (BUGS ข้อ 175.77 คลิกขวารัว ๆ แล้วพื้นดำขึ้น)
-      void grew;
-      void vidApi
-        .mpvHoles(hs)
-        .catch(() => {})
-        .finally(() =>
-          requestAnimationFrame(() => {
-            if (n === holeSeq) holeCls(false);
-          }),
-        );
+    // ช่องที่เพิ่งมาเจาะหลังหน้าจอวาดของลอยแล้ว ช่องที่กำลังหายปิดทันที ไม่เห็นพื้นดำ (lib/mpvHoles.ts BUGS ข้อ 1250)
+    const painted = (then: () => void) => {
+      let left = PAINTED;
+      const wait = () => {
+        if (!live) return;
+        if (left-- > 0) requestAnimationFrame(wait);
+        else then();
+      };
+      wait();
     };
+    const setHoles = holeSender((hs) => void vidApi.mpvHoles(hs).catch(() => {}), painted);
+    const scan = coverScan();
     const place = () => {
       if (!live) return false;
-      const hs: [number, number, number, number, number][] = [];
-      let g = mpvGeomOf(box.current, hs);
+      const hs: Hole[] = [];
+      let g = mpvGeomOf(box.current, hs, scan);
       setHoles(g?.show ? hs : []);
       if (g && !g.show) {
         if (!cover) {
@@ -148,18 +143,23 @@ export function useMpvFollow(
       // ยังเฝ้าทั้งหน้า เพราะของลอยบางชนิด (กล่อง ⓘ data-overmpv) อยู่ในหน้าตรงที่มันเกิด ไม่ได้ลอยที่ body เฝ้าเฉพาะส่วนจะพลาด
       const hit = (n: Node) =>
         n instanceof Element && (n.matches(OVER) || (n.childElementCount > 0 && n.querySelector(OVER) !== null));
+      let moved = false;
+      // ของที่ขึ้นนอกหน้านี้อาจทับภาพหนัง เช่นหน้าต่างซ้อนหรือแถบแจ้ง ดูครบทุกจุดหนึ่งรอบ เมนูคลิกขวาไม่ต้อง มีช่องของมันเอง
+      const outside = (n: Node) =>
+        n instanceof Element && !n.matches(".mm") && !document.querySelector("[data-watch]")?.contains(n);
+      if (list.some((m) => [...m.addedNodes].some(outside))) {
+        scan.refresh();
+        moved = true;
+      }
       for (const m of list) {
-        for (const n of m.addedNodes)
-          if (hit(n)) {
-            place();
-            return;
-          }
         for (const n of m.removedNodes)
           if (hit(n)) {
-            place();
-            return;
+            leaveGhost(n);
+            moved = true;
           }
+        for (const n of m.addedNodes) if (!moved && hit(n)) moved = true;
       }
+      if (moved) place();
     });
     mo.observe(document.body, { childList: true, subtree: true });
     onNudgeMpv(() => {
@@ -191,7 +191,6 @@ export function useMpvFollow(
       cancelAnimationFrame(raf);
       mo.disconnect();
       waitCls(false);
-      holeCls(false);
       void vidApi.mpvHoles([]).catch(() => {});
       document.removeEventListener("transitionrun", onTrans);
       document.removeEventListener("animationstart", onAnim);

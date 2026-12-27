@@ -136,3 +136,28 @@ fn a_failed_clear_puts_everything_back() {
         ("ab".into(), before)
     );
 }
+
+/// ไฟดับหลังเขียนรายการใหม่แล้วแต่ยังไม่ลงถัง รูปที่กลับมาต้องยังรู้ว่าเป็นของเรื่องไหน (AUDIT encode ข้อ 87)
+#[test]
+fn a_power_cut_before_the_bin_keeps_every_name() {
+    let b = bench("covers-power");
+    stored(&b, &[("m1", "D:\\ก.mkv", 'a'), ("m2", "D:\\ข.mkv", 'b')]);
+    let before = b.covers.kept().unwrap();
+    let bin = b.covers.dir().join("ปกเต็มที่ลบ-1");
+    std::fs::create_dir(&bin).unwrap();
+    for name in [picture('b'), "index.json".into()] {
+        std::fs::rename(b.covers.dir().join(&name), bin.join(&name)).unwrap();
+    }
+    b.covers
+        .change(|kept| {
+            kept.off = before.off;
+            kept.films = before.films[..1].to_vec();
+        })
+        .unwrap();
+    b.covers.recover();
+    assert_eq!(
+        (letters(&b), b.covers.kept().unwrap()),
+        ("ab".into(), before)
+    );
+    assert!(!bin.exists());
+}

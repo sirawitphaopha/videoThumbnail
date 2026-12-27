@@ -4,6 +4,8 @@ import type { MutableRefObject } from "react";
 import { vidApi } from "../../lib/api";
 import type { Framerate } from "../../lib/vidFrames";
 import { fileSec, getWatch, setWatch, type useWatchSt } from "../../lib/watchJob";
+import { getWatchPrefs } from "../../lib/watchPrefs";
+import { keyFrom } from "./keyJump";
 import { seekPlayer } from "./playerClock";
 import { markAt, type Side } from "./sceneMarkCalc";
 
@@ -39,6 +41,12 @@ export function watchActions({ w, fr, count, durMs, frame, opened, opening }: Wa
     setWatch({ playing: false });
     void vidApi.watchStep(dir).catch(() => {});
   };
+  /** ข้ามเป็นวินาทีตามค่าตั้งการเล่นวิดีโอ · กดรัวต่อจากเวลาล่าสุดที่สั่ง ไม่รอหน้าจอวาด */
+  const skip = (dir: 1 | -1) => seekMs(getWatch().posMs + dir * getWatchPrefs().seekSec * 1000);
+  const toKey = (dir: 1 | -1) => {
+    const n = keyFrom(w.table?.keys ?? [], frame, dir, getWatch().playing ? Math.round((fr?.value ?? 24) / 2) : 0);
+    if (n !== null) seekFrame(n);
+  };
   const pause = () => {
     if (opened.current && getWatch().playing) {
       setWatch({ playing: false });
@@ -49,5 +57,5 @@ export function watchActions({ w, fr, count, durMs, frame, opened, opening }: Wa
   const mark = (side: Side, n = frame) => {
     if (fr && count) setWatch(markAt(getWatch(), side, n));
   };
-  return { ready, seekMs, seekFrame, toggle, step, pause, mark };
+  return { ready, seekMs, seekFrame, toggle, step, skip, toKey, pause, mark };
 }

@@ -33,6 +33,8 @@ mod tongue;
 mod trial;
 mod wrap;
 
+pub(super) use list::stamp;
+
 /// ตัวเข้ารหัสหนึ่งไฟล์ที่ลองผ่านแล้ว เก็บในค่าตั้ง encode.exes
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]

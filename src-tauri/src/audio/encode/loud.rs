@@ -46,7 +46,15 @@ pub fn filter(m: Option<&LoudMeasured>) -> String {
     )
 }
 
-/// อ่าน JSON ท้ายข้อความของ ffmpeg · เงียบทั้งแทร็กได้ −inf คืน None (ปรับความดังไม่ได้ ใช้ผ่านเดียวแทน)
+/// เงียบทั้งแทร็ก ffmpeg วัดได้ −inf
+fn silent(stderr: &str) -> bool {
+    let told = stderr
+        .rfind("\"input_i\"")
+        .and_then(|at| stderr[at..].lines().next());
+    told.is_some_and(|line| line.contains("-inf"))
+}
+
+/// อ่าน JSON ท้ายข้อความของ ffmpeg · ไม่มีผลวัดได้ None ใช้ผ่านเดียวแทน
 pub fn parse(stderr: &str) -> Option<LoudMeasured> {
     let at = stderr.rfind("\"input_i\"")?;
     let start = stderr[..at].rfind('{')?;
@@ -108,10 +116,12 @@ pub fn measure_args(spec: &EncodeSpec, src: &str, stream: u64) -> Vec<String> {
 /// ผลรอบวัด
 pub enum Measure {
     Done(Option<LoudMeasured>),
+    /// เงียบทั้งแทร็ก 🔴 ห้ามปรับความดังต่อ loudnorm แบบผ่านเดียวคูณความเงียบจนได้ค่าที่ไม่ใช่ตัวเลข AAC MP3 FLAC ล้มทั้งงาน (BUGS ข้อ 1268)
+    Silent,
     Cancelled,
 }
 
-/// วัดความดังทั้งแทร็ก · progress รับเปอร์เซ็นต์ของรอบวัด · วัดไม่ได้ (เงียบทั้งแทร็ก) คืน Done(None)
+/// วัดความดังทั้งแทร็ก · progress รับเปอร์เซ็นต์ของรอบวัด · วัดไม่ได้คืน Done(None)
 pub fn measure(
     tools: &Path,
     spec: &EncodeSpec,
@@ -137,7 +147,11 @@ pub fn measure(
     };
     match crate::app::outfile::run_live(tools, "ffmpeg", &args, stop, &mut on_line)? {
         crate::app::outfile::Run::Cancelled => Ok(Measure::Cancelled),
-        crate::app::outfile::Run::Done(st, err) if st.success() => Ok(Measure::Done(parse(&err))),
+        crate::app::outfile::Run::Done(st, err) if st.success() => Ok(if silent(&err) {
+            Measure::Silent
+        } else {
+            Measure::Done(parse(&err))
+        }),
         crate::app::outfile::Run::Done(_, err) => Err(format!(
             "วัดความดังไม่สำเร็จ {}",
             err.lines()

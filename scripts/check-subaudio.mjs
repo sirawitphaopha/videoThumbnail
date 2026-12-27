@@ -47,6 +47,22 @@ try {
     !o0.autoCommit && o0.autoNext && o0.autoScroll && o0.hzoom === 0 && !o0.medusa,
     JSON.stringify(o0),
   );
+  const turn = (dy) =>
+    q(
+      `document.querySelector('[data-se-volume]').dispatchEvent(new WheelEvent('wheel', { deltaY: ${dy}, bubbles: true, cancelable: true })); return ${T}.get().opts.volume;`,
+    );
+  const loud = await turn(-200),
+    mute = await turn(200);
+  await q(`${T}.setOpt('link', true); return 1;`);
+  await sleep(200);
+  const tied = await turn(-200);
+  await q(`${T}.setOpt('link', false); return 1;`);
+  await sleep(200);
+  check(
+    "1249 หมุนล้อบนแถบความดัง ขึ้นสองรอบได้ 10 ลงกลับเป็น 0 ผูกกับซูมอยู่ล้อไม่ทำงาน",
+    loud === 10 && mute === 0 && tied === 0,
+    JSON.stringify({ loud, mute, tied }),
+  );
   // รูปคลื่นขึ้นจริง ช่วงมีโทน (0.5 ถึง 3.4 วินาที) มีสีคลื่นกลางภาพ ช่วงเงียบไม่มี
   const pix =
     await q(`const cv = document.querySelector('[data-aud]'); const g = cv.getContext('2d'); const r = devicePixelRatio || 1; const b = cv.getBoundingClientRect();

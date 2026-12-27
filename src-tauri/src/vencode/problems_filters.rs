@@ -4,7 +4,8 @@ use std::path::Path;
 
 use super::args::VideoJob;
 use super::burn;
-use super::filters::NNEDI_WEIGHTS;
+use super::codecs::{chroma_label, chroma_step};
+use super::filters::{NNEDI_WEIGHTS, Pace};
 use super::picture::{Borders, Burn, PictureFilters};
 use super::problems::{Found, fps_text};
 use super::spec::EncodeJob;
@@ -24,19 +25,23 @@ pub(super) fn check_filters(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
     check_fade(f, v);
 }
 
-/// ด้านที่เป็นเลขคี่ ทั้งที่สีเก็บครึ่งความละเอียดในแนวนั้น
-fn odd_side(b: Borders, chroma: &str) -> Option<(&'static str, u32)> {
-    let across = matches!(chroma, "420" | "422");
-    let down = chroma == "420";
-    [
+/// ด้านที่ไม่ลงตัวกับช่องสี · จุดสีหนึ่งจุดใช้ร่วมกันสองหรือสี่จุดภาพ ตัดกลางช่องไม่ได้
+fn odd_side(b: Borders, chroma: &str) -> Option<String> {
+    let (across, down) = chroma_step(chroma);
+    let (side, n, step) = [
         ("บน", b.top, down),
         ("ล่าง", b.bottom, down),
         ("ซ้าย", b.left, across),
         ("ขวา", b.right, across),
     ]
     .into_iter()
-    .find(|(_, n, halved)| *halved && n % 2 == 1)
-    .map(|(name, n, _)| (name, n))
+    .find(|(_, n, step)| n % step != 0)?;
+    let (times, must) = if step == 4 {
+        ("สี่", "หารด้วยสี่ลงตัว")
+    } else {
+        ("สอง", "เป็นเลขคู่")
+    };
+    Some(format!("ได้ทีละ{times}จุด ขอบ{side} {n} ต้อง{must}"))
 }
 
 fn check_crop(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
@@ -72,13 +77,10 @@ fn check_crop(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
         return;
     }
     let src = &v.src.video;
-    if let Some((side, n)) = odd_side(crop, &src.chroma) {
+    if let Some(why) = odd_side(crop, &src.chroma) {
         f.block(
             "crop",
-            format!(
-                "ภาพสีแบบ {} ตัดได้ทีละสองจุด ขอบ{side} {n} ต้องเป็นเลขคู่",
-                super::codecs::chroma_label(&src.chroma)
-            ),
+            format!("ภาพสีแบบ {} ตัด{why}", chroma_label(&src.chroma)),
         );
     }
     let woven = src.interlaced() && v.spec.picture.filters.scan.is_empty();
@@ -92,12 +94,12 @@ fn check_crop(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
 
 fn check_pad(f: &mut Found, v: &VideoJob) {
     let pad = v.spec.picture.filters.pad;
-    if let Some((side, n)) = odd_side(pad, &v.format.chroma) {
+    if let Some(why) = odd_side(pad, &v.format.chroma) {
         f.block(
             "picture.filters.pad",
             format!(
-                "ไฟล์ใหม่ใช้สีแบบ {} เติมขอบได้ทีละสองจุด ขอบ{side} {n} ต้องเป็นเลขคู่",
-                super::codecs::chroma_label(&v.format.chroma)
+                "ไฟล์ใหม่ใช้สีแบบ {} เติมขอบ{why}",
+                chroma_label(&v.format.chroma)
             ),
         );
     }
@@ -148,13 +150,15 @@ fn check_scan(f: &mut Found, v: &VideoJob) {
 fn check_rate(f: &mut Found, v: &VideoJob) {
     let set = &v.spec.picture.filters;
     let field = "picture.filters.fps";
-    let was = without_rate(set, v);
+    let before = without_rate(set, v);
     if !set.fps.mode.is_empty() {
         let Some(rate) = set.fps.rate() else {
             f.block(field, "ยังไม่ได้ใส่เฟรมเรต หรือเขียนไม่ถูก ใช้แบบ 24000/1001 หรือ 25");
             return;
         };
-        let (new, old) = (rate.fps(), was);
+        let (new, old) = (rate.fps(), before.avg);
+        // เพดานที่ไม่มีผลเพราะเรื่องช้ากว่าอยู่แล้ว กับเรื่องเฟรมเรตแปรผันที่แค่ทิ้งเฟรมเกิน ไม่ได้จัดเฟรมใหม่
+        let capped = before.grid.is_some() && v.pace() != before;
         match set.fps.mode.as_str() {
             "smooth" if new <= old * 1.0005 => f.tell(
                 field,
@@ -164,7 +168,7 @@ fn check_rate(f: &mut Found, v: &VideoJob) {
                 field,
                 "แทรกเฟรมคิดภาพใหม่ทุกเฟรม ภาพ 1080p ทำได้ราวหนึ่งเฟรมต่อวินาทีบนเครื่องหกคอร์ ภาพขยับเร็วอาจบิดได้",
             ),
-            "cfr" if uneven(new, old) => f.tell(
+            "cfr" | "cap" if uneven(new, old) && (set.fps.mode == "cfr" || capped) => f.tell(
                 field,
                 format!(
                     "เฟรมเรตจาก {} เป็น {} หารกันไม่ลงตัว จะมีเฟรมซ้ำหรือหายเป็นจังหวะ ภาพเลื่อนจะกระตุก",
@@ -194,13 +198,13 @@ fn check_rate(f: &mut Found, v: &VideoJob) {
     }
 }
 
-/// เฟรมต่อวินาทีก่อนถึงช่องเฟรมเรต
-fn without_rate(set: &PictureFilters, v: &VideoJob) -> f64 {
+/// จังหวะของเฟรมก่อนถึงช่องเฟรมเรต
+fn without_rate(set: &PictureFilters, v: &VideoJob) -> Pace {
     let before = PictureFilters {
         fps: super::picture::FpsRule::default(),
         ..set.clone()
     };
-    super::filters::Pace::of(&before, &v.src.video).avg
+    Pace::of(&before, &v.src.video)
 }
 
 /// เปลี่ยนแล้วภาพกระตุก · เป็นจำนวนเท่าลงตัวไม่กระตุก ต่างแค่ 24 กับ 23.976 ซ้ำหนึ่งเฟรมทุก 42 วินาที มองไม่เห็น

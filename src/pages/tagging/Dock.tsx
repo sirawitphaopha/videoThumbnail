@@ -12,6 +12,7 @@ import type { FilmTags } from "../../lib/api";
 import type { Spot } from "../../lib/tagging/spot";
 import { tip } from "../../lib/tips";
 import { useWatchSt } from "../../lib/watchJob";
+import { keyFrom } from "../watch/keyJump";
 import { getWatchPrefs } from "../../lib/watchPrefs";
 import Overview from "../scene/Overview";
 import { StripSkeleton } from "../scene/SceneSkeleton";
@@ -97,6 +98,10 @@ function Player(p: DockProps & { active: boolean }) {
       const n = sceneStep(pg.cuts, stage.frame, dir);
       if (n !== null) void stage.land(n);
     },
+    toKey = (dir: 1 | -1) => {
+      const n = keyFrom(stage.w.table?.keys ?? [], stage.frame, dir, pg.playing ? 12 : 0);
+      if (n !== null) void stage.land(n);
+    },
     skip = (dir: 1 | -1) => stage.seekMs(stage.w.posMs + dir * getWatchPrefs().seekSec * 1000);
   useHotkeys(
     [
@@ -105,6 +110,8 @@ function Player(p: DockProps & { active: boolean }) {
       hk("watch.prev", () => stage.step(-1)),
       hk("watch.fwd", () => skip(1)),
       hk("watch.back", () => skip(-1)),
+      hk("watch.key-next", () => toKey(1)),
+      hk("watch.key-prev", () => toKey(-1)),
       hk("watch.scene-next", () => jump(1)),
       hk("watch.scene-prev", () => jump(-1)),
       hk("watch.mark-in", () => acts.mark("in")),

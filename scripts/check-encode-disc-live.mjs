@@ -74,6 +74,28 @@ async function copy(label, path) {
   return item.id;
 }
 
+/** ปิดหน้าต่างตอนกำลังอ่านแผ่น โปรแกรมเลิกอ่านและถอดไดรฟ์ (BUGS ข้อ 1271 · AUDIT encode ข้อ 86) */
+async function leaveWhileReading() {
+  if (!check("ลาก ISO มาวางอีกครั้ง", await insert(ISO))) return;
+  const said = () => t.text(DISC.told);
+  check("ระหว่างอ่านบอกว่าทำอะไรอยู่", await t.until(async () => /กำลัง/.test(await said()), 5000, 30), await said());
+  await c.key("Escape");
+  check("ปิดได้ทันที", await t.until(async () => !(await t.has(DISC.dlg)), 2000, 50));
+  await t.until(() => mounted(ISO), 6000, 300);
+  check("ไดรฟ์ของ ISO ไม่ค้าง", await t.until(() => !mounted(ISO), 20_000, 500));
+}
+
+/** ชื่อที่ใช้ไม่ได้ต้องรู้ทันที ไม่ใช่หลังคัดลอกเสร็จ */
+async function badName() {
+  const pick = { path: FOLDER, title: 800, seconds: 70, dir: OUT, name: `${"ก".repeat(60)}: ตอนแรก` },
+    from = Date.now();
+  const why = await t.invoke("disc_copy", { id: "disc-ชื่อ", pick }).then(
+    () => "",
+    (e) => e.message,
+  );
+  check("ชื่อที่ Windows ไม่รับบอกก่อนคัดลอก", /ชื่อ/.test(why) && Date.now() - from < 3000, [why, Date.now() - from]);
+}
+
 /** ขนาดของทุกแบบเท่าต้นฉบับ แบ่งไฟล์แล้วต่อความยาวต้องครบ และป้ายต้องอยู่ทุกไฟล์ */
 async function encode(id) {
   await t.until(async () => !!(await mine())?.source, 20_000);
@@ -122,6 +144,8 @@ try {
   if (id) await encode(id);
   await copy("ไฟล์ ISO", ISO);
   check("ถอดไดรฟ์ของ ISO คืนแล้ว", await t.until(() => !mounted(ISO), 10_000, 1000));
+  await leaveWhileReading();
+  await badName();
   const left = readdirSync(OUT, { recursive: true }).filter((f) => String(f).includes("partial"));
   check("ไม่เหลือไฟล์ทำค้าง", !left.length, left);
 } catch (e) {

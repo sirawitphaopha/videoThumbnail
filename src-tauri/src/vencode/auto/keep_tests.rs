@@ -1,30 +1,22 @@
 //! เทสไฟล์ encode-auto.json (BUGS ข้อ 1171)
 use super::*;
+use crate::app::testkit::TempDir;
 
-struct Room(PathBuf);
-impl Drop for Room {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-fn room() -> Room {
-    let dir =
-        std::env::temp_dir().join(format!("mk-keep-{}", crate::cover::poster_image::unique()));
-    std::fs::create_dir_all(&dir).unwrap();
-    Room(dir)
+fn room() -> TempDir {
+    TempDir::new("auto-keep")
 }
 
 #[test]
 fn what_is_saved_comes_back() {
     let room = room();
-    let keep = Keep::open(&room.0);
+    let keep = Keep::open(room.path());
     keep.edit(|s| {
         s.seen.insert("a|1|1".into());
         s.folders.push(Folder::default());
         Ok(())
     })
     .unwrap();
-    let again = Keep::open(&room.0);
+    let again = Keep::open(room.path());
     assert_eq!(again.read(|s| (s.seen.len(), s.folders.len())), Ok((1, 1)));
 }
 
@@ -32,9 +24,9 @@ fn what_is_saved_comes_back() {
 #[test]
 fn a_broken_file_is_told_and_never_overwritten() {
     let room = room();
-    let file = room.0.join("encode-auto.json");
+    let file = room.path().join("encode-auto.json");
     std::fs::write(&file, "{พัง").unwrap();
-    let keep = Keep::open(&room.0);
+    let keep = Keep::open(room.path());
     assert!(keep.read(|_| ()).is_err());
     assert!(keep.edit(|_| Ok(())).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "{พัง");
@@ -43,7 +35,7 @@ fn a_broken_file_is_told_and_never_overwritten() {
 #[test]
 fn a_refused_change_leaves_everything_as_it_was() {
     let room = room();
-    let keep = Keep::open(&room.0);
+    let keep = Keep::open(room.path());
     let made = keep.edit(|s| {
         s.folders.push(Folder::default());
         Err::<(), _>("ไม่ได้".to_string())

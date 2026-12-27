@@ -56,11 +56,14 @@ export function simDisc(S) {
     problem = (kind, name, ...detail) => ({ kind, title: name, detail });
   Object.assign(S.commands, {
     disc_find: ({ paths }) => paths.filter((p) => S.discs[p]),
-    disc_look: async ({ path }) => {
-      await wait(S.discMs);
+    disc_look: async ({ id, path }) => {
+      await wait(S.discMs / 2);
       const disc = S.discs[path];
-      if (!disc) throw "ไม่เจอหนังแบบ Blu-ray หรือ DVD ในที่นี้";
-      if (typeof disc === "string") throw disc;
+      window.__emit("venc-progress", { id, step: { phase: "กำลังอ่านเรื่องที่ 1 จาก 3", pct: 0, eta: null, fps: null } });
+      await wait(S.discMs / 2);
+      if (stops.has(id)) throw problem("cancelled", "หยุดแล้ว", "แผ่นไม่ถูกแตะ อ่านอย่างเดียว");
+      if (!disc) throw problem("other", "ไม่เจอหนังแบบ Blu-ray หรือ DVD ในที่นี้");
+      if (typeof disc === "string") throw problem("other", disc);
       return disc;
     },
     disc_copy: async ({ id, pick }) => {

@@ -119,12 +119,12 @@ fn on_screen(color: &ColorInfo) -> String {
     format!("{}format=rgb24", sdr_pre(color))
 }
 
-fn colors(v: &VideoJob, hdr: bool, matrix: &str) -> ColorInfo {
+fn colors(v: &VideoJob, hdr: bool, matrix: &str, range: &str) -> ColorInfo {
     let src = &v.src.video;
     ColorInfo {
         transfer: src.transfer.clone(),
         matrix: matrix.into(),
-        range: src.range.clone(),
+        range: range.into(),
         hdr,
         width: src.width,
         height: src.height,
@@ -247,17 +247,18 @@ fn command(v: &VideoJob, aim: &Aim, before: &Known, after: &Path) -> Vec<String>
     }
     let light = v.picture().light().to_string();
     let hdr = src.video.is_hdr();
-    let matrix = if v.picture().makes_sdr() {
-        "bt709"
-    } else {
-        &src.video.matrix
+    // ต้นฉบับ RGB ออกจากกราฟเป็น YUV แล้ว ตารางกับช่วงไม่ใช่ของต้นฉบับ
+    let (matrix, range) = match v.picture().turned_rgb() {
+        Some(matrix) => (matrix, v.picture().range_label()),
+        None if v.picture().makes_sdr() => ("bt709", src.video.range.as_str()),
+        None => (src.video.matrix.as_str(), src.video.range.as_str()),
     };
     let mut graphs = vec![format!(
         "[0:{}]{},trim=start={:.6},{}[after]",
         src.video.stream,
         v.picture().graph(v.clock, &v.art, &src.tools),
         aim.after - aim.slack,
-        on_screen(&colors(v, !light.is_empty(), matrix))
+        on_screen(&colors(v, !light.is_empty(), matrix, range))
     )];
     if !before.made {
         open(&mut a, aim.before);
@@ -265,7 +266,7 @@ fn command(v: &VideoJob, aim: &Aim, before: &Known, after: &Path) -> Vec<String>
         graphs.push(format!(
             "[{inputs}:{}]{}[before]",
             src.video.stream,
-            on_screen(&colors(v, hdr, &src.video.matrix))
+            on_screen(&colors(v, hdr, &src.video.matrix, &src.video.range))
         ));
     }
     a.extend(["-filter_complex".into(), graphs.join(";")]);

@@ -10,7 +10,7 @@ use super::proc::{self, End};
 use super::rest::Rest;
 use super::run::Work;
 use super::source::{AudioTrack, PROBE_TIMEOUT};
-use super::tracks::pcm_bits;
+use super::tracks::{audio_label, pcm_bits};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::ffprobe_json;
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
@@ -80,6 +80,11 @@ struct One<'a> {
 }
 
 impl One<'_> {
+    /// ชื่อที่บอกผู้ใช้ นับจากแทร็กในต้นฉบับ · n นับเฉพาะที่แปลง ใช้ตั้งชื่อไฟล์พัก (AUDIT encode ข้อ 62)
+    fn name(&self) -> String {
+        audio_label(self.w.src, self.track)
+    }
+
     fn bad(&self, why: impl Into<String>) -> ApplyProblem {
         fail(
             "tool",
@@ -130,9 +135,14 @@ impl One<'_> {
         .map_err(|e| self.bad(e))?;
         match r {
             loud::Measure::Cancelled => return Err(self.w.stopped()),
+            loud::Measure::Silent => {
+                spec.loudnorm = false;
+                self.w
+                    .note(format!("{} เงียบทั้งแทร็ก จึงไม่ได้ปรับความดัง", self.name()));
+            }
             loud::Measure::Done(None) => self.w.note(format!(
-                "เสียงที่ {} เงียบทั้งแทร็ก ปรับความดังมาตรฐานแบบผ่านเดียวแทน",
-                self.n
+                "{} วัดความดังไม่ได้ ปรับความดังมาตรฐานแบบผ่านเดียวแทน",
+                self.name()
             )),
             loud::Measure::Done(m) => spec.loud_measured = m,
         }
@@ -175,8 +185,10 @@ impl One<'_> {
             Done::Ok => Ok((out, false)),
             Done::Flawed(flaws) => {
                 self.w.note(format!(
-                    "เสียงที่ {} ของต้นฉบับมีจุดเสีย {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
-                    self.n, flaws.count, flaws.first
+                    "{} ของต้นฉบับมีจุดเสีย {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
+                    self.name(),
+                    flaws.count,
+                    flaws.first
                 ));
                 Ok((out, true))
             }

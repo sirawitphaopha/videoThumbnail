@@ -100,7 +100,7 @@ fn the_label_follows_the_picture_not_the_source() {
     assert!(!typed.contains("--max-cll"), "ผู้ใช้ตั้งเองแล้ว {typed}");
 }
 
-/// ไม่ติดป้ายก็ไม่เดา · RGB แปลงเป็น YUV แล้ว ตารางของต้นฉบับใช้ไม่ได้
+/// ไม่ติดป้ายก็ไม่เดา · RGB โปรแกรมแปลงเป็น YUV เอง จึงรู้ตารางกับช่วงแน่นอน (AUDIT encode ข้อ 68)
 #[test]
 fn unknown_labels_stay_unknown() {
     let mut src = paper();
@@ -108,7 +108,10 @@ fn unknown_labels_stay_unknown() {
     src.video.matrix = "gbr".into();
     src.video.range = "pc".into();
     src.video.chroma = "rgb".into();
-    assert_eq!(colors("x264", &src, |_| {}), "");
+    assert_eq!(
+        colors("x264", &src, |_| {}),
+        "--colormatrix bt709 --range tv"
+    );
 }
 
 /// ทุกชื่อที่ ffmpeg บอกได้ต้องมีชื่อของ rav1e ขาดชื่อเดียวป้ายนั้นหายเงียบ

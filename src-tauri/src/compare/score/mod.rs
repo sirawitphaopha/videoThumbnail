@@ -141,6 +141,11 @@ pub(crate) fn measure(
     }
 }
 
+/// สิ่งที่ต้องรู้ก่อนเอาเลขของแบบวัดนี้ไปเทียบกับที่อื่น
+pub(crate) fn kind_note(kind: ScoreKind, level: &Level) -> Option<String> {
+    meters::model_note(kind, level.size.width)
+}
+
 /// สีที่ถอดได้ไม่ใช่สีจริง วัดแล้วได้คะแนนความเหมือนของภาพที่เพี้ยนทั้งคู่ · dv คือโปรไฟล์ Dolby Vision ของไฟล์
 /// หน้าเทียบ ห้องลองค่า และตัวหา crf ถามที่นี่ที่เดียว
 pub(crate) fn unmeasurable(dv: &str) -> Option<String> {

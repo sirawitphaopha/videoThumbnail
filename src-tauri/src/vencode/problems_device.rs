@@ -35,7 +35,8 @@ fn shown(n: f64) -> String {
     }
 }
 
-pub(super) fn check_device(f: &mut Found, v: &VideoJob) {
+/// kbps คือบิตเรตของภาพที่ตั้งไว้หรือคิดจากขนาดไฟล์ ใช้เฉพาะโหมด bitrate กับ size
+pub(super) fn check_device(f: &mut Found, v: &VideoJob, kbps: u32) {
     let id = v.spec.video.device.trim();
     if id.is_empty() {
         return;
@@ -64,7 +65,7 @@ pub(super) fn check_device(f: &mut Found, v: &VideoJob) {
     check_light(&mut notes, can, v);
     if !v.codec.is_copy() {
         check_level(&mut notes, can, v);
-        check_stream(&mut notes, can, v);
+        check_stream(&mut notes, can, v, kbps);
     }
 }
 
@@ -226,7 +227,7 @@ fn refs(now: Option<&InUse>) -> Option<f64> {
     now.number("ref").or_else(|| now.number("refs"))
 }
 
-fn check_stream(notes: &mut Notes, can: &Plays, v: &VideoJob) {
+fn check_stream(notes: &mut Notes, can: &Plays, v: &VideoJob, kbps: u32) {
     let now = InUse::of(v.codec, &v.spec.video);
     let most = |n: Option<u32>| n.map(f64::from);
     if let Some(refs) = refs(now.as_ref()) {
@@ -240,7 +241,7 @@ fn check_stream(notes: &mut Notes, can: &Plays, v: &VideoJob) {
     }
     let r = &v.spec.video.rate;
     let aimed = if matches!(r.mode.as_str(), "bitrate" | "size") {
-        r.kbps
+        kbps
     } else {
         0
     };

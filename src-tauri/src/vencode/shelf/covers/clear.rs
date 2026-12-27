@@ -99,17 +99,13 @@ impl Covers {
             .and_then(|()| self.change(|kept| *kept = left))
             .and_then(|()| trash(&bin));
         if done.is_err() {
-            for name in LISTS {
-                if bin.join(name).exists() {
-                    let _ = std::fs::remove_file(self.dir().join(name));
-                }
-            }
             self.bring_back();
         }
         done
     }
 
-    /// เอาของในโฟลเดอร์ที่ยังไม่ลงถังขยะกลับที่เดิม ที่มีของใหม่อยู่แล้วไม่ทับ
+    /// เอาของในโฟลเดอร์ที่ยังไม่ลงถังขยะกลับที่เดิม รูปที่มีอยู่แล้วไม่ทับ
+    /// รายการในโฟลเดอร์คือของก่อนลบ ยังลบไม่เสร็จจึงใช้ตัวนั้นแทนรายการใหม่ ไฟดับพอดีแล้วรูปยังรู้ว่าเป็นของเรื่องไหน (AUDIT encode ข้อ 87)
     pub(super) fn bring_back(&self) {
         let entries = std::fs::read_dir(self.dir())
             .into_iter()
@@ -122,7 +118,8 @@ impl Covers {
                 .flatten()
             {
                 let home = self.dir().join(item.file_name());
-                if home.exists() {
+                let list = LISTS.iter().any(|name| item.file_name() == *name);
+                if home.exists() && !list {
                     let _ = std::fs::remove_file(item.path());
                 } else {
                     let _ = std::fs::rename(item.path(), home);

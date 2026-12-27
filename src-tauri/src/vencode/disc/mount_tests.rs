@@ -53,8 +53,58 @@ fn a_leftover_is_ours_but_the_users_own_stays() {
     windows(OPEN, &iso).unwrap();
     drop(Opened::at(&iso).unwrap());
     assert!(attached(&iso), "ของผู้ใช้ไม่ถอด");
-    OURS.lock_or_recover().insert(iso.clone(), 0);
+    let left = Open {
+        users: 0,
+        since: now(),
+    };
+    OURS.lock_or_recover().discs.insert(iso.clone(), left);
     drop(Opened::at(&iso).unwrap());
     assert!(!attached(&iso));
-    assert!(!OURS.lock_or_recover().contains_key(&iso));
+    assert!(!OURS.lock_or_recover().discs.contains_key(&iso));
+}
+
+/// โปรแกรมล้มระหว่างใช้แผ่น เปิดใหม่ต้องถอดไดรฟ์ที่ค้าง · ไดรฟ์ที่ผู้ใช้เปิดหลังเปิดเครื่องใหม่ต้องอยู่ต่อ (AUDIT encode ข้อ 86)
+#[test]
+fn a_disc_left_by_a_crash_is_let_go() {
+    let dir = TempDir::new("disc-iso-crash");
+    let iso = disc(&dir);
+    let ledger = dir.path().join("disc-mounted.json");
+    let left = |since: i64| std::fs::write(&ledger, serde_json::to_vec(&[(&iso, since)]).unwrap());
+    windows(OPEN, &iso).unwrap();
+    left(1).unwrap();
+    init(ledger.clone());
+    assert!(attached(&iso), "จดไว้ก่อนเปิดเครื่องรอบนี้ ไดรฟ์ที่เปิดอยู่เป็นของผู้ใช้");
+    left(now()).unwrap();
+    init(ledger.clone());
+    let still = OURS.lock_or_recover().discs.contains_key(&iso);
+    assert!(!attached(&iso), "ถอดไม่หลุดแล้วจำไว้ไหม {still}");
+    // จดตอนเปิด ลบชื่อออกตอนถอด
+    let noted = || std::fs::read_to_string(&ledger).unwrap();
+    let opened = Opened::at(&iso).unwrap();
+    assert!(noted().contains("ลอง"), "{}", noted());
+    drop(opened);
+    assert!(!noted().contains("ลอง"), "{}", noted());
+    OURS.lock_or_recover().ledger = None;
+}
+
+/// เปิดไม่ได้เพราะ Windows บีบอัดไฟล์ไว้ ไม่ใช่ไฟล์เสีย ต้องบอกคนละอย่าง (AUDIT encode ข้อ 86)
+#[test]
+fn a_file_windows_squeezed_is_not_called_broken() {
+    let dir = TempDir::new("disc-iso-why");
+    let iso = dir.path().join("ก.iso");
+    std::fs::write(&iso, vec![7; 100_000]).unwrap();
+    let why = Opened::at(&iso).map(|_| ()).unwrap_err();
+    assert!(
+        why.contains("อาจเสีย") && why.contains("Windows บอกว่า"),
+        "{why}"
+    );
+    let made = Command::new("compact.exe")
+        .arg("/c")
+        .arg(&iso)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let why = Opened::at(&iso).map(|_| ()).unwrap_err();
+    assert!(why.contains("บีบอัดไว้"), "{why}");
 }

@@ -20,13 +20,16 @@ export function useDisc(pg: EncodePg, first?: string) {
     [name, setName] = useState(""),
     [copying, setCopying] = useState<Copying | null>(null),
     [failed, setFailed] = useState<string[] | null>(null),
-    [warned, setWarned] = useState<string[]>([]);
+    [warned, setWarned] = useState<string[]>([]),
+    [reading, setReading] = useState("");
+  const look = useRef("");
   const job = useRef(""),
     stopped = useRef(false);
 
   const { path } = asked;
   const insert = (next: string) => {
     setState({ kind: "read" });
+    setReading("");
     setFailed(null);
     setWarned([]);
     setAsked(({ turn }) => ({ path: next, turn: turn + 1 }));
@@ -35,22 +38,32 @@ export function useDisc(pg: EncodePg, first?: string) {
   useEffect(() => {
     if (!asked.path) return;
     let live = true;
-    discApi.look(asked.path).then(
+    const id = `disc-look-${Date.now()}-${asked.turn}`;
+    look.current = id;
+    discApi.look(id, asked.path).then(
       (disc) => {
         if (!live) return;
         setPicked(picksOf(disc));
         setName(discName(disc.name));
         setState({ kind: "list", disc });
       },
-      (e) => live && setState({ kind: "bad", text: String(e) }),
+      (e) => {
+        const p = problemOf(e, "เปิดแผ่นนี้ไม่ได้");
+        if (live) setState({ kind: "bad", text: [p.title, ...p.detail].join("  ") });
+      },
     );
-    return () => void (live = false);
+    // เลือกแผ่นใหม่หรือปิดหน้าต่าง แผ่นเดิมเลิกอ่าน
+    return () => {
+      live = false;
+      void discApi.stop(id);
+    };
   }, [asked]);
 
   useEffect(() => {
     if (!inApp) return;
     const off = listen<EncodeProgress>("venc-progress", ({ payload }) => {
-      if (payload.id === job.current) setCopying((c) => c && { ...c, pct: payload.step.pct });
+      if (payload.id === look.current) setReading(payload.step.phase);
+      else if (payload.id === job.current) setCopying((c) => c && { ...c, pct: payload.step.pct });
     });
     return () => void off.then((stop) => stop());
   }, []);
@@ -94,6 +107,6 @@ export function useDisc(pg: EncodePg, first?: string) {
     void discApi.stop(job.current);
   };
   const toggle = (id: number) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
-  return { path, insert, state, picked, toggle, name, setName, copying, failed, warned, go, stop } as const;
+  return { path, insert, state, reading, picked, toggle, name, setName, copying, failed, warned, go, stop } as const;
 }
 export type DiscTools = ReturnType<typeof useDisc>;

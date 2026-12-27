@@ -18,7 +18,9 @@ fn parses_loudnorm_json() {
         }
     );
     // เงียบทั้งแทร็ก ffmpeg ให้ -inf · ไม่มี JSON · JSON พัง = ไม่มีผลวัด
-    assert_eq!(parse(&SAMPLE.replace("\"-21.75\"", "\"-inf\"")), None);
+    let quiet = SAMPLE.replace("\"-21.75\"", "\"-inf\"");
+    assert_eq!(parse(&quiet), None);
+    assert!(silent(&quiet) && !silent(SAMPLE) && !silent("Error opening input"));
     assert_eq!(parse("Error opening input"), None);
     assert_eq!(parse("{\"input_i\" : \"-21\""), None);
 }

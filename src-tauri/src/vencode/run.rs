@@ -207,16 +207,18 @@ fn place(job: &EncodeJob, src: &SourceInfo) -> Result<(PathBuf, String), String>
         "" => own,
         n => n.to_string(),
     };
-    // ใช้ตัวเช็กชื่อเดียวกับหน้าเปลี่ยนชื่อ · เทียบกับชื่อที่ไม่มีจริง ชื่อซ้ำไม่นับเป็นข้อผิด เพราะต่อท้าย (2) เอง
-    let probe = dir.join("partial-none.partial-none");
-    crate::cover::rename::check_name(&probe, &stem).map_err(|p| {
-        [Some(p.title), p.detail]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" ")
-    })?;
+    good_name(&dir, &stem)?;
     Ok((dir, stem))
+}
+
+/// ชื่อที่ Windows รับ · ใช้ตัวเช็กเดียวกับหน้าเปลี่ยนชื่อ เทียบกับชื่อที่ไม่มีจริง ชื่อซ้ำไม่นับเป็นข้อผิด เพราะต่อท้าย (2) เอง
+pub(super) fn good_name(dir: &Path, stem: &str) -> Result<(), String> {
+    let probe = dir.join("partial-none.partial-none");
+    let made = crate::cover::rename::check_name(&probe, stem);
+    made.map(drop).map_err(|p| {
+        let said = [Some(p.title), p.detail];
+        said.into_iter().flatten().collect::<Vec<_>>().join(" ")
+    })
 }
 
 /// ที่ว่างของไดรฟ์ที่โฟลเดอร์นี้อยู่ต้องพอ
@@ -273,7 +275,7 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
         video_secs: picture.secs,
         reframed: picture.reframed,
         range: expected_frames(w, picture.damaged),
-        lag: first_sound(w, &sounds).map_or(0.0, |s| s.lag),
+        lags: lags(w, &sounds),
     };
     let checked = verify::run(w, &path, &want)?;
     if let Some((light, from)) = light.as_ref().zip(put) {
@@ -287,10 +289,14 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
     })
 }
 
-/// แทร็กเสียงแรกของไฟล์ใหม่ เมื่อเป็นแทร็กที่แปลง
-fn first_sound<'a>(w: &Work, sounds: &'a [sound::Sound]) -> Option<&'a sound::Sound> {
-    let first = w.tracks.audio.first()?;
-    sounds.first().filter(|_| first.convert.is_some())
+/// ทุกแทร็กเสียงของไฟล์ใหม่เริ่มช้ากว่าที่หัวไฟล์ต้นฉบับบอกกี่วินาที · แทร็กที่คัดลอกคือศูนย์
+fn lags(w: &Work, sounds: &[sound::Sound]) -> Vec<f64> {
+    let mut made = sounds.iter();
+    let audio = w.tracks.audio.iter();
+    audio
+        .map(|a| a.convert.as_ref().and_then(|_| made.next()))
+        .map(|s| s.map_or(0.0, |s| s.lag))
+        .collect()
 }
 
 /// ช่วงจำนวนเฟรมที่ควรได้เมื่อตัวกรองเปลี่ยนจำนวนเฟรม · ไม่ได้เปลี่ยนได้ None เทียบกับที่ตัวเข้ารหัสรายงานพอ

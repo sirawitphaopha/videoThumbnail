@@ -6,6 +6,7 @@ use super::chapters;
 use super::codecs::{Codec, Format, Quality, find, making};
 use super::containers::{self, Container};
 use super::exe::{self, Engine};
+use super::fields::typed_times;
 use super::filters::{Art, Clock, Pace, Picture};
 use super::pieces::{Line, Piece, mark};
 use super::size::out_secs;
@@ -212,6 +213,7 @@ impl<'a> VideoJob<'a> {
     /// จึงบอกตัวเข้ารหัสว่าเป็นช่วงทีวีให้ค่าไม่ถูกแตะ แล้วติดป้ายช่วงเต็มคืนตอนรวม MKV
     pub fn hides_full_range(&self) -> bool {
         self.codec.id == "ffv1"
+            && self.picture().turned_rgb().is_none()
             && self.src.video.range == "pc"
             && self.spec.video.color.range.is_empty()
     }
@@ -392,7 +394,12 @@ impl<'a> VideoJob<'a> {
         let until = self.cut.map(|c| self.src.start + c[1]);
         let mut at = chapters::key_times(&self.src.chapter_starts, from, until, v.fps);
         // ffmpeg ใช้ตัวเลือกนี้ตัวหลังตัวเดียว จุดที่ตั้งเองในช่อง force-key-frames ต้องไปด้วยกัน
-        at.extend(self.spec.video.params.get("force-key-frames").cloned());
+        let typed = self.spec.video.params.get("force-key-frames");
+        at.extend(
+            typed
+                .into_iter()
+                .flat_map(|t| typed_times(t).map(String::from)),
+        );
         if at.is_empty() {
             vec![]
         } else {

@@ -8,7 +8,7 @@ import { askRename } from "../../lib/renameAsk";
 import { seekOf } from "../../lib/vidFrames";
 import { getWatch, watchClose } from "../../lib/watchJob";
 import { copyFrame, itemOf, saveFrames, setLike } from "../framegrab/grabActions";
-import { rangeAround, type Range } from "../framegrab/grabCalc";
+import { clock, rangeAround, type Range } from "../framegrab/grabCalc";
 import type { CoverImage } from "../poster/PosterPage";
 import { grabWhy } from "./sceneMarkCalc";
 import { openSubFile } from "./tracks";
@@ -127,7 +127,12 @@ export function useWatchActs({
     cover: () => toCover(gm, at),
     like: () => {
       const liked = pg.movieRec?.likes?.some((l) => l.n === at);
-      void setLike(w.id, [{ n: at, ms: gm.table.times[at] ?? 0 }], !liked, toast);
+      const ms = gm.table.times[at] ?? 0;
+      // หัวใจจดเงียบ ๆ แล้วเมนูปิดไป ไม่รู้ว่ากดติดไหม (BUGS ข้อ 1262 "ควรขึ้นบอกอะไรหน้อยมั้ย ว่ากดเเล้ว")
+      void setLike(w.id, [{ n: at, ms }], !liked, toast).then((ok) => {
+        if (ok)
+          scene.say({ kind: "ok", text: liked ? "เลิกหัวใจเฟรมนี้แล้ว" : "กดหัวใจเฟรมนี้แล้ว", detail: `เวลา ${clock(ms)}` });
+      });
     },
   });
   /** at เฟรมที่คลิกขวา ติดลบคือเมนูเปิดก่อนตารางเฟรมมา */

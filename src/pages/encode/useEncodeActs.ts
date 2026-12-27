@@ -135,6 +135,7 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
       run("at", at === null ? "ยกเลิกเวลาเริ่มไม่ได้" : "ตั้งเวลาเริ่มไม่ได้", () => vencQueueApi.at(at)),
     halt: (id: string, on: boolean) => run("halt", "ตั้งจุดพักไม่ได้", () => vencQueueApi.halt(id, on)),
     forgetMissed: () => run("missed", "ปิดข้อความนี้ไม่ได้", vencQueueApi.missedSeen),
+    writeAgain: () => run("write", "ยังจดลงไฟล์คิวไม่ได้", vencQueueApi.writeAgain),
     langs: async (items: EncodeItem[], audio: string[], subs: string[]) => {
       let kept: string[] = [];
       const ok = await run("langs", "ใช้กฎภาษาไม่ได้", async () => {

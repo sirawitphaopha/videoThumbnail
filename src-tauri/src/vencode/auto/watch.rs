@@ -1,7 +1,9 @@
 //! เฝ้าโฟลเดอร์ ไฟล์หนังที่เขียนเสร็จแล้วเข้าคิว encode เอง (แผน encode ชั้น 5.4 · BUGS ข้อ 1171)
 //! ไล่ดูรายชื่อเป็นรอบ ไม่ใช้เหตุการณ์ของ Windows เพราะโฟลเดอร์บนเครือข่ายกับไดรฟ์ที่ถอดเสียบไม่ส่งมาให้ · ไม่มีโฟลเดอร์ที่เปิดเฝ้าก็ไม่แตะดิสก์เลย
+//! ไฟล์ที่ยังมีช่องว่างยาว ๆ คือโหลดทอร์เรนต์ไม่ครบแล้วหยุดไว้ บอกแล้วไม่ใส่คิว (BUGS ข้อ 1271 · AUDIT encode ข้อ 88)
 //! 🔴 ไฟล์ที่โปรแกรมแปลงเองห้ามวนกลับเข้าคิว ถามจากรายการไฟล์ที่แปลงแล้วก่อนใส่ทุกครั้ง
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -18,8 +20,10 @@ pub trait World: Send + 'static {
     fn list(&self, dir: &str, sub: bool) -> Result<Vec<(String, Shape)>, String>;
     /// เปิดอ่านได้และไม่มีใครเขียนอยู่
     fn free(&self, file: &str) -> bool;
-    /// ไฟล์นี้โปรแกรมแปลงเอง แม้ย้ายหรือเปลี่ยนชื่อแล้ว
-    fn ours(&self, file: &str, size: u64) -> Result<bool, String>;
+    /// ไฟล์ไหนในชุดนี้โปรแกรมแปลงเอง แม้ย้ายหรือเปลี่ยนชื่อแล้ว ถามทีเดียวทั้งชุด
+    fn ours(&self, files: &[(String, Shape)]) -> Result<HashSet<String>, String>;
+    /// โหลดมาครบ ไม่มีช่องที่จองที่ไว้แล้วยังว่าง
+    fn whole(&self, file: &str) -> bool;
     /// เลขประจำไฟล์ ไดรฟ์ที่ไม่มีให้คืน None
     fn id(&self, file: &str) -> Option<String>;
     /// ผู้ใช้เปลี่ยนชื่อไฟล์ที่เคยใส่คิวไปแล้ว
@@ -37,6 +41,25 @@ pub struct Rounds {
     trouble: HashMap<String, String>,
     /// ไฟล์ที่ถามเลขประจำไฟล์แล้วไม่มีให้ ไม่ถามซ้ำทุกรอบ
     nameless: HashSet<String>,
+    /// ไฟล์ที่ดูแล้วยังโหลดไม่ครบ ไม่อ่านซ้ำจนกว่าไฟล์จะเปลี่ยน
+    halves: HashSet<String>,
+    /// ใส่คิวหรือข้ามไปแล้วแต่จดไม่ลง ต่อโฟลเดอร์ · ยังจดไม่ได้ไม่ใส่คิวเพิ่ม ไม่งั้นเรื่องเดิมถูกแปลงซ้ำทุกครั้งที่รอบก่อนเสร็จ
+    unsaved: HashMap<String, Done>,
+}
+
+/// ที่ทำไปแล้วหนึ่งรอบ รอจดลงไฟล์
+#[derive(Default)]
+struct Done {
+    marks: Vec<String>,
+    added: u32,
+}
+
+/// โฟลเดอร์หนึ่งหลังดูแล้ว
+#[derive(Default)]
+struct Look {
+    added: bool,
+    /// เรื่องที่ควรรู้แม้เฝ้าต่อได้
+    note: Option<String>,
 }
 
 impl Rounds {
@@ -57,7 +80,12 @@ impl Rounds {
         let mut added = false;
         for folder in &folders {
             match self.look(folder, keep, world, now) {
-                Ok(some) => added |= some,
+                Ok(look) => {
+                    added |= look.added;
+                    if let Some(note) = look.note {
+                        self.trouble.insert(folder.id.clone(), note);
+                    }
+                }
                 Err(why) => {
                     self.trouble.insert(folder.id.clone(), why);
                 }
@@ -79,15 +107,20 @@ impl Rounds {
         keep: &Keep,
         world: &dyn World,
         now: Instant,
-    ) -> Result<bool, String> {
-        let files = world.list(&folder.dir, folder.sub)?;
+    ) -> Result<Look, String> {
+        self.remember(folder, keep)?;
+        let mut files = world.list(&folder.dir, folder.sub)?;
+        let half = |(file, shape): &(String, Shape)| self.halves.contains(&mark(file, *shape));
+        let mut halves: Vec<_> = files.extract_if(.., |f| half(f)).collect();
         self.learn(&files, keep, world)?;
         let waiting = self.waiting.entry(folder.id.clone()).or_default();
         let ripe = keep.read(|s| waiting.ripe(&files, &s.seen, now, &|f| world.free(f)))?;
-        if ripe.is_empty() {
-            return Ok(false);
-        }
-        let mut new = vec![];
+        let ours = if ripe.is_empty() {
+            HashSet::new()
+        } else {
+            world.ours(&ripe)?
+        };
+        let (mut new, mut done) = (vec![], Done::default());
         for (file, shape) in &ripe {
             let id = world.id(file);
             let old = keep.read(|s| {
@@ -96,24 +129,45 @@ impl Rounds {
             })?;
             if let Some(old) = old {
                 world.renamed(&old, file);
-            } else if !world.ours(file, shape.size)? {
+            } else if !ours.contains(file) {
+                if !world.whole(file) {
+                    self.halves.insert(mark(file, *shape));
+                    halves.push((file.clone(), *shape));
+                    continue;
+                }
                 new.push(file.clone());
             }
+            done.marks.push(mark(file, *shape));
         }
-        let count = if new.is_empty() {
-            0
-        } else {
-            world.queue(folder, &new)?
+        if !new.is_empty() {
+            done.added = world.queue(folder, &new)?;
+        }
+        let look = Look {
+            added: done.added > 0,
+            note: unfinished(&halves),
         };
         // จำหลังใส่คิวได้แล้ว ใส่ไม่ได้รอบหน้าลองใหม่
-        keep.edit(|s| {
-            s.seen.extend(ripe.iter().map(|(f, shape)| mark(f, *shape)));
-            if let Some(kept) = s.folders.iter_mut().find(|f| f.id == folder.id) {
-                kept.added = kept.added.saturating_add(count);
-            }
-            Ok(())
-        })?;
-        Ok(count > 0)
+        self.unsaved.insert(folder.id.clone(), done);
+        self.remember(folder, keep)?;
+        Ok(look)
+    }
+
+    /// จดที่ทำไปแล้วลงไฟล์ จดไม่ได้เก็บไว้ลองรอบหน้า
+    fn remember(&mut self, folder: &Folder, keep: &Keep) -> Result<(), String> {
+        let Some(done) = self.unsaved.get(&folder.id) else {
+            return Ok(());
+        };
+        if !done.marks.is_empty() {
+            keep.edit(|s| {
+                s.saw(&done.marks);
+                if let Some(kept) = s.folders.iter_mut().find(|f| f.id == folder.id) {
+                    kept.added = kept.added.saturating_add(done.added);
+                }
+                Ok(())
+            })?;
+        }
+        self.unsaved.remove(&folder.id);
+        Ok(())
     }
 
     /// จำเลขประจำไฟล์ของไฟล์ที่เห็นแล้ว เปลี่ยนชื่อเมื่อไหร่จะได้รู้ว่าเป็นไฟล์เดิม
@@ -146,6 +200,18 @@ impl Rounds {
             Ok(())
         })
     }
+}
+
+fn unfinished(halves: &[(String, Shape)]) -> Option<String> {
+    let (first, _) = halves.first()?;
+    let name = Path::new(first).file_name()?.to_string_lossy();
+    let more = match halves.len() - 1 {
+        0 => String::new(),
+        n => format!(" กับอีก {n} ไฟล์"),
+    };
+    Some(format!(
+        "ยังไม่ใส่คิว {name}{more} เพราะข้างในมีช่องว่าง น่าจะยังโหลดไม่ครบ โหลดครบแล้วใส่คิวให้เอง"
+    ))
 }
 
 pub fn walk(keep: &Arc<Keep>, world: &dyn World) {

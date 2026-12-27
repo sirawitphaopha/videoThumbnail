@@ -58,6 +58,28 @@ pub struct Row {
     pub verdict: Verdict,
 }
 
+impl Row {
+    /// ประโยคบอกของที่หายไป ครบหรือตั้งใจไม่เอาได้ None (AUDIT encode ข้อ 73)
+    pub fn missing(&self) -> Option<String> {
+        if self.verdict != Verdict::Lost {
+            return None;
+        }
+        let Self {
+            track, old, new, ..
+        } = self;
+        Some(match self.item {
+            Item::Picture => return None,
+            Item::Sound => {
+                format!("เสียงแทร็กที่ {track} มี {new:.0} จาก {old:.0} วินาทีของต้นฉบับ")
+            }
+            Item::Subs => format!("ซับแทร็กที่ {track} มี {new} จาก {old} บรรทัดของต้นฉบับ"),
+            Item::Chapters => format!("บทไม่ครบ ต้นฉบับมี {old} บท ไฟล์ใหม่มี {new}"),
+            Item::Fonts => format!("ฟอนต์ไม่ครบ ต้นฉบับมี {old} ไฟล์ ไฟล์ใหม่มี {new}"),
+            Item::Cover => "ปกไม่ติดไปในไฟล์ใหม่".into(),
+        })
+    }
+}
+
 impl EncodeResult {
     /// มีของที่ต้นฉบับมีแต่ไฟล์ใหม่ไม่ครบ หรือยังบอกไม่ได้ว่าครบ
     pub fn lacks(&self) -> bool {

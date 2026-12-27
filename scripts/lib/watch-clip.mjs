@@ -29,7 +29,9 @@ export async function openClip(c) {
   for (let i = 0; i < 60 && (await seen())[0] !== "true"; i++) await sleep(250);
   return async (cx = c) => {
     await cx.evaluate(
-      `document.querySelector('[data-watch] button[title^="ปิดหนังเรื่องนี้"]')?.click(); ${recent === null ? "localStorage.removeItem('watch-recent')" : `localStorage.setItem('watch-recent', ${JSON.stringify(recent)})`}; true`,
+      `document.querySelector('[data-wclose]')?.click(); ${recent === null ? "localStorage.removeItem('watch-recent')" : `localStorage.setItem('watch-recent', ${JSON.stringify(recent)})`}; true`,
     );
+    // รอปิดจริง ตัวตรวจถัดไปในชุดเดียวกันเปิดคลิปต่อทันที
+    for (let i = 0; i < 20 && (await cx.evaluate("!!window.__watch().movie")); i++) await sleep(150);
   };
 }

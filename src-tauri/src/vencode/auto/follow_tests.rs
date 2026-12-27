@@ -66,3 +66,29 @@ fn only_the_same_file_in_the_same_folder_has_an_old_name() {
     assert_eq!(old(r"D:\เข้า", OLD, "8-8"), None);
     assert_eq!(old(r"D:\อื่น", OLD, "7-7"), None);
 }
+
+/// เลิกเฝ้าแล้วไม่ต้องจำไฟล์ของโฟลเดอร์นั้น ไฟล์ของโฟลเดอร์ที่ยังเฝ้าอยู่จำต่อแม้ไม่เห็นตัว (AUDIT encode ข้อ 88)
+#[test]
+fn only_watched_folders_are_remembered() {
+    let place = |dir: &str| super::super::keep::Folder {
+        dir: dir.into(),
+        ..Default::default()
+    };
+    let (kept, gone) = (mark(r"D:\เข้า\ย่อย\ก.mkv", OLD), mark(r"D:\เข้า 2\ข.mkv", OLD));
+    let mut saved = Saved {
+        folders: vec![place(r"d:\เข้า")],
+        ..Saved::default()
+    };
+    saved.saw(&[kept.clone(), gone.clone()]);
+    for m in [&kept, &gone] {
+        saved.ids.insert(m.clone(), "7-7".into());
+    }
+    saved.forget_left();
+    assert_eq!(saved.seen, HashSet::from([kept.clone()]));
+    assert_eq!(saved.ids.keys().collect::<Vec<_>>(), [&kept]);
+    // ไฟล์ใหม่ทับชื่อเดิม จำแค่ตัวล่าสุด
+    let new = mark(r"D:\เข้า\ย่อย\ก.mkv", NEW);
+    saved.saw(std::slice::from_ref(&new));
+    assert_eq!(saved.seen, HashSet::from([new]));
+    assert!(saved.ids.is_empty());
+}

@@ -53,7 +53,7 @@ test:
 fmt-edit:
     . '{{justfile_directory()}}\dev.ps1' | Out-Null; node '{{justfile_directory()}}\scripts\fmt-edited.mjs'
 
-# จัดรูปแบบไฟล์ Rust ที่แก้หรือสร้างใหม่ในงานนี้ · เกิน 450 บรรทัดหลังจัดให้แบ่งไฟล์
+# จัดรูปแบบไฟล์ Rust ที่แก้หรือสร้างใหม่ในงานนี้ · เกิน 450 บรรทัดหลังจัด ดูเกณฑ์สกิล file-split
 fmt-edit-fix:
     . '{{justfile_directory()}}\dev.ps1' | Out-Null; node '{{justfile_directory()}}\scripts\fmt-edited.mjs' --fix
 
@@ -132,7 +132,7 @@ dead-ui:
 fmt-ui:
     node scripts/fmt-edited-ui.mjs
 
-# จัดรูปแบบไฟล์หน้าจอกับสคริปต์ที่แก้หรือสร้างใหม่ในงานนี้ · เกิน 450 บรรทัดหลังจัดให้แบ่งไฟล์
+# จัดรูปแบบไฟล์หน้าจอกับสคริปต์ที่แก้หรือสร้างใหม่ในงานนี้ · เกิน 450 บรรทัดหลังจัด ดูเกณฑ์สกิล file-split
 fmt-ui-fix:
     node scripts/fmt-edited-ui.mjs --fix
 

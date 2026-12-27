@@ -145,6 +145,7 @@ fn save_folder(
                 s.folders.push(folder);
             }
         }
+        s.forget_left();
         Ok(())
     })
 }
@@ -154,6 +155,7 @@ pub async fn venc_auto_folder_remove(app: AppHandle, id: String) -> Result<(), S
     blocking(move || {
         let made = app.state::<Arc<Keep>>().edit(|s| {
             s.folders.retain(|f| f.id != id);
+            s.forget_left();
             Ok(())
         });
         announce(&app);
@@ -180,9 +182,10 @@ impl From<AfterCommand> for Shown {
     }
 }
 
+/// ดูว่าโปรแกรมนั้นอยู่จริงไหม ไดรฟ์ที่หลับตอบช้า หน้าจอต้องไม่ค้างตอนพิมพ์ (AUDIT encode ข้อ 88)
 #[tauri::command]
-pub fn venc_auto_shown(command: AfterCommand) -> Shown {
-    command.into()
+pub async fn venc_auto_shown(command: AfterCommand) -> Result<Shown, String> {
+    blocking(move || Ok(command.into())).await
 }
 
 /// seen คือคำสั่งเต็มที่ผู้ใช้เพิ่งกดยืนยัน ต้องมีเมื่อเปิดสวิตช์หรือเปลี่ยนคำสั่งที่เปิดอยู่
@@ -194,8 +197,7 @@ pub async fn venc_auto_command(
 ) -> Result<(), String> {
     blocking(move || {
         let made = app.state::<Arc<Keep>>().edit(|s| {
-            command.allowed(seen.as_deref(), &s.command)?;
-            s.command = command;
+            s.command = command.confirmed(seen.as_deref(), &s.command)?;
             Ok(())
         });
         announce(&app);

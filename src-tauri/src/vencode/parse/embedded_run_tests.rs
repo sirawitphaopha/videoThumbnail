@@ -57,7 +57,7 @@ fn other(f: &Field, usual: &Values) -> Option<String> {
                 .find(|v| v != now)
         }
         Kind::Parts => Some("1:2".into()),
-        Kind::Text | Kind::File | Kind::Matrix => None,
+        Kind::Text | Kind::File | Kind::Matrix | Kind::Times => None,
     }
 }
 

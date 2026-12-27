@@ -1,6 +1,7 @@
 //! คำสั่งฝั่ง exe สร้างจาก VideoSpec ก้อนเดียวกับที่สร้างคำสั่งของ ffmpeg (BUGS ข้อ 1154)
 //! ลำดับ อ่านท่อ บิต คุณภาพ ค่าละเอียด ช่วงเวลา ป้ายสี เฟรมหลัก ค่าที่พิมพ์เพิ่ม รอบ ไฟล์ปลายทาง · ทุกชิ้นรู้ว่ามาจากช่องไหนบนจอ
 use super::super::args::{Pass, VideoJob};
+use super::super::fields::typed_times;
 use super::super::pieces::Line;
 use super::super::rate::plain;
 use super::super::timing::{self, Timing};
@@ -38,7 +39,12 @@ impl VideoJob<'_> {
         for (name, value) in &v.params {
             // จุดที่ตั้งเองไปรวมกับต้นบทในตัวเลือกเดียว ตัวเข้ารหัสใช้ตัวหลังตัวเดียว
             if !(name == "force-key-frames" && t.keys == Keys::Frames && !keys.is_empty()) {
-                a.from(name, params::words(e, name, &grain::sent(value)));
+                let sent = if name == "force-key-frames" {
+                    with_unit(value).into()
+                } else {
+                    grain::sent(value)
+                };
+                a.from(name, params::words(e, name, &sent));
             }
         }
         let zones = self.zone_text();
@@ -123,13 +129,19 @@ impl VideoJob<'_> {
                 let all: Vec<String> = keys
                     .iter()
                     .map(|n| format!("{n}f"))
-                    .chain(typed.cloned())
+                    .chain(typed.map(|t| with_unit(t)))
                     .collect();
                 vec!["--force-key-frames".into(), all.join(",")]
             }
             Keys::No => vec![],
         }
     }
+}
+
+/// เวลาที่พิมพ์ไว้เป็นแบบที่ตัวต้นฉบับอ่าน 61.5s · ไม่มีหน่วยมันนับเป็นเลขเฟรม
+fn with_unit(times: &str) -> String {
+    let all: Vec<String> = typed_times(times).map(|t| format!("{t}s")).collect();
+    all.join(",")
 }
 
 /// เนื้อไฟล์บอกเฟรมหลัก บรรทัดละเฟรม · I คือเฟรมหลักที่เริ่มเล่นจากตรงนั้นได้

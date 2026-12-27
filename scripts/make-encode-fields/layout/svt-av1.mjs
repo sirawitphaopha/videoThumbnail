@@ -151,7 +151,7 @@ export default {
     "qindex-offsets": { kind: "text" },
     "chroma-qindex-offsets": { kind: "text" },
     "sframe-posi": { kind: "text" },
-    "force-key-frames": { kind: "text" },
+    "force-key-frames": { kind: "times" },
     "frame-resz-events": { kind: "text" },
     "frame-resz-kf-denoms": { kind: "text" },
     "frame-resz-denoms": { kind: "text" },

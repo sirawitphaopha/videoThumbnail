@@ -9,6 +9,7 @@ import { hk } from "../../lib/keymap";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import type { SceneTagGroup } from "../../lib/scene/tagCalc";
 import { sceneStep } from "../../lib/sceneJob";
+import { keyFrom } from "../watch/keyJump";
 import { getWatchPrefs } from "../../lib/watchPrefs";
 import AnimWindow from "./anim/AnimWindow";
 import CutWindow from "./cut/CutWindow";
@@ -46,6 +47,10 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
     const n = sceneStep(pg.cuts, stage.frame, dir);
     if (n !== null) void stage.land(n);
   };
+  const toKey = (dir: 1 | -1) => {
+    const n = keyFrom(stage.w.table?.keys ?? [], stage.frame, dir, pg.playing ? 12 : 0);
+    if (n !== null) void stage.land(n);
+  };
   const skip = (dir: 1 | -1) => stage.seekMs(stage.w.posMs + dir * getWatchPrefs().seekSec * 1000);
   useHotkeys(
     pg.gone || !pg.subject
@@ -56,6 +61,8 @@ export default function ScenePage({ req, onConsumed, go }: PageProps) {
           hk("watch.prev", () => stage.step(-1)),
           hk("watch.fwd", () => skip(1)),
           hk("watch.back", () => skip(-1)),
+          hk("watch.key-next", () => toKey(1)),
+          hk("watch.key-prev", () => toKey(-1)),
           hk("watch.mark-in", () => pg.mark("in")),
           hk("watch.mark-out", () => pg.mark("out")),
           hk("watch.scene-next", () => jump(1)),

@@ -4,6 +4,8 @@
    ③ ภาพนิ่งตอนมีของทับกรอบ · mpv วาดในหน้าต่างลูกที่อยู่เหนือหน้าจอ เมนูหรือหน้าต่างซ้อนที่ทับกรอบจึงโดนบัง
       โปรแกรมซ่อนภาพของ mpv แล้วขึ้นภาพนิ่งที่ mpv ถ่ายไว้แทน (BUGS ข้อ 134 ข้อ ②) ปิดเมนูแล้ว mpv กลับมาแสดงต่อ */
 import { vidApi, type MpvRect } from "./api";
+import { coverScan, gridOf, type CoverScan } from "./coverScan";
+import { GHOST, type Hole } from "./mpvHoles";
 
 /** ตำแหน่งหน้าต่างภาพของ mpv · ส่วนของภาพที่อยู่ในกรอบวิดีโอ (จุดจริงของจอ) กับค่าซูมและเลื่อนภาพให้ภาพที่ซูมเกินกรอบตรงกับภาพนิ่ง
     กล่องไม่แสดงอยู่ (ออกจากหน้า) = null · มีของอื่นเปิดทับกรอบ = show เป็นเท็จ · กรอบคือบรรพบุรุษที่มี data-vframe */
@@ -11,7 +13,7 @@ import { vidApi, type MpvRect } from "./api";
 export const HOLE_SEL = ".mm, .menu, .infotip, [data-overmpv], [role=listbox], [role=menu], [role=tooltip]";
 
 /** holes ส่งอาร์เรย์มาแล้ว ของลอยตาม HOLE_SEL ไม่นับว่าทับ แต่ใส่ตำแหน่งช่อง [x, y, กว้าง, สูง] จุดจริงของจอ เทียบมุมซ้ายบนของภาพ */
-export function mpvGeomOf(box: HTMLElement | null, holes?: [number, number, number, number, number][]): MpvRect | null {
+export function mpvGeomOf(box: HTMLElement | null, holes?: Hole[], scan: CoverScan = coverScan()): MpvRect | null {
   if (!box || !box.isConnected) return null;
   const frame = (box.closest("[data-vframe]") as HTMLElement | null) ?? box;
   const r = box.getBoundingClientRect(),
@@ -30,15 +32,11 @@ export function mpvGeomOf(box: HTMLElement | null, holes?: [number, number, numb
   const panX = (r.left + r.width / 2 - (x0 + vw / 2)) / r.width;
   const panY = (r.top + r.height / 2 - (y0 + vh / 2)) / r.height;
   // มีของอื่นทับกรอบไหม · ดู 9 จุดในกรอบ ของบนสุดต้องอยู่ในกรอบวิดีโอ (ภาพนิ่งที่ขึ้นแทนตอนโดนทับมี data-mpvstill นับเป็นของในกรอบ)
-  // จุดที่ดูห่างกันไม่เกินราว 110 กับ 70 จุด เดิมดูแค่ 9 จุด เมนูคลิกขวาที่ไม่ทับ 9 จุดนั้นไปขึ้นใต้ภาพหนัง (BUGS ข้อ 175.34)
-  const nx = Math.max(3, Math.ceil(vw / 110) + 1),
-    ny = Math.max(3, Math.ceil(vh / 70) + 1);
-  let covered = false;
-  for (let i = 0; i < nx && !covered; i++)
-    for (let j = 0; j < ny && !covered; j++) {
-      const top = document.elementFromPoint(x0 + 2 + ((vw - 4) * i) / (nx - 1), y0 + 2 + ((vh - 4) * j) / (ny - 1));
-      if (!top || (!frame.contains(top) && !(holes && top.closest(HOLE_SEL)))) covered = true;
-    }
+  // scan ของหน้าดูหนังจำผลรอบก่อน ดูทีละส่วน (coverScan.ts) · ไม่ส่งมา ดูครบทุกจุด
+  let covered = scan.look(gridOf(x0, y0, vw, vh), ([x, y]) => {
+    const top = document.elementFromPoint(x, y);
+    return !top || (!frame.contains(top) && !(holes && top.closest(HOLE_SEL)));
+  });
   const d0 = devicePixelRatio || 1;
   if (holes && !covered)
     for (const el of document.querySelectorAll(HOLE_SEL)) {
@@ -46,6 +44,9 @@ export function mpvGeomOf(box: HTMLElement | null, holes?: [number, number, numb
       const up = el.parentElement?.closest(HOLE_SEL)?.getBoundingClientRect(),
         e0 = el.getBoundingClientRect();
       if (
+        el.hasAttribute(GHOST) ||
+        // ภาพตัวอย่างบนแถบเวลาลอยเหนือภาพหนังอยู่แล้ว (BUGS ข้อ 1260)
+        el.hasAttribute("data-peekwin") ||
         frame.contains(el) ||
         (up && e0.left >= up.left - 1 && e0.right <= up.right + 1 && e0.top >= up.top - 1 && e0.bottom <= up.bottom + 1)
       )

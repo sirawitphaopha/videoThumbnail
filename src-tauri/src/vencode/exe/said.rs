@@ -39,11 +39,17 @@ const SIGNS: [&str; 14] = [
 /// บรรทัดที่บอกค่าที่ผิดตรง ๆ มีค่ากว่าบรรทัดแรก · aomenc บอกเลขภายในก่อนแล้วค่อยบอกชื่อค่ากับช่วง
 const CLEAREST: [&str; 2] = ["out of range", "must be"];
 
+/// บรรทัดนี้คือเหตุที่ล้ม ไม่ใช่ความคืบหน้าแม้มีเลขเฟรมอยู่ด้วย
+pub fn blames(line: &str) -> bool {
+    let low = line.to_ascii_lowercase();
+    SIGNS.iter().any(|s| low.contains(s)) && !low.contains("[warn")
+}
+
 /// เหตุที่ตัวเข้ารหัสล้ม ตัดป้ายหน้าบรรทัดกับที่อยู่ของตัวมันออก · ไม่ได้พูดอะไรที่อ่านออกได้ None
 pub fn complaint<'a>(lines: impl Iterator<Item = &'a String>) -> Option<String> {
     let bad: Vec<(&str, String)> = lines
+        .filter(|l| blames(l))
         .map(|l| (l.as_str(), l.to_ascii_lowercase()))
-        .filter(|(_, low)| SIGNS.iter().any(|s| low.contains(s)) && !low.contains("[warn"))
         .collect();
     let clear = bad
         .iter()

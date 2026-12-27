@@ -128,7 +128,7 @@ pub fn tidy(field: &Field, value: &str) -> String {
         Kind::Choice => choice(field, v),
         Kind::Number => v.strip_prefix('+').unwrap_or(v).into(),
         Kind::Parts => parts(field, v),
-        Kind::Matrix => v.replace(' ', ""),
+        Kind::Matrix | Kind::Times => v.replace(' ', ""),
         Kind::Text | Kind::File => v.into(),
     }
 }

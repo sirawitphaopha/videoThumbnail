@@ -240,9 +240,33 @@ fn a_missing_or_open_source_is_left_alone() {
     assert!(b.world.trashed.lock().unwrap().is_empty());
 }
 
-/// Windows ไม่ยอม ไม่จดว่าลงถังแล้ว
+/// Windows ไม่ยอม ไม่จดว่าลงถังแล้ว ทั้งในคิวและในรายการไฟล์ที่แปลง กดใหม่ได้ (AUDIT encode ข้อ 79)
 #[test]
 fn a_refused_trash_is_not_recorded() {
+    let (b, id, src, _) = finished("venc-t-full");
+    let (item, file) = (b.item(&id), b.queue.history());
+    history::add(&file, &item, item.result.as_ref().unwrap(), 1).unwrap();
+    b.world
+        .no_bin
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let why = b.queue.trash_source(&id).unwrap_err();
+    assert_eq!(
+        (why.kind.as_str(), why.detail[0].as_str()),
+        ("trash", "ถังขยะเต็ม")
+    );
+    assert!(src.is_file() && !b.item(&id).trashed);
+    assert_eq!(b.saved()["items"][0]["trashed"], false);
+    assert!(!history::all(&file).unwrap()[0].trashed);
+    b.world
+        .no_bin
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    b.queue.trash_source(&id).unwrap();
+    assert!(b.item(&id).trashed);
+}
+
+/// ที่อยู่ยาวเกินกับไดรฟ์เครือข่าย ถังขยะรับไม่ได้ ลบแล้วหายถาวร
+#[test]
+fn places_without_a_bin_are_refused() {
     let made = |path: &Path, src: &Path| EncodeResult {
         path: path.to_string_lossy().into(),
         size: std::fs::metadata(path).unwrap().len(),

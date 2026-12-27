@@ -73,6 +73,11 @@ export function simAuto(S) {
       if (item) item.halt = on;
       S.changed();
     },
+    venc_queue_write: () => {
+      if (S.diskFull) throw S.fail("other", "จดไม่ได้", ["ที่ว่างหมด"]);
+      S.queue.unwritten = null;
+      S.changed();
+    },
     venc_queue_missed_seen: () => {
       S.queue.missed = null;
       S.changed();

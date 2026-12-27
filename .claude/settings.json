@@ -8,6 +8,12 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/thai-reply-guard.mjs\"",
             "timeout": 30,
             "statusMessage": "ตรวจว่าตอบเป็นภาษาไทย"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/real-screen-guard.mjs\"",
+            "timeout": 20,
+            "statusMessage": "ตรวจว่าลองในโปรแกรมจริงหรือยัง"
           }
         ]
       }

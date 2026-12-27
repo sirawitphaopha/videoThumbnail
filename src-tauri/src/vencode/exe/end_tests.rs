@@ -92,6 +92,29 @@ fn estimates_use_the_chosen_encoder() {
     assert!((0.8..1.25).contains(&near), "คาด {} ได้ {real}", guess.bytes);
 }
 
+/// เข้ารหัสจบแล้วยังต้องห่อเป็นกล่องไฟล์ ต้องบอกบนจอ ไม่ใช่แถบค้าง (AUDIT encode ข้อ 82)
+#[test]
+fn boxing_the_picture_is_shown() {
+    let dir = TempDir::new("venc-exe-boxing");
+    let src = clip(dir.path(), "a.mkv", "yuv420p");
+    let Some(exe) = listed(2) else { return };
+    // MP4 ห่อสองขั้น mkvmerge แล้ว ffmpeg
+    let j = with(&job(&src, dir.path(), "x265", "mp4"), &exe);
+    let seen = std::cell::RefCell::new(vec![]);
+    run_with(&j, &|| false, &|s: Step| {
+        seen.borrow_mut().push((s.phase, s.pct))
+    })
+    .unwrap();
+    let seen = seen.into_inner();
+    let boxing: Vec<&str> = seen
+        .iter()
+        .filter_map(|(phase, _)| phase.strip_prefix("กำลังห่อไฟล์ภาพ "))
+        .collect();
+    assert_eq!(boxing.first(), Some(&"0%"), "{seen:?}");
+    assert!(boxing.contains(&"50%"), "ขึ้นขั้นที่สองแล้วต้องบอก {boxing:?}");
+    assert!(seen.is_sorted_by(|a, b| a.1 <= b.1), "แถบห้ามถอย {seen:?}");
+}
+
 const CLOSING: &str = "MEDIKAMMER_TEST_CLOSING";
 
 /// ไม่ใช่เทส เป็นตัวแทนของโปรแกรมที่กำลังแปลงอยู่ ให้เทสถัดไปเปิดแล้วฆ่าทิ้ง

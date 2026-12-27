@@ -48,6 +48,8 @@ pub struct World {
     /// คำสั่งหลังเสร็จที่ถูกเรียก และให้ล้มไหม
     pub commands: Mutex<Vec<String>>,
     pub bad_command: AtomicBool,
+    /// คำสั่งหลังเสร็จค้างจนกว่าจะถูกสั่งหยุด
+    pub slow_command: AtomicBool,
     /// คิวตอนที่คำสั่งหลังเสร็จแต่ละครั้งถูกเรียก
     pub at_command: Mutex<Vec<EncodeQueue>>,
     /// เริ่มและจบเรียงตามที่เกิดจริง
@@ -72,6 +74,8 @@ pub struct World {
     pub tried: Mutex<Vec<String>>,
     pub reads: Mutex<Vec<String>>,
     pub trashed: Mutex<Vec<PathBuf>>,
+    /// Windows ไม่ยอมส่งลงถัง
+    pub no_bin: AtomicBool,
     /// ไฟล์ที่ถูกหาขอบดำ เรียงตามที่เริ่มและจบจริง
     pub looks: Mutex<Vec<String>>,
     /// ให้การหาค้างจนกว่าจะถูกสั่งเลิก
@@ -276,6 +280,9 @@ impl Host for Fake {
         Box::new(Held(self.clone()))
     }
     fn trash(&self, file: &Path) -> Result<(), String> {
+        if self.no_bin.load(Ordering::SeqCst) {
+            return Err("ถังขยะเต็ม".into());
+        }
         self.trashed.lock().unwrap().push(file.into());
         std::fs::remove_file(file).map_err(|e| e.to_string())
     }
@@ -291,11 +298,17 @@ impl Host for Fake {
     fn said(&self, title: &str, body: &str) {
         self.notes.lock().unwrap().push((title.into(), body.into()));
     }
-    fn after_each(&self, item: &EncodeItem, made: &EncodeResult, _: Stop) -> Result<(), String> {
+    fn after_each(&self, item: &EncodeItem, made: &EncodeResult, stop: Stop) -> Result<(), String> {
         assert!(!made.path.is_empty());
         self.commands.lock().unwrap().push(item.title.clone());
         let now = self.said.lock().unwrap().last().cloned().unwrap();
         self.at_command.lock().unwrap().push(now);
+        while self.slow_command.load(Ordering::SeqCst) {
+            if stop() {
+                return Err("หยุดตามที่สั่ง".into());
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
         if self.bad_command.load(Ordering::SeqCst) {
             return Err("จบด้วยรหัส 3".into());
         }

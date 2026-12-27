@@ -42,3 +42,18 @@ fn a_missing_frame_borrows_from_the_one_before_it() {
     assert_eq!(fill(&mut none, |f| &mut f.rpu), 2);
     assert!(none.iter().all(|f| f.rpu.is_none()));
 }
+
+/// สองแบบใช้เกณฑ์กับคำเดียวกัน เติมให้แล้วต้องบอกทั้งคู่ (AUDIT encode ข้อ 91)
+#[test]
+fn a_filled_hole_is_always_told() {
+    for name in ["Dolby Vision", "HDR10+"] {
+        assert_eq!(holes(name, 0, 240), Ok(None));
+        let told = holes(name, 2, 240).unwrap().unwrap();
+        assert!(
+            told.contains(name) && told.contains("ขาดไป 2 เฟรม"),
+            "{told}"
+        );
+        assert!(holes(name, 10, 48).unwrap_err().contains("10 จาก 48"));
+        assert!(holes(name, 0, 0).is_err());
+    }
+}

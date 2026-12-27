@@ -42,6 +42,12 @@ try {
   const now = Date.now();
   const at = (s) => new Date(now + s * 1000).toISOString();
   const user = (s, content, more = {}) => ({ type: "user", timestamp: at(s), message: { content }, ...more });
+  // ตัวบังคับเตือนเฉพาะแชทที่แก้ไฟล์เอง (BUGS ข้อ 1027) บทสนทนาจำลองจึงต้องมีการแก้ไฟล์
+  const edited = {
+    type: "assistant",
+    timestamp: at(-20),
+    message: { content: [{ type: "tool_use", id: "e1", name: "Edit", input: { file_path: join(proj, "src/a.ts") } }] },
+  };
   let n = 0;
   const blocked = (rows) => {
     const t = join(dir, `t${++n}.jsonl`);
@@ -49,21 +55,24 @@ try {
     return hook("file-split-guard.mjs", [], { transcript_path: t, session_id: `s${n}` }).includes('"block"');
   };
   const code = (lines) => writeFileSync(join(proj, "src/a.ts"), "x\n".repeat(lines));
-  code(500);
-  check("แก้ไฟล์ 500 บรรทัด จบคำตอบไม่ได้", blocked([user(-60, "ทำงาน")]));
+  code(650);
+  check("แก้ไฟล์ 650 บรรทัด จบคำตอบไม่ได้", blocked([user(-60, "ทำงาน"), edited]));
   check(
     "ไฟล์ที่แก้ก่อนระบบย่อบทสนทนา ยังโดนตรวจ",
-    blocked([user(-60, "ทำงาน"), user(30, "บทสรุป", { isCompactSummary: true })]),
+    blocked([user(-60, "ทำงาน"), edited, user(30, "บทสรุป", { isCompactSummary: true })]),
   );
   const big = {
     type: "assistant",
     timestamp: at(-40),
     message: { content: [{ type: "tool_use", input: { command: "x".repeat(9 << 20) } }] },
   };
-  check("คำตอบยาวจนจุดเริ่มเลยส่วนที่อ่าน ยังโดนตรวจ", blocked([user(-60, "ทำงาน"), big, { ...big, timestamp: at(-30) }]));
-  check("ไฟล์ยาวที่ไม่ได้แก้ในคำตอบนี้ ไม่โดน", !blocked([user(60, "ทำงาน")]));
-  code(400);
-  check("ไฟล์ 400 บรรทัด ไม่โดน", !blocked([user(-60, "ทำงาน")]));
+  check(
+    "คำตอบยาวจนจุดเริ่มเลยส่วนที่อ่าน ยังโดนตรวจ",
+    blocked([user(-60, "ทำงาน"), big, { ...big, timestamp: at(-30) }, edited]),
+  );
+  check("ไฟล์ยาวที่ไม่ได้แก้ในคำตอบนี้ ไม่โดน", !blocked([edited, user(60, "ทำงาน")]));
+  code(500);
+  check("ไฟล์ 500 บรรทัด แค่เตือน ไม่กัน", !blocked([user(-60, "ทำงาน"), edited]));
 
   // ---------- ตัวเลขข้อ BUGS
   const file = join(proj, "docs/BUGS.md");

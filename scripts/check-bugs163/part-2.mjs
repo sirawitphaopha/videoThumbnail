@@ -122,6 +122,13 @@ T[4] = async (p, check) => {
     Math.abs(vol.st - 0.4) < 1e-6 && vol.saved === "0.4" && vol.txt === "40%",
     JSON.stringify(vol),
   );
+  const vb = await p.locator("label.gp-vol").boundingBox();
+  await p.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2);
+  await p.mouse.wheel(0, -100);
+  await p.mouse.wheel(0, -100);
+  await wait(p, 200);
+  const wheeled = await p.evaluate(() => document.querySelector(".gp-volv")?.textContent);
+  check("1249 หมุนล้อขึ้นสองรอบบนแถบเสียง 40% เป็น 50%", wheeled === "50%", wheeled);
   // เปลี่ยนไปหน้าอื่น หยุดเล่น
   await nav(p, "ชั้นวางหนัง");
   await wait(p, 300);

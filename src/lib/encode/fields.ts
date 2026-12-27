@@ -10,7 +10,7 @@ export type EncodeField = {
   name: string;
   tab: FieldTab;
   group: string;
-  kind: "switch" | "number" | "choice" | "text" | "file" | "parts" | "matrix";
+  kind: "switch" | "number" | "choice" | "text" | "file" | "parts" | "matrix" | "times";
   /** ค่าที่ส่งจริงของ switch ไม่มีคือ "1" กับ "0" */
   on?: string;
   off?: string;
@@ -148,6 +148,10 @@ export function badValue(field: EncodeField, value: string): string | null {
         ? null
         : "แต่ละช่องรับตั้งแต่ 1 ถึง 255";
     }
+    case "times":
+      return value.split(",").every((at) => /^\d+(\.\d+)?s?$/.test(at.trim()))
+        ? null
+        : "ใส่เวลาเป็นวินาที คั่นด้วยจุลภาค เช่น 0,61.5";
     default:
       return null;
   }

@@ -1,7 +1,6 @@
 //! เทสคำสั่งหลังแปลงเสร็จ (BUGS ข้อ 1171) · โปรแกรมที่ลองคือ PowerShell กับ whoami ของ Windows เขียนได้แค่ในโฟลเดอร์ชั่วคราว
-use std::path::PathBuf;
-
 use super::*;
+use crate::app::testkit::TempDir;
 
 fn windows(tail: &str) -> String {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
@@ -14,26 +13,18 @@ fn command(tool: String, args: &[&str]) -> AfterCommand {
         tool,
         args: args.iter().map(ToString::to_string).collect(),
         when: When::Each,
+        stamp: None,
     }
 }
 
-struct Room(PathBuf);
-impl Drop for Room {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-fn room() -> Room {
-    let dir =
-        std::env::temp_dir().join(format!("mk-after-{}", crate::cover::poster_image::unique()));
-    std::fs::create_dir_all(&dir).unwrap();
-    Room(dir)
+fn room() -> TempDir {
+    TempDir::new("auto-after")
 }
 
 /// สคริปต์ที่จดอาร์กิวเมนต์ที่ได้รับลงไฟล์ บรรทัดละตัว
-fn echo(room: &Room) -> AfterCommand {
-    let script = room.0.join("จด.ps1");
-    let to = room.0.join("ได้.txt");
+fn echo(room: &TempDir) -> AfterCommand {
+    let script = room.path().join("จด.ps1");
+    let to = room.path().join("ได้.txt");
     let text = format!(
         "\u{feff}[IO.File]::WriteAllLines('{}', [string[]]$args)",
         to.display()
@@ -54,8 +45,8 @@ fn echo(room: &Room) -> AfterCommand {
     )
 }
 
-fn heard(room: &Room) -> Vec<String> {
-    let text = std::fs::read_to_string(room.0.join("ได้.txt")).unwrap();
+fn heard(room: &TempDir) -> Vec<String> {
+    let text = std::fs::read_to_string(room.path().join("ได้.txt")).unwrap();
     text.lines().map(str::to_string).collect()
 }
 
@@ -70,7 +61,7 @@ fn off_by_default_and_old_files_stay_off() {
 #[test]
 fn names_with_shell_characters_stay_names() {
     let room = room();
-    let bait = room.0.join("โดนรัน.txt");
+    let bait = room.path().join("โดนรัน.txt");
     let nasty = format!(
         r#"D:\หนัง & echo x> "{}" | calc ; $(whoami) %PATH% ^ `n.mkv"#,
         bait.display()
@@ -116,10 +107,34 @@ fn turning_on_needs_the_line_the_user_saw() {
     assert_eq!(asleep.allowed(None, &off), Ok(()));
 }
 
+/// ไฟล์โปรแกรมถูกเปลี่ยนหลังยืนยัน ไม่รันจนกว่าจะยืนยันใหม่ · ไฟล์จากรุ่นก่อนที่ไม่ได้จำไว้ยังรันได้ (AUDIT encode ข้อ 88)
+#[test]
+fn a_swapped_program_never_runs() {
+    let room = room();
+    let tool = room.path().join("ของฉัน.exe");
+    std::fs::copy(windows("whoami.exe"), &tool).unwrap();
+    let cmd = command(tool.to_string_lossy().into(), &[]);
+    let line = cmd.shown();
+    let kept = cmd.clone().confirmed(Some(&line), &AfterCommand::default());
+    let kept = kept.unwrap();
+    assert!(kept.stamp.is_some());
+    kept.run(&Done::default(), &|| false).unwrap();
+    // บันทึกซ้ำโดยไม่ได้ยืนยันใหม่ ไม่รับไฟล์ที่ถูกเปลี่ยนไปแล้ว
+    std::fs::copy(windows("hostname.exe"), &tool).unwrap();
+    let again = kept.clone().confirmed(None, &kept).unwrap();
+    for held in [&kept, &again] {
+        let why = held.run(&Done::default(), &|| false).unwrap_err();
+        assert!(why.contains("เปลี่ยนไปจากตอนที่ยืนยัน"), "{why}");
+    }
+    let fresh = kept.clone().confirmed(Some(&line), &kept).unwrap();
+    fresh.run(&Done::default(), &|| false).unwrap();
+    cmd.run(&Done::default(), &|| false).unwrap();
+}
+
 #[test]
 fn tools_that_cannot_be_trusted_are_refused() {
     let room = room();
-    let bat = room.0.join("a.bat");
+    let bat = room.path().join("a.bat");
     std::fs::write(&bat, "echo").unwrap();
     let why = |tool: &str| command(tool.into(), &[]).problem().unwrap();
     assert!(why(&bat.to_string_lossy()).contains(".bat"));

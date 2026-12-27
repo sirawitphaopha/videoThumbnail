@@ -79,6 +79,10 @@ fn after_graph(v: &VideoJob) -> VideoTrack {
         }
         seen.range = "tv".into();
     }
+    if let Some(matrix) = picture.turned_rgb() {
+        seen.matrix = matrix.into();
+        seen.range = "tv".into();
+    }
     let tag = &v.spec.video.color;
     let set = [
         (&mut seen.matrix, &tag.matrix),

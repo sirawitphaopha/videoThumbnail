@@ -124,3 +124,32 @@ fn a_locked_book_stops_the_work() {
     drop(book);
     assert_eq!(went_on(&j).1, None, "ท่อนยังครบ");
 }
+
+#[test]
+fn finished_pieces_already_have_their_room() {
+    assert_eq!(room_for(10, 0), 30);
+    assert_eq!(room_for(10, 8), 22);
+    assert_eq!(room_for(10, 40), 0);
+}
+
+/// 🔴 ทำต่อแล้วที่ไม่พอสำหรับตอนต่อท่อน ต้องบอกก่อนเข้ารหัส และท่อนที่ทำไว้อยู่ครบทุกไบต์ (AUDIT encode ข้อ 80)
+#[test]
+fn going_on_without_room_stops_before_the_work() {
+    let dir = TempDir::new("venc-seg-room");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    let j = split_job(&src, dir.path(), "x264", "mkv");
+    made(&j, &two_seconds());
+    let last = folder_of(dir.path()).join("0005.mkv");
+    std::fs::remove_file(last).unwrap();
+    let before = crate::vencode::testkit::listing(&folder_of(dir.path()));
+    // ทำรวดเดียวพอ แต่ต่อท่อนไม่พอ
+    let expect = free_space(dir.path()) / 100 * 45;
+    let p = run_expecting(&j, &two_seconds(), Some(expect)).unwrap_err();
+    assert_eq!(p.kind, "space", "{p:?}");
+    assert!(p.detail[1].contains("4 ท่อนยังอยู่"), "{p:?}");
+    let after = crate::vencode::testkit::listing(&folder_of(dir.path()));
+    assert_eq!(after, before);
+    let (again, from) = went_on(&j);
+    assert_eq!(from, Some(5));
+    assert_every_number(Path::new(&again.path), 240, "ทำต่อหลังมีที่แล้ว");
+}

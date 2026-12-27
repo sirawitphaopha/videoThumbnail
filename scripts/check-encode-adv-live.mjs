@@ -12,6 +12,7 @@ import { PORT, connect } from "./lib/cdp-client.mjs";
 import { checkRun, describeRun, readFrames } from "./lib/frame-code.mjs";
 import { embedded } from "./make-encode-fields/embedded.mjs";
 import { encodeMedia } from "./make-test-media/encode-files.mjs";
+import { probe } from "./make-test-media/encode-tools.mjs";
 
 const SHOTS = "test-media/ผลเทส/encode-คืนนี้/ภาพ-1.4",
   TEMP = resolve(`test-media/ผลเทส/encode-adv-live-${process.pid}`),
@@ -32,7 +33,18 @@ const RUNS = [
   {
     id: "svt-av1",
     speed: ["preset", "12"],
-    set: { keyint: "120", "film-grain": "6", sharpness: "1", "qm-min": "4", "enable-qm": "1" },
+    set: {
+      keyint: "120",
+      "film-grain": "6",
+      sharpness: "1",
+      "qm-min": "4",
+      "enable-qm": "1",
+      "force-key-frames": "0,3.5",
+    },
+    // พิมพ์ผิดต้องบอกตรงช่องก่อนเริ่ม ไม่ใช่รู้ตอนล้ม (AUDIT encode ข้อ 65)
+    wrong: ["force-key-frames", "expr:gte(t,1)", "วินาที"],
+    // 3.5 วินาทีของไฟล์ 24 เฟรม
+    keyAt: 84,
   },
   {
     id: "hevc_nvenc",
@@ -109,7 +121,7 @@ async function put(id, name, value) {
 }
 
 /** เปิดหน้าต่างของเรื่องหนึ่ง ตั้งค่า แล้วกดใช้ */
-async function setOne(item, { id, speed, set }) {
+async function setOne(item, { id, speed, set, wrong }) {
   await t.only([item.id]);
   if (!(await t.until(() => t.has('[data-enc-target][data-kind="one"]'), 3000, 60)))
     throw new Error("เลือกเรื่องเดียวไม่ได้ จึงไม่แก้ค่า");
@@ -120,6 +132,14 @@ async function setOne(item, { id, speed, set }) {
     await c.click(`${UI.codec} .dd`);
     await pick(codecOf(id).label);
     await wait(`${WIN}[data-codec="${id}"][data-ready]`);
+  }
+  if (wrong) {
+    const [name, value, word] = wrong;
+    await put(id, name, value);
+    const told = async () => (await t.text(`${WIN} ${UI.row(name)}`))?.includes(word);
+    check(`${id} ${name} พิมพ์ผิดแล้วบอกตรงช่อง`, await t.until(told, 3000, 60), await t.text(`${WIN} ${UI.row(name)}`));
+    check(`${id} ${name} พิมพ์ผิดแล้วกดใช้ไม่ได้`, await t.has(`${UI.ok}[aria-disabled=true]`));
+    await c.shot(`${SHOTS}/จริง-${id}-พิมพ์ผิด.png`);
   }
   for (const [name, value] of [speed, ...Object.entries(set)]) await put(id, name, value);
   await t.until(() => t.has(UI.chip(Object.keys(set).at(-1))), 5000);
@@ -137,9 +157,15 @@ async function setOne(item, { id, speed, set }) {
     last = { encoder, lost: Object.entries(set).filter(([n, v]) => params[n] !== v) };
     return encoder === id && !last.lost.length;
   };
-  check(`${id} ห้าค่าที่ตั้งบนจอถึงคิว`, await t.until(landed, 3000, 100), last);
+  check(`${id} ทุกค่าที่ตั้งบนจอถึงคิว`, await t.until(landed, 3000, 100), last);
   return line;
 }
+
+/** เลขเฟรมของเฟรมหลักทุกเฟรม ไฟล์เทส 24 เฟรมต่อวินาที */
+const keysOf = (path) =>
+  probe(path, "-show_entries", "packet=pts_time,flags")
+    .packets.filter((p) => p.flags.startsWith("K"))
+    .map((p) => Math.round(Number(p.pts_time) * 24));
 
 /** ข้อความที่ตัวเข้ารหัสฝังไว้ อยู่ต้นไฟล์ก่อนภาพเฟรมแรก */
 function inside(path) {
@@ -186,9 +212,13 @@ try {
         const chip = new RegExp(`(?:^|[\\s:"])-?${n.replace(/[-_]/g, "[-_]")}[= ]\\S+`).exec(lines[i])?.[0].trim();
         return !chip || !ran.includes(chip.replace(/^[:"]/, ""));
       });
-    check(`${r.id} คำสั่งที่รันจริงมีครบห้าค่าเหมือนบนจอ`, !missing.length, { missing, ran: ran.slice(0, 900) });
+    check(`${r.id} คำสั่งที่รันจริงมีครบทุกค่าเหมือนบนจอ`, !missing.length, { missing, ran: ran.slice(0, 900) });
     const frames = checkRun(readFrames(result.path));
     check(`${r.id} ได้ 1,440 เฟรมเรียงครบ`, frames.ok, describeRun(frames));
+    if (r.keyAt) {
+      const keys = keysOf(result.path);
+      check(`${r.id} เฟรมหลักลงตรงจุดที่พิมพ์`, keys.includes(r.keyAt), keys);
+    }
     if (!["x264", "x265"].includes(r.id)) continue;
     const text = inside(result.path),
       told = text && embedded(r.id, text),
@@ -199,7 +229,7 @@ try {
     });
     const back = await t.invoke("venc_embedded", {
         path: result.path,
-        spec: (await t.ours(TEMP)).find((i) => i.id === item.id).job.spec,
+        spec: (await t.ours(TEMP)).find((i) => i.id === itemOf(done, r).id).job.spec,
       }),
       odd = Object.entries(r.set).filter(([n, v]) => back.spec.video.params[n] !== v);
     check(`${r.id} ดึงค่าจากไฟล์นี้กลับมาได้ค่าเดิม`, back.encoder === r.id && !odd.length, { odd, taken: back.taken });

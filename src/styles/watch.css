@@ -136,6 +136,11 @@
   gap: 6px;
   min-width: 0;
 }
+[data-watch] .wspeednow {
+  height: 28px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 [data-watch] .wfill {
   flex: 1;
 }
@@ -146,7 +151,7 @@
 [data-watch] .wrow > .wgrp {
   flex: none;
 }
-@container wbar (max-width: 1160px) {
+@container wbar (max-width: 1475px) {
   [data-watch] .wrow {
     gap: 6px;
   }
@@ -158,12 +163,12 @@
   }
 }
 /* เลือกช่วงอยู่ ข้อความช่วงสำคัญกว่าจำนวนเฟรมตก ซ่อนเฟรมตกแทน · 1160 เท่าขั้นบน ปุ่มฉากสามปุ่มกินที่เพิ่ม (BUGS ข้อ 1112) */
-@container wbar (max-width: 1160px) {
+@container wbar (max-width: 1475px) {
   [data-watch] .wrow:has(.wrinfo) .wdrop {
     display: none;
   }
 }
-@container wbar (max-width: 860px) {
+@container wbar (max-width: 1145px) {
   [data-watch] .wrow .wdrop {
     display: none;
   }
@@ -430,6 +435,10 @@ html[data-full] [data-pageslot="watch"] {
   pointer-events: none;
   z-index: 5;
 }
+/* ที่ตาเห็นอยู่ในหน้าต่างลอยเหนือภาพหนัง (pages/watch/peekWin.ts) กล่องนี้เหลือไว้วัดตำแหน่ง */
+.wtl-peek[data-peekwin] {
+  opacity: 0;
+}
 .wtl-peek img {
   display: block;
   height: 108px;
@@ -620,7 +629,7 @@ html.wtl-drag-ew * {
 
 /* ระหว่างรอภาพนิ่งของหนัง ของที่ทับกรอบภาพซ่อนไว้ทั้งก้อน แล้วขึ้นพร้อมกันตอนภาพของ mpv ถูกซ่อน (BUGS ข้อ 175.48 useWatch.ts)
    ใช้ความทึบ ไม่ใช้ visibility เพราะตัวตรวจของทับต้องยังหาเจอ */
-html:is(.mpv-cover-wait, .mpv-hole-wait)
+html.mpv-cover-wait
   :is(.mm, .menu, .infotip, [data-overmpv], [role="dialog"], [role="listbox"], [role="menu"], [role="tooltip"]) {
   opacity: 0 !important;
 }
@@ -761,6 +770,35 @@ html.mpv-live :is(.side, .side .brand) {
 }
 .wtl-load.done {
   opacity: 0;
+}
+/* หน้าดูหนัง แถบเต็มความสูงของเส้น อ่อนกว่าส่วนที่ดูแล้ว มีแสงวิ่งบอกว่ากำลังทำอยู่ (BUGS ข้อ 1265) */
+.wtl.mpc .wtl-load {
+  top: 3px;
+  height: 16px;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 40%, transparent), transparent) 0 0 / 160px
+      100% no-repeat,
+    color-mix(in srgb, var(--accent) 20%, transparent);
+  border-right: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  animation: wtl-load-run 1.6s linear infinite;
+}
+@keyframes wtl-load-run {
+  from {
+    background-position:
+      -160px 0,
+      0 0;
+  }
+  to {
+    background-position:
+      calc(100% + 160px) 0,
+      0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wtl.mpc .wtl-load {
+    animation: none;
+  }
 }
 /* ปุ่มที่ต้องใช้เลขเฟรมจริง ระหว่างอ่านตารางเฟรมจางลงและบอกเหตุผลตอนชี้ (BUGS ข้อ 682.2) */
 .wbar .wneed[aria-disabled="true"] {

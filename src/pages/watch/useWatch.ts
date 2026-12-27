@@ -187,7 +187,7 @@ export function useWatch(active: boolean) {
   const simImg = useSimImage(w, frame);
 
   // oxlint-disable-next-line react/refs -- opening เปลี่ยนพร้อมกับ opened ทุกครั้ง หน้าจึงวาดใหม่ได้ค่าล่าสุดเสมอ
-  const { ready, seekMs, seekFrame, toggle, step, pause, mark } = watchActions({
+  const { ready, seekMs, seekFrame, toggle, step, skip, toKey, pause, mark } = watchActions({
     w,
     fr,
     count,
@@ -211,6 +211,8 @@ export function useWatch(active: boolean) {
     seekFrame,
     toggle,
     step,
+    skip,
+    toKey,
     pause,
     mark,
   };

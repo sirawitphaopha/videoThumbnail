@@ -43,6 +43,8 @@ fn bad_values_say_what_is_accepted() {
         ("x264", "partitions", "p8x8,b8x8"),
         ("rav1e", "low-latency", "true"),
         ("svt-av1", "keyint", "-1"),
+        ("svt-av1", "force-key-frames", "0,61.5"),
+        ("svt-av1", "force-key-frames", "3s, 7.25s"),
     ] {
         assert_eq!(bad(encoder, name, value), None, "{encoder} {name} {value}");
     }
@@ -66,6 +68,19 @@ fn bad_values_say_what_is_accepted() {
             "{name} {value}"
         );
     }
+    for wrong in [
+        "expr:gte(t,n_forced*5)",
+        "มั่ว",
+        "1,,2",
+        "-3",
+        "100f",
+        "1.",
+        "NaN",
+    ] {
+        let why = bad("svt-av1", "force-key-frames", wrong);
+        assert!(why.is_some_and(|w| w.contains("วินาที")), "{wrong}");
+    }
+    assert_eq!(typed_times("3s, 7.25").collect::<Vec<_>>(), ["3", "7.25"]);
     let cells = |one: &str| vec![one; 16].join(",");
     assert_eq!(bad("x264", "cqm4", &cells("16")), None);
     assert!(bad("x264", "cqm4", &cells("256")).is_some());

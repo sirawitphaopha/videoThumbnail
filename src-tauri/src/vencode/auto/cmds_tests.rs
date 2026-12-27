@@ -1,9 +1,9 @@
 //! เทสการบันทึกโฟลเดอร์ที่เฝ้ากับการหาชุดจากบรรทัดคำสั่ง (BUGS ข้อ 1171)
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
 
 use super::super::ripe::Shape;
 use super::*;
+use crate::app::testkit::TempDir;
 use crate::vencode::spec::EncodeSpec;
 
 struct Disk(Vec<(String, Shape)>);
@@ -17,8 +17,11 @@ impl World for Disk {
     fn free(&self, _: &str) -> bool {
         true
     }
-    fn ours(&self, _: &str, _: u64) -> Result<bool, String> {
-        Ok(false)
+    fn ours(&self, _: &[(String, Shape)]) -> Result<HashSet<String>, String> {
+        Ok(HashSet::new())
+    }
+    fn whole(&self, _: &str) -> bool {
+        true
     }
     fn id(&self, _: &str) -> Option<String> {
         None
@@ -33,22 +36,11 @@ impl World for Disk {
     fn changed(&self, _: &HashMap<String, String>) {}
 }
 
-struct Room(PathBuf);
-impl Drop for Room {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-fn room() -> (Room, Keep, Disk) {
-    let dir = std::env::temp_dir().join(format!("mk-autocmd-{}", unique()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let keep = Keep::open(&dir);
+fn room() -> (TempDir, Keep, Disk) {
+    let dir = TempDir::new("auto-cmd");
+    let keep = Keep::open(dir.path());
     let shape = Shape { size: 5, time: 1 };
-    (
-        Room(dir),
-        keep,
-        Disk(vec![(r"D:\เข้า\เก่า.mkv".into(), shape)]),
-    )
+    (dir, keep, Disk(vec![(r"D:\เข้า\เก่า.mkv".into(), shape)]))
 }
 
 fn folder(dir: &str) -> Folder {

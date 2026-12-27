@@ -11,6 +11,7 @@ export const DISC = {
   go: "[data-disc-go]",
   stop: "[data-disc-stop]",
   step: "[data-disc-copying]",
+  told: "[data-disc-told]",
   bad: "[data-disc-bad]",
   failed: "[data-disc-failed]",
 };

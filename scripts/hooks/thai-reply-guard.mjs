@@ -3,7 +3,7 @@
 //   ① ~/.claude/hooks/thai-guard.mjs ของเครื่อง รพ. (17 ต.ค. 2569 "กฎก็มีทำไมไม่อ่าน ไปตั้งกฎนี้ให้มันบังคับกว่านี้")
 //      เอามา ตรวจสามจังหวะ ดูทั้งรอบคำตอบ จับทั้งก้อน ข้ามผู้ช่วยย่อย
 //   ② scripts/hooks/thai-reply-guard.mjs ของชั้นหนัง (BUGS ข้อ 465 502 515 528)
-//      เอามา จับรายบรรทัด คำโครงสร้างประโยค ไม่จับชื่อเทคนิค แก้แล้วไม่กันซ้ำ มีตัวตรวจ scripts/check-thai-reply-guard.mjs
+//      เอามา คำโครงสร้างประโยค ไม่จับชื่อเทคนิค (จับรายบรรทัดเลิกใช้ 27 ธ.ค. 2569 ดูทั้งข้อความแทน BUGS ข้อ 1253) แก้แล้วไม่กันซ้ำ มีตัวตรวจ scripts/check-thai-reply-guard.mjs
 //   ปิดรู ① บรรทัดอังกฤษสั้นในข้อความไทยหลุด แก้เป็นไทยแล้วยังโดนกันตอนจบ ② โดนกันแล้วไม่แก้แต่เรียกเครื่องมือต่อ หลุด
 // 🔴 สองที่อยู่เป็นไฟล์เดียวกันทุกตัวอักษร ~/.claude/hooks/thai-guard.mjs กับ scripts/hooks/thai-reply-guard.mjs แก้แล้วคัดลอกทับอีกที่
 //    เครื่องที่มีตัวในบ้านแล้ว ตัวในโปรเจกต์หลบเอง ไม่ทำงานซ้อน · 🔴 ห้ามถอด ห้ามแก้ให้หลวมลงเอง (พี่กันสั่ง)
@@ -14,8 +14,8 @@
 //                  (BUGS ข้อ 609 610 · พี่กันสั่ง "เราเป้นคนสั่งหยุดงานเท่านั้น" เดิมกันด้วยรหัสออก 2 ข้อความที่พิมพ์คู่กับเครื่องมือยังไม่ขึ้นไฟล์ แก้เป็นไทยแล้วตัวกันมองไม่เห็น กันซ้ำจนงานหยุด)
 //   post           ใช้เครื่องมือเสร็จ มีอังกฤษที่เพิ่งพิมพ์ เตือน
 //   stop (ไม่ใส่)   ก่อนจบคำตอบ มีอังกฤษที่ยังไม่แก้ ไม่ให้จบ
-// ตรวจทั้งข้อความที่ตอบและข้อความความคิดที่ขึ้นจอ (ชั้นหนัง BUGS ข้อ 830 พี่กันเคาะ 21 ธ.ค. 2569 "ตรวจด้วย")
-//   ความคิดแก้ย้อนหลังไม่ได้ ข้อความไทยที่ตามมาถือว่าแก้แล้ว เหมือนข้อความตอบ
+// 🔴 ตรวจเฉพาะข้อความที่ตอบ ห้ามกลับไปตรวจความคิด · สั่งให้เล่าหรือเขียนความคิดใหม่ ระบบความปลอดภัยของ Claude อ่านเป็นการขอดูความคิดภายใน
+//   แล้วบล็อกทั้งแชท (ชั้นหนัง BUGS ข้อ 1251 1274 พี่กันสั่งแก้ 27 ธ.ค. 2569 · เดิมตรวจตามข้อ 830)
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from "fs";
 import { createHash } from "crypto";
 import { homedir, tmpdir } from "os";
@@ -60,37 +60,40 @@ export const EN_STOP = new Set(
   ),
 );
 
-/** บรรทัดที่เป็นภาษาอังกฤษ
- * ① คำอังกฤษตั้งแต่ 3 คำและไม่มีอักษรไทย
- * ② ประโยคอังกฤษที่แปะคำไทยไว้นิดเดียว คำอังกฤษที่เป็นประโยคตั้งแต่ 5 คำ และตัวอักษรของคำเหล่านั้นมากกว่าอักษรไทยสองเท่า (BUGS ข้อ 521 เกณฑ์ 4 คำจับบรรทัดไทยที่มีชื่อคำสั่ง just check just audit ผิด)
- * (BUGS ข้อ 502 เดิมมีแค่ ① ประโยคอย่าง While the tests run, แคลร์ will update BUGS หลุดผ่านเพราะมีคำว่า แคลร์ คำเดียว) */
-export function englishLines(text) {
-  const out = [];
-  const raw = text.split("\n");
-  const prose = proseLines(text);
-  for (let i = 0; i < prose.length; i++) {
-    const l = prose[i];
-    // นับเฉพาะพยัญชนะกับสระหลักของไทย สระบนล่างกับวรรณยุกต์ไม่นับ ข้อความไทยไม่พองเกินจริง (Gemini เสนอ BUGS ข้อ 528)
-    const thai = (l.match(/[\u0E00-\u0E7F]/g) ?? []).filter(
-      (c) => !/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(c),
-    ).length;
-    const w = proseWords(l);
-    const stops = w.filter((x) => EN_STOP.has(x.toLowerCase())).length;
-    const iStart = /^\s*(?:[-*>]\s*|\d+\.\s*)?I(?:'m|'ll|'ve|'d)?\s/.test(l);
-    let bad;
-    if (thai === 0) {
-      // ชื่อฟังก์ชันชื่อไฟล์คำเดียวไม่นับ (ใช้ proseWords ด้วย) · บรรทัดตาราง (รายชื่อนักแสดง) นับเฉพาะเมื่อมีคำโครงสร้างประโยค (แคลร์ปรับเพิ่ม)
-      if (l.trim().startsWith("|")) bad = w.length >= 2 && stops >= 1;
-      else bad = w.length >= 3 || (w.length >= 2 && stops >= 1) || (iStart && w.length >= 1);
-    } else bad = (w.length >= 5 && w.join("").length > thai * 2) || (w.length >= 3 && stops >= 2);
-    if (bad) out.push((raw[i] ?? l).trim().slice(0, 120));
-  }
-  return out;
+/** ข้อความที่อังกฤษกินตั้งแต่เท่านี้ของตัวอักษรทั้งหมด นับว่าตอบเป็นอังกฤษ */
+const EN_SHARE = 0.9;
+
+/** บรรทัดที่เหลือไว้นับภาษา · ตัดแถวตาราง ชื่อปุ่มหรือคำที่ยกมาในตัวหนาและเครื่องหมายคำพูด
+ * และชื่อกับคำลงท้ายไทยที่แปะในประโยคอังกฤษได้ (Now แคลร์ will wait ยังเป็นอังกฤษ) */
+const countLines = (text) =>
+  proseLines(text).map((l) =>
+    l.trim().startsWith("|")
+      ? ""
+      : l.replace(/\*\*[^*]+\*\*|"[^"]*"|“[^”]*”|«[^»]*»/g, " ").replace(/แคลร์|พี่กัน|โอเค|รับทราบ|ค่ะ|คะ|นะ/g, " "),
+  );
+
+/** บรรทัดที่ผิดของข้อความหนึ่งก้อน ว่าง = ผ่าน
+ * ดูทั้งข้อความ ไม่จับรายบรรทัด เตือนเฉพาะข้อความที่เป็นอังกฤษเกือบทั้งก้อน · คำเฉพาะ ชื่อปุ่ม หรือบรรทัดอังกฤษในคำตอบไทยไม่นับ
+ * (BUGS ข้อ 1253 พี่กัน "มันควรเตือนตอนตอบมาเป้นภาษษอังกิดแยบบเกือบ 100% สิวะ อย่ามายุ่งกับคำเฉพาะัสิวะ") */
+export function badOf(text) {
+  const raw = String(text).split("\n");
+  const rows = countLines(String(text));
+  const words = rows.flatMap(proseWords);
+  // ประโยคมีคำตัวเล็กเสมอ ชื่อคนหรือชื่อเฉพาะล้วน (Linear Log · Ono Rikka) ไม่มี
+  const lower = words.some((w) => /^[a-z]/.test(w));
+  const sentence =
+    words.length >= 3 ||
+    words.some((w) => EN_STOP.has(w.toLowerCase())) ||
+    /^\s*I(?:'m|'ll|'ve|'d)?\s/.test(rows.join(" "));
+  if (!lower || !sentence) return [];
+  const latin = words.join("").length;
+  const thai = (rows.join("").match(/[\u0E01-\u0E2E\u0E30\u0E32\u0E33\u0E40-\u0E46]/g) ?? []).length;
+  if (latin < (latin + thai) * EN_SHARE) return [];
+  return raw.filter((_, i) => proseWords(rows[i]).length).map((l) => l.trim().slice(0, 120));
 }
 
-/** ข้อความที่แคลร์พิมพ์กับข้อความความคิด จากหนึ่งบรรทัดของบันทึกบทสนทนา · kind คือ text หรือ thinking
- * ความคิดที่ระบบซ่อนเนื้อไว้ (ข้อความว่าง) ไม่นับ · ไม่อ่านเครื่องมือกับผู้ช่วยย่อย */
-export function assistantParts(line) {
+/** ข้อความที่แคลร์พิมพ์ถึงพี่กัน จากหนึ่งบรรทัดของบันทึกบทสนทนา · ไม่อ่านความคิด เครื่องมือ กับผู้ช่วยย่อย */
+export function assistantTexts(line) {
   let j;
   try {
     j = JSON.parse(line);
@@ -100,38 +103,10 @@ export function assistantParts(line) {
   if (j?.type !== "assistant" || j?.isSidechain) return [];
   const c = j?.message?.content;
   if (!Array.isArray(c)) return [];
-  return c.flatMap((b) => {
-    if (b?.type === "text" && typeof b.text === "string") return [{ kind: "text", text: b.text }];
-    if (b?.type === "thinking" && typeof b.thinking === "string" && b.thinking.trim())
-      return [{ kind: "thinking", text: b.thinking }];
-    return [];
-  });
+  return c.filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text);
 }
 
-/** เฉพาะข้อความที่แคลร์พิมพ์ถึงพี่กัน */
-export const assistantTexts = (line) =>
-  assistantParts(line)
-    .filter((x) => x.kind === "text")
-    .map((x) => x.text);
-
-/** ทั้งก้อนเป็นอังกฤษ · ไม่มีไทยเลยแต่มีอังกฤษตั้งแต่ 12 ตัว หรืออังกฤษตั้งแต่ 80 ตัวและมากกว่าไทยสามเท่า
- * นับเฉพาะคำที่เป็นประโยค ชื่อเทคนิคไม่นับ รายชื่อไฟล์หรือตารางชื่อล้วนไม่โดน · จับก้อนยาวที่แต่ละบรรทัดไม่ถึงเกณฑ์ */
-export function englishBlock(text) {
-  const rows = proseLines(String(text)).filter((l) => !l.trim().startsWith("|"));
-  const thai = (rows.join("\n").match(/[\u0E00-\u0E7F]/g) ?? []).length;
-  const words = rows.flatMap(proseWords);
-  const latin = words.join("").length;
-  return (thai === 0 && latin >= 12 && words.length >= 3) || (latin >= 80 && latin > thai * 3);
-}
-
-/** บรรทัดที่ผิดของข้อความหนึ่งก้อน ว่าง = ภาษาไทย */
-export function badOf(text) {
-  const l = englishLines(String(text));
-  if (l.length) return l;
-  return englishBlock(text) ? [String(text).replace(/\s+/g, " ").trim().slice(0, 120)] : [];
-}
-
-/** ข้อความกับความคิดของแคลร์ในรอบนี้ ตั้งแต่ข้อความล่าสุดของพี่กัน เรียงเก่าไปใหม่ */
+/** ข้อความของแคลร์ในรอบนี้ ตั้งแต่ข้อความล่าสุดของพี่กัน เรียงเก่าไปใหม่ */
 export function roundTexts(path) {
   const fd = openSync(path, "r");
   let buf, cut;
@@ -158,7 +133,7 @@ export function roundTexts(path) {
     if (r?.isSidechain || r?.message?.model === "<synthetic>") continue;
     const c = r?.message?.content;
     if (r?.type === "user" && (typeof c === "string" || (Array.isArray(c) && c.some((x) => x?.type === "text")))) break;
-    out.unshift(...assistantParts(rows[i]).filter((x) => x.text.trim()));
+    out.unshift(...assistantTexts(rows[i]).filter((x) => x.trim()));
   }
   return out;
 }
@@ -234,10 +209,9 @@ async function main() {
   // เตือนหรือกันไปแล้ว และมีข้อความไทยตามมา = แก้แล้ว · ยังไม่มีไทยตามมา = ยังไม่แก้
   const open = all
     .map((x, i) => ({
-      id: mark(x.text),
-      kind: x.kind,
-      bad: badOf(x.text),
-      answered: all.slice(i + 1).some((y) => y.kind === "text" && thaiText(y.text)),
+      id: mark(x),
+      bad: badOf(x),
+      answered: all.slice(i + 1).some(thaiText),
     }))
     .filter((x) => x.bad.length && !(x.id in st.seen && x.answered));
 
@@ -249,10 +223,10 @@ async function main() {
     process.stdout.write(
       JSON.stringify({
         // ขึ้นบนจอให้พี่กันเห็นด้วย ไม่ใช่เตือนแคลร์คนเดียว (BUGS ข้อ 945 พี่กัน "ก็ให้มันเตือน เเต่เห้นเเล้วมันไม่เตือนอะไรเบลย")
-        systemMessage: `⚠️ ตัวกันภาษา: ${whatOf(fresh)}ของแคลร์หลุดเป็นภาษาอังกฤษ «${fresh.at(-1).bad[0]}»`,
+        systemMessage: `⚠️ ตัวกันภาษา: ${WHAT}หลุดเป็นภาษาอังกฤษ «${fresh.at(-1).bad[0]}»`,
         hookSpecificOutput: {
           hookEventName: "PostToolUse",
-          additionalContext: `🔴🔴 ${whatOf(fresh)}ที่เพิ่งขึ้นจอเป็นภาษาอังกฤษ: «${fresh.at(-1).bad[0]}» · ผิดกฎบนสุดข้อที่สาม · คิดและพิมพ์ต่อจากนี้เป็นภาษาไทย ข้อความถัดไปบอกพี่กันเป็นภาษาไทยว่าเขียนว่าอะไร`,
+          additionalContext: `🔴🔴 ${WHAT}ที่เพิ่งขึ้นจอเป็นภาษาอังกฤษ: «${fresh.at(-1).bad[0]}» · ผิดกฎบนสุดข้อที่สาม · พิมพ์ต่อจากนี้เป็นภาษาไทย ข้อความถัดไปบอกพี่กันเป็นภาษาไทยว่าเขียนว่าอะไร`,
         },
       }),
     );
@@ -269,10 +243,10 @@ async function main() {
     process.stdout.write(
       JSON.stringify({
         // ขึ้นบนจอให้พี่กันเห็นด้วย ไม่ใช่เตือนแคลร์คนเดียว (BUGS ข้อ 945 พี่กัน "ก็ให้มันเตือน เเต่เห้นเเล้วมันไม่เตือนอะไรเบลย")
-        systemMessage: `⚠️ ตัวกันภาษา: ${whatOf(hit)}ของแคลร์หลุดเป็นภาษาอังกฤษ ${bad.length} บรรทัด «${bad[0]}»`,
+        systemMessage: `⚠️ ตัวกันภาษา: ${WHAT}หลุดเป็นภาษาอังกฤษ ${bad.length} บรรทัด «${bad[0]}»`,
         hookSpecificOutput: {
           hookEventName: "PreToolUse",
-          additionalContext: `🔴🔴 ${whatOf(hit)}ก่อนเรียกเครื่องมือเป็นภาษาอังกฤษ ${bad.length} บรรทัด (กฎบนสุดข้อที่สาม)\n${listOf(bad)}\nข้อความถัดไปบอกพี่กันเป็นภาษาไทยว่าบรรทัดนั้นเขียนว่าอะไร ไม่ยกคำอังกฤษมาซ้ำ งานทำต่อได้`,
+          additionalContext: `🔴🔴 ${WHAT}ก่อนเรียกเครื่องมือเป็นภาษาอังกฤษ ${bad.length} บรรทัด (กฎบนสุดข้อที่สาม)\n${listOf(bad)}\nข้อความถัดไปบอกพี่กันเป็นภาษาไทยว่าบรรทัดนั้นเขียนว่าอะไร ไม่ยกคำอังกฤษมาซ้ำ งานทำต่อได้`,
         },
       }),
     );
@@ -291,18 +265,12 @@ async function main() {
   process.stdout.write(
     JSON.stringify({
       decision: "block",
-      reason: `🔴🔴 ${whatOf(open)}เป็นภาษาอังกฤษ ${bad.length} บรรทัด ผิดกฎบนสุดข้อที่สาม (สกิล working-with-gun · ชั้นหนัง BUGS ข้อ 465 598 830) ทุกบรรทัดที่ขึ้นจอต้องเป็นภาษาไทย รวมความคิดกับบรรทัดสั้นคั่นระหว่างงาน\n${listOf(bad)}\nห้ามจบคำตอบ เขียนเนื้อหาของบรรทัดเหล่านั้นใหม่เป็นภาษาไทยก่อน`,
+      reason: `🔴🔴 ${WHAT}เป็นภาษาอังกฤษ ${bad.length} บรรทัด ผิดกฎบนสุดข้อที่สาม (สกิล working-with-gun · ชั้นหนัง BUGS ข้อ 465 598 830) ทุกบรรทัดที่ขึ้นจอต้องเป็นภาษาไทย รวมบรรทัดสั้นคั่นระหว่างงาน\n${listOf(bad)}\nห้ามจบคำตอบ เขียนเนื้อหาของบรรทัดเหล่านั้นใหม่เป็นภาษาไทยก่อน เฉพาะบรรทัดที่ผิด ไม่ต้องตอบซ้ำทั้งคำตอบ`,
     }),
   );
 }
 
-/** บอกว่าเป็นความคิดหรือข้อความตอบ */
-const whatOf = (xs) =>
-  xs.every((x) => x.kind === "thinking")
-    ? "ความคิดของแคลร์"
-    : xs.some((x) => x.kind === "thinking")
-      ? "ข้อความกับความคิดของแคลร์"
-      : "ข้อความที่แคลร์พิมพ์ถึงพี่กัน";
+const WHAT = "ข้อความที่แคลร์พิมพ์ถึงพี่กัน";
 const listOf = (bad) =>
   bad
     .slice(0, 4)

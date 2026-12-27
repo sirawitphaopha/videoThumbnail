@@ -18,7 +18,14 @@ export type WatchFolder = {
   /** ใส่คิวไปแล้วกี่ไฟล์ */
   added: number;
 };
-export type AfterCommand = { on: boolean; tool: string; args: string[]; when: "each" | "all" };
+export type AfterCommand = {
+  on: boolean;
+  tool: string;
+  args: string[];
+  when: "each" | "all";
+  /** ขนาดกับเวลาแก้ของโปรแกรมตอนยืนยัน Rust จดเอง หน้าจอไม่ต้องส่ง */
+  stamp?: [number, number] | null;
+};
 export type EncodeAuto = {
   folders: (WatchFolder & { trouble: string | null })[];
   command: AfterCommand;

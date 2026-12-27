@@ -8,7 +8,7 @@ import { okValue } from "./make-encode-fields/shape.mjs";
 const DATA = "src/lib/encode/data",
   FIELDS = process.argv.find((a) => a.startsWith("--fields="))?.slice(9) ?? `${DATA}/fields`,
   TABS = ["main", "frame", "rate", "analysis", "misc"],
-  KINDS = ["switch", "number", "choice", "text", "file", "parts", "matrix"],
+  KINDS = ["switch", "number", "choice", "text", "file", "parts", "matrix", "times"],
   THAI = /[ก-๙]/;
 const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 let pass = 0,
