@@ -77,29 +77,33 @@ impl Ours {
             actlog::note("จดไดรฟ์ของ ISO ที่เปิดไว้ไม่ได้", &e.to_string());
         }
     }
+
+    /// อ่านที่จดไว้รอบก่อนแล้วถอดให้ ที่ถอดไม่หลุดจำต่อ
+    fn sweep(&mut self, ledger: PathBuf) {
+        let old: Vec<(PathBuf, i64)> = std::fs::read(&ledger)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        self.ledger = Some(ledger);
+        for (iso, since) in &old {
+            if let Err(why) = asked(&format!("{SWEEP}\n{CLOSE}"), iso, *since) {
+                actlog::note("ถอดไดรฟ์ของ ISO ที่ค้างจากรอบก่อนไม่ได้", &why);
+                let open = Open {
+                    users: 0,
+                    since: *since,
+                };
+                self.discs.insert(iso.clone(), open);
+            }
+        }
+        if !old.is_empty() {
+            self.save();
+        }
+    }
 }
 
 /// ถอดไดรฟ์ที่ค้างจากรอบที่โปรแกรมล้ม เรียกครั้งเดียวตอนเปิดโปรแกรม ในเธรดของตัวเอง
 pub fn init(ledger: PathBuf) {
-    let mut ours = OURS.lock_or_recover();
-    let old: Vec<(PathBuf, i64)> = std::fs::read(&ledger)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    ours.ledger = Some(ledger);
-    for (iso, since) in &old {
-        if let Err(why) = asked(&format!("{SWEEP}\n{CLOSE}"), iso, *since) {
-            actlog::note("ถอดไดรฟ์ของ ISO ที่ค้างจากรอบก่อนไม่ได้", &why);
-            let open = Open {
-                users: 0,
-                since: *since,
-            };
-            ours.discs.insert(iso.clone(), open);
-        }
-    }
-    if !old.is_empty() {
-        ours.save();
-    }
+    OURS.lock_or_recover().sweep(ledger);
 }
 
 fn windows(script: &str, iso: &Path) -> Result<String, String> {

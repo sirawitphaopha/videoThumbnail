@@ -98,20 +98,30 @@ fn a_disc_left_by_a_crash_is_let_go() {
     let _let_go = LetGo(&iso);
     let ledger = dir.path().join("disc-mounted.json");
     let left = |since: i64| std::fs::write(&ledger, serde_json::to_vec(&[(&iso, since)]).unwrap());
+    // ทะเบียนของเทสนี้เอง ใช้ชุดกลางแล้วเทสอื่นที่รันพร้อมกันเขียนทับที่จดไว้ก่อนได้อ่าน (BUGS ข้อ 1285.1)
+    let mut ours = Ours {
+        ledger: None,
+        discs: BTreeMap::new(),
+    };
     windows(OPEN, &iso).unwrap();
     left(1).unwrap();
-    init(ledger.clone());
+    ours.sweep(ledger.clone());
     assert!(attached(&iso), "จดไว้ก่อนเปิดเครื่องรอบนี้ ไดรฟ์ที่เปิดอยู่เป็นของผู้ใช้");
     left(now()).unwrap();
-    init(ledger.clone());
-    let still = OURS.lock_or_recover().discs.contains_key(&iso);
+    ours.sweep(ledger.clone());
+    let still = ours.discs.contains_key(&iso);
     assert!(!attached(&iso), "ถอดไม่หลุดแล้วจำไว้ไหม {still}");
-    // จดตอนเปิด ลบชื่อออกตอนถอด
-    let noted = || std::fs::read_to_string(&ledger).unwrap();
+    // จดตอนเปิด ลบชื่อออกตอนถอด · ชุดกลางมีแผ่นของเทสอื่นปนได้ ดูเฉพาะแผ่นนี้
+    OURS.lock_or_recover().ledger = Some(ledger.clone());
+    let noted = || {
+        let all: Vec<(PathBuf, i64)> =
+            serde_json::from_slice(&std::fs::read(&ledger).unwrap()).unwrap();
+        all.iter().any(|(path, _)| *path == iso)
+    };
     let opened = Opened::at(&iso).unwrap();
-    assert!(noted().contains("ลอง"), "{}", noted());
+    assert!(noted());
     drop(opened);
-    assert!(!noted().contains("ลอง"), "{}", noted());
+    assert!(!noted());
     OURS.lock_or_recover().ledger = None;
 }
 

@@ -8,10 +8,9 @@ import Dialog from "../../components/Dialog";
 import Dropdown from "../../components/Dropdown";
 import { IbSave, IcClose } from "../../components/icons";
 import { useToast } from "../../components/Toasts";
-import { canonName } from "../../lib/actressAlias";
 import { PROFILES_CHANGED } from "../../lib/actressProfiles";
 import { javApi, type ActressProfile } from "../../lib/api";
-import { reloadJavMeta, useJavMeta } from "../../lib/javMeta";
+import { actressLabel, reloadJavMeta, useJavMeta } from "../../lib/javMeta";
 import { EV_PROFILE_READ, PROFILE_REVIEW, type ViewPick } from "../../lib/profileReview";
 import { useSettings } from "../../lib/settings";
 import { useDailySiteHealth } from "../../lib/siteHealth";
@@ -45,7 +44,7 @@ export default function JavProfileReview() {
       [
         ...new Set(
           Object.values(jav.map)
-            .flatMap((m) => (m.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji)))
+            .flatMap((m) => (m.actresses ?? []).map((a) => actressLabel(a)))
             .filter(Boolean),
         ),
       ].sort(),

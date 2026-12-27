@@ -113,6 +113,28 @@ check(
   nw.panelBtns,
 );
 
+// คนละคนที่ชื่อโรมันตรงกัน คันจิกับเลข DMM ต่างกัน ต้องได้การ์ดคนละใบ เดิมหน้านี้รวมด้วยชื่อโรมันตรง ๆ คนที่สองหายทั้งใบ (BUGS ข้อ 953.6)
+const twin = await p.evaluate(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.querySelector(".javact-back")?.click();
+  const one = (kanji, dmmId) => ({ name: kanji, romaji: "Natsume Iroha", kanji, aliases: [], dmmId });
+  const m = window.__aliasMeta;
+  m.av2.actresses.push(one("夏目彩春", 1021359));
+  m.av3.actresses.push(one("夏目いろは", 1076931));
+  // หลังแก้ไฟล์ vite แจกที่อยู่ใหม่ (?t=) ต้องหยิบชุดที่หน้าใช้อยู่ ไม่งั้นได้ตัวเก็บข้อมูลคนละชุด
+  const src = performance.getEntriesByType("resource").find((r) => r.name.includes("/src/lib/javMeta.tsx")).name;
+  await (await import(src)).reloadJavMeta();
+  await w(900);
+  return [...document.querySelectorAll(".javact-card .javact-name")]
+    .map((e) => e.title)
+    .filter((t) => t.startsWith("Natsume"));
+});
+check(
+  "953.6 คนละคนที่ชื่อโรมันตรงกันมีการ์ดคนละใบ คนที่สองต่อคันจิท้ายชื่อ",
+  twin.join() === "Natsume Iroha,Natsume Iroha (夏目いろは)",
+  twin,
+);
+
 check("ไม่มีข้อผิดพลาดในหน้า", errs.length === 0, errs);
 
 await b.close();

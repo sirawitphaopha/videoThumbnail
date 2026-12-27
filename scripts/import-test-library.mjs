@@ -6,7 +6,7 @@
 //   names     ย้ายประวัติที่เคยบันทึกใต้ชื่อลำดับผิดไปชื่อที่จัดแล้ว (ตัวย้ายชื่อหลักของโปรแกรม)
 //   sites     ข้อมูลของแต่ละเว็บแยกกันพร้อมหน้าเว็บดิบ ให้หน้าเทียบข้อมูลจากเว็บ (jav_site_put BUGS ข้อ 987.5) เรียกแยกได้ ไม่แตะข้อมูลหนัง
 //   link      ผูกปกที่ระบบมั่นใจ ที่ไม่มั่นใจเอาออกจากชั้นรอตรวจทาน แบบหน้าต่างดึงทีละหลายเรื่อง
-// ใช้: node scripts/import-test-library.mjs meta|names|profiles|covers|link|sites [จำนวนเรื่องที่ลอง] ลำดับ meta names profiles covers link
+// ใช้: node scripts/import-test-library.mjs meta|names|profiles|covers|link|sites [จำนวนเรื่องที่ลอง] [--dry] [--reader=ts4] ลำดับ meta names profiles covers link
 // ต่อโปรแกรมแบบปิดตัวกันค่าตั้ง (settings-guard.mjs) เพราะขั้น profiles ตั้งรูปหลักของนักแสดงในค่าตั้ง ตัวกันจะคืนค่าทิ้ง
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,8 +15,12 @@ import { SITE_ORDER, mergeMeta, toMeta } from "./lib/import-merge.mjs";
 
 const ROOT = "test-media/ผลลอง-720/ทั้งคลัง";
 const LIB = "E:\\AV เทส2";
-const [step, limitArg] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [step, limitArg] = args.filter((a) => !a.startsWith("--"));
 const limit = Number(limitArg) || Infinity;
+/** --dry คำนวณแล้วเทียบกับของเดิม ไม่บันทึก · --reader=ts4 ใช้ตัวแปลงชื่อรุ่นนี้เฉพาะรอบนี้ ไม่แก้ค่าตั้ง (BUGS ข้อ 953.5) */
+const dry = args.includes("--dry");
+const readerArg = args.find((a) => a.startsWith("--reader="))?.slice(9);
 const jsonl = (p) =>
   readFileSync(p, "utf8")
     .split("\n")
@@ -64,6 +68,9 @@ async function movies() {
   return out;
 }
 
+/** ประวัติจากมินนาโนที่ดึงสำเร็จ */
+const minnano = () => jsonl(join(ROOT, "ตัวแปลง/v4/minnano.jsonl")).filter((r) => r.result?.kind === "profile");
+
 /** ข้อมูลรวมของทุกเรื่อง เรียงเว็บตามลำดับของตัวดึง */
 function merged() {
   const bySite = new Map();
@@ -94,12 +101,62 @@ function localCovers() {
   return out;
 }
 
+const CHECKED = [
+  "titleOrig",
+  "titleEn",
+  "releaseDate",
+  "studio",
+  "label",
+  "series",
+  "director",
+  "runtime",
+  "rating",
+  "plot",
+  "coverUrl",
+  "tags",
+];
+const filled = (v) => (Array.isArray(v) ? v.length > 0 : !!String(v ?? "").trim());
+/** จดว่าเรื่องนี้ต่างจากของเดิมช่องไหน ช่องไหนเคยมีแล้วจะหาย และชื่อโรมันของคันจิเดียวกันเปลี่ยนไหม */
+function tally(t, old, next) {
+  const add = (k, v) => (t[k] ??= []).push(v);
+  if (!old) return add("เรื่องใหม่", next.code);
+  for (const k of CHECKED) {
+    if (JSON.stringify(old[k]) === JSON.stringify(next[k])) continue;
+    add(`เปลี่ยน ${k}`, next.code);
+    if (filled(old[k]) && !filled(next[k])) add(`หาย ${k}`, next.code);
+  }
+  if (next.actresses.length < old.actresses.length) add("นักแสดงน้อยลง", next.code);
+  for (const a of next.actresses) {
+    add("แถวนักแสดง", 1);
+    if (a.dmmId) add("มีเลข DMM", 1);
+    if (/[（(]/.test(a.kanji)) add("ยังมีวงเล็บ", next.code);
+    const was = a.kanji && old.actresses.find((x) => x.kanji.split(/[（(]/)[0].trim() === a.kanji);
+    if (was && was.romaji !== a.romaji) add("ชื่อโรมันเปลี่ยน", `${a.kanji} ${was.romaji} → ${a.romaji}`);
+  }
+}
+function report(t, reader) {
+  console.log(`ตัวแปลงชื่อ ${reader}`);
+  for (const [k, v] of Object.entries(t)) {
+    const uniq = [...new Set(v)];
+    const list = typeof v[0] === "string" ? ` · ${uniq.slice(0, k === "ชื่อโรมันเปลี่ยน" ? 200 : 6).join(" | ")}` : "";
+    console.log(
+      `  ${k} ${v.length}${uniq.length > 1 && uniq.length !== v.length ? ` (ไม่ซ้ำ ${uniq.length})` : ""}${list}`,
+    );
+  }
+}
+
 // ทำตามทางของหน้าต่างดึงทีละหลายเรื่อง (useJavBatch.ts กับ javBatchSave.ts) ทุกขั้น (BUGS ข้อ 953.4 พี่กัน "มึงเเค่ทำตามโฟลโปรแกรม")
 // รวมผลหลายเว็บ → ขั้นหลังรวมผลของตัวดึง (jav_meta_tidy จัดชื่อนักแสดงนามสกุลก่อน ล้างชื่อค่าย แก้คำเซ็นเซอร์) → เติมแท็กเวอร์ชันจากชื่อไฟล์ → บันทึก
 async function stepMeta() {
   const get = merged();
   const label = await c.evaluate(`import("/src/lib/api/jav.ts").then((j) => j.EDITION_LABEL)`);
-  const reader = (await invoke("get_settings")).settings.javNameReader ?? "ts1";
+  const reader = readerArg ?? (await invoke("get_settings")).settings.javNameReader ?? "ts4";
+  // ตัวแปลงชื่อใช้ประวัติของทุกคนที่ดึงได้ รวมคนที่ยังไม่ได้เอาเข้าโปรแกรม ไม่ต้องรอขั้น profiles
+  const known = { ...(await invoke("jav_actress_profiles")) };
+  for (const r of minnano()) known[r.pageUrl] = r.result.profile;
+  await c.evaluate(`(window.__importProfiles = ${JSON.stringify(known)}, true)`);
+  const before = new Map((await invoke("jav_meta_list")).map((m) => [m.movieId, m]));
+  const changed = {};
   let ok = 0,
     none = 0;
   const list = (await movies()).slice(0, limit);
@@ -112,19 +169,21 @@ async function stepMeta() {
     const base = await invoke("jav_meta_tidy", { meta: { ...meta, movieId: m.id, code: m.code } });
     // ตัวแปลงชื่อรุ่นฝั่ง TS ที่เลือกในหน้าตั้งค่า แบบ javApi.fetchOne · รุ่นฝั่ง Rust jav_meta_tidy ทำให้แล้ว (BUGS ข้อ 954)
     base.actresses = await c.evaluate(
-      `Promise.all([import("/src/lib/nameReaders.ts"), import("/src/lib/api/jav.ts")]).then(([nr, j]) => { nr.setNameReader(${JSON.stringify(reader)}); return nr.applyNameReader(${JSON.stringify(base.actresses)}, undefined, () => j.javApi.actressProfiles()); })`,
+      `import("/src/lib/nameReaders.ts").then((nr) => { return nr.applyNameReader(${JSON.stringify(base.actresses)}, ${JSON.stringify(reader)}, async () => window.__importProfiles); })`,
     );
     const extra = m.tags.map((t) => label[t] ?? t).filter((t) => !base.tags.includes(t));
-    await invoke("jav_meta_save", {
-      meta: { ...base, tags: [...extra, ...base.tags], code: m.code, updatedAt: new Date().toISOString() },
-    });
+    const next = { ...base, tags: [...extra, ...base.tags], code: m.code, updatedAt: new Date().toISOString() };
+    tally(changed, before.get(m.id), next);
+    if (!dry) await invoke("jav_meta_save", { meta: next });
     ok++;
   }
-  console.log(`ข้อมูลหนัง บันทึก ${ok} เรื่อง ไม่มีข้อมูลจากเว็บไหนเลย ${none} เรื่อง จาก ${list.length} เรื่อง`);
+  await c.evaluate(`delete window.__importProfiles`);
+  report(changed, reader);
+  console.log(`ข้อมูลหนัง ${dry ? "จะบันทึก" : "บันทึก"} ${ok} เรื่อง ไม่มีข้อมูลจากเว็บไหนเลย ${none} เรื่อง จาก ${list.length} เรื่อง`);
 }
 
 async function stepProfiles() {
-  const rows = jsonl(join(ROOT, "ตัวแปลง/v4/minnano.jsonl")).filter((r) => r.result?.kind === "profile");
+  const rows = minnano();
   const metas = await invoke("jav_meta_list");
   const cast = metas.flatMap((m) => m.actresses);
   // ชื่อที่โปรแกรมแสดงและใช้เก็บประวัติ เรียกตัวทำชื่อของโปรแกรมในหน้าที่เปิดอยู่ (โหมดพัฒนาโหลดโมดูลจาก Vite ตัวเดียวกับหน้าจอ)
@@ -208,22 +267,29 @@ async function stepCovers() {
 
 // ประวัติที่เคยบันทึกใต้ชื่อลำดับผิด (รอบแรกข้ามขั้นจัดชื่อ) ย้ายไปชื่อที่จัดแล้ว ด้วยตัวย้ายชื่อหลักของโปรแกรม แบบ fixOrderStep ใน lib/actressOrder.ts
 // ย้ายประวัติกับไฟล์รูป แล้วรูปที่เลือกใช้กับคนที่ชอบตามไปชื่อใหม่ (BUGS ข้อ 953.4)
+// ตัวแปลงรุ่นใหม่สะกดชื่อต่างจากเดิม เทียบคนด้วยคันจิอย่างเดียว ชื่อเดิมที่ยังมีคนในคลังใช้อยู่ไม่ย้าย (BUGS ข้อ 953.5)
 async function stepNames() {
+  // หน้าจอยังถือข้อมูลชุดก่อนเอาเข้า โหลดใหม่ก่อนให้ตัวทำชื่อเห็นชื่อปัจจุบัน
+  await c.evaluate(`import("/src/lib/javMeta.tsx").then((j) => j.reloadJavMeta())`);
   const prof = await invoke("jav_actress_profiles");
   const cast = (await invoke("jav_meta_list")).flatMap((m) => m.actresses);
   const settings = (await invoke("get_settings")).settings;
   const pairs =
-    await c.evaluate(`Promise.all([import("/src/lib/javMeta.tsx"), import("/src/lib/actressMain.ts")]).then(([j, am]) => {
+    await c.evaluate(`Promise.all([import("/src/lib/javMeta.tsx"), import("/src/lib/actressPeople.ts")]).then(([j, { bareKanji }]) => {
     const prof = ${JSON.stringify(prof)}, cast = ${JSON.stringify(cast)};
-    const key = (s) => s.toLowerCase().split(/\\s+/).filter(Boolean).sort().join(" ");
+    const mode = ${JSON.stringify(settings.javNameMode ?? "romaji")};
+    const used = new Set(cast.map((a) => j.actressLabel(a, mode)));
     const out = [];
     for (const [old, p] of Object.entries(prof)) {
-      const a = cast.find((x) => x.kanji && x.kanji === p.kanji);
-      const next = a && j.actressLabel(a, ${JSON.stringify(settings.javNameMode ?? "romaji")});
-      if (next && next !== old && key(next) === key(old) && !prof[next]) out.push([old, next]);
+      const k = bareKanji(p.kanji);
+      const a = !used.has(old) && k && cast.find((x) => bareKanji(x.kanji) === k);
+      const next = a && j.actressLabel(a, mode);
+      if (next && next !== old && !prof[next] && !out.some((x) => x[1] === next)) out.push([old, next]);
     }
     return out;
   })`);
+  console.log(pairs.map((x) => x.join(" → ")).join(" | "));
+  if (dry) return console.log(`จะย้ายประวัติ ${pairs.length} คน`);
   let cur = { photos: settings.javActressPhotos ?? {}, favs: settings.javFavActresses ?? [] };
   for (const [old, next] of pairs) {
     const moved = await invoke("jav_actress_set_main", { old, new: next });

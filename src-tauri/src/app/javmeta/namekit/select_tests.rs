@@ -108,3 +108,24 @@ fn foreign_name_keeps_site_spelling() {
     assert_eq!(read_one(4, &a, &p), "June Lovejoy");
     assert_eq!(read_one(2, &a, &p), "", "รุ่นอื่นคงชื่อเดิม");
 }
+
+/// มินนาโนพิมพ์ตัวเล็กมาบางคน ขึ้นต้นด้วยตัวใหญ่ทุกคำ (BUGS ข้อ 1163)
+#[test]
+fn v4_capitalises_every_word() {
+    let p = one_profile("岬ななみ", "みさきななみ", "misaki nanami");
+    let a = actress("岬ななみ", "みさきななみ", "");
+    assert_eq!(read_one(4, &a, &p), "Misaki Nanami");
+    let p = one_profile("森沢かな", "もりさわかな", "Morisawa kana");
+    let a = actress("森沢かな", "もりさわかな", "");
+    assert_eq!(read_one(4, &a, &p), "Morisawa Kana");
+}
+
+/// มินนาโนแบ่งคำต่างจากเว็บอื่นทั้งที่ตัวอักษรตรงกัน ใช้การแบ่งของเว็บอื่น · ไม่มีเว็บอื่นให้เทียบใช้ของมินนาโน (BUGS ข้อ 1163)
+#[test]
+fn v4_follows_the_split_other_sites_use() {
+    let p = one_profile("古知亜美莉", "こちあみり", "Kochia Miri");
+    let a = actress("古知亜美莉", "こちあみり", "Amiri Kochi");
+    assert_eq!(read_one(4, &a, &p), "Kochi Amiri");
+    let a = actress("古知亜美莉", "こちあみり", "");
+    assert_eq!(read_one(4, &a, &p), "Kochia Miri");
+}

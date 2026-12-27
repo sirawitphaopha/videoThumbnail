@@ -268,6 +268,8 @@ fn missing_fields_in_old_file_get_defaults() {
     assert_eq!(s.jpg_quality, 70);
     assert!(s.show_names);
     assert_eq!(s.view_mode, "grid");
+    // ไฟล์รุ่นเก่าไม่มีช่องนี้ ได้ตัวแปลงชื่อรุ่นล่าสุด (BUGS ข้อ 954.2)
+    assert_eq!(s.jav_name_reader, "ts4");
 }
 
 /// BUGS ข้อ 162.3 · คีย์ลัดที่ตั้งเองผ่านตัวกรอง รหัสกับคีย์ผิดรูปแบบหลุดออก รายการว่างคงไว้ (ปิดคีย์ของคำสั่งนั้น)

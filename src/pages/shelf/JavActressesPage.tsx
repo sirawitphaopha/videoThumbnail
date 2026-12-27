@@ -17,8 +17,8 @@ import {
 import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
-import { useJavMeta } from "../../lib/javMeta";
-import { actressIs, canonName, favPeople } from "../../lib/actressAlias";
+import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { actressIs, favPeople } from "../../lib/actressAlias";
 import JavActressBar, { NO_ACT_FILTER, type ActFilter } from "./JavActressBar";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { useSettings } from "../../lib/settings";
@@ -74,9 +74,7 @@ export default function JavActressesPage(p: { onOpenMovie: (id: string) => void;
   const actNames = useMemo(
     () => [
       ...new Set(
-        adultMovies
-          .flatMap((m) => (jav.map[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji)))
-          .filter(Boolean),
+        adultMovies.flatMap((m) => (jav.map[m.id]?.actresses ?? []).map((a) => actressLabel(a))).filter(Boolean),
       ),
     ],
     [adultMovies, jav.map],

@@ -233,7 +233,16 @@ async function renamed(f, item, onShelf) {
         .split("\\")
         .pop()
         .replace(/\.[^.]+$/, ""),
-    name = async (id, to) => (await invoke("rename_movie", { id, stem: to })).path;
+    // คิวเพิ่งอ่านไฟล์ที่เปลี่ยนชื่ออยู่ โปรแกรมบอกให้รอแล้วกดใหม่ ทำตามที่บอก (BUGS ข้อ 1283)
+    name = async (id, to, left = 40) => {
+      try {
+        return (await invoke("rename_movie", { id, stem: to })).path;
+      } catch (e) {
+        if (!left || !String(e.message ?? e).includes("inuse")) throw e;
+        await new Promise((r) => setTimeout(r, 250));
+        return name(id, to, left - 1);
+      }
+    };
   const made = await name(onShelf.id, `${stem(item.path)} ชื่อใหม่`);
   let now = await itemOf(f);
   check(`${f.side} เปลี่ยนชื่อไฟล์ที่แปลงแล้วรายการตามไป`, now?.path === made && now.here, { ได้: now?.path, ต้องได้: made });

@@ -9,7 +9,7 @@ import InfoTip from "../../components/InfoTip";
 import { tip } from "../../lib/tips";
 import { IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import { pickFile, thumbUrl, type ActressProfile, type JavMeta, type Movie } from "../../lib/api";
-import { getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { actressLabel, getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
 import { actressIs, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
 import JavActressCrop from "./JavActressCrop";
 import type { ActFilter } from "./JavActressBar";
@@ -85,9 +85,7 @@ export default function JavActressesView(p: {
     const favKeys = new Set(favs.map((n) => aliasKey(canonName(n))));
     const libNames = [
       ...new Set(
-        p.movies
-          .flatMap((m) => (p.javMap[m.id]?.actresses ?? []).map((a) => canonName(a.romaji || a.name || a.kanji)))
-          .filter(Boolean),
+        p.movies.flatMap((m) => (p.javMap[m.id]?.actresses ?? []).map((a) => actressLabel(a))).filter(Boolean),
       ),
     ]
       .filter((n) => !favKeys.has(aliasKey(n)))

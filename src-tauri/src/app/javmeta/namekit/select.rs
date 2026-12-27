@@ -72,6 +72,32 @@ fn reads_as(kana: &str, roman: &str) -> bool {
     loose_romaji(&kana_to_hepburn(kana, "")) == loose_romaji(roman)
 }
 
+/// เว็บอื่นแบ่งนามสกุลกับชื่อคนละที่ ทั้งที่ตัวอักษรตรงกัน · มินนาโนเขียน Kochia Miri เว็บอื่น Amiri Kochi ของ 古知亜美莉 (BUGS ข้อ 1163)
+fn splits_elsewhere(roman: &str, hints: &[String]) -> bool {
+    let words = |s: &str| -> Vec<String> { s.split_whitespace().map(loose_romaji).collect() };
+    let mine = words(roman);
+    let whole = mine.concat();
+    hints.iter().any(|hint| {
+        let theirs = words(hint);
+        let [a, b] = &theirs[..] else {
+            return false;
+        };
+        !(mine.contains(a) && mine.contains(b))
+            && [format!("{a}{b}"), format!("{b}{a}")].contains(&whole)
+    })
+}
+
+/// คำที่ขึ้นต้นด้วยตัวเล็กเป็นตัวใหญ่ มินนาโนพิมพ์มาแบบ misaki nanami บางคน (BUGS ข้อ 1163)
+fn cap_words(s: &str) -> String {
+    let mut starts = true;
+    s.chars()
+        .map(|c| {
+            let first = std::mem::replace(&mut starts, c.is_whitespace());
+            if first { c.to_ascii_uppercase() } else { c }
+        })
+        .collect()
+}
+
 /// แปลงชื่อหนึ่งคนตามรุ่น · ไม่มีคานะหรือแปลงไม่ได้ได้สตริงว่าง
 pub fn read_one(n: u8, a: &Actress, profiles: &BTreeMap<String, ActressProfile>) -> String {
     let (web_kana, roman) = from_profile(a, profiles).unwrap_or_default();
@@ -91,15 +117,15 @@ pub fn read_one(n: u8, a: &Actress, profiles: &BTreeMap<String, ActressProfile>)
     if kana.is_empty() {
         return String::new();
     }
-    if n >= 4 && !roman.is_empty() && reads_as(kana, roman) {
-        return roman.to_string();
-    }
     let hints: Vec<String> = [&a.romaji, &a.name]
         .into_iter()
         .chain(a.aliases.iter())
         .filter(|x| is_latin(x))
         .cloned()
         .collect();
+    if n >= 4 && !roman.is_empty() && reads_as(kana, roman) && !splits_elsewhere(roman, &hints) {
+        return cap_words(roman);
+    }
     reading(ver_of(n.min(3)), kana, &a.kanji, hints).romaji
 }
 

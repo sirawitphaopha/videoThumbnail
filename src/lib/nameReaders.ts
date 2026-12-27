@@ -20,8 +20,8 @@ export const NAME_READERS: [string, string][] = [
   ["rs3", "Rust รุ่น 3 ต่อชื่อจาก Javinizer"],
   ["rs4", "Rust รุ่น 4 ชื่อจาก minnano-av"],
 ];
-/** ค่าตั้งต้น ตัวที่โปรแกรมใช้อยู่ก่อนมีตัวเลือก */
-export const DEFAULT_READER = "ts1";
+/** ค่าตั้งต้น รุ่นล่าสุด (BUGS ข้อ 954.2) · ต้องตรงกับ jav_name_reader ใน src-tauri/src/app/store_defaults.rs */
+export const DEFAULT_READER = "ts4";
 
 let current = DEFAULT_READER;
 /** ค่าตั้งส่งมาจาก SettingsHost (lib/settings.tsx) */
@@ -73,6 +73,23 @@ export function fromProfile(a: Actress, profiles: Record<string, ActressProfile>
 /** ชื่อโรมันอ่านตรงกับคานะและเรียงนามสกุลก่อนไหม · มินนาโนพิมพ์ผิดหรือสลับลำดับบางคน Ksaragi Yuno ของ きさらぎゆの (BUGS ข้อ 985.1) */
 const readsAs = (kana: string, roman: string) => looseRomaji(kanaToHepburn(kana)) === looseRomaji(roman);
 
+/** เว็บอื่นแบ่งนามสกุลกับชื่อคนละที่ ทั้งที่ตัวอักษรตรงกัน · มินนาโนเขียน Kochia Miri เว็บอื่น Amiri Kochi ของ 古知亜美莉 (BUGS ข้อ 953.5) */
+function splitsElsewhere(roman: string, hints: string[]): boolean {
+  const words = (s: string) => s.trim().split(/\s+/).map(looseRomaji);
+  const mine = words(roman);
+  return hints
+    .map(words)
+    .some(
+      (w) =>
+        w.length === 2 &&
+        !w.every((x) => mine.includes(x)) &&
+        [w.join(""), [...w].reverse().join("")].includes(mine.join("")),
+    );
+}
+
+/** คำที่ขึ้นต้นด้วยตัวเล็กเป็นตัวใหญ่ มินนาโนพิมพ์มาแบบ misaki nanami บางคน (BUGS ข้อ 953.5) */
+const capWords = (s: string) => s.replace(/(^|\s)[a-z]/g, (x) => x.toUpperCase());
+
 /** แปลงชื่อหนึ่งคนตามรุ่นฝั่ง TS · ไม่มีคานะหรือแปลงไม่ได้ได้สตริงว่าง */
 export async function readTs(ver: number, a: Actress, profiles: Record<string, ActressProfile> = {}): Promise<string> {
   const web = fromProfile(a, profiles);
@@ -81,8 +98,8 @@ export async function readTs(ver: number, a: Actress, profiles: Record<string, A
   if (a.kanji.includes("・")) return ver >= 4 ? roman : "";
   const kana = (a.kana ?? "").trim() || (web?.kana.trim() ?? "");
   if (!kana) return "";
-  if (ver >= 4 && roman && readsAs(kana, roman)) return roman;
   const hints = [a.romaji, a.name, ...(a.aliases ?? [])].filter((x) => x && isLatin(x));
+  if (ver >= 4 && roman && readsAs(kana, roman) && !splitsElsewhere(roman, hints)) return capWords(roman);
   if (ver === 1) return englishReading(kana, ...hints);
   if (ver >= 3) {
     const by = await javinizer();

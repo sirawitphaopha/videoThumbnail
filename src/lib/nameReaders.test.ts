@@ -1,7 +1,8 @@
 /* ตัวแปลงชื่อที่ใช้ประวัติ minnano-av เติมคานะและยืนยันชื่อโรมัน (BUGS ข้อ 985.1) */
 import { expect, it } from "vitest";
 import type { Actress, ActressProfile } from "./api";
-import { readTs } from "./nameReaders";
+import rustDefaults from "../../src-tauri/src/app/store_defaults.rs?raw";
+import { DEFAULT_READER, nameReader, readTs, setNameReader } from "./nameReaders";
 
 const act = (kanji: string, kana: string, romaji: string): Actress => ({
   name: kanji,
@@ -12,6 +13,17 @@ const act = (kanji: string, kana: string, romaji: string): Actress => ({
 });
 const prof = (kanji: string, kana: string, roman: string, aliasNotes: object[] = []) => ({
   x: { kanji, kana, roman, aliasNotes } as unknown as ActressProfile,
+});
+
+it("ค่าตั้งต้นเป็นรุ่น 4 ตรงกับฝั่ง Rust ค่าที่ไม่รู้จักกลับมาที่ค่าตั้งต้น (BUGS ข้อ 954.2)", () => {
+  expect(DEFAULT_READER).toBe("ts4");
+  expect(rustDefaults).toContain(`jav_name_reader: "${DEFAULT_READER}".into()`);
+  setNameReader("ts1");
+  expect(nameReader()).toBe("ts1");
+  setNameReader("ts9");
+  expect(nameReader()).toBe("ts4");
+  setNameReader(undefined);
+  expect(nameReader()).toBe("ts4");
 });
 
 it("เว็บไม่ให้คานะ ใช้คานะจากประวัติของคันจิเดียวกัน", async () => {
@@ -27,6 +39,19 @@ it("รุ่น 4 ไม่ใช้ชื่อโรมันที่พิ�
   expect(await readTs(4, act("水川スミレ", "みずかわすみれ", "Sumire Mizukawa"), swapped)).toBe("Mizukawa Sumire");
   const good = prof("音羽詩空", "おとはねしずく", "Otohane Shizuku");
   expect(await readTs(4, act("音羽詩空", "おとはねしずく", "Shizora Otowa"), good)).toBe("Otohane Shizuku");
+});
+
+it("รุ่น 4 ชื่อที่มินนาโนพิมพ์ตัวเล็กมา ขึ้นต้นด้วยตัวใหญ่", async () => {
+  const nanami = prof("岬ななみ", "みさきななみ", "misaki nanami");
+  expect(await readTs(4, act("岬ななみ", "みさきななみ", ""), nanami)).toBe("Misaki Nanami");
+  const kana = prof("森沢かな", "もりさわかな", "Morisawa kana");
+  expect(await readTs(4, act("森沢かな", "もりさわかな", ""), kana)).toBe("Morisawa Kana");
+});
+
+it("รุ่น 4 มินนาโนแบ่งคำต่างจากเว็บอื่น ใช้การแบ่งของเว็บอื่น", async () => {
+  const p = prof("古知亜美莉", "こちあみり", "Kochia Miri");
+  expect(await readTs(4, act("古知亜美莉", "こちあみり", "Amiri Kochi"), p)).toBe("Kochi Amiri");
+  expect(await readTs(4, act("古知亜美莉", "こちあみり", ""), p)).toBe("Kochia Miri");
 });
 
 it("ชื่อในคลังเป็นชื่ออื่นของประวัติ ได้ชื่อโรมันของชื่อนั้น", async () => {
