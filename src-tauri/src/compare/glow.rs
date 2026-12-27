@@ -2,7 +2,9 @@
 //! สองแบบที่เจอ ① ภาพธรรมดาที่ติดป้ายผิด ค่าขาวธรรมดาอ่านแบบ PQ แล้วสว่างเกินที่หนังเรื่องไหนทำ แปลงแสงแล้วภาพพัง จึงไม่แปลง
 //! ② แปลงมาถูกแบบแต่ไม่มีส่วนไหนสว่างเกินภาพธรรมดา เจอในอนิเมะของ Netflix ยังต้องแปลงแสงเพราะค่าเป็นแบบ PQ อยู่
 use super::film::Film;
-use super::tool::{Miss, Tool, many, words};
+use super::tool::{Miss, Tool, many};
+use crate::app::tools::words;
+use crate::grab::hdr::pq_light;
 
 /// ดูกี่จุดทั่วเรื่อง
 const SPOTS: usize = 12;
@@ -104,23 +106,15 @@ pub fn judge(seen: &[Bright], hlg: bool) -> Glow {
     }
 }
 
-/// ความสว่างจากสัญญาณ PQ (SMPTE ST 2084) กลับทางของ grab/hdr.rs pq
+/// ความสว่างจากสัญญาณ PQ
 fn nits(signal: f64) -> f64 {
-    let (m1, m2, c1, c2, c3) = (
-        0.159_301_757_812_5,
-        78.84375,
-        0.8359375,
-        18.8515625,
-        18.6875,
-    );
-    let e = signal.clamp(0.0, 1.0).powf(1.0 / m2);
-    10_000.0 * ((e - c1).max(0.0) / (c2 - c3 * e)).powf(1.0 / m1)
+    10_000.0 * pq_light(signal)
 }
 
 /// ค่าความสว่างดิบของเฟรมหลักใกล้เวลานี้ · หยิบทุกจุดที่สี่ไม่เฉลี่ย เฉลี่ยแล้วประกายเล็ก ๆ หายไป
 fn brightest(tool: &Tool, film: &Film, at: f64) -> Result<Option<Bright>, Miss> {
     // เฟรมหลักอย่างเดียว ไม่งั้นตัวถอด HEVC ต้องถอดเฟรมถัดไปหลายเฟรมก่อนจึงให้เฟรมแรก
-    let mut args: Vec<_> = words("-nostdin -hide_banner -v error -threads 2").collect();
+    let mut args = words("-nostdin -hide_banner -v error -threads 2");
     args.extend(words("-skip_frame nokey"));
     args.extend(words(&format!("-noaccurate_seek -ss {at:.3} -i")));
     args.push(film.path.clone().into());

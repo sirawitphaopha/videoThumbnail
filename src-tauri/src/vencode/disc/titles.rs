@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::playlist::{self, Clip};
 use super::{Disc, DiscKind, DiscTitle, DiscTrack, Place};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
-use crate::app::tools::{run_tool_timeout, tool_succeeded};
+use crate::app::tools::{run_tool_timeout, tool_succeeded, words};
 use crate::media::probe::audio_name;
 use crate::vencode::source::PROBE_TIMEOUT;
 use crate::vencode::{Ctx, Step};
@@ -237,7 +237,7 @@ pub(super) fn dvd_input(root: &Path, id: u32) -> Vec<OsString> {
 
 pub(super) fn dvd_json(tools: &Path, root: &Path, id: u32) -> Result<Option<Value>, String> {
     let ask = "-v error -of json -show_format -show_streams -show_chapters";
-    let mut args: Vec<OsString> = ask.split(' ').map(OsString::from).collect();
+    let mut args = words(ask);
     args.extend(dvd_input(root, id));
     let said = run_tool_timeout(tools, "ffprobe", &args, PROBE_TIMEOUT)?;
     if !tool_succeeded("ffprobe", &said.status) {

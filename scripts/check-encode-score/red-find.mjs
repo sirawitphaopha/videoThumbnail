@@ -59,8 +59,8 @@ export const FIND_CASES = [
     want: RIGHT,
   },
   {
-    name: "คะแนนในกล่องเป็นค่าเฉลี่ย ไม่ใช่ที่เทียบกับที่ตั้ง",
-    run: everyAnswer("(a) => ({ ...a, got: a.mean })"),
+    name: "คะแนนที่บอกเป็นของเฟรมที่แย่สุด ไม่ใช่ที่เทียบกับที่ตั้ง",
+    run: everyAnswer("(a) => ({ ...a, got: a.low1 })"),
     scene: ONE,
     want: RIGHT,
   },

@@ -46,7 +46,7 @@ async function findOne(w) {
     steps.map((s) => [s.step.phase, s.step.pct]).slice(0, 12),
   );
   console.log(
-    `  ${answer.rounds.map((r) => `crf ${r.crf} ได้ ${r.got}`).join(" · ")} · เฉลี่ย ${answer.mean} ร้อยละหนึ่ง ${answer.low1}`,
+    `  ${answer.rounds.map((r) => `crf ${r.crf} ได้ ${r.got}`).join(" · ")} · เฉลี่ย ${answer.got} ร้อยละหนึ่ง ${answer.low1}`,
   );
 }
 
@@ -114,11 +114,11 @@ async function whole(w) {
     check(`ตั้ง SSIMULACRA2 85 วัดทั้งไฟล์ได้ไม่ต่ำกว่า ${85 - LOOSE}`, seen[by] >= 85 - LOOSE, {
       เทียบด้วย: by,
       ทั้งไฟล์: [seen.mean, seen.low1],
-      ฉากที่ลอง: [found.mean, found.low1],
+      ฉากที่ลอง: [found.got, found.low1],
     });
     check(`SSIMULACRA2 ไม่เลือกไฟล์ใหญ่เกินจำเป็น ทั้งไฟล์ไม่เกิน ${85 + HIGH}`, seen[by] <= 85 + HIGH, seen[by]);
     console.log(
-      `  SSIMULACRA2 ฉากที่ลอง เฉลี่ย ${found.mean} ร้อยละหนึ่ง ${found.low1} · ทั้งไฟล์ เฉลี่ย ${seen.mean} ร้อยละหนึ่ง ${seen.low1}`,
+      `  SSIMULACRA2 ฉากที่ลอง เฉลี่ย ${found.got} ร้อยละหนึ่ง ${found.low1} · ทั้งไฟล์ เฉลี่ย ${seen.mean} ร้อยละหนึ่ง ${seen.low1}`,
     );
   }
   {

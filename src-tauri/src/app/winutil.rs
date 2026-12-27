@@ -55,6 +55,20 @@ pub fn kill_with_app(child: &std::process::Child) -> bool {
     unsafe { AssignProcessToJobObject(tool_job(), child.as_raw_handle() as HANDLE) != 0 }
 }
 
+/// ลดความสำคัญของเธรดที่เรียก งานที่คิดในโปรแกรมเองหลายเธรดต้องไม่แย่งเครื่องจากหน้าจอกับโปรแกรมอื่น
+/// idle คือให้โปรแกรมอื่นใช้เครื่องก่อน · ไม่ใช้ระดับต่ำสุดของ Windows เพราะเครื่องเต็มแล้วเธรดนั้นไม่ได้คิวเลย
+pub fn lower_this_thread(idle: bool) -> bool {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_LOWEST,
+    };
+    let rank = if idle {
+        THREAD_PRIORITY_LOWEST
+    } else {
+        THREAD_PRIORITY_BELOW_NORMAL
+    };
+    unsafe { SetThreadPriority(GetCurrentThread(), rank) != 0 }
+}
+
 /// เครื่องมือที่ขาด dll หรือล้มกลางทาง Windows ต้องไม่เด้งกล่องข้อผิดพลาดขึ้นจอ รหัสจบบอกเหตุอยู่แล้ว
 /// ลูกได้โหมดนี้ติดไปตอนเกิด ตั้งครั้งเดียวก่อนเปิดตัวแรก (แผน encode ชั้น 3.2 ผู้ใช้ชี้ x265.exe ที่ไม่มี dll ข้างตัว)
 pub fn no_error_boxes() {
@@ -326,7 +340,7 @@ pub fn clipboard_image(hwnd: isize, png: &[u8], rgba: &image::RgbaImage) -> Resu
     }
     // ข้อมูลที่ส่งให้คลิปบอร์ดแล้วเป็นของระบบ · ส่งไม่สำเร็จต้องคืนหน่วยความจำเอง
     // เรียกเฉพาะตอนเปิดคลิปบอร์ดอยู่
-    unsafe fn put(fmt: u32, data: &[u8]) -> bool {
+    fn put(fmt: u32, data: &[u8]) -> bool {
         unsafe {
             let g = GlobalAlloc(GMEM_MOVEABLE, data.len());
             if g.is_null() {

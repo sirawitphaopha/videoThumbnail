@@ -14,6 +14,7 @@ use super::tongue::STATS;
 use super::wrap::{GRID, HALFWAY, Wrap};
 use super::{Engine, encode};
 use crate::app::outfile::{drive_letter, free_space};
+use crate::vencode::text::size_of;
 
 /// ผลของรอบหนึ่ง
 pub struct Ran {
@@ -60,7 +61,7 @@ impl Round<'_> {
             encode: &self.encode,
         };
         let written = cwd.join(&raw);
-        let size = || std::fs::metadata(&written).map_or(0, |m| m.len());
+        let size = || size_of(&written);
         let (end, mut progress) = pipe::run(cx, cwd, &pipe, &mut |p| {
             // ffmpeg นับไบต์ที่ส่งเข้าท่อ ซึ่งเป็นภาพดิบ
             on(&Progress {

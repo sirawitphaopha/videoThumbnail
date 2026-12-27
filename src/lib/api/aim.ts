@@ -6,8 +6,8 @@ import type { EncodeEstimate, EncodeJob } from "./vencode";
 
 /** คะแนนที่ตั้งไว้ ใช้คู่กับ rate.mode score */
 export type ScoreAim = { kind: ScoreKind; value: number };
-/** หนึ่งค่าที่ลองแล้ว · got เลขที่เอาไปเทียบกับที่ตั้ง คือค่าเฉลี่ยทุกเฟรม เท่ากับ mean · low1 ค่าเฉลี่ยของเฟรมที่แย่สุดร้อยละหนึ่ง */
-type Tried = { crf: number; got: number; mean: number; low1: number };
+/** หนึ่งค่าที่ลองแล้ว · got เลขที่เอาไปเทียบกับที่ตั้ง คือค่าเฉลี่ยทุกเฟรม · low1 ค่าเฉลี่ยของเฟรมที่แย่สุดร้อยละหนึ่ง */
+type Tried = { crf: number; got: number; low1: number };
 /** crf ที่ใช้จริงกับคะแนนของมัน วัดจากฉากที่ลอง ไม่ใช่ทั้งไฟล์ */
 export type AimedCrf = Tried & { kind: ScoreKind; target: number };
 export type CrfRound = Tried & { round: number };

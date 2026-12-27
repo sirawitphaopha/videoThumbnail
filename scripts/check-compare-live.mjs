@@ -2,6 +2,7 @@
 // ใช้: node scripts/check-compare-live.mjs จากแท็บ Terminal · เปิดโปรแกรมโหมดพัฒนาก่อน (scripts/dev-app.ps1) · สร้างไฟล์เทสด้วย node scripts/make-test-media.mjs --only=compare
 // เลขเฟรมอ่านจากภาพที่โปรแกรมส่งมาและจากจอ ไม่เชื่อเลขที่โปรแกรมบอก · คำตอบที่ถูกอ่านจากไฟล์หนังตรง ๆ (check-compare/live-truth.mjs)
 // ของพี่กันจำไว้แล้วคืนให้ (check-scene/live.mjs) · ไฟล์เทสเป็นสำเนาในโฟลเดอร์ชั่วคราว ชุดที่ตัวตรวจบันทึกเอาออกเองตอนจบ
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { enterCompare } from "./check-compare/enter.mjs";
@@ -275,6 +276,29 @@ async function screen(frames) {
   await t.page("shelf");
 }
 
+/** เฟรมเรตแปรผัน ภาพต้องขึ้นก่อนโดยไม่เดาเลขเฟรม แล้วเลขที่ถูกตามมาบนจอ (AUDIT encode ข้อ 96)
+    ห้าวินาทีแรก 24 เฟรมต่อวินาที หลังจากนั้น 16 วินาทีที่ 10 จึงเป็นเฟรมที่ 200 ของไฟล์นี้ */
+async function uneven() {
+  const path = join(TEMP, "ไฟล์เทสเทียบเฟรม แปรผัน.mkv"),
+    how = "-c:v libx264 -preset ultrafast -crf 18 -an -fps_mode passthrough -enc_time_base 1:1000",
+    keep = "settb=1/1000,setpts=if(lt(N\\,120)\\,N\\,120+(N-120)*1.5)/24/TB";
+  const args = ["-v", "error", "-y", "-t", "20", "-i", main.path, "-vf", keep, ...how.split(" "), path];
+  execFileSync("src-tauri/tools/ffmpeg.exe", args, { windowsHide: true });
+  const { files, base } = await invoke("cmp_open", { paths: [main.path, path] }),
+    set = { id: "", name: "", made: 0, base, files, frames: [] },
+    { value: shot } = await waitFor("ภาพของไฟล์แปรผัน", invoke("cmp_frame", { set, at: 240 / FPS, path }));
+  check("แปรผัน ภาพถูกเฟรมและไม่เดาเลข", readFrames(shot.file)[0] === 200 && shot.frame === null, shot.frame);
+  const real = await invoke("cmp_number", { path, pts: shot.pts });
+  check("แปรผัน เลขเฟรมที่ตามมาถูก", real === 200, real);
+  const open = { files: [{ path: main.path }, { path }], at: 96 / FPS };
+  await c.evaluate(`(${enterCompare})(${JSON.stringify(open)})`);
+  const numbers = `[...document.querySelectorAll("[data-cmp-no]")].map((x) => x.dataset.cmpNo).join()`,
+    came = await t.until(async () => (await c.evaluate(numbers)) === "96,96", 60000, 100);
+  check("แปรผัน เลขขึ้นบนการ์ดของแต่ละไฟล์", came !== false, await c.evaluate(numbers));
+  await c.shot(join(SHOTS, "แปรผัน.png"));
+  await t.page("shelf");
+}
+
 try {
   mkdirSync(TEMP, { recursive: true });
   for (const f of FILES) copyFileSync(f.from, f.path);
@@ -284,6 +308,7 @@ try {
   await shoot(set, frames);
   await rush(set);
   await screen(picked);
+  await uneven();
   const saved = await invoke("cmp_set_save", { set: { ...set, frames: picked.map((n) => n / FPS) } }),
     back = (await invoke("cmp_sets")).items.find((s) => s.id === saved.id);
   check("บันทึกชุดแล้วอ่านกลับมาครบ", back?.files.length === 4 && back.frames.length === picked.length, back?.files.length);

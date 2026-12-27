@@ -43,7 +43,7 @@ fn args(text: &str) -> Vec<OsString> {
 fn every_frame_has_its_own_time() {
     let dir = TempDir::new("feed");
     let line = "-nostdin -hide_banner -nostats -v info -f lavfi -i testsrc2=s=64x48:r=25:d=2 -vf settb=1/90000,setpts=PTS+90000,format=gray,showinfo=checksum=0 -fps_mode passthrough -f rawvideo -";
-    let mut feed = Feed::open(&tools(), dir.path(), &args(line), 64 * 48).unwrap();
+    let mut feed = Feed::open((&tools(), "idle"), dir.path(), &args(line), 64 * 48).unwrap();
     let mut times = vec![];
     while let Some(frame) = feed.next(&|| false).unwrap() {
         assert_eq!(frame.dots.len(), 64 * 48);
@@ -60,7 +60,7 @@ fn every_frame_has_its_own_time() {
 fn a_broken_start_is_an_error() {
     let dir = TempDir::new("feed-bad");
     let line = "-nostdin -hide_banner -v info -i ไม่มีไฟล์นี้.mkv -f rawvideo -";
-    let mut feed = Feed::open(&tools(), dir.path(), &args(line), 100).unwrap();
+    let mut feed = Feed::open((&tools(), "idle"), dir.path(), &args(line), 100).unwrap();
     let Err(Miss::Broken(why)) = feed.next(&|| false) else {
         panic!("ต้องล้ม");
     };
@@ -74,7 +74,7 @@ fn dropping_ends_the_process() {
     let inside = dir.path().join("ทำงาน");
     std::fs::create_dir(&inside).unwrap();
     let line = "-nostdin -hide_banner -nostats -v info -f lavfi -i testsrc2=s=640x360:r=25 -vf settb=1/90000,showinfo=checksum=0,format=gray -f rawvideo -";
-    let mut feed = Feed::open(&tools(), &inside, &args(line), 640 * 360).unwrap();
+    let mut feed = Feed::open((&tools(), "idle"), &inside, &args(line), 640 * 360).unwrap();
     assert!(feed.next(&|| false).unwrap().is_some());
     let begun = Instant::now();
     assert!(matches!(feed.next(&|| true), Err(Miss::Stopped)));

@@ -24,6 +24,7 @@ use super::shots::Miss;
 use crate::app::lock::LockExt;
 use crate::vencode::queue::Sources;
 use crate::vencode::source::{self, SourceInfo};
+use crate::video::seek::EARLIER;
 
 /// ช่วงของหนังที่จะอยู่ในไฟล์ วินาทีนับจากต้นไฟล์หนัง
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -97,8 +98,6 @@ const NO_KEY: &str = "หนังช่วงนี้ไม่มีคีย�
 const NO_END: &str = "หนังช่วงนี้ไม่มีจุดที่จบได้โดยไม่เข้ารหัสใหม่";
 const NO_TIME: &str = "ไฟล์หนังไม่ได้บอกเวลาของทุกเฟรม ตัดแบบไม่เข้ารหัสใหม่ไม่ได้";
 
-/// ถอยไปอ่านก่อนจุดที่ต้องการเท่านี้ · ไฟล์ .ts กระโดดแล้วไปโผล่หลังคีย์เฟรมที่ต้องใช้
-const EARLIER: [f64; 4] = [0.0, 2.5, 12.0, 40.0];
 /// อ่านเลยท้ายฉากเท่านี้ หนังที่เฟรมห่างกันหลายวินาทีต้องอ่านไกลกว่าปกติ
 const LATER: [f64; 4] = [2.0, 2.0, 12.0, 60.0];
 

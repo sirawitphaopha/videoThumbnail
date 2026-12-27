@@ -54,8 +54,10 @@ function Loaded({ tree }: { tree: Tree }) {
   };
   return (
     <div className="tree" data-tree-view={s.look}>
-      <TreeBar st={st} q={typed} onQ={setTyped} swap={found.swapped ? found.used : ""} />
-      <TreeTime days={tree.days} day={at} onDay={setDay} files={root.files} lines={root.lines} born={born} />
+      <div className="tree-head" data-tree-head>
+        <TreeBar st={st} q={typed} onQ={setTyped} swap={found.swapped ? found.used : ""} />
+        <TreeTime days={tree.days} day={at} onDay={setDay} files={root.files} lines={root.lines} born={born} />
+      </div>
       <div className={"tree-panes" + (pair ? " both" : "")}>
         {(["a", "b"] as const).slice(0, pair ? 2 : 1).map((side) => (
           <TreePane

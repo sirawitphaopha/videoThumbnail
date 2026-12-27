@@ -4,7 +4,8 @@
 //! เลขเฟรมกับชนิดเฟรมอ่านจากเฟรมที่ถอดได้จริง ไม่คิดจากเวลาที่ขอ
 use super::film::Film;
 use super::small::field;
-use super::tool::{self, Miss, Tool, words};
+use super::tool::{self, Miss, Tool};
+use crate::app::tools::words;
 use crate::vencode::timing::shown_between;
 
 /// เฟรมที่ห่างจากเวลาที่ขอไม่เกินเท่านี้ของหนึ่งเฟรมยังนับว่าใช่ เกินนี้ที่ปลายไฟล์คืออยู่นอกไฟล์
@@ -67,7 +68,7 @@ fn opening(times: &[f64], at: f64, beat: f64) -> Option<f64> {
 /// เฟรมแรกตั้งแต่เวลานี้ · None คือเลยท้ายไฟล์
 fn shoot(tool: &Tool, film: &Film, from: f64, filter: &str) -> Result<Option<Still>, Miss> {
     let from = from.max(0.0);
-    let mut args: Vec<_> = words("-nostdin -hide_banner -nostats -v info").collect();
+    let mut args = words("-nostdin -hide_banner -nostats -v info");
     args.extend(tool::from(tool.dir, &film.path, from));
     args.extend(words("-frames:v 1 -vf"));
     args.push(format!("showinfo=checksum=0,{filter}").into());

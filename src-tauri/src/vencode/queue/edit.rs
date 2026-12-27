@@ -3,13 +3,13 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
+use serde::{Deserialize, Deserializer};
+
 use super::langs::{auto_tracks, keep_langs};
 use super::{EncodeItem, EncodeState, Queue, QueueProblem};
 use crate::vencode::power::After;
 use crate::vencode::segment::SegmentRule;
 use crate::vencode::size::Estimate;
-use serde::{Deserialize, Deserializer};
-
 use crate::vencode::spec::{Borders, Burn, EncodeJob, EncodeSpec, TrackPick, Zone};
 
 /// ค่าที่จะเปลี่ยน ช่องที่ไม่มีคงเดิม
@@ -157,7 +157,7 @@ impl Queue {
             }
             Ok(stale)
         })?;
-        self.drop_parts(&stale);
+        self.clear_parts(&stale);
         Ok(())
     }
 
@@ -198,7 +198,7 @@ impl Queue {
             items.retain(|i| !gone.contains(&i.id));
             Ok(())
         })?;
-        self.drop_parts(ids);
+        self.clear_parts(ids);
         Ok(())
     }
 
@@ -206,7 +206,7 @@ impl Queue {
     pub fn forget_segments(&self, id: &str) -> Result<(), QueueProblem> {
         let ids = [id.to_string()];
         self.edit(|items| chosen(items, &ids, "ลบท่อนไม่ได้").map(|_| ()))?;
-        let left = self.drop_parts(&ids);
+        let left = self.clear_parts(&ids);
         if left.is_empty() {
             return Ok(());
         }

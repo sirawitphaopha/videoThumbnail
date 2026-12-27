@@ -28,7 +28,7 @@ fn every_cpu_encoder_fills_every_container_it_claims() {
         let out = TempDir::new("venc-one");
         let mut j = job(&src, out.path(), encoder, container);
         let (mode, crf) = rate_mode(encoder);
-        j.spec.video.rate.mode = mode.into();
+        j.spec.video.rate.mode = mode;
         j.spec.video.rate.crf = crf;
         // เสียงของต้นทางเป็น FLAC บางกล่องใส่ไม่ได้
         j.spec.audio.mode = "none".into();
@@ -165,7 +165,7 @@ fn hdr10_labels_and_screen_data_survive() {
     let bad = try_all(&list, |(encoder, container)| {
         let out = TempDir::new("venc-one");
         let mut j = job(&src, out.path(), encoder, container);
-        j.spec.video.rate.mode = rate_mode(encoder).0.into();
+        j.spec.video.rate.mode = rate_mode(encoder).0;
         j.spec.audio.mode = "none".into();
         let r = run(&j).map_err(|p| format!("{encoder} {container} {} {:?}", p.title, p.detail))?;
         let v = read(&r.path).video;
@@ -310,7 +310,7 @@ fn every_claimed_ceiling_starts() {
         .codecs
         .iter()
         .filter(|c| c.hardware.is_empty())
-        .flat_map(|c| c.caps.iter().map(|m| (c.id, *m)))
+        .flat_map(|c| c.caps.iter().map(|m| (c.id, m.as_str())))
         .filter(|(_, m)| *m != "size")
         .collect();
     assert!(list.len() > 12, "{list:?}");
@@ -318,7 +318,7 @@ fn every_claimed_ceiling_starts() {
         let out = TempDir::new("venc-one");
         let mut j = job(&src, out.path(), encoder, "mkv");
         let r = &mut j.spec.video.rate;
-        (r.mode, r.kbps, r.max_kbps) = (mode.to_string(), 400, 900);
+        (r.mode, r.kbps, r.max_kbps) = ((*mode).into(), 400, 900);
         r.crf = rate_mode(encoder).1;
         run(&j)
             .map(|_| ())

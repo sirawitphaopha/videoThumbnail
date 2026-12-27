@@ -33,7 +33,7 @@ fn is_safe(p: &Parsed) -> Result<(), TestCaseError> {
         codec.is_copy() || codec.takes(&r.mode),
         "{} {}",
         codec.id,
-        r.mode
+        r.mode.as_str()
     );
     prop_assert!(r.mode != "crf" || codec.crf.refuses("", r.crf).is_none());
     Ok(())

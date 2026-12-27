@@ -96,6 +96,25 @@ fn the_users_command_runs_after_each_and_at_the_end() {
     assert!(notes.iter().any(|n| n.contains("รหัส 3")), "{notes:?}");
 }
 
+/// โค้ดหลังแปลงเสร็จล้ม ไฟล์ใหม่มีแล้ว เรื่องนั้นต้องไม่ค้างว่ากำลังทำ และคิวเดินต่อ (AUDIT encode ข้อ 76)
+#[test]
+fn a_crash_after_the_film_is_made_does_not_hold_the_queue() {
+    let b = bench("venc-q-after");
+    let ids = b.add(&["a", "b"]);
+    b.world.panic_after.store(true, Ordering::SeqCst);
+    b.queue.start(None).unwrap();
+    b.until_idle();
+    assert_eq!(b.states(), "a done b done");
+    let end = b.world.ends.lock().unwrap()[0];
+    assert_eq!((end.done, end.failed), (2, 0));
+    let made = b.item(&ids[0]).result.unwrap();
+    assert!(
+        made.notes.iter().any(|n| n.contains("ผิดพลาด")),
+        "{:?}",
+        made.notes
+    );
+}
+
 /// พักหลังเรื่องที่สอง เรื่องที่สามไม่เริ่ม ไม่นับว่าจบคิว จึงไม่ปิดเครื่อง · กดเริ่มอีกครั้งทำต่อโดยไม่ติดจุดพักเดิม
 #[test]
 fn the_queue_rests_after_the_marked_item() {

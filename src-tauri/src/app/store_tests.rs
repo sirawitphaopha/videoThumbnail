@@ -395,7 +395,7 @@ fn settings_from_before_encode_still_open() {
     let mut s = st.current.lock().unwrap().clone();
     assert_eq!((s.folders.len(), s.tone.as_str()), (1, "night"));
     assert_eq!(s.encode, crate::vencode::EncodeSet::default());
-    assert_eq!(s.anim, crate::scene::AnimSet::default());
+    assert_eq!(s.anim, crate::anim::AnimSet::default());
     // บันทึกแล้วเปิดใหม่ ค่าที่ตั้งยังอยู่
     s.encode.dir = "E:\\แปลงแล้ว".into();
     s.encode.jobs = 3;

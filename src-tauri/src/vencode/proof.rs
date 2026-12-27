@@ -1,7 +1,6 @@
 //! ใบตรวจเทียบต้นฉบับของไฟล์ที่แปลงเสร็จ (BUGS ข้อ 1211 1212 · AUDIT encode ข้อ 3 กับ 105)
 //! อ่านเสียงกับซับทุกก้อนของทั้งสองไฟล์โดยไม่ถอด บวกความยาวและทำลายนิ้วมือรายแทร็ก · เสียงขาดไม่ปล่อยไฟล์
 //! ซับ บท ฟอนต์ หรือปกไม่ครบ ปล่อยไฟล์แต่จดไว้ในใบ และไม่ให้ทิ้งต้นฉบับ (queue/trash.rs)
-use std::ffi::OsString;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
@@ -187,10 +186,9 @@ fn count(
         args.extend(["-map".into(), format!("0:{stream}")]);
     }
     args.extend(words("-c copy -f framehash -hash murmur3 -"));
-    let os: Vec<OsString> = args.iter().map(OsString::from).collect();
     let mut counter = Counter::new(tracks.iter().map(|(_, least)| *least).collect());
     let mut lines = 0u32;
-    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |line| {
+    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &args, &mut |line| {
         counter.read(line);
         lines = lines.wrapping_add(1);
         if lines.is_multiple_of(4096) {

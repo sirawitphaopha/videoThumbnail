@@ -2,7 +2,6 @@
 //! ปกติอ่านจากไฟล์ต้นทางตรง ๆ · สามกรณีต้องแยกออกมาเป็นไฟล์พักก่อน ให้ ffmpeg เป็นคนนับเวลาทั้งภาพและเสียง
 //! ① ตัดช่วง ② ไฟล์ทีวีที่เวลากระโดดกลางเรื่อง ③ ปลายทางเป็น MKV แต่ต้นทางไม่ใช่
 //! ข้อ ③ mkvmerge อ่าน MP4 แล้วเสียง AAC ช้าไป 21 มิลลิวินาที (ลองแล้ว) เพราะไม่ได้จดช่วงเงียบหัวไฟล์
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::args::{head, words};
@@ -27,7 +26,7 @@ pub struct Rest {
 /// ไม่เผื่อแล้ว ffmpeg เลื่อนทั้งไฟล์ให้พ้นศูนย์เอง ภาพกับเสียงจะคลาดกันโดยไม่มีอะไรบอก
 const HEAD: f64 = 1.0;
 /// สั่ง ffmpeg อ่านเลยท้ายช่วงเท่านี้ แล้วตัดเองให้พอดี · แทร็กที่คัดลอกมันหยุดก่อนถึงท้ายได้เท่ากับที่เลื่อนเวลาไว้ เสียงท้ายช่วงเคยหายไปหนึ่งวินาที (BUGS ข้อ 1137)
-const SPARE: f64 = HEAD + 2.0;
+const SPARE_SECS: f64 = HEAD + 2.0;
 
 /// แทร็กที่ต้องเอามาจากต้นทาง เสียงก่อนซับ ไม่ซ้ำแม้ใช้สองครั้ง
 fn wanted(w: &Work) -> Vec<Want> {
@@ -132,11 +131,10 @@ impl Rest {
         let out = w.scratch.file("partial-rest.mkv").map_err(bad)?;
         let args = prepare_args(w, &list, &out);
         commands.push(w.readable("ffmpeg", &args));
-        let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
         let phase = "กำลังแยกเสียงกับซับ";
         w.meter.show(phase, w.meter.rest, 0.0, None, 0);
         let mut p = Progress::default();
-        let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |l| {
+        let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &args, &mut |l| {
             if p.read(l) {
                 w.meter
                     .show(phase, w.meter.rest, p.secs / w.secs.max(0.1), None, 0);
@@ -188,7 +186,7 @@ fn inputs(w: &Work, subs: bool) -> Vec<String> {
         if at > 0.0 {
             a.extend(["-ss".into(), format!("{at:.6}")]);
         }
-        a.extend(["-t".into(), format!("{:.6}", long + SPARE)]);
+        a.extend(["-t".into(), format!("{:.6}", long + SPARE_SECS)]);
         a.extend(src.clone());
         a
     };

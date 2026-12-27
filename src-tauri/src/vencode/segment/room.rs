@@ -37,12 +37,11 @@ pub(in crate::vencode) fn each(v: &VideoJob) -> u64 {
     }
     let size = v.picture().size();
     let pixels = u64::from(size.w) * u64::from(size.h);
-    let per_pixel = match v.codec.id {
+    let per_pixel = if v.codec.hardware.is_empty() {
+        v.codec.ways.pixel_bytes
+    } else {
         // การ์ดจอใช้แรมของตัวเองเก็บภาพอ้างอิง ที่ 4K ใช้แรมเครื่อง 0.67 ถึง 1.23 GB (NVENC 26 ธ.ค. 2569)
-        _ if !v.codec.hardware.is_empty() => 148,
-        "x265" => 415,
-        "x264" => 547,
-        _ => 956,
+        148
     };
     let deep = if v.format.bits > 8 { 2 } else { 1 };
     pixels.saturating_mul(per_pixel * deep)

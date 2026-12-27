@@ -48,6 +48,8 @@ pub struct World {
     /// คำสั่งหลังเสร็จที่ถูกเรียก และให้ล้มไหม
     pub commands: Mutex<Vec<String>>,
     pub bad_command: AtomicBool,
+    /// โค้ดหลังแปลงเสร็จล้มกลางทาง
+    pub panic_after: AtomicBool,
     /// คำสั่งหลังเสร็จค้างจนกว่าจะถูกสั่งหยุด
     pub slow_command: AtomicBool,
     /// คิวตอนที่คำสั่งหลังเสร็จแต่ละครั้งถูกเรียก
@@ -301,6 +303,10 @@ impl Host for Fake {
     fn after_each(&self, item: &EncodeItem, made: &EncodeResult, stop: Stop) -> Result<(), String> {
         assert!(!made.path.is_empty());
         self.commands.lock().unwrap().push(item.title.clone());
+        assert!(
+            !self.panic_after.load(Ordering::SeqCst),
+            "ล้มหลังแปลงเสร็จ (ตั้งใจในเทส)"
+        );
         let now = self.said.lock().unwrap().last().cloned().unwrap();
         self.at_command.lock().unwrap().push(now);
         while self.slow_command.load(Ordering::SeqCst) {

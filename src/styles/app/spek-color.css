@@ -360,10 +360,10 @@ html[data-full] [data-pageslot="graph"] .agtop {
   height: 230px;
 }
 /* แถว Hex มีปุ่มคัดลอกกับวาง ช่องรหัสต้องกว้างพอให้เห็นครบ 7 ตัว (เจอตอนตรวจภาพ ตัดเหลือ #1A73E) */
-:is([data-crop], [data-colorpick]) .padfields label:has(.hex) {
+:is([data-crop], [data-colorpick]) .padfields label.hexlab {
   gap: 3px;
 }
-:is([data-crop], [data-colorpick]) .padfields label:has(.hex) span {
+:is([data-crop], [data-colorpick]) .padfields label.hexlab span {
   margin-right: 5px;
 }
 :is([data-crop], [data-colorpick]) .padfields input.hex {
@@ -378,7 +378,7 @@ html[data-full] [data-pageslot="graph"] .agtop {
 :is([data-crop], [data-colorpick]) .padfields label {
   justify-content: flex-start;
 }
-:is([data-crop], [data-colorpick]) .padfields label:has(.hex) span {
+:is([data-crop], [data-colorpick]) .padfields label.hexlab span {
   margin-right: 5px;
 }
 /* จานสีที่บันทึกไว้ ใต้ช่องตัวเลข ช่องว่างเป็นเส้นประ */

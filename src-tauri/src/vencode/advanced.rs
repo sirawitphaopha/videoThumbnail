@@ -4,12 +4,12 @@ use std::path::Path;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use super::cmds::{blocking, planned};
+use super::cmds::{blocking, planned, seen};
 use super::gpu::{self, GpuState};
 use super::parse::embedded::{self, Embedded};
 use super::parse::{self, Parsed};
 use super::pieces::Piece;
-use super::source::{self, SourceInfo};
+use super::source::SourceInfo;
 use super::spec::{EncodeJob, EncodeSpec};
 
 /// แถวละหนึ่งรอบ ชิ้นในแถวต่อกันตรง ๆ ได้บรรทัดเดียวกับ venc_command
@@ -31,7 +31,7 @@ pub(super) fn parts(job: &EncodeJob, src: &SourceInfo) -> Result<CommandParts, S
 pub async fn venc_command_parts(app: AppHandle, job: EncodeJob) -> Result<CommandParts, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
     blocking(move || {
-        let src = source::read(&tools, Path::new(&job.src))?;
+        let src = seen(&tools, &job.src)?;
         parts(&job, &src)
     })
     .await

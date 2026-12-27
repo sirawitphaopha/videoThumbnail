@@ -1,6 +1,7 @@
 //! ดูว่าเป็นภาพสลับเส้น ฟิล์มที่แปลงเป็นภาพสลับเส้น หรือปนกัน (BUGS ข้อ 1074 · รายงานข้อ 7.4.4)
 //! ตัวกรอง idet บอกทีละเฟรมว่าเห็นเส้นหวีไหม และครึ่งภาพไหนซ้ำกับเฟรมก่อน · ฟิล์มแบบ 3:2 มีครึ่งภาพซ้ำที่ตำแหน่งเดิมทุกห้าเฟรม
 //! ป้ายในหัวไฟล์ใช้ตัดสินไม่ได้ ไฟล์ที่ติดป้ายสลับเส้นแต่ภาพปกติมีมาก และกลับกันก็มี
+use crate::vencode::choice::Scan;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
@@ -10,6 +11,7 @@ use super::super::source::SourceInfo;
 use super::super::{Ctx, args::words};
 use super::{FoundScan, Hand, SHORT, Search, Stop};
 use crate::app::lock::LockExt;
+use crate::vencode::text::fps_text;
 
 const SPOTS: usize = 12;
 /// ห้าสิบเฟรมได้ฟิล์มสิบรอบพอดี
@@ -127,7 +129,7 @@ pub(super) fn conclude(spots: &[Spot], fps: f64) -> FoundScan {
             "telecine",
             format!(
                 "ฟิล์มที่ถูกแปลงเป็นภาพสลับเส้น คืนเป็น {} เฟรมต่อวินาทีได้",
-                super::super::problems::fps_text(fps * 0.8)
+                fps_text(fps * 0.8)
             ),
         )
     } else if woven * 10 >= all * 6 {
@@ -198,7 +200,7 @@ fn one_spot(hand: &Hand, at: f64, most: usize) -> Result<Spot, Stop> {
     args.extend(["-frames:v".into(), most.to_string()]);
     args.extend(words("-vf idet,metadata=print:file=- -f null -"));
     let mut spot = Spot::default();
-    hand.ffmpeg(args, &mut |l| spot.read(l.trim()))?;
+    hand.ffmpeg(&args, &mut |l| spot.read(l.trim()))?;
     if spot.fields.is_empty() {
         return Err(Stop::Why("ถอดภาพไม่ได้".into()));
     }
@@ -213,7 +215,7 @@ static MEASURED: LazyLock<Mutex<HashMap<(String, u64), &'static str>>> =
 /// วัดไม่ได้ปล่อยให้ตัวกรองถือว่าครึ่งบนมาก่อนตามเดิม
 /// จำผลไว้ ภาพตัวอย่างถามไฟล์เดิมหลายสิบครั้ง
 pub fn settle_field(src: &mut SourceInfo, f: &PictureFilters, cx: &Ctx) {
-    if f.scan.is_empty() || src.video.interlaced() {
+    if f.scan == Scan::Off || src.video.interlaced() {
         return;
     }
     let file = (src.path.clone(), src.size);

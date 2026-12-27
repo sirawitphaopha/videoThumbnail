@@ -7,6 +7,8 @@ use super::problems::Found;
 use super::spec::{EncodeJob, Problem};
 use super::zones::has_zones;
 use super::{codecs, params, parse, side_files};
+use crate::vencode::choice::RateMode;
+use crate::vencode::codecs::Lossless;
 
 /// ค่าหนึ่งตัวมีปัญหา
 enum Trouble {
@@ -156,7 +158,7 @@ fn forbidden(now: Option<&InUse>, joined: bool, name: &str) -> Option<String> {
 /// คำสั่งของงานนี้มีช่องรวมของตัวเข้ารหัสอยู่แล้ว
 fn fills_joined(job: &EncodeJob, codec: &Codec) -> bool {
     let set = &job.spec.video;
-    let exact = set.rate.mode == "lossless" && matches!(codec.id, "x265" | "svt-av1");
+    let exact = set.rate.mode == RateMode::Lossless && codec.ways.lossless == Lossless::Joined;
     exact
         || (!job.zones.is_empty() && has_zones(codec))
         || set.params.keys().any(|name| params::is_joined(codec, name))

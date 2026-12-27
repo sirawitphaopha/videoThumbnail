@@ -1,6 +1,7 @@
 //! ตารางตัวเข้ารหัสวิดีโอทุกตัวที่โปรแกรมสั่งได้ ที่เดียวของทั้งโปรแกรม (BUGS ข้อ 1068 · รายงานข้อ 11.4)
 //! หน้าจอได้ตารางนี้ทาง venc_codecs ตัวสร้างคำสั่ง (args.rs) กับตัวไล่ค่าที่ขัดกัน (problems.rs) อ่านแถวเดียวกัน
 //! ตัวแถวอยู่ codec_table.rs · รูปแบบภาพที่จะใช้จริงคิดที่ Format::resolve ที่เดียว
+use crate::vencode::choice::RateMode;
 use serde::Serialize;
 
 use super::codec_table::CODECS;
@@ -32,6 +33,37 @@ pub enum Pixels {
     Nvenc,
     /// AMD กับ Intel รับ nv12 และ p010le
     SemiPlanar,
+}
+
+/// เลือกไม่เสียคุณภาพแล้วบอก ffmpeg ยังไง
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lossless {
+    /// ไม่ต้องบอก หรือไม่มีโหมดนี้
+    Silent,
+    /// ตัวเลือกของ ffmpeg เอง
+    Option(&'static str),
+    /// lossless=1 ในช่องรวมค่าละเอียด
+    Joined,
+}
+
+/// เรื่องที่มีเฉพาะบางตัว · โค้ดที่เหลือถามจากแถวของตาราง ไม่ต้องรู้จักชื่อตัวเข้ารหัส (AUDIT encode ข้อ 70)
+#[derive(Clone, Copy, Debug)]
+pub struct Ways {
+    pub lossless: Lossless,
+    /// ชื่อในช่องรวมที่รับเลขคุณภาพแบบมีเศษ ว่างคือตัวเลือกของ ffmpeg รับเศษได้อยู่แล้วหรือไม่รับเลย
+    pub fine: &'static str,
+    /// ตัวเลือกที่บอกชื่อไฟล์สถิติของการทำหลายรอบ ว่างคือใช้ของ ffmpeg
+    pub stats: &'static str,
+    /// ffmpeg พยายามเก็บ Dolby Vision ให้เอง ต้องสั่งไม่ให้ทำ
+    pub keeps_dolby: bool,
+    /// ช่วงเวลานับ QP ของภาพเกิน 8 บิตสูงขึ้นบิตละ 6
+    pub deep_qp: bool,
+    /// ลองแบ่งท่อนแล้วต่อกลับ เฟรมครบทุกเลข (segment/tests.rs)
+    pub divides: bool,
+    /// แบ่งท่อนแล้วหนึ่งช่องใช้กี่เธรดจึงคุ้ม · 0 คือทำทีละท่อน (segment/able.rs)
+    pub lane_threads: usize,
+    /// แรมต่อหนึ่งจุดภาพของหนึ่งท่อน ไบต์ (segment/room.rs)
+    pub pixel_bytes: u64,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
@@ -90,10 +122,10 @@ pub struct Codec {
     pub bits: &'static [u8],
     pub chroma: &'static [&'static str],
     /// crf bitrate size lossless fixed
-    pub rates: &'static [&'static str],
+    pub rates: &'static [RateMode],
     pub crf: CrfRange,
     /// โหมดที่ตั้งเพดานบิตเรตได้จริง ตัวที่ยังไม่ได้พิสูจน์ว่าทำตามไม่นับ
-    pub caps: &'static [&'static str],
+    pub caps: &'static [RateMode],
     /// จำนวนรอบสูงสุด
     pub passes: u8,
     /// ชื่อค่าใน params ที่คุมความเร็ว preset cpu-used speed · ว่างคือไม่มี
@@ -101,7 +133,7 @@ pub struct Codec {
     pub presets: &'static [&'static str],
     pub tunes: &'static [&'static str],
     pub profiles: &'static [&'static str],
-    /// ข้อมูลจอกับ MaxCLL ติดไปครบ (ลองแล้วทุกตัวที่เป็นจริง)
+    /// ข้อมูลจอกับ MaxCLL ติดไปครบ · ตัวที่ใช้ซีพียูลองแล้วทุกตัว การ์ดจอลองแล้วตัวไหนบ้างอยู่หัวไฟล์ codec_gpu.rs
     pub hdr: bool,
     /// จดป้ายสีไว้ในเนื้อภาพเอง กล่องที่ไม่มีที่จดก็ยังไม่หาย
     #[serde(skip)]
@@ -115,6 +147,8 @@ pub struct Codec {
     /// ชื่อตัวเขียนวิดีโอล้วนใน ffmpeg
     #[serde(skip)]
     pub raw_muxer: &'static str,
+    #[serde(skip)]
+    pub ways: Ways,
 }
 
 /// ตารางที่ส่งให้หน้าจอ
@@ -144,8 +178,8 @@ impl Codec {
     pub fn is_copy(&self) -> bool {
         self.id == "copy"
     }
-    pub fn takes(&self, rate: &str) -> bool {
-        self.rates.contains(&rate)
+    pub fn takes(&self, rate: &RateMode) -> bool {
+        self.rates.contains(rate)
     }
 
     /// ชื่อเลขคุณภาพที่คนใช้ตัวเข้ารหัสนั้นเรียก
@@ -174,7 +208,7 @@ impl Format {
     /// บิตกับสีที่ใช้จริง · ช่องว่างคือเท่าต้นฉบับ ตัวเข้ารหัสเก็บเท่าต้นฉบับไม่ได้ใช้ตัวที่ใกล้สุดโดยไม่ลดก่อน
     /// lossless ใช้เท่าต้นฉบับเสมอไม่ว่าจะตั้งอะไร (รายงานข้อ 12.10) เก็บไม่ได้คืนข้อผิดพลาด
     pub fn resolve(codec: &Codec, spec: &VideoSpec, src: &VideoTrack) -> Result<Self, String> {
-        if spec.rate.mode == "lossless" {
+        if spec.rate.mode == RateMode::Lossless {
             return Self::exact(codec, src);
         }
         let forced = profile_format(codec, spec);

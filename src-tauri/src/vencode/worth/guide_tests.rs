@@ -52,7 +52,7 @@ fn real_files_move_the_middle() {
 #[test]
 fn files_that_say_nothing_are_left_out() {
     let mode = |mode: &str| {
-        let mode = mode.to_string();
+        let mode = mode.into();
         move |e: &mut Encoded| e.spec.video.rate.mode.clone_from(&mode)
     };
     let (sized_mode, bitrate, score) = (mode("size"), mode("bitrate"), mode("score"));

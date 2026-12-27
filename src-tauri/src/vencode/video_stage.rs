@@ -1,5 +1,6 @@
 //! ขั้นเข้ารหัสภาพของงานหนึ่งงาน ทุกรอบที่ต้องทำ ลดบิตเรตเมื่อเกินขนาด และทำใหม่เมื่อเฟรมหาย (BUGS ข้อ 1068 1074)
 //! แยกจาก run.rs ที่เรียงลำดับทั้งงาน · ใช้ ffmpeg หรือตัวต้นฉบับ order.rs เป็นคนแยก ที่นี่ไม่ต้องรู้
+use crate::vencode::choice::RateMode;
 use std::path::{Path, PathBuf};
 
 use super::args::{Pass, VideoJob};
@@ -7,8 +8,9 @@ use super::proc::{End, Log, Progress};
 use super::run::Work;
 use super::spec::EncodeJob;
 use super::timing::Timing;
-use super::{card_turn, count, encoder_name, problems, segment, size};
+use super::{card_turn, count, encoder_name, segment, size};
 use crate::app::finish::{ApplyProblem, fail};
+use crate::vencode::text::{count_text, fps_text, size_of};
 
 /// ภาพที่เข้ารหัสเสร็จ ยังไม่ได้รวมกับเสียงและซับ
 pub struct Picture {
@@ -44,7 +46,7 @@ pub fn encode(
     w.note(match timing {
         Timing::Constant(rate) => format!(
             "ต้นฉบับเฟรมเรตไม่คงที่ตลอดเรื่อง เข้ารหัสใหม่เป็น {} เฟรมต่อวินาทีเท่ากันทั้งเรื่อง",
-            problems::fps_text(rate.fps())
+            fps_text(rate.fps())
         ),
         _ => "ต้นฉบับเฟรมเรตไม่คงที่ตลอดเรื่อง เข้ารหัสใหม่แบบคงเวลาเดิมของทุกเฟรม".into(),
     });
@@ -71,7 +73,7 @@ fn picture(
     commands: &mut Vec<String>,
 ) -> Result<Option<Picture>, ApplyProblem> {
     let bad = |e: String| fail("tool", "เข้ารหัสภาพไม่สำเร็จ", vec![e, w.untouched.into()]);
-    let sized = w.spec.video.rate.mode == "size";
+    let sized = w.spec.video.rate.mode == RateMode::Size;
     let mut kbps = if sized {
         size::video_kbps(job, w.src, other).map_err(bad)?
     } else {
@@ -92,7 +94,7 @@ fn picture(
             let _ = std::fs::remove_file(&out);
             return Ok(None);
         }
-        let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
+        let bytes = size_of(&out);
         let limit = (w.spec.video.rate.size_mb * 1e6) as u64;
         let less = size::over_by(w.video.container.id, bytes, p.frame, other, limit, kbps);
         if let Some(less) = less.filter(|_| sized) {
@@ -211,7 +213,7 @@ fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<bool, ApplyProblem>
         && n > p.frame
         && !w.video.pace().changes()
     {
-        let (all, got) = (problems::count_text(n), problems::count_text(p.frame));
+        let (all, got) = (count_text(n), count_text(p.frame));
         w.note(format!("ต้นฉบับจดไว้ว่ามี {all} เฟรม ถอดได้ {got} เฟรม"));
     }
     Ok(flaws > 0)

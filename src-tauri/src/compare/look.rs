@@ -19,6 +19,11 @@ pub struct Look {
     pub notes: Vec<String>,
 }
 
+/// ภาพแคบเป็นสี่ต่อสามแต่อีกไฟล์จอกว้าง คือขอบดำซ้ายขวาถูกตัด ไม่ใช่ขอบบนล่าง · หน้าเทียบกับคะแนนตัดสินที่นี่ที่เดียว
+pub fn lost_pillars(narrow: f64, wide: f64) -> bool {
+    narrow < SQUARE && wide > WIDESCREEN
+}
+
 fn aspect(size: Size) -> f64 {
     f64::from(size.width) / f64::from(size.height.max(1))
 }
@@ -26,7 +31,7 @@ fn aspect(size: Size) -> f64 {
 /// ปรับให้เนื้อภาพใหญ่เท่ากัน สัดส่วนเดิม · ไฟล์ที่ตัดขอบดำบนล่างกว้างเท่ากันแล้วเตี้ยกว่า ไม่ยืดให้เต็ม
 /// ต้นฉบับจอกว้างแต่ไฟล์นี้สี่ต่อสาม คือขอบดำซ้ายขวาถูกตัด จึงปรับที่ความสูงแทน
 pub fn fitted(own: Size, base: Size) -> Size {
-    let by_height = aspect(own) < SQUARE && aspect(base) > WIDESCREEN;
+    let by_height = lost_pillars(aspect(own), aspect(base));
     let scaled = |side: u32, to: u32, from: u32| {
         (f64::from(side) * f64::from(to) / f64::from(from.max(1))).round() as u32
     };

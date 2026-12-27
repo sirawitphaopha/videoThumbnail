@@ -5,7 +5,10 @@
 //! ก่อนเริ่ม limits.rs เพดาน spec.rs ค่าที่ตั้ง pace.rs เฟรมเรตกับจำนวนเฟรม sizing.rs ขนาดภาพ plan.rs รวมเป็นงาน
 //! ตอนทำ roll.rs ม้วนพัก feed.rs อ่านม้วนตามทิศที่เล่น press.rs ต่อท่อเข้าเครื่องมือ makers.rs คำสั่งของแต่ละชนิด squeeze.rs ลดให้พอดีขนาด measure.rs นับเฟรมจากไฟล์ที่ได้
 //! make.rs ทำไฟล์หนึ่งไฟล์จนตรวจผ่าน desk.rs ม้วนกับไฟล์ลองที่จำไว้ cmds.rs คำสั่งของหน้าจอ
+use serde::{Deserialize, Serialize};
+
 use crate::app::finish::ApplyProblem;
+use crate::vencode::text::count_text as comma;
 
 pub mod cmds;
 mod desk;
@@ -21,6 +24,21 @@ mod roll;
 mod sizing;
 mod spec;
 mod squeeze;
+
+/// ค่าตั้งของภาพเคลื่อนไหว GIF WebP AVIF (store.rs ช่อง anim · BUGS ข้อ 1065)
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AnimSet {
+    /// โฟลเดอร์ของภาพเคลื่อนไหว ว่าง = ที่เดียวกับภาพเฟรม (ข้อ 14.10.2)
+    pub dir: String,
+}
+
+impl AnimSet {
+    pub fn sanitized(mut self) -> Self {
+        self.dir = self.dir.trim().to_string();
+        self
+    }
+}
 
 /// ไม่ได้ไฟล์เพราะอะไร
 #[derive(Debug, PartialEq)]
@@ -54,19 +72,6 @@ impl Miss {
             Self::Broken(why) => why,
         }
     }
-}
-
-/// 2000 เป็น 2,000
-fn comma(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// ขนาดไฟล์เป็น KB ปัดขึ้น ตัวเลขที่บอกจะได้ไม่น้อยกว่าของจริง

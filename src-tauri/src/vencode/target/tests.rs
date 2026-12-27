@@ -31,10 +31,7 @@ fn the_whole_film_keeps_the_score() {
             (found.kind, found.target, found.why.as_str()),
             (kind, target, "")
         );
-        assert!(
-            found.got >= target && found.got == found.mean && found.low1 <= found.mean,
-            "{here}"
-        );
+        assert!(found.got >= target && found.low1 <= found.got, "{here}");
         assert_eq!(found.scenes.len(), 6, "{here}");
         let mine = found.rounds.iter().find(|r| r.crf == crf).unwrap();
         assert_eq!((mine.got, mine.low1), (found.got, found.low1), "{here}");
@@ -327,7 +324,6 @@ fn a_near_miss_never_reads_as_reached() {
             round: 1,
             crf: 0.0,
             got,
-            mean: got,
             low1: got,
         };
         let text = short_of(codecs::find(encoder).unwrap(), aim, &best);
@@ -345,7 +341,6 @@ fn the_answer_has_the_agreed_shape() {
         round: 1,
         crf: 24.3,
         got: 85.21,
-        mean: 85.21,
         low1: 79.4,
     };
     let found = CrfFound {
@@ -353,7 +348,6 @@ fn the_answer_has_the_agreed_shape() {
         target: 85.0,
         crf: Some(24.3),
         got: 85.21,
-        mean: 85.21,
         low1: 79.4,
         rounds: vec![round],
         scenes: vec![Span { from: 4.0, to: 6.0 }],
@@ -363,8 +357,8 @@ fn the_answer_has_the_agreed_shape() {
     };
     let json = serde_json::to_value(&found).unwrap();
     let want = serde_json::json!({
-        "kind": "ssimulacra2", "target": 85.0, "crf": 24.3, "got": 85.21, "mean": 85.21, "low1": 79.4,
-        "rounds": [{ "round": 1, "crf": 24.3, "got": 85.21, "mean": 85.21, "low1": 79.4 }],
+        "kind": "ssimulacra2", "target": 85.0, "crf": 24.3, "got": 85.21, "low1": 79.4,
+        "rounds": [{ "round": 1, "crf": 24.3, "got": 85.21, "low1": 79.4 }],
         "scenes": [{ "from": 4.0, "to": 6.0 }], "estimate": null, "notes": [], "why": ""
     });
     assert_eq!(json, want);
@@ -372,6 +366,6 @@ fn the_answer_has_the_agreed_shape() {
     let aimed = serde_json::to_value(found.aimed()).unwrap();
     assert_eq!(
         aimed,
-        serde_json::json!({ "kind": "ssimulacra2", "target": 85.0, "crf": 24.3, "got": 85.21, "mean": 85.21, "low1": 79.4 })
+        serde_json::json!({ "kind": "ssimulacra2", "target": 85.0, "crf": 24.3, "got": 85.21, "low1": 79.4 })
     );
 }

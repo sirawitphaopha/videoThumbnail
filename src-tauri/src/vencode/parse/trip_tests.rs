@@ -20,8 +20,8 @@ fn starting(encoder: &str) -> EncodeSpec {
     let codec = codecs::find(encoder).unwrap();
     spec.video.encoder = encoder.into();
     spec.video.rate.crf = codec.crf.default;
-    if !codec.takes("crf") {
-        spec.video.rate.mode = codec.rates[0].into();
+    if !codec.takes(&"crf".into()) {
+        spec.video.rate.mode = codec.rates[0].clone();
     }
     if let Some(c) = codec.containers.iter().find(|c| **c == "mkv") {
         spec.container = (*c).into();
@@ -141,7 +141,7 @@ fn main_specs(encoder: &str, bind: &str) -> Vec<EncodeSpec> {
         "rate.passes" => (1..=codec.passes)
             .map(|n| edit(&|v| by_bitrate(v, n)))
             .collect(),
-        "rate.lossless" if codec.takes("lossless") => {
+        "rate.lossless" if codec.takes(&"lossless".into()) => {
             vec![edit(&|v| v.rate.mode = "lossless".into())]
         }
         "rate.maxKbps" | "rate.bufKbps" => codec
@@ -153,7 +153,7 @@ fn main_specs(encoder: &str, bind: &str) -> Vec<EncodeSpec> {
                 [12_000, 24_000].map(|buf| {
                     edit(&|v| {
                         by_bitrate(v, 1);
-                        v.rate.mode = (*mode).into();
+                        v.rate.mode = mode.clone();
                         // เพดานของ libaom กับ libvpx ในโหมดคุณภาพไม่มี buffer
                         (v.rate.max_kbps, v.rate.buf_kbps) = (12_000, if own { 0 } else { buf });
                     })

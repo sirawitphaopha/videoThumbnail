@@ -117,7 +117,13 @@ import { REC, b, check, fail, open, pass, val } from "./check-cover-setup/part-1
   await p.click('[data-cset] [data-pxc-nudge="-10"]');
   await p.waitForTimeout(200);
   check("ขยับขอบขวาเข้ามา ปุ่มชิดขวากดได้", !(await st())["ชิดขวา"], await st());
-  await p.click("[data-cset] .pxc-help-head .infobtn, [data-cset] .pxc-help-head button[aria-label]").catch(() => {});
+  // ตัวช่วยหาสันใช้หัวแบบเดียวกัน เอากล่องของขอบกรอบ
+  await p
+    .locator("[data-cset] .pxc-help-head:not([role=status])")
+    .locator(".infobtn, button[aria-label]")
+    .first()
+    .click()
+    .catch(() => {});
   await p.waitForTimeout(300);
   const marks = await p.evaluate(() =>
     [...document.querySelectorAll(".infotip .tmark")].map((b) => [b.textContent.trim(), !!b.querySelector("svg")]),

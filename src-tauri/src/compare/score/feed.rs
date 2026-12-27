@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
+use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
@@ -14,7 +15,8 @@ use super::super::tool::Stop;
 use super::Miss;
 use super::side::time_of;
 use crate::app::lock::LockExt;
-use crate::app::tools::{explain_fail, tool_command, tool_lines, tool_succeeded};
+use crate::app::tools::{CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded};
+use crate::vencode::proc::priority_class;
 
 /// เฟรมที่ถอดรอไว้ล่วงหน้า
 const AHEAD: usize = 2;
@@ -37,9 +39,16 @@ pub struct Feed {
 
 impl Feed {
     /// args ต้องจบที่ภาพดิบทางช่องผลปกติ และมี showinfo เป็นตัวกรองท้ายสุด · bytes ขนาดของหนึ่งเฟรม
-    pub fn open(tools: &Path, cwd: &Path, args: &[OsString], bytes: usize) -> Result<Self, String> {
+    /// priority ความสำคัญที่ผู้ใช้ตั้งไว้กับงานแปลง
+    pub fn open(
+        (tools, priority): (&Path, &str),
+        cwd: &Path,
+        args: &[OsString],
+        bytes: usize,
+    ) -> Result<Self, String> {
         let mut child = tool_command(tools, "ffmpeg", args)
             .current_dir(cwd)
+            .creation_flags(CREATE_NO_WINDOW | priority_class(priority))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()

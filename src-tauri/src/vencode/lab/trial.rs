@@ -7,12 +7,13 @@ use super::super::proc::{End, Progress};
 use super::super::scratch::Scratch;
 use super::super::spec::EncodeJob;
 use super::super::{Ctx, card_turn, setup};
+use super::LabScene;
 use super::reference::{self, Reference};
-use super::{LabScene, UNTOUCHED};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::compare::score::{
     self, Bout, Film, Level, Miss, ScoreKind, Side, Spot, one_in, refusal, trim, unmeasurable,
 };
+use crate::vencode::text::{UNTOUCHED, size_of};
 
 pub struct Trial {
     pub film: PathBuf,
@@ -120,7 +121,7 @@ pub fn encode(
         }
     }
     std::fs::rename(&out, to).map_err(|e| bad(format!("เก็บไฟล์ลองไม่ได้ {e}")))?;
-    let bytes = std::fs::metadata(to).map_or(0, |m| m.len());
+    let bytes = size_of(to);
     Ok(Trial {
         film: to.into(),
         bytes,

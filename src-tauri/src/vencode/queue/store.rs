@@ -53,6 +53,8 @@ pub(super) struct Inner {
     pub scope: Option<HashSet<String>>,
     /// เรื่องที่กำลังทำ กับธงหยุดของเรื่องนั้น
     pub active: HashMap<String, Arc<AtomicBool>>,
+    /// เรื่องที่กำลังลบท่อนเก่า ลบเสร็จค่อยหยิบ ไม่งั้นลบท่อนใหม่ไปด้วย · ลบซ้อนกันได้ ชื่อจึงซ้ำได้
+    pub clearing: Vec<String>,
     pub tally: Finished,
     pub start_at: Option<i64>,
     pub missed: Option<QueueProblem>,

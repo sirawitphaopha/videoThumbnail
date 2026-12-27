@@ -2,7 +2,7 @@
 //! เครื่องมืออยู่ในโฟลเดอร์ tools ที่แนบไปกับโปรแกรม (tauri.conf.json bundle.resources)
 //! ตอนทดสอบด้วย tauri dev โฟลเดอร์นี้ถูกคัดลอกไปไว้ที่ target/debug/tools
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -124,6 +124,11 @@ pub fn timed_out(why: &str) -> bool {
 pub fn torn<'a>(log: impl IntoIterator<Item = &'a str>) -> bool {
     log.into_iter()
         .any(|line| line.contains("Error during demuxing") && !line.contains("Invalid data"))
+}
+
+/// ตัดคำสั่งที่เขียนเป็นบรรทัดเดียวเป็นคำ · ที่อยู่ไฟล์ใส่เองทีหลัง มีช่องว่างได้
+pub fn words(line: &str) -> Vec<OsString> {
+    line.split_whitespace().map(OsString::from).collect()
 }
 
 /// รันเครื่องมือแล้วรอไม่เกิน `timeout` · เกินเวลาตัดทิ้ง ไม่ให้หน้าจอค้าง "กำลังเช็ก…" ตลอดไป

@@ -187,7 +187,6 @@ fn borders_and_burned_subtitles_can_be_set_and_cleared() {
     assert!(b.item(&ids[0]).job.burn.is_none());
 }
 
-/// ช่วงเวลาเป็นของเรื่องนั้นเรื่องเดียว จำข้ามการปิดโปรแกรม · เปลี่ยนแล้วขนาดที่คาดไว้ใช้ไม่ได้ ผลที่มาช้าก็ต้องทิ้ง
 /// ป้ายภาพเป็นของเรื่องที่เลือก ไม่ทำให้ขนาดที่คาดไว้ใช้ไม่ได้ · ว่างคือกลับไปตามต้นฉบับ
 #[test]
 fn a_view_label_belongs_to_one_movie() {
@@ -211,6 +210,7 @@ fn a_view_label_belongs_to_one_movie() {
     assert_eq!(b.item(&ids[0]).job.view, "");
 }
 
+/// ช่วงเวลาเป็นของเรื่องนั้นเรื่องเดียว จำข้ามการปิดโปรแกรม · เปลี่ยนแล้วขนาดที่คาดไว้ใช้ไม่ได้ ผลที่มาช้าก็ต้องทิ้ง
 #[test]
 fn zones_belong_to_one_movie() {
     let read = |json: &str| serde_json::from_str::<Change>(json).unwrap();

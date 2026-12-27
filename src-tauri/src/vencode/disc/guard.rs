@@ -6,6 +6,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use super::{DiscKind, Place};
+use crate::vencode::text::size_of;
 
 const SECTOR: usize = 2048;
 const PACKET: usize = 192;
@@ -44,7 +45,7 @@ fn biggest(place: &Place) -> Option<PathBuf> {
 /// DVD จดธงไว้ที่หัวของก้อนภาพ เสียง และซับ · ก้อนหัวระบบ 0xBB ก้อนเติมที่ว่าง 0xBE และก้อนนำทาง 0xBF ไม่มีธงนี้
 /// ก้อนเติมที่ว่างมีแต่ 0xFF ตรงนั้น นับด้วยแล้วแผ่นที่ไม่ได้ล็อกถูกบอกว่ากันสำเนา (AUDIT encode ข้อ 37)
 fn scrambled(file: &Path, kind: DiscKind) -> bool {
-    let total = std::fs::metadata(file).map_or(0, |m| m.len()) / SECTOR as u64;
+    let total = size_of(file) / SECTOR as u64;
     let (mut clear, mut hidden) = (0, 0);
     for spot in 0..SPOTS {
         // หน่วยที่ Blu-ray เข้ารหัสยาวสามเซกเตอร์ อ่านให้คร่อมหนึ่งหน่วยเต็ม

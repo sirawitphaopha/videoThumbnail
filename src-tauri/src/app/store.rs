@@ -61,7 +61,7 @@ pub struct Settings {
     /// ระบบ encode โฟลเดอร์ไฟล์ที่แปลง ทำพร้อมกันกี่เรื่อง ความสำคัญของงาน (BUGS ข้อ 1065 · vencode/mod.rs)
     pub encode: crate::vencode::EncodeSet,
     /// ภาพเคลื่อนไหวจากฉาก (scene/mod.rs)
-    pub anim: crate::scene::AnimSet,
+    pub anim: crate::anim::AnimSet,
     /// หน้าติดแท็กกับเมนูท่า (BUGS ข้อ 1229)
     pub film_tag: crate::filmtag::TagSet,
     // การ์ดเปิดเล่นหนัง · ว่าง = โปรแกรมเลือกเอง MPC-HC ก่อน (players.rs) · "system" = โปรแกรมหลักของ Windows · นอกนั้นคือที่อยู่โปรแกรม

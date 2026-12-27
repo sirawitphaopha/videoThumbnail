@@ -1,6 +1,8 @@
 //! รวมฉากแบบเข้ารหัสใหม่ งานในคิว encode เรียกแทนการแปลงทั้งเรื่อง (BUGS ข้อ 1112 · แผน encode ชั้น 2.5 · รายงานข้อ 14.13.4)
 //! เข้ารหัสภาพทีละฉากด้วยระบบ encode เดิม ต่อภาพโดยไม่บีบซ้ำ ใส่เสียงที่ต่อแล้ว แล้วให้ระบบ encode รวมลงกล่องที่เลือกพร้อมตรวจ
 //! ไม่ถอดทุกฉากมาพักเป็นไฟล์เดียวก่อน ภาพที่ไม่บีบของฉากรวมสิบนาทีใหญ่ราว 27 GB
+use crate::vencode::args::words;
+use crate::vencode::choice::SoundMode;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -8,7 +10,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 
 use super::super::cut::check::{times, wrong};
-use super::super::cut::copy::{attach, ffmpeg, text, words};
+use super::super::cut::copy::{attach, ffmpeg, text};
 use super::super::cut::film::parts_of;
 use super::super::cut::{source_of, told};
 use super::super::shots::Miss;
@@ -108,7 +110,7 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
     };
     let mut made = desk.code_all(jobs)?;
     let pieces = desk.pieces(&made)?;
-    let voices = if job.spec.audio.mode == "none" {
+    let voices = if job.spec.audio.mode == SoundMode::Mute {
         vec![]
     } else {
         sound::voices(&takes, &job.tracks)
@@ -148,10 +150,10 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
 /// ค่าที่ใช้ด้วยกันไม่ได้ รู้ตั้งแต่ก่อนเข้ารหัสฉากแรก · เสียงของไฟล์รวมไม่ใช่ชนิดของหนัง จึงดูแยก
 fn refuse(job: &EncodeJob, first: &SourceInfo) -> Result<(), ApplyProblem> {
     let mut quiet = job.clone();
-    quiet.spec.audio.mode = "none".into();
+    quiet.spec.audio.mode = SoundMode::Mute;
     let found = problems::problems(&quiet, first).into_iter();
     let mut stop: Vec<String> = found.filter(|p| p.block).map(|p| p.text).collect();
-    if job.spec.audio.mode == "copy" && plain_sound(&job.spec, 24).is_none() {
+    if job.spec.audio.mode == SoundMode::Copy && plain_sound(&job.spec, 24).is_none() {
         stop.push(
             "กล่องไฟล์ที่เลือกเก็บเสียงแบบไม่เสียคุณภาพไม่ได้ เสียงของไฟล์รวมต้องต่อใหม่ ตั้งให้แปลงเสียงหรือเลือกกล่อง MKV".into(),
         );
@@ -167,7 +169,7 @@ fn refuse(job: &EncodeJob, first: &SourceInfo) -> Result<(), ApplyProblem> {
 fn plain_sound(spec: &EncodeSpec, bits: u32) -> Option<&'static str> {
     let container = containers::find(&spec.container)?;
     let pcm = if bits == 16 { "pcm_s16le" } else { "pcm_s24le" };
-    if spec.audio.mode != "copy" || container.takes_audio("flac") {
+    if spec.audio.mode != SoundMode::Copy || container.takes_audio("flac") {
         return Some("flac");
     }
     container.takes_audio(pcm).then_some(pcm)

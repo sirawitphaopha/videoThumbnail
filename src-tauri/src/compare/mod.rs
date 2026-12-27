@@ -118,7 +118,8 @@ pub struct CompareShot {
     pub path: String,
     /// ไฟล์ PNG
     pub file: String,
-    pub frame: u64,
+    /// None คือเฟรมเรตแปรผัน ต้องอ่านตารางเฟรมทั้งไฟล์ ถามต่อด้วย cmp_number
+    pub frame: Option<u64>,
     /// เวลาในไฟล์หนังของเฟรมนี้
     pub pts: f64,
     /// I P B ว่างคือไฟล์ไม่บอก

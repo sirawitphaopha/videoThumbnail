@@ -7,12 +7,13 @@ use serde_json::Value;
 
 use super::super::cut::SLACK;
 use super::super::cut::check::{prints, times, wrong};
-use super::super::cut::copy::{attach, clean_tags, ffmpeg, text, words};
+use super::super::cut::copy::{attach, clean_tags, ffmpeg, text};
 use super::super::cut::packets::PATIENCE;
 use super::super::shots::Miss;
 use crate::app::tools::run_tool_timeout;
 use crate::vencode::Ctx;
 use crate::vencode::args::head;
+use crate::vencode::args::words;
 use crate::vencode::scratch::Scratch;
 
 /// ชิ้นหนึ่งในโฟลเดอร์ชั่วคราว ภาพเริ่มที่ศูนย์
@@ -88,7 +89,7 @@ fn heard(tools: &Path, file: &Path, from: f64) -> Result<Vec<u64>, Miss> {
     let line = format!(
         "-v error -of json -count_frames -select_streams a -read_intervals {from:.6}%+{LISTEN} -show_entries stream=nb_read_frames"
     );
-    let mut args: Vec<OsString> = line.split(' ').map(OsString::from).collect();
+    let mut args: Vec<OsString> = words(&line).into_iter().map(OsString::from).collect();
     args.push(file.into());
     let out = run_tool_timeout(tools, "ffprobe", &args, PATIENCE).map_err(Miss::Broken)?;
     let read: Value = serde_json::from_slice(&out.stdout)

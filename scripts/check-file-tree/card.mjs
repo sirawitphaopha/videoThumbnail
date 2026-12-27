@@ -4,7 +4,8 @@ export const PADDLE = "src-tauri/src/ocr/paddle_dl.rs";
 
 /** ค้นชื่อแล้วกดแถว เหมือนคนกด */
 export async function openCard(p, path) {
-  await p.locator(".tree-bar .search input").fill(path.slice(path.lastIndexOf("/") + 1));
+  // พิมพ์ชื่อโฟลเดอร์ด้วย ชื่อที่มีหลายร้อยไฟล์อย่าง mod.rs แถวที่หาอยู่ไกลจอ ยังไม่ถูกวาด
+  await p.locator(".tree-bar .search input").fill(path.split("/").slice(-2).join("/"));
   await p.waitForTimeout(250);
   await p.click(`[data-tree-pane=a] [data-tree-row='${path}']`);
   await p.waitForSelector(`[data-fcard='${path}']`);

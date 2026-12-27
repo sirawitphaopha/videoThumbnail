@@ -2,15 +2,15 @@
 use std::any::Any;
 use std::path::Path;
 
-use super::super::EncodeSet;
-use super::super::cmds::Before;
-use super::super::look::EncodeLook;
-use super::super::size::Estimate;
-use super::super::source::SourceInfo;
-use super::super::spec::{EncodeJob, EncodeResult};
-use super::super::target::CrfFound;
 use super::{EncodeItem, EncodeQueue, Finished};
 use crate::app::finish::ApplyProblem;
+use crate::vencode::EncodeSet;
+use crate::vencode::cmds::Before;
+use crate::vencode::look::EncodeLook;
+use crate::vencode::size::Estimate;
+use crate::vencode::source::SourceInfo;
+use crate::vencode::spec::{EncodeJob, EncodeResult};
+use crate::vencode::target::CrfFound;
 
 pub type Stop<'a> = &'a (dyn Fn() -> bool + Sync);
 

@@ -364,6 +364,28 @@ pub fn rename_movie(
     Ok(m)
 }
 
+/// ย้ายไฟล์ที่ตรวจแล้วเป็นชื่อจริงโดยไม่ทับของใคร · to ถูกถามใหม่ทุกครั้งที่ชื่อชน สองงานเสร็จพร้อมกันได้คนละชื่อ
+pub fn settle(made: &Path, to: impl Fn() -> PathBuf) -> Result<PathBuf, String> {
+    for _ in 0..20 {
+        let to = to();
+        match move_no_replace(made, &to) {
+            Ok(()) => return Ok(to),
+            Err(p) if p.kind == "duplicate" => {}
+            Err(p) => return Err(format!("ตั้งชื่อไฟล์ใหม่ไม่ได้ {}", p.title)),
+        }
+    }
+    Err("ตั้งชื่อไฟล์ใหม่ไม่ได้ มีไฟล์ชื่อนี้เกิดขึ้นตลอด".into())
+}
+
+/// ชื่อที่ผู้ใช้พิมพ์ผิดกฎของ Windows ไหม ได้เหตุผลเป็นประโยคเดียว · เทียบกับชื่อที่ไม่มีจริง ชื่อซ้ำไม่นับเป็นข้อผิด ต่อเลขให้เอง
+pub fn check_new_name(dir: &Path, name: &str) -> Result<(), String> {
+    check_name(&dir.join("partial-none.partial-none"), name).map_err(|p| {
+        let all = [Some(p.title), p.detail];
+        all.into_iter().flatten().collect::<Vec<_>>().join(" ")
+    })?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "rename_tests.rs"]
 mod tests;

@@ -14,22 +14,22 @@ pub fn one_by_one(codec: &Codec) -> bool {
 }
 
 /// สิทธิ์ใช้การ์ด ถือไว้จนเครื่องมือจบ
-pub struct Turn {
+pub struct CardHold {
     _held: Option<MutexGuard<'static, ()>>,
 }
 
 /// รอจนการ์ดว่าง ตัวเข้ารหัสอื่นได้เลย · ถูกสั่งหยุดระหว่างรอได้ None
-pub fn wait(codec: &Codec, cx: &Ctx) -> Option<Turn> {
+pub fn wait(codec: &Codec, cx: &Ctx) -> Option<CardHold> {
     if !one_by_one(codec) {
-        return Some(Turn { _held: None });
+        return Some(CardHold { _held: None });
     }
     let mut told = false;
     loop {
         match AMD.try_lock() {
-            Ok(held) => return Some(Turn { _held: Some(held) }),
+            Ok(held) => return Some(CardHold { _held: Some(held) }),
             // ข้างในไม่มีข้อมูล งานก่อนหน้าล้มทั้งเธรดก็ใช้ต่อได้
             Err(TryLockError::Poisoned(e)) => {
-                return Some(Turn {
+                return Some(CardHold {
                     _held: Some(PoisonError::into_inner(e)),
                 });
             }

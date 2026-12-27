@@ -13,6 +13,7 @@ use crate::vencode::Ctx;
 use crate::vencode::history::Encoded;
 use crate::vencode::lab::reference;
 use crate::vencode::scratch::Scratch;
+use crate::vencode::text::fps_text;
 use crate::vencode::timing::last_shown;
 
 /// ท้ายเรื่องขาดได้เท่านี้ วินาที
@@ -235,11 +236,10 @@ impl Whole<'_> {
 fn pace_note(base: &Film, film: &Film) -> Option<String> {
     let (a, b) = (base.fps(), film.fps());
     ((a - b).abs() > a * 0.01).then(|| {
-        let text = crate::vencode::problems::fps_text;
         format!(
             "เฟรมเรตไม่เท่ากัน ต้นฉบับ {} ไฟล์ที่เทียบ {} วัดเฉพาะเฟรมที่ขึ้นจอพร้อมกัน",
-            text(a),
-            text(b)
+            fps_text(a),
+            fps_text(b)
         )
     })
 }

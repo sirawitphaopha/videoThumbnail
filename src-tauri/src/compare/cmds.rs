@@ -2,8 +2,8 @@
 //! ทุกคำสั่งทำในเธรดของงาน · ข้อผิดพลาดเป็นข้อความไทย ยกเว้นคำขอที่ถูกคำขอใหม่แทนได้ก้อน kind cancelled หน้าจอไม่ขึ้นว่าผิดพลาด
 //! 🔴 ไม่มีคำสั่งไหนเขียนไฟล์หนัง
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -24,7 +24,7 @@ use crate::app::jobs::Jobs;
 use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
 use crate::app::tools::tools_dir;
-use crate::vencode::slots::Turn;
+use crate::vencode::slots::Ticket;
 use crate::video::vidframes::vid_table;
 
 /// ชื่อช่องของคำสั่งที่คำสั่งใหม่แทนตัวเก่า
@@ -86,7 +86,7 @@ fn closing(app: &AppHandle) -> bool {
 /// ทำทีละงานต่อช่อง คำสั่งใหม่แทนคำสั่งเก่า
 fn alone<T>(
     app: &AppHandle,
-    turn: &Turn,
+    turn: &Ticket,
     work: impl FnOnce(super::tool::Stop) -> Result<T, Miss>,
 ) -> Result<T, Fault> {
     let slot = turn.take().ok_or(Miss::Stopped)?;
@@ -133,7 +133,7 @@ pub async fn cmp_pick(
     fast: usize,
     likes: Vec<Num>,
 ) -> Result<Vec<Pick>, Fault> {
-    let turn = Turn::new("", PICK);
+    let turn = Ticket::new("", PICK);
     blocking(app, move |app, desk| {
         let likes: Vec<f64> = likes.into_iter().flatten().collect();
         let want = Want {
@@ -154,7 +154,7 @@ pub async fn cmp_match(
     path: String,
     at: Num,
 ) -> Result<Match, Fault> {
-    let turn = Turn::new(&path, LINK);
+    let turn = Ticket::new(&path, LINK);
     blocking(app, move |app, desk| {
         let at = at.unwrap_or(0.0);
         alone(app, &turn, |stop| desk.link(&base, &path, at, stop))
@@ -173,16 +173,26 @@ pub async fn cmp_frame(
     let turn = desk(&app)?.turn();
     blocking(app, move |app, desk| {
         let at = at.ok_or_else(|| "เวลาที่ขอไม่ถูกต้อง".to_string())?;
-        let shot = {
-            let (stop, count) = (|| closing(app), |film: &Film, at| counted(app, film, at));
-            desk.shot(&set, (at, &path, turn), (&stop, &count))?
-        };
+        let shot = desk.shot(&set, (at, &path, turn), &|| closing(app))?;
         let (app, desk) = (app.clone(), desk.clone());
         std::thread::spawn(move || {
-            let (stop, count) = (|| closing(&app), |film: &Film, at| counted(&app, film, at));
-            desk.ahead(&set, at, &path, (&stop, &count));
+            desk.ahead(&set, at, &path, &|| closing(&app));
         });
         Ok(shot)
+    })
+    .await
+}
+
+/// เลขเฟรมของภาพที่ cmp_frame ไม่ได้บอก ภาพขึ้นจอก่อนแล้วเลขตามมา · pts เวลาในไฟล์หนัง · None คืออ่านตารางเฟรมไม่ได้
+#[tauri::command]
+pub async fn cmp_number(app: AppHandle, path: String, pts: Num) -> Result<Option<u64>, Fault> {
+    /// ถามหลายเฟรมของไฟล์เดียวกันพร้อมกัน ให้คนแรกอ่านตาราง ที่เหลือใช้ตารางนั้น ไม่อ่านไฟล์ซ้อนกัน
+    static READING: Mutex<()> = Mutex::new(());
+    blocking(app, move |app, desk| {
+        let at = pts.ok_or_else(|| "เวลาที่ขอไม่ถูกต้อง".to_string())?;
+        let film = desk.film(&path)?;
+        let _one = READING.lock_or_recover();
+        Ok(counted(app, &film, at))
     })
     .await
 }

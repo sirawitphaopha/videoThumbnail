@@ -1,5 +1,6 @@
 //! ค่าปรับภาพที่ใช้ไม่ได้หรือควรรู้ก่อนเริ่ม ขอบ ซับที่ฝัง LUT โลโก้ เฟรมเรต และตัวกรอง (BUGS ข้อ 1074 · รายงานข้อ 7.4 8.2.3 18.6)
 //! แยกจาก problems_picture.rs ที่ไล่เรื่องชนิดภาพ บิต และ HDR · field ชี้ช่องเดียวกับชื่อในค่าของงาน
+use crate::vencode::choice::{Deint, PaceMode, Scan};
 use std::path::Path;
 
 use super::args::VideoJob;
@@ -7,9 +8,10 @@ use super::burn;
 use super::codecs::{chroma_label, chroma_step};
 use super::filters::{NNEDI_WEIGHTS, Pace};
 use super::picture::{Borders, Burn, PictureFilters};
-use super::problems::{Found, fps_text};
+use super::problems::Found;
 use super::spec::EncodeJob;
 use super::tracks::sub_label;
+use crate::vencode::text::{extension, fps_text};
 
 /// เล็กกว่านี้ตัวเข้ารหัสหลายตัวไม่ยอมเริ่ม
 const LEAST_SIDE: u32 = 32;
@@ -83,7 +85,7 @@ fn check_crop(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
             format!("ภาพสีแบบ {} ตัด{why}", chroma_label(&src.chroma)),
         );
     }
-    let woven = src.interlaced() && v.spec.picture.filters.scan.is_empty();
+    let woven = src.interlaced() && v.spec.picture.filters.scan == Scan::Off;
     if woven && !crop.top.is_multiple_of(4) {
         f.tell(
             "crop",
@@ -108,7 +110,7 @@ fn check_pad(f: &mut Found, v: &VideoJob) {
 fn check_scan(f: &mut Found, v: &VideoJob) {
     let set = &v.spec.picture.filters;
     let src = &v.src.video;
-    if set.scan.is_empty() {
+    if set.scan == Scan::Off {
         if src.interlaced() {
             f.tell(
                 "picture.filters.scan",
@@ -123,8 +125,8 @@ fn check_scan(f: &mut Found, v: &VideoJob) {
             "ไฟล์ติดป้ายหมุนตั้งฉาก เส้นที่สลับกลายเป็นแนวตั้งก่อนถึงตัวกรอง แก้ภาพสลับเส้นไม่ได้",
         );
     }
-    if set.scan == "deint" {
-        if set.deint == "nnedi" && !v.src.tools.join(NNEDI_WEIGHTS).is_file() {
+    if set.scan == Scan::Deint {
+        if set.deint == Deint::Nnedi && !v.src.tools.join(NNEDI_WEIGHTS).is_file() {
             f.block(
                 "picture.filters.deint",
                 "nnedi ต้องใช้ไฟล์ nnedi3_weights.bin ซึ่งไม่มีในโฟลเดอร์เครื่องมือของโปรแกรม เลือก bwdif แทน",
@@ -151,7 +153,7 @@ fn check_rate(f: &mut Found, v: &VideoJob) {
     let set = &v.spec.picture.filters;
     let field = "picture.filters.fps";
     let before = without_rate(set, v);
-    if !set.fps.mode.is_empty() {
+    if set.fps.mode != PaceMode::Off {
         let Some(rate) = set.fps.rate() else {
             f.block(field, "ยังไม่ได้ใส่เฟรมเรต หรือเขียนไม่ถูก ใช้แบบ 24000/1001 หรือ 25");
             return;
@@ -159,16 +161,16 @@ fn check_rate(f: &mut Found, v: &VideoJob) {
         let (new, old) = (rate.fps(), before.avg);
         // เพดานที่ไม่มีผลเพราะเรื่องช้ากว่าอยู่แล้ว กับเรื่องเฟรมเรตแปรผันที่แค่ทิ้งเฟรมเกิน ไม่ได้จัดเฟรมใหม่
         let capped = before.grid.is_some() && v.pace() != before;
-        match set.fps.mode.as_str() {
-            "smooth" if new <= old * 1.0005 => f.tell(
+        match &set.fps.mode {
+            PaceMode::Smooth if new <= old * 1.0005 => f.tell(
                 field,
                 format!("แทรกเฟรมต้องตั้งให้มากกว่าของเดิม {} เฟรม", fps_text(old)),
             ),
-            "smooth" => f.tell(
+            PaceMode::Smooth => f.tell(
                 field,
                 "แทรกเฟรมคิดภาพใหม่ทุกเฟรม ภาพ 1080p ทำได้ราวหนึ่งเฟรมต่อวินาทีบนเครื่องหกคอร์ ภาพขยับเร็วอาจบิดได้",
             ),
-            "cfr" | "cap" if uneven(new, old) && (set.fps.mode == "cfr" || capped) => f.tell(
+            PaceMode::Cfr | PaceMode::Cap if uneven(new, old) && (set.fps.mode == PaceMode::Cfr || capped) => f.tell(
                 field,
                 format!(
                     "เฟรมเรตจาก {} เป็น {} หารกันไม่ลงตัว จะมีเฟรมซ้ำหรือหายเป็นจังหวะ ภาพเลื่อนจะกระตุก",
@@ -180,7 +182,7 @@ fn check_rate(f: &mut Found, v: &VideoJob) {
         }
     }
     if set.dedup {
-        let refilled = matches!(set.fps.mode.as_str(), "cfr" | "smooth");
+        let refilled = matches!(set.fps.mode, PaceMode::Cfr | PaceMode::Smooth);
         let gaps = v.codec.vfr && v.container.vfr;
         if refilled || !gaps {
             let who = if refilled {
@@ -268,12 +270,6 @@ fn check_depth(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
             format!("{name} ช้ามาก ภาพ 1080p ทำได้ราว {fps} เฟรมต่อวินาทีบนเครื่องหกคอร์"),
         );
     }
-}
-
-fn extension(path: &str) -> String {
-    let ext = Path::new(path.trim()).extension();
-    ext.map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default()
 }
 
 /// ไฟล์ที่ตัวกรองต้องเปิด ยังอยู่และเป็นชนิดที่อ่านได้

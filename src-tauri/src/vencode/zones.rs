@@ -1,13 +1,14 @@
 //! คุณภาพแยกช่วงเวลา เป็นข้อความ zones ของ x264 กับ x265 (BUGS ข้อ 1075 · รายงานข้อ 8.1.1)
 //! ผู้ใช้ตั้งเป็นวินาทีของต้นฉบับ ตัวเข้ารหัสนับเป็นเฟรมที่มันได้รับ จึงนับหลังตัดช่วงและหลังตัวกรองที่เปลี่ยนจำนวนเฟรม
 //! ขอบของช่วงใช้ตัวนับเดียวกับจุดตัด (timing.rs) ตั้งที่เวลาไหนกับตัดที่เวลานั้นจึงเริ่มที่เฟรมเดียวกัน
+use crate::vencode::choice::ZoneMode;
 use std::path::Path;
 
 use super::args::VideoJob;
 use super::codecs::Codec;
 use super::fields;
-use super::rate::plain;
 use super::spec::Zone;
+use super::text::number_text;
 use super::timing::{self, Timing};
 use crate::video::seek::open_at;
 
@@ -139,10 +140,10 @@ impl VideoJob<'_> {
         }
         let each = self.zones.iter().filter_map(|zone| {
             let [first, last] = self.zone_frames(zone)?;
-            let how = if zone.mode == "qp" {
-                format!("q={}", plain(zone.value + self.qp_shift()))
+            let how = if zone.mode == ZoneMode::Qp {
+                format!("q={}", number_text(zone.value + self.qp_shift()))
             } else {
-                format!("b={}", plain(zone.value))
+                format!("b={}", number_text(zone.value))
             };
             Some(format!("{first},{last},{how}"))
         });
@@ -151,7 +152,7 @@ impl VideoJob<'_> {
 
     /// x264 นับ QP ของภาพเกิน 8 บิตสูงขึ้นบิตละ 6 ในช่วงเวลา แต่ไม่ทำกับ crf · ไม่บวกให้แล้ว 28 ของภาพ 10 บิตคือ 16 ชัดกว่าทั้งเรื่อง (ลองแล้ว)
     pub(super) fn qp_shift(&self) -> f64 {
-        if self.codec.id == "x264" {
+        if self.codec.ways.deep_qp {
             f64::from(self.format.bits.saturating_sub(8)) * 6.0
         } else {
             0.0

@@ -54,6 +54,37 @@ fn a_lower_crf_always_scores_better() {
     }
 }
 
+/// เฟรมหายไปข้างเดียว เฟรมที่ไม่มีคู่ต้องไม่ถูกวัด ไม่เอาเฟรมข้างเคียงมาแทนจนคะแนนตกผิดความจริง (AUDIT encode ข้อ 93)
+#[test]
+fn a_frame_missing_from_one_side_is_skipped() {
+    let dir = TempDir::new("score-hole");
+    let whole = picture(dir.path(), "a.mkv", "320x180", 2);
+    let film = crf(&whole, 18);
+    let hole = |from: &Path, name: &str| {
+        let how = "-c:v libx264 -preset veryfast -qp 0 -pix_fmt yuv420p";
+        remake(from, name, "select='not(eq(n,30))'", how)
+    };
+    let (base_hole, film_hole) = (hole(&whole, "b.mkv"), hole(&film, "c.mkv"));
+    let bad = KINDS.into_iter().flat_map(|kind| {
+        let full = score(kind, &whole, &film, None);
+        let low = |run: &ScoreRun| run.score.min.unwrap();
+        let sides = [(&base_hole, &film), (&whole, &film_hole)].map(|(base, film)| {
+            let run = score(kind, base, film, None);
+            let near = run.points.iter().any(|p| (p[0] - 30.0 / 24.0).abs() < 0.01);
+            (low(&run), near)
+        });
+        let slack = if kind == ScoreKind::Butteraugli {
+            1.0
+        } else {
+            6.0
+        };
+        let fine = |(min, near): &(f64, bool)| !near && (min - low(&full)).abs() < slack;
+        (!sides.iter().all(fine)).then(|| format!("{} {} {sides:?}", kind.title(), low(&full)))
+    });
+    let bad: Vec<String> = bad.collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// เลื่อนหนึ่งเฟรมแล้วคะแนนตกชัดทุกแบบ · ถ้าตัวจับคู่เลื่อนไปหนึ่งเฟรม เทสนี้คือที่ที่จะเห็น
 #[test]
 fn one_frame_off_is_obvious() {

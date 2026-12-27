@@ -1,7 +1,6 @@
 //! นับเฟรมของท่อน แล้วต่อทุกท่อนเป็นไฟล์ภาพไฟล์เดียว (BUGS ข้อ 1164)
 //! 🔴 ต่อด้วย concat ของ ffmpeg ที่บอกความยาวของทุกท่อนเอง ไม่ใช้ mkvmerge ซึ่งนับต่อจากเวลาที่ปัดเป็นมิลลิวินาทีของท่อนก่อน
 //! ความคลาดจึงสะสม ลอง 26 ท่อนเสียงเลื่อนไปแล้ว 3.7 มิลลิวินาที แบบนี้คลาดไม่ถึงหนึ่งไม่ว่ากี่ท่อน MP4 ตรงทุกเฟรม
-use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -11,9 +10,9 @@ use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::{free_space, is_away};
 use crate::vencode::args::{head, words};
 use crate::vencode::count;
-use crate::vencode::problems::count_text;
 use crate::vencode::proc::{self, End, Progress};
 use crate::vencode::run::Work;
+use crate::vencode::text::count_text;
 use crate::vencode::timing::Rational;
 
 fn bad(w: &Work, why: String) -> ApplyProblem {
@@ -46,14 +45,9 @@ fn decodes(w: &Work, file: &Path, frames: u64) -> Option<bool> {
     let mut args = head();
     args.extend(["-i".into(), file.to_string_lossy().to_string()]);
     args.extend(words("-map 0:V:0 -fps_mode passthrough -f null -"));
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-    let mut got = Progress::default();
-    let ran = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |l| {
-        got.read(l);
-    });
-    match ran {
-        Ok(End::Done(log)) => Some(log.error_count == 0 && got.frame == frames),
-        Ok(End::Cancelled) => None,
+    match proc::decoded(w.cx, w.scratch.cwd(), &args) {
+        Ok((got, End::Done(log))) => Some(log.error_count == 0 && got == frames),
+        Ok((_, End::Cancelled)) => None,
         _ => Some(false),
     }
 }
@@ -117,9 +111,8 @@ pub(super) fn join(
     commands.push(w.readable("ffmpeg", &args));
     let phase = "กำลังต่อท่อน";
     w.meter.show(phase, 0.0, 0.0, None, 0);
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
     let mut got = Progress::default();
-    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |l| {
+    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &args, &mut |l| {
         if got.read(l) {
             w.meter.show(phase, 0.0, 0.0, None, got.bytes);
         }

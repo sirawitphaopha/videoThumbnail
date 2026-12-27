@@ -118,7 +118,7 @@ async function stopQueue(t) {
 async function onShelf(t) {
   const items = (await t.list()).filter((x) => x.here && !x.cut),
     [first, second] = items,
-    found = { kind: "ssimulacra2", target: 85, crf: 22.4, got: 85.31, mean: 85.31, low1: 79.84 };
+    found = { kind: "ssimulacra2", target: 85, crf: 22.4, got: 85.31, low1: 79.84 };
   await t.enc((found) => (window.__enc.shelfFound = found), { [first.id]: found });
   await t.part("รายละเอียดไฟล์ที่แปลง", async () => {
     await t.open(first.id);

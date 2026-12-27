@@ -39,7 +39,7 @@ export function seeing({ enc, check, page }) {
   };
   /** ทุกเลขคะแนนใน css มีชื่อแบบวัดอยู่ข้าง ๆ · least คือต้องเจออย่างน้อยกี่จุด ไล่ไปไม่เจออะไรเลยนับเป็นตก */
   const named = async (name, css, scores, least) => {
-    const list = scores.flatMap(({ kind, ...s }) => [s.got, s.mean, s.low1].map((value) => ({ kind, value }))),
+    const list = scores.flatMap(({ kind, ...s }) => [s.got, s.low1].map((value) => ({ kind, value }))),
       { met, bad } = await enc(([css, list]) => window.__lab.nameless(css, list), [css, list]);
     check(`${name} ทุกเลขคะแนนมีชื่อแบบวัดกำกับ`, met >= least && !bad.length, {
       เจอเลขคะแนน: met,

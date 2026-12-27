@@ -1,6 +1,7 @@
 //! ช่องของหน้าตั้งค่าละเอียด อ่านจาก src/lib/encode/data/fields ชุดเดียวกับหน้าจอและคู่มือ (BUGS ข้อ 1075)
 //! ชนิดเต็มกับความหมายของแต่ละช่องอยู่ src/lib/encode/fields.ts · ที่นี่มีเฉพาะที่ฝั่ง Rust ใช้
 //! ตัวเข้ารหัสที่ไม่มีค่าละเอียดให้ปรับ เช่น vp9 ffv1 prores ไม่มีไฟล์
+use crate::vencode::choice::RateMode;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -383,7 +384,9 @@ impl<'a> InUse<'a> {
         let r = &self.set.rate;
         let amount = |kbps: u32| kbps.to_string();
         match bind {
-            "rate.kbps" if matches!(r.mode.as_str(), "bitrate" | "size") => amount(r.kbps.max(1)),
+            "rate.kbps" if matches!(r.mode, RateMode::Bitrate | RateMode::Size) => {
+                amount(r.kbps.max(1))
+            }
             "rate.kbps" => "0".into(),
             "rate.maxKbps" => amount(r.max_kbps),
             // ไม่ได้ตั้งบัฟเฟอร์ โปรแกรมใช้เท่าเพดาน

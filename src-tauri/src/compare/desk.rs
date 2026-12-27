@@ -17,9 +17,6 @@ use crate::app::lock::LockExt;
 use crate::vencode::queue::Sources;
 use crate::vencode::source;
 
-/// เลขเฟรมของเวลานี้ในไฟล์ที่เฟรมเรตแปรผัน ต้องอ่านตารางเฟรมทั้งไฟล์ · None คืออ่านไม่ได้
-pub type Count<'a> = &'a (dyn Fn(&Film, f64) -> Option<u64> + Sync);
-
 pub struct Desk {
     pub tools: PathBuf,
     pub store: Store,
@@ -110,7 +107,7 @@ impl Desk {
         &self,
         set: &CompareSet,
         (at, path, turn): (f64, &str, u64),
-        (closing, count): (Stop, Count),
+        closing: Stop,
     ) -> Result<CompareShot, Miss> {
         let order = self.order(set, at, path)?;
         let ask = Ask {
@@ -120,12 +117,12 @@ impl Desk {
         };
         self.shots.ask(&ask, &|stop| {
             let stop = || stop() || closing();
-            self.make(&order, &self.tool(&stop, true), count)
+            self.make(&order, &self.tool(&stop, true))
         })
     }
 
     /// ทำเฟรมถัดไปในชุดรอไว้หนึ่งเฟรม
-    pub fn ahead(&self, set: &CompareSet, at: f64, path: &str, (closing, count): (Stop, Count)) {
+    pub fn ahead(&self, set: &CompareSet, at: f64, path: &str, closing: Stop) {
         let later = set.frames.iter().copied().filter(|t| *t > at + 0.001);
         let Some(next) = later.min_by(f64::total_cmp) else {
             return;
@@ -135,7 +132,7 @@ impl Desk {
         };
         self.shots.ahead(path, &order.key(), &|stop| {
             let stop = || stop() || closing();
-            self.make(&order, &self.tool(&stop, false), count)
+            self.make(&order, &self.tool(&stop, false))
         });
     }
 
@@ -173,17 +170,17 @@ impl Desk {
         Some(known.unwrap_or(noted)).filter(|s| s.width > 0 && s.height > 0)
     }
 
-    fn make(&self, order: &Order, tool: &Tool, count: Count) -> Result<Fresh, Miss> {
+    fn make(&self, order: &Order, tool: &Tool) -> Result<Fresh, Miss> {
         let film = &order.film;
         let look = Look::new(film, order.base, self.glow(film, tool)?);
         let still = still::take(tool, film, order.at, &look.filter)?;
-        let counted = film.info.video.vfr.then(|| count(film, still.at)).flatten();
+        let even = !film.info.video.vfr;
         let size = film.size();
         Ok(Fresh {
             shot: CompareShot {
                 path: film.info.path.clone(),
                 file: String::new(),
-                frame: counted.unwrap_or_else(|| still::number(film, still.at)),
+                frame: even.then(|| still::number(film, still.at)),
                 pts: still.at,
                 kind: still.kind,
                 width: size.width,
@@ -254,7 +251,7 @@ impl CompareShot {
         Self {
             path: String::new(),
             file: String::new(),
-            frame: 0,
+            frame: None,
             pts: 0.0,
             kind: String::new(),
             width: 0,

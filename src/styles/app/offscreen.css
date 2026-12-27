@@ -28,6 +28,9 @@
 .jcov-card {
   contain-intrinsic-size: auto 420px;
 }
+.jcov-grid > [data-far] {
+  height: var(--rowh, 420px);
+}
 .lst-tablewrap {
   contain-intrinsic-size: auto 1200px;
 }

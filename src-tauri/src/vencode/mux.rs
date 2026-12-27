@@ -15,6 +15,7 @@ use super::source::{PROBE_TIMEOUT, frame_from};
 use super::timing::first_shown;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::vencode::text::size_of;
 
 /// ของทุกชิ้นที่จะรวม
 pub struct Parts<'a> {
@@ -47,10 +48,7 @@ impl Extras {
     }
 
     pub fn bytes(&self, w: &Work) -> u64 {
-        let cover = self
-            .cover
-            .as_ref()
-            .map_or(0, |(p, _)| std::fs::metadata(p).map_or(0, |m| m.len()));
+        let cover = self.cover.as_ref().map_or(0, |(p, _)| size_of(p));
         cover + self.own.as_ref().map_or(0, |o| o.attached_bytes(w))
     }
 }
@@ -92,9 +90,8 @@ pub fn run(w: &Work, p: &Parts, commands: &mut Vec<String>) -> Result<PathBuf, A
     commands.push(w.readable(tool, &args));
     let phase = "กำลังรวมไฟล์";
     w.meter.show(phase, w.meter.mux, 0.0, None, 0);
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
     let mut prog = Progress::default();
-    let end = proc::run(w.cx, w.scratch.cwd(), tool, &os, &mut |l| {
+    let end = proc::run(w.cx, w.scratch.cwd(), tool, &args, &mut |l| {
         if let Some(pct) = l.strip_prefix("#GUI#progress ") {
             let pct = pct.trim_end_matches('%').parse::<f64>().unwrap_or(0.0);
             w.meter.show(phase, w.meter.mux, pct / 100.0, None, 0);
@@ -177,30 +174,48 @@ fn seconds(shift: f64) -> String {
 
 /// กล่องอื่นที่ไม่ใช่ MKV · -copyts ให้เวลาของทุกไฟล์เป็นเวลาจริงในไฟล์ แล้วเลื่อนเองทีละไฟล์
 fn ffmpeg_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
-    let cover = p.extras.cover.as_ref();
-    let c = w.video.container;
     let mut a = head();
     a.push("-copyts".into());
-    let mut input = |shift: f64, path: &Path| {
-        a.extend(["-itsoffset".into(), seconds(shift)]);
-        a.extend(["-i".into(), path.to_string_lossy().to_string()]);
-    };
-    input(shift, p.video);
-    input(p.rest.shift, &p.rest.path);
-    for s in p.sounds {
-        input(s.shift, &s.path);
-    }
-    if let Some((path, _)) = cover {
-        input(0.0, path);
-    }
-    for delay in w.tracks.copied_delays() {
-        input(p.rest.shift + delay, &p.rest.path);
-    }
-    let mut tags = vec![];
+    a.extend(inputs(w, p, shift));
+    let (maps, tags) = chosen(w, p);
     a.extend(words("-map 0:v:0"));
-    let mut n = 0;
-    // แทร็กคัดลอกที่เลื่อนเวลาอ่านต้นทางอีกทาง เวลาตั้งได้ทีละไฟล์ ไม่ใช่ทีละแทร็ก
-    let mut own = p.sounds.len() + 2 + usize::from(cover.is_some());
+    a.extend(maps);
+    let c = w.video.container;
+    let chapters = w.spec.chapters && c.chapters && (w.video.cut.is_none() || p.rest.prepared);
+    a.extend(words("-map_metadata 1 -map_chapters"));
+    a.push(if chapters { "1" } else { "-1" }.into());
+    a.extend(words("-c copy"));
+    a.extend(tags);
+    let muxer = labels(w, &mut a);
+    a.extend(["-f".into(), muxer.into(), out.to_string_lossy().to_string()]);
+    a
+}
+
+/// ไฟล์เข้าตามลำดับ ภาพ ของที่เหลือจากต้นฉบับ เสียงที่แปลงทีละแทร็ก ปก แล้วต้นทางซ้ำสำหรับแทร็กคัดลอกที่เลื่อนเวลา
+/// เวลาตั้งได้ทีละไฟล์ ไม่ใช่ทีละแทร็ก · chosen นับเลขไฟล์ตามลำดับนี้
+fn inputs(w: &Work, p: &Parts, shift: f64) -> Vec<String> {
+    let sounds = p.sounds.iter().map(|s| (s.shift, &*s.path));
+    let cover = p.extras.cover.iter().map(|(path, _)| (0.0, &**path));
+    let delays = w.tracks.copied_delays();
+    let own = delays.map(|delay| (p.rest.shift + delay, &*p.rest.path));
+    [(shift, p.video), (p.rest.shift, &*p.rest.path)]
+        .into_iter()
+        .chain(sounds)
+        .chain(cover)
+        .chain(own)
+        .flat_map(|(shift, path): (f64, &Path)| {
+            let path = path.to_string_lossy().to_string();
+            ["-itsoffset".into(), seconds(shift), "-i".into(), path]
+        })
+        .collect()
+}
+
+/// แทร็กที่เลือกจากไฟล์เข้า กับป้ายของแทร็กพวกนั้น
+fn chosen(w: &Work, p: &Parts) -> (Vec<String>, Vec<String>) {
+    let cover = p.extras.cover.is_some();
+    let (mut maps, mut tags) = (vec![], vec![]);
+    // ไฟล์ต้นทางซ้ำไฟล์ถัดไป อยู่หลังเสียงที่แปลงกับปก
+    let mut own = p.sounds.len() + 2 + usize::from(cover);
     let mut copied = |stream: u64, delay: f64| {
         let from = if delay == 0.0 {
             1
@@ -208,34 +223,32 @@ fn ffmpeg_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
             own += 1;
             own - 1
         };
-        [
-            "-map".to_string(),
-            format!("{from}:{}", p.rest.input(stream).1),
-        ]
+        format!("{from}:{}", p.rest.input(stream).1)
     };
+    let mut converted = 2..;
     for (i, t) in w.tracks.audio.iter().enumerate() {
-        if t.convert.is_some() {
-            a.extend(["-map".into(), format!("{}:a:0", n + 2)]);
-            n += 1;
+        let from = if t.convert.is_some() {
+            format!("{}:a:0", converted.next().unwrap_or_default())
         } else {
-            a.extend(copied(t.src.stream, t.delay));
-        }
+            copied(t.src.stream, t.delay)
+        };
+        maps.extend(["-map".into(), from]);
         tags.extend(tag_args('a', i, &t.src.tag, &t.title, t.default));
     }
     for (i, s) in w.tracks.subs.iter().enumerate() {
-        a.extend(copied(s.src.stream, s.delay));
+        maps.extend(["-map".into(), copied(s.src.stream, s.delay)]);
         tags.extend([format!("-c:s:{i}"), s.codec.into()]);
         tags.extend(tag_args('s', i, &s.tag, &s.tag.title, s.tag.default));
     }
-    if cover.is_some() {
-        a.extend(["-map".into(), format!("{}:v:0", p.sounds.len() + 2)]);
+    if cover {
+        maps.extend(["-map".into(), format!("{}:v:0", p.sounds.len() + 2)]);
         tags.extend(words("-disposition:v:1 attached_pic"));
     }
-    let chapters = w.spec.chapters && c.chapters && (w.video.cut.is_none() || p.rest.prepared);
-    a.extend(words("-map_metadata 1 -map_chapters"));
-    a.push(if chapters { "1" } else { "-1" }.into());
-    a.extend(words("-c copy"));
-    a.extend(tags);
+    (maps, tags)
+}
+
+/// ป้ายของแทร็กภาพกับของกล่อง · คืนชื่อตัวเขียนกล่องที่ใช้จริง
+fn labels(w: &Work, a: &mut Vec<String>) -> &'static str {
     let v = &w.src.video.tag;
     a.extend(["-metadata:s:v:0".into(), format!("language={}", v.lang)]);
     a.extend(["-metadata:s:v:0".into(), format!("title={}", v.title)]);
@@ -250,6 +263,7 @@ fn ffmpeg_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
             "-tag:v:0 hvc1"
         }));
     }
+    let c = w.video.container;
     let mut muxer = c.muxer;
     if (kept && !dolby.is_empty()) || w.video.view.any() {
         // ไม่บอก ffmpeg จะไม่จดโปรไฟล์ Dolby Vision กับป้ายสามมิติในหัวไฟล์
@@ -264,8 +278,7 @@ fn ffmpeg_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
         // สารบัญอยู่หัวไฟล์ เว็บกับทีวีเริ่มเล่นได้โดยไม่ต้องโหลดทั้งไฟล์
         a.extend(words("-movflags +faststart"));
     }
-    a.extend(["-f".into(), muxer.into(), out.to_string_lossy().to_string()]);
-    a
+    muxer
 }
 
 #[cfg(test)]

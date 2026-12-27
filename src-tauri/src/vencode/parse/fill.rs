@@ -60,8 +60,8 @@ impl Fill {
         v.rate.crf = codec.crf.default;
         (v.rate.max_kbps, v.rate.buf_kbps) = (0, 0);
         v.rate.passes = v.rate.passes.min(codec.passes);
-        if !codec.takes(v.rate.by()) {
-            v.rate.mode = codec.rates.first().copied().unwrap_or("crf").into();
+        if !codec.takes(&v.rate.by()) {
+            v.rate.mode = codec.rates.first().cloned().unwrap_or_default();
         }
         if !codec.bits.contains(&v.bits) {
             v.bits = 0;
@@ -325,7 +325,7 @@ impl Fill {
     }
 
     /// ค่าที่ชื่อคือตัวเลือกของ ffmpeg ตรง ๆ และรู้แล้วว่าปลอดภัย · ตัวที่มีช่องรวมลงช่องพิมพ์เพิ่ม ตัวที่ไม่มีลง params
-    pub fn plain(&mut self, name: &str, value: &str) {
+    pub fn take_option(&mut self, name: &str, value: &str) {
         if self.engine().is_some() {
             let shown = format!("-{name} {value}");
             return self.leave(&shown, "เป็นตัวเลือกของ ffmpeg ตัวเข้ารหัสต้นฉบับไม่รู้จัก");

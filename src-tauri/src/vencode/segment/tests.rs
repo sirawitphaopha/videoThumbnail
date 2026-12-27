@@ -7,7 +7,6 @@ use super::*;
 use crate::app::testkit::TempDir;
 use crate::vencode::Step;
 use crate::vencode::picture_kit::{ass_box, exact, ffv1};
-use crate::vencode::spec::EncodeResult;
 use crate::vencode::testkit::{ffmpeg, frame_hashes, hash, hdr10, listing, read, run};
 use crate::vencode::timing::shown_between;
 
@@ -54,8 +53,7 @@ fn every_proven_encoder_joins_without_losing_a_frame() {
         }
         let made = run_split(&j, &two_seconds(), &|| false, &|_| {})
             .map_err(|p| format!("{what} {} {:?}", p.title, p.detail))?;
-        let divided = made.commands.iter().filter(|c| c.contains("-frames:v"));
-        let divided = divided.count();
+        let divided = piece_count(&made);
         let told = odd(&made).is_empty() && !made.encoder.is_empty();
         if made.frames != 240 || divided != 5 || !told {
             return Err(format!("{what} {divided} ท่อน {made:?}"));
@@ -255,14 +253,8 @@ fn every_pixel_equals_the_run_in_one_go() {
         j.name = "ท่อน".into();
         let parts = made(&j, &two_seconds());
         assert!(odd(&parts).is_empty(), "{name} {:?}", parts.notes);
-        let split = |r: &EncodeResult| {
-            r.commands
-                .iter()
-                .filter(|c| c.contains("-frames:v"))
-                .count()
-        };
-        assert_eq!(split(&whole), 0, "{name}");
-        assert!(split(&parts) >= 4, "{name}");
+        assert_eq!(piece_count(&whole), 0, "{name}");
+        assert!(piece_count(&parts) >= 4, "{name}");
         let (a, b) = (
             frame_hashes(Path::new(&whole.path)),
             frame_hashes(Path::new(&parts.path)),
@@ -366,4 +358,35 @@ fn scene_light_stays_on_its_frame_across_pieces() {
         assert_eq!(got.dv, light::rising(light::DV_FROM, 156), "{encoder}");
         assert_eq!(got.plus, light::rising(light::PLUS_FROM, 156), "{encoder}");
     }
+}
+
+/// ทำหลายท่อนพร้อมกันแบบที่ใช้จริง ท่อนที่เสร็จสลับลำดับต้องไม่ทำให้เฟรมสลับ (AUDIT encode ข้อ 81)
+#[test]
+fn pieces_made_side_by_side_join_in_order() {
+    let cores = std::thread::available_parallelism().map_or(4, usize::from);
+    if cores < 8 {
+        // เครื่องเล็กทำทีละท่อนอยู่แล้ว
+        return;
+    }
+    let dir = TempDir::new("venc-seg-lanes");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "320x180");
+    let mut j = split_job(&src, dir.path(), "x264", "mkv");
+    j.spec
+        .video
+        .params
+        .insert("preset".into(), "veryslow".into());
+    let most = std::cell::Cell::new(0);
+    let alone = Split {
+        jobs: 1,
+        ..two_seconds()
+    };
+    let made = run_split(&j, &alone, &|| false, &|s| {
+        let rows = s.segments.map(|now| now.rows).unwrap_or_default();
+        let now = rows.iter().filter(|r| r.state == SegmentState::Run).count();
+        most.set(most.get().max(now));
+    })
+    .unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    assert!(most.get() > 1, "ทำพร้อมกันได้ {} ท่อน", most.get());
+    assert!(odd(&made).is_empty(), "{:?}", made.notes);
+    assert_eq!(numbers(Path::new(&made.path)), (0..240).collect::<Vec<_>>());
 }

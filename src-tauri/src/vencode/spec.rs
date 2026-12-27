@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+pub use super::choice::{Hdr, RateMode, SoundMode, ZoneMode};
 pub use super::picture::{Borders, Burn, PictureSpec};
 use super::proof;
 use super::segment::SegmentRule;
@@ -62,7 +63,7 @@ pub struct VideoSpec {
     /// ค่าที่พิมพ์เพิ่มเอง ต่อท้ายคำสั่งของ ffmpeg
     pub extra: String,
     /// keep คงสีเดิม · sdr แปลงเป็นภาพธรรมดา (ข้อ 18.6.1)
-    pub hdr: String,
+    pub hdr: Hdr,
     /// บังคับเฟรมหลักตรงต้นบททุกบท (ข้อ 8.1.9)
     pub keys_at_chapters: bool,
     /// แก้ป้ายสีอย่างเดียว ไม่แปลงภาพ ช่องว่างคือตามต้นฉบับ (ข้อ 7.5.5)
@@ -71,6 +72,17 @@ pub struct VideoSpec {
     pub exe: String,
     /// เครื่องเล่นปลายทางใน devices.json ใช้เตือนอย่างเดียว ไม่เปลี่ยนคำสั่ง · ว่างคือไม่เจาะจง (ข้อ 15.1.2)
     pub device: String,
+}
+
+impl VideoSpec {
+    /// รูปแบบจุดภาพมาจากช่องไหนบนจอ · ตั้งแค่สีไม่ได้ตั้งบิต คือช่องสี
+    pub fn format_field(&self) -> &'static str {
+        if self.bits == 0 && !self.chroma.is_empty() {
+            "chroma"
+        } else {
+            "bits"
+        }
+    }
 }
 
 impl Default for VideoSpec {
@@ -82,7 +94,7 @@ impl Default for VideoSpec {
             chroma: String::new(),
             params: BTreeMap::new(),
             extra: String::new(),
-            hdr: "keep".into(),
+            hdr: Hdr::Keep,
             keys_at_chapters: false,
             color: ColorTag::default(),
             exe: String::new(),
@@ -95,7 +107,7 @@ impl Default for VideoSpec {
 #[serde(default, rename_all = "camelCase")]
 pub struct Rate {
     /// crf ล็อกคุณภาพ · score ตั้งคะแนนแล้วหา crf ให้ · bitrate · size ตั้งขนาดไฟล์ปลายทาง · lossless · fixed ชนิดที่ขนาดมากับ profile เช่น ProRes
-    pub mode: String,
+    pub mode: RateMode,
     /// crf ของซีพียู · cq หรือ qp ของการ์ดจอ · โหมด score คือเลขที่หาได้ครั้งล่าสุด
     pub crf: f64,
     /// คะแนนที่ตั้ง ใช้เฉพาะโหมด score
@@ -114,7 +126,7 @@ pub struct Rate {
 impl Default for Rate {
     fn default() -> Self {
         Self {
-            mode: "crf".into(),
+            mode: RateMode::Crf,
             crf: 20.0,
             score: None,
             kbps: 0,
@@ -128,17 +140,16 @@ impl Default for Rate {
 
 impl Rate {
     /// วิธีที่ตัวเข้ารหัสได้รับ · ตั้งคะแนนคือ crf ที่โปรแกรมหาให้ ตัวสร้างคำสั่งจึงไม่ต้องรู้จักอีกวิธี
-    pub fn by(&self) -> &str {
-        if self.mode == "score" {
-            "crf"
-        } else {
-            &self.mode
+    pub fn by(&self) -> RateMode {
+        match &self.mode {
+            RateMode::Score => RateMode::Crf,
+            mode => mode.clone(),
         }
     }
 
     /// คะแนนที่ต้องหา crf ให้ · ไม่ได้ใช้วิธีนี้คือ None แม้เคยตั้งไว้
     pub fn aim(&self) -> Option<ScoreAim> {
-        self.score.filter(|_| self.mode == "score")
+        self.score.filter(|_| self.mode == RateMode::Score)
     }
 }
 
@@ -173,7 +184,7 @@ pub struct ColorTag {
 #[serde(default, rename_all = "camelCase")]
 pub struct AudioRule {
     /// copy คัดลอก · convert แปลง · none ไม่เอาเสียง
-    pub mode: String,
+    pub mode: SoundMode,
     /// แปลงแล้วเก็บแทร็กเดิมไว้ด้วย ต่อท้ายแทร็กที่แปลง
     pub also_copy: bool,
     /// ค่าแปลงเสียงก้อนเดียวกับหน้าเสียงและซับ
@@ -183,7 +194,7 @@ pub struct AudioRule {
 impl Default for AudioRule {
     fn default() -> Self {
         Self {
-            mode: "copy".into(),
+            mode: SoundMode::Copy,
             also_copy: false,
             spec: crate::audio::encode::EncodeSpec::default(),
         }
@@ -225,7 +236,7 @@ pub struct Zone {
     pub from: f64,
     pub to: f64,
     /// qp ล็อก QP ของทุกเฟรม เลขชุดเดียวกับ crf · bitrate คูณบิตที่ควรได้
-    pub mode: String,
+    pub mode: ZoneMode,
     pub value: f64,
 }
 
@@ -261,7 +272,7 @@ pub struct EncodeJob {
 impl EncodeJob {
     /// ตั้งคะแนนไว้ ต้องหา crf ก่อนแปลงหรือคาดขนาด
     pub fn aims(&self) -> bool {
-        self.spec.video.rate.mode == "score"
+        self.spec.video.rate.mode == RateMode::Score
     }
 
     /// งานเดิมด้วยค่าเดิม ผลที่ลองไว้ยังใช้ได้ · ชื่อ โฟลเดอร์ปลายทาง และการแบ่งท่อนไม่เกี่ยวกับภาพ

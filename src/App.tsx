@@ -71,7 +71,7 @@ function Frame() {
     !skipFirstRun;
 
   return (
-    <div className="app">
+    <div className="app" data-app-page={page}>
       <TitleBar />
       {/* รอการตั้งค่าก่อนวาดเมนู ไม่งั้นเมนูกางแวบแล้วค่อยย่อ */}
       {settings &&

@@ -1,7 +1,7 @@
 /* ผังไฟล์หนึ่งฝั่ง แถบเครื่องมือของฝั่ง กับรายการที่เลื่อนเองได้ (BUGS ข้อ 1181)
    สองฝั่งแยกกันทั้งการเลื่อน การพับ และแถวที่เลือก · วาดเฉพาะแถวใกล้จอ แถวสูงเท่ากันทุกแถวจึงคิดตำแหน่งได้ตรง ๆ
    ลูกศรขึ้นลงเลื่อนแถว ขวากาง ซ้ายพับ Enter เปิดรายละเอียด */
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { copyText } from "../../../../components/CtxMenu";
 import { IcCopy, Swap } from "../../../../components/icons";
@@ -19,6 +19,13 @@ import type { Side } from "./useTreeState";
 const ROW = 25;
 /** แถวเผื่อบนล่าง ลากแถบเลื่อนเร็วแล้วไม่เห็นช่องว่าง */
 const SPARE = 24;
+/** เลื่อนพ้นช่วงละเท่านี้แถวค่อยวาดเพิ่ม ไม่คิดใหม่ทุกจุดที่เลื่อน (BUGS ข้อ 1278) */
+const STEP = 4;
+/** ช่วงที่เห็น นับเป็นแถว ปัดเป็นช่วง ๆ */
+const spanOf = (el: HTMLElement) => ({
+  first: Math.floor(el.scrollTop / ROW / STEP) * STEP,
+  shown: Math.ceil(el.clientHeight / ROW) + STEP,
+});
 
 type Props = {
   side: Side;
@@ -49,18 +56,25 @@ export default function TreePane(p: Props) {
   const toast = useToast();
   const box = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState(0);
-  const [view, setView] = useState({ top: 0, h: 600 });
+  const [view, setView] = useState({ first: 0, shown: 32 });
   const rows = useMemo(() => flatten(root, new Set(open), !!q), [root, open, q]);
   const at = Math.min(cur, rows.length - 1);
-  const from = Math.max(0, Math.floor(view.top / ROW) - SPARE),
-    to = Math.min(rows.length, Math.ceil((view.top + view.h) / ROW) + SPARE);
+  /** แถวที่พ้นจอไปแล้วถูกใช้ซ้ำเป็นแถวใหม่ เปลี่ยนแค่ข้อความ ไม่ถอดแล้วสร้างใหม่ทั้งแถว (BUGS ข้อ 1278)
+      จำนวนคู่เสมอ แถวที่ใช้ซ้ำจะได้เป็นแถวคี่หรือคู่เหมือนเดิม ไม่ต้องคิดสีพื้นใหม่ */
+  const from = Math.max(0, view.first - SPARE),
+    slots = 2 * Math.ceil((view.shown + SPARE * 2) / 2),
+    to = Math.min(rows.length, from + slots);
+
+  /** แถวที่แต่ละที่ถืออยู่ เรียงตามที่ไม่ใช่ตามตำแหน่งบนจอ · เรียงตามจอแล้วแถวเดิมต้องย้ายลำดับทุกครั้งที่เลื่อน แพงเท่าสร้างใหม่ */
+  const held = Array.from({ length: slots }, (_, s) => from + ((s - (from % slots) + slots) % slots)).filter(
+    (i) => i < to,
+  );
 
   const look = () => {
     const el = box.current;
-    if (el)
-      setView((v) =>
-        v.top === el.scrollTop && v.h === el.clientHeight ? v : { top: el.scrollTop, h: el.clientHeight },
-      );
+    if (!el) return;
+    const now = spanOf(el);
+    setView((v) => (v.first === now.first && v.shown === now.shown ? v : now));
   };
   useLayoutEffect(() => {
     const el = box.current;
@@ -111,6 +125,12 @@ export default function TreePane(p: Props) {
     if (node.f) p.onFile(node.f);
     else fold(node.path);
   };
+  // แถวที่ไม่เปลี่ยนไม่ต้องวาดใหม่ ตัวรับการกดจึงต้องเป็นชิ้นเดิมทุกครั้ง
+  const nowPick = useRef(pick);
+  useLayoutEffect(() => {
+    nowPick.current = pick;
+  });
+  const onPick = useCallback((i: number) => nowPick.current(i), []);
   const go = (i: number) => {
     const n = Math.max(0, Math.min(rows.length - 1, i));
     setCur(n);
@@ -119,7 +139,7 @@ export default function TreePane(p: Props) {
   const onKey = (e: KeyboardEvent) => {
     const row = rows[at];
     if (!row) return;
-    const page = Math.max(1, Math.floor(view.h / ROW) - 1);
+    const page = Math.max(1, Math.floor((box.current?.clientHeight ?? 0) / ROW) - 1);
     const act: Record<string, () => void> = {
       ArrowDown: () => go(at + 1),
       ArrowUp: () => go(at - 1),
@@ -208,18 +228,18 @@ export default function TreePane(p: Props) {
             data-tree-list
           >
             <div style={{ height: rows.length * ROW }}>
-              {rows.slice(from, to).map((r, k) => (
+              {held.map((i) => (
                 <TreeRow
-                  key={r.node.path}
-                  row={r}
-                  i={from + k}
-                  cur={at}
+                  key={i % slots}
+                  row={rows[i]}
+                  i={i}
+                  cur={t.lineNo === "rel" || i === at ? at : -1}
                   t={t}
                   dark={dark}
                   q={q}
-                  fresh={isFresh(r.node.day, today)}
-                  top={(from + k) * ROW}
-                  onPick={pick}
+                  fresh={isFresh(rows[i].node.day, today)}
+                  top={i * ROW}
+                  onPick={onPick}
                 />
               ))}
             </div>

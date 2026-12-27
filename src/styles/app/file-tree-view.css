@@ -1,11 +1,21 @@
 /* หน้าผังไฟล์ แถวปุ่ม แถบเวลา สองฝั่ง และหน้าต่างรายละเอียด (BUGS ข้อ 1181) หน้าตาของแถวกับธีมอยู่ file-tree.css */
-/* สูงเต็มหน้าต่างพอดี แถวปุ่มขึ้นกี่บรรทัดก็ได้ ผังได้ที่ที่เหลือ · 96 คือแถบชื่อ แถบหัวข้อ และระยะบนล่าง */
+/* สูงเต็มหน้าต่างพอดี แถวปุ่มขึ้นกี่บรรทัดก็ได้ ผังได้ที่ที่เหลือ · 76 คือแถบหัวข้อกับระยะบนล่าง
+   เดิมหักน้อยไป 14 จุด หน้าจึงเลื่อนได้นิดหนึ่ง แถวปุ่มมุดใต้แถบหัวข้อ (BUGS ข้อ 1278) */
 .tree {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: calc(100vh - 96px);
+  height: calc(100vh - var(--titlebar-h) - 76px);
   min-height: 440px;
+}
+/* ตรึงใต้แถบหัวข้อ 34 จุด หน้าต่างเตี้ยจนหน้าต้องเลื่อน แถวปุ่มกับแถบเวลายังอยู่ที่เดิม (BUGS ข้อ 1278) */
+.tree-head {
+  position: sticky;
+  top: 34px;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  background: var(--win);
 }
 .tree-bar {
   display: flex;
@@ -83,6 +93,11 @@
   min-height: 0;
   overflow-y: auto;
   outline: none;
+}
+/* พื้นทึบของตัวเอง เบราว์เซอร์จึงแยกรายการเป็นชั้นภาพแล้วเลื่อนทั้งชั้นได้ ไม่ต้องวาดใหม่ทุกครั้ง (BUGS ข้อ 1278.8)
+   ห้ามใช้ will-change: transform แทน ลื่นเท่ากันแต่ตัวหนังสือบางลง */
+.ft-list {
+  background: var(--ft-bg);
 }
 .ft-list:focus-visible {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);

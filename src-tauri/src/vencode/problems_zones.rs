@@ -4,6 +4,7 @@ use super::codecs::{self, Codec};
 use super::problems::Found;
 use super::spec::{EncodeJob, Zone};
 use super::zones::{ZONES, has_zones};
+use crate::vencode::choice::{RateMode, ZoneMode};
 
 /// เวลาบนจอปัดเป็นมิลลิวินาที จบพอดีกับเรื่องต้องไม่นับว่าเกิน
 const ROUNDING: f64 = 0.0015;
@@ -29,7 +30,7 @@ pub(super) fn check_zones(f: &mut Found, job: &EncodeJob, codec: &Codec, v: Opti
         let text = format!("{who} ตั้งคุณภาพแยกช่วงเวลาไม่ได้ ใช้ได้กับ {}", can.join(" และ "));
         return f.block(ZONES, text);
     }
-    if job.spec.video.rate.mode == "lossless" {
+    if job.spec.video.rate.mode == RateMode::Lossless {
         return f.block(
             ZONES,
             "แบบไม่เสียคุณภาพ ภาพเท่าต้นฉบับทุกเฟรม ตั้งคุณภาพแยกช่วงเวลาไม่ได้",
@@ -84,7 +85,7 @@ pub(super) fn check_zones(f: &mut Found, job: &EncodeJob, codec: &Codec, v: Opti
         };
         f.tell(ZONES, format!("ช่วงที่เริ่ม {} {why}", clock(z.from)));
     }
-    let locked = order.iter().find(|z| z.mode == "qp");
+    let locked = order.iter().find(|z| z.mode == ZoneMode::Qp);
     if let Some(z) = locked.filter(|_| v.qp_shift() > 0.0) {
         f.tell(
             ZONES,
@@ -103,12 +104,12 @@ pub(super) fn check_zones(f: &mut Found, job: &EncodeJob, codec: &Codec, v: Opti
 /// QP เกินจำนวนเต็ม x264 ไม่ยอมเริ่ม x265 ปัดทิ้งเงียบ ๆ · ตัวคูณ 0 x264 ไม่ยอมเริ่ม (ลองแล้ว)
 fn wrong_value(z: &Zone) -> Option<&'static str> {
     let fits = |ok: bool, why| (!ok).then_some(why);
-    match z.mode.as_str() {
-        "qp" => fits(
+    match &z.mode {
+        ZoneMode::Qp => fits(
             (0.0..=51.0).contains(&z.value) && z.value.fract() == 0.0,
             "QP รับจำนวนเต็มตั้งแต่ 0 ถึง 51",
         ),
-        "bitrate" => fits(
+        ZoneMode::Bitrate => fits(
             (0.01..=100.0).contains(&z.value),
             "ตัวคูณบิตเรตรับตั้งแต่ 0.01 ถึง 100",
         ),

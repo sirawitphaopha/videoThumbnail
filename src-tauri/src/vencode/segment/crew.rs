@@ -15,10 +15,10 @@ use crate::app::finish::{ApplyProblem, fail};
 use crate::app::lock::LockExt;
 use crate::vencode::args::Pass;
 use crate::vencode::codecs::Codec;
-use crate::vencode::problems::count_text;
 use crate::vencode::proc::{self, End, Failure, Log, Progress};
 use crate::vencode::run::Work;
-use crate::vencode::{Ctx, count, encoder_name, why};
+use crate::vencode::text::count_text;
+use crate::vencode::{Ctx, Quiet, count, encoder_name, why};
 
 /// ท่อนที่รอทำ
 struct Task {
@@ -50,11 +50,7 @@ enum News {
 
 /// ของที่ทุกช่องใช้ร่วมกัน
 struct Bench<'a> {
-    tools: &'a Path,
-    work: &'a Path,
-    user_encoders: &'a Path,
-    priority: &'a str,
-    stop: &'a (dyn Fn() -> bool + Sync),
+    quiet: Quiet<'a>,
     cwd: &'a Path,
     codec: &'static Codec,
     waiting: Mutex<VecDeque<Task>>,
@@ -148,14 +144,6 @@ fn stopped(w: &Work, parts: &Parts) -> ApplyProblem {
 
 impl<'a> Bench<'a> {
     fn new(w: &Work<'a>, parts: &Parts) -> Self {
-        let Ctx {
-            tools,
-            work,
-            user_encoders,
-            priority,
-            stop,
-            ..
-        } = *w.cx;
         let todo = (0..parts.len()).filter(|n| !parts.is_done(*n));
         let task = |n: usize| Task {
             n,
@@ -166,11 +154,7 @@ impl<'a> Bench<'a> {
             jumped: n > 0 || w.video.cut.is_some(),
         };
         Self {
-            tools,
-            work,
-            user_encoders,
-            priority,
-            stop,
+            quiet: w.cx.quiet(),
             cwd: w.scratch.cwd(),
             codec: w.video.codec,
             waiting: Mutex::new(todo.map(task).collect()),
@@ -180,7 +164,7 @@ impl<'a> Bench<'a> {
     }
 
     fn halted(&self) -> bool {
-        self.halt.load(Ordering::SeqCst) || (self.stop)()
+        self.halt.load(Ordering::SeqCst) || (self.quiet.stop)()
     }
 
     /// หยิบทีละท่อนจนหมด · lanes คือจำนวนช่องทั้งหมด
@@ -234,13 +218,8 @@ impl<'a> Bench<'a> {
 
     fn encode(&self, task: &Task, tell: &Sender<News>) -> Result<Log, Fault> {
         let quiet = Ctx {
-            tools: self.tools,
-            work: self.work,
-            user_encoders: self.user_encoders,
-            priority: self.priority,
-            expect: None,
             stop: &|| self.halted(),
-            emit: &|_| {},
+            ..self.quiet.cx()
         };
         let mut p = Progress::default();
         let end = proc::run(&quiet, self.cwd, "ffmpeg", &task.args, &mut |l| {

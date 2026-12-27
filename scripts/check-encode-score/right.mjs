@@ -26,7 +26,7 @@ export function answerWrong(answer, { range, target, from = 0, to }) {
     say(r.crf >= range.min && r.crf <= range.max, `crf ${r.crf} นอกช่วง ${range.min} ถึง ${range.max}`);
     const steps = (r.crf - range.min) / range.step;
     say(near(steps, Math.round(steps), 1e-4), `crf ${r.crf} ไม่ลงขั้น ${range.step}`);
-    say(r.low1 <= r.mean + 0.001, `ร้อยละหนึ่งที่แย่สุด ${r.low1} มากกว่าค่าเฉลี่ย ${r.mean}`);
+    say(r.low1 <= r.got + 0.001, `ร้อยละหนึ่งที่แย่สุด ${r.low1} มากกว่าค่าเฉลี่ย ${r.got}`);
   }
   if (crf === null) {
     say(!reached.length, `บอกว่าทำไม่ได้ ทั้งที่รอบ crf ${reached.map((r) => r.crf)} ถึงคะแนน`);
@@ -43,7 +43,7 @@ export function answerWrong(answer, { range, target, from = 0, to }) {
   } else {
     const mine = rounds.find((r) => r.crf === crf);
     say(!!mine, `crf ${crf} ไม่ใช่ค่าที่ลองแล้วจริง`);
-    say(mine?.got === answer.got && mine?.mean === answer.mean, "คะแนนไม่ใช่ของ crf ที่เลือก");
+    say(mine?.got === answer.got && mine?.low1 === answer.low1, "คะแนนไม่ใช่ของ crf ที่เลือก");
     say(answer.got >= target, `ได้ ${answer.got} ต่ำกว่า ${target} ที่ตั้ง`);
     say(
       reached.every((r) => loss(r.crf) <= loss(crf)),

@@ -2,7 +2,6 @@
 //! แบ่งเรื่องเท่า ๆ กันก่อน แล้วเลื่อนแต่ละจุดไปฉากเปลี่ยนที่ใกล้สุด ไม่มีใช้เฟรมหลักของต้นฉบับ ไม่มีอีกตัดตรงนั้นเลย
 //! ถอดดูแค่ช่วงสั้นรอบแต่ละจุด หาฉากเปลี่ยนทั้งเรื่องต้องถอดทั้งเรื่อง หนัง 4K ใช้เวลาเป็นสิบนาที
 //! นับเฟรมจากหัวแพ็กเก็ตทั้งไฟล์ (video/vidframes) รู้จำนวนเฟรมของทุกท่อนก่อนลงมือ
-use std::ffi::OsString;
 use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -12,7 +11,7 @@ use super::{Halt, able};
 use crate::app::lock::LockExt;
 use crate::vencode::Ctx;
 use crate::vencode::args::{head, words};
-use crate::vencode::proc::{self, End, Progress};
+use crate::vencode::proc::{self, End};
 use crate::vencode::run::Work;
 use crate::vencode::source::SourceInfo;
 use crate::video::seek::open_at;
@@ -120,13 +119,16 @@ impl Film {
         args.extend(["-i".into(), w.src.path.clone()]);
         args.extend(["-map".into(), format!("0:{}", w.src.video.stream)]);
         args.extend(words("-an -sn -dn -fps_mode passthrough -f null -"));
-        let mut got = Progress::default();
-        finish(w, args, &mut |l| {
-            got.read(l);
-        })?;
+        let (got, end) = proc::decoded(w.cx, w.scratch.cwd(), &args).map_err(Halt::Unfit)?;
+        match end {
+            End::Done(_) => {}
+            End::Cancelled => return Err(Halt::Problem(w.stopped())),
+            // ทำรวดเดียวจะบอกเหตุผลที่ตรงกว่า
+            End::Failed(why) => return Err(Halt::Unfit(why.line())),
+        }
         let want = (self.times.len() - from) as u64;
         // เฟรมครบแต่ถอดแล้วบ่น ท่อนสุดท้ายนับจุดเสียให้เอง
-        if got.frame != want {
+        if got != want {
             return Err(Halt::Unfit("ต้นฉบับเสียหรือขาดตรงท้ายเรื่อง".into()));
         }
         Ok(())
@@ -212,32 +214,17 @@ fn look_around(w: &Work, film: &Film, aims: &[f64], wide: f64) -> Result<Vec<Vec
     let next = AtomicUsize::new(0);
     let found: Mutex<Vec<Vec<f64>>> = Mutex::new(vec![vec![]; aims.len()]);
     let (src, cwd, first) = (w.src, w.scratch.cwd(), film.span()[0]);
-    let Ctx {
-        tools,
-        work,
-        user_encoders,
-        priority,
-        stop,
-        ..
-    } = *w.cx;
+    let quiet = w.cx.quiet();
     w.meter.show(PHASE, 0.0, 0.0, None, 0);
     std::thread::scope(|s| {
         for _ in 0..HANDS.min(aims.len()) {
             s.spawn(|| {
-                let quiet = Ctx {
-                    tools,
-                    work,
-                    user_encoders,
-                    priority,
-                    expect: None,
-                    stop,
-                    emit: &|_| {},
-                };
+                let cx = quiet.cx();
                 loop {
                     let n = next.fetch_add(1, Ordering::SeqCst);
                     let Some(aim) = aims.get(n) else { break };
                     let from = (aim - wide).max(first);
-                    let changes = changes(&quiet, cwd, src, [from, aim + wide]);
+                    let changes = changes(&cx, cwd, src, [from, aim + wide]);
                     if let Some(slot) = found.lock_or_recover().get_mut(n) {
                         *slot = changes;
                     }
@@ -264,9 +251,8 @@ fn changes(cx: &Ctx, cwd: &Path, src: &SourceInfo, [from, to]: [f64; 2]) -> Vec<
         "scale=320:-2,scdet=t={CHANGE},metadata=print:key=lavfi.scd.time:file=-"
     ));
     args.extend(words("-f null -"));
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
     let mut found = vec![];
-    let ran = proc::run(cx, cwd, "ffmpeg", &os, &mut |line| {
+    let ran = proc::run(cx, cwd, "ffmpeg", &args, &mut |line| {
         let time = line.strip_prefix("lavfi.scd.time=");
         found.extend(time.and_then(|t| t.trim().parse::<f64>().ok()));
     });
@@ -274,16 +260,6 @@ fn changes(cx: &Ctx, cwd: &Path, src: &SourceInfo, [from, to]: [f64; 2]) -> Vec<
     match ran {
         Ok(End::Done(_)) => found.into_iter().map(|t| from + t).collect(),
         _ => vec![],
-    }
-}
-
-/// เรียก ffmpeg จนจบ · ล้มแปลว่าแบ่งท่อนไม่ได้ ทำรวดเดียวจะบอกเหตุผลที่ตรงกว่า
-fn finish(w: &Work, args: Vec<String>, on_line: &mut dyn FnMut(&str)) -> Result<(), Halt> {
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-    match proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, on_line).map_err(Halt::Unfit)? {
-        End::Done(_) => Ok(()),
-        End::Cancelled => Err(Halt::Problem(w.stopped())),
-        End::Failed(why) => Err(Halt::Unfit(why.line())),
     }
 }
 

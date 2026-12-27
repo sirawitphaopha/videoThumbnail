@@ -22,10 +22,10 @@ use crate::vencode::target::CrfFound;
 use crate::vencode::{card_turn, history, segment};
 
 /// ไม่มีอะไรเปลี่ยนก็ตื่นมาดูทุกเท่านี้ ค่าตั้งทำพร้อมกันกี่เรื่องอยู่นอกคิว เปลี่ยนแล้วไม่มีใครปลุก
-const LOOK: Duration = Duration::from_millis(300);
+const WAKE: Duration = Duration::from_millis(300);
 
 /// ผลของหนึ่งก้าวของเธรดเดินคิว
-enum Step {
+enum Tick {
     Rest,
     Again,
     End(Option<Finished>),
@@ -51,7 +51,7 @@ struct Pick {
 }
 
 /// เรื่องที่หยิบมาทำ สำเนา ณ ตอนหยิบ
-struct Turn {
+struct Picked {
     item: EncodeItem,
     stop: Arc<AtomicBool>,
 }
@@ -101,7 +101,9 @@ impl Inner {
             .iter()
             .filter(working)
             .any(EncodeItem::needs_card_alone);
-        let ready = waiting.find(|i| !i.unread() && !(card_busy && i.needs_card_alone()));
+        let ready = waiting.find(|i| {
+            !i.unread() && !self.clearing.contains(&i.id) && !(card_busy && i.needs_card_alone())
+        });
         let (Some(item), true) = (ready, self.active.len() < usize::from(set.jobs)) else {
             return Next::Wait;
         };
@@ -178,9 +180,9 @@ impl Queue {
         let hold = self.host.hold();
         let end = loop {
             match self.step() {
-                Ok(Step::Rest) => self.rest(LOOK),
-                Ok(Step::Again) => {}
-                Ok(Step::End(end)) => break end,
+                Ok(Tick::Rest) => self.rest(WAKE),
+                Ok(Tick::Again) => {}
+                Ok(Tick::End(end)) => break end,
                 Err(why) => {
                     actlog::note("คิว encode หยุดเดิน", &why);
                     break None;
@@ -199,14 +201,14 @@ impl Queue {
         self.look_missing();
     }
 
-    fn step(self: &Arc<Self>) -> Result<Step, String> {
+    fn step(self: &Arc<Self>) -> Result<Tick, String> {
         let set = self.host.settings();
         let closing = self.host.closing();
         let mut pick = match self.look(|g| g.next(&set, closing))? {
             // ใครเริ่มก่อนทำจนเสร็จก่อน พักหรือหยุดคิวนี้ระหว่างรอได้ตามปกติ
-            Next::Take(_) if self.host.ai_busy() => return Ok(Step::Rest),
+            Next::Take(_) if self.host.ai_busy() => return Ok(Tick::Rest),
             Next::Take(pick) => pick,
-            Next::Wait => return Ok(Step::Rest),
+            Next::Wait => return Ok(Tick::Rest),
             Next::End => return self.end(&set, closing),
         };
         if let Some((dir, _)) = self.unfinished(&pick.id, &pick.asked) {
@@ -214,30 +216,30 @@ impl Queue {
         }
         // ที่ว่างไม่พอทำพร้อมกัน รอเรื่องที่ทำอยู่จบก่อน ไม่ปล่อยให้ล้มทั้งคู่
         if pick.room > 0 && self.host.free(&pick.folder) < pick.room {
-            return Ok(Step::Rest);
+            return Ok(Tick::Rest);
         }
         if set.jobs > 1 && !self.has_memory(&pick.id)? {
-            return Ok(Step::Rest);
+            return Ok(Tick::Rest);
         }
-        if let Some(turn) = self.take(&pick)? {
+        if let Some(picked) = self.take(&pick)? {
             let queue = self.clone();
-            std::thread::spawn(move || queue.work(turn));
+            std::thread::spawn(move || queue.work(picked));
         }
-        Ok(Step::Again)
+        Ok(Tick::Again)
     }
 
     /// ดูซ้ำในล็อกเดียวกับที่ปิดรอบ เรื่องที่ใส่หรือกดเริ่มเข้ามาพอดีไม่ตกค้าง
-    fn end(&self, set: &EncodeSet, closing: bool) -> Result<Step, String> {
+    fn end(&self, set: &EncodeSet, closing: bool) -> Result<Tick, String> {
         self.steer(|g| match g.next(set, closing) {
-            Next::End => Step::End(g.close(closing)),
-            _ => Step::Again,
+            Next::End => Tick::End(g.close(closing)),
+            _ => Tick::Again,
         })
     }
 
     /// ระหว่างดูที่ว่าง ผู้ใช้อาจพัก หยุด หรือเอาเรื่องนี้ออกไปแล้ว จึงดูซ้ำก่อนหยิบ
-    fn take(&self, pick: &Pick) -> Result<Option<Turn>, String> {
+    fn take(&self, pick: &Pick) -> Result<Option<Picked>, String> {
         self.record(|g| {
-            if g.pausing || g.stopping {
+            if g.pausing || g.stopping || g.clearing.contains(&pick.id) {
                 return None;
             }
             let item = g.item(&pick.id).filter(|i| i.state == EncodeState::Wait)?;
@@ -260,12 +262,12 @@ impl Queue {
                 dir: pick.folder.clone(),
                 asked: pick.asked.clone(),
             });
-            Some(Turn { item, stop })
+            Some(Picked { item, stop })
         })
     }
 
-    fn work(&self, turn: Turn) {
-        let Turn { mut item, stop } = turn;
+    fn work(&self, picked: Picked) {
+        let Picked { mut item, stop } = picked;
         let stopped = || stop.load(Ordering::SeqCst);
         let made = catch_unwind(AssertUnwindSafe(|| {
             let before = self.aim_first(&mut item, &stopped)?;
@@ -278,12 +280,15 @@ impl Queue {
                 vec!["ไฟล์ต้นฉบับไม่ถูกแตะ กดลองใหม่ได้".into()],
             ))
         });
-        match made {
+        let noted = catch_unwind(AssertUnwindSafe(|| match made {
             Ok(made) => {
                 self.done(&mut item, made, &stopped);
                 self.drop_parts(std::slice::from_ref(&item.id));
             }
             Err(why) => self.not_done(&item, why, stopped()),
+        }));
+        if noted.is_err() {
+            self.fell_after(&item.id);
         }
         // เอาออกหลังแจ้งเตือนแล้ว คิวจึงไม่บอกว่าจบก่อนแจ้งเตือนของเรื่องสุดท้าย · ล็อกเป็นพิษ เธรดเดินคิวหยุดเองแล้ว
         let _ = self.steer(|g| g.active.remove(&item.id));
@@ -332,6 +337,32 @@ impl Queue {
         });
         if let Ok(left) = left {
             self.host.item_done(item, left);
+        }
+    }
+
+    /// โค้ดของเราเองล้มหลังแปลงจบ เรื่องนี้ต้องไม่ค้างว่ากำลังทำ · จดผลไว้แล้วคือได้ไฟล์ใหม่แล้ว (AUDIT encode ข้อ 76)
+    fn fell_after(&self, id: &str) {
+        let title = "โปรแกรมทำงานผิดพลาดหลังแปลงเรื่องนี้จบ";
+        let saved = self.record(|g| {
+            let working = |i: &&mut EncodeItem| i.state == EncodeState::Work;
+            let Some(kept) = g.item(id).filter(working) else {
+                return;
+            };
+            if let Some(made) = &mut kept.result {
+                kept.state = EncodeState::Done;
+                made.notes.push(format!("{title} ไฟล์ใหม่ใช้ได้ตามปกติ"));
+                g.tally.done += 1;
+            } else {
+                kept.state = EncodeState::Fail;
+                kept.finished = Some(crate::grab::now_ms());
+                let detail = vec!["ไฟล์ต้นฉบับไม่ถูกแตะ กดลองใหม่ได้".into()];
+                kept.problem = Some(fail("other", title, detail).into());
+                g.tally.failed += 1;
+            }
+            g.halt_after(id);
+        });
+        if let Err(why) = saved {
+            actlog::note("จดผลของคิว encode ไม่ได้", &why);
         }
     }
 

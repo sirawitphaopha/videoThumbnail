@@ -1,13 +1,14 @@
 //! ค่าที่ใช้แบบย่อบรรทัดเดียว ใต้ปกและในแผงรายละเอียดของชั้นวาง (BUGS ข้อ 1105 · รายงานข้อ 7.16.6) เช่น x265 crf 20 preset slow 10 บิต
 use super::super::codecs::{self, Codec};
 use super::super::spec::{EncodeSpec, Rate};
+use crate::vencode::choice::RateMode;
 
 fn rate_text(rate: &Rate, codec: &Codec) -> String {
     match rate.by() {
-        "crf" => format!("{} {}", codec.quality_name(), rate.crf),
-        "bitrate" => format!("{} kbps", rate.kbps),
-        "size" => format!("ไม่เกิน {} MB", rate.size_mb),
-        "lossless" => "Lossless".into(),
+        RateMode::Crf => format!("{} {}", codec.quality_name(), rate.crf),
+        RateMode::Bitrate => format!("{} kbps", rate.kbps),
+        RateMode::Size => format!("ไม่เกิน {} MB", rate.size_mb),
+        RateMode::Lossless => "Lossless".into(),
         _ => String::new(),
     }
 }
@@ -25,7 +26,8 @@ pub fn short(spec: &EncodeSpec) -> String {
         Some(format!("{name} {value}"))
     };
     // ProRes กับ DNxHR ขนาดและคุณภาพมากับ profile ไม่บอกแล้วไม่รู้ว่าทำแบบไหน
-    let profile = (video.rate.mode == "fixed").then(|| video.params.get("profile").cloned());
+    let profile =
+        (video.rate.mode == RateMode::Fixed).then(|| video.params.get("profile").cloned());
     let bits = (video.bits > 0).then(|| format!("{} บิต", video.bits));
     let words = [
         Some(codec.label.into()),

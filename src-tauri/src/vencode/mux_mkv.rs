@@ -6,7 +6,9 @@ use serde_json::Value;
 use super::args::words;
 use super::mux::Parts;
 use super::run::Work;
+use super::sound::Sound;
 use super::source::{PROBE_TIMEOUT, TrackTag};
+use super::tracks::AudioOut;
 use crate::app::frameserver::is_script;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 
@@ -102,6 +104,27 @@ fn mkv_flags(flags: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// แทร็กเสียงที่แปลงแล้วหนึ่งแทร็ก ป้ายกับเวลามาก่อนที่อยู่ไฟล์
+fn sound_args(w: &Work, own: Option<&MkvIds>, t: &AudioOut, sound: &Sound) -> Vec<String> {
+    let mut a = vec![];
+    let lang = own
+        .and_then(|o| {
+            let nth = w.src.audio.iter().position(|x| x.stream == t.src.stream)?;
+            o.audio_lang.get(nth).filter(|l| !l.is_empty())
+        })
+        .unwrap_or(&t.src.tag.lang);
+    a.extend(["--language".into(), format!("0:{}", lang_or_und(lang))]);
+    a.extend(["--track-name".into(), format!("0:{}", t.title)]);
+    a.extend([
+        "--default-track-flag".into(),
+        format!("0:{}", yes(t.default)),
+    ]);
+    a.extend(mkv_flags(&t.src.tag.flags));
+    a.extend(["--sync".into(), format!("0:{}", millis(sound.shift))]);
+    a.push(sound.path.to_string_lossy().to_string());
+    a
+}
+
 pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
     let own = p.extras.own.as_ref();
     let v = &w.src.video.tag;
@@ -139,21 +162,7 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
             continue;
         };
         n += 1;
-        let lang = own
-            .and_then(|o| {
-                let nth = w.src.audio.iter().position(|x| x.stream == t.src.stream)?;
-                o.audio_lang.get(nth).filter(|l| !l.is_empty())
-            })
-            .unwrap_or(&t.src.tag.lang);
-        a.extend(["--language".into(), format!("0:{}", lang_or_und(lang))]);
-        a.extend(["--track-name".into(), format!("0:{}", t.title)]);
-        a.extend([
-            "--default-track-flag".into(),
-            format!("0:{}", yes(t.default)),
-        ]);
-        a.extend(mkv_flags(&t.src.tag.flags));
-        a.extend(["--sync".into(), format!("0:{}", millis(sound.shift))]);
-        a.push(sound.path.to_string_lossy().to_string());
+        a.extend(sound_args(w, own, t, sound));
         order.push(format!("{file}:0"));
         file += 1;
     }
@@ -193,7 +202,7 @@ struct Kept {
 impl Kept {
     fn of(w: &Work, p: &Parts, own: Option<&MkvIds>) -> Self {
         // ไฟล์พักที่ ffmpeg เขียน เลขของ mkvmerge ตรงกับลำดับสตรีม · ไฟล์ต้นทางนับจากแทร็กลำดับเดียวกันของชนิดเดียวกัน
-        let id = |stream: u64, all: Vec<u64>, of: fn(&MkvIds) -> &Vec<u64>| {
+        let id = |stream: u64, all: &[u64], of: fn(&MkvIds) -> &Vec<u64>| {
             if p.rest.prepared {
                 return p.rest.input(stream).1;
             }
@@ -209,13 +218,13 @@ impl Kept {
                 .tracks
                 .audio
                 .iter()
-                .map(|a| id(a.src.stream, audio.clone(), |o| &o.audio))
+                .map(|a| id(a.src.stream, &audio, |o| &o.audio))
                 .collect(),
             subs: w
                 .tracks
                 .subs
                 .iter()
-                .map(|s| id(s.src.stream, subs.clone(), |o| &o.subs))
+                .map(|s| id(s.src.stream, &subs, |o| &o.subs))
                 .collect(),
         }
     }

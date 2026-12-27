@@ -36,10 +36,16 @@ const git = (...a) =>
     windowsHide: true,
   });
 
-function write(data) {
-  mkdirSync(dirname(OUT), { recursive: true });
-  writeFileSync(OUT, JSON.stringify(data));
+/** เวลาที่นับ เปลี่ยนทุกรอบแม้ตัวเลขเท่าเดิม */
+const noClock = (t) => t.replace(/"generated":"[^"]*"/, "").replace(/"now":\{"d":"[^"]*"/, "");
+/** ผลเท่าเดิมไม่เขียนทับ · โหมดพัฒนาส่งไฟล์ที่เพิ่งเขียนให้หน้าจอทันที ผังไฟล์คิดใหม่ทั้งต้นไม้ จอสะดุดราว 200 ms (BUGS ข้อ 1278.9) */
+function put(file, data) {
+  const text = JSON.stringify(data);
+  mkdirSync(dirname(file), { recursive: true });
+  if (existsSync(file) && noClock(readFileSync(file, "utf8")) === noClock(text)) return;
+  writeFileSync(file, text);
 }
+const write = (data) => put(OUT, data);
 
 /** เวลาไทยแบบ 2026-12-25T00:43 ทุกเครื่องได้เท่ากัน · เครื่องคลาวด์ commit เป็นเวลาสากล เดิมขึ้นช้าไป 7 ชั่วโมง (BUGS ข้อ 1179) */
 const thaiTime = (ms) => new Date(ms + 7 * 3600_000).toISOString().slice(0, 16);
@@ -235,14 +241,9 @@ function writeTree(points, hashes, cache) {
       logs: cache.logs,
     });
     Object.assign(cache, { days, texts, logs });
-    // เครื่องที่ยังไม่เคยนับ โฟลเดอร์นี้ยังไม่มี
-    mkdirSync(dirname(TREE), { recursive: true });
-    writeFileSync(TREE, JSON.stringify(tree));
+    put(TREE, tree);
     const parts = Object.fromEntries(Object.entries(cache.disk).flatMap(([p, v]) => (v[3] ? [[p, v[3]]] : [])));
-    writeFileSync(
-      CARDS,
-      JSON.stringify(treeCards({ files: tree.files, logs: logs.logs, texts, parts, packs: packOf(ROOT) })),
-    );
+    put(CARDS, treeCards({ files: tree.files, logs: logs.logs, texts, parts, packs: packOf(ROOT) }));
   } catch (e) {
     console.error("เก็บข้อมูลผังไฟล์ไม่สำเร็จ", e?.message ?? e);
   }

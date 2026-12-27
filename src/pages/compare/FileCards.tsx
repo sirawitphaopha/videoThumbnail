@@ -159,13 +159,14 @@ function FileLink({ pg, f, isBase }: { pg: ComparePg; f: CompareFile; isBase: bo
         กำลังหาเฟรมที่ตรงกัน
       </span>
     );
+  const frame = shot?.frame ?? null;
   return (
     <span className="cmp-l4">
       <b className="cmp-type" data-type={shot?.type} title="ชนิดของเฟรมนี้">
         {shot?.type || "–"}
       </b>
-      <span className="cmp-no" data-cmp-no={shot?.frame}>
-        เฟรม {shot ? count(shot.frame) : "–"}
+      <span className="cmp-no" data-cmp-no={frame ?? undefined}>
+        เฟรม {frame === null ? "–" : count(frame)}
       </span>
       {!isBase && (
         <span className="cmp-link">

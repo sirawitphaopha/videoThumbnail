@@ -1,5 +1,6 @@
 //! ความคืบหน้ารวมของงาน encode หนึ่งงาน (BUGS ข้อ 1068)
 //! แต่ละขั้นมีน้ำหนักตามเวลาที่ใช้จริงโดยประมาณ แถบจึงเดินไปข้างหน้าอย่างเดียว ไม่กลับไป 0 ทุกขั้น
+use crate::vencode::choice::RateMode;
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
@@ -44,7 +45,8 @@ fn this_round(pct: f64, carried: f64) -> f64 {
 impl<'a> Meter<'a> {
     pub fn new(emit: &'a dyn Fn(Step), v: &VideoJob, t: &Tracks) -> Self {
         // ชนิดที่เข้ารหัสเร็วมาก เวลาไปอยู่ที่ขั้นอื่นเป็นสัดส่วนมากกว่า
-        let quick = v.codec.is_copy() || matches!(v.codec.rates, ["fixed"] | ["lossless"]);
+        let quick =
+            v.codec.is_copy() || matches!(v.codec.rates, [RateMode::Fixed] | [RateMode::Lossless]);
         let side = if quick { 0.4 } else { 0.06 };
         let mut m = Self {
             emit,
@@ -65,7 +67,7 @@ impl<'a> Meter<'a> {
         };
         let sounds = t.audio.iter().filter(|a| a.convert.is_some()).count();
         m.rounds = v.plan().into_iter().map(|p| m.pass(p)).sum();
-        let exact = v.spec.video.rate.mode == "lossless";
+        let exact = v.spec.video.rate.mode == RateMode::Lossless;
         m.total = m.rounds
             + sounds as f64 * m.audio
             + m.rest

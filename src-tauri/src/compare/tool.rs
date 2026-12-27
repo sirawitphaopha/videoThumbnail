@@ -11,7 +11,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::app::lock::LockExt;
-use crate::app::tools::{CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded};
+use crate::app::tools::{
+    CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded, words,
+};
 use crate::video::seek::open_at;
 
 /// ถอดภาพรอบเดียวไม่มีทางนานกว่านี้ เผื่อเครื่องที่ encode เต็มทุกคอร์กับไดรฟ์ที่เพิ่งตื่น
@@ -164,10 +166,6 @@ pub fn from(dir: &Path, film: &Path, at: f64) -> Vec<OsString> {
     args.extend(["-i".into(), film.into()]);
     args.extend(words("-map 0:V:0"));
     args
-}
-
-pub fn words(text: &str) -> impl Iterator<Item = OsString> + '_ {
-    text.split_whitespace().map(OsString::from)
 }
 
 #[cfg(test)]

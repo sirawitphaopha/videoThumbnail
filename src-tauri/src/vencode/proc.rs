@@ -2,7 +2,7 @@
 //! ต่างจาก run_live ของ app/outfile.rs สามเรื่อง ตั้งโฟลเดอร์ทำงานได้ ตั้งความสำคัญได้ และจำข้อความไว้จำกัด
 //! ไฟล์เสียทั้งเรื่องทำให้ ffmpeg พิมพ์ข้อผิดพลาดเป็นล้านบรรทัด เก็บทั้งหมดแล้วแรมหมด
 use std::collections::VecDeque;
-use std::ffi::OsString;
+use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
@@ -19,6 +19,8 @@ use crate::app::tools::{
 const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
 const HEAD_LINES: usize = 300;
 const TAIL_LINES: usize = 60;
+/// ไบต์ที่ยาวสุดของหนึ่งบรรทัด ยาวกว่านี้ตัดเป็นหลายบรรทัด โปรแกรมที่พิมพ์ไม่ขึ้นบรรทัดเลยต้องไม่กินแรมไปเรื่อย ๆ
+const LONGEST: u64 = 1 << 20;
 
 /// ข้อความที่เครื่องมือพิมพ์ เก็บช่วงต้น ช่วงท้าย และข้อผิดพลาด
 #[derive(Default, Debug)]
@@ -156,7 +158,7 @@ pub enum End {
 
 /// สูงสุดเท่าเครื่องมืออื่นของโปรแกรม ห้ามสูงกว่า · ตัวเข้ารหัสกินทุกคอร์ ถ้าสูงกว่าแล้วตัวอื่นไม่ได้คิวซีพียูเลย
 /// วัดตอนเข้ารหัสสี่เรื่อง ffprobe ที่ใช้ซีพียู 0.3 วินาทีรอ 58 วินาทีจนหมดเวลา งานล้มทั้งที่ภาพเข้ารหัสเสร็จแล้ว
-pub(super) fn priority_class(name: &str) -> u32 {
+pub(crate) fn priority_class(name: &str) -> u32 {
     match name {
         "normal" => BELOW_NORMAL_PRIORITY_CLASS,
         _ => IDLE_PRIORITY_CLASS,
@@ -174,10 +176,13 @@ fn pump(
     wrap: fn(String) -> Line,
 ) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
-        for raw in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
-            let text = String::from_utf8_lossy(&raw)
-                .trim_end_matches('\r')
-                .to_string();
+        let mut pipe = BufReader::new(pipe);
+        let mut raw = vec![];
+        while let Ok(1..) = pipe.by_ref().take(LONGEST).read_until(b'\n', &mut raw) {
+            let text = String::from_utf8_lossy(&raw);
+            let text = text.strip_suffix('\n').unwrap_or(&text);
+            let text = text.trim_end_matches('\r').to_string();
+            raw.clear();
             if tx.send(wrap(text)).is_err() {
                 break;
             }
@@ -193,7 +198,7 @@ pub fn run(
     cx: &Ctx,
     cwd: &Path,
     tool: &str,
-    args: &[OsString],
+    args: &[impl AsRef<OsStr>],
     on_line: &mut dyn FnMut(&str),
 ) -> Result<End, String> {
     for _ in 1..EMPTY_TRIES {
@@ -208,14 +213,15 @@ pub fn run(
 
 /// vvenc ใน ffmpeg 9.1 เครื่องเต็มแล้วงานที่สั้นกว่าราว 80 เฟรมบางครั้งไม่คืนเฟรมออกมาเลย ทั้งที่รับไปครบและจบรหัสสำเร็จ
 /// ทำใหม่แล้วได้ ลดเธรดไม่ช่วย (BUGS ข้อ 1164 · 24 ธ.ค. 2569)
-fn came_out_empty(args: &[OsString], log: &Log) -> bool {
-    args.iter().any(|a| a == "libvvenc") && log.lines().any(|l| l.contains("nothing was encoded"))
+fn came_out_empty(args: &[impl AsRef<OsStr>], log: &Log) -> bool {
+    args.iter().any(|a| a.as_ref() == "libvvenc")
+        && log.lines().any(|l| l.contains("nothing was encoded"))
 }
 
 /// คำสั่งไม่เขียนทับไฟล์ใด ไฟล์ที่มีแต่หัวต้องเอาออกก่อนทำใหม่ · ffmpeg เพิ่งสร้างเองรอบนี้ ถ้ามีอยู่ก่อนมันไม่เริ่ม
-fn clear_empty(cwd: &Path, args: &[OsString]) {
-    if args.iter().any(|a| a == "-n")
-        && let Some(file) = args.last().map(|a| cwd.join(a))
+fn clear_empty(cwd: &Path, args: &[impl AsRef<OsStr>]) {
+    if args.iter().any(|a| a.as_ref() == "-n")
+        && let Some(file) = args.last().map(|a| cwd.join(a.as_ref()))
         && std::fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() < 4096)
     {
         let _ = std::fs::remove_file(file);
@@ -226,7 +232,7 @@ fn once(
     cx: &Ctx,
     cwd: &Path,
     tool: &str,
-    args: &[OsString],
+    args: &[impl AsRef<OsStr>],
     on_line: &mut dyn FnMut(&str),
 ) -> Result<End, String> {
     let mut child = tool_command(cx.tools, tool, args)
@@ -284,6 +290,15 @@ fn once(
     } else {
         End::Failed(Failure::of(tool, &log, &status))
     })
+}
+
+/// ถอดทิ้งเพื่อนับเฟรม args ต้องจบที่ -f null - · ได้เลขของ ffmpeg เอง
+pub fn decoded(cx: &Ctx, cwd: &Path, args: &[String]) -> Result<(u64, End), String> {
+    let mut got = Progress::default();
+    let end = run(cx, cwd, "ffmpeg", args, &mut |line| {
+        got.read(line);
+    })?;
+    Ok((got.frame, end))
 }
 
 /// ความคืบหน้าจาก -progress ของ ffmpeg สะสมทีละบรรทัด

@@ -3,18 +3,20 @@
 use super::args::VideoJob;
 use super::codecs::{Format, chroma_label, chroma_step};
 use super::dynamic::plan::{self, Fate};
-use super::problems::{Found, fps_text};
+use super::problems::Found;
 use super::problems_filters::check_filters;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
 use super::timing::Timing;
+use crate::vencode::choice::{Hdr, RateMode};
+use crate::vencode::text::fps_text;
 
 pub(super) fn check_picture(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
     check_hdr(f, job, v);
     check_label(f, v);
     check_light(f, job, v);
     let src = v.src;
-    let exact = job.spec.video.rate.mode == "lossless";
+    let exact = job.spec.video.rate.mode == RateMode::Lossless;
     if exact {
         check_exact(f, job, v);
     } else {
@@ -47,7 +49,7 @@ pub(super) fn check_picture(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
         );
     }
     let r = &job.spec.video.rate;
-    if r.mode == "bitrate"
+    if r.mode == RateMode::Bitrate
         && r.max_kbps == 0
         && let Some((max, _)) = v.ceiling(r.kbps)
     {
@@ -89,7 +91,7 @@ fn check_hdr(f: &mut Found, job: &EncodeJob, v: &VideoJob) {
         );
         return;
     }
-    if job.spec.video.hdr == "sdr" {
+    if job.spec.video.hdr == Hdr::Sdr {
         return;
     }
     if v.format.bits < 10 {

@@ -3,6 +3,7 @@
 use super::super::codecs::Format;
 use super::super::picture::{Borders, PictureSpec};
 use super::super::source::VideoTrack;
+use crate::vencode::choice::Fit;
 
 /// ขนาดภาพที่คำนวณแล้ว หน่วยจุดภาพ
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -228,8 +229,8 @@ fn with_short(ratio: f64, short: f64) -> Size {
 fn plan(p: &PictureSpec, f: Frame, format: &Format) -> Plan {
     let (sw, sh) = f.shown();
     if let Some(r) = ratio(&p.aspect) {
-        return match p.aspect_fit.as_str() {
-            "pad" | "blur" => fit_inside(p, f, r, format),
+        return match &p.aspect_fit {
+            Fit::Pad | Fit::Blur => fit_inside(p, f, r, format),
             _ => crop_to(p, f, r),
         };
     }
@@ -339,7 +340,7 @@ fn fit_inside(p: &PictureSpec, f: Frame, r: f64, format: &Format) -> Plan {
     };
     let inner = scale(inner, &p.filters.scaler);
     let (w, h) = (size.w, size.h);
-    let steps = if p.aspect_fit == "blur" {
+    let steps = if p.aspect_fit == Fit::Blur {
         // ความเบลอคิดตามขนาดภาพ ภาพเล็กกับภาพใหญ่จะเบลอเท่ากันในสายตา
         let sigma = (size.short() / 40).max(2);
         vec![

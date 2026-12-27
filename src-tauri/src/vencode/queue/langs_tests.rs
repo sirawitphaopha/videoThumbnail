@@ -1,7 +1,7 @@
 use super::super::EncodeState;
 use super::super::edit::Change;
 use super::super::testkit::*;
-use crate::vencode::spec::{AudioRule, EncodeSpec, TrackPick};
+use crate::vencode::spec::{AudioRule, TrackPick};
 
 fn list(langs: &[&str]) -> Vec<String> {
     langs.iter().map(|l| (*l).to_string()).collect()
@@ -140,10 +140,5 @@ fn a_finished_film_waits_again() {
     b.queue.langs(&ids, &list(&["tha"]), &[]).unwrap();
     let item = b.item(&ids[0]);
     assert_eq!((item.state, item.estimate), (EncodeState::Wait, None));
-    assert_eq!(
-        item.job.spec,
-        EncodeSpec {
-            ..recipe("crf").spec
-        }
-    );
+    assert_eq!(item.job.spec, recipe("crf").spec);
 }

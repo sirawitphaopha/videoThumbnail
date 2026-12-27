@@ -19,8 +19,8 @@ use super::{CrfFound, CrfRound, Span, scenes, short_of};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::{drive_letter, eta, fmt_gb, free_space};
 use crate::compare::score::{Film, Miss, Score, Spot, unmeasurable};
+use crate::vencode::text::UNTOUCHED;
 
-const UNTOUCHED: &str = "ไฟล์ต้นฉบับไม่ถูกแตะ";
 /// ส่วนของแถบที่การลองใช้ ที่เหลือคาดขนาด
 const TRYING: f64 = 90.0;
 /// เข้ารหัสเป็นส่วนเท่านี้ของหนึ่งฉาก ที่เหลือวัดคะแนน
@@ -85,7 +85,6 @@ pub(crate) fn hunt(job: &EncodeJob, cx: &Ctx, tell: Tell) -> Result<CrfFound, Ap
         target: aim.value,
         crf: chosen.map(|round| round.crf),
         got: best.got,
-        mean: best.mean,
         low1: best.low1,
         why: if chosen.is_some() {
             String::new()
@@ -212,14 +211,13 @@ impl Hunt<'_> {
             }
         }
         let score = Score::of(self.aim.kind, &spots, vec![]);
-        let (Some(mean), Some(low1)) = (score.mean, score.low1) else {
+        let (Some(got), Some(low1)) = (score.mean, score.low1) else {
             return Err(stumbled(Miss::Broken(score.why)));
         };
         let round = CrfRound {
             round: n,
             crf,
-            got: mean,
-            mean,
+            got,
             low1,
         };
         Ok((round, notes))

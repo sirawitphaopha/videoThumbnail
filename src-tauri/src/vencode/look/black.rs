@@ -1,9 +1,11 @@
 //! ช่วงจอดำต้นเรื่องกับท้ายเรื่อง (BUGS ข้อ 1074 · รายงานข้อ 8.2.7)
 //! ดูภาพย่อจากหัวไปท้ายจนเจอเฟรมแรกที่ไม่ดำ ส่วนใหญ่เจอในวินาทีแรก · ท้ายเรื่องย้อนกลับทีละช่วง ช่วงถัดไปยาวขึ้นสี่เท่า
+use std::fs::File;
+use std::io::{BufReader, Read};
 use std::path::Path;
 
 use super::super::args::words;
-use super::{BlackEnds, FoundCrop, Search, Stop, black_level, brightness};
+use super::{BlackEnds, FoundCrop, Search, Stop, black_level, brightness, luma};
 use crate::video::seek::open_at;
 
 /// ขนาดภาพย่อที่ใช้ดู เล็กพอให้เร็ว ใหญ่พอให้ตัวหนังสือเครดิตยังสว่าง
@@ -79,7 +81,7 @@ fn darkness(s: &Search, crop: Option<FoundCrop>, from: f64, long: f64) -> Result
             c.top
         )
     });
-    let graph = format!("{inside}extractplanes=y,scale={W}:{H}:flags=area");
+    let graph = format!("{inside}{},scale={W}:{H}:flags=area", luma(v));
     let mut args = words("-hide_banner -nostdin -loglevel level+error -n");
     if from > 0.0 {
         args.extend(open_at(&s.src.tools, Path::new(&s.src.path), from));
@@ -98,16 +100,18 @@ fn darkness(s: &Search, crop: Option<FoundCrop>, from: f64, long: f64) -> Result
     ]);
     args.extend(words("-fps_mode passthrough -f rawvideo"));
     args.push(out.to_string_lossy().into());
-    match s.hand().ffmpeg(args, &mut |_| {}) {
+    match s.hand().ffmpeg(&args, &mut |_| {}) {
         // ช่วงนี้ถอดไม่ได้ ไม่เดาว่าดำ
         Err(Stop::Why(_)) => return Ok(vec![]),
         made => made?,
     }
-    let data = std::fs::read(&out).map_err(|e| Stop::Why(e.to_string()))?;
+    // ช่วงดำยาวไฟล์นี้หลายร้อย MB ถือไว้ทีละเฟรม
+    let mut shown = BufReader::new(File::open(&out).map_err(|e| Stop::Why(e.to_string()))?);
     let dark = black_level(v) + DARK;
-    let frame = W * H * if v.bits > 8 { 2 } else { 1 };
-    Ok(data
-        .chunks_exact(frame)
-        .map(|f| brightness(f, v.bits).all(|p| p <= dark))
-        .collect())
+    let mut frame = vec![0; W * H * if v.bits > 8 { 2 } else { 1 }];
+    let mut all = vec![];
+    while shown.read_exact(&mut frame).is_ok() {
+        all.push(brightness(&frame, v.bits).all(|p| p <= dark));
+    }
+    Ok(all)
 }

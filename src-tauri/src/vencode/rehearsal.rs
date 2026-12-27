@@ -1,5 +1,6 @@
 //! ซ้อมสองวินาทีก่อนแปลงทั้งเรื่อง เดินครบทุกขั้นเหมือนของจริง เข้ารหัส แยกเสียง รวมไฟล์ และตรวจ (BUGS ข้อ 1212 · AUDIT encode ข้อ 104)
 //! ของที่จะล้มตอนรวมไฟล์หรือตอนตรวจ รู้ในไม่กี่วินาที ไม่ใช่หลังเข้ารหัสไปหกชั่วโมง · ไฟล์ที่ซ้อมอยู่โฟลเดอร์ชั่วคราว ลบทุกครั้ง
+use crate::vencode::choice::RateMode;
 use std::path::Path;
 
 use super::codecs;
@@ -55,11 +56,11 @@ fn trial(job: &EncodeJob, src: &SourceInfo, at: f64) -> Option<EncodeJob> {
     trial.name = "ซ้อม".into();
     trial.spec.split_mb = 0;
     // ขนาดที่ตั้งเป็นของทั้งเรื่อง สองวินาทีใช้บิตเรตที่จะได้จริง
-    if trial.spec.video.rate.mode == "size" {
+    if trial.spec.video.rate.mode == RateMode::Size {
         let container = containers::find(&job.spec.container)?;
         let kept = tracks::resolve(job, src, container);
         trial.spec.video.rate.kbps = planned_kbps(job, src, &kept).ok()?;
-        trial.spec.video.rate.mode = "bitrate".into();
+        trial.spec.video.rate.mode = RateMode::Bitrate;
     }
     // ขัดกันเพราะตัดช่วง ไม่ใช่เพราะค่าที่ตั้ง ของจริงตรวจไปแล้วตอนกดเริ่ม
     let blocked = problems(&trial, src).iter().any(|p| p.block);

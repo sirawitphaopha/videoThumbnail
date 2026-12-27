@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::find::{LONGEST, STEP};
-use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, torn, words};
 use crate::media::chapters::Chapter;
 use crate::scene::head::head_of;
 use crate::scene::shots::Miss;
@@ -63,17 +63,23 @@ pub fn hear(tools: &Path, film: &Path, side: Side) -> Result<Heard, String> {
         Side::Head => 0.0,
         Side::Tail => head.duration - long,
     };
-    let (from_text, long_text) = (format!("{from:.3}"), format!("{long:.3}"));
-    let mut args: Vec<std::ffi::OsString> = ["-v", "error", "-nostdin", "-ss", &from_text, "-t"]
-        .iter()
-        .map(Into::into)
-        .collect();
-    args.extend([long_text.into(), "-i".into(), film.into()]);
-    let rest = "-map 0:a:0 -vn -sn -dn -ac 2 -f chromaprint -fp_format raw -";
-    args.extend(rest.split(' ').map(Into::into));
+    // เวลาในไฟล์ .ts ffmpeg นับจากแทร็กที่ถอดเท่านั้น จึงเลื่อนเอง · เสียงเริ่มช้ากว่าภาพ เติมเงียบข้างหน้า
+    // ลายนิ้วมือตัวแรกตรงกับต้นช่วงเสมอ (AUDIT encode ข้อ 101)
+    let sound = format!(
+        "asetpts=PTS-{:.6}/TB,atrim=end={long:.3},aresample=async=1:min_comp=0.1:first_pts=0",
+        head.start + from
+    );
+    let mut args = words(&format!("-v error -nostdin -copyts -ss {from:.3} -i"));
+    args.push(film.into());
+    args.extend(words("-map 0:a:0 -vn -sn -dn -af"));
+    args.push(sound.into());
+    args.extend(words("-ac 2 -f chromaprint -fp_format raw -"));
     let out = run_tool_timeout(tools, "ffmpeg", &args, PATIENCE)?;
     if !tool_succeeded("ffmpeg", &out.status) {
         return Err(output_fail("ffmpeg", &out, true));
+    }
+    if torn(String::from_utf8_lossy(&out.stderr).lines()) {
+        return Err("อ่านไฟล์หนังต่อไม่ได้กลางทาง ไดรฟ์อาจหลุดหรือถูกถอดออก".into());
     }
     let print = out.stdout.as_chunks::<4>().0;
     Ok(Heard {

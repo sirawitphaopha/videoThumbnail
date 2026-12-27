@@ -1,8 +1,10 @@
 //! วิธีคุมคุณภาพที่ข้อความขอ รวมให้เหลือแบบเดียวหลังอ่านครบ (BUGS ข้อ 1075)
 //! คำสั่งบอกทั้งเลขคุณภาพและบิตเรตพร้อมกันได้ ความหมายขึ้นกับตัวเข้ารหัส จึงตัดสินตอนจบ ไม่ใช่ทีละตัว
 use super::super::codecs::{Codec, Quality};
-use super::super::rate::{amf_frames, plain};
+use super::super::rate::amf_frames;
+use super::super::text::number_text;
 use super::fill::Fill;
+use crate::vencode::choice::RateMode;
 
 /// หน่วยของเลขบิตเรตที่ไม่ได้บอกหน่วย
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,10 +78,10 @@ impl Fill {
     fn settle_mode(&mut self, asked: &mut Rates, codec: &Codec) {
         if let Some(shown) = asked.exact.take() {
             let aimed = asked.crf.is_some() || asked.kbps.as_ref().is_some_and(|k| k.value > 0);
-            if asked.by_tune && (aimed || !codec.takes("lossless")) {
+            if asked.by_tune && (aimed || !codec.takes(&RateMode::Lossless)) {
                 self.set("tune", Some("lossless"), &shown);
-            } else if codec.takes("lossless") {
-                self.spec.video.rate.mode = "lossless".into();
+            } else if codec.takes(&RateMode::Lossless) {
+                self.spec.video.rate.mode = RateMode::Lossless;
                 self.take(self.named("rate.lossless", "lossless"), "1");
                 let unused = [
                     asked.crf.take().map(|c| c.shown),
@@ -99,12 +101,12 @@ impl Fill {
         if let Some(crf) = asked.crf.take() {
             self.settle_crf(asked, codec, &crf);
         } else if let Some(k) = asked.kbps.take().filter(|k| k.value > 0) {
-            if !codec.takes("bitrate") {
+            if !codec.takes(&RateMode::Bitrate) {
                 self.leave(&k.shown, &format!("{} คุมคุณภาพแบบนี้ไม่ได้", codec.label));
                 return;
             }
             let rate = &mut self.spec.video.rate;
-            rate.mode = "bitrate".into();
+            rate.mode = RateMode::Bitrate;
             rate.kbps = k.value;
             self.take("bitrate", &k.value.to_string());
             if let Some(ms) = asked.buf_ms.take() {
@@ -123,7 +125,7 @@ impl Fill {
     }
 
     fn settle_crf(&mut self, asked: &mut Rates, codec: &Codec, crf: &Asked<f64>) {
-        if !codec.takes("crf") {
+        if !codec.takes(&RateMode::Crf) {
             self.leave(&crf.shown, &format!("{} คุมคุณภาพแบบนี้ไม่ได้", codec.label));
             return;
         }
@@ -132,9 +134,9 @@ impl Fill {
             return;
         }
         let rate = &mut self.spec.video.rate;
-        rate.mode = "crf".into();
+        rate.mode = RateMode::Crf;
         rate.crf = crf.value;
-        self.take("crf", &plain(crf.value));
+        self.take("crf", &number_text(crf.value));
         self.leave_amf(asked, codec);
         let Some(k) = asked.kbps.take().filter(|k| k.value > 0) else {
             return;

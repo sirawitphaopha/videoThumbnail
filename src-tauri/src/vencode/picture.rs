@@ -3,6 +3,8 @@
 //! PictureSpec ไปกับชุดที่บันทึก · Borders กับ Burn เป็นของเรื่องนั้นเรื่องเดียว อยู่ใน EncodeJob
 use serde::{Deserialize, Serialize};
 
+use super::choice::{Deint, Fit, PaceMode, Scan};
+
 /// การปรับภาพของชุด
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
@@ -12,7 +14,7 @@ pub struct PictureSpec {
     /// ว่าง = เท่าต้นฉบับ · 9:16 4:5 1:1
     pub aspect: String,
     /// crop ตัดข้าง · pad เติมขอบดำ · blur เติมขอบภาพเบลอ (ข้อ 12.11) ว่าง = crop
-    pub aspect_fit: String,
+    pub aspect_fit: Fit,
     pub filters: PictureFilters,
 }
 
@@ -56,9 +58,9 @@ pub enum Burn {
 #[serde(default, rename_all = "camelCase")]
 pub struct PictureFilters {
     /// ว่าง · deint แก้สลับเส้น · ivtc คืนฟิล์ม · ivtcAnime คืนฟิล์มแบบอนิเมะ (ข้อ 8.2.1)
-    pub scan: String,
+    pub scan: Scan,
     /// bwdif yadif nnedi
-    pub deint: String,
+    pub deint: Deint,
     /// แก้สลับเส้นแล้วได้เฟรมเรตสองเท่า
     pub double: bool,
     /// แก้เฉพาะเฟรมที่เป็นภาพสลับเส้น
@@ -98,8 +100,8 @@ pub struct PictureFilters {
 impl Default for PictureFilters {
     fn default() -> Self {
         Self {
-            scan: String::new(),
-            deint: "bwdif".into(),
+            scan: Scan::Off,
+            deint: Deint::Bwdif,
             double: false,
             only_marked: false,
             fps: FpsRule::default(),
@@ -131,8 +133,8 @@ impl PictureFilters {
     /// มีตัวไหนเปลี่ยนค่าของจุดภาพหรือจำนวนเฟรม · ไม่นับหมุน กลับด้าน และเติมขอบ ซึ่งดูจากทรงภาพ (filters/shape.rs)
     pub fn any(&self) -> bool {
         [
-            !self.scan.is_empty(),
-            !self.fps.mode.is_empty(),
+            self.scan != Scan::Off,
+            self.fps.mode != PaceMode::Off,
             !self.noise.kind.is_empty(),
             !self.sharpen.kind.is_empty(),
             self.deband.max(self.deblock).max(self.chroma) > 0,
@@ -150,7 +152,7 @@ impl PictureFilters {
 #[serde(default)]
 pub struct FpsRule {
     /// ว่าง · cfr คงที่ · cap ไม่เกินเท่านี้ · smooth แทรกเฟรมใหม่ให้ลื่น
-    pub mode: String,
+    pub mode: PaceMode,
     /// เศษส่วน เช่น 24000/1001
     pub value: String,
 }

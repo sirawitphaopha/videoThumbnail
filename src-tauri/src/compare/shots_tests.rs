@@ -12,7 +12,7 @@ fn fresh(frame: u64, bytes: usize) -> Fresh {
         shot: CompareShot {
             path: "หนัง.mkv".into(),
             file: String::new(),
-            frame,
+            frame: Some(frame),
             pts: 0.0,
             kind: "I".into(),
             width: 10,
@@ -88,10 +88,10 @@ fn a_new_ask_replaces_the_old_one_of_that_film_only() {
         told.recv().unwrap();
         let started = Instant::now();
         let new = ask(&shots, "ก", "ก ใหม่", &|_| Ok(fresh(2, 10))).unwrap();
-        assert_eq!(new.frame, 2);
+        assert_eq!(new.frame, Some(2));
         assert_eq!(old.join().unwrap(), Err(Miss::Stopped));
         assert!(started.elapsed() < Duration::from_secs(5));
-        assert_eq!(other.join().unwrap().unwrap().frame, 1);
+        assert_eq!(other.join().unwrap().unwrap().frame, Some(1));
     });
     assert!(shots.jobs.lock().unwrap().is_empty(), "งานที่จบแล้วต้องไม่ค้าง");
 }
@@ -111,7 +111,7 @@ fn asking_twice_waits_for_the_first() {
         let all: Vec<_> = (0..4).map(one).collect();
         all.into_iter().map(|t| t.join().unwrap()).collect()
     });
-    assert!(answers.iter().all(|a| a.as_ref().unwrap().frame == 5));
+    assert!(answers.iter().all(|a| a.as_ref().unwrap().frame == Some(5)));
     assert_eq!(made.load(Ordering::SeqCst), 1);
 }
 
@@ -133,7 +133,7 @@ fn work_ahead_gives_way() {
         told.recv().unwrap();
         assert_eq!(
             ask(shots, "ก", "จริง", &|_| Ok(fresh(1, 10))).unwrap().frame,
-            1
+            Some(1)
         );
         ahead.join().unwrap();
         // มีคนรอภาพของไฟล์นี้อยู่ ไม่เริ่มทำรอ
@@ -146,11 +146,11 @@ fn work_ahead_gives_way() {
         });
         told.recv().unwrap();
         shots.ahead("ก", "ถัดไป", &|_| panic!("ไม่ควรเริ่ม"));
-        assert_eq!(real.join().unwrap().unwrap().frame, 2);
+        assert_eq!(real.join().unwrap().unwrap().frame, Some(2));
     });
     shots.ahead("ก", "ถัดไป", &|_| Ok(fresh(3, 10)));
     let kept = ask(&shots, "ก", "ถัดไป", &|_| panic!("ทำรอไว้แล้ว")).unwrap();
-    assert_eq!(kept.frame, 3);
+    assert_eq!(kept.frame, Some(3));
 }
 
 /// ตัวทำภาพล้มกลางทาง คนที่รอภาพเดียวกันต้องไม่ค้าง และขอใหม่ได้
@@ -175,7 +175,7 @@ fn a_crash_does_not_leave_anyone_waiting() {
     });
     assert_eq!(
         ask(&shots, "ก", "พัง", &|_| Ok(fresh(4, 10))).unwrap().frame,
-        4
+        Some(4)
     );
 }
 
@@ -238,6 +238,6 @@ fn a_late_old_ask_does_not_replace_the_new_one() {
         };
         let late = shots.ask(&ask, &|_| panic!("ไม่ควรเริ่ม"));
         assert_eq!(late, Err(Miss::Stopped));
-        assert_eq!(running.join().unwrap().unwrap().frame, 2);
+        assert_eq!(running.join().unwrap().unwrap().frame, Some(2));
     });
 }

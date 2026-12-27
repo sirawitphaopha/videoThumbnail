@@ -35,7 +35,7 @@ export function simAimSearch(S) {
     at: (i) => Math.round((higherIsBetter ? max - i * step : min + i * step) * 1e4) / 1e4,
     of: (crf) => Math.round((higherIsBetter ? max - crf : crf - min) / step),
   });
-  /** measure(crf, รอบ) คืน { got, mean, low1 } หรือ null เมื่อสั่งหยุด · คืน { rounds, chosen, best } */
+  /** measure(crf, รอบ) คืน { got, low1 } หรือ null เมื่อสั่งหยุด · คืน { rounds, chosen, best } */
   S.searchCrf = async ({ range, target, measure }) => {
     const steps = S.crfSteps(range),
       rounds = [],
@@ -113,8 +113,8 @@ export function simAim(S) {
   S.guess = (job, src) => guess(asCrf(job), src);
   S.resultOf = (item) => {
     if (!isAim(item.job)) return resultOf(item);
-    const { kind, target, crf, got, mean, low1 } = item.found;
-    return { ...resultOf({ ...item, job: asCrf(item.job, crf) }), found: { kind, target, crf, got, mean, low1 } };
+    const { kind, target, crf, got, low1 } = item.found;
+    return { ...resultOf({ ...item, job: asCrf(item.job, crf) }), found: { kind, target, crf, got, low1 } };
   };
   S.shelfMoreOf = (item) => {
     const more = shelfMoreOf(item),
@@ -144,7 +144,7 @@ export function simAim(S) {
       const loss = (steps.of(crf) / steps.last) * 51 * hardOf(job.src),
         { mean, low1 } = S.scoreAt(kind, loss, times, notes),
         less = (v) => Math.round((v - lost) * 1000) / 1000;
-      return { got: less(mean), mean: less(mean), low1: less(low1) };
+      return { got: less(mean), low1: less(low1) };
     };
   }
   /** share คือร้อยละของแถบความคืบหน้าที่ขั้นนี้กิน · stopped บอกว่าสั่งหยุดแล้ว · หยุดคืน null */
@@ -180,7 +180,6 @@ export function simAim(S) {
       target,
       crf: chosen?.crf ?? null,
       got: best.got,
-      mean: best.mean,
       low1: best.low1,
       rounds,
       scenes,

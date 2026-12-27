@@ -11,6 +11,7 @@ use super::source::{SourceInfo, frame_from};
 use super::spec::EncodeJob;
 use super::{Ctx, Step, burn, grain, timing};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
+use crate::vencode::text::UNTOUCHED;
 
 /// วัดนาฬิกาของงาน · ความยาวในหัวไฟล์รวมเสียงที่ยาวกว่าภาพ ใช้คิดจุดที่เริ่มมืดท้ายเรื่องไม่ได้
 fn measure(tools: &Path, src: &SourceInfo, cut: Option<[f64; 2]>) -> Result<Clock, String> {
@@ -60,7 +61,7 @@ fn count_frames(v: &VideoJob, cx: &Ctx, scratch: &Scratch) -> Result<Vec<f64>, A
     });
     match end.map_err(bad)? {
         End::Done(_) => {}
-        End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
+        End::Cancelled => return Err(cancelled(UNTOUCHED, None)),
         End::Failed(why) => return Err(bad(why.line())),
     }
     times.sort_by(f64::total_cmp);

@@ -50,12 +50,12 @@ pub const LOOK: &str = "#look";
 static LATEST: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
 
 /// ที่ต่อคิวของคำสั่งหนึ่ง ได้ตั้งแต่คำสั่งมาถึง
-pub struct Turn {
+pub struct Ticket {
     key: String,
     number: u64,
 }
 
-impl Turn {
+impl Ticket {
     pub fn new(id: &str, kind: &str) -> Self {
         let key = format!("{id}{kind}");
         let mut all = LATEST.lock_or_recover();
@@ -82,7 +82,7 @@ impl Turn {
     }
 }
 
-impl Drop for Turn {
+impl Drop for Ticket {
     fn drop(&mut self) {
         let mut all = LATEST.lock_or_recover();
         if all.get(&self.key) == Some(&self.number) {

@@ -3,13 +3,12 @@
 //! หนังใหญ่อ่านทั้งเรื่องเป็นนาที ระหว่างนั้นตอบเท่าที่อ่านถึง done เป็น false แล้วส่งเหตุการณ์ scene-wave ให้หน้าจอถามใหม่
 //! ไม่ใช้ตัวอ่านของหน้ากราฟเสียง (audiograph::decode) เพราะมันส่งเสียงเต็มทุกช่องทุกตัวอย่าง หนัง 5.1 สามชั่วโมงผ่านท่อ 12 GB
 //! และมันไม่เติมช่วงเงียบก่อนเสียงเริ่ม ไฟล์ที่เสียงเริ่มช้ากว่าภาพ คลื่นจะเลื่อนจากภาพ
-use std::collections::HashMap;
-use std::ffi::OsString;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -19,7 +18,7 @@ use super::head::{head_of, print_of};
 use super::shots::{Miss, drain};
 use crate::app::lock::LockExt;
 use crate::app::tools::{
-    CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded, torn,
+    CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded, torn, words,
 };
 use crate::audio::audiograph::{b64, cache_file, prune, unb64};
 
@@ -33,6 +32,8 @@ const MOST_POINTS: usize = 8192;
 /// เปลี่ยนวิธีคิดยอดเมื่อไหร่เพิ่มเลข ของเก่าไม่ถูกใช้
 const VERSION: u32 = 1;
 const CACHE: u64 = 40 << 20;
+/// กี่เรื่องที่อยู่ในแรมพร้อมกัน
+const HELD: usize = 4;
 /// บอกหน้าจอว่าอ่านทั้งเรื่องถึงไหนแล้วทุกเท่านี้
 const TELL: Duration = Duration::from_secs(1);
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -75,7 +76,38 @@ pub struct Waves {
     near: AtomicU64,
     /// เรื่องที่กำลังอ่านทั้งเรื่อง อ่านทีละเรื่อง เรื่องใหม่แทนเรื่องเก่า
     far: AtomicU64,
-    whole: Mutex<HashMap<String, Arc<Mutex<Whole>>>>,
+    whole: Mutex<Recent>,
+}
+
+/// เรื่องที่อยู่ในแรม เรียงจากไม่ได้ใช้นานสุด · เรื่องที่หลุดไปอ่านจากไฟล์ที่จำไว้ได้ทันที
+#[derive(Default)]
+struct Recent(Vec<(String, Arc<Mutex<Whole>>)>);
+
+impl Recent {
+    fn get(&mut self, print: &str) -> Option<Arc<Mutex<Whole>>> {
+        let at = self.0.iter().position(|(p, _)| p == print)?;
+        let used = self.0.remove(at);
+        let whole = used.1.clone();
+        self.0.push(used);
+        Some(whole)
+    }
+
+    fn put(&mut self, print: &str, whole: &Arc<Mutex<Whole>>) {
+        self.forget(print);
+        self.0.push((print.to_string(), whole.clone()));
+        let over = self.0.len().saturating_sub(HELD);
+        self.0.drain(..over);
+    }
+
+    fn forget(&mut self, print: &str) {
+        self.0.retain(|(p, _)| p != print);
+    }
+
+    /// เรื่องที่ยังอ่านไม่จบถูกแทน
+    fn only_finished(&mut self) {
+        self.0
+            .retain(|(_, whole)| whole.lock_or_recover().end.is_some());
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -184,7 +216,7 @@ impl Waves {
 
     /// ทั้งเรื่องที่อ่านถึงช่วงนี้แล้ว
     fn known(&self, print: &str, reach: &Reach) -> Option<Wave> {
-        let whole = self.whole.lock_or_recover().get(print).cloned();
+        let whole = self.whole.lock_or_recover().get(print);
         let whole = whole.or_else(|| self.load(print))?;
         let whole = whole.lock_or_recover();
         let enough = whole.end == Some(Ok(()))
@@ -199,12 +231,12 @@ impl Waves {
     fn begin(self: &Arc<Self>, ear: &Arc<dyn Ear>, film: &Path, print: &str) -> Arc<Mutex<Whole>> {
         let mut all = self.whole.lock_or_recover();
         if let Some(whole) = all.get(print) {
-            return whole.clone();
+            return whole;
         }
         // เรื่องก่อนที่ยังอ่านไม่จบถูกแทน ขอใหม่เมื่อไหร่ค่อยเริ่มใหม่
-        all.retain(|_, whole| whole.lock_or_recover().end.is_some());
+        all.only_finished();
         let whole = Arc::<Mutex<Whole>>::default();
-        all.insert(print.to_string(), whole.clone());
+        all.put(print, &whole);
         let turn = self.far.fetch_add(1, Ordering::SeqCst) + 1;
         let (waves, ear, film) = (self.clone(), ear.clone(), film.to_path_buf());
         let (print, made) = (print.to_string(), whole.clone());
@@ -231,7 +263,7 @@ impl Waves {
             Err(Miss::Stopped) => return,
             // อ่านต่อไม่ได้ชั่วคราว ลืมไปก่อน ถามครั้งหน้าค่อยอ่านใหม่
             Err(Miss::Slow) => {
-                self.whole.lock_or_recover().remove(print);
+                self.whole.lock_or_recover().forget(print);
                 return;
             }
             Err(Miss::Broken(why)) => Err(why),
@@ -261,9 +293,7 @@ impl Waves {
         // เต็มแล้วลบอันที่ไม่ได้ใช้นานสุดก่อน จึงจดว่าเพิ่งใช้
         let touched = std::fs::File::options().write(true).open(&file);
         let _ = touched.and_then(|file| file.set_modified(std::time::SystemTime::now()));
-        self.whole
-            .lock_or_recover()
-            .insert(print.to_string(), whole.clone());
+        self.whole.lock_or_recover().put(print, &whole);
         Some(whole)
     }
 
@@ -314,7 +344,6 @@ fn listen(
     over: &dyn Fn() -> bool,
 ) -> Result<(), Miss> {
     let zero = head_of(tools, film, PATIENCE)?.start;
-    let words = |text: &str| text.split(' ').map(OsString::from).collect::<Vec<_>>();
     let mut args = words("-nostdin -v error -copyts");
     let (mut first, mut cut) = (zero, String::new());
     if let Some((from, to)) = span {
@@ -342,31 +371,17 @@ fn listen(
         .spawn()
         .map_err(|e| broken(format!("เรียก ffmpeg ไม่ได้ {e}")))?;
     crate::app::winutil::kill_with_app(&child);
-    let (Some(mut sound), Some(log)) = (child.stdout.take(), child.stderr.take()) else {
+    let (Some(sound), Some(log)) = (child.stdout.take(), child.stderr.take()) else {
         let _ = child.kill();
         return Err(broken("อ่านผลของ ffmpeg ไม่ได้".into()));
     };
     let log = drain(log);
-    let mut buffer = vec![0u8; 1 << 16];
-    let (mut have, mut any) = (0, false);
-    loop {
-        if over() {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(Miss::Stopped);
-        }
-        let read = sound.read(&mut buffer[have..]).unwrap_or(0);
-        if read == 0 {
-            break;
-        }
-        any = true;
-        have += read;
-        // ตัวอย่างละสองไบต์ ท่อตัดกลางตัวอย่างได้
-        let whole = have / 2 * 2;
-        hear(&buffer[..whole]);
-        buffer.copy_within(whole..have, 0);
-        have -= whole;
+    let heard = follow(sound, hear, over, PATIENCE);
+    if heard.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
     }
+    let any = heard?;
     let status = child.wait().map_err(|e| broken(e.to_string()))?;
     let log = log.join().unwrap_or_default();
     let log = String::from_utf8_lossy(&log);
@@ -379,6 +394,47 @@ fn listen(
         ));
     }
     Ok(())
+}
+
+/// รับเสียงจากท่อจนหมด คืนว่าได้เสียงมาไหม · ท่อเงียบนานเกิน patience คือไดรฟ์ไม่ตอบ
+/// อ่านในเธรดแยก ท่อที่ไม่มีอะไรมาไม่คืนเลย กดเลิกหรือซูมใหม่แล้วต้องไม่ค้างรอมัน (AUDIT encode ข้อ 100)
+fn follow(
+    mut sound: impl Read + Send + 'static,
+    hear: &mut dyn FnMut(&[u8]),
+    over: &dyn Fn() -> bool,
+    patience: Duration,
+) -> Result<bool, Miss> {
+    let (send, blocks) = sync_channel::<Vec<u8>>(4);
+    std::thread::spawn(move || {
+        let mut block = vec![0u8; 1 << 16];
+        while let Ok(read @ 1..) = sound.read(&mut block) {
+            if send.send(block[..read].to_vec()).is_err() {
+                return;
+            }
+        }
+    });
+    let (mut waiting, mut any) = (Instant::now(), false);
+    let mut rest: Vec<u8> = vec![];
+    loop {
+        if over() {
+            return Err(Miss::Stopped);
+        }
+        match blocks.recv_timeout(Duration::from_millis(20)) {
+            Ok(block) => {
+                (waiting, any) = (Instant::now(), true);
+                rest.extend(block);
+                // ตัวอย่างละสองไบต์ ท่อตัดกลางตัวอย่างได้
+                let whole = rest.len() / 2 * 2;
+                hear(&rest[..whole]);
+                rest.drain(..whole);
+            }
+            Err(RecvTimeoutError::Timeout) if waiting.elapsed() > patience => {
+                return Err(Miss::Slow);
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Ok(any),
+        }
+    }
 }
 
 #[cfg(test)]

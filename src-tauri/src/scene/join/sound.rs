@@ -3,12 +3,13 @@
 //! เสียงเบาแล้วดังทำตรงนี้ · จำนวนแทร็กกับภาษาตามฉากแรก ฉากที่ไม่มีเสียงเงียบ ไม่ใช่ข้ามไป
 use std::path::PathBuf;
 
-use super::super::cut::copy::{ffmpeg, text, words};
+use super::super::cut::copy::{ffmpeg, text};
 use super::super::shots::Miss;
 use super::Seam;
 use super::even::Take;
 use crate::vencode::Ctx;
 use crate::vencode::args::head;
+use crate::vencode::args::words;
 use crate::vencode::scratch::Scratch;
 use crate::vencode::source::{AudioTrack, TrackTag};
 use crate::vencode::spec::TrackPick;

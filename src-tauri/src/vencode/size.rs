@@ -1,5 +1,4 @@
 //! ขนาดไฟล์ คิดบิตเรตจากขนาดที่ตั้ง และคาดขนาดจากการลองเข้ารหัสจริง (BUGS ข้อ 1068 · รายงานข้อ 7.1.5 7.14.5 18.5.5)
-use std::ffi::OsString;
 
 use super::args::VideoJob;
 use super::filters::Pace;
@@ -10,6 +9,7 @@ use super::source::{AudioTrack, SourceInfo};
 use super::spec::EncodeJob;
 use super::tracks::{Tracks, converted_codec};
 use crate::app::finish::{ApplyProblem, fail};
+use crate::vencode::choice::RateMode;
 
 mod estimate;
 pub use estimate::{Estimate, estimate, quick_seconds};
@@ -138,7 +138,7 @@ pub fn copied_bytes(w: &Work, rest: &Rest) -> Result<u64, ApplyProblem> {
         .map(|a| a.src.stream)
         .chain(w.tracks.subs.iter().map(|s| s.src.stream))
         .collect();
-    if w.spec.video.rate.mode != "size" || picks.is_empty() {
+    if w.spec.video.rate.mode != RateMode::Size || picks.is_empty() {
         return Ok(0);
     }
     let mut args = super::args::head();
@@ -147,8 +147,7 @@ pub fn copied_bytes(w: &Work, rest: &Rest) -> Result<u64, ApplyProblem> {
         args.extend(["-map".into(), format!("0:{}", rest.input(*stream).1)]);
     }
     args.extend(super::args::words("-c copy -f null -"));
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-    match proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, &mut |_| {}).map_err(bad)? {
+    match proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &args, &mut |_| {}).map_err(bad)? {
         End::Done(log) => Ok(log
             .lines()
             .find(|l| l.contains("subtitle:") && l.contains("audio:"))
@@ -195,7 +194,7 @@ pub fn over_by(
 
 /// บิตเรตของภาพก่อนรู้ขนาดเสียงจริง
 pub fn planned_kbps(job: &EncodeJob, src: &SourceInfo, t: &Tracks) -> Result<u32, String> {
-    if job.spec.video.rate.mode == "size" {
+    if job.spec.video.rate.mode == RateMode::Size {
         video_kbps(job, src, known_bytes(src, t, job.cut))
     } else {
         Ok(job.spec.video.rate.kbps)
@@ -226,12 +225,12 @@ fn guess_bytes(v: &VideoJob, job: &EncodeJob, t: &Tracks) -> u64 {
     let video = if v.codec.is_copy() {
         whole
     } else {
-        match r.mode.as_str() {
-            "size" => r.size_mb * 1e6,
-            "bitrate" => f64::from(r.kbps) * 125.0 * secs,
+        match &r.mode {
+            RateMode::Size => r.size_mb * 1e6,
+            RateMode::Bitrate => f64::from(r.kbps) * 125.0 * secs,
             // ภาพมีเกรนบีบแบบไม่เสียได้ราวครึ่งเดียว
-            "lossless" => pixels * 1.5 * deep * 0.55,
-            "fixed" => pixels * 0.45,
+            RateMode::Lossless => pixels * 1.5 * deep * 0.55,
+            RateMode::Fixed => pixels * 0.45,
             // crf เดาไม่ได้ ใช้ราว 0.12 บิตต่อจุด แต่ไม่เกินต้นฉบับมากนัก
             _ => (pixels * 0.12 / 8.0)
                 .min(whole * 1.5)

@@ -15,7 +15,9 @@ export type Cell = { path: string; key: string; diff: string; wait: boolean };
 export type View = { mode: Mode; at: number; gain: number; cells: Cell[]; all: Cell[] };
 
 const shots = picStore<CompareShot>(),
-  diffs = picStore<null>();
+  diffs = picStore<null>(),
+  /** เลขเฟรมของไฟล์เฟรมเรตแปรผัน ตามภาพมาทีหลัง ไม่มีภาพให้ถอด */
+  numbers = picStore<number | null>(async () => {});
 /** กดเดินเฟรมค้างไว้ ขอภาพห่างกันอย่างน้อยเท่านี้ */
 const HOLD_MS = 140;
 const urlOf = (path: string) => thumbUrl(path) ?? "";
@@ -30,6 +32,7 @@ export function useShots(cmp: Compare, links: Links, active: boolean, { mode, ga
     { files, at, on } = doc,
     baseId = doc.base,
     shotVer = useStore(shots),
+    numberVer = useStore(numbers),
     [shown, setShown] = useState<View | null>(null);
   // ขนาดไฟล์อยู่ในกุญแจ แปลงใหม่ทับชื่อเดิมแล้วไม่ได้ภาพของไฟล์เก่า
   const shotKey = (f: CompareFile, t: number) =>
@@ -93,6 +96,19 @@ export function useShots(cmp: Compare, links: Links, active: boolean, { mode, ga
     // oxlint-disable-next-line react/exhaustive-deps -- want เปลี่ยนทุกครั้งที่ doc ส่วนที่ใช้เปลี่ยน
   }, [want, active]);
 
+  /* ---------- เลขเฟรมที่ภาพไม่ได้บอก อ่านทั้งไฟล์ครั้งแรกเป็นนาที จึงไม่ถ่วงภาพ ---------- */
+  useEffect(() => {
+    if (!active || !want) return;
+    numbers.want(
+      want.all.flatMap(({ key, path }) => {
+        const shot = shots.at(key);
+        if (shot?.state !== "ready" || shot.got.frame !== null) return [];
+        const { pts } = shot.got;
+        return [{ key, make: async () => ({ url: "", got: await compareApi.number(path, pts) }) }];
+      }),
+    );
+  }, [want, active]);
+
   /* ---------- สลับขึ้นจอเมื่อครบ ---------- */
   const done = (c: Cell) => {
       // วางข้างกัน ช่องที่ยังจับเฟรมไม่เสร็จขึ้นว่ากำลังหา ไม่ถ่วงช่องอื่น
@@ -112,10 +128,12 @@ export function useShots(cmp: Compare, links: Links, active: boolean, { mode, ga
     (path: string): CompareShot | null => {
       const key = shown?.all.find((c) => c.path === path)?.key,
         pic = key ? shots.at(key) : null;
-      return pic?.state === "ready" ? pic.got : null;
+      if (pic?.state !== "ready") return null;
+      const number = key && pic.got.frame === null ? numbers.at(key) : null;
+      return number?.state === "ready" ? { ...pic.got, frame: number.got } : pic.got;
     },
-    // oxlint-disable-next-line react/exhaustive-deps -- shotVer เปลี่ยนเมื่อภาพมา
-    [shown, shotVer],
+    // oxlint-disable-next-line react/exhaustive-deps -- shotVer numberVer เปลี่ยนเมื่อภาพกับเลขมา
+    [shown, shotVer, numberVer],
   );
   /** เวลาจริงของเฟรมต้นฉบับที่อยากดู ยังไม่มาใช้เวลาที่ขอ */
   const baseCell = want?.all.find((c) => c.path === baseId),

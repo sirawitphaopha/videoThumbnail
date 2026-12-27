@@ -14,7 +14,8 @@ use super::tracks::{audio_label, pcm_bits};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::outfile::ffprobe_json;
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
-use crate::audio::encode::{self, Done, EncodeSpec, EncoderInfo, loud};
+use crate::audio::encode::{self, Done, EncodeSpec as AudioSpec, EncoderInfo, loud};
+use crate::vencode::text::size_of;
 
 /// เสียงที่แปลงแล้ว
 pub struct Sound {
@@ -34,7 +35,7 @@ pub fn convert_all(
     rest: &Rest,
     commands: &mut Vec<String>,
 ) -> Result<Vec<Sound>, ApplyProblem> {
-    let todo: Vec<(&AudioTrack, &EncodeSpec, f64)> = w
+    let todo: Vec<(&AudioTrack, &AudioSpec, f64)> = w
         .tracks
         .audio
         .iter()
@@ -74,7 +75,7 @@ struct One<'a> {
     w: &'a Work<'a>,
     encoders: &'a [EncoderInfo],
     track: &'a AudioTrack,
-    spec: &'a EncodeSpec,
+    spec: &'a AudioSpec,
     phase: String,
     n: usize,
 }
@@ -122,7 +123,7 @@ impl One<'_> {
     }
 
     /// ความดังมาตรฐานวัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงจะปรับเท่ากันทั้งเรื่อง
-    fn measure(&self, spec: &mut EncodeSpec, src: &str, stream: u64) -> Result<(), ApplyProblem> {
+    fn measure(&self, spec: &mut AudioSpec, src: &str, stream: u64) -> Result<(), ApplyProblem> {
         let r = loud::measure(
             &encode::dir_for(self.encoders, self.w.cx.tools, "ffmpeg"),
             spec,
@@ -151,7 +152,7 @@ impl One<'_> {
 
     fn encode(
         &self,
-        spec: &EncodeSpec,
+        spec: &AudioSpec,
         src: &str,
         stream: u64,
         commands: &mut Vec<String>,
@@ -219,9 +220,14 @@ impl One<'_> {
                 ));
                 args.push(boxed.to_string_lossy().to_string());
                 commands.push(self.w.readable("ffmpeg", &args));
-                let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-                match proc::run(self.w.cx, self.w.scratch.cwd(), "ffmpeg", &os, &mut |_| {})
-                    .map_err(|e| self.bad(e))?
+                match proc::run(
+                    self.w.cx,
+                    self.w.scratch.cwd(),
+                    "ffmpeg",
+                    &args,
+                    &mut |_| {},
+                )
+                .map_err(|e| self.bad(e))?
                 {
                     End::Done(log) => self.w.note_errors("ห่อเสียงที่แปลง", &log),
                     End::Cancelled => return Err(self.w.stopped()),
@@ -233,7 +239,7 @@ impl One<'_> {
             };
         let start = start_of(self.w.cx.tools, &path).map_err(|e| self.bad(e))?;
         Ok(Sound {
-            bytes: std::fs::metadata(&path).map_or(0, |m| m.len()),
+            bytes: size_of(&path),
             path,
             shift: at - start,
             lag: 0.0,
@@ -244,13 +250,13 @@ impl One<'_> {
 
 /// ขั้นถอดเสียงของ FLAC เขียนลงไฟล์เป็น PCM แทนการส่งทางท่อ
 fn pcm_plan(
-    spec: &EncodeSpec,
+    spec: &AudioSpec,
     track: &AudioTrack,
     src: &str,
     stream: u64,
     out: &str,
 ) -> Result<encode::Plan, String> {
-    let as_flac = EncodeSpec {
+    let as_flac = AudioSpec {
         codec: "flac".into(),
         encoder: "native".into(),
         ..spec.clone()

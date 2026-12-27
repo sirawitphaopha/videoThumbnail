@@ -109,6 +109,11 @@
   height: 100%;
   margin-right: -4px;
 }
+/* เส้นของระดับบนทุกระดับ วาดเป็นพื้นชิ้นเดียว (levelLines ใน TreeRow.tsx) */
+.ft-rails > b {
+  flex: none;
+  height: 100%;
+}
 .ft-rails > i {
   position: relative;
   width: 17px;
@@ -120,7 +125,7 @@
   left: 7px;
   content: "";
 }
-.ft-rails.g-line > :is(.go, .tee, .end)::before {
+.ft-rails.g-line > :is(.tee, .end)::before {
   top: 0;
   bottom: 0;
   border-left: 1.5px solid var(--ft-rail);
@@ -133,7 +138,7 @@
   width: 9px;
   border-top: 1.5px solid var(--g, var(--ft-rail));
 }
-.ft-rails.g-dot > :is(.go, .tee, .end)::before {
+.ft-rails.g-dot > :is(.tee, .end)::before {
   top: 0;
   bottom: 0;
   border-left: 1px dotted var(--ft-rail);

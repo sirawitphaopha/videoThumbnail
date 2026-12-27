@@ -1,6 +1,6 @@
 //! เดินห้องลองค่าทีละระดับ เข้ารหัสทุกฉาก คาดขนาดทั้งเรื่อง ถอดภาพ แล้ววัดคะแนน (แผน encode ชั้น 4.2)
 //! ส่งผลของระดับที่ทำทุกครั้งที่เปลี่ยนสภาพ · ระดับหนึ่งล้มทำระดับถัดไปต่อ · หยุดแล้วระดับที่เสร็จยังเปิดดูได้
-//! 🔴 ขนาดทั้งเรื่องใช้ตัวคาดเดิมที่ลองสี่ช่วงทั่วเรื่อง ไม่คูณขยายจากฉากที่เลือก ฉากมืดกับฉากเร็วไม่ใช่ตัวแทนของทั้งเรื่อง
+//! 🔴 ขนาดทั้งเรื่องใช้ตัวคาดเดิมที่ลองหลายช่วงทั่วเรื่อง ไม่คูณขยายจากฉากที่เลือก ฉากมืดกับฉากเร็วไม่ใช่ตัวแทนของทั้งเรื่อง
 use std::path::Path;
 use std::time::Instant;
 
@@ -11,14 +11,13 @@ use super::super::{Ctx, Step, exe, look, problems, side_files, size, tracks};
 use super::home::{Home, TrialFile};
 use super::trial::{self, Trial};
 use super::vary::{Rung, rungs};
-use super::{
-    CellState, LabAsk, LabCell, LabScene, LabVary, SceneWhy, UNTOUCHED, WholeSize, stumbled,
-};
+use super::{CellState, LabAsk, LabCell, LabScene, LabVary, SceneWhy, WholeSize, stumbled};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::outfile::{drive_letter, eta, fmt_gb, free_space};
 use crate::compare::score::{Desk, Miss, ROOM, Score, ScoreKind, Spot};
 use crate::compare::{CompareFile, CompareSet, CompareShot};
 use crate::scene::SceneJob;
+use crate::vencode::text::UNTOUCHED;
 
 /// ส่วนของเวลาในหนึ่งระดับ เข้ารหัสฉาก แล้วคาดขนาด ที่เหลือวัดคะแนน
 const TRY: f64 = 0.4;
@@ -322,8 +321,7 @@ impl Room<'_> {
         };
         let at = own.first() + frames * own.beat();
         let turn = self.desk.turn();
-        self.desk
-            .shot(&set, (at, &path, turn), (self.cx.stop, &|_, _| None))
+        self.desk.shot(&set, (at, &path, turn), self.cx.stop)
     }
 
     /// คะแนนของทุกฉากรวมกัน · วัดไม่ได้ไม่ทำให้ระดับนั้นล้ม

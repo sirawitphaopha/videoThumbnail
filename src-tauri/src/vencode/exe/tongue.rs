@@ -120,6 +120,42 @@ pub const CHATTER: &[&str] = &[
 /// ชื่อไฟล์สถิติของการทำหลายรอบ
 pub const STATS: &str = "partial-pass";
 
+/// ไม่มีเรื่องไหนเลย แถวที่ไม่ได้มาจากตระกูลเดียวกันสืบจากตัวนี้ ช่องที่ลืมเขียนจึงว่าง ไม่ใช่ได้คำของตัวอื่น
+const BLANK: Tongue = Tongue {
+    codec: "",
+    input: "",
+    output: "",
+    ext: "",
+    bits: "",
+    chroma: "",
+    crf: "",
+    crf_capped: "",
+    kbps: "",
+    ceiling: ["", ""],
+    buffer: "",
+    lossless: "",
+    one_pass: "",
+    pass: "",
+    quick: "",
+    stats_more: "",
+    color: ["", "", "", ""],
+    names: ColorNames::Words,
+    ranges: ["", ""],
+    mastering: "",
+    max_cll: "",
+    units: Units::Real,
+    keys: Keys::No,
+    switches: Switches::Value,
+    glued: false,
+    only_on: &[],
+    only_off: &[],
+    valued: &[],
+    tenths: &[],
+    missing: &[],
+    help: "",
+    usual: &[],
+};
+
 const X264: Tongue = Tongue {
     codec: "x264",
     input: "--demuxer y4m",
@@ -128,12 +164,10 @@ const X264: Tongue = Tongue {
     bits: "--output-depth @",
     chroma: "--output-csp i@",
     crf: "--crf @",
-    crf_capped: "",
     kbps: "--bitrate @",
     ceiling: ["--vbv-maxrate @", "--vbv-maxrate @"],
     buffer: "--vbv-bufsize @",
     lossless: "--qp 0",
-    one_pass: "",
     pass: "--pass @ --stats partial-pass",
     quick: "--preset ultrafast",
     stats_more: "partial-pass.mbtree",
@@ -150,7 +184,6 @@ const X264: Tongue = Tongue {
     units: Units::Steps,
     keys: Keys::File,
     switches: Switches::Pair,
-    glued: false,
     only_on: &[
         "aud",
         "bff",
@@ -172,11 +205,9 @@ const X264: Tongue = Tongue {
         "tff",
     ],
     only_off: &["chroma-me", "dct-decimate"],
-    valued: &[],
-    tenths: &[],
-    missing: &[],
     help: "--fullhelp",
     usual: &[],
+    ..BLANK
 };
 
 const X265: Tongue = Tongue {
@@ -229,17 +260,12 @@ const SVT: Tongue = Tongue {
     output: "-b @",
     ext: "ivf",
     bits: "--input-depth @",
-    chroma: "",
     crf: "--crf @",
-    crf_capped: "",
     kbps: "--rc 1 --tbr @",
     ceiling: ["--mbr @", ""],
-    buffer: "",
     lossless: "--lossless 1",
-    one_pass: "",
     pass: "--pass @ --stats partial-pass",
     quick: "--preset 10",
-    stats_more: "",
     color: [
         "--color-primaries @",
         "--transfer-characteristics @",
@@ -250,15 +276,8 @@ const SVT: Tongue = Tongue {
     ranges: ["0", "1"],
     mastering: "--mastering-display @",
     max_cll: "--content-light @",
-    units: Units::Real,
     keys: Keys::Frames,
-    switches: Switches::Value,
-    glued: false,
-    only_on: &[],
-    only_off: &[],
-    valued: &[],
     tenths: &["level"],
-    missing: &[],
     help: "--help",
     usual: &[
         "allow-mmap-file",
@@ -278,6 +297,7 @@ const SVT: Tongue = Tongue {
         "variance-boost-curve",
         "width",
     ],
+    ..BLANK
 };
 
 const AOM: Tongue = Tongue {
@@ -290,7 +310,6 @@ const AOM: Tongue = Tongue {
     crf_capped: "--end-usage=cq --cq-level=@",
     kbps: "--end-usage=vbr --target-bitrate=@",
     ceiling: ["--target-bitrate=@", ""],
-    lossless: "",
     // ค่าตั้งต้นทำสองรอบเอง รอบสองอ่านท่อที่หมดแล้ว ได้ไฟล์เปล่าโดยไม่มีอะไรล้ม
     one_pass: "--passes=1",
     pass: "--passes=2 --pass=@ --fpf=partial-pass",
@@ -302,37 +321,34 @@ const AOM: Tongue = Tongue {
         // อ่านช่วงจากหัวท่อเอง
         "",
     ],
-    mastering: "",
-    max_cll: "",
-    keys: Keys::No,
     glued: true,
     only_on: &["disable-kf", "use-16bit-internal"],
-    tenths: &[],
     missing: &["force-max-q"],
-    usual: &[],
-    ..SVT
+    ext: "ivf",
+    names: ColorNames::Codes,
+    ranges: ["0", "1"],
+    help: "--help",
+    ..BLANK
 };
 
 const RAV1E: Tongue = Tongue {
     codec: "rav1e",
     input: "-y",
     output: "-o @ -",
-    // อ่านบิตจากหัวท่อเอง
-    bits: "",
+    // อ่านบิตจากหัวท่อเอง จึงไม่มีช่อง bits
     crf: "--quantizer @",
     kbps: "--bitrate @",
-    ceiling: ["", ""],
-    lossless: "",
-    pass: "",
     quick: "--speed 10",
     color: ["--primaries @", "--transfer @", "--matrix @", "--range @"],
     names: ColorNames::Rav1e,
     ranges: ["Limited", "Full"],
-    keys: Keys::No,
     switches: Switches::Bare,
-    tenths: &[],
     usual: &["scene-detection"],
-    ..SVT
+    ext: "ivf",
+    mastering: "--mastering-display @",
+    max_cll: "--content-light @",
+    help: "--help",
+    ..BLANK
 };
 
 pub static TONGUES: [Tongue; 5] = [X264, X265, SVT, AOM, RAV1E];

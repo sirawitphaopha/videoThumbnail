@@ -33,8 +33,8 @@ function readable() {
       }
     // ข้อต่อกิ่งของลูกอยู่ขวากว่าของแม่ทุกระดับ กิ่งไม่หดทับกัน (เคยหดเพราะชื่อคลาสชนกับของกลาง)
     const x = [...s.querySelectorAll(".ft-row")].slice(1).map((r) => {
-      const last = r.querySelector(".ft-rails > i:last-child, .ft-text > span:last-child");
-      return [Number(r.getAttribute("aria-level")), last.getBoundingClientRect().left];
+      const last = r.querySelector(".ft-rails > i:last-child, .ft-text > span:last-child, .ft-text");
+      return [Number(r.getAttribute("aria-level")), last.getBoundingClientRect().right];
     });
     return {
       id: s.dataset.mockTheme,

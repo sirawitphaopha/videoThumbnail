@@ -9,6 +9,7 @@ use fast_ssim2::{PixelFormat, PixelView, compute_ssimulacra2};
 use super::super::Size;
 use super::ScoreKind;
 use super::side::Light;
+use crate::grab::hdr::pq_light;
 
 /// จอธรรมดาสว่างสุดเท่านี้ ค่าตั้งต้นของ Butteraugli
 const SCREEN_NITS: f32 = 80.0;
@@ -112,7 +113,7 @@ fn curve(light: Light) -> &'static [f32] {
     static CURVES: [OnceLock<Vec<f32>>; 3] = [const { OnceLock::new() }; 3];
     let (kept, light): (_, fn(f64) -> f64) = match light {
         Light::Sdr => (&CURVES[0], srgb),
-        Light::Pq => (&CURVES[1], pq),
+        Light::Pq => (&CURVES[1], pq_light),
         Light::Hlg => (&CURVES[2], hlg),
     };
     let made = || (0..=u16::MAX).map(|v| light(f64::from(v) / 65535.0) as f32);
@@ -125,19 +126,6 @@ fn srgb(v: f64) -> f64 {
     } else {
         ((v + 0.055) / 1.055).powf(2.4)
     }
-}
-
-/// SMPTE ST 2084 ส่วนของหนึ่งหมื่น nit
-fn pq(v: f64) -> f64 {
-    let (m1, m2, c1, c2, c3) = (
-        0.159_301_757_812_5,
-        78.84375,
-        0.8359375,
-        18.8515625,
-        18.6875,
-    );
-    let e = v.powf(1.0 / m2);
-    ((e - c1).max(0.0) / (c2 - c3 * e)).powf(1.0 / m1)
 }
 
 /// BT.2100 HLG แสงของฉาก ยังไม่ใช่แสงบนจอ

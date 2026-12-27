@@ -5,8 +5,10 @@ use super::codecs::{chroma_label, making};
 use super::devices::{self, Device, Plays};
 use super::dynamic::plan::{self, Fate};
 use super::fields::InUse;
-use super::problems::{Found, count_text, fps_text};
+use super::problems::Found;
 use super::{containers, levels};
+use crate::vencode::choice::RateMode;
+use crate::vencode::text::{count_text, fps_text};
 
 /// รายการที่เตือนของเครื่องหนึ่ง
 struct Notes<'a> {
@@ -240,7 +242,7 @@ fn check_stream(notes: &mut Notes, can: &Plays, v: &VideoJob, kbps: u32) {
         notes.over(" B-frame ติดกัน", between, most(can.bframes), " เฟรม");
     }
     let r = &v.spec.video.rate;
-    let aimed = if matches!(r.mode.as_str(), "bitrate" | "size") {
+    let aimed = if matches!(r.mode, RateMode::Bitrate | RateMode::Size) {
         kbps
     } else {
         0

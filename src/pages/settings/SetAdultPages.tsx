@@ -7,6 +7,7 @@ import PageSlot from "../../components/PageSlot";
 import { scrollQuiet } from "../../components/ovbar/ovCalc";
 import { Seg } from "../../components/ui";
 import { IbTagCycle, IcSettings } from "../../components/icons";
+import { whenHandsOff } from "../../lib/handsOff";
 import { usePark } from "../../lib/liveDom";
 import { usePageActive } from "../../lib/pageActive";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
@@ -43,14 +44,7 @@ export default function SetAdultPages({ pg }: { pg: SetOpen }) {
   // เปิดหัวข้อนี้แล้วนิ่งสักครู่ค่อยเตรียมตาราง กดอะไรอยู่งานเตรียมหยุดให้ก่อน
   useEffect(() => {
     if (!on || warm) return;
-    let idle = 0;
-    const t = window.setTimeout(() => {
-      idle = requestIdleCallback(() => startTransition(() => setWarm(true)), { timeout: 1500 });
-    }, 400);
-    return () => {
-      window.clearTimeout(t);
-      if (idle) cancelIdleCallback(idle);
-    };
+    return whenHandsOff(400, () => startTransition(() => setWarm(true)));
   }, [on, warm]);
   const box = useRef<HTMLDivElement>(null);
   usePark(box, tab === "lib");

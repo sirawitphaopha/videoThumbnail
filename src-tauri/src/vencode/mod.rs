@@ -25,6 +25,7 @@ pub mod auto;
 mod burn;
 mod card_turn;
 mod chapters;
+pub mod choice;
 pub mod cmds;
 mod codec_gpu;
 mod codec_table;
@@ -49,6 +50,7 @@ mod meter;
 pub mod mine;
 mod mux;
 mod mux_mkv;
+pub mod onscreen;
 mod order;
 mod params;
 mod parse;
@@ -86,6 +88,7 @@ mod source_parse;
 pub mod spec;
 mod split;
 pub mod target;
+pub(crate) mod text;
 pub(crate) mod timing;
 mod tracks;
 mod verify;
@@ -109,6 +112,42 @@ pub struct Ctx<'a> {
     pub expect: Option<u64>,
     pub stop: &'a (dyn Fn() -> bool + Sync),
     pub emit: &'a dyn Fn(Step),
+}
+
+/// ของรอบตัวแบบไม่บอกความคืบหน้า ส่งข้ามเธรดได้ · เธรดลูกสร้าง Ctx ของตัวเองจากก้อนนี้
+#[derive(Clone, Copy)]
+pub struct Quiet<'a> {
+    tools: &'a Path,
+    work: &'a Path,
+    user_encoders: &'a Path,
+    priority: &'a str,
+    pub stop: &'a (dyn Fn() -> bool + Sync),
+}
+
+impl<'a> Ctx<'a> {
+    pub fn quiet(&self) -> Quiet<'a> {
+        Quiet {
+            tools: self.tools,
+            work: self.work,
+            user_encoders: self.user_encoders,
+            priority: self.priority,
+            stop: self.stop,
+        }
+    }
+}
+
+impl<'a> Quiet<'a> {
+    pub fn cx(&self) -> Ctx<'a> {
+        Ctx {
+            tools: self.tools,
+            work: self.work,
+            user_encoders: self.user_encoders,
+            priority: self.priority,
+            expect: None,
+            stop: self.stop,
+            emit: &|_| {},
+        }
+    }
 }
 
 /// ความคืบหน้าที่ส่งให้หน้าจอ

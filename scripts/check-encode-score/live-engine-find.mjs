@@ -35,7 +35,7 @@ export function finder({ TEMP, ROOM, wrong, running, tell, codecOf }) {
       spots.push(...(await score.spots(kind, part)));
     }
     const { mean, low1 } = score.summed(kind, spots);
-    return { got: mean, mean, low1 };
+    return { got: mean, low1 };
   }
   async function find({ id, job, share = 100 }) {
     const keep = { alive: new Set() },
@@ -84,7 +84,6 @@ export function finder({ TEMP, ROOM, wrong, running, tell, codecOf }) {
       target,
       crf,
       got: pick.got,
-      mean: pick.mean,
       low1: pick.low1,
       rounds: wrong === "early" && !chosen ? rounds.slice(0, 1) : rounds,
       scenes,

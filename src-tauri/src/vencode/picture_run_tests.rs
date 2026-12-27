@@ -171,7 +171,7 @@ fn restored_film_fits_every_container() {
     ] {
         let mut j = job(&src, dir.path(), encoder, container);
         let (mode, crf) = rate_mode(encoder);
-        (j.spec.video.rate.mode, j.spec.video.rate.crf) = (mode.into(), crf);
+        (j.spec.video.rate.mode, j.spec.video.rate.crf) = (mode, crf);
         j.spec.audio.mode = "none".into();
         j.spec.picture.filters = set(r#"{ "scan": "ivtc" }"#);
         let (r, info) = made(&j);

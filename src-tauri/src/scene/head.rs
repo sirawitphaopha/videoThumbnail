@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::Path;
+use std::process::Output;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use serde_json::Value;
 
 use super::shots::Miss;
 use crate::app::lock::LockExt;
-use crate::app::tools::{output_fail, run_tool_timeout, timed_out, tool_succeeded};
+use crate::app::tools::{output_fail, run_tool_timeout, timed_out, tool_succeeded, words};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Head {
@@ -32,25 +33,37 @@ pub fn print_of(film: &Path) -> String {
     format!("{}|{size}|{changed:?}", super::key(&film.to_string_lossy()))
 }
 
-pub fn head_of(tools: &Path, film: &Path, patience: Duration) -> Result<Head, Miss> {
-    let print = print_of(film);
-    if let Some(head) = KNOWN.lock_or_recover().get(&print) {
-        return Ok(*head);
-    }
-    let words = "-v error -of json -show_entries format=start_time,duration:stream=codec_type";
-    let mut args: Vec<OsString> = words.split(' ').map(OsString::from).collect();
-    args.push(film.into());
-    let out = run_tool_timeout(tools, "ffprobe", &args, patience).map_err(|why| {
+/// ถามเครื่องมือครั้งเดียวจนจบ · หมดเวลาคือเครื่องแน่นหรือไดรฟ์ช้า ไม่ใช่ไฟล์เสีย · sorry ขึ้นต้นข้อความตอนล้ม
+pub fn ask_tool(
+    tools: &Path,
+    name: &str,
+    args: &[OsString],
+    patience: Duration,
+    sorry: &str,
+) -> Result<Output, Miss> {
+    let out = run_tool_timeout(tools, name, args, patience).map_err(|why| {
         if timed_out(&why) {
             Miss::Slow
         } else {
             Miss::Broken(why)
         }
     })?;
-    if !tool_succeeded("ffprobe", &out.status) {
-        let why = output_fail("ffprobe", &out, true);
-        return Err(Miss::Broken(format!("อ่านไฟล์หนังไม่ได้ {why}")));
+    if tool_succeeded(name, &out.status) {
+        return Ok(out);
     }
+    let why = output_fail(name, &out, name == "ffprobe");
+    Err(Miss::Broken(format!("{sorry} {why}")))
+}
+
+pub fn head_of(tools: &Path, film: &Path, patience: Duration) -> Result<Head, Miss> {
+    let print = print_of(film);
+    if let Some(head) = KNOWN.lock_or_recover().get(&print) {
+        return Ok(*head);
+    }
+    let asked = "-v error -of json -show_entries format=start_time,duration:stream=codec_type";
+    let mut args = words(asked);
+    args.push(film.into());
+    let out = ask_tool(tools, "ffprobe", &args, patience, "อ่านไฟล์หนังไม่ได้")?;
     let read = serde_json::from_slice(&out.stdout);
     let head = read.map(|read| parse(&read));
     let head = head.map_err(|e| Miss::Broken(format!("อ่านผลของ ffprobe ไม่ได้ {e}")))?;

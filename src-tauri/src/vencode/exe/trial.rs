@@ -5,13 +5,12 @@ use std::time::{Duration, Instant};
 
 use super::super::proc::End;
 use super::super::scratch::Scratch;
-use super::super::source::PROBE_TIMEOUT;
+use super::super::source::probe;
 use super::super::{Ctx, Step};
 use super::EncoderExe;
 use super::pipe::{self, Pipe};
 use super::probe::No;
 use super::tongue::{Tongue, say};
-use crate::app::tools::{run_tool_timeout, tool_succeeded};
 
 /// เฟรมของภาพทดสอบ
 const FRAMES: u64 = 24;
@@ -92,29 +91,10 @@ fn order(t: &Tongue, bits: u8, out: &str) -> Vec<String> {
 
 /// เฟรมที่ถอดได้จริงจากไฟล์ดิบ
 fn count(tools: &Path, file: &Path) -> Result<u64, String> {
-    let args = [
-        "-v".as_ref(),
-        "error".as_ref(),
-        "-count_frames".as_ref(),
-        "-select_streams".as_ref(),
-        "v:0".as_ref(),
-        "-show_entries".as_ref(),
-        "stream=nb_read_frames".as_ref(),
-        "-of".as_ref(),
-        "csv=p=0".as_ref(),
-        file.as_os_str(),
-    ];
-    let out = run_tool_timeout(tools, "ffprobe", args, PROBE_TIMEOUT)?;
-    // ไฟล์ที่ถอดไม่ได้เลยนับเป็นศูนย์เฟรม ผู้เรียกบอกเหตุเอง
-    if !tool_succeeded("ffprobe", &out.status) {
-        return Ok(0);
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    Ok(text
-        .trim()
-        .trim_end_matches(',')
-        .parse()
-        .unwrap_or_default())
+    let what = "-count_frames -select_streams v:0 -show_entries stream=nb_read_frames";
+    let read = probe(tools, file, &what.split(' ').collect::<Vec<_>>())?;
+    let got = read["streams"][0]["nb_read_frames"].as_str();
+    Ok(got.and_then(|n| n.parse().ok()).unwrap_or_default())
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use super::super::args::words;
-use super::{FoundCrop, Hand, SHORT, Search, Stop, black_level, brightness};
+use super::{FoundCrop, Hand, SHORT, Search, Stop, black_level, brightness, luma};
 
 const SPOTS: usize = 24;
 /// เห็นน้อยช่วงกว่านี้ยังไม่กล้าบอกว่าแน่
@@ -160,15 +160,6 @@ pub(super) fn find(s: &Search, span: (f64, f64)) -> Result<Option<FoundCrop>, St
     Ok(conclude(&all, &v.chroma, size))
 }
 
-/// แผ่นความสว่าง ค่าดิบไม่แปลงช่วง
-fn luma(hand: &Hand) -> &'static str {
-    if hand.src.video.chroma == "rgb" {
-        "format=yuv444p,extractplanes=y"
-    } else {
-        "extractplanes=y"
-    }
-}
-
 /// อ่านรอบเดียวทั้งไฟล์ เก็บเฟรมห่างเท่ากันทั่วเรื่อง partial-edge0.gray เป็นต้นไป
 fn spread(hand: &Hand) -> Result<(), Stop> {
     let step = hand.src.duration / SPOTS as f64;
@@ -177,13 +168,16 @@ fn spread(hand: &Hand) -> Result<(), Stop> {
     args.extend(["-map".into(), format!("0:{}", hand.src.video.stream)]);
     args.extend([
         "-vf".into(),
-        format!("select='gte(t,{step:.4}*(selected_n+0.5))',{}", luma(hand)),
+        format!(
+            "select='gte(t,{step:.4}*(selected_n+0.5))',{}",
+            luma(&hand.src.video)
+        ),
     ]);
     args.extend(["-frames:v".into(), SPOTS.to_string()]);
     args.extend(words(
         "-fps_mode passthrough -f image2 -c:v rawvideo -start_number 0 partial-edge%d.gray",
     ));
-    hand.ffmpeg(args, &mut |_| {})
+    hand.ffmpeg(&args, &mut |_| {})
 }
 
 /// เฟรมหลักก่อนเวลานี้ คืนเวลาจริงของมัน · เวลาของมันอยู่ก่อนจุดที่ค้น ไม่บอก passthrough แล้ว ffmpeg ทิ้ง ไฟล์ที่ไม่มีเฟรมหลักถัดไปจะไม่ได้ภาพเลย
@@ -199,11 +193,11 @@ fn one_frame(hand: &Hand, at: f64, out: &Path) -> Result<f64, Stop> {
     args.extend(["-map".into(), format!("0:{}", hand.src.video.stream)]);
     // เฟรมที่ไม่มีข้อมูลแนบ ตัวพิมพ์ไม่พิมพ์ จึงแนบให้หนึ่งช่องก่อน
     let tell = "metadata=add:key=spot:value=1,metadata=print:file=-";
-    args.extend(["-vf".into(), format!("{},{tell}", luma(hand))]);
+    args.extend(["-vf".into(), format!("{},{tell}", luma(&hand.src.video))]);
     args.extend(words("-frames:v 1 -fps_mode passthrough -f rawvideo"));
     args.push(out.to_string_lossy().into());
     let mut shown = None;
-    hand.ffmpeg(args, &mut |line| {
+    hand.ffmpeg(&args, &mut |line| {
         let time = line
             .split_once("pts_time:")
             .map(|(_, t)| t.trim().parse::<f64>());

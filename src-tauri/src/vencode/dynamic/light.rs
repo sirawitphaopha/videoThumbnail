@@ -12,6 +12,7 @@ use super::pull::{Reach, each};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::vencode::scratch::Scratch;
 use crate::vencode::source::SourceInfo;
+use crate::vencode::text::UNTOUCHED;
 use crate::vencode::{Ctx, Step};
 
 /// กราฟมีได้ไม่เกินกี่จุด จอกว้างสุดก็แยกไม่ออกมากกว่านี้
@@ -51,7 +52,7 @@ pub struct Light {
 
 /// ค่าของเฟรมหนึ่ง cut คือเฟรมแรกของฉาก
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Level {
+pub(super) struct FrameLight {
     pub at: f64,
     pub max: f64,
     pub avg: f64,
@@ -63,13 +64,13 @@ fn nits(code: u16) -> f64 {
     pq_to_nits(f64::from(code) / 4095.0)
 }
 
-fn dolby(at: f64, raw: &[u8]) -> Option<Level> {
+fn dolby(at: f64, raw: &[u8]) -> Option<FrameLight> {
     let rpu = DoviRpu::parse_rpu(raw).ok()?;
     let data = rpu.vdr_dm_data.as_ref()?;
     let Some(ExtMetadataBlock::Level1(l1)) = data.get_block(1) else {
         return None;
     };
-    Some(Level {
+    Some(FrameLight {
         at,
         max: nits(l1.max_pq),
         avg: nits(l1.avg_pq),
@@ -79,10 +80,10 @@ fn dolby(at: f64, raw: &[u8]) -> Option<Level> {
 }
 
 /// หน่วยของ HDR10+ คือหนึ่งในสิบ nit
-fn samsung(at: f64, text: &[u8]) -> Option<([u32; 3], Level)> {
+fn samsung(at: f64, text: &[u8]) -> Option<([u32; 3], FrameLight)> {
     let meta = Hdr10PlusMetadata::parse(text).ok()?;
     let tenth = |v: u32| f64::from(v) / 10.0;
-    let level = Level {
+    let level = FrameLight {
         at,
         max: tenth(meta.maxscl.into_iter().max().unwrap_or(0)),
         avg: tenth(meta.average_maxrgb),
@@ -93,7 +94,7 @@ fn samsung(at: f64, text: &[u8]) -> Option<([u32; 3], Level)> {
 }
 
 /// รวมเป็นฉาก แล้วรวมต่อเมื่อฉากมากเกินที่กราฟแสดงได้ · frames เรียงตามเวลา end คือท้ายเรื่อง
-pub(super) fn curve(kind: &'static str, frames: &[Level], end: f64) -> Option<Curve> {
+pub(super) fn curve(kind: &'static str, frames: &[FrameLight], end: f64) -> Option<Curve> {
     let first = frames.first()?;
     let last = end.max(frames.last()?.at);
     let scenes = frames.iter().skip(1).filter(|f| f.cut).count() + 1;
@@ -176,15 +177,15 @@ pub fn read(src: &SourceInfo, cx: &Ctx) -> Result<Light, ApplyProblem> {
         },
     );
     if !done.map_err(bad)? {
-        return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
+        return Err(cancelled(UNTOUCHED, None));
     }
     dv.sort_by(|a, b| a.at.total_cmp(&b.at));
     plus.sort_by(|a, b| a.1.at.total_cmp(&b.1.at));
     // HDR10+ ไม่ได้บอกว่าขึ้นฉากใหม่ตรงไหน ค่าสูงสุดที่จดไว้เปลี่ยนเมื่อขึ้นฉาก
     let mut before = None;
-    let plus: Vec<Level> = plus
+    let plus: Vec<FrameLight> = plus
         .into_iter()
-        .map(|(peak, level)| Level {
+        .map(|(peak, level)| FrameLight {
             cut: before.replace(peak).is_some_and(|old| old != peak),
             ..level
         })

@@ -14,11 +14,7 @@ fn desk(dir: &TempDir) -> Desk {
     Desk::new(tools(), pictures, book, ROOM)
 }
 
-fn no_count(_: &Film, _: f64) -> Option<u64> {
-    None
-}
-
-const CALM: (Stop, Count) = (&|| false, &no_count);
+const CALM: Stop = &|| false;
 
 fn shoot(desk: &Desk, set: &CompareSet, at: f64, n: usize) -> CompareShot {
     asked(desk, set, at, &set.files[n].path, CALM).unwrap()
@@ -29,7 +25,7 @@ fn asked(
     set: &CompareSet,
     at: f64,
     path: &str,
-    around: (Stop, Count),
+    around: Stop,
 ) -> Result<CompareShot, Miss> {
     desk.shot(set, (at, path, desk.turn()), around)
 }
@@ -52,8 +48,12 @@ fn every_file_shows_the_same_moment() {
         let at = f64::from(n) * FILM;
         let shots = [0, 1, 2].map(|i| shoot(&desk, &set, at, i));
         assert_eq!(shots.each_ref().map(seen), [n; 3]);
-        assert_eq!(shots[0].frame, u64::from(n));
-        assert_eq!(shots[1].frame, u64::from(n - 17), "เลขเฟรมเป็นของไฟล์นั้นเอง");
+        assert_eq!(shots[0].frame, Some(u64::from(n)));
+        assert_eq!(
+            shots[1].frame,
+            Some(u64::from(n - 17)),
+            "เลขเฟรมเป็นของไฟล์นั้นเอง"
+        );
         assert!(shots[0].notes.is_empty() && shots[1].notes.is_empty());
         assert_eq!((shots[2].width, shots[2].height), (48, 32));
         assert_eq!(
@@ -163,32 +163,24 @@ fn next_frame_is_ready() {
     desk.ahead(&set, 0.5, &set.files[0].path, CALM);
     let closing = AtomicBool::new(true);
     let stopped = || closing.load(Ordering::SeqCst);
-    let ready = asked(&desk, &set, 1.0, &set.files[0].path, (&stopped, &no_count));
+    let ready = asked(&desk, &set, 1.0, &set.files[0].path, &stopped);
     assert_eq!(seen(&ready.unwrap()), 24);
     // เฟรมที่ยังไม่ได้ทำ ตอนกำลังปิดโปรแกรมไม่เริ่มใหม่
-    let late = asked(&desk, &set, 2.0, &set.files[0].path, (&stopped, &no_count));
+    let late = asked(&desk, &set, 2.0, &set.files[0].path, &stopped);
     assert_eq!(late, Err(Miss::Stopped));
     desk.ahead(&set, 2.0, &set.files[0].path, CALM);
 }
 
-/// เฟรมเรตแปรผัน เลขเฟรมมาจากตารางเฟรม ไม่ใช่เวลาคูณเฟรมเรตเฉลี่ย
+/// เฟรมเรตแปรผัน เวลาคูณเฟรมเรตเฉลี่ยได้เลขผิด ภาพมาก่อนโดยไม่เดาเลขเฟรม หน้าจอถามต่อเอง
 #[test]
-fn uneven_film_counts_with_the_table() {
+fn uneven_film_shows_before_its_number_is_known() {
     let dir = TempDir::new("cmp-count");
     let timing = ",settb=1/1000,setpts='if(lt(N,24),N*41.667,1000+(N-24)*100)'";
     let how = format!("{X264} -enc_time_base 1/1000");
     let base = numbered(dir.path(), "แปรผัน.mkv", timing, &how);
     let set = set_of(&[(&base, 0.0)]);
-    let count = |_: &Film, at: f64| Some((at * 1000.0).round() as u64);
-    let shot = asked(
-        &desk(&dir),
-        &set,
-        3.0,
-        &set.files[0].path,
-        (&|| false, &count),
-    );
-    let shot = shot.unwrap();
-    assert_eq!((seen(&shot), shot.frame), (44, 3000));
+    let shot = shoot(&desk(&dir), &set, 3.0, 0);
+    assert_eq!((seen(&shot), shot.frame), (44, None));
 }
 
 #[test]

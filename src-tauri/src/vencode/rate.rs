@@ -1,10 +1,13 @@
 //! วิธีคุมคุณภาพเป็นอาร์กิวเมนต์ของ ffmpeg เลขคุณภาพ บิตเรต เพดาน และ lossless (BUGS ข้อ 1068 1075) · แยกจาก args.rs
+use crate::vencode::choice::RateMode;
+use crate::vencode::codecs::Lossless;
 use std::collections::BTreeMap;
 
 use super::args::{VideoJob, words};
 use super::codecs::{Codec, Quality};
 use super::pieces::Line;
 use super::spec::Rate;
+use crate::vencode::text::number_text;
 
 impl VideoJob<'_> {
     /// เพดานบิตเรตกับ buffer · ผู้ใช้ไม่ได้ตั้งและบิตน้อยมาก ใส่ให้ x264 เองที่สองเท่าของค่าเฉลี่ย
@@ -47,12 +50,9 @@ impl VideoJob<'_> {
     /// สองตัวนี้รับเศษได้ทางช่องรวมของมันเอง ซึ่งทับเลขของ ffmpeg · ไม่มีเศษไม่ต้องส่งซ้ำ
     pub(super) fn fine_quality(&self) -> Option<(&'static str, String)> {
         let r = &self.spec.video.rate;
-        let name = match self.codec.id {
-            "svt-av1" => "crf",
-            "vvenc" => "qp",
-            _ => return None,
-        };
-        (r.by() == "crf" && r.crf.fract() != 0.0).then(|| (name, plain(r.crf)))
+        let name = self.codec.ways.fine;
+        let whole = r.by() != RateMode::Crf || r.crf.fract() == 0.0;
+        (!name.is_empty() && !whole).then(|| (name, number_text(r.crf)))
     }
 
     pub(super) fn rate_args(&self, kbps: u32, a: &mut Line) {
@@ -61,17 +61,17 @@ impl VideoJob<'_> {
         // เพดานที่โปรแกรมใส่ให้เองไม่มีช่องให้กดไป
         let typed = |bind| if r.max_kbps > 0 { self.named(bind) } else { "" };
         // libvpx กับ libaom ในโหมดคุณภาพ เพดานคือ -b:v เอง ใส่ -maxrate แล้วไม่ยอมเริ่ม
-        let own_cap =
-            matches!(codec.quality, Quality::CrfFree | Quality::CrfCapped) && r.by() == "crf";
+        let own_cap = matches!(codec.quality, Quality::CrfFree | Quality::CrfCapped)
+            && r.by() == RateMode::Crf;
         match r.by() {
-            "crf" => match ceiling.filter(|_| own_cap) {
+            RateMode::Crf => match ceiling.filter(|_| own_cap) {
                 Some((cap, _)) => {
-                    a.from("crf", ["-crf".into(), plain(r.crf)]);
+                    a.from("crf", ["-crf".into(), number_text(r.crf)]);
                     a.from(typed("rate.maxKbps"), ["-b:v".into(), format!("{cap}k")]);
                 }
-                None => a.from("crf", quality_args(codec.quality, &plain(r.crf))),
+                None => a.from("crf", quality_args(codec.quality, &number_text(r.crf))),
             },
-            "bitrate" | "size" => {
+            RateMode::Bitrate | RateMode::Size => {
                 let mode = match codec.quality {
                     Quality::Nvenc => words("-rc vbr"),
                     Quality::Amf => words("-rc vbr_peak"),
@@ -80,12 +80,11 @@ impl VideoJob<'_> {
                 a.from("bitrate", mode);
                 a.from("bitrate", ["-b:v".into(), format!("{kbps}k")]);
             }
-            "lossless" => a.from(
+            RateMode::Lossless => a.from(
                 self.lossless_field(),
-                match codec.id {
-                    "x264" => words("-qp 0"),
-                    "vp9" => words("-lossless 1"),
-                    _ => vec![],
+                match codec.ways.lossless {
+                    Lossless::Option(text) => words(text),
+                    Lossless::Silent | Lossless::Joined => vec![],
                 },
             ),
             _ => {}
@@ -105,15 +104,6 @@ impl VideoJob<'_> {
     }
 }
 
-/// เลขที่ไม่มีทศนิยมเขียนแบบไม่มีจุด
-pub(super) fn plain(v: f64) -> String {
-    if v.fract().abs() < 1e-9 {
-        format!("{v:.0}")
-    } else {
-        format!("{v}")
-    }
-}
-
 fn quality_args(q: Quality, n: &str) -> Vec<String> {
     match q {
         Quality::None => vec![],
@@ -130,14 +120,14 @@ fn quality_args(q: Quality, n: &str) -> Vec<String> {
 
 /// AMF ตั้ง QP แยกเฟรม P กับ B ไม่ตั้งแล้วใช้ค่าของไดรเวอร์ที่ไม่เกี่ยวกับ QP ของเฟรม I · ห่างสองขั้นตามชุดตั้งต้น
 pub(super) fn amf_frames(codec: &Codec, r: &Rate, set: &mut BTreeMap<String, String>) {
-    if r.by() != "crf" {
+    if r.by() != RateMode::Crf {
         return;
     }
     set.entry("qp_p".into())
-        .or_insert_with(|| plain((r.crf + 2.0).min(codec.crf.max)));
+        .or_insert_with(|| number_text((r.crf + 2.0).min(codec.crf.max)));
     if codec.id == "h264_amf" {
         set.entry("qp_b".into())
-            .or_insert_with(|| plain((r.crf + 4.0).min(codec.crf.max)));
+            .or_insert_with(|| number_text((r.crf + 4.0).min(codec.crf.max)));
     }
 }
 

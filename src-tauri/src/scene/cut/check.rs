@@ -5,7 +5,8 @@ use std::path::Path;
 
 use super::packets::{self, PATIENCE};
 use super::{SLACK, Slice};
-use crate::app::tools::{output_fail, run_tool_timeout, timed_out, tool_succeeded};
+use crate::app::tools::words;
+use crate::scene::head::ask_tool;
 use crate::scene::shots::{HAIR, Miss};
 use crate::video::seek::open_at;
 
@@ -66,7 +67,6 @@ pub fn prints(tools: &Path, file: &Path, at: f64, count: usize) -> Result<Vec<St
 }
 
 fn hashes(tools: &Path, file: &Path, open: Vec<String>, count: usize) -> Result<Vec<String>, Miss> {
-    let words = |line: &str| -> Vec<OsString> { line.split(' ').map(OsString::from).collect() };
     let mut args = words("-nostdin -v error");
     args.extend(open.into_iter().map(OsString::from));
     // ภาพที่ติดป้ายหมุน ป้ายอยู่ในไฟล์คนละแบบ เทียบภาพก่อนหมุน
@@ -75,17 +75,7 @@ fn hashes(tools: &Path, file: &Path, open: Vec<String>, count: usize) -> Result<
     args.extend(words(&format!(
         "-map 0:V:0 -fps_mode passthrough -frames:v {count} -f framehash -hash murmur3 -"
     )));
-    let out = run_tool_timeout(tools, "ffmpeg", &args, PATIENCE).map_err(|why| {
-        if timed_out(&why) {
-            Miss::Slow
-        } else {
-            Miss::Broken(why)
-        }
-    })?;
-    if !tool_succeeded("ffmpeg", &out.status) {
-        let why = output_fail("ffmpeg", &out, false);
-        return Err(Miss::Broken(format!("ถอดภาพมาตรวจไม่ได้ {why}")));
-    }
+    let out = ask_tool(tools, "ffmpeg", &args, PATIENCE, "ถอดภาพมาตรวจไม่ได้")?;
     let lines = String::from_utf8_lossy(&out.stdout);
     let hash = |line: &str| line.rsplit(',').next().map(|hash| hash.trim().to_string());
     let frames = lines

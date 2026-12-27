@@ -118,7 +118,6 @@ pub fn answer(crf: Option<f64>) -> CrfFound {
         target: 90.0,
         crf,
         got: if crf.is_some() { 90.2 } else { 82.4 },
-        mean: 90.2,
         low1: 80.0,
         rounds: vec![],
         scenes: vec![],

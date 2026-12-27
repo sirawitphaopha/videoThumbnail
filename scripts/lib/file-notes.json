@@ -43,6 +43,7 @@
     ["^src-tauri/\\.gitignore$", "รายชื่อไฟล์ฝั่ง Rust ที่ไม่ขึ้น git"],
     ["^src-tauri/Cargo\\.lock$", "รุ่นของทุกห้องสมุด Rust ที่ใช้จริง cargo เขียนเอง"],
     ["Cargo\\.toml$", "รายชื่อห้องสมุด Rust ค่าคอมไพล์ และราวกั้น"],
+    ["^src-tauri/app\\.manifest$", "ใบประกาศของโปรแกรม บอก Windows ว่ารองรับ Windows 10 ขึ้นไป ห้ามมีอักษรไทย"],
     ["^src-tauri/build\\.rs$", "งานที่ทำก่อนคอมไพล์ฝั่ง Rust"],
     ["^src-tauri/capabilities/", "สิทธิ์ที่หน้าจอเรียกใช้ฝั่ง Rust ได้"],
     ["^src-tauri/tauri\\.conf\\.json$", "ค่าตั้งของ Tauri ขนาดหน้าต่าง ไอคอน และตัวติดตั้ง"],

@@ -271,9 +271,9 @@ pub(super) fn try_all<T: Sync>(
     bad.into_inner().unwrap()
 }
 
-pub(super) fn rate_mode(encoder: &str) -> (&'static str, f64) {
+pub(super) fn rate_mode(encoder: &str) -> (super::choice::RateMode, f64) {
     let c = codecs_of(encoder);
-    (c.rates[0], c.crf.default)
+    (c.rates[0].clone(), c.crf.default)
 }
 
 pub(super) fn codecs_of(encoder: &str) -> &'static super::codecs::Codec {

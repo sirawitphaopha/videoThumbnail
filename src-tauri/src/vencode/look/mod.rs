@@ -1,7 +1,6 @@
 //! ดูหนังก่อนตั้งค่า หาขอบดำ ภาพสลับเส้น และจอดำหัวท้าย (BUGS ข้อ 1074 · รายงานข้อ 7.4.1 7.4.4 8.2.7 18.2.4)
 //! edges.rs ขอบดำ · scan.rs ภาพสลับเส้น · black.rs จอดำ · บอกผลอย่างเดียว ไม่แก้ค่าของงาน
 //! อ่านหลายช่วงทั่วเรื่องพร้อมกันสี่ช่วง ไม่ถอดทั้งเรื่อง หนังสองชั่วโมงจึงเสร็จในไม่กี่วินาที · ไฟล์หนังอ่านอย่างเดียว
-use std::ffi::OsString;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -14,6 +13,7 @@ use super::source::{self, SourceInfo};
 use super::spec::EncodeJob;
 use super::{Ctx, Step};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
+use crate::vencode::text::UNTOUCHED;
 
 mod black;
 mod edges;
@@ -99,9 +99,8 @@ struct Hand<'a> {
 
 impl Hand<'_> {
     /// เรียก ffmpeg on_line ได้ทุกบรรทัดของช่องผลปกติ
-    fn ffmpeg(&self, args: Vec<String>, on_line: &mut dyn FnMut(&str)) -> Result<(), Stop> {
-        let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-        match proc::run(self.cx, self.cwd, "ffmpeg", &os, on_line)? {
+    fn ffmpeg(&self, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<(), Stop> {
+        match proc::run(self.cx, self.cwd, "ffmpeg", args, on_line)? {
             End::Done(_) => Ok(()),
             End::Cancelled => Err(Stop::Asked),
             End::Failed(why) => Err(Stop::Why(why.line())),
@@ -127,34 +126,16 @@ impl Search<'_> {
     ) -> Result<Vec<Option<T>>, Stop> {
         let next = AtomicUsize::new(0);
         let (tx, rx) = mpsc::channel();
-        let Ctx {
-            tools,
-            work,
-            user_encoders,
-            priority,
-            stop,
-            ..
-        } = *self.cx;
+        let quiet = self.cx.quiet();
+        let stop = quiet.stop;
         let (src, cwd) = (self.src, self.scratch.cwd());
         let mut all: Vec<Option<T>> = std::iter::repeat_with(|| None).take(n).collect();
         std::thread::scope(|s| {
             for _ in 0..HANDS.min(n) {
                 let (tx, next, one) = (tx.clone(), &next, &one);
                 s.spawn(move || {
-                    let quiet = Ctx {
-                        tools,
-                        work,
-                        user_encoders,
-                        priority,
-                        expect: None,
-                        stop,
-                        emit: &|_| {},
-                    };
-                    let hand = Hand {
-                        cx: &quiet,
-                        src,
-                        cwd,
-                    };
+                    let cx = quiet.cx();
+                    let hand = Hand { cx: &cx, src, cwd };
                     loop {
                         let i = next.fetch_add(1, Ordering::SeqCst);
                         if i >= n || stop() || tx.send((i, one(i, &hand))).is_err() {
@@ -203,7 +184,24 @@ fn brightness(data: &[u8], bits: u8) -> impl Iterator<Item = f64> + '_ {
 
 /// ค่าของสีดำ เทียบเป็น 8 บิต
 fn black_level(v: &source::VideoTrack) -> f64 {
-    if v.range == "pc" { 0.0 } else { 16.0 }
+    if v.range == "pc" || v.chroma == "rgb" {
+        0.0
+    } else {
+        16.0
+    }
+}
+
+/// ตัวกรองที่ได้แผ่นความสว่าง บิตเท่าต้นฉบับ · ภาพ RGB ไม่มีแผ่นนี้ แปลงแบบเต็มช่วงก่อน ดำจึงเป็น 0
+fn luma(v: &source::VideoTrack) -> String {
+    let deep = match v.bits {
+        ..=8 => String::new(),
+        bits => format!("{bits}le"),
+    };
+    if v.chroma == "rgb" {
+        format!("scale=out_range=pc,format=yuv444p{deep},extractplanes=y")
+    } else {
+        "extractplanes=y".into()
+    }
 }
 
 pub fn look(job: &EncodeJob, cx: &Ctx) -> Result<EncodeLook, ApplyProblem> {
@@ -229,7 +227,7 @@ pub fn look_at(src: &SourceInfo, cx: &Ctx) -> Result<EncodeLook, ApplyProblem> {
         Ok(EncodeLook { crop, scan, black })
     };
     find().map_err(|stop| match stop {
-        Stop::Asked => cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None),
+        Stop::Asked => cancelled(UNTOUCHED, None),
         Stop::Why(why) => bad(why),
     })
 }

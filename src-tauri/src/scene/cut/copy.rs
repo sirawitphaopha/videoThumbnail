@@ -8,6 +8,7 @@ use super::film::{Chapter, Parts};
 use super::{SLACK, Slice};
 use crate::scene::shots::Miss;
 use crate::vencode::args::head;
+use crate::vencode::args::words;
 use crate::vencode::proc::{self, End, Progress};
 use crate::vencode::scratch::Scratch;
 use crate::vencode::source::{AudioTrack, SourceInfo, SubTrack};
@@ -310,10 +311,6 @@ pub fn attach(file: &Path, name: &str, mime: &str, nth: usize) -> Vec<String> {
 
 pub fn text(path: &Path) -> String {
     path.to_string_lossy().into()
-}
-
-pub fn words(line: &str) -> Vec<String> {
-    line.split(' ').map(String::from).collect()
 }
 
 #[cfg(test)]

@@ -55,7 +55,7 @@ fn a_stopped_tool_ends_at_once() {
         hurry: true,
     };
     let endless = "-nostdin -v error -f lavfi -i testsrc2=s=1920x1080:r=60:d=100000 -f null -";
-    let args: Vec<OsString> = words(endless).collect();
+    let args = words(endless);
     assert!(matches!(tool.ffmpeg(&args), Err(Miss::Stopped)));
     assert!(started.elapsed() < Duration::from_secs(5));
 }
@@ -68,7 +68,7 @@ fn a_tool_that_fails_says_why_in_thai() {
         stop: &|| false,
         hurry: true,
     };
-    let args: Vec<OsString> = words("-nostdin -v error -i Z:/ไม่มีไฟล์นี้.mkv -f null -").collect();
+    let args = words("-nostdin -v error -i Z:/ไม่มีไฟล์นี้.mkv -f null -");
     let Err(Miss::Broken(why)) = tool.ffmpeg(&args) else {
         panic!("ต้องล้ม")
     };

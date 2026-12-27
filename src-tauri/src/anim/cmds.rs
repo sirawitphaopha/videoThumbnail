@@ -1,7 +1,6 @@
 //! คำสั่งของหน้าต่างทำภาพเคลื่อนไหว (BUGS ข้อ 1113 · สัญญากับหน้าจอ src/lib/api/anim.ts)
 //! ข้อผิดพลาดเป็นข้อความล้วน หน้าจอแสดงตรง ๆ · เลขงานใช้ทะเบียนเดียวกับ encode การลองครั้งใหม่ของเลขเดิมแทนครั้งเก่า
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock};
 
 use serde::Serialize;
@@ -14,11 +13,11 @@ use crate::app::jobs::Jobs;
 use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
-use crate::app::tools::tools_dir;
 use crate::grab::moving::{Moving, clips_dir, record_moving};
 use crate::grab::{calc, now_ms};
 use crate::vencode::Ctx;
-use crate::vencode::slots::{self, SHOT, Slot, Turn};
+use crate::vencode::onscreen::{by_hundredth, with_ctx};
+use crate::vencode::slots::{self, SHOT, Slot, Ticket};
 
 static DESK: LazyLock<Desk> = LazyLock::new(Desk::default);
 
@@ -37,26 +36,6 @@ async fn blocking<T: Send + 'static>(
         .map_err(Miss::text)
 }
 
-fn with_ctx<T>(
-    app: &AppHandle,
-    slot: &Slot,
-    work: impl FnOnce(&Ctx) -> Result<T, Miss>,
-) -> Result<T, Miss> {
-    let tmp = local(app)?.join("tmp");
-    std::fs::create_dir_all(&tmp).map_err(|e| format!("สร้างโฟลเดอร์ชั่วคราวไม่ได้ {e}"))?;
-    let jobs = app.state::<Arc<Jobs>>().inner().clone();
-    work(&Ctx {
-        tools: &tools_dir(app)?,
-        work: &tmp,
-        user_encoders: &tmp,
-        // มีคนรอดูอยู่ ได้ซีพียูก่อนคิว encode
-        priority: "normal",
-        expect: None,
-        stop: &|| slot.stop.load(Ordering::SeqCst) || jobs.cancelled(),
-        emit: &|_| {},
-    })
-}
-
 fn local(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_local_data_dir().map_err(|e| e.to_string())
 }
@@ -69,7 +48,7 @@ pub async fn anim_try(
     spec: AnimSpec,
     id: String,
 ) -> Result<Tried, String> {
-    let turn = Turn::new(&id, SHOT);
+    let turn = Ticket::new(&id, SHOT);
     blocking(move || {
         let slot = turn.take().ok_or(Miss::Stopped)?;
         // previews เปิดผ่านหน้าจอได้ และถูกกวาดตอนเปิดโปรแกรมทุกครั้ง (app/boot.rs)
@@ -96,14 +75,9 @@ pub async fn anim_make(
     blocking(move || {
         let slot = Slot::take(&id).ok_or_else(|| "งานนี้กำลังทำอยู่".to_string())?;
         let _open = app.state::<Arc<Jobs>>().inner().start();
-        let told = std::cell::Cell::new(-1.0);
-        let done = |done: f64| {
-            // หน้าจอขยับทีละหนึ่งในร้อยพอ
-            if done - told.get() >= 0.01 || (done >= 1.0 && told.get() < 1.0) {
-                told.set(done);
-                let _ = app.emit("anim-progress", Progress { id: &id, done });
-            }
-        };
+        let done = by_hundredth(|done| {
+            let _ = app.emit("anim-progress", Progress { id: &id, done });
+        });
         let ask = Ask {
             id: &id,
             path: &path,
@@ -120,7 +94,7 @@ pub async fn anim_make(
             if let Err(why) = record(&app, &ask, &made, cx) {
                 made.notes.push(format!("จดลงคลังภาพไม่ได้ {why}"));
             }
-            Ok(made)
+            Ok::<_, Miss>(made)
         })?;
         // โฟลเดอร์ของภาพอยู่นอกที่ที่หน้าจอเปิดได้ อนุญาตทีละไฟล์
         let _ = app.asset_protocol_scope().allow_file(&made.file);

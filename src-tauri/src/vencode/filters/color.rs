@@ -5,7 +5,7 @@ use super::super::codecs::Format;
 use super::super::picture::ColorAdjust;
 use super::super::source::VideoTrack;
 use super::super::spec::ColorTag;
-use super::{escape, path_value, plain};
+use super::{escape, path_value, six_places};
 
 /// แปลง HDR เป็นภาพธรรมดา สูตรเดียวกับหน้าเฟรม (grab/hdr.rs) ต่างแค่ช่วงท้าย
 /// ของหน้าเฟรมจบที่ RGB 8 บิตช่วงเต็มไว้บันทึกรูป ของวิดีโอต้องเป็น YUV ช่วงทีวีตามบิตที่เลือก
@@ -109,7 +109,7 @@ fn grade(c: &ColorAdjust) -> Option<String> {
             ]
             .into_iter()
             .filter(|(by, _)| *by != 0.0)
-            .map(|(by, shape)| format!("({})*{shape}", plain(by)))
+            .map(|(by, shape)| format!("({})*{shape}", six_places(by)))
             .collect();
             let sum = parts.join("+");
             (!parts.is_empty()).then(|| format!("{ink}={}", escape(&format!("val+65535*({sum})"))))
@@ -129,19 +129,19 @@ fn levels(c: &ColorAdjust, tone: Tone) -> Option<String> {
     let (bright, contrast, gamma) = (share(c.brightness), share(c.contrast), share(c.gamma));
     let mut parts = vec![];
     if [bright, contrast, gamma].iter().any(|v| *v != 0.0) {
-        let span = plain(high - low);
-        let mut light = format!("(val-{})/{span}", plain(low));
+        let span = six_places(high - low);
+        let mut light = format!("(val-{})/{span}", six_places(low));
         light = format!(
             "({light}-0.5)*{}+{}",
-            plain(1.0 + contrast),
-            plain(0.5 + bright * 0.5)
+            six_places(1.0 + contrast),
+            six_places(0.5 + bright * 0.5)
         );
         if gamma != 0.0 {
-            light = format!("pow(clip({light},0,1),{})", plain(2f64.powf(-gamma)));
+            light = format!("pow(clip({light},0,1),{})", six_places(2f64.powf(-gamma)));
         }
         parts.push(format!(
             "y={}",
-            escape(&format!("({light})*{span}+{}", plain(low)))
+            escape(&format!("({light})*{span}+{}", six_places(low)))
         ));
     }
     let vivid = if c.gray {
@@ -150,8 +150,8 @@ fn levels(c: &ColorAdjust, tone: Tone) -> Option<String> {
         1.0 + share(c.saturation)
     };
     if (vivid - 1.0).abs() > 1e-9 {
-        let mid = plain(128.0 * step);
-        let ink = escape(&format!("(val-{mid})*{}+{mid}", plain(vivid)));
+        let mid = six_places(128.0 * step);
+        let ink = escape(&format!("(val-{mid})*{}+{mid}", six_places(vivid)));
         parts.extend([format!("u={ink}"), format!("v={ink}")]);
     }
     (!parts.is_empty()).then(|| format!("lutyuv={}", parts.join(":")))

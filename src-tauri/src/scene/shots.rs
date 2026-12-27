@@ -10,9 +10,12 @@ use std::process::{ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use super::head::head_of;
-use crate::app::tools::{CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded};
+use crate::app::tools::{
+    CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded, words,
+};
 use crate::grab::calc::full_filter;
 use crate::grab::hdr::{color_of, sdr_pre};
+use crate::video::seek::EARLIER;
 use crate::video::vidframes::split_jpegs;
 
 /// เวลาในตารางเฟรมตัดเศษเป็นมิลลิวินาที เผื่อครึ่งหนึ่ง แบบเดียวกับ seekOf ของหน้าจอ
@@ -24,8 +27,6 @@ const GAP: f64 = 4.0;
 const TAIL: f64 = 1.0;
 /// ภาพมากสุดต่อหนึ่งรอบ
 const MOST: usize = 64;
-/// เริ่มถอดก่อนจุดที่ขอเท่าไหร่ รอบถัดไปเมื่อรอบก่อนเริ่มเลยจุดที่ขอ
-const EARLIER: [f64; 4] = [0.0, 2.5, 12.0, 40.0];
 
 /// ภาพหนึ่งภาพ
 #[derive(Clone, Debug, PartialEq)]
@@ -230,10 +231,6 @@ pub fn drain(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<Ve
         let _ = pipe.read_to_end(&mut all);
         all
     })
-}
-
-fn words(text: &str) -> Vec<OsString> {
-    text.split(' ').map(OsString::from).collect()
 }
 
 /// เวลาของทุกเฟรมที่ผ่านตัวกรอง showinfo

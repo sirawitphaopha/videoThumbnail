@@ -21,10 +21,10 @@ fn the_queue_takes_over_a_running_trial() {
 /// ขอภาพถี่ ๆ ตัวใหม่แทนตัวเก่า และตัวเก่าที่ยังรออยู่ต้องไม่ได้ทำทีหลังแล้วทับคำตอบใหม่
 #[test]
 fn only_the_newest_request_gets_to_work() {
-    let first = Turn::new("venc-turn", SHOT);
+    let first = Ticket::new("venc-turn", SHOT);
     let working = first.take().unwrap();
-    let second = Turn::new("venc-turn", SHOT);
-    let third = Turn::new("venc-turn", SHOT);
+    let second = Ticket::new("venc-turn", SHOT);
+    let third = Ticket::new("venc-turn", SHOT);
     assert!(second.take().is_none(), "มีตัวใหม่กว่ามาแล้ว");
     let worker = std::thread::spawn(move || {
         while !working.stop.load(Ordering::SeqCst) {

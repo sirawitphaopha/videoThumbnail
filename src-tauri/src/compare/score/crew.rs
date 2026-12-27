@@ -13,6 +13,8 @@ use super::pairs::Pairs;
 use super::side::Take;
 use super::{Bout, Miss, ScoreKind, Side, Spot};
 use crate::app::lock::LockExt;
+use crate::app::tools::words;
+use crate::app::winutil::lower_this_thread;
 use crate::vencode::Ctx;
 
 /// จุดภาพที่ให้คะแนนพร้อมกันได้ สี่ภาพของ 1080p หรือหนึ่งภาพของ 4K · ระหว่างคิดภาพ 1080p คู่หนึ่งกินแรมราว 480 MB (วัดจากเครื่องจริง)
@@ -84,7 +86,7 @@ pub fn measure(
             level.rgb(side, which)
         );
         let args = raw_args(side, &side.chain(0, &tail));
-        Feed::open(cx.tools, bout.cwd, &args, sight.bytes())
+        Feed::open((cx.tools, cx.priority), bout.cwd, &args, sight.bytes())
     };
     let mut feeds = (
         open(base, film, 0.0, Which::Base)?,
@@ -103,9 +105,13 @@ pub fn measure(
     let mut pairs = Pairs::new(&mut next_base, &mut next_film, film.reach(base));
     let (send, take) = sync_channel(1);
     let take = Mutex::new(take);
+    let idle = cx.priority != "normal";
     let fed = std::thread::scope(|s| {
         for _ in 0..hands(&sight) {
-            s.spawn(|| judge.work(&take));
+            s.spawn(|| {
+                lower_this_thread(idle);
+                judge.work(&take);
+            });
         }
         deal(&mut pairs, send, on)
     });
@@ -175,7 +181,6 @@ impl<S: Fn(&[u8], &[u8]) -> Result<f64, String> + Sync> Judge<S> {
 
 /// คำสั่งที่ส่งภาพดิบออกทางช่องผลปกติ
 fn raw_args(side: &Side, graph: &str) -> Vec<OsString> {
-    let words = |text: &str| -> Vec<OsString> { text.split(' ').map(OsString::from).collect() };
     let mut args = words("-nostdin -hide_banner -nostats -v info");
     args.extend(side.input.iter().cloned());
     args.extend(["-filter_complex".into(), graph.into()]);

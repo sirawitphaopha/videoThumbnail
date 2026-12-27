@@ -30,11 +30,37 @@ fn attached(iso: &Path) -> bool {
     windows(ask, iso).unwrap() == "True"
 }
 
+/// เทสตกกลางทางก็ไม่ทิ้งไดรฟ์แผ่นทดสอบไว้ในเครื่อง
+struct LetGo<'a>(&'a Path);
+
+impl Drop for LetGo<'_> {
+    fn drop(&mut self) {
+        if let Err(why) = windows(CLOSE, self.0) {
+            eprintln!("ถอดแผ่นทดสอบไม่หลุด {why}");
+        }
+    }
+}
+
+/// เครื่องเต็ม Windows ไม่ถอดให้และไม่ตอบในครั้งแรก ห้ามอ่านว่าถอดแล้ว ไดรฟ์จะค้างโดยไม่มีใครจำ (BUGS ข้อ 1281.1)
+#[test]
+fn a_busy_windows_is_asked_again() {
+    const BUSY: &str = "$global:asked=0;$global:told=0
+function Get-DiskImage{if($global:asked++ -lt 1){Write-Error busy;return};Storage\\Get-DiskImage @args}
+function Dismount-DiskImage{if($global:told++ -lt 1){return};Storage\\Dismount-DiskImage -ImagePath $env:MEDIKAMMER_ISO}";
+    let dir = TempDir::new("disc-iso-busy");
+    let iso = disc(&dir);
+    let _let_go = LetGo(&iso);
+    windows(OPEN, &iso).unwrap();
+    windows(&format!("{BUSY}\n{CLOSE}"), &iso).unwrap();
+    assert!(!attached(&iso));
+}
+
 /// สองงานใช้แผ่นเดียวกัน งานแรกจบก่อนต้องไม่ถอดไดรฟ์ของอีกงาน จบทั้งคู่ต้องไม่เหลือไดรฟ์ค้าง
 #[test]
 fn a_disc_is_let_go_after_its_last_user() {
     let dir = TempDir::new("disc-iso-two");
     let iso = disc(&dir);
+    let _let_go = LetGo(&iso);
     let first = Opened::at(&iso).unwrap();
     let second = Opened::at(&iso).unwrap();
     assert_eq!(first.root, second.root);
@@ -50,6 +76,7 @@ fn a_disc_is_let_go_after_its_last_user() {
 fn a_leftover_is_ours_but_the_users_own_stays() {
     let dir = TempDir::new("disc-iso-left");
     let iso = disc(&dir);
+    let _let_go = LetGo(&iso);
     windows(OPEN, &iso).unwrap();
     drop(Opened::at(&iso).unwrap());
     assert!(attached(&iso), "ของผู้ใช้ไม่ถอด");
@@ -68,6 +95,7 @@ fn a_leftover_is_ours_but_the_users_own_stays() {
 fn a_disc_left_by_a_crash_is_let_go() {
     let dir = TempDir::new("disc-iso-crash");
     let iso = disc(&dir);
+    let _let_go = LetGo(&iso);
     let ledger = dir.path().join("disc-mounted.json");
     let left = |since: i64| std::fs::write(&ledger, serde_json::to_vec(&[(&iso, since)]).unwrap());
     windows(OPEN, &iso).unwrap();

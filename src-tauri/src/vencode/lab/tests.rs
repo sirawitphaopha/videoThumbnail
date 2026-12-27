@@ -57,7 +57,7 @@ fn a_whole_room_from_start_to_finish() {
         assert_eq!(cell.shots.len(), 2);
         for (shot, first) in cell.shots.iter().zip(&cells[0].shots) {
             assert!(Path::new(&shot.file).is_file() && Path::new(&shot.path).is_file());
-            assert_eq!((shot.frame, shot.width, shot.height), (12, 320, 180));
+            assert_eq!((shot.frame, shot.width, shot.height), (Some(12), 320, 180));
             assert!((shot.pts - first.pts).abs() < 1e-6);
         }
         let films = cell

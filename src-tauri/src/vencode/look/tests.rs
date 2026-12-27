@@ -263,6 +263,31 @@ fn black_films_have_no_borders_to_find() {
     );
 }
 
+/// วิดีโอ RGB ไม่มีแผ่นความสว่างให้แยก เดิมบอกว่าไม่มีจอดำทุกไฟล์ · ลองทั้ง 8 บิตกับ 10 บิต พร้อมขอบดำ
+#[test]
+fn rgb_films_have_their_black_found_too() {
+    let dir = TempDir::new("venc-rgb");
+    for (name, dots) in [("a.mkv", "gbrp"), ("b.mkv", "gbrp10le")] {
+        let out = dir.path().join(name);
+        ffmpeg(
+            &format!(
+                "-f lavfi -i testsrc2=s=320x140:r=24:d=6,pad=320:180:0:20,drawbox=t=fill:c=black:enable='lt(t,2)+gte(t,5)',format={dots} -c:v ffv1"
+            ),
+            &[],
+            &out,
+        );
+        let made = seen(&out, &dir);
+        let near = |a: f64, b: f64| (a - b).abs() < 0.1;
+        assert!(
+            near(made.black.start, 2.0) && near(made.black.end, 1.0),
+            "{name} {:?}",
+            made.black
+        );
+        let crop = made.crop.unwrap();
+        assert_eq!((crop.top, crop.bottom), (20, 20), "{name}");
+    }
+}
+
 #[test]
 fn asking_to_stop_ends_quickly_and_leaves_nothing() {
     let dir = TempDir::new("venc-halt");

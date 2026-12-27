@@ -1,12 +1,11 @@
 //! อ่านลำดับแพ็กเก็ตภาพรอบจุดเริ่มกับจุดจบของฉาก (BUGS ข้อ 1112 · แผน encode ชั้น 2.5) · ไม่อ่านกลางฉาก ฉากยาวหนึ่งชั่วโมงตอบเร็วเท่าฉากสั้น
 //! เวลาของแพ็กเก็ตใน ffprobe นับจากศูนย์ของไฟล์ ส่วนเวลาของฉากนับจากต้นไฟล์ ไฟล์ทีวีสองอย่างนี้ห่างกันหลายวินาที
-use std::ffi::OsString;
 use std::path::Path;
 use std::time::Duration;
 
 use super::edges::Packet;
-use crate::app::tools::{output_fail, run_tool_timeout, timed_out, tool_succeeded};
-use crate::scene::head::head_of;
+use crate::app::tools::words;
+use crate::scene::head::{ask_tool, head_of};
 use crate::scene::shots::Miss;
 
 /// ปกติตอบในหนึ่งวินาที · เท่ากับระบบ encode ตอนเครื่องทำงานเต็มทุกคอร์ ลองแล้วหนึ่งนาทีไม่พอ งานที่เกือบเสร็จล้มไปเปล่า ๆ
@@ -50,26 +49,13 @@ fn ask(
     part: Option<String>,
     patience: Duration,
 ) -> Result<String, Miss> {
-    let mut args: Vec<OsString> =
-        "-v error -select_streams V:0 -show_entries packet=pts_time,flags -of compact=p=0"
-            .split(' ')
-            .map(OsString::from)
-            .collect();
+    let mut args =
+        words("-v error -select_streams V:0 -show_entries packet=pts_time,flags -of compact=p=0");
     if let Some(part) = part {
         args.extend(["-read_intervals".into(), part.into()]);
     }
     args.push(file.into());
-    let out = run_tool_timeout(tools, "ffprobe", &args, patience).map_err(|why| {
-        if timed_out(&why) {
-            Miss::Slow
-        } else {
-            Miss::Broken(why)
-        }
-    })?;
-    if !tool_succeeded("ffprobe", &out.status) {
-        let why = output_fail("ffprobe", &out, true);
-        return Err(Miss::Broken(format!("อ่านไฟล์หนังไม่ได้ {why}")));
-    }
+    let out = ask_tool(tools, "ffprobe", &args, patience, "อ่านไฟล์หนังไม่ได้")?;
     Ok(String::from_utf8_lossy(&out.stdout).into())
 }
 

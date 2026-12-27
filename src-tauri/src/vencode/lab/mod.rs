@@ -10,6 +10,7 @@ use super::spec::{EncodeJob, EncodeSpec};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::compare::CompareShot;
 use crate::compare::score::{Miss, Score, ScoreKind};
+use crate::vencode::text::UNTOUCHED;
 
 pub mod cmds;
 mod home;
@@ -20,9 +21,6 @@ pub(crate) mod trial;
 mod vary;
 
 pub(crate) use home::{TrialFile, trials};
-
-/// ไม่แตะต้นฉบับ บอกทุกครั้งที่หยุดหรือล้ม
-const UNTOUCHED: &str = "ไฟล์ต้นฉบับไม่ถูกแตะ";
 
 /// ฉากนี้ลองเพราะอะไร
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

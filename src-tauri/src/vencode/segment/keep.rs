@@ -17,6 +17,7 @@ use crate::vencode::picture::Burn;
 use crate::vencode::run::Work;
 use crate::vencode::source::PROBE_TIMEOUT;
 use crate::vencode::spec::EncodeJob;
+use crate::vencode::text::size_of;
 use crate::video::vidframes::key_of;
 
 const BOOK: &str = "segments.json";
@@ -58,7 +59,7 @@ fn version_of(tools: &Path) -> Result<String, String> {
     let said = run_tool_timeout(tools, "ffmpeg", ["-version"], PROBE_TIMEOUT)?;
     let said = String::from_utf8_lossy(&said.stdout);
     let line = said.lines().next().unwrap_or_default();
-    let size = std::fs::metadata(tools.join("ffmpeg.exe")).map_or(0, |m| m.len());
+    let size = size_of(&tools.join("ffmpeg.exe"));
     Ok(format!("{line} {size}"))
 }
 
@@ -238,8 +239,23 @@ impl Parts {
     pub fn command(&self, n: usize) -> &str {
         &self.piece(n).command
     }
-    pub fn commands(&self) -> impl Iterator<Item = String> + '_ {
-        self.book.pieces.iter().map(|p| p.command.clone())
+    /// คำสั่งที่จดไว้กับไฟล์ใหม่ · ท่อนต่างกันแค่จุดเริ่มกับจำนวนเฟรม เก็บครบทุกคำสั่งแล้วรายการไฟล์ที่แปลงโตเรื่องละหลายสิบ KB (AUDIT encode ข้อ 89)
+    pub fn commands(&self) -> Vec<String> {
+        let Some((first, rest)) = self.book.pieces.split_first() else {
+            return vec![];
+        };
+        let mut told = vec![first.command.clone()];
+        if !rest.is_empty() {
+            let each = rest
+                .iter()
+                .map(|p| format!("เริ่ม {:.3} วินาที {} เฟรม", p.from, p.frames));
+            told.push(format!(
+                "ท่อนที่เหลืออีก {} ท่อนใช้คำสั่งเดียวกัน เปลี่ยนแค่จุดเริ่มกับจำนวนเฟรม {}",
+                rest.len(),
+                each.collect::<Vec<_>>().join(", ")
+            ));
+        }
+        told
     }
     pub fn encoder(&self) -> &str {
         &self.book.encoder

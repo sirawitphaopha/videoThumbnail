@@ -112,6 +112,33 @@ fn a_real_song_is_found_in_two_files_and_lands_on_the_cut() {
     );
 }
 
+/// เสียงเริ่มช้ากว่าภาพหนึ่งวินาที ช่วงเพลงนับตามเวลาของหนัง ไม่ใช่นับจากเสียงตัวแรก (AUDIT encode ข้อ 101)
+#[test]
+fn a_late_sound_does_not_shift_the_song() {
+    let dir = TempDir::new("intro-late");
+    let song = tune(77, 90);
+    let one = episode(&dir, "1", 1, [40, 170], &song, "aac -b:a 96k");
+    let two = episode(&dir, "2", 2, [73, 170], &song, "aac -b:a 96k");
+    let heard = |film: &std::path::Path| {
+        let [a, b] = [film, &two].map(|f| hear(&tools(), f, Side::Head).unwrap());
+        let same = same_song(&a.print, &b.print).expect("หาเพลงไม่เจอ");
+        let start = head_of(&tools(), film, PATIENCE).unwrap().start;
+        a.secs(same.a, same.edge).map(|at| at - start)
+    };
+    let on_time = heard(&one);
+    for name in ["late.mkv", "late.ts"] {
+        let late = dir.path().join(name);
+        ffmpeg(
+            "-i @ -itsoffset 1 -i @ -map 0:v -map 1:a -c copy",
+            &[&one, &one],
+            &late,
+        );
+        for (got, was) in heard(&late).into_iter().zip(on_time) {
+            assert!((got - was - 1.0).abs() < 0.2, "{name} {was} กลายเป็น {got}");
+        }
+    }
+}
+
 /// เพลงเปิดที่ขึ้นตั้งแต่วินาทีศูนย์ เพลงปิดที่ยาวจนจบไฟล์ ตอนที่เอามาเทียบก็ต้องไม่คลาดตาม
 #[test]
 fn a_song_at_the_very_edge_of_a_file_is_not_shifted() {

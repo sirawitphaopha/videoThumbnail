@@ -3,6 +3,7 @@
 //! ทุก 192 ไบต์ของคลิปต้องมี 0x47 ที่ตำแหน่งเดิม แผ่นมีรอยหรือตัวคัดลอกเติมศูนย์แทนที่อ่านไม่ได้ จังหวะนี้หาย
 //! อ่านไปพร้อมกับ mkvmerge ที่ตำแหน่งใกล้กัน ข้อมูลอยู่ในแรมแล้ว แผ่นไม่ต้องหมุนซ้ำอีกรอบ
 //! ก้อนที่หายไปทั้งก้อนพอดีจังหวะ ตัวนี้มองไม่เห็น
+use crate::vencode::text::size_of;
 use std::fs::File;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::PathBuf;
@@ -22,7 +23,7 @@ pub struct Holes {
 
 /// clips เรียงตามที่เล่น · ถูกหยุดคืนเท่าที่เห็น
 pub fn scan(clips: &[PathBuf], stop: &dyn Fn() -> bool) -> Holes {
-    let size = |clip: &PathBuf| std::fs::metadata(clip).map_or(0, |m| m.len());
+    let size = |clip: &PathBuf| size_of(clip);
     let whole: u64 = clips.iter().map(size).sum();
     let mut holes = Holes::default();
     let (mut before, mut last) = (0, None);

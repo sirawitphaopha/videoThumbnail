@@ -333,7 +333,7 @@ fn every_row_of_the_table_makes_a_command() {
     for c in table().codecs {
         for b in c.containers {
             let j = job(c.id, b, |j| {
-                j.spec.video.rate.mode = c.rates.first().unwrap_or(&"crf").to_string();
+                j.spec.video.rate.mode = c.rates.first().cloned().unwrap_or_default();
             });
             let v = VideoJob::new(&j, &src).unwrap_or_else(|e| panic!("{} {b} {e}", c.id));
             assert!(v.args(Pass::Single, 1000, "o").len() > 15);

@@ -1,5 +1,6 @@
 /* ฟังก์ชันวัดของแถบเลื่อนลอย ไม่ขึ้นกับสถานะของแถบ (แยกจาก OverlayScrollbar.tsx ตอนแตะก้อนยาว 240 บรรทัด BUGS ข้อ 161 ชุด 10)
    หากล่องที่เลื่อนได้ ขอบบนที่ห้ามทับ หัวกับแถบที่ตรึงในกล่อง และกล่องที่รับได้ตอนมีหน้าต่างซ้อน */
+import { liveSet } from "../../lib/liveSet";
 
 export type Thumb = HTMLDivElement & {
   _el?: HTMLElement;
@@ -45,10 +46,14 @@ export const makeThumb = (): Thumb => {
   return d;
 };
 
+// ถามทุกครั้งที่เลื่อน จึงจำรายชื่อไว้ ไม่ค้นทั้งหน้าจอ (BUGS ข้อ 1278)
+const stuckTops = liveSet("[data-sticky-top]", ["data-sticky-top"]),
+  dialogs = liveSet("[role=dialog]", ["role"]);
+
 export const topBand = () =>
   Math.max(
     document.querySelector("header")?.getBoundingClientRect().bottom ?? 0,
-    ...[...document.querySelectorAll<HTMLElement>("[data-sticky-top]")].map((x) => x.getBoundingClientRect().bottom),
+    ...stuckTops().map((x) => x.getBoundingClientRect().bottom),
   );
 
 export const scrollableV = (el: HTMLElement | null): HTMLElement | null => {
@@ -82,7 +87,7 @@ export const seenRight = (el: HTMLElement): number => {
 /** มีหน้าต่างซ้อนเปิดอยู่ รับเฉพาะกล่องที่อยู่ในหน้าต่าง กล่องของหน้าข้างหลังไม่ขึ้นแถบและลากไม่ได้
     (AUDIT ข้อ 146 · เดิมชี้ฉากหลังตรงขอบขวาแล้วแถบของหน้าข้างหลังโผล่ทับฉากหลัง ลากเลื่อนหน้าข้างหลังได้) */
 export const allowBox = (el: HTMLElement) => {
-  const dlgs = [...document.querySelectorAll<HTMLElement>("[role=dialog]")];
+  const dlgs = dialogs();
   return !dlgs.length || dlgs.some((d) => d.contains(el));
 };
 
@@ -90,7 +95,20 @@ export const allowBox = (el: HTMLElement) => {
     หาจากของที่อยู่ตรงขอบบนและขอบล่างของกล่องจริงบนจอ แล้วไล่หาตัวที่ position: sticky ในกล่องนั้น
     ครอบหัวตาราง หัวหัวข้อหน้าตั้งค่า หัวหน้าข้อมูลไฟล์ แถบปุ่มล่างหน้าเสียงและซับ ฯลฯ โดยไม่ต้องติดป้ายทีละหน้า
     เดิมหักเฉพาะหัวตาราง thead th ตัวแรกที่เจอ แถบวิ่งทับหัวกับแถบปุ่มที่ตรึงแบบอื่น */
-export function stickyBands(el: HTMLElement): { top: number; bottom: number } {
+type Bands = { top: number; bottom: number };
+/** เลื่อนอยู่ แถบตรึงไม่เปลี่ยน ใช้ผลเดิมช่วงสั้น ๆ ไม่ถามเบราว์เซอร์ทุกเฟรมว่าตรงขอบมีอะไร (BUGS ข้อ 1278) */
+const BANDS_MS = 200;
+const bandsAt = new WeakMap<HTMLElement, { at: number; h: number; bands: Bands }>();
+export function stickyBands(el: HTMLElement): Bands {
+  const was = bandsAt.get(el),
+    now = performance.now(),
+    h = el.clientHeight;
+  if (was && was.h === h && now - was.at < BANDS_MS) return was.bands;
+  const bands = findBands(el);
+  bandsAt.set(el, { at: now, h, bands });
+  return bands;
+}
+function findBands(el: HTMLElement): Bands {
   const r = el.getBoundingClientRect(),
     x = r.left + Math.min(r.width / 2, 240);
   const band = (y: number, edge: "top" | "bottom") => {

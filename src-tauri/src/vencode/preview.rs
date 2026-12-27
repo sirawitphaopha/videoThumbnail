@@ -2,8 +2,8 @@
 //! ใช้กราฟตัวกรองตัวเดียวกับตอนแปลงจริง ภาพหลังจึงตรงกับเฟรมเดียวกันในไฟล์ที่แปลงแบบไม่เสียคุณภาพทุกจุด
 //! ตัวกรองที่ดูหลายเฟรมต้องได้เฟรมก่อนหน้าด้วย จึงเริ่มป้อนก่อนเฟรมที่ขอ · คืนฟิล์มนับเฟรมทีละห้าจากต้นเรื่อง ต้องเริ่มที่ต้นรอบ
 //! ข้อยกเว้นสองตัว กันสั่นจำการขยับตั้งแต่ต้นเรื่อง ภาพตัวอย่างขยับต่างได้เล็กน้อย · ลบเฟรมซ้ำไม่เปลี่ยนภาพของเฟรมที่เหลือ ที่นี่จึงข้าม
+use crate::vencode::choice::{PaceMode, Scan};
 use std::collections::VecDeque;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -19,6 +19,7 @@ use super::{Ctx, look, setup, timing};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::app::lock::LockExt;
 use crate::grab::hdr::{ColorInfo, sdr_pre};
+use crate::vencode::text::UNTOUCHED;
 use crate::video::seek::open_at;
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
@@ -39,18 +40,18 @@ pub(super) fn bad(why: impl Into<String>) -> ApplyProblem {
 
 /// ต้องป้อนกี่เฟรมก่อนเฟรมที่ขอ ถึงได้ภาพเท่ากับแปลงทั้งเรื่อง (วัดกับทุกตัวกรองแล้ว hqdn3d แรงสุดต้องใช้ 16)
 fn run_up(f: &PictureFilters) -> u64 {
-    let scan = match f.scan.as_str() {
-        "ivtc" | "ivtcAnime" => 25,
-        "deint" if f.only_marked => 24,
-        "deint" => 3,
+    let scan = match &f.scan {
+        Scan::Ivtc | Scan::IvtcAnime => 25,
+        Scan::Deint if f.only_marked => 24,
+        Scan::Deint => 3,
         _ => 0,
     };
     let noise = if f.noise.kind == "hqdn3d" { 48 } else { 0 };
     let light = if f.deflicker { 12 } else { 0 };
     let shake = if f.deshake { 72 } else { 0 };
-    let rate = match f.fps.mode.as_str() {
-        "smooth" => 16,
-        "" => 0,
+    let rate = match &f.fps.mode {
+        PaceMode::Smooth => 16,
+        PaceMode::Off => 0,
         _ => 4,
     };
     scan + noise + light + shake + rate
@@ -76,7 +77,11 @@ fn aim(v: &VideoJob, at: f64, times: &[f64]) -> Aim {
     let fps = src.fps.max(1.0);
     let clock = v.clock;
     // ตัวแทรกเฟรมต้องเห็นเฟรมถัดไปก่อน ไฟล์จริงจึงจบก่อนเฟรมสุดท้ายของต้นฉบับ
-    let tail = if f.fps.mode == "smooth" { 2.5 } else { 0.5 };
+    let tail = if f.fps.mode == PaceMode::Smooth {
+        2.5
+    } else {
+        0.5
+    };
     let last = (clock.secs - tail / fps).max(0.0);
     let wanted = (at - clock.origin).clamp(0.0, last);
     let shown = |t: f64| times.iter().copied().rfind(|x| *x <= t + 0.002);
@@ -94,7 +99,7 @@ fn aim(v: &VideoJob, at: f64, times: &[f64]) -> Aim {
     let before = shown(after).unwrap_or(after);
     let back = run_up(f);
     // เวลาจริงในไฟล์ปัดเป็นมิลลิวินาที ใช้ค่าจริงแล้วช่องเวลาจึงตรงกับตอนแปลงทั้งเรื่อง
-    let start = if f.scan.starts_with("ivtc") {
+    let start = if matches!(f.scan, Scan::Ivtc | Scan::IvtcAnime) {
         let n = ((before * fps).round() as u64).saturating_sub(back);
         let ideal = (n - n % 5) as f64 / fps;
         let real = times.iter().copied().find(|t| *t >= ideal - 0.3 / fps);
@@ -190,11 +195,10 @@ pub fn shoot(
     let before = shelf.known(&format!("{} {:.4}", stamp(src), zero + aim.before));
     let after = shelf.fresh();
     let args = command(&v, &aim, &before, &after);
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-    let made = match proc::run(cx, scratch.cwd(), "ffmpeg", &os, &mut |_| {}) {
+    let made = match proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |_| {}) {
         Ok(End::Done(_)) if after.is_file() && before.path.is_file() => Ok(()),
         Ok(End::Done(_)) => Err(bad("ถอดภาพตรงเวลานี้ไม่ได้")),
-        Ok(End::Cancelled) => Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
+        Ok(End::Cancelled) => Err(cancelled(UNTOUCHED, None)),
         Ok(End::Failed(why)) => Err(bad(why.line())),
         Err(why) => Err(bad(why)),
     };

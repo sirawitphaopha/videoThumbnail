@@ -9,6 +9,7 @@ use super::super::super::Ctx;
 use super::super::super::proc::{self, End};
 use super::KeptCover;
 use crate::app::outfile::scopeguard;
+use crate::app::tools::words;
 use crate::cover::poster_image::unique;
 use crate::media::probe::{self, CoverSource, hex};
 
@@ -33,10 +34,6 @@ fn ask(cx: &Ctx, tool: &str, args: &[OsString]) -> Result<Option<String>, String
         End::Failed(why) => Err(why.line()),
         End::Cancelled => Ok(None),
     }
-}
-
-fn words(text: &str) -> Vec<OsString> {
-    text.split(' ').map(OsString::from).collect()
 }
 
 /// ปกทุกใบของหนังเรื่องนี้ · cx.work คือโฟลเดอร์ปกเต็ม

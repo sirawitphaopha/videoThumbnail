@@ -113,7 +113,7 @@ function Cap({ pg, f, n, cell }: { pg: ComparePg; f: CompareFile; n: number; cel
           <>
             <span data-cmp-real>{frameSize(shot)}</span>
             <span>
-              {shot.type && <b className="cmp-type">{shot.type}</b>} {count(shot.frame)}
+              {shot.type && <b className="cmp-type">{shot.type}</b>} {shot.frame !== null && count(shot.frame)}
             </span>
           </>
         )}

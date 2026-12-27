@@ -7,8 +7,8 @@ pub(super) fn with(encoder: &str, text: &str) -> Parsed {
     // เลือกตัวเข้ารหัสบนจอแล้วเลขคุณภาพกลับเป็นค่าเริ่มของตัวนั้น เทสต้องเริ่มจากที่เดียวกัน
     if let Some(c) = codecs::find(encoder) {
         spec.video.rate.crf = c.crf.default;
-        if !c.takes("crf") {
-            spec.video.rate.mode = c.rates.first().copied().unwrap_or("crf").into();
+        if !c.takes(&"crf".into()) {
+            spec.video.rate.mode = c.rates.first().cloned().unwrap_or_default();
         }
     }
     parse(text, spec)

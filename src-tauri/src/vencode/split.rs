@@ -2,7 +2,6 @@
 //! ทำหลังไฟล์เต็มตรวจผ่านแล้ว แล้วนับเฟรมของทุกไฟล์รวมกันต้องเท่าไฟล์เต็ม · ไม่ครบไม่ปล่อยออกไป
 //! 🔴 แบ่งหรือตั้งชื่อไม่สำเร็จ ส่งไฟล์เต็มออกไปแทนพร้อมบอกเหตุ งานที่แปลงมาทั้งคืนต้องไม่หายเพราะขั้นสุดท้าย (BUGS ข้อ 1217)
 //! ชื่อลงท้าย -001 -002 แบบเดียวกับ MKVToolNix เปิดไฟล์แรกแล้วต่อกลับให้เองได้
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use super::args::words;
@@ -11,10 +10,11 @@ use super::proc::{self, End};
 use super::run::{self, Work};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::cover::rename::{RenameProblem, move_no_replace};
+use crate::vencode::text::size_of;
 
 /// mkvmerge ตัดที่เฟรมหลักตัวแรกหลังถึงขนาดที่บอก และไม่นับสารบัญ ไฟล์จึงเกินที่ตั้งได้ถึงหนึ่งช่วงเฟรมหลัก
 /// เผื่อไว้หนึ่งเปอร์เซ็นต์ ยังเกินค่อยเผื่อเพิ่มเท่าตัวแล้วตัดใหม่ · หนังทั่วไปผ่านตั้งแต่รอบแรก
-const SPARE: f64 = 0.01;
+const SPARE_SHARE: f64 = 0.01;
 const MOST_TRIES: u32 = 6;
 
 /// ไฟล์ที่ตั้งชื่อจริงแล้วเรียงตามเรื่อง · to คือโฟลเดอร์ ชื่อ และนามสกุล · ไม่ได้ตั้งให้แบ่งหรือเล็กพออยู่แล้วได้ไฟล์เดียว
@@ -63,7 +63,7 @@ fn cut(
             let _ = std::fs::remove_file(old.path());
         }
     }
-    let mut spare = SPARE;
+    let mut spare = SPARE_SHARE;
     let mut files = vec![];
     for turn in 0..MOST_TRIES {
         for old in &files {
@@ -97,10 +97,6 @@ fn bad(w: &Work, why: String) -> ApplyProblem {
     fail("tool", "แบ่งไฟล์ไม่สำเร็จ", vec![why, w.untouched.into()])
 }
 
-fn size_of(file: &Path) -> u64 {
-    std::fs::metadata(file).map_or(0, |m| m.len())
-}
-
 /// ตัดหนึ่งรอบ ask คือขนาดที่บอก mkvmerge · คืนไฟล์ที่ได้กับคำสั่งที่ใช้
 fn cut_at(w: &Work, whole: &Path, ask: u64) -> Result<(Vec<PathBuf>, String), ApplyProblem> {
     let name = w.scratch.dir().join("partial-cut-%03d.mkv");
@@ -110,7 +106,6 @@ fn cut_at(w: &Work, whole: &Path, ask: u64) -> Result<(Vec<PathBuf>, String), Ap
     args.push(whole.to_string_lossy().to_string());
     let command = w.readable("mkvmerge", &args);
     let phase = "กำลังแบ่งไฟล์";
-    let args: Vec<OsString> = args.into_iter().map(OsString::from).collect();
     let end = proc::run(w.cx, w.scratch.cwd(), "mkvmerge", &args, &mut |line| {
         if line.starts_with("#GUI#progress ") {
             w.meter.show(phase, w.meter.mux, 1.0, None, 0);

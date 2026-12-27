@@ -282,7 +282,7 @@ fn other(name: &str, value: &str, shown: &str, fill: &mut Fill) {
     }
     let base = name == codec.speed_param || (name == "profile" && fill.fields.is_none());
     if (base || SAFE.contains(&name)) && plain_value(value) {
-        fill.plain(name, value);
+        fill.take_option(name, value);
     } else if is_file_matter(name) {
         fill.leave(shown, FILE_WHY);
     } else {

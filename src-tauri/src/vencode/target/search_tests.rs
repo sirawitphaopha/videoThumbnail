@@ -5,7 +5,7 @@ use crate::vencode::codecs::{Codec, table};
 type Curve = Box<dyn Fn(f64) -> f64>;
 
 fn by_quality() -> impl Iterator<Item = &'static Codec> {
-    table().codecs.iter().filter(|c| c.takes("crf"))
+    table().codecs.iter().filter(|c| c.takes(&"crf".into()))
 }
 
 /// ไล่จนจบกับเส้นคะแนน curve

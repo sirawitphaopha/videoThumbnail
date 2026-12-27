@@ -84,6 +84,33 @@ fn stopped(b: &Bench, id: &str) -> EncodeItem {
     b.item(id)
 }
 
+/// แก้ค่าพอดีกับที่คิวหยิบเรื่องนั้นไป ท่อนที่กำลังทำต้องไม่ถูกลบ · กำลังลบท่อนเก่าอยู่ คิวรอก่อน (AUDIT encode ข้อ 75)
+#[test]
+fn clearing_old_pieces_never_meets_a_running_film() {
+    let (b, id) = ready("venc-q-race", "crf");
+    run_until_one_piece(&b, &id);
+    let ids = [id.clone()];
+    assert_eq!(b.queue.clear_parts(&ids), Vec::<String>::new());
+    assert!(segment::kept(&out(&b), &id).is_some(), "ท่อนที่กำลังทำหาย");
+    b.queue.stop(Some(&id)).unwrap();
+    b.until_idle();
+
+    b.queue.steer(|g| g.clearing.push(id.clone())).unwrap();
+    b.queue.retry(&ids).unwrap();
+    b.queue.start(None).unwrap();
+    std::thread::sleep(Duration::from_millis(700));
+    assert_eq!(b.states(), "ก wait");
+    assert!(b.queue.view().running, "รอลบท่อน ไม่ใช่จบคิว");
+    b.queue.steer(|g| g.clearing.clear()).unwrap();
+    b.until("เริ่มทำ", |q| {
+        q.items[0].state == EncodeState::Work
+    });
+    b.queue.stop(None).unwrap();
+    b.until_idle();
+    b.queue.forget_segments(&id).unwrap();
+    assert_eq!(folders(&b), 0);
+}
+
 /// หยุดแล้วบอกว่าเก็บอะไรไว้ กดทำต่อได้ไฟล์ครบ แล้วไม่เหลือท่อนค้าง
 #[test]
 fn a_stopped_film_shows_its_pieces_and_goes_on() {

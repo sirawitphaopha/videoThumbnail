@@ -10,6 +10,7 @@ use super::sizing::Size;
 use super::{Miss, comma};
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::grab::hdr::{ColorInfo, guess_matrix};
+use crate::vencode::args::words;
 use crate::vencode::args::{VideoJob, head};
 use crate::vencode::proc::{self, End, Log, Progress};
 use crate::vencode::scratch::Scratch;
@@ -166,10 +167,6 @@ fn plain_color(v: &VideoTrack, sdr: bool, pix: &str) -> String {
     format!(
         "scale=flags=accurate_rnd+full_chroma_int:in_color_matrix={matrix}:in_range={range}:out_color_matrix=bt709:out_range=tv,format={pix},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
     )
-}
-
-pub(super) fn words(text: &str) -> Vec<String> {
-    text.split(' ').map(String::from).collect()
 }
 
 pub(super) fn os(args: Vec<String>) -> Vec<OsString> {

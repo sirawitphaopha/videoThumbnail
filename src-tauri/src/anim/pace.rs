@@ -70,7 +70,11 @@ pub fn sampling(film: Option<Rational>, speed: f64, rate: Rational) -> String {
             "fps=fps={film},settb=expr=1/1000000,setpts=(N/({film}*{speed})-0.0001)/TB,{pick}"
         ),
         None => {
-            format!("settb=expr=1/1000000,setpts=(PTS-STARTPTS)/{speed}-100,{pick}")
+            // ตัวกรองไม่รู้ว่าภาพสุดท้ายค้างนานแค่ไหน fps ทิ้งภาพนั้นถ้าไม่มีภาพตามหลัง
+            // ซ้ำให้หนึ่งภาพก่อน แล้วต่อไปเรื่อย ๆ จำนวนเฟรมในคำสั่งเป็นตัวหยุด (AUDIT encode ข้อ 99)
+            format!(
+                "settb=expr=1/1000000,setpts=(PTS-STARTPTS)/{speed}-100,tpad=stop=1:stop_mode=clone,{pick},tpad=stop=-1:stop_mode=clone"
+            )
         }
     }
 }

@@ -28,7 +28,10 @@ fn a_score_is_ordered_exactly_like_its_crf() {
         .into_iter()
         .map(|codec| (codec, paper_exe(&dir, codec).id))
         .collect();
-    let bundled = codecs::table().codecs.iter().filter(|c| c.takes("crf"));
+    let bundled = codecs::table()
+        .codecs
+        .iter()
+        .filter(|c| c.takes(&"crf".into()));
     let all = bundled.map(|c| (c.id, String::new())).chain(own);
     for (encoder, exe) in all {
         let codec = codecs::find(encoder).unwrap();

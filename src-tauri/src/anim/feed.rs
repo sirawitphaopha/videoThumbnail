@@ -8,10 +8,11 @@ use std::path::Path;
 use std::process::{Child, Stdio};
 use std::thread::JoinHandle;
 
-use super::roll::{Roll, os, raw_bytes, words};
+use super::roll::{Roll, os, raw_bytes};
 use super::sizing::Size;
 use super::spec::Play;
 use crate::app::tools::{explain_fail, tool_command, tool_lines};
+use crate::vencode::args::words;
 use crate::vencode::timing::Rational;
 
 /// ภาพที่เก็บไว้ในแรมพร้อมกันตอนเล่นย้อน

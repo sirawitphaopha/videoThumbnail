@@ -8,13 +8,14 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use super::super::Ctx;
 use super::super::cmds::{aside, light, reporter, settings};
-use super::super::slots::{Slot, Turn};
+use super::super::slots::{Slot, Ticket};
 use super::super::source;
 use super::super::spec::{EncodeJob, EncodeSpec};
 use super::home::Street;
-use super::{LabAsk, LabCell, LabScene, LabVary, UNTOUCHED, run, scenes, stumbled};
+use super::{LabAsk, LabCell, LabScene, LabVary, run, scenes, stumbled};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
 use crate::compare::score::{Film, ScoreKind, Tool};
+use crate::vencode::text::UNTOUCHED;
 
 /// ช่องของงานที่มีได้ทีละงานทั้งโปรแกรม
 const ROOM: &str = "#lab";
@@ -25,12 +26,12 @@ fn other(why: impl Into<String>) -> ApplyProblem {
 }
 
 /// เลขงานที่หน้าจอส่งมา พร้อมตัวโปรแกรม · lab_run รับเจ็ดช่องแล้ว แยกตัวโปรแกรมเป็นอีกช่องจะเกินที่ clippy ยอม
-pub struct Ticket {
+pub struct Caller {
     app: AppHandle,
     id: String,
 }
 
-impl<'de> CommandArg<'de, Wry> for Ticket {
+impl<'de> CommandArg<'de, Wry> for Caller {
     fn from_command(command: CommandItem<'de, Wry>) -> Result<Self, InvokeError> {
         let app = command.message.webview_ref().app_handle().clone();
         let id = String::from_command(command)?;
@@ -72,7 +73,7 @@ pub async fn lab_scenes(
     path: String,
     cut: Option<[f64; 2]>,
 ) -> Result<Vec<LabScene>, ApplyProblem> {
-    let turn = Turn::new("", SCENES);
+    let turn = Ticket::new("", SCENES);
     light(move || {
         let slot = turn.take().ok_or_else(|| cancelled(UNTOUCHED, None))?;
         let stop = || slot.stop.load(Ordering::SeqCst);
@@ -99,7 +100,7 @@ struct Told<'a> {
 /// ลองทุกระดับ · คืนเมื่อเสร็จครบ ระหว่างทำส่งทีละช่อง
 #[tauri::command]
 pub async fn lab_run(
-    id: Ticket,
+    id: Caller,
     path: String,
     spec: EncodeSpec,
     vary: LabVary,
@@ -107,8 +108,8 @@ pub async fn lab_run(
     scores: Vec<ScoreKind>,
     job: Option<EncodeJob>,
 ) -> Result<Vec<LabCell>, ApplyProblem> {
-    let Ticket { app, id } = id;
-    let turn = Turn::new("", ROOM);
+    let Caller { app, id } = id;
+    let turn = Ticket::new("", ROOM);
     let ask = LabAsk {
         id,
         path,

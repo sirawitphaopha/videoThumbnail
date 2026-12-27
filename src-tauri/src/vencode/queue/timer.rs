@@ -7,7 +7,7 @@ use super::{Queue, QueueProblem};
 use crate::app::actlog;
 
 /// นาฬิกาของเครื่องเปลี่ยนได้ระหว่างรอ จึงดูเวลาใหม่ทุกครั้ง ไม่หลับรวดเดียวถึงเวลา
-const LOOK: Duration = Duration::from_secs(1);
+const WAKE: Duration = Duration::from_secs(1);
 
 impl Queue {
     /// at มิลลิวินาทีนับจาก 1970 ไม่มีคือยกเลิก · ตั้งใหม่แทนของเดิม · กดเริ่มเองก่อนถึงเวลา เวลาที่ตั้งไว้หายไป (launch)
@@ -43,7 +43,7 @@ impl Queue {
             if self.host.now() >= at {
                 break;
             }
-            self.rest(LOOK);
+            self.rest(WAKE);
         }
         let begun = self.start(None);
         drop(hold);

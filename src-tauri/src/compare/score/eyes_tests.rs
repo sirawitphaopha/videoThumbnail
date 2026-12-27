@@ -74,7 +74,7 @@ fn depth_does_not_change_the_verdict() {
 /// จุดที่รู้ค่าแน่ของแต่ละแสง (ST 2084 กับ BT.2408)
 #[test]
 fn light_curves_hit_their_known_points() {
-    let nits = |v: f64| pq(v) * 10_000.0;
+    let nits = |v: f64| pq_light(v) * 10_000.0;
     assert!((nits(1.0) - 10_000.0).abs() < 0.5);
     assert!((nits(0.5081) - 100.0).abs() < 0.2, "{}", nits(0.5081));
     assert!((nits(0.5807) - 203.0).abs() < 0.5, "{}", nits(0.5807));

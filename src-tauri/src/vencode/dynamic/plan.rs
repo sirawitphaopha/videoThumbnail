@@ -1,5 +1,6 @@
 //! ตัดสินก่อนเริ่มว่าข้อมูลความสว่างรายฉากไปกับไฟล์ใหม่ได้ไหม และบอกเหตุผล (BUGS ข้อ 1169)
 //! ที่เดียวที่ตัดสิน ป้ายในคิว ข้อเตือน เครื่องเล่นปลายทาง และตอนทำจริงใช้ผลเดียวกัน
+use crate::vencode::choice::Hdr;
 use serde::Serialize;
 
 use crate::vencode::args::VideoJob;
@@ -87,9 +88,9 @@ fn retagged(v: &VideoJob) -> bool {
 fn refused(v: &VideoJob) -> Option<String> {
     let f = &v.spec.picture.filters;
     let label = v.codec.label;
-    Some(match v.spec.video.hdr.as_str() {
-        "sdr" => "แปลงเป็นภาพธรรมดาแล้วไม่ต้องใช้ข้อมูลนี้".into(),
-        "hdr10" => "เลือกให้เหลือ HDR10 ไว้".into(),
+    Some(match &v.spec.video.hdr {
+        Hdr::Sdr => "แปลงเป็นภาพธรรมดาแล้วไม่ต้องใช้ข้อมูลนี้".into(),
+        Hdr::Hdr10 => "เลือกให้เหลือ HDR10 ไว้".into(),
         _ if !matches!(v.codec.codec, "hevc" | "av1") => {
             format!("{label} ไม่มีที่เก็บข้อมูลนี้ ใช้ H.265 หรือ AV1")
         }
@@ -191,7 +192,7 @@ pub fn rows(v: &VideoJob) -> Vec<Row> {
 
 /// VP9 ที่ไม่ได้แตะสี ffmpeg พาข้อมูลไปให้
 fn follows(v: &VideoJob) -> bool {
-    v.spec.video.hdr == "keep" && v.format.bits >= 10 && !recolored(v) && !retagged(v)
+    v.spec.video.hdr == Hdr::Keep && v.format.bits >= 10 && !recolored(v) && !retagged(v)
 }
 
 fn dolby_row(v: &VideoJob) -> Row {

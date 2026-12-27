@@ -2,11 +2,13 @@
 use super::args::VideoJob;
 use super::containers::Container;
 use super::filters::Pace;
-use super::problems::{Found, count_text};
+use super::problems::Found;
 use super::size;
 use super::source::SourceInfo;
 use super::spec::EncodeJob;
 use super::tracks::{Tracks, audio_label, converted_codec, sub_label};
+use crate::vencode::choice::SoundMode;
+use crate::vencode::text::count_text;
 
 /// เล็กกว่านี้ไฟล์เดียวอาจไม่พอสำหรับเฟรมหลักสองเฟรมของภาพ 4K
 const LEAST_SPLIT: u32 = 10;
@@ -81,14 +83,13 @@ pub(super) fn check_tracks(
         );
     }
     if !src.audio.is_empty() && t.audio.is_empty() && t.stuck_audio.is_empty() {
-        let by_choice = job.spec.audio.mode == "none" || !job.tracks.is_empty();
+        let by_choice = job.spec.audio.mode == SoundMode::Mute || !job.tracks.is_empty();
         if by_choice {
             f.tell("audio", "ไฟล์ใหม่จะไม่มีเสียง");
         }
     }
 }
 
-/// บท ฟอนต์ ปก ที่กล่องเก็บไม่ได้
 /// แบ่งไฟล์ทำได้เฉพาะ MKV ตัวแบ่งคือ mkvmerge
 pub(super) fn check_split(f: &mut Found, job: &EncodeJob, container: &Container) {
     let each = job.spec.split_mb;
@@ -105,6 +106,7 @@ pub(super) fn check_split(f: &mut Found, job: &EncodeJob, container: &Container)
     }
 }
 
+/// บท ฟอนต์ ปก ที่กล่องเก็บไม่ได้
 pub(super) fn check_extras(f: &mut Found, job: &EncodeJob, src: &SourceInfo, c: &Container) {
     if c.id == "raw" {
         return;

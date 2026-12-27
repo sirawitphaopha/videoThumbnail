@@ -42,11 +42,11 @@ export function engine({ OUT, TEMP, wrong = "" }) {
       if (wrong !== "applied") crf = item.found.crf ?? 0;
     }
     await ffmpeg([["-y", "-i", job.src, "-map", "0:V:0"], ...video(withCrf(job.spec, crf).video), path], { alive });
-    const { kind, target, got, mean, low1 } = item.found ?? {};
+    const { kind, target, got, low1 } = item.found ?? {};
     return {
       path,
       size: statSync(path).size,
-      found: isAim(job) ? { kind, target, crf: item.found.crf ?? 0, got, mean, low1 } : null,
+      found: isAim(job) ? { kind, target, crf: item.found.crf ?? 0, got, low1 } : null,
     };
   }
 

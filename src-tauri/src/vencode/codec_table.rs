@@ -2,7 +2,8 @@
 //! กล่องที่ใส่ได้ บิต สี จำนวนรอบ และ lossless มาจากการลองจริงกับ ffmpeg 9.1 ที่แนบ 23 ธ.ค. 2569
 //! · rav1e ทำสองรอบไม่ได้ ไฟล์สถิติว่าง · aom ไม่ขึ้นว่าทำ lossless ได้ เพราะ 4:4:4 10 บิตถอดกลับมาไม่ตรง · vvenc กับเฟรมเรตแปรผันได้เวลาเฟรมผิด
 use super::codec_gpu;
-use super::codecs::{Codec, CrfRange, Pixels, Quality};
+use super::codecs::{Codec, CrfRange, Lossless, Pixels, Quality, Ways};
+use crate::vencode::choice::RateMode;
 
 pub(super) const fn crf(min: f64, max: f64, default: f64) -> CrfRange {
     CrfRange {
@@ -14,13 +15,34 @@ pub(super) const fn crf(min: f64, max: f64, default: f64) -> CrfRange {
     }
 }
 
-pub(super) const LOSSY: &[&str] = &["crf", "bitrate", "size"];
-pub(super) const BY_BITRATE: &[&str] = &["bitrate", "size"];
-pub(super) const LOSSY_AND_EXACT: &[&str] = &["crf", "bitrate", "size", "lossless"];
+pub(super) const LOSSY: &[RateMode] = &[RateMode::Crf, RateMode::Bitrate, RateMode::Size];
+pub(super) const BY_BITRATE: &[RateMode] = &[RateMode::Bitrate, RateMode::Size];
+pub(super) const LOSSY_AND_EXACT: &[RateMode] = &[
+    RateMode::Crf,
+    RateMode::Bitrate,
+    RateMode::Size,
+    RateMode::Lossless,
+];
 const ALL_CHROMA: &[&str] = &["420", "422", "444"];
 
 const IN_BOX: &str = "ชนิดภาพนี้ไม่มีไฟล์แบบวิดีโอล้วน ต้องอยู่ในกล่องไฟล์ เช่น MKV หรือ MOV";
 
+/// ตัวที่ยังไม่ได้วัดแรม คิดเท่าตัวที่ใช้มากสุด
+const PLAIN: Ways = Ways {
+    lossless: Lossless::Silent,
+    fine: "",
+    stats: "",
+    keeps_dolby: false,
+    deep_qp: false,
+    divides: false,
+    lane_threads: 0,
+    pixel_bytes: 956,
+};
+/// ลองแบ่งท่อนแล้ว นอกนั้นเหมือนตัวทั่วไป
+const DIVIDES: Ways = Ways {
+    divides: true,
+    ..PLAIN
+};
 pub(super) const BASE: Codec = Codec {
     id: "",
     label: "",
@@ -48,6 +70,7 @@ pub(super) const BASE: Codec = Codec {
     quality: Quality::Crf,
     pixels: Pixels::Planar,
     raw_muxer: "",
+    ways: PLAIN,
 };
 
 pub(super) const H264: Codec = Codec {
@@ -127,6 +150,13 @@ pub const CODECS: [Codec; 26] = [
             "main444-10",
             "main444-12",
         ],
+        ways: Ways {
+            lossless: Lossless::Joined,
+            stats: "-x265-stats",
+            keeps_dolby: true,
+            pixel_bytes: 415,
+            ..DIVIDES
+        },
         ..H265
     },
     Codec {
@@ -154,13 +184,20 @@ pub const CODECS: [Codec; 26] = [
         ],
         profiles: &["baseline", "main", "high", "high10", "high422", "high444"],
         hdr: true,
+        ways: Ways {
+            lossless: Lossless::Option("-qp 0"),
+            deep_qp: true,
+            lane_threads: 4,
+            pixel_bytes: 547,
+            ..DIVIDES
+        },
         ..H264
     },
     Codec {
         id: "svt-av1",
         label: "SVT-AV1",
         lib: "libsvtav1",
-        caps: &["crf"],
+        caps: &[RateMode::Crf],
         params_flag: Some("-svtav1-params"),
         bits: &[8, 10],
         rates: LOSSY_AND_EXACT,
@@ -170,6 +207,13 @@ pub const CODECS: [Codec; 26] = [
         presets: &[
             "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
         ],
+        ways: Ways {
+            lossless: Lossless::Joined,
+            fine: "crf",
+            keeps_dolby: true,
+            lane_threads: 6,
+            ..DIVIDES
+        },
         ..AV1
     },
     Codec {
@@ -184,6 +228,10 @@ pub const CODECS: [Codec; 26] = [
         speed_param: "cpu-used",
         presets: &["0", "1", "2", "3", "4", "5", "6", "7", "8"],
         quality: Quality::CrfFree,
+        ways: Ways {
+            keeps_dolby: true,
+            ..DIVIDES
+        },
         ..AV1
     },
     Codec {
@@ -197,6 +245,7 @@ pub const CODECS: [Codec; 26] = [
         speed_param: "speed",
         presets: &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
         quality: Quality::Qp,
+        ways: DIVIDES,
         ..AV1
     },
     Codec {
@@ -220,6 +269,10 @@ pub const CODECS: [Codec; 26] = [
         colors: true,
         vfr: false,
         quality: Quality::Qp,
+        ways: Ways {
+            fine: "qp",
+            ..DIVIDES
+        },
         ..BASE
     },
     Codec {
@@ -242,6 +295,10 @@ pub const CODECS: [Codec; 26] = [
         presets: &["0", "1", "2", "3", "4", "5", "6", "7", "8"],
         hdr: true,
         quality: Quality::CrfFree,
+        ways: Ways {
+            lossless: Lossless::Option("-lossless 1"),
+            ..DIVIDES
+        },
         ..BASE
     },
     Codec {
@@ -271,9 +328,10 @@ pub const CODECS: [Codec; 26] = [
         containers: &["mkv", "avi", "mov", "mxf"],
         bits: &[8, 10, 12],
         chroma: ALL_CHROMA,
-        rates: &["lossless"],
+        rates: &[RateMode::Lossless],
         hdr: true,
         quality: Quality::None,
+        ways: DIVIDES,
         ..BASE
     },
     Codec {
@@ -285,7 +343,7 @@ pub const CODECS: [Codec; 26] = [
         containers: &["mov", "mkv", "mxf"],
         bits: &[10],
         chroma: &["422", "444"],
-        rates: &["fixed"],
+        rates: &[RateMode::Fixed],
         profiles: &["proxy", "lt", "standard", "hq", "4444", "4444xq"],
         hdr: true,
         quality: Quality::None,
@@ -300,7 +358,7 @@ pub const CODECS: [Codec; 26] = [
         containers: &["mov", "mkv", "mxf"],
         bits: &[8, 10],
         chroma: &["422", "444"],
-        rates: &["fixed"],
+        rates: &[RateMode::Fixed],
         profiles: &["dnxhr_lb", "dnxhr_sq", "dnxhr_hq", "dnxhr_hqx", "dnxhr_444"],
         hdr: true,
         quality: Quality::None,
@@ -315,7 +373,7 @@ pub const CODECS: [Codec; 26] = [
         containers: &["mov", "mkv", "avi"],
         bits: &[10],
         chroma: &["422"],
-        rates: &["fixed"],
+        rates: &[RateMode::Fixed],
         hdr: true,
         quality: Quality::None,
         ..BASE

@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use super::super::proc::{self, End, Log};
@@ -13,6 +14,8 @@ use super::tongue::{CHATTER, Tongue, of};
 /// ถามรุ่นกับ help ตอบในเสี้ยววินาทีทุกตัว นานกว่านี้คือค้าง
 /// เผื่อไว้มากเพราะเครื่องที่งานอื่นใช้ซีพียูเต็ม โปรแกรมสั้น ๆ รอคิวเกินสิบวินาทีได้ (เจอตอนเทส) ผู้ใช้กดยกเลิกได้ตลอด
 const PATIENCE: Duration = Duration::from_secs(60);
+/// help ที่ยาวสุดราวหนึ่งพันบรรทัด พิมพ์มากกว่านี้มากคือไม่ใช่ตัวเข้ารหัส
+const MOST_LINES: usize = 5000;
 
 /// ตัวเข้ารหัสที่รู้จักแล้ว
 #[derive(Clone, Debug, PartialEq)]
@@ -177,7 +180,9 @@ fn ask(path: &Path, option: &str, cx: &Ctx, patience: Duration) -> Result<Vec<St
     let name = file_name(path);
     let started = Instant::now();
     let late = || started.elapsed() > patience;
-    let stop = || (cx.stop)() || late();
+    let heard = AtomicUsize::new(0);
+    let endless = || heard.load(Ordering::Relaxed) > MOST_LINES;
+    let stop = || (cx.stop)() || late() || endless();
     let dir = path.parent().unwrap_or(path);
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let mut said = vec![];
@@ -187,11 +192,16 @@ fn ask(path: &Path, option: &str, cx: &Ctx, patience: Duration) -> Result<Vec<St
         ..*cx
     };
     let end = proc::run(&limited, dir, &stem, &[OsString::from(option)], &mut |l| {
-        said.push(l.trim_end().to_string());
+        if heard.fetch_add(1, Ordering::Relaxed) < MOST_LINES {
+            said.push(l.trim_end().to_string());
+        }
     })
     .map_err(No::Why)?;
     let log: Log = match end {
         End::Cancelled if (cx.stop)() => return Err(No::Stopped),
+        End::Cancelled if endless() => {
+            return Err(No::Why(format!("{name} พิมพ์ข้อความไม่หยุด จึงไม่ใช่ตัวเข้ารหัส")));
+        }
         End::Cancelled => {
             return Err(No::Why(format!(
                 "{name} ไม่ตอบภายใน {} วินาที จึงใช้ไม่ได้",

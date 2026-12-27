@@ -1,5 +1,6 @@
 //! ค่าที่ต่างจากชุดที่เลือก (BUGS ข้อ 1105 · รายงานข้อ 7.16.2) · คิดตอนแปลงเสร็จแล้วจดไว้ ชุดของผู้ใช้แก้หรือลบทีหลังได้
 //! ชื่อช่องตรงกับหน้าตั้งค่าละเอียด ค่าที่ลง params ใช้ชื่อตรงตัว ค่ากลางใช้ชื่อ bind เช่น rate.crf · เปิดปิดเป็น 1 กับ 0 ไม่ได้ตั้งเป็นว่าง
+use crate::vencode::choice::SoundMode;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -77,7 +78,7 @@ fn in_use(name: &str, now: &EncodeSpec) -> bool {
         "rate.kbps" => mode == "bitrate",
         "rate.sizeMb" => mode == "size",
         "rate.passes" => matches!(mode, "bitrate" | "size"),
-        _ if name.starts_with("audio.spec.") => now.audio.mode == "convert",
+        _ if name.starts_with("audio.spec.") => now.audio.mode == SoundMode::Convert,
         _ => true,
     }
 }

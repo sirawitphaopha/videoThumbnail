@@ -2,6 +2,7 @@
 //! ไฟล์นี้เป็นที่เดียวที่รู้ว่าไฟล์ใหม่ควรมีกี่เฟรม ตัวตรวจผล ตัวคิดขนาด และวิธีจัดเวลาถามจากที่นี่
 //! 🔴 decimate ต้องใส่ dupthresh=100 ให้ทิ้งเฟรมที่เหมือนสุดเสมอ ค่าเดิมเดาว่าฉากเคลื่อนเร็วคือฉากตัดแล้วทิ้งเฟรมจริง หนังเทส 1,440 เฟรมขาดและซ้ำ 66 เฟรม
 //! และถือว่าเฟรมแรกของเรื่องเป็นฉากตัดเสมอ ต้นฉบับที่ถูกบีบจนเฟรมซ้ำไม่เหมือนกันเป๊ะ เฟรมแรกหาย (ลองแล้ว)
+use crate::vencode::choice::{Deint, PaceMode, Scan};
 use std::ops::RangeInclusive;
 use std::path::Path;
 
@@ -115,11 +116,11 @@ impl Pace {
         // ลบเฟรมซ้ำรู้แค่ว่าไม่เกินเดิม
         let p = if f.dedup { p.thinned(0.0) } else { p };
         let Some(rate) = f.fps.rate() else { return p };
-        match f.fps.mode.as_str() {
-            "cfr" | "smooth" => Self::steady(rate),
-            "cap" if p.fits(rate) => p,
-            "cap" if p.grid.is_some() => Self::steady(rate),
-            "cap" => Self {
+        match &f.fps.mode {
+            PaceMode::Cfr | PaceMode::Smooth => Self::steady(rate),
+            PaceMode::Cap if p.fits(rate) => p,
+            PaceMode::Cap if p.grid.is_some() => Self::steady(rate),
+            PaceMode::Cap => Self {
                 avg: p.avg.min(rate.fps()),
                 peak: rate.fps(),
                 ..p.thinned(0.0)
@@ -129,11 +130,11 @@ impl Pace {
     }
 
     fn scanned(self, f: &PictureFilters, v: &VideoTrack) -> Self {
-        match f.scan.as_str() {
-            "ivtc" | "ivtcAnime" if v.vfr => Self::steady(film_grid(v)).times(4, 5),
-            "ivtc" | "ivtcAnime" => self.times(4, 5),
-            "deint" if f.double && f.only_marked => self.times(2, 1).thinned(0.5),
-            "deint" if f.double => self.times(2, 1),
+        match &f.scan {
+            Scan::Ivtc | Scan::IvtcAnime if v.vfr => Self::steady(film_grid(v)).times(4, 5),
+            Scan::Ivtc | Scan::IvtcAnime => self.times(4, 5),
+            Scan::Deint if f.double && f.only_marked => self.times(2, 1).thinned(0.5),
+            Scan::Deint if f.double => self.times(2, 1),
             _ => self,
         }
     }
@@ -189,19 +190,19 @@ fn film_grid(v: &VideoTrack) -> Rational {
 /// แก้สลับเส้นหรือคืนฟิล์ม · tools คือโฟลเดอร์เครื่องมือที่มีไฟล์น้ำหนักของ nnedi
 pub(super) fn scan(f: &PictureFilters, v: &VideoTrack, tools: &Path) -> Vec<String> {
     let mut steps = vec![];
-    if matches!(f.scan.as_str(), "deint" | "ivtc" | "ivtcAnime") && !v.first_field.is_empty() {
+    if matches!(f.scan, Scan::Deint | Scan::Ivtc | Scan::IvtcAnime) && !v.first_field.is_empty() {
         // ต้นฉบับไม่ได้จดว่าครึ่งไหนมาก่อน ตัวกรองจะถือว่าครึ่งบน วัดจากภาพมาแล้วบอกให้
         steps.push(format!("setfield={}", v.first_field));
     }
-    match f.scan.as_str() {
-        "deint" => {
+    match &f.scan {
+        Scan::Deint => {
             if f.only_marked {
                 // ป้ายในไฟล์เชื่อไม่ได้ ให้ดูจากภาพว่าเฟรมไหนมีเส้นหวี
                 steps.push("idet".into());
             }
             steps.push(weave_out(f, v, tools));
         }
-        "ivtc" | "ivtcAnime" => {
+        Scan::Ivtc | Scan::IvtcAnime => {
             if v.vfr {
                 steps.push(format!("fps=fps={}", film_grid(v)));
             }
@@ -216,8 +217,8 @@ pub(super) fn scan(f: &PictureFilters, v: &VideoTrack, tools: &Path) -> Vec<Stri
 fn weave_out(f: &PictureFilters, v: &VideoTrack, tools: &Path) -> String {
     let which = if f.only_marked { "interlaced" } else { "all" };
     let mode = if f.double { "send_field" } else { "send_frame" };
-    match f.deint.as_str() {
-        "nnedi" => format!(
+    match &f.deint {
+        Deint::Nnedi => format!(
             "nnedi=weights={}:deint={which}:field={}",
             path_value(&tools.join(NNEDI_WEIGHTS).to_string_lossy()),
             match (f.double, v.bottom_first()) {
@@ -227,7 +228,7 @@ fn weave_out(f: &PictureFilters, v: &VideoTrack, tools: &Path) -> String {
                 (false, _) => "a",
             }
         ),
-        "yadif" => format!("yadif=mode={mode}:deint={which}"),
+        Deint::Yadif => format!("yadif=mode={mode}:deint={which}"),
         _ => format!("bwdif=mode={mode}:deint={which}"),
     }
 }
@@ -235,10 +236,14 @@ fn weave_out(f: &PictureFilters, v: &VideoTrack, tools: &Path) -> String {
 /// คืนฟิล์ม จับคู่ครึ่งภาพกลับเป็นเฟรมเดิม แก้เฟรมที่ยังมีเส้นหวี แล้วตัดเฟรมซ้ำหนึ่งในห้า
 /// cthresh 9 ที่เป็นค่าเดิมของ ffmpeg เห็นลายละเอียดของภาพเป็นเส้นหวี แตะภาพดี 34 จาก 120 เฟรม 12 ไม่แตะเลย (ลองแล้ว)
 fn film(f: &PictureFilters, v: &VideoTrack) -> Vec<String> {
-    let left = if f.deint == "yadif" { "yadif" } else { "bwdif" };
+    let left = if f.deint == Deint::Yadif {
+        "yadif"
+    } else {
+        "bwdif"
+    };
     // อนิเมะตัดต่อหลังแปลงจังหวะบ่อย ต้องยอมจับคู่ได้มากแบบขึ้น เส้นขอบคมถูกเข้าใจผิดเป็นเส้นหวีง่าย
     // และภาพค้างหลายเฟรม สีที่บีบไม่เท่ากันทำให้เลือกเฟรมซ้ำผิด จึงดูแค่ความสว่าง
-    let (how, decimate) = if f.scan == "ivtcAnime" {
+    let (how, decimate) = if f.scan == Scan::IvtcAnime {
         (
             "mode=pc_n_ub:combmatch=full:cthresh=16",
             "decimate=chroma=0:dupthresh=100",
@@ -290,12 +295,12 @@ pub(super) fn frame_rate(f: &PictureFilters, v: &VideoTrack) -> Option<String> {
         ..f.clone()
     };
     let before = Pace::of(&untouched, v);
-    match f.fps.mode.as_str() {
-        "cfr" => Some(even(before.grid, rate)),
-        "smooth" => Some(format!(
+    match &f.fps.mode {
+        PaceMode::Cfr => Some(even(before.grid, rate)),
+        PaceMode::Smooth => Some(format!(
             "minterpolate=fps={rate}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         )),
-        "cap" => {
+        PaceMode::Cap => {
             if before.fits(rate) {
                 None
             } else if before.grid.is_some() {

@@ -15,9 +15,9 @@ use super::presets::{self, Preset};
 use super::preview::{self as shots, EncodeShot, Shelf};
 use super::queue::{Queue, Sources};
 use super::size::Estimate;
-use super::slots::{self, LOOK, SHOT, Slot, Turn};
+use super::slots::{self, LOOK, SHOT, Slot, Ticket};
 use super::source::{self, SourceInfo};
-use super::spec::{EncodeJob, EncodeResult, Problem};
+use super::spec::{EncodeJob, Problem};
 use super::{Ctx, Step, problems, problems_params, size, target};
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::lock::LockExt;
@@ -98,7 +98,7 @@ pub async fn venc_check(app: AppHandle, job: EncodeJob) -> Result<Vec<Problem>, 
     let tools = crate::app::tools::tools_dir(&app)?;
     let jobs = settings(&app).jobs;
     blocking(move || {
-        let src = source::read(&tools, Path::new(&job.src))?;
+        let src = seen(&tools, &job.src)?;
         let mut found = problems::problems(&job, &src);
         found.extend(problems_params::crowded(&job, jobs));
         Ok(found)
@@ -111,7 +111,7 @@ pub async fn venc_check(app: AppHandle, job: EncodeJob) -> Result<Vec<Problem>, 
 pub async fn venc_command(app: AppHandle, job: EncodeJob) -> Result<String, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
     blocking(move || {
-        let src = source::read(&tools, Path::new(&job.src))?;
+        let src = seen(&tools, &job.src)?;
         preview(&job, &src)
     })
     .await
@@ -136,7 +136,7 @@ pub(super) fn planned(job: &EncodeJob, src: &SourceInfo) -> Result<Vec<Shown>, S
         .collect())
 }
 
-/// ลองเข้ารหัสสี่ช่วงแล้วคาดขนาดกับเวลา · หยุดได้ด้วย venc_stop เลขงานเดียวกัน · เลขงานตรงกับเรื่องในคิว คิวจำผลไว้ให้
+/// ลองเข้ารหัสหลายช่วงทั่วเรื่องแล้วคาดขนาดกับเวลา · หยุดได้ด้วย venc_stop เลขงานเดียวกัน · เลขงานตรงกับเรื่องในคิว คิวจำผลไว้ให้
 #[tauri::command]
 pub async fn venc_estimate(
     app: AppHandle,
@@ -153,20 +153,6 @@ pub async fn venc_estimate(
     Ok(made)
 }
 
-/// แปลงหนึ่งเรื่องจนเสร็จและตรวจผ่าน · ไม่ได้บอกโฟลเดอร์ใช้โฟลเดอร์ในค่าตั้ง
-#[tauri::command]
-pub async fn venc_run(
-    app: AppHandle,
-    id: String,
-    job: EncodeJob,
-) -> Result<EncodeResult, ApplyProblem> {
-    if job.aims() {
-        // ห้ามเริ่มเงียบ ๆ ด้วยเลขที่ไม่เกี่ยวกับคะแนนที่ตั้ง คิวหาให้ก่อนเสมอ
-        return Err(failed("งานที่ตั้งคะแนนไว้ต้องเริ่มจากคิว"));
-    }
-    start(app, id, job, super::run::encode).await
-}
-
 /// หยุดทุกงานของเลขนี้ แปลง คาดขนาด หาขอบดำ และภาพตัวอย่าง
 #[tauri::command]
 pub fn venc_stop(id: &str) {
@@ -180,7 +166,7 @@ pub async fn venc_look(
     path: String,
     id: String,
 ) -> Result<EncodeLook, ApplyProblem> {
-    let turn = Turn::new(&id, LOOK);
+    let turn = Ticket::new(&id, LOOK);
     light(move || {
         let slot = turn.take().ok_or_else(replaced)?;
         let emit = reporter(&app, &id);
@@ -214,7 +200,7 @@ pub(super) fn look_queued(
     })
 }
 
-/// ผลอ่านไฟล์ที่ภาพตัวอย่างกับสวิตช์แบ่งท่อนใช้ ขอหลายสิบครั้งกับไฟล์เดิมไม่ต้องอ่านซ้ำ
+/// ผลอ่านไฟล์ที่ทุกคำสั่งของหน้าตั้งค่าใช้ แก้ค่าทีละตัวขอหลายสิบครั้งกับไฟล์เดิมไม่ต้องอ่านซ้ำ
 static SEEN: LazyLock<Sources> = LazyLock::new(Sources::default);
 
 pub(super) fn seen(tools: &Path, path: &str) -> Result<Arc<SourceInfo>, String> {
@@ -242,7 +228,7 @@ pub async fn venc_preview(
     at: f64,
     id: String,
 ) -> Result<EncodeShot, ApplyProblem> {
-    let turn = Turn::new(&id, SHOT);
+    let turn = Ticket::new(&id, SHOT);
     light(move || {
         let slot = turn.take().ok_or_else(replaced)?;
         let shelf = shelf(&app).map_err(shots::bad)?;

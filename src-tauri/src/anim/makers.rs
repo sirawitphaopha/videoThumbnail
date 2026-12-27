@@ -1,11 +1,12 @@
 //! คำสั่งของเครื่องมือที่ทำไฟล์แต่ละชนิด (BUGS ข้อ 1113 · รายงานข้อ 10.14.11 14.17.6)
 //! GIF ปกติใช้ gifski ซึ่งเลือกสีกับไล่สีเอง · กำหนดจำนวนสีหรือวิธีไล่สีเอง หรือไม่มี gifski ใช้ palettegen กับ paletteuse ของ ffmpeg
 //! 🔴 สามกับดักของ gifski ① ไม่บอกความกว้างแล้วภาพใหญ่ถูกย่อเอง ② เกิน 50 เฟรมต่อวินาทีแล้วภาพยืดช้าลง (pace.rs คุม) ③ ไม่บอกตารางสีแล้วภาพเล็กสีเพี้ยน
+use crate::vencode::args::words;
 use std::path::Path;
 
 use super::feed::Lens;
 use super::press::Machine;
-use super::roll::{Roll, os, words};
+use super::roll::{Roll, os};
 use super::sizing::Size;
 use super::spec::{AnimSpec, Kind, MOST_COLORS};
 

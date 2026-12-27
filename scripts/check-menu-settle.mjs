@@ -114,6 +114,13 @@ const press = (find, ms = 600) =>
         const r = n.getBoundingClientRect();
         return r.bottom > 0 && r.top < innerHeight;
       };
+      // สีที่ปัดเศษต่างกันไม่กี่ระดับ (#b07a90 กับ #b07a8f) ตามองไม่ออก ไม่นับ (BUGS ข้อ 1278.6)
+      const rgb = (c) => /^#[\da-f]{6}$/i.test(c ?? "") && [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+      const far = (o, n) => {
+        const x = rgb(o),
+          y = rgb(n);
+        return x && y ? x.some((v, i) => Math.abs(v - y[i]) > 4) : o !== n;
+      };
       const mo = new MutationObserver((l) => {
         for (const m of l)
           if (shown && live(m.target))
@@ -145,7 +152,7 @@ const press = (find, ms = 600) =>
       mo.disconnect();
       return {
         // การ์ดที่เตรียมไว้ใต้จอได้สีหลังขึ้นจอได้ ไม่มีใครเห็น นับเฉพาะชิ้นที่อยู่บนจอ (BUGS ข้อ 1012.3)
-        สี: L.filter(([a, , o, n, on]) => a !== "data-ov" && o !== n && on).length,
+        สี: L.filter(([a, , o, n, on]) => a !== "data-ov" && on && far(o, n)).length,
         ป้าย: Math.max(0, ...L.filter(([a]) => a === "data-ov").map(([, t]) => Math.round(t - at))),
         จำนวนป้าย: L.filter(([a]) => a === "data-ov").length,
       };

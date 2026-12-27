@@ -2,6 +2,7 @@
 //! ลำดับ อ่านและไล่ค่า → แยกเสียงกับซับ (เฉพาะที่ต้องแยก) → แปลงเสียง → เข้ารหัสภาพ → รวมไฟล์ → ตรวจ → ตั้งชื่อจริง
 //! ภาพกับการรวมไฟล์แยกขั้นกัน ชั้นหลังเปลี่ยนตัวเข้ารหัสเป็น exe ต้นฉบับหรือแบ่งท่อนได้โดยไม่แตะขั้นอื่น
 //! 🔴 ต้นทางอ่านอย่างเดียว · ไม่เขียนทับไฟล์ใด · หยุดหรือล้มตรงไหนก็ไม่เหลือไฟล์ทำค้าง (scratch.rs)
+use crate::vencode::choice::RateMode;
 use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ use super::{Ctx, dynamic, exe, look, problems, setup, size, sound, split, video_
 use crate::app::finish::{ApplyProblem, cancelled, fail, free_name};
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::scene::{SceneJob, coded};
+use crate::vencode::text::size_of;
 
 /// ของที่ทุกขั้นใช้ร่วมกัน
 pub struct Work<'a> {
@@ -145,34 +147,52 @@ fn encode_as(
             segment::doubt(&dir, split.id);
         }
     })?;
-    let ext = if video.container.id == "raw" {
-        video.raw().0
+    let took = |w: &Work| w.before.get() + t0.elapsed().as_secs_f64();
+    deliver(&w, job, done, (&dir, &stem), commands, &took)
+}
+
+/// ตั้งชื่อไฟล์ที่ตรวจผ่านแล้ว แบ่งไฟล์ถ้าตั้งไว้ และสรุปผล
+fn deliver(
+    w: &Work,
+    job: &EncodeJob,
+    done: Made,
+    (dir, stem): (&Path, &str),
+    mut commands: Vec<String>,
+    took: &dyn Fn(&Work) -> f64,
+) -> Result<EncodeResult, ApplyProblem> {
+    let ext = if w.video.container.id == "raw" {
+        w.video.raw().0
     } else {
-        video.container.ext
+        w.video.container.ext
     };
-    let to = (dir.as_path(), stem.as_str(), ext);
-    let made = split::deliver(&w, &done.path, done.checked.frames, to, &mut commands)?;
+    let made = split::deliver(
+        w,
+        &done.path,
+        done.checked.frames,
+        (dir, stem, ext),
+        &mut commands,
+    )?;
     let mut made = made.into_iter().map(|path| MadeFile {
-        size: std::fs::metadata(&path).map_or(0, |m| m.len()),
+        size: size_of(&path),
         path: path.to_string_lossy().to_string(),
     });
     let first = made.next().unwrap_or_default();
     let rest: Vec<MadeFile> = made.collect();
     let total = first.size + rest.iter().map(|f| f.size).sum::<u64>();
-    compare_sizes(&w, total, job);
-    meter.complete();
+    compare_sizes(w, total, job);
+    w.meter.complete();
     Ok(EncodeResult {
         path: first.path,
         size: first.size,
         rest,
-        src_size: src.size,
+        src_size: w.src.size,
         duration: done.checked.duration,
         frames: done.checked.frames,
         damaged: done.damaged,
-        took: before.get() + t0.elapsed().as_secs_f64(),
+        took: took(w),
         commands,
         encoder: done.encoder,
-        notes: notes.into_inner(),
+        notes: w.notes.take(),
         found: None,
         proof: done.checked.proof,
     })
@@ -328,7 +348,7 @@ pub(super) fn settle(from: &Path, dir: &Path, stem: &str, ext: &str) -> Result<P
 /// ใหญ่กว่าเดิมไม่ใช่งานพัง แต่ต้องบอก (รายงานข้อ 7.14.3)
 fn compare_sizes(w: &Work, size: u64, job: &EncodeJob) {
     let rate = &job.spec.video.rate;
-    if rate.mode == "size" && size as f64 > rate.size_mb * 1e6 {
+    if rate.mode == RateMode::Size && size as f64 > rate.size_mb * 1e6 {
         w.note(format!(
             "ไฟล์ออกมา {:.2} MB เกินที่ตั้งไว้ {} MB",
             size as f64 / 1e6,

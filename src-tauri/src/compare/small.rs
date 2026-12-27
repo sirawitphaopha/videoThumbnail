@@ -1,7 +1,8 @@
 //! ภาพเทาเล็กของช่วงหนึ่งในหนัง พร้อมเวลาจริงของทุกเฟรม (แผน encode ชั้น 4.1) · ใช้เลือกเฟรมกับหาเฟรมที่ตรงกัน
 //! เวลาอ่านจาก showinfo ของเฟรมที่ถอดได้จริง ไม่ใช่เวลาที่ขอ
 use super::film::Film;
-use super::tool::{self, Miss, Tool, words};
+use super::tool::{self, Miss, Tool};
+use crate::app::tools::words;
 use crate::grab::hdr::sdr_pre;
 
 /// กว้างกี่จุด เล็กพอให้เกรนกับร่องรอยการบีบหายไป ใหญ่พอให้ขอบดำยังเห็นเป็นแถว
@@ -36,7 +37,7 @@ pub fn high(film: &Film) -> usize {
 
 /// เรียงตามเวลา · threads จำกัดเธรดของตัวถอด 0 คือไม่จำกัด
 pub fn read(tool: &Tool, film: &Film, part: Part, threads: usize) -> Result<Vec<Small>, Miss> {
-    let mut args: Vec<_> = words("-nostdin -hide_banner -nostats -v info").collect();
+    let mut args = words("-nostdin -hide_banner -nostats -v info");
     args.extend(words(&format!("-threads {threads}")));
     let at_time = |at: f64| tool::from(tool.dir, &film.path, at);
     // เวลาของเฟรมในไฟล์ = เวลาที่ showinfo บอก + zero

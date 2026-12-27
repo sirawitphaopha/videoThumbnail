@@ -8,6 +8,7 @@ use super::super::small::field;
 use super::level::Which;
 use super::side::{Take, time_of};
 use super::{Bout, Miss, ScoreKind, Side, Spot};
+use crate::app::tools::words;
 use crate::vencode::Ctx;
 use crate::vencode::proc::{self, End};
 
@@ -17,6 +18,8 @@ const LOG: &str = "partial-vmaf.csv";
 const SAME: f64 = 100.0;
 /// XPSNR อ่านภาพ 10 บิตถูกเฉพาะภาพที่กว้างลงตัวเท่านี้ กว้าง 854 ได้ 5 เดซิเบลทั้งที่จริงได้ 45
 const STRIDE: u32 = 64;
+/// เวลาของทุกเฟรมต้นฉบับที่เข้าตัววัด
+const BASE_TIMES: &str = "base-times.txt";
 /// เฟรมติดกันต่อชุดของ XPSNR
 const RUN: usize = 8;
 /// กว้างตั้งแต่เท่านี้ใช้แบบจำลองของจอ 4K
@@ -52,13 +55,34 @@ pub fn measure(
             )));
         }
     }
-    if kind == ScoreKind::Xpsnr {
-        return Ok(heard.after_a_neighbour(bout.base.beat.max(bout.film.beat)));
-    }
-    let file = bout.cwd.join(LOG);
-    let table = std::fs::read_to_string(&file).map_err(|e| format!("อ่านผลของ VMAF ไม่ได้ {e}"))?;
-    let _ = std::fs::remove_file(&file);
-    Ok(vmaf_table(&table, &heard.times)?)
+    let read = |name: &str| {
+        let file = bout.cwd.join(name);
+        let text = std::fs::read_to_string(&file);
+        let _ = std::fs::remove_file(&file);
+        text.map_err(|e| format!("อ่านผลของ {} ไม่ได้ {e}", kind.title()))
+    };
+    let originals: Vec<f64> = read(BASE_TIMES)?.lines().filter_map(frame_time).collect();
+    let spots = if kind == ScoreKind::Xpsnr {
+        heard.after_a_neighbour(bout.base.beat.max(bout.film.beat))
+    } else {
+        vmaf_table(&read(LOG)?, &heard.times)?
+    };
+    Ok(paired(spots, &originals, bout.film.reach(bout.base)))
+}
+
+/// เวลาของเฟรมจากบรรทัดหัวที่ตัวพิมพ์ของ ffmpeg เขียน
+fn frame_time(line: &str) -> Option<f64> {
+    let line = line.strip_prefix("frame:")?;
+    field(line, "pts:").and_then(time_of)
+}
+
+/// เหลือเฉพาะเฟรมที่ต้นฉบับมีเฟรมเดียวกันจริง กฎเดียวกับ pairs.rs · originals เรียงตามเวลา (AUDIT encode ข้อ 93)
+fn paired(mut spots: Vec<Spot>, originals: &[f64], reach: f64) -> Vec<Spot> {
+    spots.retain(|spot| {
+        let next = originals.partition_point(|at| *at < spot.at - reach);
+        originals.get(next).is_some_and(|at| *at <= spot.at + reach)
+    });
+    spots
 }
 
 fn args(kind: ScoreKind, bout: &Bout) -> Vec<OsString> {
@@ -90,6 +114,10 @@ fn args(kind: ScoreKind, bout: &Bout) -> Vec<OsString> {
         )
     };
     let base_line = base.chain(0, &ready(base, film, 0.0, Which::Base));
+    // ตัวจับคู่ของ ffmpeg เอาเฟรมข้างเคียงมาแทนเฟรมที่ขาด จดเวลาของต้นฉบับไว้คัดคู่ปลอมออก
+    let base_line = format!(
+        "{base_line},metadata=mode=add:key=base:value=1,metadata=mode=print:file={BASE_TIMES}"
+    );
     let film_line = film.chain(base.files(), &ready(film, base, lag, Which::Film));
     let sync = "ts_sync_mode=nearest:shortest=1";
     let meter = if kind == ScoreKind::Vmaf {
@@ -109,7 +137,6 @@ fn args(kind: ScoreKind, bout: &Bout) -> Vec<OsString> {
     let graph = format!(
         "{base_line}[base];{film_line}[film];[film][base]{meter},metadata=mode=print:file=-[out]"
     );
-    let words = |text: &str| -> Vec<OsString> { text.split(' ').map(OsString::from).collect() };
     let mut args = words("-nostdin -hide_banner -nostats -loglevel level+error");
     args.extend(base.input.iter().chain(&film.input).cloned());
     args.extend(["-filter_complex".into(), graph.into()]);
@@ -141,7 +168,7 @@ impl Heard {
     /// เวลาของเฟรมที่เพิ่งถึง
     fn line(&mut self, line: &str) -> Option<f64> {
         if line.starts_with("frame:") {
-            let at = field(line, "pts:").and_then(time_of).unwrap_or(f64::NAN);
+            let at = frame_time(line).unwrap_or(f64::NAN);
             self.times.push(at);
             self.error = 0.0;
             return Some(at).filter(|at| at.is_finite());

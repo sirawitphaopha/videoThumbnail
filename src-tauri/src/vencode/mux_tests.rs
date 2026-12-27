@@ -210,7 +210,7 @@ fn every_audio_kind_in_the_presets_works() {
         (audio("pcm", "ffmpeg"), "mpeg2", "mxf", "pcm_s16le"),
     ] {
         let mut j = job(&src, dir.path(), encoder, container);
-        j.spec.video.rate.mode = crate::vencode::codecs::find(encoder).unwrap().rates[0].into();
+        j.spec.video.rate.mode = crate::vencode::codecs::find(encoder).unwrap().rates[0].clone();
         j.spec.video.rate.crf = 10.0;
         j.spec.audio.mode = "convert".into();
         j.spec.audio.spec = spec;

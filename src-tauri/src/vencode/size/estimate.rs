@@ -1,4 +1,5 @@
 //! คาดขนาดกับเวลาจากการลองเข้ารหัสจริงหลายช่วง แล้วคูณขยายตามความยาว (BUGS ข้อ 1068 1162)
+use crate::vencode::choice::RateMode;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::Path;
@@ -16,6 +17,7 @@ use crate::vencode::run::{Work, check_space};
 use crate::vencode::scratch::Scratch;
 use crate::vencode::source::{PROBE_TIMEOUT, SourceInfo};
 use crate::vencode::spec::{EncodeJob, Rate};
+use crate::vencode::text::{UNTOUCHED, size_of};
 use crate::vencode::{Ctx, Step, card_turn, exe, look, setup, side_files, source, tracks};
 
 /// ขนาดกับเวลาที่คาดจากการลองจริง · คิวจำไว้ในไฟล์ (queue/)
@@ -183,7 +185,7 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
     let spots = windows(job.cut.map_or(0.0, |c| c[0]), secs);
     weigh_sound(&mut src, cx.tools, &spots);
     let v = VideoJob::new(job, &src).map_err(tool)?;
-    exe::confirm(&v, cx, "ไฟล์ต้นฉบับไม่ถูกแตะ")?;
+    exe::confirm(&v, cx, UNTOUCHED)?;
     let t = tracks::resolve(job, &src, v.container);
     let other = known_bytes(&src, &t, job.cut);
     if v.codec.is_copy() {
@@ -195,7 +197,7 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
         cut: spots.first().copied(),
         ..job.clone()
     };
-    check_space(need_bytes(&v, &one, &t, None), cx.work, "ไฟล์ต้นฉบับไม่ถูกแตะ")?;
+    check_space(need_bytes(&v, &one, &t, None), cx.work, UNTOUCHED)?;
     let scratch = Scratch::new(cx.work, "estimate", cx.work).map_err(tool)?;
     let mut tried = vec![];
     for (i, spot) in spots.iter().enumerate() {
@@ -274,7 +276,7 @@ fn try_spot(
     let to = out.to_string_lossy();
     let order = part.order(Pass::Single, kbps, &to);
     let Some(_turn) = card_turn::wait(part.codec, cx) else {
-        return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
+        return Err(cancelled(UNTOUCHED, None));
     };
     let t0 = std::time::Instant::now();
     let ran = order
@@ -291,13 +293,13 @@ fn try_spot(
         .map_err(tool)?;
     let p = ran.progress;
     match ran.end {
-        End::Cancelled => return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
+        End::Cancelled => return Err(cancelled(UNTOUCHED, None)),
         End::Failed(f) => {
             return Err(tool(order.why(f).line()));
         }
         End::Done(_) => {}
     }
-    let bytes = std::fs::metadata(&out).map_or(0, |m| m.len());
+    let bytes = size_of(&out);
     if p.frame == 0 {
         return Err(tool(format!("ลองที่ {:.0} วินาทีแล้วไม่ได้ภาพ", spot[0])));
     }
@@ -356,9 +358,9 @@ fn sum_up(tried: &[Tried], v: &VideoJob, rounds: usize, secs: f64, other: u64) -
 /// ตั้งบิตเรตหรือขนาดไว้แล้ว ขนาดรู้จากที่ตั้ง ที่ลองบอกได้แค่ความเร็ว · planned คือขนาดทั้งไฟล์ตามบิตเรตของภาพ
 /// ที่ลองได้เล็กกว่ายังบอกเป็นช่วงต่ำ ภาพนิ่งหรือดำใช้ไม่ถึงที่ตั้งได้จริง (AUDIT encode ข้อ 31)
 fn as_set(e: Estimate, rate: &Rate, planned: u64) -> Estimate {
-    let (bytes, high) = match rate.mode.as_str() {
-        "bitrate" => (planned, planned + planned / LOOSE),
-        "size" => {
+    let (bytes, high) = match &rate.mode {
+        RateMode::Bitrate => (planned, planned + planned / LOOSE),
+        RateMode::Size => {
             let limit = (rate.size_mb * 1e6) as u64;
             (planned.min(limit), limit)
         }

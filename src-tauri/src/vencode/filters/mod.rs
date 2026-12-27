@@ -4,6 +4,7 @@
 //! → สีเป็นขั้น คม สี LUT → เฟรมเรต → ซับ โลโก้ ข้อความ → เข้าออกจอดำ → เติมขอบ → รูปแบบภาพ → ป้ายสี
 //! สองที่ต่างจากที่ตกลงไว้ แก้บล็อกมาก่อนตัดขอบเพราะรอยต่อบล็อกนับจากมุมภาพเดิม · เฟรมเรตมาก่อนซับเพราะตัวแทรกเฟรมทำตัวหนังสือบิด
 //! 🔴 ปิดทุกตัวแล้วกราฟต้องเหมือนก่อนมีตัวกรองทุกตัวอักษร · ภาพตัวอย่างกับการลองคาดขนาดใช้กราฟเดียวกับตอนแปลงจริง ต่างแค่ Clock.lead
+use crate::vencode::choice::Hdr;
 use std::path::Path;
 
 use super::codecs::Format;
@@ -71,7 +72,7 @@ impl Picture<'_> {
 
     /// แปลงเป็นภาพธรรมดาจริงไหม ต้นฉบับไม่ใช่ HDR ไม่ต้องทำอะไร
     pub fn makes_sdr(&self) -> bool {
-        self.video.hdr == "sdr" && self.src.is_hdr()
+        self.video.hdr == Hdr::Sdr && self.src.is_hdr()
     }
 
     /// ช่วงของกราฟที่แปลง HDR เป็นภาพธรรมดา ว่างคือไม่ได้แปลง
@@ -237,12 +238,12 @@ impl Picture<'_> {
         let long = |v: f64| Some(v).filter(|v| v.is_finite() && *v > 0.0);
         let mut steps = vec![];
         if let Some(d) = long(f.fade_in) {
-            steps.push(format!("fade=t=in:st=0:d={}", plain(d)));
+            steps.push(format!("fade=t=in:st=0:d={}", six_places(d)));
         }
         if let Some(d) = long(f.fade_out) {
             let frame = 1.0 / self.pace().avg.max(1.0);
             let from = (clock.secs - d - frame).max(0.0);
-            steps.push(format!("fade=t=out:st={from:.6}:d={}", plain(d)));
+            steps.push(format!("fade=t=out:st={from:.6}:d={}", six_places(d)));
         }
         steps
     }
@@ -362,7 +363,7 @@ pub fn path_value(path: &str) -> String {
 }
 
 /// เลขที่ไม่มีทศนิยมเขียนแบบไม่มีจุด ทศนิยมเหลือไม่เกินหกตำแหน่ง
-fn plain(v: f64) -> String {
+fn six_places(v: f64) -> String {
     let text = format!("{v:.6}");
     text.trim_end_matches('0').trim_end_matches('.').to_string()
 }

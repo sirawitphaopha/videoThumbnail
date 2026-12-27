@@ -141,6 +141,33 @@ fn uneven_films_follow_real_time() {
     );
 }
 
+/// ฉากจบด้วยภาพค้างหนึ่งวินาที ภาพเดียวต้องได้ครบทุกเฟรมของช่วงที่ค้าง ไม่บอกว่าหนังเสีย (AUDIT encode ข้อ 99)
+#[test]
+fn a_held_last_frame_fills_the_rest_of_the_range() {
+    let room = Room::new();
+    let source = numbers("320x180", "24", 2.0);
+    for name in ["ค้าง.mkv", "ค้าง.mp4"] {
+        let out = room.path().join(name);
+        // เฟรมสุดท้ายขึ้นที่ 2.4375 เสียงยาวต่อถึง 3.4375
+        ffmpeg(
+            &format!(
+                "-f lavfi -i {source},settb=1/1000,setpts=if(lt(N\\,24)\\,N\\,24+(N-24)*1.5)/24/TB -f lavfi -i sine=d=3.4375 -fps_mode passthrough -enc_time_base:v 1:1000 {X264} -c:a aac @"
+            ),
+            &[&out],
+        );
+        assert!(info(&out).video.vfr);
+        let mut s = spec(Kind::Gif, 2.0, 3.4);
+        s.fps.mode = FpsMode::Own;
+        s.fps.value = 12.0;
+        let shown = (0..17).map(|slot| (40 + slot * 4 / 3).min(47));
+        assert_eq!(
+            numbers_of(&room, &out, &s),
+            shown.collect::<Vec<_>>(),
+            "{name}"
+        );
+    }
+}
+
 /// สีแดงของหนัง HD ต้องไม่เพี้ยนไปทาง BT.601 และไฟล์ช่วงเต็มต้องไม่ซีด
 #[test]
 fn colors_stay_put() {

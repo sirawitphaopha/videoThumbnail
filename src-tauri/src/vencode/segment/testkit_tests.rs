@@ -162,8 +162,11 @@ pub fn folder_of(out: &Path) -> PathBuf {
 }
 
 pub fn piece_count(made: &EncodeResult) -> usize {
-    let pieces = made.commands.iter().filter(|c| c.contains("-frames:v"));
-    pieces.count()
+    let first = made.commands.iter().position(|c| c.contains("-frames:v"));
+    first.map_or(0, |n| {
+        let rest = made.commands.get(n + 1);
+        1 + rest.map_or(0, |line| line.matches(" เริ่ม ").count())
+    })
 }
 
 /// หมายเหตุที่ไม่ควรมี · หนังตัวอย่างเล็กมาก ไฟล์ใหม่ใหญ่กว่าต้นฉบับเป็นเรื่องปกติ

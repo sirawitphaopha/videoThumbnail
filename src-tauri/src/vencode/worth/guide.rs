@@ -3,6 +3,7 @@
 use super::super::codecs;
 use super::super::history::Encoded;
 use super::sound;
+use crate::vencode::choice::{RateMode, SoundMode};
 
 /// ชนิดที่คิดให้
 pub const TO: &str = "H.265";
@@ -58,7 +59,7 @@ impl Guide {
 /// ไฟล์ที่แปลงจริงใช้บิตเป็นกี่เท่าของตาราง · ใช้ได้เฉพาะ H.265 ทั้งเรื่องที่คุมด้วยคุณภาพ ตั้งขนาดหรือบิตเรตเองไม่ได้บอกว่าภาพต้องใช้เท่าไหร่
 fn share(e: &Encoded) -> Option<f64> {
     let codec = codecs::find(&e.spec.video.encoder)?;
-    let by_quality = codec.format == TO && e.spec.video.rate.by() == "crf";
+    let by_quality = codec.format == TO && e.spec.video.rate.by() == RateMode::Crf;
     let whole = e.cut.is_none() && !e.joined && !e.result.damaged;
     let (frames, seconds) = (e.result.frames as f64, e.result.duration);
     if !(by_quality && whole) || frames <= 0.0 || seconds.is_nan() || seconds <= 0.0 {
@@ -78,7 +79,7 @@ fn seen(e: &Encoded) -> Option<(f64, f64)> {
     }
     let picture = &e.spec.picture;
     let same_size = picture.short == 0 && picture.aspect.is_empty() && !picture.filters.pad.any();
-    let same_sound = e.spec.audio.mode == "copy" && e.tracks.iter().all(|t| t.keep);
+    let same_sound = e.spec.audio.mode == SoundMode::Copy && e.tracks.iter().all(|t| t.keep);
     let before = e.before.as_ref().filter(|_| same_size && same_sound)?;
     let cut = e.crop.unwrap_or_default();
     let wide = before.width.checked_sub(cut.across())?;

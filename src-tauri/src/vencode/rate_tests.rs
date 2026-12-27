@@ -77,7 +77,7 @@ fn steps_too_fine_to_matter_do_not_start() {
 fn the_smallest_step_changes_the_picture() {
     let dir = TempDir::new("venc-step");
     let src = clip(dir.path(), "ต้นฉบับ.mkv", "yuv420p");
-    let fine = |c: &&Codec| c.hardware.is_empty() && c.takes("crf") && c.crf.step < 1.0;
+    let fine = |c: &&Codec| c.hardware.is_empty() && c.takes(&"crf".into()) && c.crf.step < 1.0;
     let list: Vec<&Codec> = table().codecs.iter().filter(fine).collect();
     assert!(list.len() >= 5, "{}", list.len());
     let bad = try_all(&list, |c| {

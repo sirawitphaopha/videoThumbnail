@@ -2,19 +2,19 @@
 //! ถอดทั้งเรื่อง นับเฟรม นับแทร็ก ดูความยาว ป้ายสี และเวลาเริ่มของภาพเทียบเสียง · lossless เทียบลายนิ้วมือของภาพทุกเฟรมกับต้นฉบับ
 //! แล้วเทียบเสียงกับซับทุกแทร็กกับต้นฉบับ ได้เป็นใบตรวจ (proof.rs)
 //! ไม่ผ่านแล้วไฟล์ใหม่ถูกลบพร้อมโฟลเดอร์ชั่วคราว ไม่มีไฟล์เสียหลุดออกไปเป็นชื่อจริง · ต้นฉบับอ่านอย่างเดียว
-use std::ffi::OsString;
+use crate::vencode::choice::{Hdr, RateMode};
 use std::io::{BufRead, BufReader};
 use std::ops::RangeInclusive;
 use std::path::Path;
 
 use super::args::{head, words};
-use super::problems::count_text;
 use super::proc::{self, End, Log, Progress};
 use super::proof;
 use super::run::Work;
 use super::source::{self, SourceInfo};
 use super::tracks::audio_label;
 use crate::app::finish::{ApplyProblem, fail};
+use crate::vencode::text::count_text;
 
 /// ภาพกับเสียงคลาดกันเกินนี้ถือว่าเลื่อน · น้อยกว่าหนึ่งเฟรมของหนัง
 const MAX_DRIFT: f64 = 0.03;
@@ -126,7 +126,7 @@ fn picture_differs(w: &Work, new: &SourceInfo) -> Vec<String> {
         ));
     }
     // ค่าของจุดภาพตรงกันแต่ป้ายช่วงผิด เปิดแล้วดำไม่สนิทหรือมืดเกิน
-    let exact = w.spec.video.rate.mode == "lossless" && w.compares_exactly();
+    let exact = w.spec.video.rate.mode == RateMode::Lossless && w.compares_exactly();
     if exact && src.range == "pc" && v.range != "pc" {
         why.push("ป้ายบอกช่วงสีหายไป ภาพจะมืดหรือซีดกว่าต้นฉบับ".into());
     }
@@ -165,7 +165,7 @@ fn color_notes(w: &Work, new: &SourceInfo) {
     if !src.max_cll.is_empty() && v.max_cll.is_empty() {
         w.note("ค่า MaxCLL ไม่ติดไปไฟล์ใหม่".into());
     }
-    if src.plus && !v.plus && w.spec.video.hdr == "keep" {
+    if src.plus && !v.plus && w.spec.video.hdr == Hdr::Keep {
         w.note("ข้อมูล HDR10+ รายฉากไม่ติดไป ไฟล์ใหม่เป็น HDR10".into());
     }
 }
@@ -215,7 +215,8 @@ fn drifts(w: &Work, new: &SourceInfo, want: &Expected) -> Vec<Option<f64>> {
 
 /// ถอดทั้งเรื่อง คืนจำนวนเฟรม กับเทียบทุกจุดกับต้นฉบับแล้วไหม
 fn decode(w: &Work, file: &Path, want: &Expected) -> Result<(u64, bool), ApplyProblem> {
-    let exact = w.spec.video.rate.mode == "lossless" && w.compares_exactly() && !want.reframed;
+    let exact =
+        w.spec.video.rate.mode == RateMode::Lossless && w.compares_exactly() && !want.reframed;
     let hashes = if exact { Some("partial-new.txt") } else { None };
     let phase = "กำลังตรวจไฟล์ใหม่";
     let (frames, log) = read_all(w, file, 0, "0:V:0", hashes, phase)?;
@@ -289,8 +290,7 @@ fn check_sound(w: &Work, file: &Path) -> Result<(), ApplyProblem> {
 }
 
 fn finish(w: &Work, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Log, ApplyProblem> {
-    let os: Vec<OsString> = args.iter().map(OsString::from).collect();
-    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &os, on_line)
+    let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", args, on_line)
         .map_err(|e| bad(w, "ตรวจไฟล์ใหม่ไม่ได้", vec![e]))?;
     match end {
         End::Done(log) => Ok(log),

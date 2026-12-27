@@ -1,9 +1,10 @@
 //! ขอบดำที่ถูกตัดไปอยู่ตรงไหนของภาพเดิม (แผน encode ชั้น 4.2) · โปรแกรมอื่นตัดบนกับล่างไม่เท่ากันบ่อย ถือว่าอยู่กลางแล้วภาพเหลื่อมหนึ่งจุด คะแนนตกทั้งเรื่อง
 //! บีบภาพเหลือ 16 ช่องในแนวที่ไม่ถูกตัด แล้วเลื่อนข้างที่เล็กกว่าไปทีละจุดหาที่ที่ต่างกันน้อยสุด ดูหลายจุดทั่วเรื่องรวมกัน
 use super::super::Size;
-use super::super::tool::{self, words};
+use super::super::tool::{self};
 use super::level::Trim;
 use super::{Film, Miss, Tool, many};
+use crate::app::tools::words;
 use crate::grab::hdr::sdr_pre;
 
 /// ดูกี่จุดทั่วเรื่อง ฉากมืดบอกตำแหน่งไม่ได้
@@ -56,7 +57,7 @@ pub fn find(
 
 /// ความสว่างของเฟรมหนึ่ง แถวละ LANES ช่อง เรียงไปตามแนวที่ถูกตัด
 fn lanes(tool: &Tool, film: &Film, at: f64, tall: bool, long: u32) -> Result<Vec<u8>, Miss> {
-    let mut args: Vec<_> = words("-nostdin -hide_banner -v error").collect();
+    let mut args = words("-nostdin -hide_banner -v error");
     args.extend(tool::from(tool.dir, &film.path, at - film.beat() / 2.0));
     let light = if film.color().hdr {
         sdr_pre(&film.color())

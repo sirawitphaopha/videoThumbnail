@@ -5,6 +5,7 @@ use super::super::exe;
 use super::super::fields;
 use super::super::spec::{EncodeSpec, VideoSpec};
 use super::LabVary;
+use crate::vencode::choice::RateMode;
 
 /// ระดับที่ลองได้มากสุด
 const MOST: usize = 5;
@@ -82,22 +83,22 @@ fn with(spec: &EncodeSpec, field: &str, value: &str) -> Result<EncodeSpec, Strin
     match field {
         "rate.crf" => {
             rate.crf = number()?;
-            rate.mode = "crf".into();
+            rate.mode = RateMode::Crf;
         }
         "rate.kbps" => {
             rate.kbps = count()?;
-            rate.mode = "bitrate".into();
+            rate.mode = RateMode::Bitrate;
         }
         "rate.sizeMb" => {
             rate.size_mb = number()?;
-            rate.mode = "size".into();
+            rate.mode = RateMode::Size;
         }
         "rate.mode" => rate.mode = value.into(),
         "rate.passes" => rate.passes = small()?,
         "rate.maxKbps" => rate.max_kbps = count()?,
         "rate.bufKbps" => rate.buf_kbps = count()?,
-        "rate.lossless" if value == "1" => rate.mode = "lossless".into(),
-        "rate.lossless" if rate.mode == "lossless" => rate.mode = "crf".into(),
+        "rate.lossless" if value == "1" => rate.mode = RateMode::Lossless,
+        "rate.lossless" if rate.mode == RateMode::Lossless => rate.mode = RateMode::Crf,
         "rate.lossless" => {}
         "bits" => video.bits = small()?,
         "chroma" => video.chroma = value.into(),

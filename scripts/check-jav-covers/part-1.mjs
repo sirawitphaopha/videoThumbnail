@@ -102,7 +102,8 @@ ok(dlg.titleAlign, "378 ชื่อเรื่องชิดซ้าย ไ�
 ok(dlg.srcUnder, "380 ป้ายแหล่งข้อมูลอยู่ใต้ปุ่มดึงซ้ำ");
 ok(dlg.thumbs >= 15, "386 เปิดหน้าต่างแล้วเห็นปกที่เตรียมไว้", `${dlg.thumbs}`);
 // ข้อ 410 ปุ่มตั้งค่าปกเปิดการ์ดตรวจทานซ้อนบนหน้าต่างนี้ ปิดแล้วอยู่ที่เดิม
-await ev(() => document.querySelector("[data-jav-cover-set]")?.click());
+// แถวแรกเป็นเรื่องที่ยังไม่มีปกได้ ปุ่มของเรื่องนั้นกดไม่ได้ตามที่ตั้งใจ (BUGS ข้อ 1280)
+await ev(() => document.querySelector("[data-jav-cover-set]:not([aria-disabled])")?.click());
 await sleep(1200);
 const sub = await ev(() => ({
   dialogs: document.querySelectorAll("[role=dialog]").length,
@@ -128,12 +129,30 @@ ok(
     .map((m) => m.studio)
     .join(" · "),
 );
-const noActIds = new Set(metas.filter((m) => m.actresses.length === 0).map((m) => m.movieId));
-const noAct = await ev(() => document.querySelectorAll("[data-jav-noact]").length);
+// ชั้นวาดเฉพาะแถวใกล้จอ และป้ายนี้อยู่ในแผงรายละเอียด จึงค้นทีละเรื่องแล้วเลือกดู (BUGS ข้อ 1280)
+const noAct = metas
+  .filter((m) => m.actresses.length === 0 && m.code && lib.movies.some((x) => x.id === m.movieId))
+  .slice(0, 3);
+const shelfSearch = (t) =>
+  ev(
+    new Function(
+      `const i = document.querySelector(".sb-field input, input.sb-field"); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ${JSON.stringify(t)}); i.dispatchEvent(new Event("input", { bubbles: true })); return true;`,
+    ),
+  );
+const told = [];
+for (const m of noAct) {
+  await shelfSearch(m.code);
+  await sleep(900);
+  await ev(() => document.querySelector(".book")?.click());
+  await sleep(700);
+  told.push(await ev(() => document.querySelectorAll("[data-jav-noact]").length));
+}
+await shelfSearch("");
+await sleep(600);
 ok(
-  noAct === [...noActIds].filter((id) => lib.movies.some((m) => m.id === id)).length,
-  "394.1 การ์ดที่ไม่มีนักแสดงขึ้นว่า ไม่ระบุนักแสดง ครบทุกใบ",
-  `${noAct} ใบ`,
+  told.every((n) => n === 1),
+  "394.1 เรื่องที่ไม่มีนักแสดง แผงรายละเอียดขึ้นว่า ไม่ระบุนักแสดง",
+  `${told.filter((n) => n === 1).length} จาก ${noAct.length} เรื่อง`,
 );
 const barH = await ev(() => [
   ...new Set([...document.querySelectorAll(".javbar button")].map((b) => Math.round(b.getBoundingClientRect().height))),
@@ -262,7 +281,9 @@ const rv = await ev(() => {
   const card = document.querySelector("[data-jcov-review]");
   return {
     head: card?.querySelector("h3") ? "h3" : card?.querySelector("h2") ? "h2" : "ไม่มี",
-    cards: document.querySelectorAll("[data-jcov]").length,
+    // ใบไกลจอเป็นกล่องเปล่า นับทุกใบจากรายการ ส่วนของในใบดูเฉพาะใบที่วาดแล้ว (BUGS ข้อ 1278.2)
+    cards: document.querySelector("[data-jcov-review] .jcov-grid").children.length,
+    drawn: document.querySelectorAll("[data-jcov]:has([data-jcov-acts])").length,
     noIcon: [...document.querySelectorAll("[data-jcov] button.btn")].filter(
       (b) => !b.closest("[role=dialog]") && !b.querySelector("svg"),
     ).length,
@@ -281,7 +302,7 @@ const rv = await ev(() => {
 ok(rv.head === "h3", "379 หัวการ์ดเป็น h3 แบบการ์ดอื่นในหน้าตั้งค่า", rv.head);
 ok(rv.cards >= 15, "370.11 การ์ดตรวจทานอย่างน้อย 15", `${rv.cards}`);
 ok(rv.noIcon === 0, "381 ทุกปุ่มในการ์ดมีไอคอน", `${rv.noIcon} ปุ่มไม่มี`);
-ok(rv.boxes >= 15, "370.11 ไฮไลต์กรอบที่ครอปทุกการ์ด", `${rv.boxes}`);
+ok(rv.drawn >= 4 && rv.boxes >= rv.drawn, "370.11 ไฮไลต์กรอบที่ครอปทุกการ์ด", `${rv.boxes} จาก ${rv.drawn} ใบที่วาด`);
 const actsAligned = await ev(() => {
   const cards = [...document.querySelectorAll("[data-jcov]")];
   const byTop = new Map();
@@ -300,7 +321,7 @@ const res414 = await ev(() =>
   ),
 );
 ok(
-  res414.length >= 15 &&
+  res414.length >= 4 &&
     res414.some((l) => l.length === 2) &&
     res414.every((l) => l.length >= 1 && l.length <= 2 && l.every((t) => /^\d+ × \d+$/.test(t))),
   "414 ใต้ภาพเต็มกับปกตั้งบอกความละเอียดทุกการ์ด",
@@ -344,7 +365,7 @@ const s2 = stu420 ? await typeSearch(stu420.toLowerCase()) : [one420];
 ok(s2.includes(one420) && lab420.length > 0, "420 ค้นด้วยชื่อค่าย เจอเรื่องของค่ายนั้น", `${s2.length} เรื่อง`);
 const s3 = await typeSearch("");
 ok(s3.length === s0, "420 ล้างคำค้นแล้วการ์ดกลับมาครบ", `${s3.length} จาก ${s0}`);
-ok(rv.arrows >= 15 && rv.arrowBetween, "400 ลูกศรอยู่ระหว่างภาพเต็มกับปกตั้งทุกการ์ด", `${rv.arrows}`);
+ok(rv.arrows === rv.drawn && rv.arrowBetween, "400 ลูกศรอยู่ระหว่างภาพเต็มกับปกตั้งทุกการ์ด", `${rv.arrows}`);
 ok(rv.tickBox === 0, "400 ปุ่มปกที่ใช้อยู่ไม่มี ✓ คู่กับไอคอนรูปทรง", `${rv.tickBox}`);
 ok(prefixRows413.rows >= 25, "373.1 ตารางเลขค่ายอยู่ในหน้าตั้งค่า", `${prefixRows413.rows}`);
 await clickOn(`[...document.querySelectorAll("[data-jcov] button")].find((b) => b.textContent.includes("ครอปละเอียด"))`);
@@ -398,7 +419,6 @@ export {
   dlg,
   sub,
   metas,
-  noActIds,
   noAct,
   barH,
   openDd,

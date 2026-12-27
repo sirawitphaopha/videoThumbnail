@@ -27,3 +27,16 @@ fn minimized_size_keeps_last_real_size() {
     // ย่อตั้งแต่ยังไม่เคยเห็นขนาดจริง ส่งของเดิม ไม่ส่งขนาดศูนย์
     assert_eq!(size_to_pass(true, mini, 0), (mini, 0));
 }
+
+/// AUDIT encode ข้อ 92 · เธรดให้คะแนนต้องหลีกทางให้โปรแกรมอื่น และไม่กระทบเธรดอื่น
+#[test]
+fn a_lowered_thread_stays_alone() {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadPriority};
+    let rank = || unsafe { GetThreadPriority(GetCurrentThread()) };
+    let ranks = [true, false].map(|idle| {
+        let lowered = std::thread::spawn(move || (lower_this_thread(idle), rank()));
+        lowered.join().unwrap()
+    });
+    assert_eq!(ranks, [(true, -2), (true, -1)]);
+    assert_eq!(rank(), 0);
+}

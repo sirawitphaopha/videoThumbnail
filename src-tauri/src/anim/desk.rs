@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 
 use super::Miss;
-use super::make::{Order, Piece, make, remarks};
+use super::make::{Order, make, remarks};
 use super::makers::Maker;
 use super::plan::Plan;
 use super::roll::{self, Roll};
@@ -15,7 +15,7 @@ use super::spec::{AnimSpec, Play};
 use crate::app::finish::free_name;
 use crate::app::lock::LockExt;
 use crate::cover::poster_image::unique;
-use crate::cover::rename::{check_name, move_no_replace};
+use crate::cover::rename::{check_new_name, settle};
 use crate::vencode::Ctx;
 use crate::vencode::queue::Sources;
 use crate::vencode::scratch::Scratch;
@@ -109,7 +109,7 @@ impl Desk {
         };
         let piece = make(&order, cx, &scratch, &|_| {})?;
         let file = shelf.join(format!("try-{}.{}", unique(), spec.kind.ext()));
-        settle(&piece, || file.clone())?;
+        settle(&piece.file, || file.clone())?;
         self.show(ask.id, &file, cx)?;
         Ok(Tried {
             file: file.to_string_lossy().into(),
@@ -130,11 +130,7 @@ impl Desk {
     ) -> Result<Made, Miss> {
         let fresh = !dir.exists();
         let name = name.trim();
-        // ชื่อซ้ำไม่นับเป็นข้อผิด เทียบกับชื่อที่ไม่มีจริง
-        check_name(&dir.join("partial-none.partial-none"), name).map_err(|p| {
-            let all = [Some(p.title), p.detail];
-            all.into_iter().flatten().collect::<Vec<_>>().join(" ")
-        })?;
+        check_new_name(dir, name)?;
         let plan = Plan::new(ask.spec, self.source(ask.path, cx.tools)?)?;
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("สร้างโฟลเดอร์เก็บภาพ {} ไม่ได้ {e}", dir.display()))?;
@@ -171,7 +167,7 @@ impl Desk {
         };
         let piece = make(&order, cx, &scratch, &|v| done(from + v * (1.0 - from)))?;
         let wanted = PathBuf::from(format!("{name}.{}", spec.kind.ext()));
-        let file = settle(&piece, || free_name(dir, &wanted))?;
+        let file = settle(&piece.file, || free_name(dir, &wanted))?;
         let mut notes = remarks(spec, plan.size, cx);
         notes.extend(piece.notes.iter().cloned());
         done(1.0);
@@ -271,19 +267,6 @@ fn part_of(spec: &AnimSpec, plan: &Plan, maker: Maker) -> Option<AnimSpec> {
         part.to = spec.from + few * each;
     }
     Some(part)
-}
-
-/// ย้ายไฟล์ที่ตรวจแล้วออกจากโฟลเดอร์ชั่วคราวโดยไม่ทับของใคร · สองงานเสร็จพร้อมกันได้คนละชื่อ
-fn settle(piece: &Piece, to: impl Fn() -> PathBuf) -> Result<PathBuf, String> {
-    for _ in 0..20 {
-        let to = to();
-        match move_no_replace(&piece.file, &to) {
-            Ok(()) => return Ok(to),
-            Err(p) if p.kind == "duplicate" => {}
-            Err(p) => return Err(format!("ตั้งชื่อไฟล์ใหม่ไม่ได้ {}", p.title)),
-        }
-    }
-    Err("ตั้งชื่อไฟล์ใหม่ไม่ได้ มีไฟล์ชื่อนี้เกิดขึ้นตลอด".into())
 }
 
 #[cfg(test)]

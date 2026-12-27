@@ -249,7 +249,7 @@ fn a_queue_from_before_this_opens_unchanged() {
     let rate = &item.job.spec.video.rate;
     assert_eq!(
         (rate.by(), rate.crf, rate.aim(), item.job.aims()),
-        ("crf", 18.0, None, false)
+        ("crf".into(), 18.0, None, false)
     );
     assert_eq!(item.found, None);
     let saved = serde_json::to_value(rate).unwrap();

@@ -275,7 +275,7 @@ fn half_a_film_is_never_remembered_as_the_whole() {
     assert_eq!(b.ask(&film, 0.0, 600.0, 600), Err(Miss::Slow));
     b.ask(&film, 0.0, 700.0, 700).unwrap();
     let start = Instant::now();
-    while b.waves.whole.lock().unwrap().contains_key(&print) {
+    while b.waves.whole.lock().unwrap().get(&print).is_some() {
         assert!(start.elapsed() < Duration::from_secs(120), "ยังจำไว้");
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -290,6 +290,43 @@ fn half_a_film_is_never_remembered_as_the_whole() {
     assert_eq!(loud(&wave), (650, 650));
 }
 
+/// ไดรฟ์เครือข่ายหลุด ท่อเปิดอยู่แต่ไม่มีอะไรมา · ซูมใหม่หรือนานเกินไปต้องเลิกเอง ที่มาก่อนหน้านั้นครบทุกตัวอย่าง
+#[test]
+fn a_drive_that_stops_answering_does_not_hold_the_request() {
+    use std::io::Write;
+    let (sound, mut drive) = std::io::pipe().unwrap();
+    drive.write_all(&[1, 2, 3]).unwrap();
+    let mut got = vec![];
+    let start = Instant::now();
+    let slow = follow(
+        sound,
+        &mut |b| got.extend_from_slice(b),
+        &|| false,
+        Duration::from_millis(300),
+    );
+    assert_eq!((slow, got), (Err(Miss::Slow), vec![1, 2]));
+    let (sound, _drive) = std::io::pipe().unwrap();
+    let asked = Instant::now();
+    let over = || asked.elapsed() > Duration::from_millis(100);
+    let stopped = follow(sound, &mut |_| {}, &over, Duration::from_secs(60));
+    assert_eq!(stopped, Err(Miss::Stopped));
+    assert!(start.elapsed() < Duration::from_secs(10));
+}
+
+/// เปิดฉากหลายสิบเรื่องในรอบเดียว แรมไม่โตตาม · เรื่องที่เพิ่งใช้อยู่ต่อ
+#[test]
+fn only_the_last_few_films_stay_in_memory() {
+    let mut held = Recent::default();
+    for n in 0..HELD {
+        held.put(&n.to_string(), &Arc::default());
+    }
+    assert!(held.get("0").is_some());
+    held.put("ใหม่", &Arc::default());
+    assert_eq!(held.0.len(), HELD);
+    assert!(held.get("0").is_some() && held.get("ใหม่").is_some());
+    assert!(held.get("1").is_none());
+}
+
 #[test]
 fn a_film_that_cannot_be_read_is_told_once() {
     let b = bench();
@@ -298,7 +335,7 @@ fn a_film_that_cannot_be_read_is_told_once() {
         end: Some(Err("ไฟล์เสีย".into())),
     }));
     let film = beep(&b.dir, "a.mkv", 4, 2.0);
-    b.waves.whole.lock().unwrap().insert(print_of(&film), whole);
+    b.waves.whole.lock().unwrap().put(&print_of(&film), &whole);
     let far = b.ask(&film, 0.0, 700.0, 70);
     assert_eq!(far, Err(Miss::Broken("ไฟล์เสีย".into())));
     // ช่วงสั้นยังลองอ่านเอง

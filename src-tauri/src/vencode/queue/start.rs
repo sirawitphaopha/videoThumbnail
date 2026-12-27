@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use super::intake::Read;
-use super::space::Sources;
+use super::space::ReadNow;
 use super::{EncodeItem, EncodeState, Queue, QueueProblem};
 use crate::app::lock::LockExt;
 use crate::vencode::EncodeSet;
@@ -57,7 +57,7 @@ impl Queue {
     }
 
     /// อ่านไฟล์ของเรื่องที่จะทำให้ครบ ไฟล์ที่ไม่เปลี่ยนใช้ผลที่จำไว้
-    fn read_waiting(&self, ids: Option<&[String]>) -> Result<Sources, QueueProblem> {
+    fn read_waiting(&self, ids: Option<&[String]>) -> Result<ReadNow, QueueProblem> {
         let todo: Vec<_> = self
             .waiting(ids)?
             .into_iter()
@@ -107,7 +107,7 @@ fn make_folders(items: &[EncodeItem], set: &EncodeSet) -> Result<(), QueueProble
 }
 
 /// ค่าที่ใช้ด้วยกันไม่ได้ของทุกเรื่องที่จะทำ
-fn refuse_conflicts(items: &[EncodeItem], read: &Sources) -> Result<(), QueueProblem> {
+fn refuse_conflicts(items: &[EncodeItem], read: &ReadNow) -> Result<(), QueueProblem> {
     let mut bad: Vec<(&str, Vec<String>)> = vec![];
     for item in items {
         let Some(source) = read.get(&item.id) else {

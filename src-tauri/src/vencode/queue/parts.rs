@@ -75,6 +75,34 @@ impl Queue {
         self.drop_homes(homes.unwrap_or_default())
     }
 
+    /// ลบท่อนตามคำสั่งของผู้ใช้ · ระหว่างลบคิวยังไม่หยิบเรื่องนั้น เรื่องที่คิวหยิบไปก่อนแล้วไม่แตะ
+    /// ท่อนในโฟลเดอร์อาจเป็นของรอบใหม่แล้ว ของเก่าที่ค่าไม่ตรงตัวแบ่งท่อนรู้เองและเริ่มใหม่ (AUDIT encode ข้อ 75)
+    pub(super) fn clear_parts(&self, ids: &[String]) -> Vec<String> {
+        let kept = |g: &Inner, id: &String| g.parts.iter().any(|h| h.id == *id);
+        if !self
+            .look(|g| ids.iter().any(|id| kept(g, id)))
+            .unwrap_or(false)
+        {
+            return vec![];
+        }
+        let idle = self.steer(|g| {
+            let mut idle = ids.to_vec();
+            idle.retain(|id| !g.active.contains_key(id));
+            g.clearing.extend(idle.iter().cloned());
+            idle
+        });
+        let idle = idle.unwrap_or_default();
+        let left = self.drop_parts(&idle);
+        let _ = self.steer(|g| {
+            for id in &idle {
+                if let Some(at) = g.clearing.iter().position(|c| c == id) {
+                    g.clearing.swap_remove(at);
+                }
+            }
+        });
+        left
+    }
+
     fn drop_homes(&self, homes: Vec<Home>) -> Vec<String> {
         let mut left = vec![];
         let mut gone = vec![];

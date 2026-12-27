@@ -4,7 +4,7 @@
 use super::super::picture::{LogoMark, TextMark};
 use super::super::timing::Rational;
 use super::shape::{Shape, Size};
-use super::{escape, path_value, plain};
+use super::{escape, path_value, six_places};
 
 /// ไฟล์กับสตรีมที่ตัววาดต้องใช้ เตรียมไว้ก่อนสร้างคำสั่ง (burn.rs)
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -151,8 +151,8 @@ impl Easel<'_> {
             "null[shot];movie=filename={},format=rgba,scale={w}:round({w}*{}/a):flags=lanczos,setsar=1,colorchannelmixer=aa={},{}[logo];\
              [shot][logo]overlay=x={x}:y={y}:format={}",
             path_value(logo.path.trim()),
-            plain(canvas.sar),
-            plain(alpha),
+            six_places(canvas.sar),
+            six_places(alpha),
             self.onto(),
             self.overlay
         )
@@ -164,9 +164,9 @@ impl Easel<'_> {
         let edge = (canvas.w.min(canvas.h) * 0.03).round();
         let side = |all: &str, own: &str, first: bool| {
             if first {
-                plain(edge)
+                six_places(edge)
             } else {
-                format!("{all}-{own}-{}", plain(edge))
+                format!("{all}-{own}-{}", six_places(edge))
             }
         };
         if corner == "center" {
@@ -185,8 +185,8 @@ impl Easel<'_> {
         // มีข้อความด้วย รหัสเวลาอยู่ถัดเข้ามาหนึ่งบรรทัด
         let y = match (mark.value.trim().is_empty(), mark.corner.starts_with('b')) {
             (true, _) => y,
-            (_, true) => format!("{y}-{}", plain((size * 1.3).round())),
-            _ => format!("{y}+{}", plain((size * 1.3).round())),
+            (_, true) => format!("{y}-{}", six_places((size * 1.3).round())),
+            _ => format!("{y}+{}", six_places((size * 1.3).round())),
         };
         let clock = format!("%{{pts:hms:{:.6}}}", self.origin);
         // ตัวเลขกว้างเท่ากันทุกตัว รหัสเวลาไม่ขยับไปมา
@@ -195,9 +195,9 @@ impl Easel<'_> {
             "drawtext=fontfile={}:text={}:fontsize={}:fontcolor={}:borderw={}:bordercolor=black:x={}:y={}",
             path_value(&format!("{font}\\Fonts\\consola.ttf")),
             escape(&clock),
-            plain(size),
+            six_places(size),
             ink(self.hdr),
-            plain((size / 14.0).round().max(1.0)),
+            six_places((size / 14.0).round().max(1.0)),
             x.replace('W', "w"),
             y.replace('H', "h"),
         )

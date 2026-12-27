@@ -202,7 +202,7 @@ pub fn read(tools: &Path, path: &Path) -> Result<SourceInfo, String> {
     Ok(info)
 }
 
-fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
+pub(super) fn probe(tools: &Path, path: &Path, what: &[&str]) -> Result<Value, String> {
     let mut args: Vec<OsString> = ["-v", "error", "-print_format", "json"]
         .iter()
         .chain(what)

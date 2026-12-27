@@ -1,5 +1,6 @@
 //! ปรับทุกฉากให้ได้ไฟล์แบบเดียวกันก่อนเข้ารหัส ตามฉากแรกหรือที่ผู้ใช้เลือก (BUGS ข้อ 1112 · แผน encode ชั้น 2.5)
 //! ขนาดเท่ากันแล้วไม่แตะภาพ ฉากที่ต่างค่อยเติมขอบหรือตัดข้างให้พอดี · ค่าทุกค่าที่นี่เป็นของระบบ encode เดิม ไม่มีตัวกรองของตัวเอง
+use crate::vencode::choice::{Fit, Hdr, PaceMode, SoundMode};
 use std::collections::BTreeSet;
 
 use crate::vencode::args::VideoJob;
@@ -65,7 +66,7 @@ pub fn jobs(job: &EncodeJob, takes: &[Take]) -> Result<(Vec<EncodeJob>, Vec<Stri
 fn same_kind(asked: &EncodeSpec, takes: &[Take], notes: &mut Vec<String>) -> EncodeSpec {
     let mut spec = asked.clone();
     spec.container = "mkv".into();
-    spec.audio.mode = "none".into();
+    spec.audio.mode = SoundMode::Mute;
     (spec.subs, spec.chapters, spec.fonts, spec.cover) = (false, false, false, false);
     let videos = || takes.iter().map(|t| &t.film.video);
     let Some(first) = videos().next() else {
@@ -75,8 +76,8 @@ fn same_kind(asked: &EncodeSpec, takes: &[Take], notes: &mut Vec<String>) -> Enc
         .map(|v| if v.is_hdr() { v.transfer.as_str() } else { "" })
         .collect();
     let video = &mut spec.video;
-    if lights.len() > 1 && video.hdr != "sdr" {
-        video.hdr = "sdr".into();
+    if lights.len() > 1 && video.hdr != Hdr::Sdr {
+        video.hdr = Hdr::Sdr;
         notes.push("ฉากเก็บแสงคนละแบบ เช่น HDR กับภาพธรรมดา ไฟล์รวมจึงเป็นภาพธรรมดาทั้งไฟล์".into());
     }
     if video.bits == 0 && videos().any(|v| v.bits != first.bits) {
@@ -85,7 +86,7 @@ fn same_kind(asked: &EncodeSpec, takes: &[Take], notes: &mut Vec<String>) -> Enc
     if video.chroma.is_empty() && videos().any(|v| v.chroma != first.chroma) {
         video.chroma = "420".into();
     }
-    let sdr = video.hdr == "sdr" || lights.contains("");
+    let sdr = video.hdr == Hdr::Sdr || lights.contains("");
     let colors = || videos().map(|v| [&v.primaries, &v.transfer, &v.matrix]);
     if sdr && video.color == ColorTag::default() && colors().any(|c| Some(c) != colors().next()) {
         // ค่าหัวของไฟล์มีป้ายสีอยู่ด้วย ป้ายไม่ตรงแล้วต่อกันไม่ได้ · HDR ที่แปลงแล้วกับไฟล์ที่ไม่บอกป้ายคือ BT.709
@@ -111,14 +112,14 @@ fn same_kind(asked: &EncodeSpec, takes: &[Take], notes: &mut Vec<String>) -> Enc
     let rate = |v: &VideoTrack| (v.rate.num, v.rate.den);
     let uneven = videos().any(|v| v.vfr || rate(v) != rate(first));
     let fps = &mut spec.picture.filters.fps;
-    if uneven && fps.mode != "cfr" && fps.mode != "smooth" {
+    if uneven && fps.mode != PaceMode::Cfr && fps.mode != PaceMode::Smooth {
         // ไม่เกินเพดานที่ตั้งไว้
         let own = format!("{}/{}", first.rate.num, first.rate.den);
-        let capped = fps.mode == "cap" && first.fps > number(&fps.value);
+        let capped = fps.mode == PaceMode::Cap && first.fps > number(&fps.value);
         if !capped {
             fps.value = own;
         }
-        fps.mode = "cfr".into();
+        fps.mode = PaceMode::Cfr;
     }
     spec
 }
@@ -177,8 +178,8 @@ fn fitted(asked: &PictureSpec, goal: Frame) -> PictureSpec {
     p.aspect = format!("{w}:{h}");
     p.short = w.min(h);
     p.filters.enlarge = true;
-    if p.aspect_fit.is_empty() {
-        p.aspect_fit = "pad".into();
+    if p.aspect_fit == Fit::Unset {
+        p.aspect_fit = Fit::Pad;
     }
     p
 }

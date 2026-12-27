@@ -327,7 +327,6 @@ export const vencodeApi = {
   look: (path: string, id: string) => call<EncodeLook>("venc_look", { path, id }),
   /** at วินาทีของต้นฉบับ · เลข id เดิมยกเลิกคำขอก่อนหน้า ตัวเก่าล้มด้วย kind cancelled */
   preview: (job: EncodeJob, at: number, id: string) => call<EncodePreview>("venc_preview", { job, at, id }),
-  run: (id: string, job: EncodeJob) => call<EncodeResult>("venc_run", { id, job }),
   stop: (id: string) => call<void>("venc_stop", { id }),
 };
 

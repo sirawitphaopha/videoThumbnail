@@ -16,6 +16,8 @@ use super::timing::{Rational, Timing};
 use super::view::Label;
 use super::zones::ZONES;
 use super::{dynamic, fields, params, rate};
+use crate::vencode::choice::RateMode;
+use crate::vencode::codecs::Lossless;
 
 /// รอบหนึ่งของการเข้ารหัส
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,7 +175,7 @@ impl<'a> VideoJob<'a> {
 
     pub fn plan(&self) -> Vec<Pass> {
         let r = &self.spec.video.rate;
-        if matches!(r.mode.as_str(), "bitrate" | "size") {
+        if matches!(r.mode, RateMode::Bitrate | RateMode::Size) {
             Pass::plan(r.passes.clamp(1, self.codec.passes))
         } else {
             vec![Pass::Single]
@@ -238,8 +240,8 @@ impl<'a> VideoJob<'a> {
             self.encode_args(kbps, &mut a);
         }
         if let Pass::Of(n) = pass {
-            if self.codec.id == "x265" {
-                a.own(["-x265-stats".into(), STATS_X265.into()]);
+            if !self.codec.ways.stats.is_empty() {
+                a.own([self.codec.ways.stats.into(), STATS_X265.into()]);
             }
             a.from("passes", ["-pass".into(), n.to_string()]);
             a.own(["-passlogfile".into(), STATS.into()]);
@@ -324,12 +326,10 @@ impl<'a> VideoJob<'a> {
         a.own(self.timing.args());
         a.from("encoder", ["-c:v".into(), self.codec.lib.into()]);
         self.rate_args(kbps, a);
-        let format = if v.bits == 0 && !v.chroma.is_empty() {
-            "chroma"
-        } else {
-            "bits"
-        };
-        a.from(format, ["-pix_fmt".into(), self.format.pix.clone()]);
+        a.from(
+            v.format_field(),
+            ["-pix_fmt".into(), self.format.pix.clone()],
+        );
         self.param_args(a);
         a.own(self.key_args());
         // problems.rs ไล่แล้วว่าแยกคำได้ ถึงตรงนี้แยกไม่ได้จึงไม่ใส่
@@ -338,7 +338,7 @@ impl<'a> VideoJob<'a> {
 
     fn param_args(&self, a: &mut Line) {
         let v = &self.spec.video;
-        let exact = v.rate.mode == "lossless";
+        let exact = v.rate.mode == RateMode::Lossless;
         let mut set = v.params.clone();
         if let Some(profile) = self.codec.missing_profile(v, &self.format) {
             set.insert("profile".into(), profile.into());
@@ -350,13 +350,12 @@ impl<'a> VideoJob<'a> {
             more.push((*name, value.as_str()));
         }
         if exact {
-            match self.codec.id {
-                "x265" | "svt-av1" => more.push(("lossless", "1")),
-                // tune ของ NVENC คือช่องเดียวกับโหมด lossless
-                _ if self.codec.quality == Quality::Nvenc => {
-                    set.insert("tune".into(), "lossless".into());
-                }
-                _ => {}
+            if self.codec.ways.lossless == Lossless::Joined {
+                more.push(("lossless", "1"));
+            }
+            // tune ของ NVENC คือช่องเดียวกับโหมด lossless
+            if self.codec.quality == Quality::Nvenc {
+                set.insert("tune".into(), "lossless".into());
             }
         } else if self.codec.quality == Quality::Amf {
             rate::amf_frames(self.codec, &v.rate, &mut set);
@@ -378,7 +377,7 @@ impl<'a> VideoJob<'a> {
             }
         };
         params::add(a, self.codec, &set, &more, &field_of);
-        if !self.src.video.dv.is_empty() && matches!(self.codec.id, "x265" | "svt-av1" | "aom") {
+        if !self.src.video.dv.is_empty() && self.codec.ways.keeps_dolby {
             // ค่าตั้งต้นของ ffmpeg จะพยายามเก็บ Dolby Vision เอง ซึ่งต้องมี VBV และภาพขนาดเดิม · dynamic/ ใส่ให้หลังเข้ารหัสแทน
             a.own(words("-dolbyvision 0"));
         }
@@ -413,7 +412,8 @@ pub fn head() -> Vec<String> {
     words("-hide_banner -nostdin -nostats -loglevel level+info -progress pipe:1 -n")
 }
 
-pub(super) fn words(s: &str) -> Vec<String> {
+/// ตัดคำสั่งเป็นคำ ต่อกับส่วนที่ต้องแสดงบนจอเป็นข้อความได้ · คำสั่งที่ไม่ต้องแสดงใช้ app/tools.rs words
+pub(crate) fn words(s: &str) -> Vec<String> {
     s.split(' ').map(String::from).collect()
 }
 

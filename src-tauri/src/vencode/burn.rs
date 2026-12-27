@@ -1,7 +1,6 @@
 //! ซับกับข้อความที่จะวาดลงภาพ ดึงออกมาเป็นไฟล์ .ass ในโฟลเดอร์ชั่วคราวของงาน (BUGS ข้อ 1074 · รายงานข้อ 18.6.6)
 //! ไม่ให้ตัวกรอง subtitles เปิดหนังเอง มันอ่านทั้งเรื่องก่อนเริ่มโดยไม่บอกความคืบหน้า และชื่อไฟล์หนังแปลก ๆ ต้องผ่านการถอดสองชั้น
 //! ซับ ASS ขึ้นตามสไตล์เดิมทุกอย่าง สีใช้วิธีเดียวกับ mpv และ VSFilter ซึ่งตัวกรองทำให้เองจากบรรทัด YCbCr Matrix · ซับ SRT ใช้หน้าตาเดียวกับที่หน้าแก้ซับแปลงเป็น ASS
-use std::ffi::OsString;
 use std::path::Path;
 
 use super::args::{VideoJob, head, words};
@@ -13,6 +12,7 @@ use super::source::{SubTrack, canvas_of_file};
 use super::spec::EncodeJob;
 use super::{Ctx, Step, script};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
+use crate::vencode::text::{UNTOUCHED, extension};
 
 /// อ่านซับย้อนก่อนต้นช่วงกี่วินาที ซับที่ขึ้นค้างอยู่ตอนเริ่มจะได้ไม่หาย
 /// ซับตัวหนังสือของแฟนซับมีป้ายชื่อกลุ่มที่ค้างทั้งเพลงเปิด 90 วินาที เผื่อสองเท่า (AUDIT encode ข้อ 64)
@@ -90,12 +90,6 @@ fn written<'a>(v: &VideoJob<'a>) -> Option<&'a TextMark> {
 
 fn styled(track: &SubTrack) -> bool {
     matches!(track.codec.as_str(), "ass" | "ssa")
-}
-
-fn extension(path: &str) -> String {
-    let ext = Path::new(path).extension();
-    ext.map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default()
 }
 
 /// ไฟล์ซับภาพ · .sub เป็นซับภาพของดีวีดีเมื่อมี .idx คู่กัน ไม่มีคือซับตัวหนังสือแบบ MicroDVD
@@ -176,10 +170,9 @@ fn extract(
         phase: "กำลังดึงซับที่จะฝัง".into(),
         ..Step::default()
     });
-    let os: Vec<OsString> = args.into_iter().map(OsString::from).collect();
-    match proc::run(cx, scratch.cwd(), "ffmpeg", &os, &mut |_| {}).map_err(bad)? {
+    match proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |_| {}).map_err(bad)? {
         End::Done(_) => std::fs::read(&out).map_err(|e| bad(format!("อ่านซับที่ดึงออกมาไม่ได้ {e}"))),
-        End::Cancelled => Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
+        End::Cancelled => Err(cancelled(UNTOUCHED, None)),
         End::Failed(why) => Err(bad(why.line())),
     }
 }

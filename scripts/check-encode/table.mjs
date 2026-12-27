@@ -9,8 +9,18 @@ const RUST = join(dirname(fileURLToPath(import.meta.url)), "../../src-tauri/src/
 const read = (file) => readFileSync(join(RUST, file), "utf8").replaceAll("\r\n", "\n");
 
 /** ช่องที่ Rust ไม่ส่งให้หน้าจอ (serde skip) */
-const INSIDE = ["quality", "pixels", "raw_muxer", "muxer"];
+const INSIDE = ["quality", "pixels", "raw_muxer", "muxer", "ways"];
 const camel = (name) => name.replace(/_(\w)/g, (_, c) => c.toUpperCase());
+
+/** คำของวิธีคุมคุณภาพ ชื่อใน Rust → คำที่หน้าจอได้ เช่น Crf → crf (choice.rs) */
+const MODES = Object.fromEntries(
+  [
+    ...read("choice.rs")
+      .split("RateMode {")[1]
+      .split("\n    }")[0]
+      .matchAll(/(\w+) = "(\w+)"/g),
+  ].map((m) => [m[1], m[2]]),
+);
 
 /** ค่าคงที่ของ Rust เป็นข้อความ JavaScript · const fn ข้ามไป ตัวแทนอยู่ใน HELPERS */
 const toJs = (rust) =>
@@ -19,8 +29,10 @@ const toJs = (rust) =>
     .replace(/^(pub(\(super\))? )?const fn [\s\S]*?^}$/gm, "")
     .replace(/^(pub(\(super\))? )?const (\w+): [^=]+ =/gm, "const $3 =")
     .replaceAll("codec_gpu::", "")
-    .replace(/\b(Quality|Pixels)::(\w+)/g, '"$2"')
-    .replace(/\b(Codec|CrfRange|Container) \{/g, "{")
+    .replace(/\bRateMode::(\w+)/g, (_, name) => JSON.stringify(MODES[name]))
+    .replace(/\bLossless::Option\(("[^"]*")\)/g, "$1")
+    .replace(/\b(Quality|Pixels|Lossless)::(\w+)/g, '"$2"')
+    .replace(/\b(Codec|CrfRange|Container|Ways) \{/g, "{")
     .replaceAll("&[", "[")
     .replace(/\.\.(\w+(?:\([^)]*\))?)/g, "base: $1");
 

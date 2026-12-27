@@ -12,7 +12,7 @@ import type { Theme } from "./treeThemes";
 type Props = {
   row: Row;
   i: number;
-  /** แถวที่เลือกอยู่ */ cur: number;
+  /** แถวที่เลือกอยู่ แถวอื่นได้ −1 ยกเว้นธีมที่เลขแถวนับจากแถวที่เลือก */ cur: number;
   t: Theme;
   dark: boolean;
   /** คำที่ค้น ไฮไลต์ในชื่อกับคำอธิบาย */ q: string;
@@ -43,10 +43,33 @@ function mark(text: string, q: string): ReactNode {
   );
 }
 
+/** ช่องของกิ่งหนึ่งระดับ กับที่ของเส้นตั้งในช่อง */
+const LEVEL = 17,
+  LINE_AT = 7;
+/** เส้นตั้งของทุกระดับบน วาดเป็นพื้นของชิ้นเดียว ไม่ใช่ระดับละชิ้น เลื่อนผังแล้วเบราว์เซอร์คิดน้อยลงมาก (BUGS ข้อ 1278) */
+function levelLines(rails: boolean[], guide: Theme["guide"]): CSSProperties {
+  const ink =
+    guide === "dot"
+      ? "repeating-linear-gradient(var(--ft-rail) 0 1px, transparent 1px 2px)"
+      : "linear-gradient(var(--ft-rail), var(--ft-rail))";
+  return {
+    width: rails.length * LEVEL,
+    background: rails
+      .flatMap((on, k) => (on || guide === "guide" ? [`${ink} ${k * LEVEL + LINE_AT}px 0 / 1px 100% no-repeat`] : []))
+      .join(", "),
+  };
+}
+
 function Rails({ row, t, color }: { row: Row; t: Theme; color?: string }) {
   if (!row.depth) return null;
   const at = (k: number): CSSProperties | undefined =>
     t.levels ? { color: t.levels[k % t.levels.length] } : undefined;
+  if (t.guide === "text" && !t.levels)
+    return (
+      <span className="ft-text" aria-hidden="true">
+        {row.rails.map((on) => (on ? "│   " : "    ")).join("") + (row.last ? "└── " : "├── ")}
+      </span>
+    );
   if (t.guide === "text")
     return (
       <span className="ft-text" aria-hidden="true">
@@ -60,9 +83,7 @@ function Rails({ row, t, color }: { row: Row; t: Theme; color?: string }) {
     );
   return (
     <span className={"ft-rails g-" + t.guide} aria-hidden="true">
-      {row.rails.map((on, k) => (
-        <i key={k} className={on ? "go" : ""} />
-      ))}
+      {row.rails.length > 0 && <b style={levelLines(row.rails, t.guide)} />}
       <i className={row.last ? "end" : "tee"} style={color ? ({ "--g": color } as CSSProperties) : undefined} />
     </span>
   );
@@ -103,7 +124,7 @@ function TreeRow({ row, i, cur, t, dark, q, fresh, top, onPick }: Props) {
       <span className="ft-name">
         {t.lineNo && <span className={"ft-no" + (t.lineNo === "rel" && i === cur ? " me" : "")}>{no}</span>}
         <Rails row={row} t={t} color={t.byRole ? roleRail(row, dark) : undefined} />
-        <Fold row={row} t={t} />
+        <Fold key={node.path} row={row} t={t} />
         {t.icon !== "none" &&
           (dir ? (
             <DirIcon open={row.open} solid={t.icon === "solid"} color={t.c.folder ?? t.c.dir} />

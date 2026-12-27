@@ -2,14 +2,12 @@
 //! ขนาดไม่เท่าย่อข้างที่ใหญ่กว่าลงมา ไม่ขยาย ภาพที่ขยายแล้วดูต่างทั้งภาพ · สัดส่วนไม่เท่าคือข้างหนึ่งถูกตัดขอบดำ วัดเฉพาะส่วนที่มีภาพทั้งคู่
 //! 🔴 ทั้งสองข้างผ่านตัวแปลงสีตัวเดียวกัน (zscale) ด้วยค่าที่เขียนครบทุกตัว · ให้ ffmpeg เดาเองแล้วภาพ 8 บิตกับ 10 บิตได้สีต่างกันหนึ่งถึงสองระดับ
 use super::super::Size;
+use super::super::look::lost_pillars;
 use super::side::{Light, Paint, Side};
 use crate::grab::hdr::{ColorInfo, sdr_pre};
 
 /// สัดส่วนต่างกันไม่เกินนี้คือปัดขนาดให้เป็นเลขคู่ ไม่ใช่ตัดขอบ
 const ROUNDING: f64 = 0.006;
-/// กว้างกว่านี้คือจอกว้าง แคบกว่า SQUARE คือหนังสี่ต่อสาม
-const WIDESCREEN: f64 = 1.7;
-const SQUARE: f64 = 1.4;
 
 /// ข้างหนึ่งมีขอบที่อีกข้างไม่มี
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,7 +85,7 @@ pub fn trim(base: &Side, film: &Side) -> Option<Trim> {
         return None;
     }
     // ขอบซ้ายขวาหายไป เหลือภาพสี่ต่อสาม
-    let pillars = wide > WIDESCREEN && narrow < SQUARE;
+    let pillars = lost_pillars(narrow, wide);
     let (of_base, tall) = if pillars || (clear && a.height == b.height && a.width > b.width) {
         (true, false)
     } else if clear && a.height == b.height {

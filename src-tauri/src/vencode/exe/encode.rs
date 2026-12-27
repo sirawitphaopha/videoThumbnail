@@ -3,12 +3,13 @@
 use super::super::args::{Pass, VideoJob};
 use super::super::fields::typed_times;
 use super::super::pieces::Line;
-use super::super::rate::plain;
+use super::super::text::number_text;
 use super::super::timing::{self, Timing};
 use super::super::zones::ZONES;
 use super::super::{chapters, grain};
 use super::tongue::{Keys, say};
 use super::{Engine, params};
+use crate::vencode::choice::RateMode;
 
 /// ไฟล์บอกเฟรมหลักของ x264 กับ x265 ในโฟลเดอร์ทำงาน
 pub const KEY_FILE: &str = "partial-keys.txt";
@@ -69,15 +70,15 @@ impl VideoJob<'_> {
         let (t, r) = (e.tongue, &self.spec.video.rate);
         let ceiling = self.ceiling(kbps);
         let typed = |bind| if r.max_kbps > 0 { self.named(bind) } else { "" };
-        let by_quality = r.by() == "crf";
+        let by_quality = r.by() == RateMode::Crf;
         match r.by() {
-            "crf" => {
+            RateMode::Crf => {
                 let capped = ceiling.is_some() && !t.crf_capped.is_empty();
                 let how = if capped { t.crf_capped } else { t.crf };
-                a.from("crf", say(how, &plain(r.crf)));
+                a.from("crf", say(how, &number_text(r.crf)));
             }
-            "bitrate" | "size" => a.from("bitrate", say(t.kbps, &kbps.to_string())),
-            "lossless" => return a.from(self.lossless_field(), say(t.lossless, "")),
+            RateMode::Bitrate | RateMode::Size => a.from("bitrate", say(t.kbps, &kbps.to_string())),
+            RateMode::Lossless => return a.from(self.lossless_field(), say(t.lossless, "")),
             _ => return,
         }
         let Some((max, buffer)) = ceiling else { return };

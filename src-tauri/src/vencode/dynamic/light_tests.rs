@@ -3,8 +3,8 @@ use crate::app::testkit::TempDir;
 use crate::vencode::dynamic::testkit::{Sample, film};
 use crate::vencode::exe::testkit::around;
 
-fn level(at: f64, max: f64, avg: f64, cut: bool) -> Level {
-    Level {
+fn level(at: f64, max: f64, avg: f64, cut: bool) -> FrameLight {
+    FrameLight {
         at,
         max,
         avg,
@@ -32,7 +32,7 @@ fn frames_of_one_scene_become_one_point() {
 /// บางเรื่องจดใหม่ทุกเฟรม กราฟต้องไม่บวมตามจำนวนเฟรม และจุดสว่างสุดต้องไม่หาย
 #[test]
 fn a_scene_per_frame_is_folded_by_time() {
-    let mut frames: Vec<Level> = (0..20_000)
+    let mut frames: Vec<FrameLight> = (0..20_000)
         .map(|i| level(f64::from(i) / 24.0, 100.0, 50.0, true))
         .collect();
     frames[7777].max = 4000.0;

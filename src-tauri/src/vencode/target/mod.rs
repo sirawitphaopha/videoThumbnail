@@ -31,9 +31,8 @@ pub struct AimedCrf {
     /// คะแนนที่ตั้ง
     pub target: f64,
     pub crf: f64,
-    /// เลขที่เอาไปเทียบกับ target
+    /// เลขที่เอาไปเทียบกับ target ค่าเฉลี่ยทุกเฟรม
     pub got: f64,
-    pub mean: f64,
     /// ค่าเฉลี่ยของเฟรมที่แย่สุดร้อยละหนึ่ง
     pub low1: f64,
 }
@@ -45,7 +44,6 @@ pub struct CrfRound {
     pub round: usize,
     pub crf: f64,
     pub got: f64,
-    pub mean: f64,
     pub low1: f64,
 }
 
@@ -64,7 +62,6 @@ pub struct CrfFound {
     /// None คือทำคะแนนที่ตั้งไม่ได้ เหตุผลอยู่ why · คะแนนข้างล่างเป็นของรอบที่ได้สูงสุด
     pub crf: Option<f64>,
     pub got: f64,
-    pub mean: f64,
     pub low1: f64,
     pub rounds: Vec<CrfRound>,
     pub scenes: Vec<Span>,
@@ -82,7 +79,6 @@ impl CrfFound {
             target: self.target,
             crf: self.crf?,
             got: self.got,
-            mean: self.mean,
             low1: self.low1,
         })
     }

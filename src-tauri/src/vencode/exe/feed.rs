@@ -39,12 +39,10 @@ impl VideoJob<'_> {
             other => other.args(),
         });
         let v = &self.spec.video;
-        let format = if v.bits == 0 && !v.chroma.is_empty() {
-            "chroma"
-        } else {
-            "bits"
-        };
-        a.from(format, ["-pix_fmt".into(), self.format.pix.clone()]);
+        a.from(
+            v.format_field(),
+            ["-pix_fmt".into(), self.format.pix.clone()],
+        );
         a.own(words("-f yuv4mpegpipe -strict -1 -"));
         if clock {
             a.own(["-map".into(), TO_CLOCK.into()]);

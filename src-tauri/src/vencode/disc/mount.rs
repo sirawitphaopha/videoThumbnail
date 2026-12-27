@@ -22,14 +22,18 @@ if(-not $was){Mount-DiskImage -ImagePath $p -Access ReadOnly | Out-Null}
 $v=Get-DiskImage -ImagePath $p | Get-Volume
 \"$was $($v.DriveLetter)\"";
 /// มีโปรแกรมอื่นเปิดดูแผ่นอยู่ Windows ไม่ถอดให้และไม่บอกว่าล้ม ต้องเช็กเองแล้วสั่งซ้ำ
+/// เครื่องเต็มแล้ว Windows ไม่ตอบว่ายังเปิดอยู่ไหม นับว่ายังไม่รู้ ไม่ใช่ถอดแล้ว (BUGS ข้อ 1281.1) · ไฟล์ที่หายไปแล้วไม่มีอะไรให้ถอด
 const CLOSE: &str = "$p=$env:MEDIKAMMER_ISO
+if(-not (Test-Path -LiteralPath $p)){exit 0}
 foreach($n in 1..20){
 Dismount-DiskImage -ImagePath $p -ErrorAction SilentlyContinue | Out-Null
-if(-not (Get-DiskImage -ImagePath $p).Attached){exit 0}
+$now=Get-DiskImage -ImagePath $p -ErrorAction SilentlyContinue
+if($now -and -not $now.Attached){exit 0}
 Start-Sleep -Milliseconds 250}
 exit 1";
-/// ไดรฟ์ที่ค้างจากรอบก่อน · ปิดเครื่องไปแล้ว Windows ถอดให้เอง ที่เปิดอยู่ตอนนี้จึงเป็นของผู้ใช้
+/// ไดรฟ์ที่ค้างจากรอบก่อน · ปิดเครื่องไปแล้ว Windows ถอดให้เอง ที่เปิดอยู่ตอนนี้จึงเป็นของผู้ใช้ · ไม่รู้เวลาเปิดเครื่องไม่ถอด รอบหน้าถามใหม่
 const SWEEP: &str = "$boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+if(-not $boot){exit 1}
 if($boot -gt [DateTimeOffset]::FromUnixTimeSeconds([long]$env:MEDIKAMMER_SINCE).LocalDateTime){exit 0}";
 const SINCE: &str = "MEDIKAMMER_SINCE";
 

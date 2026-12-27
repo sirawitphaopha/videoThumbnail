@@ -8,7 +8,7 @@ use super::film::parts_of;
 use super::{Slice, slice_of, source_of};
 use crate::app::finish::free_name;
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
-use crate::cover::rename::{check_name, move_no_replace};
+use crate::cover::rename;
 use crate::scene::saved::Span;
 use crate::scene::shots::Miss;
 use crate::vencode::Ctx;
@@ -128,17 +128,7 @@ impl Drop for Folder<'_> {
 /// ย้ายไฟล์ที่ตรวจแล้วเป็นชื่อจริง สองงานเสร็จพร้อมกันได้คนละชื่อ
 pub fn settle(made: &Path, dir: &Path, name: &str) -> Result<PathBuf, Miss> {
     let wanted = PathBuf::from(format!("{name}.mkv"));
-    for _ in 0..20 {
-        let to = free_name(dir, &wanted);
-        match move_no_replace(made, &to) {
-            Ok(()) => return Ok(to),
-            Err(p) if p.kind == "duplicate" => {}
-            Err(p) => {
-                return Err(Miss::Broken(format!("ตั้งชื่อไฟล์ใหม่ไม่ได้ {}", p.title)));
-            }
-        }
-    }
-    Err(Miss::Broken("ตั้งชื่อไฟล์ใหม่ไม่ได้ มีไฟล์ชื่อนี้เกิดขึ้นตลอด".into()))
+    rename::settle(made, || free_name(dir, &wanted)).map_err(Miss::Broken)
 }
 
 /// ที่อยู่ยาวกว่านี้หลายโปรแกรมเปิดไม่ได้ เผื่อเลขต่อท้ายกับนามสกุลไว้แล้ว
@@ -176,11 +166,7 @@ pub fn typed_name(dir: &Path, name: &str) -> Result<String, String> {
     if name.is_empty() {
         return Err("ยังไม่ได้ตั้งชื่อไฟล์".into());
     }
-    // เทียบกับชื่อที่ไม่มีจริง ชื่อซ้ำไม่นับเป็นข้อผิด เพราะต่อเลขให้เอง
-    check_name(&dir.join("partial-none.partial-none"), name).map_err(|p| {
-        let all = [Some(p.title), p.detail];
-        all.into_iter().flatten().collect::<Vec<_>>().join(" ")
-    })?;
+    rename::check_new_name(dir, name)?;
     Ok(name.into())
 }
 

@@ -19,7 +19,7 @@ fn shot_json_matches_the_screen() {
     let shot = CompareShot {
         path: "D:\\ก.mkv".into(),
         file: "C:\\ข.png".into(),
-        frame: 1152,
+        frame: Some(1152),
         pts: 48.0,
         kind: "P".into(),
         width: 1280,

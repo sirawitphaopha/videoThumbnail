@@ -140,6 +140,18 @@ fn a_silent_program_does_not_hold_the_page() {
     assert_eq!(stopped, Err(No::Stopped));
 }
 
+/// ชี้ผิดไฟล์ไปเจอโปรแกรมที่พิมพ์ไม่หยุด เลิกเองก่อนครบหนึ่งนาที แรมไม่โตไปเรื่อย ๆ
+#[test]
+fn a_program_that_never_stops_talking_is_refused() {
+    let cmd = std::path::PathBuf::from(std::env::var("ComSpec").unwrap());
+    let endless = "/c,for,/l,%i,in,(0,0,1),do,@echo,x265";
+    let made = around(&|| false, |cx| ask(&cmd, endless, cx, PATIENCE));
+    assert!(
+        matches!(&made, Err(No::Why(why)) if why.contains("พิมพ์ข้อความไม่หยุด")),
+        "{made:?}"
+    );
+}
+
 #[test]
 fn a_program_that_never_opened_says_what_is_missing() {
     let why = |code: u32| never_started("x265.exe", code as i32);

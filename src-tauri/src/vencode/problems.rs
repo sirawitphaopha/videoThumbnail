@@ -18,6 +18,8 @@ use super::source::SourceInfo;
 use super::spec::{EncodeJob, Problem, Rate};
 use super::{target, tracks};
 use crate::scene::SceneJob;
+use crate::vencode::choice::{Hdr, RateMode};
+use crate::vencode::text::fps_text;
 
 /// รายการที่สะสมระหว่างไล่
 #[derive(Default)]
@@ -87,12 +89,32 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
     check_tracks(&mut f, job, src, container, &t);
     check_extras(&mut f, job, src, container);
     check_split(&mut f, job, container);
-    if job.spec.video.rate.mode == "size" && codec.takes("size") {
+    if job.spec.video.rate.mode == RateMode::Size && codec.takes(&RateMode::Size) {
         check_size(&mut f, job, src, &t, video.as_ref().ok());
     }
+    check_words(&mut f, job);
     // ข้อที่เริ่มไม่ได้ขึ้นก่อน
     f.0.sort_by_key(|p| !p.block);
     f.0
+}
+
+/// ทางเลือกที่โปรแกรมรุ่นนี้ไม่รู้จัก มาจากไฟล์ชุดที่แก้มือหรือรุ่นใหม่กว่า · ปล่อยผ่านแล้วค่านั้นไม่มีผลโดยไม่มีใครรู้
+fn check_words(f: &mut Found, job: &EncodeJob) {
+    let (video, picture) = (&job.spec.video, &job.spec.picture);
+    let filters = &picture.filters;
+    let strange = [
+        ("video.hdr", video.hdr.unknown()),
+        ("audio.mode", job.spec.audio.mode.unknown()),
+        ("picture.aspectFit", picture.aspect_fit.unknown()),
+        ("picture.filters.scan", filters.scan.unknown()),
+        ("picture.filters.deint", filters.deint.unknown()),
+        ("picture.filters.fps", filters.fps.mode.unknown()),
+    ];
+    for (field, word) in strange {
+        if let Some(word) = word {
+            f.block(field, format!("ไม่รู้จักค่า {word} เลือกค่าที่ต้องการใหม่"));
+        }
+    }
 }
 
 fn check_box(
@@ -181,7 +203,7 @@ fn check_cut(f: &mut Found, job: &EncodeJob, src: &SourceInfo, codec: &Codec) {
 
 fn check_copy(f: &mut Found, job: &EncodeJob) {
     let s = &job.spec;
-    let touched = s.video.hdr == "sdr"
+    let touched = s.video.hdr == Hdr::Sdr
         || s.video.keys_at_chapters
         || s.video.color != Default::default()
         || s.picture.short > 0
@@ -202,39 +224,39 @@ fn check_copy(f: &mut Found, job: &EncodeJob) {
 
 fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
     let r = &job.spec.video.rate;
-    if !codec.takes(r.by()) {
+    if !codec.takes(&r.by()) {
         let why = match codec.rates {
-            ["fixed"] => "ขนาดไฟล์มากับ profile ตั้งคุณภาพแยกไม่ได้",
-            ["lossless"] => "เป็นแบบไม่เสียคุณภาพอย่างเดียว ตั้งคุณภาพไม่ได้",
-            _ if r.mode == "lossless" => "ไม่มีโหมด lossless ที่ภาพตรงทุกจุดจริง",
+            [RateMode::Fixed] => "ขนาดไฟล์มากับ profile ตั้งคุณภาพแยกไม่ได้",
+            [RateMode::Lossless] => "เป็นแบบไม่เสียคุณภาพอย่างเดียว ตั้งคุณภาพไม่ได้",
+            _ if r.mode == RateMode::Lossless => "ไม่มีโหมด lossless ที่ภาพตรงทุกจุดจริง",
             _ => "คุมคุณภาพแบบนี้ไม่ได้",
         };
         f.block("video.rate.mode", format!("{} {why}", codec.label));
         return;
     }
-    match r.mode.as_str() {
-        "crf" => {
+    match &r.mode {
+        RateMode::Crf => {
             if let Some(why) = codec.crf.refuses(codec.label, r.crf) {
                 f.block("video.rate.crf", why);
             }
         }
-        "bitrate" if r.kbps == 0 => f.block("video.rate.kbps", "ยังไม่ได้ใส่บิตเรต"),
-        "size" if r.size_mb.is_nan() || r.size_mb <= 0.0 => {
+        RateMode::Bitrate if r.kbps == 0 => f.block("video.rate.kbps", "ยังไม่ได้ใส่บิตเรต"),
+        RateMode::Size if r.size_mb.is_nan() || r.size_mb <= 0.0 => {
             f.block("video.rate.sizeMb", "ยังไม่ได้ใส่ขนาดไฟล์");
         }
         _ => {}
     }
-    if r.max_kbps > 0 && !matches!(r.mode.as_str(), "lossless" | "fixed") {
+    if r.max_kbps > 0 && !matches!(r.mode, RateMode::Lossless | RateMode::Fixed) {
         if !codec.caps.contains(&r.by()) {
             f.block(
                 "video.rate.maxKbps",
                 format!("{} ตั้งเพดานบิตเรตกับวิธีคุมคุณภาพนี้ไม่ได้", codec.label),
             );
-        } else if r.mode == "bitrate" && r.max_kbps < r.kbps {
+        } else if r.mode == RateMode::Bitrate && r.max_kbps < r.kbps {
             f.block("video.rate.maxKbps", "เพดานบิตเรตต่ำกว่าบิตเรตที่ตั้งไว้");
         }
     }
-    if matches!(r.mode.as_str(), "bitrate" | "size") && r.passes > codec.passes {
+    if matches!(r.mode, RateMode::Bitrate | RateMode::Size) && r.passes > codec.passes {
         f.tell(
             "video.rate.passes",
             format!("{} ทำได้สูงสุด {} รอบ จะทำเท่านี้", codec.label, codec.passes),
@@ -245,7 +267,7 @@ fn check_rate(f: &mut Found, job: &EncodeJob, codec: &Codec) {
 /// คะแนนที่ตั้ง (แผน encode ชั้น 4.3)
 fn check_aim(f: &mut Found, job: &EncodeJob, src: &SourceInfo) {
     let Rate { mode, score, .. } = &job.spec.video.rate;
-    if mode != "score" {
+    if *mode != RateMode::Score {
         return;
     }
     if matches!(job.scene, Some(SceneJob::Join(_))) {
@@ -257,7 +279,7 @@ fn check_aim(f: &mut Found, job: &EncodeJob, src: &SourceInfo) {
     let Some(aim) = score else {
         return f.block("video.rate.score", "ยังไม่ได้ตั้งคะแนนที่อยากได้");
     };
-    let hdr = src.video.is_hdr() && job.spec.video.hdr != "sdr";
+    let hdr = src.video.is_hdr() && job.spec.video.hdr != Hdr::Sdr;
     if let Some(why) = target::refuses(aim.kind, aim.value, hdr) {
         f.block("video.rate.score", why);
     }
@@ -266,7 +288,7 @@ fn check_aim(f: &mut Found, job: &EncodeJob, src: &SourceInfo) {
 /// บิตหรือสีที่เก็บไม่ได้ ชี้ช่องที่ผิด
 fn format_field(codec: &Codec, job: &EncodeJob, src: &SourceInfo) -> &'static str {
     let v = &job.spec.video;
-    if v.rate.mode == "lossless" {
+    if v.rate.mode == RateMode::Lossless {
         "video.rate.mode"
     } else if v.bits > 0 && !codec.bits.contains(&v.bits) {
         "video.bits"
@@ -275,25 +297,6 @@ fn format_field(codec: &Codec, job: &EncodeJob, src: &SourceInfo) -> &'static st
     } else {
         "video.chroma"
     }
-}
-
-/// ใส่จุลภาคคั่นหลักพัน 1440 เป็น 1,440
-pub fn count_text(n: u64) -> String {
-    let digits = n.to_string();
-    let mut text = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, d) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            text.push(',');
-        }
-        text.push(d);
-    }
-    text
-}
-
-/// เฟรมเรตให้คนอ่าน 23.976 29.97 25
-pub fn fps_text(fps: f64) -> String {
-    let s = format!("{fps:.3}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 #[cfg(test)]

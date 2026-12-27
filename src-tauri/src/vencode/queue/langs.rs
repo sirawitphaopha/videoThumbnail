@@ -2,6 +2,7 @@
 //! ผู้ใช้เลือกแทร็กเองแล้ว (own_tracks) โปรแกรมไม่แตะอีก แม้เปลี่ยนชุด
 use super::EncodeItem;
 use crate::media::lang::short;
+use crate::vencode::choice::RateMode;
 use crate::vencode::spec::TrackPick;
 
 struct Stream {
@@ -29,7 +30,7 @@ pub(super) fn auto_tracks(item: &mut EncodeItem) {
         return;
     }
     let audio = streams(item, "audio");
-    item.job.tracks = if item.job.spec.video.rate.mode == "size" && audio.len() > 1 {
+    item.job.tracks = if item.job.spec.video.rate.mode == RateMode::Size && audio.len() > 1 {
         audio
             .iter()
             .enumerate()

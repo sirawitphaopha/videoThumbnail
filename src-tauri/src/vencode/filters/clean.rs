@@ -1,6 +1,7 @@
 //! ตัวกรองทำความสะอาดภาพ บล็อก นอยส์ สั่น วูบวาบ สีเป็นขั้น และความคม (BUGS ข้อ 1074 · รายงานข้อ 7.4.9 ถึง 7.4.11 8.2.4)
 //! ระดับ 1 ถึง 5 เบาไปแรง ระดับ 1 แทบมองไม่เห็นความต่าง ระดับ 5 รายละเอียดเริ่มหาย
 use super::super::picture::PictureFilters;
+use crate::vencode::choice::PaceMode;
 
 /// ค่าของระดับที่เลือก · 0 คือปิด เกิน 5 ใช้ 5
 fn at<T: Copy>(level: u8, values: [T; 5]) -> Option<T> {
@@ -112,7 +113,7 @@ pub(super) fn eight_bit_only(f: &PictureFilters) -> Vec<&'static str> {
         (f.noise.kind == "nlmeans", "ลดนอยส์แบบ NLMeans"),
         (f.deshake, "กันภาพสั่น"),
         (
-            f.fps.mode == "smooth" && f.fps.rate().is_some(),
+            f.fps.mode == PaceMode::Smooth && f.fps.rate().is_some(),
             "แทรกเฟรมให้ลื่น",
         ),
     ]

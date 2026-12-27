@@ -1,5 +1,6 @@
 //! ที่ว่างของไดรฟ์ที่เก็บไฟล์ใหม่ คิดทั้งคิวก่อนเริ่ม กันไดรฟ์เต็มกลางทาง (BUGS ข้อ 1069 · รายงานข้อ 1.33 7.14.5 18.7.6)
 //! ว่างมากพอเริ่มเลย ไม่เสียเวลาลอง · ตึงกว่านั้นลองเข้ารหัสจริงเฉพาะเรื่องที่ยังไม่ได้คาด แล้วค่อยเทียบ
+use crate::vencode::choice::RateMode;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -20,7 +21,7 @@ use crate::vencode::source::SourceInfo;
 use crate::vencode::{EncodeSet, codecs, tracks};
 
 /// ว่างเกินที่ต้องใช้แบบไม่ต้องลอง (1.5 เท่าของต้นฉบับ) บวกเท่านี้ เริ่มได้เลย
-const SPARE: u64 = 2 << 30;
+const SPARE_BYTES: u64 = 2 << 30;
 /// เผื่อเท่าที่เครื่องยนต์เผื่อตอนเริ่มแต่ละเรื่อง (size.rs) คิวบอกว่าพอแล้วเครื่องยนต์ต้องเริ่มได้
 const SLACK: u64 = 64 << 20;
 
@@ -101,7 +102,7 @@ impl EncodeItem {
     fn room_untried(&self, source: Option<&SourceInfo>) -> u64 {
         // งานรวมหลายฉากไม่ใช่หนังของฉากแรกทั้งเรื่อง คิดจากความยาวรวมแทน
         let one = self.job.cut.is_some() || self.job.whole_film();
-        let known = source.filter(|_| one && self.job.spec.video.rate.by() != "crf");
+        let known = source.filter(|_| one && self.job.spec.video.rate.by() != RateMode::Crf);
         known
             .and_then(|src| {
                 let video = VideoJob::new(&self.job, src).ok()?;
@@ -121,7 +122,7 @@ impl EncodeItem {
 }
 
 /// ผลอ่านไฟล์ของเรื่องที่จะเริ่ม
-pub(super) type Sources = HashMap<String, Arc<SourceInfo>>;
+pub(super) type ReadNow = HashMap<String, Arc<SourceInfo>>;
 
 /// ไดรฟ์ของที่อยู่ หรือโฟลเดอร์ที่แชร์บนเครือข่าย
 pub(super) fn drive_of(dir: &str) -> String {
@@ -144,7 +145,7 @@ impl Queue {
     pub(super) fn check_space(
         &self,
         items: &[EncodeItem],
-        read: &Sources,
+        read: &ReadNow,
         set: &EncodeSet,
     ) -> Result<(), QueueProblem> {
         let mut drives: Vec<(String, Vec<&EncodeItem>)> = vec![];
@@ -164,7 +165,7 @@ impl Queue {
     fn check_drive(
         &self,
         group: &[&EncodeItem],
-        read: &Sources,
+        read: &ReadNow,
         set: &EncodeSet,
     ) -> Result<(), QueueProblem> {
         let Some(first) = group.first() else {
@@ -173,7 +174,13 @@ impl Queue {
         let dir = first.folder(set);
         let free = self.host.free(dir);
         let easy = |i: &&EncodeItem| i.room_untried(read.get(&i.id).map(|s| &**s));
-        if free > group.iter().map(easy).sum::<u64>().saturating_add(SPARE) {
+        if free
+            > group
+                .iter()
+                .map(easy)
+                .sum::<u64>()
+                .saturating_add(SPARE_BYTES)
+        {
             return Ok(());
         }
         let mut sizes = vec![];

@@ -154,7 +154,12 @@ async function longest({ ROOT, open, check, cards }) {
       return document.elementsFromPoint(b.left + 60, b.top + b.height / 2).some((e) => e.closest?.(".fc-line"));
     });
   const top = () => p.evaluate(() => document.querySelector(".fc-codescroll").scrollTop);
-  check("กดแผนที่ย่อแล้วโค้ดเลื่อนไป มีบรรทัดให้เห็น", (await top()) > 1000 && (await blank()), await top());
+  // เทียบเป็นสัดส่วนของไฟล์ ไฟล์สั้นลงแล้วเลขตายตัวใช้ไม่ได้
+  const share = await p.evaluate(() => {
+    const e = document.querySelector(".fc-codescroll");
+    return e.scrollTop / (e.scrollHeight - e.clientHeight);
+  });
+  check("กดแผนที่ย่อแล้วโค้ดเลื่อนไป มีบรรทัดให้เห็น", share > 0.3 && (await blank()), [share, await top()]);
   const mapW = async () => (await p.locator("[data-fc-map]").boundingBox()).width,
     m0 = await mapW();
   await p.locator("[data-fc-mapedge]").focus();

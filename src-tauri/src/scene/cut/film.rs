@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::packets::PATIENCE;
 use crate::app::lock::LockExt;
-use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, words};
 use crate::scene::head::print_of;
 
 /// รูปที่แนบในไฟล์หนัง
@@ -60,7 +60,7 @@ pub fn parts_of(tools: &Path, film: &Path) -> Result<Arc<Parts>, String> {
     if streams.into_iter().any(|s| s["codec_name"] == "flac") {
         // หัวเต็มขอเฉพาะแทร็กเสียง หัวของฟอนต์ที่แนบคือฟอนต์ทั้งไฟล์
         let what = "-v error -of json -show_data -select_streams a -show_entries stream=index,codec_name,extradata";
-        let mut args: Vec<OsString> = what.split(' ').map(OsString::from).collect();
+        let mut args = words(what);
         args.push(film.into());
         parts.blocks = blocks(&ask(tools, &args)?);
     }

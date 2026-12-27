@@ -1,5 +1,6 @@
 //! หาขอบดำกับภาพสลับเส้นของเรื่องในคิว เบื้องหลังทีละเรื่องหลังอ่านไฟล์เสร็จ (BUGS ข้อ 1074 · รายงานข้อ 18.2.4)
 //! ไม่ทำระหว่างเข้ารหัส กดเริ่มคิวระหว่างหาอยู่ก็เลิกทันที แล้วหาต่อเมื่อคิวจบ · ปิดโปรแกรมกลางทาง เรื่องที่ยังไม่มีผลหาใหม่ตอนเปิด
+use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -41,7 +42,7 @@ impl Queue {
     }
 
     /// เรื่องแรกที่ยังไม่ได้หา · ไฟล์เดียวกันที่เรื่องอื่นหาไว้แล้ว ใช้ผลเดิม
-    fn next_unseen(&self, failed: &std::collections::HashSet<String>) -> Option<(String, String)> {
+    fn next_unseen(&self, failed: &HashSet<String>) -> Option<(String, String)> {
         if self.host.closing() {
             return None;
         }

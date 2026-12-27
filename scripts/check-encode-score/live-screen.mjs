@@ -11,6 +11,9 @@ const plain = (text) =>
 
 export async function screen({ c, t, check, film, TEMP, SHOTS, patient, listen }) {
   console.log("\n── บนจอ");
+  // ไฟล์ใหม่ใช้ค่าที่เรื่องส่วนใหญ่ในคิวใช้ เรื่องที่ตั้ง 100 ไว้จากข้อก่อนต้องไม่อยู่ในคิว
+  const old = (await t.ours(TEMP)).map((i) => i.id);
+  if (old.length) await t.invoke("venc_queue_remove", { ids: old });
   // ทำเครื่องหมายหน้าเก่าไว้ ไม่งั้นเห็นเมนูของหน้าเก่าแล้วกดก่อนหน้าใหม่ขึ้น
   await c.evaluate("((window.__old = true), location.reload())").catch(() => {});
   const fresh = `!window.__old && !!document.querySelector("[data-navlist] .nav")`;

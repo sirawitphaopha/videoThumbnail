@@ -1,5 +1,6 @@
 //! งานนี้แบ่งท่อนได้ไหม ควรแบ่งไหม และทำพร้อมกันกี่ท่อน (BUGS ข้อ 1164) · หน้าจอกับตอนเริ่มจริงถามจากที่นี่ที่เดียว
 //! แบ่งได้เมื่อทุกท่อนได้ภาพเดียวกับตอนทำรวดเดียว ตัวไหนยังไม่ได้พิสูจน์ถือว่าแบ่งไม่ได้
+use crate::vencode::choice::{PaceMode, RateMode, Scan};
 use serde::Serialize;
 
 use super::SegmentRule;
@@ -17,11 +18,6 @@ pub const LONG: f64 = 180.0;
 const LEAST: f64 = 2.0 / 3.0;
 /// ตั้งเป็นอัตโนมัติ แบ่งเมื่อคาดว่าใช้เวลาเกินเท่านี้ วินาที
 const WORTH: f64 = 3600.0;
-
-/// ตัวเข้ารหัสที่ลองแบ่งแล้วต่อกลับ เฟรมครบทุกเลข (segment/tests.rs)
-const PROVEN: [&str; 8] = [
-    "x264", "x265", "svt-av1", "aom", "rav1e", "vvenc", "vp9", "ffv1",
-];
 
 /// ค่าที่นับเฟรมหรือเวลาจากต้นเรื่อง หรืออ่านเขียนไฟล์เดียวทั้งเรื่อง
 const WHOLE_FILM: [&str; 16] = [
@@ -122,14 +118,14 @@ pub(super) fn why_not(job: &EncodeJob, src: &SourceInfo, long: f64) -> Option<St
         Some("การเข้ารหัสด้วยการ์ดจอแบ่งท่อนไม่ได้".into())
     } else if !video.exe.is_empty() {
         Some("ตัวเข้ารหัสที่เพิ่มเองยังไม่ได้ลองแบ่งท่อน".into())
-    } else if !PROVEN.contains(&codec.id) {
+    } else if !codec.ways.divides {
         Some(format!("{} ยังไม่ได้ลองแบ่งท่อน", codec.label))
     } else if codec.id == "vvenc" && container.id == "mkv" {
         // ffmpeg 9.1 คัดลอก H.266 จาก MKV แล้วเวลาของเฟรมเพี้ยน จำนวนเฟรมยังครบ
         Some("H.266 ใน MKV ต่อท่อนแล้วเวลาของเฟรมเพี้ยน".into())
     } else if matches!(container.id, "raw" | "avi" | "mxf") {
         Some(format!("ไฟล์แบบ {} ต่อท่อนไม่ได้", container.label))
-    } else if matches!(video.rate.by(), "bitrate" | "size") {
+    } else if matches!(video.rate.by(), RateMode::Bitrate | RateMode::Size) {
         Some("การตั้งบิตเรตหรือขนาดไฟล์ต้องแบ่งบิตจากทั้งเรื่อง".into())
     } else if src.video.vfr {
         Some(UNEVEN.into())
@@ -153,9 +149,9 @@ pub(super) fn why_not(job: &EncodeJob, src: &SourceInfo, long: f64) -> Option<St
 /// ตัวกรองที่ภาพหนึ่งเฟรมมาจากหลายเฟรม หรือเปลี่ยนจำนวนเฟรม เริ่มกลางเรื่องแล้วได้ภาพไม่เหมือนเดิม
 fn looks_around(f: &PictureFilters) -> Option<&'static str> {
     [
-        (f.scan == "deint", "การแก้ภาพสลับเส้น"),
-        (!f.scan.is_empty(), "การคืนฟิล์ม"),
-        (!f.fps.mode.is_empty(), "การเปลี่ยนเฟรมเรต"),
+        (f.scan == Scan::Deint, "การแก้ภาพสลับเส้น"),
+        (f.scan != Scan::Off, "การคืนฟิล์ม"),
+        (f.fps.mode != PaceMode::Off, "การเปลี่ยนเฟรมเรต"),
         (f.dedup, "การลบเฟรมซ้ำ"),
         (f.noise.kind == "hqdn3d", "การลดนอยส์แบบ hqdn3d "),
         (f.deflicker, "การแก้ภาพวูบวาบ"),
@@ -197,11 +193,8 @@ pub(super) fn together(v: &VideoJob, jobs: u8) -> usize {
 /// SVT-AV1 สองท่อน 1.15 เท่า สี่ท่อน 1.20 แต่ใช้แรมเพิ่มอีกเกือบสี่ GB จึงใช้สอง
 /// x265 ผลสองรอบไม่ตรงกัน กับตัวที่ยังไม่ได้วัด ทำทีละท่อน ยังได้เรื่องหยุดแล้วทำต่อ
 fn lanes(v: &VideoJob, cores: usize) -> usize {
-    match v.codec.id {
-        "x264" => (cores / 4).max(1),
-        "svt-av1" => (cores / 6).max(1),
-        _ => 1,
-    }
+    let each = v.codec.ways.lane_threads;
+    cores.checked_div(each).unwrap_or(1).max(1)
 }
 
 #[cfg(test)]

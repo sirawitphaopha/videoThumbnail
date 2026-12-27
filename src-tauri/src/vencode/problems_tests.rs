@@ -50,6 +50,17 @@ fn an_ordinary_job_has_nothing_to_say() {
     assert_eq!(problems(&job("x265", "mkv"), &paper()), []);
 }
 
+/// ไฟล์ชุดที่แก้มือหรือมาจากรุ่นใหม่กว่า ค่าที่ไม่รู้จักต้องบอก ไม่ใช่ไม่มีผลเงียบ ๆ (AUDIT encode ข้อ 70)
+#[test]
+fn a_word_nobody_knows_is_told() {
+    let j: EncodeJob = serde_json::from_str(
+        r#"{ "spec": { "picture": { "aspectFit": "stretch", "filters": { "scan": "auto" } } } }"#,
+    )
+    .unwrap();
+    expect(&j, &paper(), "picture.aspectFit", true, "stretch");
+    expect(&j, &paper(), "picture.filters.scan", true, "auto");
+}
+
 #[test]
 fn containers_refuse_what_they_cannot_hold() {
     let s = paper();
