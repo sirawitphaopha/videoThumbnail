@@ -5,11 +5,10 @@
    confirm = ป๊อปยืนยัน อยู่ชั้นบนสุดของหน้าต่างทั้งหมด */
 import { useEffect, useRef } from "react";
 import { useEscClose } from "../lib/popup";
+import { dialogStack as stack } from "../lib/dialogStack";
 import { usePageActive } from "../lib/pageActive";
 
 let openCount = 0;
-/** หน้าต่างที่เปิดอยู่เรียงตามลำดับเปิด · กักแป้น Tab เฉพาะหน้าต่างบนสุด */
-const stack: HTMLElement[] = [];
 const FOCUSABLE = "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
 export default function Dialog(p: {

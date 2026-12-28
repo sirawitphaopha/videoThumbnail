@@ -139,6 +139,8 @@ pub async fn grab_sheet_save(
         let stem = movie
             .file_stem()
             .map_or_else(|| "video".into(), |s| s.to_string_lossy().to_string());
+        // เผื่อ ` ภาพสรุป 12x12 (999).png`
+        let stem = crate::cover::rename::fit_stem(&dir, &stem, 26);
         for k in 1..1000 {
             let p = dir.join(sheet_name(&stem, cols, rows, ext, k));
             match write_new(&p, &bytes) {

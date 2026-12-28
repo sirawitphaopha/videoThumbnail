@@ -1,5 +1,5 @@
 /* หมุดฉากเสร็จ (BUGS ข้อ 1230 · แผนขั้น 4 ข้อ 1.64 1.72 1.81 1.87) · ฟังก์ชันล้วน เวลาเป็นวินาทีในไฟล์
-   หมุดคือเวลาเดียว ตอนดูเริ่มก่อนหมุดหนึ่งนาที จบตรงที่ตั้งไว้ ยังไม่ตั้งจบหลังหมุดไม่นาน */
+   หมุดคือเวลาเดียว หรือทั้งช่วงถ้ามีจุดจบ (ข้อ 1372) ตอนดูเริ่มก่อนหมุดหนึ่งนาที จบตรงที่ตั้งไว้ ยังไม่ตั้งจบหลังหมุดไม่นาน */
 import type { PinHow, PinWho, TagBody, TagPin } from "../api";
 
 /** ตรงกับ LEAD ใน src-tauri/src/filmtag/body.rs */
@@ -36,12 +36,15 @@ export function pinRange({ at, end }: Pick<TagPin, "at" | "end">, length: number
   return { from: Math.max(0, at - LEAD_SEC), to: Math.min(last, end ?? at + TAIL_SEC) };
 }
 
-export type NewPin = Pick<TagPin, "who" | "how" | "at" | "frame">;
-/** กดซ้ำที่เดิมไม่ได้หมุดซ้อน คืนก้อนเดิม */
-export function addPin(body: TagBody, pin: NewPin, id: string): TagBody {
-  const twice = body.pins.some((p) => p.who === pin.who && p.how === pin.how && Math.abs(p.at - pin.at) < SAME_SEC);
-  if (twice) return body;
-  const pins = [...body.pins, { ...pin, how: pin.who === "male" ? pin.how : null, id, end: null, liked: false }];
+export type NewPin = Pick<TagPin, "who" | "how" | "at" | "frame"> & {
+  /** ปักทั้งช่วง ช่วงจบตรงนี้ */
+  end?: number | null;
+};
+/** กดซ้ำที่เดิมไม่ได้หมุดซ้อน คืนก้อนเดิม · กดซ้ำด้วยช่วง หมุดเดิมกลายเป็นช่วงนั้น */
+export function addPin(body: TagBody, { end = null, ...pin }: NewPin, id: string): TagBody {
+  const twice = body.pins.find((p) => p.who === pin.who && p.how === pin.how && Math.abs(p.at - pin.at) < SAME_SEC);
+  if (twice) return end === null ? body : patchPin(body, twice.id, { at: pin.at, frame: pin.frame, end });
+  const pins = [...body.pins, { ...pin, how: pin.who === "male" ? pin.how : null, id, end, liked: false }];
   return { ...body, pins: pins.sort((a, b) => a.at - b.at) };
 }
 

@@ -5,35 +5,16 @@
 // หลังเปลี่ยนชื่อ ไฟล์บนดิสก์เปลี่ยนชื่อ mpv เปิดไฟล์ชื่อใหม่ และเวลาจริงของ mpv (time-pos) อยู่ที่เดิม
 // ตั้งโฟลเดอร์หนังชั่วคราวแล้วคืนเดิม ความดังศูนย์ ไม่แตะหนังจริง
 import { mkdirSync, rmSync, existsSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { realClip } from "./lib/real-film.mjs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
-const T = "D:/movie-shelf/src-tauri/tools";
 const DIR = "D:/dev/tmp/ชั้นเทสเปลี่ยนชื่อดูหนัง";
 const win = (p) => p.split("/").join("\\");
 const OLD = "ดูแล้วเปลี่ยนชื่อ (2025)",
   NEW = "ชื่อใหม่หลังดู (2025)";
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
-execFileSync(`${T}/ffmpeg.exe`, [
-  "-hide_banner",
-  "-loglevel",
-  "error",
-  "-y",
-  "-f",
-  "lavfi",
-  "-i",
-  "testsrc2=s=1280x720:r=24:d=10",
-  "-c:v",
-  "libx264",
-  "-x264-params",
-  "threads=3",
-  "-g",
-  "48",
-  "-pix_fmt",
-  "yuv420p",
-  `${DIR}/${OLD}.mkv`,
-]);
+realClip(`${DIR}/${OLD}.mkv`, { secs: 10, fps: 24, gop: 48 });
 
 const c = await connect();
 const ev = (f, ...a) => c.evaluate(`(${f})(${a.map((x) => JSON.stringify(x)).join(",")})`);

@@ -264,6 +264,8 @@ pub struct SnapOut {
 
 /// ที่บันทึก <โฟลเดอร์>/<ชื่อ>_<ลำดับ>_<เฟรม>.png ลำดับเริ่ม 001 นับขึ้นจนชื่อไม่ชน · สร้างแบบห้ามทับ ชนกันตอนเขียนก็นับต่อ
 fn save_new(dir: &Path, stem: &str, frame: u32, png: &[u8]) -> Result<PathBuf, String> {
+    // เผื่อ `_99999_9999999.png`
+    let stem = crate::cover::rename::fit_stem(dir, stem, 18);
     for n in 1..100_000u32 {
         let p = dir.join(format!("{stem}_{n:03}_{frame}.png"));
         if p.exists() {

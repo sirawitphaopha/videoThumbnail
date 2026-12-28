@@ -45,6 +45,17 @@ export const watchScenes = [
       }),
     );
   }),
+  page("ตั้งช่องละกี่วินาทีในหน้าตั้งค่า", "settings", async (t) => {
+    await t.page.locator('[data-setnav="adult"]').click();
+    const row = t.page.locator("[data-set-tagcell]");
+    await row.scrollIntoViewIfNeeded();
+    await row.locator("button", { hasText: "10 วินาที" }).click();
+    await t.shot("ตั้งค่า-ช่องละกี่วินาที");
+    await t.one('[data-nav="tagging"]').click();
+    await t.one('[data-tg-film="a2"]').click();
+    await t.page.waitForSelector("[data-tg-map] [data-tg-cell]");
+    t.same("เปิดเรื่องแล้วเริ่มที่ค่าที่ตั้ง", await t.eva(() => document.querySelector("[data-tg-map]").dataset.sec), "10");
+  }),
   page(
     "สองหมื่นช่วงคลังภาพยังเร็ว",
     "poses",

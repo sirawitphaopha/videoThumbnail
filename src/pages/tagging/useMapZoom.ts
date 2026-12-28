@@ -1,4 +1,4 @@
-/* ซูมของแผนที่ภาพ (BUGS ข้อ 1229) · สูตรอยู่ lib/tagging/mapCalc.ts · ซูมแล้วภาพที่ชี้อยู่ที่เดิมบนจอ (anchor) */
+/* ซูมของแผนที่ภาพ (BUGS ข้อ 1229) · สูตรอยู่ lib/tagging/mapCalc.ts · ซูมแล้วภาพที่ดูอยู่อยู่ที่เดิมบนจอ (anchor) */
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   fitZoom,
@@ -19,7 +19,7 @@ export function useMapZoom(scenes: Part[], base: Sec) {
   // เปลี่ยนค่าตั้งต้น เห็นผลทันที
   if (kept.base !== base) setKept({ zoom: { wide: base, focus: null }, base });
   const zoom = useMemo(() => fitZoom(kept.zoom, scenes), [kept.zoom, scenes]),
-    /** ที่ซูมจากปุ่ม แผนที่บอกให้ว่าตอนนี้ดูอยู่ตรงไหน */
+    /** แผนที่บอกให้ว่าตอนนี้ดูอยู่ตรงไหน ซูมตรงนั้น */
     aimRef = useRef<() => Aim>(() => ({ t: 0, y: 0 })),
     /** วาดเสร็จแล้วแผนที่เลื่อนให้เวลานี้อยู่ที่ความสูงนี้ */
     anchorRef = useRef<Aim | null>(null);
@@ -37,7 +37,8 @@ export function useMapZoom(scenes: Part[], base: Sec) {
       aimRef,
       anchorRef,
       /** dir 1 ละเอียดขึ้น -1 หยาบลง */
-      by(dir: 1 | -1, aim = aimRef.current()) {
+      by(dir: 1 | -1) {
+        const aim = aimRef.current();
         go(zoomBy(zoom, dir, aim.t, base, scenes), zoom, base, aim);
       },
       to(sec: Sec, aim = aimRef.current()) {

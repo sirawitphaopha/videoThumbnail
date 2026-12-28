@@ -5,6 +5,7 @@ import InfoTip from "../../components/InfoTip";
 import { IcLike, LIKE_PINK } from "../../components/icons";
 import { useState } from "react";
 import PoseArtSeg from "../../components/PoseArtSeg";
+import TagCellSeg from "./TagCellSeg";
 import ThaiInput from "../../components/ThaiInput";
 import { Switch } from "../../components/ui";
 import { isNetOffline, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
@@ -221,6 +222,13 @@ export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactN
             <span className="small">ใช้ในเมนูท่า แดชบอร์ด และเส้นเวลาตอนดูหนัง ท่าที่ยังไม่มีรูปแบบที่เลือกขึ้นเป็นไอคอน</span>
           </div>
           <PoseArtSeg />
+        </div>
+        <div className="setrow" data-set-tagcell>
+          <div className="lbl">
+            <span>แผนที่ภาพในหน้าติดแท็ก</span>
+            <span className="small">เปิดเรื่องแล้วเริ่มที่ช่องละเท่านี้ ในหน้าติดแท็กยังเปลี่ยนชั่วคราวได้</span>
+          </div>
+          <TagCellSeg />
         </div>
         <SetAdultStore on={sec === "adult"} toast={toast} />
       </div>

@@ -28,11 +28,12 @@ function useFit(ratio: number) {
   return { frame, fit };
 }
 
-export default function SceneStage({ pg }: { pg: StagePg }) {
+/** whole เตรียมภาพทั้งเรื่องไว้ใช้ตอนลากด้วย (useShot.ts) */
+export default function SceneStage({ pg, whole = true }: { pg: StagePg; whole?: boolean }) {
   const { stage, active, gone, row } = pg,
     { w } = stage,
     { frame, fit } = useFit(ratioOf(w.table)),
-    shot = useShot(stage, active && !gone);
+    shot = useShot(stage, active && !gone, whole);
   return (
     <div className="sp-stage" data-sp-stage data-frame={stage.frame}>
       <div className="sp-frame" ref={frame} onClick={pg.toggle} data-vframe>

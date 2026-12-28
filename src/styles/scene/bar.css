@@ -126,8 +126,34 @@
 
 /* ---------- แถวซูม ---------- */
 .sp-zoom {
+  container: sp-zoom / inline-size;
   gap: 6px;
   height: 34px;
+}
+/* วิธีใช้ล้อเมาส์บนเส้นเวลา แคบแล้วเหลือวิธีเลื่อน แคบกว่านั้นอ่านในกล่อง ⓘ (BUGS ข้อ 1344) */
+.sp-wheel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  font-size: 12.5px;
+  color: var(--txt3);
+  white-space: nowrap;
+}
+@container sp-zoom (max-width: 1420px) {
+  .sp-wheel > .long {
+    display: none;
+  }
+}
+@container sp-zoom (max-width: 1140px) {
+  .sp-wheel {
+    display: none;
+  }
+}
+@container sp-zoom (max-width: 1420px) {
+  .sp-zoom > .sp-wheel:has(~ .sp-hint) {
+    display: none;
+  }
 }
 .sp-zoom input[type="range"] {
   width: 150px;

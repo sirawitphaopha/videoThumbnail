@@ -18,6 +18,12 @@ describe("หมุดฉากเสร็จ", () => {
     expect(addPin(one, male(31), "c")).toBe(one);
     expect(addPin(one, { ...male(31), how: "mouth" }, "c").pins).toHaveLength(3);
   });
+  it("ปักทั้งช่วงได้ ปักซ้ำด้วยช่วงใหม่หมุดเดิมเปลี่ยนตาม", () => {
+    const one = addPin(EMPTY, { ...male(30), end: 48 }, "a");
+    expect(one.pins[0]).toMatchObject({ at: 30, end: 48 });
+    expect(addPin(one, { ...male(31), end: 60 }, "b").pins).toMatchObject([{ id: "a", at: 31, end: 60 }]);
+    expect(addPin(one, male(31), "b")).toBe(one);
+  });
   it("เสร็จที่ไหนมีเฉพาะผู้ชาย", () => {
     expect(addPin(EMPTY, { ...male(5), who: "female" }, "a").pins[0]!.how).toBeNull();
     expect(pinName({ who: "male", how: null })).toBe("ผู้ชายเสร็จ");

@@ -58,6 +58,35 @@ fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
+/// ย่อเหลือสั้นกว่านี้ไม่รู้ว่าเป็นเรื่องอะไร
+const SHORT_STEM: usize = 12;
+
+/// ย่อชื่อเรื่องให้ที่อยู่ไฟล์ใน dir ไม่เกินที่ Windows รับ · rest ความยาวของทุกอย่างต่อท้ายชื่อเรื่อง รวมนามสกุลกับเลขกันชื่อซ้ำ
+/// ทุกที่ที่ตั้งชื่อไฟล์ใหม่จากชื่อหนังใช้ตัวนี้ (BUGS ข้อ 1377) · ตัดตรงช่องว่างถ้าไม่ต้องทิ้งเกินครึ่ง · โฟลเดอร์ยาวจนไม่เหลือที่ได้ชื่อสั้นสุด
+pub fn fit_stem(dir: &Path, stem: &str, rest: usize) -> String {
+    let room = MAX_PATH_LEN
+        .saturating_sub(utf16_len(&dir.to_string_lossy()) + 1 + rest)
+        .min(MAX_NAME_LEN.saturating_sub(rest))
+        .max(SHORT_STEM);
+    if utf16_len(stem) <= room {
+        return stem.to_string();
+    }
+    let mut used = 0;
+    let end = stem
+        .char_indices()
+        .find(|(_, c)| {
+            used += c.len_utf16();
+            used > room
+        })
+        .map_or(stem.len(), |(at, _)| at);
+    let (part, next) = stem.split_at(end);
+    let part = match part.rfind(' ') {
+        Some(gap) if !next.starts_with(' ') && gap > part.len() / 2 => &part[..gap],
+        _ => part,
+    };
+    part.trim_end_matches([' ', '.', '-', '_']).to_string()
+}
+
 /// เช็กชื่อใหม่ (ไม่รวมนามสกุล) · ผ่านแล้วได้ที่อยู่ใหม่ · ext คือนามสกุลเดิมพร้อมจุด ตัวพิมพ์ตามไฟล์จริง
 /// ลำดับ ว่าง → ตัวอักษรต้องห้าม → มองไม่เห็น → ชื่อสงวน → ลงท้ายจุดหรือเว้นวรรค → ยาวเกิน → ชื่อซ้ำ
 pub fn check_name(old: &Path, stem: &str) -> Result<PathBuf, RenameProblem> {

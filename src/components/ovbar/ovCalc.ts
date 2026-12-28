@@ -1,5 +1,6 @@
 /* ฟังก์ชันวัดของแถบเลื่อนลอย ไม่ขึ้นกับสถานะของแถบ (แยกจาก OverlayScrollbar.tsx ตอนแตะก้อนยาว 240 บรรทัด BUGS ข้อ 161 ชุด 10)
    หากล่องที่เลื่อนได้ ขอบบนที่ห้ามทับ หัวกับแถบที่ตรึงในกล่อง และกล่องที่รับได้ตอนมีหน้าต่างซ้อน */
+import { isCovered } from "../../lib/dialogStack";
 import { liveSet } from "../../lib/liveSet";
 
 export type Thumb = HTMLDivElement & {
@@ -87,6 +88,7 @@ export const seenRight = (el: HTMLElement): number => {
 /** มีหน้าต่างซ้อนเปิดอยู่ รับเฉพาะกล่องที่อยู่ในหน้าต่าง กล่องของหน้าข้างหลังไม่ขึ้นแถบและลากไม่ได้
     (AUDIT ข้อ 146 · เดิมชี้ฉากหลังตรงขอบขวาแล้วแถบของหน้าข้างหลังโผล่ทับฉากหลัง ลากเลื่อนหน้าข้างหลังได้) */
 export const allowBox = (el: HTMLElement) => {
+  if (isCovered(el)) return false;
   const dlgs = dialogs();
   return !dlgs.length || dlgs.some((d) => d.contains(el));
 };

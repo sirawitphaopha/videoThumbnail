@@ -173,7 +173,9 @@ impl Room {
             path: &film.to_string_lossy(),
             spec,
         };
-        self.with(&|| false, |cx| self.desk.attempt(&ask, &self.shelf(), cx))
+        self.with(&|| false, |cx| {
+            self.desk.attempt(&ask, 3.0, &self.shelf(), cx)
+        })
     }
 
     pub fn roll(&self, film: &Path, spec: &AnimSpec) -> Result<Roll, Miss> {

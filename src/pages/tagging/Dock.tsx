@@ -1,7 +1,8 @@
 /* จอเล่นที่กางใต้แผนที่ภาพ (BUGS ข้อ 1229 · แผนใหญ่ข้อ 1.40 1.43) · tall คือมุมมองแถบยาว จอเล่นใช้ที่ทั้งหน้าแทนแผนที่
    ภาพใหญ่ เส้นเวลา แถวซูม เป็นชิ้นเดียวกับหน้าฉาก · แผงท่าอยู่ขวาจอเล่น แถวท่ากับการกระทำอยู่เหนือแถบภาพ (BUGS ข้อ 1230)
    ปุ่มกับเส้นแบ่งซีนอยู่ท้ายไฟล์ (รวมกลับจากสองไฟล์ BUGS ข้อ 1288.1) */
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { IbEye } from "../../components/icons";
 import { IcScene as IcCut } from "../../components/icons/encode";
 import { IcAct } from "../../components/icons/scene";
 import { IcJoinUp } from "../../components/icons/tagging";
@@ -15,6 +16,7 @@ import type { FilmTags } from "../../lib/api";
 import { cutAt } from "../../lib/tagging/cuts";
 import { stamp } from "../../lib/tagging/mapCalc";
 import type { Spot } from "../../lib/tagging/spot";
+import { tileAt, tileStyle, type Tiles } from "../../lib/tagging/tiles";
 import { tip } from "../../lib/tips";
 import { useWatchSt } from "../../lib/watchJob";
 import { keyFrom } from "../watch/keyJump";
@@ -23,8 +25,10 @@ import Overview from "../scene/Overview";
 import { StripSkeleton } from "../scene/SceneSkeleton";
 import SceneStage from "../scene/SceneStage";
 import Strip from "../scene/Strip";
+import { filmLane } from "../scene/lanes";
+import { useStillReady } from "../scene/anim/useAnimStill";
 import { useStripDrag } from "../scene/useStripDrag";
-import { ratioOf } from "../scene/sceneCalc";
+import { has, ratioOf } from "../scene/sceneCalc";
 import { useNudge } from "../scene/useNudge";
 import { useSame } from "../scene/useSame";
 import { ZoomLine } from "../scene/ZoomRow";
@@ -42,13 +46,23 @@ import type { Marks } from "./useMarks";
 import type { Saves } from "./useSaves";
 
 /** ช่วงที่ส่งไปทำ GIF วินาทีในไฟล์ */
-export type AnimRange = { from: number; to: number; frames: [number, number] };
+export type AnimRange = {
+  from: number;
+  to: number;
+  frames: [number, number];
+  poster: string | null;
+  tile: React.CSSProperties | null;
+};
 /** แถวการกระทำย่อไว้ไหม จำจนปิดโปรแกรม */
 let actsKept = true;
+/** ดูอย่างเดียวไหม จำจนปิดโปรแกรม */
+let lookKept = false;
 
 type DockProps = {
   film: OpenFilm;
   tall: boolean;
+  /** แผ่นภาพของแผนที่ รองใต้แถบภาพระหว่างรอภาพจริง */
+  tiles: Tiles;
   spot: Spot;
   /** ให้แผนที่สั่งไปเวลาที่กด */
   goRef: RefObject<((t: number) => void) | null>;
@@ -76,15 +90,24 @@ export default function Dock(p: DockProps) {
 }
 
 function Player(p: DockProps & { active: boolean }) {
-  const { film, tall, spot, goRef, onClose, active, tags, marks, saves, locked, cast, cuts, ai, onAnim } = p,
+  const { film, tall, tiles, spot, goRef, onClose, active, tags, marks, saves, locked, cast, cuts, ai, onAnim } = p,
     names = useMemo(() => cast.map((s) => s.name), [cast]),
     { pg, goTo, around, edit, play, frameAt } = useDock({ film, active, spot, marks, saves, locked, cast: names }),
+    under = useCallback(
+      (sec: number) => {
+        const tile = tileAt(tiles, sec);
+        return typeof tile === "string" ? null : tileStyle(tile, tiles);
+      },
+      [tiles],
+    ),
     { stage } = pg,
     { acts, clock, why } = edit,
     box = useRef<HTMLDivElement>(null),
-    // แก้ไม่ได้ ลากที่ว่างกลับไปเป็นการเลื่อนเส้นตำแหน่ง
+    /** ลากบนเส้นเวลาคือเลื่อนดูภาพ ไม่ได้ช่วงใหม่ ไม่ขยับขอบช่วงเดิม (BUGS ข้อ 1370) */
+    [look, setLook] = useState(lookKept),
+    // แก้ไม่ได้หรือดูอย่างเดียว ลากที่ว่างกลับไปเป็นการเลื่อนเส้นตำแหน่ง
     drag = useStripDrag({ ...pg, items: marks.spans }, box, {
-      onNew: locked ? undefined : acts.fresh,
+      onNew: locked || look ? undefined : acts.fresh,
       walls: edit.walls,
     }),
     { moving: nudged, nudge, flush } = useNudge(pg, edit.walls),
@@ -120,18 +143,37 @@ function Player(p: DockProps & { active: boolean }) {
       hk("watch.mark-in", () => acts.mark("in")),
       hk("watch.mark-out", () => acts.mark("out")),
       // ปิดของที่กางอยู่ก่อน แล้วจึงเลิกเลือกช่วง
-      ...(range ? [{ code: "Escape", run: acts.clear }] : []),
+      ...(range ? [{ code: "Escape", run: () => acts.clear() }] : []),
     ],
     usePageActiveRef(),
   );
-  const pins = { pg, tags, saves, why, play, clock, frameAt },
+  useStillReady(film.path, range && pg.ready ? clock(range.a) : null);
+  const { draft } = marks,
+    pins = {
+      pg,
+      tags,
+      saves,
+      why,
+      play,
+      clock,
+      frameAt,
+      // เลื่อนไปดูที่อื่นแล้ว ช่วงที่เลือกค้างไว้ไม่เกี่ยว ปักที่เส้นตั้ง (BUGS ข้อ 1376)
+      fresh: draft?.r && has(draft.r, stage.frame) ? { r: draft.r, used: () => marks.dropDraft(draft.id) } : null,
+    },
     hints = { ai, saves, why, cast: names, clock, frameAt, go: goTo, onPick: marks.pick },
     // แผงขวาไม่วาดใหม่ทุกครั้งที่หัวเล่นขยับ
     anim = useSame(() => {
       if (!range) return;
       // หน้าต่างทำ GIF เล่นไฟล์ที่ทำได้แทน
       stage.pause();
-      onAnim?.({ from: clock(range.a), to: clock(range.b), frames: [range.a, range.b - 1] });
+      onAnim?.({
+        from: clock(range.a),
+        to: clock(range.b),
+        frames: [range.a, range.b - 1],
+        // แถบเวลาเพิ่งเปิดยังไม่มีภาพของตัวเอง แต่แผนที่มีแล้ว
+        poster: filmLane.near(range.a, Math.round((stage.fr?.value ?? 24) * 5)),
+        tile: under(clock(range.a)),
+      });
     }),
     flipLane = () => {
       actsKept = !actLane;
@@ -140,7 +182,7 @@ function Player(p: DockProps & { active: boolean }) {
   return (
     <div className={"tg-dock" + (tall ? " tall" : "")} data-tg-dock={tall ? "tall" : "low"}>
       <div className="tg-main" style={{ "--ratio": ratioOf(stage.w.table) } as object}>
-        <SceneStage pg={pg} />
+        <SceneStage pg={pg} whole={false} />
         <TagPanel
           spans={marks.spans}
           cur={marks.cur}
@@ -162,13 +204,16 @@ function Player(p: DockProps & { active: boolean }) {
               pg={pg}
               spans={marks.spans}
               cur={marks.cur}
+              drafts={marks.drafts}
+              draft={marks.draft}
               drag={drag}
               moving={moving}
               clock={clock}
               acts={actLane}
-              locked={!!why}
+              locked={!!why || look}
               onPick={acts.pick}
               onHold={marks.pick}
+              onDrop={acts.clear}
             >
               {(x, width) => (
                 <>
@@ -180,7 +225,18 @@ function Player(p: DockProps & { active: boolean }) {
                 </>
               )}
             </Lanes>
-            <Strip pg={pg} box={box} drag={drag} moving={moving} nudge={nudge} flush={flush} word="ช่วง" fixed={!!why} />
+            <Strip
+              // ดูอย่างเดียว ภาพนอกช่วงที่เลือกไม่จาง
+              pg={look ? { ...pg, range: null } : pg}
+              box={box}
+              drag={drag}
+              moving={moving}
+              nudge={nudge}
+              flush={flush}
+              word="ช่วง"
+              fixed={!!why || look}
+              under={under}
+            />
           </div>
         ) : (
           <StripSkeleton pg={pg} />
@@ -197,6 +253,20 @@ function Player(p: DockProps & { active: boolean }) {
               {edit.note}
             </span>
           )}
+          <button
+            type="button"
+            className={"btn btn-sm " + (look ? "btn-main" : "btn-ghost")}
+            aria-pressed={look}
+            title={look ? "กดเพื่อกลับไปลากเลือกช่วง" : "ลากบนเส้นเวลาแล้วเลื่อนดูภาพ ไม่ได้ช่วงใหม่"}
+            onClick={() => {
+              lookKept = !look;
+              setLook(!look);
+            }}
+            data-tg-look={look}
+          >
+            <IbEye size={14} />
+            ดูอย่างเดียว
+          </button>
           <CutBtn cuts={cuts} at={clock(stage.frame)} />
           <button
             type="button"

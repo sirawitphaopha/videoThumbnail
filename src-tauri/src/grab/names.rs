@@ -86,6 +86,11 @@ pub fn rename_frames(
         calc::save_dir(old_movie, folder),
         calc::save_dir(new_movie, folder),
     );
+    // ชื่อยาวถูกย่อตอนบันทึก หาได้ทั้งแบบเต็มและแบบย่อ (BUGS ข้อ 1377)
+    let (old_short, new_name) = (
+        calc::frame_stem(&old_dir, &old_stem),
+        calc::frame_stem(&new_dir, &new_stem),
+    );
     let mut out = FramesRenamed::default();
     if !old_dir.is_dir() || old_stem == new_stem && old_dir == new_dir {
         return Ok(out);
@@ -111,7 +116,9 @@ pub fn rename_frames(
     }
     for name in names {
         let orig = old_dir.join(&name).to_string_lossy().to_string();
-        let Some(nn) = renamed_file(&name, &old_stem, &new_stem) else {
+        let named = renamed_file(&name, &old_stem, &new_name)
+            .or_else(|| renamed_file(&name, &old_short, &new_name));
+        let Some(nn) = named else {
             // ภาพเคลื่อนไหวคงชื่อที่ผู้ใช้ตั้ง แต่ย้ายไปกับโฟลเดอร์แล้ว ที่อยู่ที่จดไว้ต้องตามไป (BUGS ข้อ 1113)
             if at != old_dir && is_moving_name(&name) {
                 let now = at.join(&name).to_string_lossy().to_string();

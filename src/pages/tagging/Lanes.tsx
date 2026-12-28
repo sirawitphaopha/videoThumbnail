@@ -1,16 +1,18 @@
 /* แถวท่ากับแถวการกระทำเหนือแถบภาพ (BUGS ข้อ 1230 · แผนใหญ่ข้อ 1.65 1.85) · กว้างและซูมเท่าเส้นเวลาข้างล่าง ใช้ตัวลากตัวเดียวกัน
    กดช่วงคือเลือก กดซ้ำคือเลิก · สองท่าที่ติดกันมีรอยต่อเดียว ลากแล้วขยับทั้งคู่ */
 import { memo, useMemo, useRef, type ReactNode } from "react";
+import { IbRange, IcClose } from "../../components/icons";
 import { PoseIcon } from "../../components/icons/poses";
 import type { TagSpan } from "../../lib/api";
 import { mainPose } from "../../lib/scene/adultTags";
 import type { Edge, Frames } from "../../lib/scene/strip";
+import type { Draft } from "../../lib/tagging/drafts";
 import { nameFits } from "../../lib/tagging/mapBars";
 import { poseColor } from "../../lib/tagging/poseColors";
 import { framesIn, lanesOf, moveSpan } from "../../lib/tagging/spans";
 import type { LinePg } from "../scene/linePg";
 import { useSame } from "../scene/useSame";
-import { useSize, useWheel } from "../scene/useStripBox";
+import { usePan, useSize, useWheel } from "../scene/useStripBox";
 import type { EdgeMove, useStripDrag } from "../scene/useStripDrag";
 import { useViewNow } from "../scene/useView";
 
@@ -27,6 +29,9 @@ type LanesProps = {
   pg: LinePg;
   spans: TagSpan[];
   cur: TagSpan | null;
+  /** ช่วงใหม่ที่ยังไม่ได้ใส่ท่า กับช่วงใหม่ที่เลือกอยู่ */
+  drafts: readonly Draft[];
+  draft: Draft | null;
   drag: ReturnType<typeof useStripDrag>;
   moving: EdgeMove | null;
   clock: (frame: number) => number;
@@ -37,6 +42,8 @@ type LanesProps = {
   onPick: (id: string) => void;
   /** เลือกช่วงนี้โดยไม่สลับ ใช้ตอนจับรอยต่อ */
   onHold: (id: string) => void;
+  /** ไม่เอาช่วงใหม่นี้ */
+  onDrop: (id: string) => void;
   children: (x: (frame: number) => number, width: number) => ReactNode;
 };
 export default function Lanes(p: LanesProps) {
@@ -49,13 +56,16 @@ export default function Lanes(p: LanesProps) {
     x = (frame: number) => (frame - a) * per,
     // ระหว่างลาก แถวขยับตามก่อนบันทึก รวมท่าข้าง ๆ ที่ใช้รอยต่อเดียวกัน
     spans = useMemo(
-      () => (moving && cur ? moveSpan(p.spans, { id: cur.id, to: moving.range, clock, count }) : p.spans),
+      () =>
+        moving && !moving.fresh && cur ? moveSpan(p.spans, { id: cur.id, to: moving.range, clock, count }) : p.spans,
       [moving, cur, p.spans, clock, count],
     ),
     poses = spans.filter((s) => s.kind === "pose"),
-    fresh = cur ? null : (moving?.range ?? pg.range),
-    pick = useSame(p.onPick);
+    fresh = freshOnes(p.drafts, p.draft, moving),
+    pick = useSame(p.onPick),
+    drop = useSame(p.onDrop);
   useWheel(box, pg.view);
+  usePan(box, pg.view);
   const place = (r: Frames) => {
     const left = Math.max(0, x(r.a)),
       right = Math.min(width, x(r.b));
@@ -64,12 +74,14 @@ export default function Lanes(p: LanesProps) {
   return (
     <div className="tg-lanes" ref={box} onPointerDown={drag.press} data-tg-lanes>
       <div className="tg-lane tg-poselane" data-tg-lane="pose">
-        {!poses.length && !fresh && <em>แถวท่า ยังไม่มีช่วงที่ติดไว้</em>}
+        {!poses.length && !fresh.length && <em>แถวท่า ยังไม่มีช่วงที่ติดไว้</em>}
         {poses.map((s) => {
           const at = place(framesIn(s));
           return at && <Block key={s.id} s={s} left={at.left} wide={at.wide} on={s.id === cur?.id} onPick={pick} />;
         })}
-        {fresh && <Fresh at={place(fresh)} />}
+        {fresh.map(({ id, r, on }) => (
+          <Fresh key={id} id={id} at={place(r)} on={on} width={width} onPick={pick} onDrop={drop} />
+        ))}
         {!p.locked && <Grips spans={poses} cur={cur} x={x} width={width} drag={drag} onHold={p.onHold} />}
       </div>
       {acts && <ActLane spans={spans} cur={cur} place={place} onPick={pick} />}
@@ -79,16 +91,67 @@ export default function Lanes(p: LanesProps) {
   );
 }
 
+const stop = (e: React.PointerEvent) => e.stopPropagation();
 type Place = (r: Frames) => { left: number; wide: number } | null;
-const Fresh = ({ at }: { at: ReturnType<Place> }) =>
-  at && (
-    <span className="tg-fresh" style={{ left: at.left, width: at.wide }} data-tg-fresh>
-      {at.wide > 60 && "ช่วงใหม่"}
-    </span>
+type FreshOne = { id: string; r: Frames; on: boolean };
+/** ช่วงใหม่ทุกช่วงที่ขอบตอนนี้ รวมช่วงที่กำลังลากอยู่ */
+function freshOnes(drafts: readonly Draft[], held: Draft | null, moving: EdgeMove | null): FreshOne[] {
+  const list = drafts.flatMap((d) => {
+    const on = d === held && !moving?.fresh,
+      r = on ? (moving?.range ?? d.r) : d.r;
+    return r ? [{ id: d.id, r, on }] : [];
+  });
+  return moving?.fresh ? [...list, { id: "", r: moving.range, on: true }] : list;
+}
+
+/** กากบาทอยู่ท้ายช่วง ช่วงแคบกว่าปุ่มอยู่ข้างนอกติดกันเฉพาะช่วงที่เลือก (BUGS ข้อ 1348) */
+const CLOSE_PX = 24;
+type FreshProps = Omit<FreshOne, "r"> & {
+  at: ReturnType<Place>;
+  width: number;
+  onPick: (id: string) => void;
+  onDrop: (id: string) => void;
+};
+/** id ว่างคือกำลังลาก ยังกดไม่ได้ */
+function Fresh({ id, at, on, width, onPick, onDrop }: FreshProps) {
+  if (!at) return null;
+  const end = at.left + at.wide,
+    left = at.wide >= CLOSE_PX ? end - CLOSE_PX : end + CLOSE_PX <= width ? end : at.left - CLOSE_PX;
+  return (
+    <>
+      <button
+        type="button"
+        className={"tg-fresh" + (on ? " on" : "")}
+        style={{ left: at.left, width: at.wide }}
+        aria-pressed={on}
+        aria-label="ช่วงใหม่"
+        title={`ช่วงใหม่ ยังไม่ได้ใส่ท่า ${on ? "กดเพื่อเลิกเลือก" : "กดเพื่อเลือก"}`}
+        onPointerDown={stop}
+        onClick={() => id && onPick(id)}
+        data-tg-fresh={on ? "on" : "off"}
+      >
+        {at.wide >= ICON_PX && <IbRange size={12} />}
+        {at.wide > 100 && <span>ช่วงใหม่</span>}
+      </button>
+      {id && (on || at.wide >= CLOSE_PX * 2) && (
+        <button
+          type="button"
+          className="tg-freshx"
+          style={{ left, width: CLOSE_PX }}
+          aria-label="ไม่เอาช่วงใหม่นี้"
+          title={on ? "ไม่เอาช่วงใหม่นี้ (Esc)" : "ไม่เอาช่วงใหม่นี้"}
+          onPointerDown={stop}
+          onClick={() => onDrop(id)}
+          data-tg-freshx
+        >
+          <IcClose size={13} />
+        </button>
+      )}
+    </>
   );
+}
 
 type BlockProps = { s: TagSpan; left: number; wide: number; on: boolean; onPick: (id: string) => void };
-const stop = (e: React.PointerEvent) => e.stopPropagation();
 const Block = memo(function Block({ s, left, wide, on, onPick }: BlockProps) {
   const main = mainPose(s.name),
     rest = s.name.split("/").slice(1).join(" "),

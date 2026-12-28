@@ -55,18 +55,6 @@ export const mapNow = (t) =>
 /** กรอบของช่องที่เวลานี้ */
 export const cellBox = (t, at) => t.box(`[data-tg-cell="${at}"]`);
 
-/** ชี้ที่ช่องนี้แล้วหมุนล้อ up จำนวนแกรก บวกคือซูมเข้า */
-export async function wheelAt(t, at, up) {
-  const b = await cellBox(t, at);
-  await t.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-  for (let i = 0; i < Math.abs(up); i++) {
-    await t.page.mouse.wheel(0, up > 0 ? -100 : 100);
-    // ปัดครั้งเดียวนับขั้นเดียว รอพ้นช่วงกันก่อนหมุนต่อ
-    await t.page.waitForTimeout(150);
-  }
-  await t.drawn();
-}
-
 /** กดช่องแล้วรอจอเล่นพร้อมที่เวลานั้น */
 export async function playAt(t, at) {
   await t.one(`[data-tg-cell="${at}"]`).click();

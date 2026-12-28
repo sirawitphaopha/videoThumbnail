@@ -1,7 +1,7 @@
 /* แถวซูมใต้เส้น เรียงแบบแถบซูมของหัวกราฟ (BUGS ข้อ 1112) · ท้ายแถวเป็นผลการบันทึกกับปุ่มเลิกทำ */
 import { useEffect, useState, type ReactNode } from "react";
 import { IbRange, IbTick, IbUndo, IbZoomIn, IbZoomOut } from "../../components/icons";
-import { IcSingle, IcSnap, IcWhole } from "../../components/icons/scene";
+import { IcMouse, IcSingle, IcSnap, IcWhole } from "../../components/icons/scene";
 import InfoTip from "../../components/InfoTip";
 import { keyLabel } from "../../lib/keymap";
 import { useSteps } from "../../lib/scene/history";
@@ -100,6 +100,10 @@ export function ZoomLine({ pg, near: fit, about, children }: LineProps) {
         </button>
       ))}
       {about}
+      <span className="sp-wheel" data-sp-wheel>
+        <IcMouse size={14} />
+        <span className="long">หมุนล้อเพื่อซูม</span> คลิกขวาค้างแล้วลากเพื่อเลื่อน
+      </span>
       <span className="sp-fill" />
       {children}
     </div>

@@ -10,10 +10,11 @@ import type { Stage } from "./useStage";
 /** หน้าจำลองไม่มีตัวเล่นวาดภาพ ใช้ภาพนี้ตลอดเวลา */
 const noPlayer = () => !inApp || !!(window as unknown as { __simView?: boolean }).__simView;
 
-/** frame เลขเฟรมของภาพ · null คือภาพใกล้เคียงที่ใช้แทนระหว่างรอ */
+/** whole ถอดภาพทั้งเรื่องเบื้องหลังไว้ใช้ตอนลากด้วย · หน้าติดแท็กมีภาพของแผนที่อยู่แล้ว ไม่ถอดซ้ำ ไดรฟ์จะได้ว่างให้ GIF (BUGS ข้อ 1358)
+    frame เลขเฟรมของภาพ · null คือภาพใกล้เคียงที่ใช้แทนระหว่างรอ */
 export type Shot = { url: string; frame: number | null };
 
-export function useShot({ w, fr, frame, aim }: Stage, active: boolean): Shot | null {
+export function useShot({ w, fr, frame, aim }: Stage, active: boolean, whole: boolean): Shot | null {
   const on = active && !!fr && !!w.movie && (aim !== null || noPlayer()),
     [shot, setShot] = useState<Shot | null>(null),
     asked = useRef(0),
@@ -24,8 +25,8 @@ export function useShot({ w, fr, frame, aim }: Stage, active: boolean): Shot | n
   useEffect(() => {
     if (!w.movie || !active) return;
     stageLane.open(w.movie);
-    startTrick(w.movie);
-  }, [w.movie, active]);
+    if (whole) startTrick(w.movie);
+  }, [w.movie, active, whole]);
   useEffect(() => {
     if (on) stageLane.want([needOf(frame, fr, w.table)]);
   }, [on, frame, fr, w.table]);

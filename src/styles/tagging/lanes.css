@@ -90,16 +90,35 @@
   top: 2px;
   height: 20px;
   box-sizing: border-box;
-  border: 1.5px dashed var(--accent);
+  padding: 0;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, var(--win));
   border-radius: 4px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--win));
   color: var(--accent-ink);
   font-size: 12px;
   line-height: 17px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   white-space: nowrap;
-  pointer-events: none;
+  cursor: pointer;
+}
+.tg-fresh:hover {
+  background: color-mix(in srgb, var(--accent) 26%, var(--win));
+}
+/* ช่วงที่เลือกกับกากบาทอยู่บนสุด ระหว่างลากทับช่วงอื่น */
+.tg-fresh.on,
+.tg-fresh.on + .tg-freshx {
+  z-index: 1;
+}
+.tg-fresh.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--win));
+}
+.tg-fresh.on:hover {
+  background: color-mix(in srgb, var(--accent) 30%, var(--win));
 }
 /* พื้นที่จับกว้างกว่าที่เห็น */
 .tg-grip {
@@ -138,4 +157,22 @@
   box-shadow:
     0 0 0 1px var(--win),
     0 0 0 2.5px var(--txt);
+}
+/* กากบาทท้ายช่วงใหม่ */
+.tg-freshx {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.tg-freshx:hover {
+  background: var(--accent-d);
+  color: white;
 }

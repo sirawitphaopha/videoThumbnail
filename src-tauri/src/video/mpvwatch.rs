@@ -242,6 +242,7 @@ pub async fn mpv_watch_open(app: AppHandle, req: WatchOpenReq) -> Result<Vec<Wat
         m.view(0.0, 0.0, 0.0);
         // ซับที่หน้าแก้ซับใส่ไว้หายไปพร้อมไฟล์เดิม
         *SUB_ID.lock().map_err(|_| "ตัวเล่น mpv ค้าง".to_string())? = None;
+        m.aim(&movie, t0.max(0.0));
         m.set("start", &format!("{:.4}", t0.max(0.0)))?;
         m.set("sid", "auto")?;
         m.set("aid", "auto")?;
@@ -344,9 +345,13 @@ pub fn mpv_watch_speed(speed: f64) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn mpv_watch_seek(t: f64, exact: bool) -> Result<(), String> {
     let m = cur().ok_or("ยังไม่ได้เปิดหนัง")?;
+    let t = t.max(0.0);
+    if exact {
+        m.aim(&m.get("path").unwrap_or_default(), t);
+    }
     m.command(&[
         "seek",
-        &format!("{:.4}", t.max(0.0)),
+        &format!("{t:.4}"),
         if exact {
             "absolute+exact"
         } else {
@@ -359,6 +364,10 @@ pub fn mpv_watch_seek(t: f64, exact: bool) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn mpv_watch_step(dir: i32) -> Result<(), String> {
     let m = cur().ok_or("ยังไม่ได้เปิดหนัง")?;
+    // ถอยหนึ่งเฟรม mpv ก็กระโดดเหมือนกัน
+    if let Some(t) = m.get("time-pos").and_then(|t| t.parse().ok()) {
+        m.aim(&m.get("path").unwrap_or_default(), t);
+    }
     m.command(&[if dir < 0 {
         "frame-back-step"
     } else {

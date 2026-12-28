@@ -1,33 +1,21 @@
 // ตัวตรวจในโปรแกรมจริง เลื่อนเมาส์ผ่านข้อที่มีเมนูย่อยตอนหนังเล่น ต้องไม่เห็นพื้นดำ และเมนูย่อยต้องมาทัน (BUGS ข้อ 1250)
 // อัดเฉพาะหน้าต่างโปรแกรมด้วย ffmpeg 60 ภาพต่อวินาที หน้าต่างอื่นทับอยู่ก็ใช้ได้ (ย่อลงแถบงานไม่ได้) แล้วนับพื้นดำทุกภาพ คลิปเป็นสีเขียวล้วน พื้นดำจึงเป็นช่องที่เจาะก่อนเมนูวาดเสมอ
 // ใช้: เปิดโปรแกรมทดสอบแบบขึ้นหน้าจอ (scripts/dev-app.ps1 -Front) แล้ว node scripts/check-menu-black.mjs · ราว 15 วินาที · มีหนังเปิดอยู่ไม่แตะ
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { realClip } from "./lib/real-film.mjs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const FF = resolve("src-tauri/tools/ffmpeg.exe"),
   DIR = resolve("test-media/สร้าง/menublack"),
-  CLIP = join(DIR, "เขียว.mp4"),
+  CLIP = join(DIR, "หนังจริง.mp4"),
   FPS = 60,
   SECS = 8,
   /** ย่อภาพ 8 เท่า จุดหนึ่งดำได้ต่อเมื่อทั้งบล็อกดำ ตัวหนังสือกับเมาส์จึงไม่นับ */
   CELL = 8;
 mkdirSync(DIR, { recursive: true });
-const ff = (...a) => execFileSync(FF, ["-v", "error", "-y", ...a], { windowsHide: true, maxBuffer: 1 << 29 });
-ff(
-  "-f",
-  "lavfi",
-  "-i",
-  "color=c=0x00c040:s=1920x1080:r=30:d=40",
-  "-c:v",
-  "libx264",
-  "-preset",
-  "ultrafast",
-  "-pix_fmt",
-  "yuv420p",
-  CLIP,
-);
+realClip(CLIP, { secs: 40, size: "1920x1080", bright: true });
 
 const c = await connect(),
   js = (s) => c.evaluate(s);

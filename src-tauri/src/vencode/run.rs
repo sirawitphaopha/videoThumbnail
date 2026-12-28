@@ -229,7 +229,8 @@ fn place(job: &EncodeJob, src: &SourceInfo) -> Result<(PathBuf, String), String>
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
     let stem = match job.name.trim() {
-        "" => own,
+        // ชื่อต้นทางยาวเกินย่อให้ ชื่อที่ผู้ใช้พิมพ์เองบอกแทนแก้ (BUGS ข้อ 1377)
+        "" => crate::cover::rename::fit_stem(&dir, &own, 20),
         n => n.to_string(),
     };
     good_name(&dir, &stem)?;

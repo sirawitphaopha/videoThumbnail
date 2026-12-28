@@ -315,3 +315,36 @@ fn save_again_as_other_format() {
         ("png", "heic")
     );
 }
+
+/// หนังชื่อยาว ชื่อเป็นทั้งโฟลเดอร์และชื่อไฟล์ (BUGS ข้อ 1377)
+#[test]
+fn frames_of_a_long_film_fit_windows_and_are_still_its_own() {
+    let d = tmp("long");
+    let name = format!("ABC-123 {}", "It Is A Very Long Title ".repeat(5));
+    let name = name.trim();
+    let dir = calc::save_dir(&d.join(format!("{name}.ts")), None);
+    std::fs::create_dir_all(&dir).unwrap();
+    let short = calc::frame_stem(&dir, name);
+    assert!(short.len() < name.len() && name.starts_with(&short));
+    let new = dir.join(calc::frame_name(
+        &short,
+        5005,
+        1_195_830,
+        "sub tha (12)",
+        "heic",
+    ));
+    assert!(new.to_string_lossy().encode_utf16().count() <= 259);
+    std::fs::write(&new, b"x").unwrap();
+    // บันทึกไว้ก่อนมีการย่อ ขึ้นต้นด้วยชื่อเต็ม
+    std::fs::write(dir.join(calc::frame_name(name, 0, 7, "", "png")), b"y").unwrap();
+    let mut found: Vec<u32> = crate::grab::found_in(&dir, name)
+        .iter()
+        .map(|x| x.0)
+        .collect();
+    found.sort_unstable();
+    assert_eq!(found, [7, 1_195_830]);
+    let moved = rename_frames(&d.join(format!("{name}.ts")), &d.join("ดาว.ts"), None, &mv).unwrap();
+    assert_eq!((moved.moved.len(), moved.kept.len()), (2, 0));
+    assert_eq!(crate::grab::found_in(&d.join("ดาว frames"), "ดาว").len(), 2);
+    std::fs::remove_dir_all(&d).unwrap();
+}

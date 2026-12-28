@@ -141,16 +141,19 @@ export function AnNum(p: NumProps) {
           min={min}
           max={max}
           digits={digits}
-          unit={unit}
           label={rest.label}
           step={step}
           onCommit={onChange}
           mark="data-an-in"
         />
+        <Unit>{unit}</Unit>
       </span>
     </AnFld>
   );
 }
+
+/** หน่วยอยู่นอกช่อง มีที่ของมันทุกแถว ช่องจึงกว้างเท่ากันและตรงแนวแม้แถวนั้นไม่มีหน่วย (BUGS ข้อ 1363) */
+const Unit = ({ children }: { children?: React.ReactNode }) => <span className="an-unit">{children}</span>;
 
 /** แถบเลื่อนที่บอกค่าเป็นคำ */
 export function AnSay({
@@ -166,6 +169,8 @@ export function AnSay({
       <span className="picf-range">
         <Range value={shown} min={0} max={max} label={rest.label} format={say} onChange={setLive} />
       </span>
+      {/* ที่ของช่องตัวเลข เส้นจึงยาวเท่าแถวอื่น */}
+      <span className="an-num" aria-hidden="true" />
     </AnFld>
   );
 }

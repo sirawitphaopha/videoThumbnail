@@ -32,6 +32,21 @@ function lowerBound(list: number[], frame: number): number {
   return lo;
 }
 
+/** งานที่ต้องอ่านหนังเรื่องเดียวกันด่วนกว่า กำลังทำอยู่กี่งาน */
+let urgent = 0;
+const rests = new Set<() => void>(),
+  wakes = new Set<() => void>();
+/** พักคิวภาพเล็กทุกคิวจนเรียกตัวที่คืนมา ไดรฟ์จะได้อ่านให้งานด่วนอย่างเดียว (BUGS ข้อ 1358) */
+export function restPics(): () => void {
+  if (++urgent === 1) rests.forEach((f) => f());
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    if (--urgent === 0) wakes.forEach((f) => f());
+  };
+}
+
 export function picLane(name: string, { height, slots, batch, keep, patient }: LaneSize, ask: Ask = sceneApi.strip) {
   let movie = "",
     want: Need[] = [],
@@ -79,6 +94,7 @@ export function picLane(name: string, { height, slots, batch, keep, patient }: L
   };
 
   function pump() {
+    if (urgent) return;
     const wanted = new Set(want.map((n) => n.frame));
     for (const slot of lanes) {
       if (patient ? slot.frames.length : slot.frames.some((f) => wanted.has(f))) continue;
@@ -88,6 +104,17 @@ export function picLane(name: string, { height, slots, batch, keep, patient }: L
       void run(slot, next);
     }
   }
+
+  rests.add(() => {
+    for (const slot of lanes) {
+      if (!slot.frames.length) continue;
+      // เลขเดิมกับรายการว่างคือเลิกคำขอเก่า ชุดที่ถอดอยู่จบแล้วไม่เริ่มชุดต่อไป ภาพที่ถอดทันยังได้
+      slot.frames = [];
+      slot.turn++;
+      void ask(movie, [], height, slot.id).catch(() => {});
+    }
+  });
+  wakes.add(pump);
 
   return {
     /** เปลี่ยนเรื่องแล้วลืมภาพเดิม · เปิดเรื่องเดิมซ้ำ ลองภาพที่เคยไม่ได้อีกครั้ง */
@@ -106,8 +133,17 @@ export function picLane(name: string, { height, slots, batch, keep, patient }: L
     },
     /** ทั้งชุดที่ต้องการตอนนี้ เรียงตามความสำคัญ แทนชุดก่อนหน้า */
     want(needs: Need[]) {
+      const same = needs.length === want.length && needs.every((n, i) => n.frame === want[i]?.frame);
       want = needs;
       pump();
+      if (!same) tell();
+    },
+    /** ยังรอภาพของเฟรมนี้อยู่ */
+    waits: (frame: number) => !urls.has(frame) && !lost.has(frame) && want.some((n) => n.frame === frame),
+    /** ได้แล้วกี่ภาพจากที่จอต้องการตอนนี้ เช่น 12/45 · ครบแล้วเป็นว่าง */
+    progress(): string {
+      const left = want.filter((n) => !urls.has(n.frame) && !lost.has(n.frame)).length;
+      return left ? `${want.length - left}/${want.length}` : "";
     },
     at: (frame: number) => urls.get(frame) ?? null,
     /** ภาพของเฟรมที่ใกล้สุด ห่างไม่เกิน within เฟรม ใช้แทนระหว่างรอ */

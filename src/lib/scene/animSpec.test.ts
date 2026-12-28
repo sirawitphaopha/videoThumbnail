@@ -154,4 +154,13 @@ describe("จำค่าต่อชนิด", () => {
 it("ชื่อไฟล์ใช้เครื่องหมายที่ Windows รับ", () => {
   expect(firstName("ดาวเหนือ (2023)", 3725.4, "จบ? 1/2.")).toBe("ดาวเหนือ (2023) 01-02-05 จบ 1 2");
   expect(firstName("ดาวเหนือ", 10, "")).toBe("ดาวเหนือ 00-00-10");
+  // ชื่อเรื่องยาวเป็นทั้งโฟลเดอร์และชื่อไฟล์ ย่อชื่อเรื่องให้พอดี เวลากับชื่อฉากอยู่ครบ (BUGS ข้อ 1375)
+  const long = "ABC-123 " + "ชื่อเรื่องยาวมาก ".repeat(9).trim(),
+    dir = `D:\\ภาพ\\${long}`,
+    short = firstName(long, 3725, "จบ", dir);
+  expect(short.startsWith("ABC-123 ")).toBe(true);
+  expect(short.endsWith(" 01-02-05 จบ")).toBe(true);
+  expect(`${dir}\\${short}.partial-none`.length).toBeLessThanOrEqual(259);
+  expect(firstName(long, 3725, "จบ")).toContain(long);
+  expect(firstName("ก".repeat(40), 1, "", "x".repeat(400))).toBe("ก".repeat(12) + " 00-00-01");
 });

@@ -1,5 +1,6 @@
 /* หน้าต่างทำภาพเคลื่อนไหว GIF WebP AVIF จากช่วงของหนัง (BUGS ข้อ 1113 · แผน encode ชั้น 2.3 · รายงานข้อ 14.17.1 14.17.6)
    ซ้ายเล่นไฟล์ที่ได้จริงกับตัวเลขของไฟล์ ขวาค่าทั้งหมด · ไม่แตะไฟล์หนัง · เปิดจากหน้าไหนก็ได้ผ่าน AnimWindow.tsx */
+import { startTransition, useEffect, useState } from "react";
 import Dialog from "../../../components/Dialog";
 import { IbCross, IbSave, IcGallery } from "../../../components/icons";
 import ThaiInput from "../../../components/ThaiInput";
@@ -25,7 +26,14 @@ export default function AnimDialog({ req, onClose, onGallery }: AnimProps) {
   const pg = useAnim(req),
     { kind, making, blocked } = pg,
     busy = making.making,
-    saveText = (k: string) => `บันทึก ${k}`;
+    saveText = (k: string) => `บันทึก ${k}`,
+    [ready, setReady] = useState(false);
+  useEffect(() => {
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => startTransition(() => setReady(true)));
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   return (
     <Dialog
       open
@@ -98,7 +106,8 @@ export default function AnimDialog({ req, onClose, onGallery }: AnimProps) {
             <AnimFacts pg={pg} />
             <AnimState pg={pg} onGallery={onGallery} />
           </div>
-          <AnimSide pg={pg} />
+          {/* ช่องค่ามีเยอะ วาดหลังหน้าต่างขึ้นแล้ว กดปุ่มแล้วจึงไม่ค้าง (BUGS ข้อ 1358) */}
+          {ready ? <AnimSide pg={pg} /> : <aside className="pic-side an-side" />}
         </div>
       </div>
     </Dialog>

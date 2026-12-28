@@ -7,9 +7,9 @@ import { clock1, scaleOf, SINGLE_PX, type Mark } from "../../lib/scene/scale";
 import type { Edge, Frames } from "../../lib/scene/strip";
 import { fileSec } from "../../lib/watchJob";
 import type { LinePg } from "./linePg";
-import StripFilm from "./StripFilm";
+import StripFilm, { type Under } from "./StripFilm";
 import StripWave from "./StripWave";
-import { useSize, useWheel } from "./useStripBox";
+import { usePan, useSize, useWheel } from "./useStripBox";
 import { ratioOf, type SnapKind } from "./sceneCalc";
 import { shownAt, type EdgeMove, type useStripDrag } from "./useStripDrag";
 import { useViewNow } from "./useView";
@@ -35,8 +35,10 @@ type StripProps = {
   word?: string;
   /** แก้ช่วงไม่ได้ ไม่มีที่จับปลาย */
   fixed?: boolean;
+  /** ภาพหยาบรองใต้แถบ */
+  under?: Under;
 };
-export default function Strip({ pg, box, drag, moving, nudge, flush, word = "ฉาก", fixed }: StripProps) {
+export default function Strip({ pg, box, drag, moving, nudge, flush, word = "ฉาก", fixed, under }: StripProps) {
   const { width } = useSize(box),
     { stage, view, cuts, count, subject } = pg,
     { fr, w } = stage,
@@ -55,6 +57,7 @@ export default function Strip({ pg, box, drag, moving, nudge, flush, word = "ฉ
     }, [cuts, a, b, per, width]),
     marks = useMemo(() => (fr ? scaleOf({ a, b }, width, fr) : []), [fr, a, b, width]);
   useWheel(box, view);
+  usePan(box, view);
   const ghost = useRef<HTMLSpanElement>(null);
   if (!fr || !subject) return null;
 
@@ -121,6 +124,7 @@ export default function Strip({ pg, box, drag, moving, nudge, flush, word = "ฉ
         count={count}
         width={width}
         ratio={ratioOf(w.table)}
+        under={under}
       />
       <StripWave
         path={subject.path}
@@ -132,7 +136,8 @@ export default function Strip({ pg, box, drag, moving, nudge, flush, word = "ฉ
       <svg className="sp-cuts" aria-hidden="true">
         <path d={ticks} />
       </svg>
-      {range && (
+      {/* ช่วงหลุดจอไปแล้วไม่ทำจาง ไม่งั้นซีดทั้งแถบเหมือนภาพเสีย (BUGS ข้อ 1346) */}
+      {range && range.b > a && range.a < b && (
         <>
           <span className="sp-dim" style={{ left: 0, width: Math.min(Math.max(0, x(range.a)), width) }} />
           <span className="sp-dim" style={{ left: Math.max(0, Math.min(x(range.b), width)), right: 0 }} />

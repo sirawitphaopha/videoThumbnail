@@ -6,7 +6,8 @@ import { moveEdge, snapOf, type Edge, type Frames } from "../../lib/scene/strip"
 import type { LinePg } from "./linePg";
 import { targetsOf, type SnapKind } from "./sceneCalc";
 
-export type EdgeMove = { edge: Edge; range: Frames; snap: SnapKind | null };
+/** fresh กำลังลากช่วงใหม่ ไม่ใช่ขยับช่วงที่เลือก */
+export type EdgeMove = { edge: Edge; range: Frames; snap: SnapKind | null; fresh?: boolean };
 /** ปลายนี้ไปได้ตั้งแต่เฟรมไหนถึงเฟรมไหน */
 export type Walls = (edge: Edge) => readonly [number, number];
 export const within = (at: number, walls?: readonly [number, number]) =>
@@ -63,7 +64,7 @@ export function useStripDrag(pg: LinePg, box: RefObject<HTMLElement | null>, { o
   const put = (h: Held, edge: Edge, range: Frames, at: number | undefined) => {
     h.range = range;
     h.at = shownAt(edge, range);
-    setDrag({ edge, range, snap: kindOf(at, edge === "in" ? range.a : range.b) });
+    setDrag({ edge, range, fresh: h.kind === "new", snap: kindOf(at, edge === "in" ? range.a : range.b) });
     stage.show(h.at);
   };
   /** ช่วงใหม่ตั้งแต่จุดที่กดถึงเมาส์ ลากย้อนก็ได้ */

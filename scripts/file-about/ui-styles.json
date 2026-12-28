@@ -35,6 +35,12 @@
     ],
     "words": 2224
   },
+  "src/styles/encode/picture.css": {
+    "say": [
+      "หน้าตาหน้าต่างปรับภาพ ตัดขอบ ปรับสี และแผงค่า"
+    ],
+    "words": 2090
+  },
   "src/styles/encode/segment.css": {
     "say": [
       "หน้าตาของส่วนแบ่งท่อนในหน้า encode"
@@ -101,10 +107,64 @@
     ],
     "words": 924
   },
+  "src/styles/scene/anim.css": {
+    "say": [
+      "หน้าตาหน้าต่างทำภาพเคลื่อนไหว จอตัวอย่าง และเส้นเวลา"
+    ],
+    "words": 1334
+  },
+  "src/styles/scene/bar.css": {
+    "say": [
+      "หน้าตาแถบควบคุมใต้จอเล่นของหน้าฉาก และแถวซูม"
+    ],
+    "words": 511
+  },
+  "src/styles/scene/strip.css": {
+    "say": [
+      "หน้าตาเส้นเวลาที่ซูมได้ แถบภาพ คลื่นเสียง และที่จับปลายช่วง"
+    ],
+    "words": 885
+  },
   "src/styles/tagging/cuts.css": {
     "say": [
       "หน้าตาของเส้นแบ่งซีนในหน้าติดแท็ก"
     ],
     "words": 195
+  },
+  "src/styles/tagging/lanes.css": {
+    "say": [
+      "หน้าตาแถวท่า แถวการกระทำ และช่วงใหม่เหนือแถบภาพ"
+    ],
+    "words": 509
+  },
+  "src/styles/tagging/map.css": {
+    "say": [
+      "หน้าตาของแผนที่ภาพ แถว ช่อง และแถบสีของท่า"
+    ],
+    "words": 544
+  },
+  "src/styles/tagging/page.css": {
+    "say": [
+      "หน้าตาของหน้าติดแท็ก แถบปุ่ม และกรอบหลัก"
+    ],
+    "words": 563
+  },
+  "src/styles/tagging/panel-wide.css": {
+    "say": [
+      "หน้าตาแผงติดท่าแบบกว้างสามคอลัมน์ และตัวช่วยดูท่า"
+    ],
+    "words": 519
+  },
+  "src/styles/tagging/panel.css": {
+    "say": [
+      "หน้าตาแผงขวาของหน้าติดแท็ก หัวแผง ปุ่ม และป้ายท่า"
+    ],
+    "words": 1149
+  },
+  "src/styles/tagging/pins.css": {
+    "say": [
+      "หน้าตาของหมุดกับแถบฉากเสร็จบนเส้นเวลา"
+    ],
+    "words": 273
   }
 }

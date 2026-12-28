@@ -50,15 +50,6 @@ impl Maker {
         (start, least.min(start))
     }
 
-    /// จำนวนจุดภาพรวมทุกเฟรมที่ทำเสร็จในสองสามวินาทีบนคอมบ้าน เกินนี้ลองแค่บางส่วน · gifski ช้าสุด กว้าง 640 ราว 14 เฟรมต่อวินาที
-    pub fn brisk(self) -> u64 {
-        match self {
-            Self::Gifski => 10_000_000,
-            Self::Webp => 14_000_000,
-            Self::Palette | Self::Avif => 40_000_000,
-        }
-    }
-
     /// ชื่อของค่าที่ลดได้
     pub fn level_name(self) -> &'static str {
         if self == Self::Palette {

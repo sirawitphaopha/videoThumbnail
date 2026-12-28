@@ -1,10 +1,12 @@
-/* ช่องภาพ เล่นไฟล์ที่ทำได้จริงวนไป (BUGS ข้อ 1113) · ภาพเดิมอยู่จนภาพใหม่มา ป้ายมุมซ้ายบอกว่ากำลังทำใหม่
-   ช่วงยาวลองแค่ช่วงต้น ป้ายล่างบอกว่าที่เห็นคือกี่วินาทีของทั้งหมด */
+/* ช่องภาพ เล่นไฟล์ที่ทำได้จริงวนไป มีเส้นเวลาวิ่งใต้ภาพ (BUGS ข้อ 1113 1357) · ภาพเดิมอยู่จนภาพใหม่มา ป้ายมุมซ้ายบอกว่ากำลังทำใหม่
+   ช่วงยาวลองแค่ช่วงต้น ท้ายเส้นเวลาบอกว่าที่เห็นคือกี่วินาทีของทั้งหมด */
 import { useLayoutEffect, useRef, useState } from "react";
 import { IbLoop, IbResample, IcExpand, IcRefresh } from "../../../components/icons";
 import { IcReal, IcWarn } from "../../../components/icons/encode";
 import { Phr, Seg } from "../../../components/ui";
-import { framesOf, heightOf, rangeCap } from "../../../lib/scene/animSpec";
+import { framesOf, heightOf, KIND_NAME, rangeCap, secondsOf } from "../../../lib/scene/animSpec";
+import AnimSample from "./AnimSample";
+import { RunBar, useAnimPlay } from "./AnimPlayer";
 import type { Shown } from "./useAnimTry";
 import type { AnimPg } from "./useAnim";
 
@@ -24,13 +26,18 @@ export default function AnimView({ pg }: { pg: AnimPg }) {
     // ยังไม่ได้เลือก ภาพที่ใหญ่กว่ากรอบย่อให้เห็นทั้งภาพก่อน
     fit = picked ?? (real && (real.w > room.w || real.h > room.h) ? "full" : "real"),
     scale = real && fit === "full" ? Math.min(room.w / real.w, room.h / real.h) : 1;
-  const part =
-    shown && !isWhole(shown, movie.film?.fps) ? ` เล่นตัวอย่าง ${shown.got.seconds.toFixed(1)} วินาทีแรกของช่วง` : "";
+  const { canvas, run, plain } = useAnimPlay(long ? null : shown, replay),
+    fps = movie.film?.fps,
+    part = !!shown && !isWhole(shown, fps),
+    wait = (busy || movie.waiting) && !long,
+    high = movie.film ? heightOf(spec, movie.film) : (spec.width * 9) / 16;
   return (
     <div className="an-view" data-an-view data-fit={fit}>
-      <div className="an-room" ref={ref}>
+      <div className={"an-room" + (wait ? " wait" : "")} ref={ref}>
         {long ? (
           <TooLong pg={pg} text={long} />
+        ) : shown && !plain ? (
+          <canvas ref={canvas} width={shown.w} height={shown.h} role="img" aria-label="ภาพเคลื่อนไหวที่ได้" data-an-play />
         ) : shown ? (
           // เล่นจบรอบแล้วเริ่มใหม่ได้ด้วยที่อยู่ใหม่เท่านั้น เบราว์เซอร์ไม่เริ่มภาพเดิมซ้ำ
           <img
@@ -40,14 +47,33 @@ export default function AnimView({ pg }: { pg: AnimPg }) {
             alt="ภาพเคลื่อนไหวที่ได้"
             draggable={false}
           />
+        ) : (pg.still ?? pg.req.poster) ? (
+          <img
+            src={(pg.still ?? pg.req.poster)!}
+            alt="เฟรมแรกของช่วง"
+            width={spec.width / devicePixelRatio}
+            draggable={false}
+            data-an-still={pg.still ? "sharp" : "rough"}
+          />
+        ) : pg.req.tile ? (
+          <i
+            className="an-tile"
+            style={{ ...pg.req.tile, width: spec.width / devicePixelRatio, height: high / devicePixelRatio }}
+            data-an-still="tile"
+          />
         ) : (
-          !error && <Ghost w={spec.width} h={movie.film ? heightOf(spec, movie.film) : (spec.width * 9) / 16} />
+          !error && <Ghost w={spec.width} h={high} />
         )}
       </div>
+      {wait && <Making pg={pg} />}
+      <RunBar
+        run={run}
+        seconds={shown && !long && !plain ? shown.got.seconds : null}
+        whole={part && fps ? secondsOf(shown.spec, fps) : null}
+      />
       <div className="an-bar">
-        <span className="an-chip" data-an-part={part ? "" : undefined}>
-          {shown && !long ? `แสดงที่ ${Math.round(scale * 100)}%${part}` : ""}
-        </span>
+        <span className="an-chip">{shown && !long ? `แสดงที่ ${Math.round(scale * 100)}%` : ""}</span>
+        <AnimSample pg={pg} />
         <span className="an-gap" />
         {!!shown?.spec.loop && !long && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReplay((n) => n + 1)} data-an-replay>
@@ -66,12 +92,6 @@ export default function AnimView({ pg }: { pg: AnimPg }) {
           ]}
         />
       </div>
-      {(busy || movie.waiting) && !long && (
-        <span className="pic-busy" role="status" data-an-busy>
-          <span className="spinner" aria-hidden="true" />
-          {movie.waiting ? "กำลังอ่านไฟล์หนัง" : shown ? "กำลังทำภาพใหม่" : "กำลังทำภาพ"}
-        </span>
-      )}
       {error && !long && (
         <div className="pic-error an-error" role="alert" data-an-error>
           <IcWarn size={18} />
@@ -88,6 +108,19 @@ export default function AnimView({ pg }: { pg: AnimPg }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** ป้ายกลางจอระหว่างทำภาพใหม่ ภาพเดิมจางลง จึงไม่เข้าใจว่าเปลี่ยนแล้วเหมือนเดิม (BUGS ข้อ 1361) */
+function Making({ pg: { kind, movie, spec, sample } }: { pg: AnimPg }) {
+  const fps = movie.film?.fps,
+    sec = fps ? Math.min(sample, secondsOf(spec, fps)) : null;
+  return (
+    <span className="an-making" role="status" data-an-busy>
+      <span className="spinner" aria-hidden="true" />
+      <b>{movie.waiting ? "กำลังอ่านไฟล์หนัง" : `กำลังทำ ${KIND_NAME[kind]}`}</b>
+      {!movie.waiting && sec !== null && <small>{`ตัวอย่าง ${sec.toFixed(1)} วินาที`}</small>}
+    </span>
   );
 }
 

@@ -90,6 +90,11 @@ impl Mpv {
         unsafe { (self.free)(p as *mut c_void) };
         Some(s)
     }
+    /// บอก mpv ให้เริ่มอ่านก่อนเวลาที่จะไป เรียกก่อนสั่งไปแบบตรงเฟรมทุกครั้ง · ไฟล์ .ts กับแผ่นไม่มีดัชนี ไม่บอกแล้วเลยไปคีย์เฟรมถัดไป (BUGS ข้อ 1349)
+    pub(crate) fn aim(&self, movie: &str, t: f64) {
+        let back = crate::video::seek::player_runway(std::path::Path::new(movie), t);
+        let _ = self.set("hr-seek-demuxer-offset", &format!("{back:.3}"));
+    }
     pub(crate) fn command(&self, args: &[&str]) -> Result<(), String> {
         // ที่อยู่ไฟล์ยาวเติมคำนำหน้าของ Windows ที่จุดส่งคำสั่งจุดเดียว ทั้งหนัง ซับ เสียงข้างหนัง (BUGS ข้อ 704)
         let is_file = matches!(args.first(), Some(&("loadfile" | "sub-add" | "audio-add")));

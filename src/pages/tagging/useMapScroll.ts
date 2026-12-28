@@ -1,5 +1,5 @@
 /* เลื่อนแผนที่ภาพ (BUGS ข้อ 1229)
-   ① ล้อเมาส์ซูมตรงที่ชี้ Shift กับล้อเลื่อนขึ้นลง ② ซูมหรือเปลี่ยนจำนวนช่องต่อแถวแล้ว ภาพเดิมอยู่ความสูงเดิมบนจอ
+   ① ล้อเมาส์เลื่อนอย่างเดียวเหมือนหน้าอื่น ซูมจากปุ่ม (BUGS ข้อ 1332) ② ซูมหรือเปลี่ยนจำนวนช่องต่อแถวแล้ว ภาพเดิมอยู่ความสูงเดิมบนจอ
    ③ ช่องของหัวเล่นอยู่ในจอเสมอตอนหนังเดิน · ผู้ใช้เลื่อนหนีไปดูที่อื่นแล้วไม่ดึงกลับ */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { scrollQuiet } from "../../components/ovbar/ovCalc";
@@ -7,12 +7,6 @@ import { nearMoved } from "../../lib/nearRows";
 import { cellAt, rowAt, type Row } from "../../lib/tagging/mapCalc";
 import { useSize } from "../scene/useStripBox";
 import type { Aim, MapZoom } from "./useMapZoom";
-
-/** หมุนล้อครบเท่านี้คือหนึ่งขั้น เมาส์ทั่วไปหนึ่งแกรก · แผ่นสัมผัสส่งมาทีละนิด */
-const NOTCH = 80,
-  /** ซูมแล้วเว้นเท่านี้ ปัดครั้งเดียวไม่กระโดดหลายขั้น */
-  HOLD_MS = 130,
-  IDLE_MS = 250;
 
 type ScrollIn = {
   box: RefObject<HTMLDivElement | null>;
@@ -70,9 +64,9 @@ export function useMapScroll({ box, rows, tops, cols, width, zoom, onRow }: Scro
     return { t: row.cells[Math.max(0, Math.min(i, row.cells.length - 1))]!.from, y: y - r.top };
   };
 
-  const live = useRef({ look, aimAt, zoom, onRow, isShown });
+  const live = useRef({ look, aimAt, onRow, isShown });
   // oxlint-disable-next-line react/refs -- อ่านในตัวดักเหตุการณ์กับตอนกดปุ่มเท่านั้น
-  live.current = { look, aimAt, zoom, onRow, isShown };
+  live.current = { look, aimAt, onRow, isShown };
 
   useLayoutEffect(() => {
     const el = box.current,
@@ -95,34 +89,9 @@ export function useMapScroll({ box, rows, tops, cols, width, zoom, onRow }: Scro
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    let sum = 0,
-      last = 0,
-      free = 0;
     const scroll = () => live.current.look();
-    const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return;
-      const size = e.deltaMode === 1 ? 33 : 1,
-        turn = (e.deltaY || e.deltaX) * size,
-        now = performance.now();
-      e.preventDefault();
-      if (e.shiftKey) return void el.scrollBy(0, turn);
-      if (now - last > IDLE_MS || Math.sign(turn) !== Math.sign(sum)) sum = 0;
-      last = now;
-      if (now < free) return;
-      sum += turn;
-      if (Math.abs(sum) < NOTCH) return;
-      const { zoom: z, aimAt: aim } = live.current;
-      free = now + HOLD_MS;
-      z.by(sum < 0 ? 1 : -1, aim(e.clientX, e.clientY));
-      sum = 0;
-    };
-    // React ผูกล้อเมาส์แบบห้ามหยุดการเลื่อนของหน้า ต้องผูกเอง
-    el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("scroll", scroll, { passive: true });
-    return () => {
-      el.removeEventListener("wheel", wheel);
-      el.removeEventListener("scroll", scroll);
-    };
+    return () => el.removeEventListener("scroll", scroll);
   }, [box]);
   // ปุ่มซูมไม่มีจุดที่ชี้ ใช้ช่องของหัวเล่นถ้าอยู่ในจอ ไม่งั้นกลางจอ
   const { aimRef } = zoom;

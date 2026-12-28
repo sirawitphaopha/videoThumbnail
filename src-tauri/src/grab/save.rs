@@ -156,6 +156,7 @@ pub async fn grab_save(
             })
             .unwrap_or_default();
         let mut found = super::found_in(&dir, &stem);
+        let stem = calc::frame_stem(&dir, &stem);
         let fonts = doc
             .as_ref()
             .and_then(|_| crate::subtitle::subshot::movie_fonts(&tools, &work, &movie));

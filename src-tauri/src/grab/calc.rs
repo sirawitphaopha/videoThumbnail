@@ -130,6 +130,14 @@ pub fn same_path(a: &Path, b: &Path) -> bool {
     k(a) == k(b)
 }
 
+/// ยาวสุดของส่วนที่ต่อท้ายชื่อหนัง เช่น ` 01-23-10.417 frame 1195830 sub tha (12).heic`
+const FRAME_TAIL: usize = 48;
+
+/// ชื่อหนังที่ใช้ขึ้นต้นไฟล์ภาพเฟรมในโฟลเดอร์นี้ · ชื่อยาวย่อให้ที่อยู่ไฟล์ไม่เกินที่ Windows รับ (BUGS ข้อ 1377)
+pub fn frame_stem(dir: &Path, stem: &str) -> String {
+    crate::cover::rename::fit_stem(dir, stem, FRAME_TAIL)
+}
+
 /// ชื่อโฟลเดอร์ย่อยของเรื่อง
 pub fn dir_name(stem: &str) -> String {
     format!("{stem}{DIR_SUFFIX}")

@@ -102,6 +102,210 @@ export const poseScenes = [
     t.same("แถบเลื่อนไม่ทับปุ่มการกระทำ", near, []);
     await t.shot("การกระทำ-1280");
   }),
+  page("ปุ่มการกระทำอยู่ที่เดิมตอนกางและยุบ", { film: "a1", marks: TWO }, async (t) => {
+    await minute(t, 600);
+    for (const [width, height] of [
+      [1920, 1080],
+      [2560, 1392],
+    ]) {
+      await t.page.setViewportSize({ width, height });
+      await t.drawn();
+      const seen = [];
+      for (let i = 0; i < 2; i++) {
+        await t.page.waitForTimeout(200);
+        seen.push(
+          await t.eva((sel) => {
+            const at = (e) => e.getBoundingClientRect(),
+              b = document.querySelector(sel),
+              r = at(b);
+            return {
+              open: b.dataset.tgActsOpen,
+              x: Math.round(r.right),
+              y: Math.round(r.top),
+              wide: !!b.closest(".wide"),
+              hit: [...document.querySelectorAll("[data-tg-pose], .tg-panel h3")].filter((e) => {
+                const q = at(e);
+                return q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top && !e.matches("h3");
+              }).length,
+            };
+          }, TG.acts),
+        );
+        await press(t, TG.acts);
+      }
+      const [one, two] = seen;
+      t.check(`${width} แผงกว้างสามคอลัมน์ กางกับยุบสลับกันจริง`, one.wide && one.open !== two.open, seen);
+      t.check(`${width} ปุ่มไม่ขยับ`, Math.abs(one.x - two.x) <= 1 && Math.abs(one.y - two.y) <= 1, seen);
+      t.same(`${width} ไม่ทับปุ่มท่า`, [one.hit, two.hit], [0, 0]);
+      await t.shot(`ปุ่มการกระทำ-${width}`);
+    }
+  }),
+  page("เขียนวิธีเลื่อนแถบเวลาไว้บนจอ", { film: "a1" }, async (t) => {
+    await minute(t, 600);
+    for (const [width, height, words] of [
+      [1280, 800, null],
+      [1600, 900, /^คลิกขวาค้างแล้วลากเพื่อเลื่อน$/],
+      [2560, 1392, /หมุนล้อเพื่อซูม.*คลิกขวาค้างแล้วลากเพื่อเลื่อน/],
+    ]) {
+      await t.page.setViewportSize({ width, height });
+      await t.drawn();
+      const row = await t.eva(() => {
+        const hint = document.querySelector("[data-tg-dock] [data-sp-wheel]"),
+          bar = hint.closest(".sp-zoom");
+        return {
+          text: hint.offsetWidth ? hint.innerText.replace(/\s+/g, " ").trim() : "",
+          over: bar.scrollWidth - bar.clientWidth,
+        };
+      });
+      t.check(`${width} ข้อความพอดีที่`, (words ? words.test(row.text) : !row.text) && row.over <= 0, row);
+    }
+    const seen = () => t.eva(() => Number(document.querySelector("[data-tg-dock] [data-sp-strip]").dataset.from)),
+      span = await t.eva(() => {
+        const { from, to } = document.querySelector("[data-tg-dock] [data-sp-strip]").dataset;
+        return to - from;
+      }),
+      b = await t.box("[data-tg-dock] [data-sp-strip]"),
+      y = b.y + b.height / 2,
+      was = await seen(),
+      head = await t.eva(() => window.__tag.player.t);
+    await t.page.mouse.move(b.x + b.width * 0.75, y);
+    await t.page.mouse.down({ button: "right" });
+    await t.page.mouse.move(b.x + b.width * 0.25, y, { steps: 6 });
+    await t.page.mouse.up({ button: "right" });
+    await t.drawn();
+    const now = await seen();
+    t.check("คลิกขวาลากครึ่งจอ เลื่อนไปครึ่งจอพอดี", Math.abs(now - was - span / 2) < span * 0.02, [was, now, span]);
+    await t.page.mouse.move(b.x + b.width * 0.6, y, { steps: 3 });
+    t.same("ปล่อยแล้วไม่เลื่อนตามเมาส์", await seen(), now);
+    t.same(
+      "หนังไม่กระโดด ไม่ได้ช่วงใหม่",
+      [await t.eva(() => window.__tag.player.t), await t.count("[data-tg-dock] .sp-range")],
+      [head, 0],
+    );
+  }),
+  page("เลื่อนแถบเวลาค้างอยู่ก็มีภาพทุกช่อง", { film: "a1" }, async (t) => {
+    await minute(t, 600);
+    const b = await t.box("[data-tg-dock] [data-sp-strip]");
+    await t.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await t.page.keyboard.down("Shift");
+    const bare = [];
+    for (let i = 0; i < 14; i++) {
+      await t.page.mouse.wheel(0, 400);
+      await t.page.waitForTimeout(35);
+      bare.push(
+        await t.eva(
+          () =>
+            [...document.querySelectorAll("[data-tg-dock] .sp-cell")].filter(
+              (c) => !c.querySelector("[data-sp-under], img:not(.wait)"),
+            ).length,
+        ),
+      );
+    }
+    await t.page.keyboard.up("Shift");
+    t.check(
+      "ไม่มีช่องว่างระหว่างเลื่อน",
+      bare.every((n) => n === 0),
+      bare,
+    );
+    const sharp = () =>
+      t.until(
+        () =>
+          [...document.querySelectorAll("[data-tg-dock] .sp-cell")].every((c) =>
+            c.querySelector("[data-sp-cell]:not(.wait)"),
+          ),
+        null,
+        8000,
+      );
+    t.check("หยุดแล้วภาพคมมาครบ", await sharp());
+    await t.shot("แถบเวลาหลังเลื่อน");
+  }),
+  page("เลื่อนพ้นช่วงที่เลือกแล้วภาพไม่ซีด", { film: "a1", marks: TWO }, async (t) => {
+    await minute(t, 600);
+    await press(t, TG.span("s0"));
+    const dim = () => t.count("[data-tg-dock] .sp-dim");
+    t.check("เห็นช่วงอยู่ นอกช่วงจาง", (await dim()) === 2, await dim());
+    const b = await t.box("[data-tg-dock] [data-sp-strip]"),
+      y = b.y + b.height / 2;
+    for (let i = 0; i < 3; i++) {
+      await t.page.mouse.move(b.x + b.width * 0.95, y);
+      await t.page.mouse.down({ button: "right" });
+      await t.page.mouse.move(b.x + b.width * 0.05, y, { steps: 4 });
+      await t.page.mouse.up({ button: "right" });
+    }
+    await t.drawn();
+    t.same("พ้นจอแล้วไม่จาง", await dim(), 0);
+  }),
+  page("เลือกช่วงแล้วปุ่มไม่ขยับ", { film: "a1", marks: TWO }, async (t) => {
+    await minute(t, 600);
+    for (const [width, height] of [
+      [1920, 1080],
+      [2560, 1392],
+    ]) {
+      await t.page.setViewportSize({ width, height });
+      await t.drawn();
+      const top = async () => (await t.box('[data-tg-do="like"]')).y,
+        empty = await top(),
+        b = await t.box("[data-tg-dock] [data-sp-strip]"),
+        y = b.y + b.height / 2;
+      await t.page.mouse.move(b.x + b.width * 0.05, y);
+      await t.page.mouse.down();
+      await t.page.mouse.move(b.x + b.width * 0.15, y, { steps: 5 });
+      await t.page.mouse.up();
+      await t.page.waitForSelector("[data-tg-freshx]");
+      const held = await top();
+      t.check(`${width} ปุ่มอยู่ที่เดิม`, Math.abs(held - empty) < 0.5, [empty, held]);
+      await press(t, "[data-tg-freshx]");
+    }
+  }),
+  page("สร้างสามช่วงแล้วค้างไว้ครบ", { film: "a1", marks: TWO }, async (t) => {
+    await minute(t, 600);
+    const b = await t.box("[data-tg-dock] [data-sp-strip]"),
+      y = b.y + b.height / 2,
+      drag = async (from, to, n) => {
+        await t.page.mouse.move(b.x + b.width * from, y);
+        await t.page.mouse.down();
+        await t.page.mouse.move(b.x + b.width * to, y, { steps: 5 });
+        await t.page.mouse.up();
+        await t.page.waitForFunction((k) => document.querySelectorAll("[data-tg-freshx]").length === k, n);
+      },
+      now = () => t.page.$$eval("[data-tg-fresh]", (l) => l.map((x) => x.dataset.tgFresh).join(" "));
+    await drag(0.05, 0.15, 1);
+    await drag(0.72, 0.8, 2);
+    await drag(0.85, 0.95, 3);
+    t.same("ลากสามครั้ง อยู่ครบสามช่วง เลือกช่วงล่าสุด", await now(), "off off on");
+    await t.shot("สามช่วงค้างไว้");
+    await t.page.click("[data-tg-fresh] >> nth=0");
+    t.same("กดช่วงแรกแล้วเลือกช่วงแรก", await now(), "on off off");
+    const had = (await spansIn(t, "a1")).length;
+    await press(t, '[data-tg-pose="Lotus"]');
+    await t.page.waitForFunction(() => document.querySelectorAll("[data-tg-fresh]").length === 2);
+    t.same("ใส่ท่าแล้วช่วงนั้นติดไว้ อีกสองช่วงยังอยู่", [(await spansIn(t, "a1")).length - had, await now()], [1, "off off"]);
+    await t.page.click("[data-tg-freshx] >> nth=0");
+    t.same("กากบาทเอาออกเฉพาะช่วงนั้น", await now(), "off");
+  }),
+  page("กากบาทบนช่วงใหม่", { film: "a1", marks: TWO }, async (t) => {
+    await minute(t, 600);
+    const b = await t.box("[data-tg-dock] [data-sp-strip]"),
+      y = b.y + b.height / 2,
+      drag = async (from, to) => {
+        await t.page.mouse.move(b.x + b.width * from, y);
+        await t.page.mouse.down();
+        await t.page.mouse.move(b.x + b.width * to, y, { steps: 5 });
+        await t.page.mouse.up();
+        await t.page.waitForSelector("[data-tg-freshx]");
+      };
+    await drag(0.72, 0.9);
+    const before = await spansIn(t, "a1"),
+      [span, x] = [await t.box("[data-tg-fresh]"), await t.box("[data-tg-freshx]")];
+    t.check("อยู่ในช่วงชิดขวา", x.x >= span.x && Math.abs(x.x + x.width - span.x - span.width) < 1.5, [span, x]);
+    await t.shot("กากบาทบนช่วงใหม่");
+    await press(t, "[data-tg-freshx]");
+    t.same("กดแล้วช่วงหาย แท็กเดิมอยู่ครบ", [await t.count("[data-tg-fresh]"), await spansIn(t, "a1")], [0, before]);
+    await drag(0.8, 0.807);
+    const [thin, out] = [await t.box("[data-tg-fresh]"), await t.box("[data-tg-freshx]")];
+    t.check("ช่วงแคบ ปุ่มอยู่ข้าง ๆ กดได้", out.x >= thin.x + thin.width - 1, [thin, out]);
+    await press(t, "[data-tg-freshx]");
+    t.same("ลบช่วงแคบได้", await t.count("[data-tg-fresh]"), 0);
+  }),
   page("ปุ่มเริ่มกับจบ และลากบนแผนที่", { film: "a1" }, async (t) => {
     await minute(t, 600);
     await press(t, TG.mark("in"));

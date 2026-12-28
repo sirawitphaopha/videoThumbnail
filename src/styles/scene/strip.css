@@ -26,6 +26,10 @@
   overflow: hidden;
   background: var(--sp-dark);
 }
+.sp-strip.panning,
+.sp-strip.panning * {
+  cursor: grabbing;
+}
 .sp-cell {
   position: absolute;
   top: 0;
@@ -44,6 +48,12 @@
 }
 .sp-cell img.wait {
   opacity: 0;
+}
+.sp-cell > i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
 }
 .sp-cell img.rough {
   filter: blur(1.5px) brightness(0.8);

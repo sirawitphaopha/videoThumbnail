@@ -56,7 +56,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--txt3);
 }
-.tg-hint,
 .tg-share {
   display: inline-flex;
   align-items: center;
@@ -72,17 +71,6 @@
   min-width: 32px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
-}
-/* จอเล็กที่ไม่พอระหว่างเก็บภาพ ซ่อนคำบอกเรื่องล้อเมาส์ไปก่อน อ่านได้ในกล่อง ⓘ ข้างหน้า */
-@container tg-page (max-width: 1280px) {
-  .tg-bar:has(> .tg-share) > .tg-hint {
-    display: none;
-  }
-}
-@container tg-page (max-width: 960px) {
-  .tg-hint {
-    display: none;
-  }
 }
 .tg-bar .icon-btn.on {
   background-color: var(--accent-soft);
@@ -196,11 +184,6 @@
   display: block;
   height: 100%;
   background: var(--accent);
-}
-@container tg-page (max-width: 1280px) {
-  .tg-bar:has(> .tg-count) > .tg-hint {
-    display: none;
-  }
 }
 @container tg-page (max-width: 1280px) {
   .tg-bar:has(> .tg-share):has(> .sp-saved) > .tg-count {

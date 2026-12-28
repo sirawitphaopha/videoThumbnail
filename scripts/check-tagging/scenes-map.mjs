@@ -1,5 +1,5 @@
 // ฉากตรวจแผนที่ภาพ ซูม จอเล่น และเร่งความเร็ว (BUGS ข้อ 1229 · แผนขั้น 3) · แผนที่จำลองช่องละสีมีเวลาเขียนกำกับ
-import { mapNow, player, playAt, TAG_ICONS, tagsOf, TG, wheelAt } from "./kit.mjs";
+import { mapNow, player, playAt, TAG_ICONS, tagsOf, TG } from "./kit.mjs";
 import { openTagging } from "./sim.mjs";
 
 export const page = (name, sim, run, more = {}) => ({ name, open: openTagging, sim, icons: TAG_ICONS, run, ...more });
@@ -51,28 +51,44 @@ const whole = BOTH.map(([size, more]) =>
 
 export const mapScenes = [
   ...whole,
-  page("ซูมที่ซีนที่ชี้", { film: "a2" }, async (t) => {
+  page("ซูมที่ช่องที่เลือก", { film: "a2" }, async (t) => {
+    const at = (await mapNow(t)).seen[4],
+      zoom = async (dir) => {
+        await t.one(TG.zoom(dir)).click();
+        await t.drawn();
+      };
+    await playAt(t, at);
     const first = await mapNow(t),
-      at = first.seen[4],
       y = (await t.box(`[data-tg-cell="${at}"]`)).y;
-    await wheelAt(t, at, 1);
+    await zoom("in");
     const in1 = await mapNow(t);
-    t.same("ล้อหนึ่งแกรกเป็นช่องละ 10 วินาที", in1.sec, 10);
-    t.check("ภาพที่ชี้อยู่ความสูงเดิม", near((await t.box(`[data-tg-cell="${at}"]`)).y, y, 60), y);
+    t.same("กดหนึ่งครั้งเป็นช่องละ 10 วินาที", in1.sec, 10);
+    t.check("ภาพที่เลือกอยู่ความสูงเดิม", near((await t.box(`[data-tg-cell="${at}"]`)).y, y, 60), y);
     t.same("ยังเห็นหัวซีนครบทั้งเรื่อง", new Set(in1.heads.map((h) => h.n)).size, 6);
-    await wheelAt(t, at, 1);
+    await zoom("in");
+    const said = await t.until(
+      () => document.querySelector("[data-tg-sharpening]") && document.querySelector("[data-tg-sharp]"),
+      null,
+      3000,
+    );
+    t.check("ระหว่างเก็บภาพตรงเวลามีข้อความกับวงหมุนบอก", said);
     const in2 = await mapNow(t);
-    t.same("อีกแกรกเป็นช่องละ 5 วินาที", in2.sec, 5);
+    t.same("อีกครั้งเป็นช่องละ 5 วินาที", in2.sec, 5);
     t.check(
       "ภาพตรงเวลามาทับภาพหยาบ",
       await t.until(() => document.querySelectorAll("[data-tg-exact]:not(.wait)").length > 8, null, 8000),
     );
+    t.check(
+      "เก็บครบแล้วข้อความหาย",
+      await t.until(() => !document.querySelector("[data-tg-sharpening], [data-tg-sharp]"), null, 8000),
+    );
     await t.shot("ซูมสุด");
-    await wheelAt(t, at, 1);
-    t.same("ละเอียดสุดแล้วหมุนต่อไม่มีผล", (await mapNow(t)).sec, 5);
-    await wheelAt(t, at, -2);
+    const { on, why } = await t.able(TG.zoom("in"));
+    t.check("ละเอียดสุดแล้วปุ่มบอกเหตุผล", !on && !!why, { on, why });
+    await zoom("out");
+    await zoom("out");
     const out = await mapNow(t);
-    t.same("หมุนกลับสองแกรกได้ทั้งเรื่องเท่าเดิม", [out.sec, out.high], [20, first.high]);
+    t.same("กดกลับสองครั้งได้ทั้งเรื่องเท่าเดิม", [out.sec, out.high], [20, first.high]);
   }),
   page("ซูมจากปุ่ม", { film: "a2" }, async (t) => {
     await t.one(TG.zoom("in")).click();
@@ -87,12 +103,11 @@ export const mapScenes = [
     const { on, why } = await t.able(TG.zoom("out"));
     t.check("ออกสุดแล้วปุ่มบอกเหตุผล", !on && /หยาบสุด/.test(why), { on, why });
   }),
-  page("Shift เลื่อน ล้อไม่ซูม", { film: "a1" }, async (t) => {
+  page("ล้อเมาส์เลื่อนขึ้นลง ไม่ซูม", { film: "a1" }, async (t) => {
     const b = await t.box(TG.map);
     await t.page.mouse.move(b.x + 300, b.y + 150);
-    await t.page.keyboard.down("Shift");
     await t.page.mouse.wheel(0, 400);
-    await t.page.keyboard.up("Shift");
+    await t.until(([sel]) => document.querySelector(sel).scrollTop > 100, [TG.map], 3000);
     await t.drawn();
     const m = await mapNow(t);
     t.check("เลื่อนลงโดยไม่ซูม", m.sec === 20 && m.top > 100, [m.sec, m.top]);

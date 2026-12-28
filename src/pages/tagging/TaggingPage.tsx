@@ -7,6 +7,7 @@ import "../../styles/tagging.css";
 import type { TagReq } from "../../lib/encodeBus";
 import { usePageActive } from "../../lib/pageActive";
 import AnimWindow, { type AnimReq } from "../scene/anim/AnimWindow";
+import { useAnimWarm } from "../scene/anim/warmAnim";
 import FilmBoard, { type Start } from "./FilmBoard";
 import PickFilm, { type PickSt } from "./PickFilm";
 import type { OpenFilm } from "./useDock";
@@ -24,6 +25,7 @@ export default function TaggingPage({ req, onConsumed, onShelf, onGallery }: Pag
     [anim, setAnim] = useState<AnimReq | null>(null),
     [st, setSt] = useState<PickSt>({ tab: "films", query: "", show: "all" });
   useHintFails();
+  useAnimWarm(active && !!film);
   useEffect(() => {
     if (!active || !req) return;
     // oxlint-disable-next-line react/set-state-in-effect -- รับคำสั่งจากหน้าอื่นครั้งเดียว
@@ -42,7 +44,7 @@ export default function TaggingPage({ req, onConsumed, onShelf, onGallery }: Pag
         film={film}
         start={start}
         onOther={() => setFilm(null)}
-        onAnim={({ from, to }) => setAnim({ ...film, from, to, scene: "" })}
+        onAnim={({ from, to, poster, tile }) => setAnim({ ...film, from, to, poster, tile, scene: "" })}
       />
       {anim && (
         <AnimWindow

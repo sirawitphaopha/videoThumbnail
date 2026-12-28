@@ -111,7 +111,10 @@ async function late(t) {
   await t.page.waitForTimeout(1500);
   t.check("คำตอบของค่าเก่าไม่ทำให้ค้างว่ากำลังทำ", await quiet(t));
   t.same("ค่าล่าสุดคือที่พิมพ์หลังสุด", (await lastTry(t)).width, 200);
-  const wide = await t.eva((css) => document.querySelector(`${css} img`).naturalWidth, AN.view);
+  const wide = await t.eva(
+    (css) => ((e) => e.naturalWidth ?? e.width)(document.querySelector(`${css} :is(img, canvas)`)),
+    AN.view,
+  );
   t.same("ภาพบนจอเป็นของค่าล่าสุด", wide, 200);
 }
 

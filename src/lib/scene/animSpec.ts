@@ -192,6 +192,12 @@ export function saveAnim(kind: AnimKind, files: AnimFiles) {
 }
 
 /* ---------- ชื่อไฟล์ ---------- */
+/** ตัดให้ไม่เกิน max ตรงช่องว่างถ้าไม่ต้องทิ้งเกินครึ่ง · ไม่ผ่ากลางตัวอักษรที่กินสองหน่วย */
+function cutAtWord(text: string, max: number): string {
+  const part = text.slice(0, max).replace(/[\uD800-\uDBFF]$/, ""),
+    gap = text[max] === " " ? part.length : part.lastIndexOf(" ");
+  return gap > max / 2 ? part.slice(0, gap) : part;
+}
 /** เครื่องหมายที่ Windows ไม่ให้ใช้ในชื่อไฟล์ และจุดกับช่องว่างท้ายชื่อ */
 export const safeName = (name: string) =>
   name
@@ -199,9 +205,16 @@ export const safeName = (name: string) =>
     .replace(/\s+/g, " ")
     .replace(/[. ]+$/, "")
     .trim();
-/** ชื่อหนังตามด้วยเวลาแบบเดียวกับภาพเฟรม แล้วชื่อฉาก */
-export function firstName(title: string, seconds: number, scene: string): string {
+/** ที่อยู่ไฟล์ยาวได้เท่านี้ ตรงกับ MAX_PATH_LEN ใน src-tauri/src/cover/rename.rs · เผื่อนามสกุลไฟล์ที่ยังทำไม่เสร็จกับเลขต่อท้ายตอนชื่อซ้ำ */
+const PATH_MAX = 259,
+  TAIL_ROOM = 20,
+  TITLE_MIN = 12;
+/** ชื่อหนังตามด้วยเวลาแบบเดียวกับภาพเฟรม แล้วชื่อฉาก · ชื่อหนังยาวจนที่อยู่ไฟล์ใน dir เกินที่ Windows รับได้ ย่อเฉพาะชื่อหนัง (BUGS ข้อ 1375) */
+export function firstName(title: string, seconds: number, scene: string, dir = ""): string {
   const s = Math.floor(seconds),
     two = (n: number) => String(n).padStart(2, "0");
-  return safeName(`${title} ${two(Math.floor(s / 3600))}-${two(Math.floor(s / 60) % 60)}-${two(s % 60)} ${scene}`);
+  const tail = safeName(`${two(Math.floor(s / 3600))}-${two(Math.floor(s / 60) % 60)}-${two(s % 60)} ${scene}`),
+    room = Math.max(TITLE_MIN, PATH_MAX - TAIL_ROOM - dir.length - tail.length - 2),
+    whole = safeName(title);
+  return safeName(`${whole.length > room ? cutAtWord(whole, room) : whole} ${tail}`);
 }

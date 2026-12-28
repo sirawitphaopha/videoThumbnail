@@ -13,6 +13,7 @@ use crate::app::actlog;
 use crate::app::drives::drives_for;
 use crate::app::lock::LockExt;
 use crate::app::outfile::{drive_is_fixed, drive_letter, fmt_gb};
+use crate::cover::rename::fit_stem;
 use crate::vencode::args::VideoJob;
 use crate::vencode::auto::names::{self, Facts};
 use crate::vencode::cmds::Before;
@@ -59,7 +60,8 @@ impl EncodeItem {
         match names::fill(rule, &self.facts()) {
             Ok(place) => {
                 let whole = Path::new(folder).join(place.folder);
-                (whole.to_string_lossy().into(), Some(place.stem))
+                let stem = fit_stem(&whole, &place.stem, 20);
+                (whole.to_string_lossy().into(), Some(stem))
             }
             Err(_) => (folder.into(), None),
         }

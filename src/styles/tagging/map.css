@@ -76,6 +76,17 @@
 .tg-cell img.wait {
   opacity: 0;
 }
+/* รอภาพตรงเวลามาทับ */
+.tg-cell > .tg-sharp {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 13px;
+  height: 13px;
+  border-color: color-mix(in srgb, white 45%, transparent);
+  border-top-color: white;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
+}
 /* ช่วงที่ย่อไว้จางลงหน่อย ตาจะไปที่ช่วงที่ขยาย */
 .tg-row.folded .tg-pic {
   opacity: 0.72;

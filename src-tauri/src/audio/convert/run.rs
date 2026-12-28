@@ -2,6 +2,7 @@
 //! ขั้นย่อยแยกไป run_steps.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980)
 use super::*;
 use crate::app::outfile::TempFile;
+use crate::cover::rename::fit_stem;
 
 /// ค่าที่ทุกขั้นของการแปลงไฟล์หนึ่งไฟล์ใช้ร่วม
 struct Ctx<'a> {
@@ -65,6 +66,8 @@ pub(super) fn convert(
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
+    // ชื่อยาวย่อให้พอดี ไฟล์ชั่วคราวต่อท้ายยาวกว่าจึงย่อมากกว่า ตัวแปลงเปิดที่อยู่ยาวเกินไม่ได้ (BUGS ข้อ 1377)
+    let (stem, temp_stem) = (fit_stem(&dir, &stem, 12), fit_stem(&dir, &stem, 32));
     // ที่ว่าง (need_bytes) · ใส่ข้อมูลเพลงรอบสองคิดสองไฟล์
     let speedk = spec
         .speed
@@ -77,7 +80,7 @@ pub(super) fn convert(
     let user = encode::user_dir(app).unwrap_or_default();
     let encs = encode::status(&tools, &user);
     let partial = dir.join(format!(
-        "{stem}.partial-{}.{ext}",
+        "{temp_stem}.partial-{}.{ext}",
         crate::cover::poster_image::unique()
     ));
     let _g1 = scopeguard(partial.clone());
@@ -134,7 +137,7 @@ pub(super) fn convert(
             has_meta,
             partial: &partial,
             dir: &dir,
-            stem: &stem,
+            stem: &temp_stem,
             ext,
             cover_file: cover_file.as_ref(),
             opus_native,

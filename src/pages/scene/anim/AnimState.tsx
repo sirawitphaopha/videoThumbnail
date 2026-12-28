@@ -7,6 +7,7 @@ import { fmtSize } from "../../../lib/format";
 import { requestGalleryJump } from "../../../lib/galleryJump";
 import { useClipDir, useReveal } from "../make/useClipDir";
 import type { AnimPg } from "./useAnim";
+import AnimFolder from "./AnimFolder";
 
 export default function AnimState({ pg, onGallery }: { pg: AnimPg; onGallery?: () => void }) {
   const { making, blocked, long, req, spec, frames } = pg,
@@ -78,9 +79,10 @@ export default function AnimState({ pg, onGallery }: { pg: AnimPg; onGallery?: (
   return (
     <div className="an-state" data-an-state="ready">
       <IcFolder size={15} />
-      <span className="an-words" title={dest || undefined}>
+      <span className="an-words" title={dest || undefined} data-an-dest>
         {dest ? `เก็บที่ ${dest}` : ""}
       </span>
+      <AnimFolder />
     </div>
   );
 }

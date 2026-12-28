@@ -35,7 +35,7 @@ export default function AnimSide({ pg }: { pg: AnimPg }) {
                 onClick={() => pg.choose(k)}
                 data-an-kind={k}
               >
-                <M size={15} />
+                {k === kind && pg.trial.busy ? <span className="spinner" aria-hidden="true" /> : <M size={15} />}
                 {KIND_NAME[k]}
               </button>
             );

@@ -16,11 +16,21 @@
   height: 20px;
   margin-top: 2px;
 }
+/* ฉากเสร็จทั้งช่วง แถบสีเดียวกับหมุด (BUGS ข้อ 1372) */
 .tg-pinlane i {
+  --pin: var(--btn-b);
   position: absolute;
-  top: 9px;
-  height: 2px;
-  background: var(--accent);
+  top: 3px;
+  height: 14px;
+  border: 1px solid var(--pin);
+  border-radius: 7px 4px 4px 7px;
+  background: color-mix(in srgb, var(--pin) 32%, var(--win));
+}
+.tg-pinlane i.female {
+  --pin: oklch(0.5 0.15 310);
+}
+.tg-pinlane i.swallow {
+  --pin: oklch(0.48 0.1 220);
 }
 .tg-pin {
   position: absolute;

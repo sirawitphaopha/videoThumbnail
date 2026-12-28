@@ -48,7 +48,9 @@ pub fn shoot(plan: &Plan, cx: &Ctx, beside: &Path, done: &dyn Fn(f64)) -> Result
     let mut src = (*plan.src).clone();
     look::settle_field(&mut src, &plan.job.spec.picture.filters, cx);
     let mut video = VideoJob::new(&plan.job, &src)?;
-    setup::ready(&mut video, &plan.job, cx, &scratch, plan.job.cut)?;
+    // วัดเวลาจริงของเฟรมเฉพาะเมื่อมีตัวกรองที่ต้องรู้ ขั้นนี้เปิดหนังอ่านเพิ่มหนึ่งรอบ ราวสองวินาทีบนฮาร์ดดิสก์ (BUGS ข้อ 1358)
+    let window = plan.job.cut.filter(|_| setup::needs_clock(&video));
+    setup::ready(&mut video, &plan.job, cx, &scratch, window)?;
     let file = scratch.file("partial-roll.mkv")?;
     let args = command(plan, &video, &file);
     let mut progress = Progress::default();

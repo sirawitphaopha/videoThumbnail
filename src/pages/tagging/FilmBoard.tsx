@@ -56,7 +56,7 @@ export default function FilmBoard({ film, start, onOther, onAnim }: BoardProps) 
     // ไฟล์ที่ไม่บอกความยาว ใช้ภาพสุดท้ายของแผนที่ที่ทำจบแล้ว
     length = known || (tiles.done ? (tiles.list.at(-1)?.t ?? 0) : 0),
     cast = useFilmCast(rec?.id ?? movie),
-    { cur, draft, setDraft, spans } = marks,
+    { cur, draft, addDraft, spans } = marks,
     done = progressOf(spans, length),
     locked = broken
       ? "อ่านแท็กที่ติดไว้ของเรื่องนี้ไม่ได้ จึงยังแก้ไม่ได้"
@@ -89,7 +89,7 @@ export default function FilmBoard({ film, start, onOther, onAnim }: BoardProps) 
     }, []),
     /** ลากคลุมช่องแล้วเปิดจอเล่นที่ต้นช่วง ขอบเฟรมคิดตอนตารางเฟรมมา (useDock.ts) */
     drawn = useSame((s: Span) => {
-      setDraft({ ...s, r: null });
+      addDraft({ ...s, r: null });
       if (!goRef.current) play(s.from);
     });
 
@@ -144,7 +144,7 @@ export default function FilmBoard({ film, start, onOther, onAnim }: BoardProps) 
             spot={spot}
             active={active}
             onPick={play}
-            spans={spans}
+            spans={marks.shown}
             range={cur ?? draft}
             onRange={locked ? null : drawn}
           />
@@ -157,6 +157,7 @@ export default function FilmBoard({ film, start, onOther, onAnim }: BoardProps) 
         <Dock
           film={film}
           tall={mode === "strip"}
+          tiles={tiles}
           spot={spot}
           goRef={goRef}
           onClose={close}

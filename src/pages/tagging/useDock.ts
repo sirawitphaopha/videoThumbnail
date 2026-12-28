@@ -66,13 +66,15 @@ export function useDock({ film, active, spot, marks, saves, locked, cast }: Dock
     edit = useTagEdit({ stage, ready, count, view, marks, saves, locked, film: cast }),
     play = usePlayRange(stage, edit.range, active);
   // ลากมาจากแผนที่เป็นเวลา ตารางเฟรมมาแล้วจึงรู้ขอบเฟรม แล้วพาไปดูช่วงนั้น
-  const { draft, setDraft } = marks;
+  const { drafts, draft: held, fitDraft } = marks,
+    draft = drafts.find((d) => !d.r);
   useEffect(() => {
-    if (!draft || draft.r || !ready || !fr) return;
+    if (!draft || !ready || !fr) return;
     const a = frameAt(draft.from),
       whole = draft.to >= fileSec(w.table, fr.timeAt(count)) - 0.05,
       r = { a, b: whole ? count : Math.max(a + 1, frameAt(draft.to)) };
-    setDraft({ ...draft, r });
+    fitDraft(draft.id, { from: draft.from, to: draft.to, r });
+    if (draft !== held) return;
     view.fit(r);
     void stage.land(a);
   });

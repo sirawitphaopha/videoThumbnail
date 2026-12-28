@@ -1,4 +1,5 @@
 /* แถบเครื่องมือเหนือแผนที่ภาพ มุมมอง ซูม ขนาดช่อง ความคืบหน้า เลิกทำ (BUGS ข้อ 1229) */
+import { useSyncExternalStore } from "react";
 import Dropdown from "../../components/Dropdown";
 import {
   IbRedo,
@@ -12,12 +13,13 @@ import {
   IcCoverS,
 } from "../../components/icons";
 import { IcTag } from "../../components/icons/guide";
-import { IcLongStrip, IcMapGrid, IcMouse, IcPin } from "../../components/icons/scene";
+import { IcLongStrip, IcMapGrid, IcPin } from "../../components/icons/scene";
 import InfoTip from "../../components/InfoTip";
 import { Seg } from "../../components/ui";
 import { LEVELS, secLabel, type CellSize, type Sec } from "../../lib/tagging/mapCalc";
 import { useMapPrefs } from "../../lib/tagging/prefs";
 import { tip } from "../../lib/tips";
+import { cellLane } from "./MapRow";
 import type { MapZoom } from "./useMapZoom";
 import type { Saves } from "./useSaves";
 
@@ -76,10 +78,29 @@ export default function MapBar({ mode, onMode, zoom, share, saves, done }: BarPr
           <em>{Math.round(share * 100)}%</em>
         </span>
       )}
+      {share === null && mode === "grid" && <Sharpening />}
       <Saved saves={saves} />
       <Count done={done} />
       <UndoBtns saves={saves} />
     </div>
+  );
+}
+
+/** ซูมละเอียดแล้วกำลังถอดภาพที่ตรงเวลามาทับ (BUGS ข้อ 1335) */
+function Sharpening() {
+  const at = useSyncExternalStore(cellLane.subscribe, cellLane.progress);
+  if (!at) return null;
+  const [got, all] = at.split("/");
+  return (
+    <span
+      className="tg-share"
+      role="status"
+      title="ภาพที่เห็นอยู่อาจห่างจากเวลาบนช่องไม่กี่วินาที กำลังถอดภาพที่ตรงเวลามาแทน"
+      data-tg-sharpening={at}
+    >
+      <span className="spinner" />
+      กำลังเก็บภาพตรงเวลา {got} จาก {all}
+    </span>
   );
 }
 
@@ -96,7 +117,7 @@ function MapTools({ zoom }: { zoom: MapZoom }) {
           className={"icon-btn" + (far ? " off" : "")}
           aria-disabled={!!far || undefined}
           aria-label="ซูมออก"
-          title={far ?? "ซูมออก หมุนล้อเมาส์ลงบนแผนที่ก็ได้"}
+          title={far ?? "ซูมออก ภาพห่างขึ้น"}
           onClick={() => !far && zoom.by(-1)}
           data-tg-zoom="out"
         >
@@ -119,7 +140,7 @@ function MapTools({ zoom }: { zoom: MapZoom }) {
           className={"icon-btn" + (near ? " off" : "")}
           aria-disabled={!!near || undefined}
           aria-label="ซูมเข้า"
-          title={near ?? "ซูมเข้า หมุนล้อเมาส์ขึ้นตรงภาพที่สนใจก็ได้"}
+          title={near ?? "ซูมเข้าตรงช่องที่เลือก ภาพถี่ขึ้น"}
           onClick={() => !near && zoom.by(1)}
           data-tg-zoom="in"
         >
@@ -143,10 +164,6 @@ function MapTools({ zoom }: { zoom: MapZoom }) {
       </div>
       <Seg small label="ขนาดช่อง" value={size} onChange={(size) => set({ size })} options={SIZES} />
       <InfoTip title="แผนที่ภาพ" tip={tip("tagging.MAP")} />
-      <span className="tg-hint">
-        <IcMouse size={14} />
-        หมุนล้อเพื่อซูม กด Shift ค้างไว้เพื่อเลื่อน
-      </span>
     </>
   );
 }

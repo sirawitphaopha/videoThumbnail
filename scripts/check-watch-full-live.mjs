@@ -1,28 +1,13 @@
 // ลองหน้าดูหนังในโปรแกรมจริงกับ mpv จริง เล่นเอง เต็มจอ แถบทับบนภาพ ปิดหนังแล้วเมนูกลับมา (BUGS ข้อ 695.1 701 702)
 // เปิดโปรแกรมก่อน แล้วรัน node scripts/check-watch-full-live.mjs · สร้างคลิปทดสอบเอง จอเข้าเต็มจอราว 5 วินาที · มีหนังเปิดอยู่ไม่แตะ
-import { execFileSync } from "child_process";
 import { mkdirSync, rmSync } from "fs";
 import { join, resolve } from "path";
+import { realClip } from "./lib/real-film.mjs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 const DIR = resolve("test-media/สร้าง/watchfull"),
-  CLIP = join(DIR, "ทดสอบ.mp4");
+  CLIP = join(DIR, "หนังจริง.mp4");
 mkdirSync(DIR, { recursive: true });
-execFileSync(resolve("src-tauri/tools/ffmpeg.exe"), [
-  "-v",
-  "error",
-  "-y",
-  "-f",
-  "lavfi",
-  "-i",
-  "testsrc2=s=1280x720:r=30:d=30",
-  "-c:v",
-  "libx264",
-  "-preset",
-  "ultrafast",
-  "-pix_fmt",
-  "yuv420p",
-  CLIP,
-]);
+realClip(CLIP, { secs: 30 });
 const c = await connect(),
   js = (s) => c.evaluate(s);
 const ws = c.send ? (m, p) => c.send(m, p) : null;

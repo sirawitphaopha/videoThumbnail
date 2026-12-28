@@ -50,7 +50,7 @@ export function useCut(s: SavedScene, title: string) {
   const job: EncodeJob = {
     src: s.file.path,
     outDir: dir,
-    name: firstName(title, s.from, s.name),
+    name: firstName(title, s.from, s.name, dir),
     spec: pick.chosen.spec,
     tracks: [],
     cut: [s.from, s.to],

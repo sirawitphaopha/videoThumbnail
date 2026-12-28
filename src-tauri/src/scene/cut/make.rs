@@ -131,31 +131,15 @@ pub fn settle(made: &Path, dir: &Path, name: &str) -> Result<PathBuf, Miss> {
     rename::settle(made, || free_name(dir, &wanted)).map_err(Miss::Broken)
 }
 
-/// ที่อยู่ยาวกว่านี้หลายโปรแกรมเปิดไม่ได้ เผื่อเลขต่อท้ายกับนามสกุลไว้แล้ว
-const LONG_PATH: usize = 245;
-/// ชื่อสั้นกว่านี้ไม่รู้ว่าเป็นเรื่องอะไร
-const SHORT_NAME: usize = 40;
+/// เผื่อเลขต่อท้ายกับนามสกุลของไฟล์ที่ยังทำไม่เสร็จ
+const TAIL: usize = 13;
 
 /// ชื่อไฟล์จากชื่อเรื่องกับชื่อฉาก กฎเดียวกับ safeName ของหน้าจอ (src/lib/scene/animSpec.ts) · ยาวเกินตัดท้าย
 pub fn file_stem(dir: &Path, words: &str) -> String {
-    let units = |text: &str| text.encode_utf16().count();
-    let most = LONG_PATH
-        .saturating_sub(units(&dir.to_string_lossy()))
-        .max(SHORT_NAME);
     let banned = |c: char| r#"\/:*?"<>|"#.contains(c) || c.is_control();
     let clean = words.replace(banned, " ");
-    let mut name = String::new();
-    for c in clean
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-    {
-        if units(&name) + c.len_utf16() > most {
-            break;
-        }
-        name.push(c);
-    }
+    let words: Vec<_> = clean.split_whitespace().collect();
+    let name = rename::fit_stem(dir, &words.join(" "), TAIL);
     let name = name.trim_end_matches(['.', ' ']);
     if name.is_empty() { "ฉาก" } else { name }.to_string()
 }

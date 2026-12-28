@@ -35,9 +35,19 @@
   min-height: 0;
   overflow: hidden auto;
 }
+/* ปุ่มอยู่มุมขวาบนที่เดิมทั้งตอนกางและยุบ ยุบแล้วอยู่แถวเดียวกับหัวของท่า (BUGS ข้อ 1343) */
+.wide > .tg-side > .tg-fold {
+  display: flex;
+  margin-left: auto;
+}
 .tg-panel.wide:not(.acts) > .tg-side {
-  grid-area: 3 / 1;
-  align-self: end;
+  grid-area: 1 / 2;
+  align-self: start;
+  justify-self: end;
+  z-index: 1;
+}
+.tg-panel.wide:not(.acts) > .tg-side > .tg-fold {
+  margin-bottom: 0;
 }
 .tg-panel:is(.wide, .roomy) .tg-name {
   flex: none;
@@ -58,9 +68,10 @@
   justify-content: flex-start;
   border: 1px solid var(--line);
 }
-.roomy .tg-do.gif {
-  grid-column: span 2;
-  justify-content: center;
+.roomy .tg-gif {
+  grid-column: 1 / -1;
+  height: 44px;
+  font-size: 15px;
 }
 .roomy .tg-do > span {
   display: inline;

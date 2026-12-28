@@ -578,6 +578,10 @@
   justify-content: flex-end;
   gap: 12px;
 }
+/* ช่องเลือกยาวพอดีข้อความ ชิดขวาแนวเดียวกันทุกช่อง (BUGS ข้อ 1363) */
+.picf-ctl > div:has(> .dd) {
+  max-width: 204px;
+}
 .picf-ctl .dd {
   height: 32px;
   font-size: 13px;

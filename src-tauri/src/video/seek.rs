@@ -69,20 +69,35 @@ fn read_lead(tools: &Path, film: &Path) -> Option<f64> {
     Some((secs(&j["streams"][0])? - secs(&j["format"])?).max(0.0))
 }
 
+/// ต้องถอดก่อนเวลาที่ขออย่างน้อยเท่านี้เวลาจึงตรง · ไฟล์ที่มีดัชนีได้ None ไม่ต้องถอย
+fn settle(film: &Path) -> Option<f64> {
+    let kind = film.extension().unwrap_or_default();
+    let one_of = |kinds: &[&str]| kinds.iter().any(|k| kind.eq_ignore_ascii_case(k));
+    if one_of(&DISCS) {
+        Some(SETTLE)
+    } else {
+        one_of(&STREAMS).then_some(0.0)
+    }
+}
+
+/// เริ่มอ่านตรงนี้แล้วเจอคีย์เฟรมที่ต้องใช้
+fn before_key(film: &Path, at: f64, settle: f64) -> f64 {
+    key_before(film, at - settle).map_or(at - BLIND, |key| key - EARLY)
+}
+
+/// ตัวเล่น mpv ต้องเริ่มอ่านก่อนเวลานี้กี่วินาที จึงไปตรงเฟรมที่ขอ ไม่เลยไปคีย์เฟรมถัดไป (BUGS ข้อ 1349)
+pub fn player_runway(film: &Path, at: f64) -> f64 {
+    settle(film).map_or(0.0, |settle| (at - before_key(film, at, settle)).max(0.0))
+}
+
 /// ต้องเริ่มอ่านก่อนเวลานี้กี่วินาที · ไฟล์ที่มีดัชนีได้ 0
 /// เอาแค่ภาพแล้วเริ่มอ่านก่อนภาพแรก ffmpeg เลื่อนศูนย์ของเวลาไปที่ภาพแรกเอง ภาพทั้งช่วงจึงช้าไปเท่าที่เสียงมาก่อน
 /// เริ่มหลังภาพแรกนิดเดียวแล้วไม่เลื่อน และยังอ่านตั้งแต่ต้นไฟล์ เพราะ ffmpeg เผื่อถอยให้เอง
 pub fn runway(tools: &Path, film: &Path, at: f64) -> f64 {
-    let kind = film.extension().unwrap_or_default();
-    let one_of = |kinds: &[&str]| kinds.iter().any(|k| kind.eq_ignore_ascii_case(k));
-    let settle = if one_of(&DISCS) {
-        SETTLE
-    } else if one_of(&STREAMS) {
-        0.0
-    } else {
+    let Some(settle) = settle(film) else {
         return 0.0;
     };
-    let near = key_before(film, at - settle).map_or(at - BLIND, |key| key - EARLY);
+    let near = before_key(film, at, settle);
     let first = lead(tools, film);
     let least = if first > 0.0 { first + AFTER } else { 0.0 };
     (at - near.max(least)).max(0.0)

@@ -13,10 +13,10 @@ const openTable = (path: string): Got<VidTable> => {
   return w.movie === path ? (w.table ?? undefined) : undefined;
 };
 
-function useAsked<T>(path: string, first: Got<T>, ask: (path: string) => Promise<T | null>): Got<T> {
+function useAsked<T>(path: string, first: Got<T>, ask: (path: string) => Promise<T | null>, on = true): Got<T> {
   const [got, setGot] = useState(first);
   useEffect(() => {
-    if (first) return;
+    if (first || !on) return;
     let live = true;
     ask(path)
       .catch(() => null)
@@ -26,14 +26,15 @@ function useAsked<T>(path: string, first: Got<T>, ask: (path: string) => Promise
     return () => {
       live = false;
     };
-  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [path, on]); // eslint-disable-line react-hooks/exhaustive-deps
   return got;
 }
 
-export function useAnimMovie(path: string) {
+/** late ภาพแรกขึ้นแล้ว · รู้ขนาดหนังจากหน้าที่เปิดอยู่แล้ว รอไว้ก่อน ไม่แย่งอ่านไดรฟ์กับภาพ (BUGS ข้อ 1358) */
+export function useAnimMovie(path: string, late: boolean) {
   const [open] = useState(() => openTable(path)),
     table = useAsked<VidTable>(path, open, vidApi.table),
-    source = useAsked<EncodeSource>(path, undefined, vencodeApi.source),
+    source = useAsked<EncodeSource>(path, undefined, vencodeApi.source, !open || late),
     fr = watchRate(table ?? null);
   const film = useMemo<Film | null>(() => {
     const fps = table?.fps || source?.video.fps;

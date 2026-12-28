@@ -14,14 +14,14 @@ fn long(play: Play, width: u32) -> AnimSpec {
 
 fn part(spec: &AnimSpec) -> Option<(f64, f64)> {
     let plan = Plan::new(spec, paper(1920, 1080, 24.0)).unwrap();
-    part_of(spec, &plan, Maker::Gifski).map(|p| (p.from, p.to))
+    part_of(spec, &plan, 3.0).map(|p| (p.from, p.to))
 }
 
 /// ช่วงสั้นลองทั้งช่วง ยาวแล้วลองฝั่งที่ไฟล์เล่นก่อน ไม่เกินสามวินาที
 #[test]
 fn long_ranges_try_the_part_that_plays_first() {
     let mut short = long(Play::Forward, 480);
-    short.to = 105.0;
+    short.to = 103.0;
     assert_eq!(part(&short), None);
     let (from, to) = part(&long(Play::Forward, 480)).unwrap();
     assert_eq!(from, 100.0);
@@ -29,13 +29,26 @@ fn long_ranges_try_the_part_that_plays_first() {
     let (from, to) = part(&long(Play::Back, 480)).unwrap();
     assert_eq!(to, 130.0);
     assert!((1.0..=3.0).contains(&(to - from)), "{from}");
-    // ภาพใหญ่มากยังได้อย่างน้อยแปดเฟรม พอเห็นว่าขยับ
-    let (from, to) = part(&long(Play::Forward, 1920)).unwrap();
-    assert!((to - from) * 12.0 >= 7.9, "{to}");
     // เฟรมแรกของส่วนที่ลองเป็นเฟรมที่ไฟล์เต็มมีด้วย ครึ่งหนึ่งของ 24 คือเฟรมคู่
     let (from, _) = part(&long(Play::Back, 480)).unwrap();
     let skipped = (from - 100.0) * 12.0;
     assert!((skipped - skipped.round()).abs() < 1e-6, "{from}");
+}
+
+/// ได้ยาวเท่าที่ขอ ขอเกินช่วงคือลองทั้งช่วง ขอสั้นแค่ไหนก็ยังพอเห็นว่าขยับ (BUGS ข้อ 1359)
+#[test]
+fn the_sample_is_as_long_as_asked() {
+    let spec = long(Play::Forward, 480);
+    let plan = Plan::new(&spec, paper(1920, 1080, 24.0)).unwrap();
+    let seconds = |sample| part_of(&spec, &plan, sample).map(|p| p.to - p.from);
+    for want in [1.0, 3.0, 10.0, 29.0] {
+        let got = seconds(want).unwrap();
+        assert!((got - want).abs() < 0.05, "{want} {got}");
+    }
+    assert_eq!(seconds(30.0), None);
+    assert_eq!(seconds(3600.0), None);
+    let few = seconds(0.01).unwrap();
+    assert!(few * plan.rate.fps() >= 7.9, "{few}");
 }
 
 #[test]
@@ -102,8 +115,8 @@ fn closing_while_trying_leaves_nothing() {
         let closed = AtomicBool::new(false);
         let stop = || closed.load(Ordering::SeqCst);
         let end = std::thread::scope(|scope| {
-            let trying =
-                scope.spawn(|| room.with(&stop, |cx| room.desk.attempt(&ask, &room.shelf(), cx)));
+            let trying = scope
+                .spawn(|| room.with(&stop, |cx| room.desk.attempt(&ask, 3.0, &room.shelf(), cx)));
             std::thread::sleep(Duration::from_millis(turn * 15));
             // ลำดับเดียวกับ anim_stop ยกธงหยุดก่อน แล้วค่อยทิ้งของ
             closed.store(true, Ordering::SeqCst);

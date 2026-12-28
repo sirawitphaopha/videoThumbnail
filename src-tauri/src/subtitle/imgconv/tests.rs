@@ -583,3 +583,32 @@ fn truncated_sup_does_not_panic() {
         "ชุดแรกที่ครบยังอ่านเวลาได้"
     );
 }
+
+/// ชื่อปลายทางยาวเกือบเต็มที่ Windows รับ โฟลเดอร์ชั่วคราวข้างในยาวกว่า ตัวแปลงต้องยังเปิดได้ (BUGS ข้อ 1377)
+#[test]
+fn a_target_name_near_the_limit_still_converts() {
+    if !ready() {
+        return;
+    }
+    let w = tmp("long");
+    let src = media().join("pgs_sub.sup");
+    let room = 255 - w.to_string_lossy().encode_utf16().count() - 1;
+    let name = "ชื่อยาว "
+        .repeat(40)
+        .chars()
+        .take(room.min(240) - 4)
+        .collect::<String>();
+    let name = name.trim();
+    for kind in ["sup", "idx", "xml"] {
+        // BDN XML เป็นโฟลเดอร์ ข้างในมีไฟล์ xml อีกชั้น
+        let name = fit_stem(&w, name, if kind == "xml" { 30 } else { 4 });
+        let target = w.join(format!("{name}.{kind}"));
+        let out = convert(&tools(), &w, &req(&src, "pgs", &target), &|_, _| {}, &none);
+        let out = out.unwrap_or_else(|why| panic!("{kind} {why}"));
+        assert!(
+            out.images > 0 && out.files.iter().all(|x| Path::new(x).exists()),
+            "{kind}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&w);
+}

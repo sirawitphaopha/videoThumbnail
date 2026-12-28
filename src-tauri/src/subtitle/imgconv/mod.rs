@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 use crate::app::tools::{run_tool_timeout, tool_command, tool_succeeded, tools_dir};
+use crate::cover::rename::{MAX_PATH_LEN, fit_stem};
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -68,16 +69,19 @@ pub fn convert(
     // ทำในโฟลเดอร์ชั่วคราวข้างปลายทาง ไดรฟ์เดียวกัน ย้ายชื่อได้ทันที
     let stage = TmpDir(parent.join(format!(".imgconv-{}", crate::cover::poster_image::unique())));
     std::fs::create_dir_all(&stage.0).map_err(|e| format!("เขียนในโฟลเดอร์ปลายทางไม่ได้ {e}"))?;
+    // BDSup2Sub++ เขียนชื่อภาพที่ไม่ใช่อักษรอังกฤษลงใน xml เป็น ??? โปรแกรมอื่นหาภาพไม่เจอ
+    // ให้ทำด้วยชื่ออังกฤษ แล้วเปลี่ยนเฉพาะชื่อไฟล์ xml กลับตอนท้าย (BUGS ข้อ 983.2)
+    // ชื่อยาว โฟลเดอร์ชั่วคราวทำให้ที่อยู่เกินที่ตัวแปลงเปิดได้ ทำด้วยชื่อสั้นเหมือนกัน (BUGS ข้อ 1377)
+    let double = stage.0.join(&stem).join(format!("{stem}_0001.png"));
+    let plain = double.to_string_lossy().encode_utf16().count() > MAX_PATH_LEN
+        || kind == "xml" && !stem.is_ascii();
+    let made_as = if plain { "sub" } else { &stem };
     let out_dir = if kind == "xml" {
-        stage.0.join(&stem)
+        stage.0.join(made_as)
     } else {
         stage.0.clone()
     };
     std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-    // BDSup2Sub++ เขียนชื่อภาพที่ไม่ใช่อักษรอังกฤษลงใน xml เป็น ??? โปรแกรมอื่นหาภาพไม่เจอ
-    // ให้ทำด้วยชื่ออังกฤษ แล้วเปลี่ยนเฉพาะชื่อไฟล์ xml กลับตอนท้าย (BUGS ข้อ 983.2)
-    let plain = kind == "xml" && !stem.is_ascii();
-    let made_as = if plain { "sub" } else { &stem };
     let mut out = out_dir.join(format!("{made_as}.{kind}"));
     let args = if req.engine == "seconv" {
         seconv_args(req, &input, &out, kind)
@@ -91,8 +95,8 @@ pub fn convert(
     if req.align_base {
         baseline::align(kind, &out)?;
     }
-    if plain {
-        let named = out_dir.join(format!("{stem}.xml"));
+    if plain && kind == "xml" {
+        let named = out_dir.join(format!("{}.xml", fit_stem(&finals[0], &stem, 4)));
         std::fs::rename(&out, &named).map_err(|e| format!("ตั้งชื่อไฟล์ xml ไม่ได้ {e}"))?;
         out = named;
     }

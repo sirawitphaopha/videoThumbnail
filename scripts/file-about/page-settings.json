@@ -20,11 +20,24 @@
     ],
     "words": 306
   },
+  "src/pages/settings/SetAdult.tsx": {
+    "say": [
+      "หัวข้อคลังหนังผู้ใหญ่ในหน้าตั้งค่า โฟลเดอร์ เว็บข้อมูล ท่า และนักแสดงที่ชอบ"
+    ],
+    "words": 914,
+    "kids": 3
+  },
   "src/pages/settings/SetFonts.tsx": {
     "say": [
       "หน้าฟอนต์ในหน้าตั้งค่า เลือกฟอนต์ญี่ปุ่นกับฟอนต์ชื่อโปรแกรม และสลับไปหน้าโชว์ฟอนต์"
     ],
     "words": 631
+  },
+  "src/pages/settings/TagCellSeg.tsx": {
+    "say": [
+      "ปุ่มเลือกว่าเปิดเรื่องในหน้าติดแท็กแล้วแผนที่ภาพเริ่มที่ช่องละกี่วินาที"
+    ],
+    "words": 59
   },
   "src/pages/settings/TreeFontCards.tsx": {
     "say": [

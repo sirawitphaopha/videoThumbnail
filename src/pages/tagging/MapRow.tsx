@@ -170,11 +170,12 @@ function Marks({ mark: { bits, name }, cellW }: { mark: CellMarks; cellW: number
   );
 }
 
-/** ภาพตรงเวลา วางทับภาพหยาบเมื่อโหลดเสร็จ · ฟังเฉพาะภาพของช่องตัวเอง ภาพช่องอื่นมาไม่ต้องวาดใหม่ */
+/** ภาพตรงเวลา วางทับภาพหยาบเมื่อโหลดเสร็จ ระหว่างรอมีวงหมุนมุมขวา · ฟังเฉพาะภาพของช่องตัวเอง ภาพช่องอื่นมาไม่ต้องวาดใหม่ */
 function Exact({ t }: { t: number }) {
   const url = useSyncExternalStore(cellLane.subscribe, () => cellLane.at(keyOf(t))),
+    waits = useSyncExternalStore(cellLane.subscribe, () => cellLane.waits(keyOf(t))),
     [loaded, setLoaded] = useState<string | null>(null);
-  if (!url) return null;
+  if (!url) return waits ? <i className="tg-sharp spinner" data-tg-sharp /> : null;
   return (
     <img
       className={loaded === url ? "" : "wait"}

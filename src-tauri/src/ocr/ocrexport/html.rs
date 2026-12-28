@@ -57,6 +57,8 @@ pub fn save_html(
     let stem = Path::new(source)
         .file_stem()
         .map_or_else(|| "ซับรูป".into(), |s| s.to_string_lossy().to_string());
+    // เผื่อ ` OCR (99)\images\0001.png`
+    let stem = crate::cover::rename::fit_stem(parent, &stem, 26);
     let folder = crate::app::outfile::free_name(parent, Path::new(&format!("{stem} OCR")));
     let images = folder.join("images");
     std::fs::create_dir_all(&images).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;

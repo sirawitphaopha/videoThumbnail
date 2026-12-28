@@ -318,12 +318,16 @@ pub fn merge_saved(recorded: &[SavedFrame], found: &[(u32, String, String)]) -> 
 
 /// ไฟล์ภาพเฟรมของหนังเรื่องนี้ในโฟลเดอร์ (เลขเฟรม ส่วนต่อท้าย ที่อยู่)
 pub fn found_in(dir: &std::path::Path, stem: &str) -> Vec<(u32, String, String)> {
+    // ไฟล์ที่บันทึกก่อนมีการย่อชื่อยังขึ้นต้นด้วยชื่อเต็ม
+    let short = calc::frame_stem(dir, stem);
     std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|e| {
-            calc::parse_frame_tag_of(stem, &e.file_name().to_string_lossy())
+            let name = e.file_name().to_string_lossy().to_string();
+            calc::parse_frame_tag_of(stem, &name)
+                .or_else(|| calc::parse_frame_tag_of(&short, &name))
                 .map(|(n, t)| (n, t, e.path().to_string_lossy().to_string()))
         })
         .collect()

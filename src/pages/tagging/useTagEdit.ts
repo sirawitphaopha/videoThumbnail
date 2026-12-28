@@ -6,6 +6,7 @@ import type { TagSpan } from "../../lib/api";
 import { mainPose, POSE_KINDS, POSES, poseOf } from "../../lib/scene/adultTags";
 import type { Edge, Frames } from "../../lib/scene/strip";
 import { autoCast, flipCast } from "../../lib/tagging/cast";
+import { asSpan } from "../../lib/tagging/drafts";
 import { hitText } from "../../lib/tagging/hitText";
 import {
   addSpan,
@@ -63,14 +64,17 @@ type EditIn = {
   film: readonly string[];
 };
 export function useTagEdit({ stage, ready, count, view, marks, saves, locked, film }: EditIn) {
-  const { spans, cur, draft } = marks,
+  const { spans, cur, draft, drafts } = marks,
     { fr, frame, w } = stage,
     [note, setNote] = useBrief<string>(NOTE_MS),
     range = useMemo(() => (cur ? framesIn(cur) : (draft?.r ?? null)), [cur, draft]),
     why = locked ?? (ready && fr ? null : "กำลังเตรียมเส้นเวลา รอสักครู่"),
     clock = useCallback((f: number) => (fr ? fileSec(w.table, fr.timeAt(f)) : 0), [fr, w.table]);
 
-  const setDraft = (r: Frames) => marks.setDraft({ from: clock(r.a), to: clock(r.b), r }),
+  const timed = (r: Frames) => ({ from: clock(r.a), to: clock(r.b), r }),
+    fresh = (r: Frames) => marks.addDraft(timed(r)),
+    /** ช่วงใหม่ที่เลือกอยู่ไปที่ขอบนี้ */
+    fit = (r: Frames) => (draft ? marks.fitDraft(draft.id, timed(r)) : fresh(r)),
     move = (s: TagSpan, to: Frames, joint: boolean) =>
       void saves.change(`เลื่อนขอบช่วง ${mainPose(s.name)}`, (now) => {
         const next = moveSpan(now.spans, { id: s.id, to, clock, count, joint });
@@ -87,7 +91,10 @@ export function useTagEdit({ stage, ready, count, view, marks, saves, locked, fi
       return got.body;
     });
     setNote(null);
-    void job.then((ok) => (ok ? setNote(hitText(hits)) : setDraft(r)));
+    void job.then((ok) => {
+      if (ok) setNote(hitText(hits));
+      else if (kind === "pose") fresh(r);
+    });
     return id;
   };
 
@@ -96,16 +103,17 @@ export function useTagEdit({ stage, ready, count, view, marks, saves, locked, fi
     setRange: (r: Frames) => {
       if (why) return;
       if (cur) move(cur, r, true);
-      else setDraft(r);
+      else fit(r);
     },
-    fresh: (r: Frames) => !why && setDraft(r),
+    fresh: (r: Frames) => !why && fresh(r),
     mark: (edge: Edge) => {
       if (why || !fr) return;
       const ms = fr.timeAt(edge === "in" ? frame : frame + 1),
         far = fr.frameAt(edge === "in" ? ms + NEW_MS : ms - NEW_MS),
         got = markAt({ range, fixed: !!cur, edge, frame, count, far });
-      if (cur && !got.fresh) move(cur, got.r, false);
-      else setDraft(got.r);
+      if (got.fresh) fresh(got.r);
+      else if (cur) move(cur, got.r, false);
+      else fit(got.r);
     },
     /** ใส่ท่าลงช่วงที่เลือก หรือเปลี่ยนท่าของช่วงที่เลือก */
     pose: (name: string) => {
@@ -115,7 +123,9 @@ export function useTagEdit({ stage, ready, count, view, marks, saves, locked, fi
           void saves.change(`เปลี่ยน ${mainPose(cur.name)} เป็น ${name}`, (now) => patchSpan(now, cur.id, { name }));
         return;
       }
-      marks.pick(add("pose", name, range));
+      const id = add("pose", name, range);
+      if (draft) marks.dropDraft(draft.id, id);
+      else marks.pick(id);
     },
     /** แบบย่อยกับชนิด กดซ้ำเอาออก */
     form: (form: string) => {
@@ -136,7 +146,7 @@ export function useTagEdit({ stage, ready, count, view, marks, saves, locked, fi
       const had = spans.find((s) => s.kind === "act" && s.name === name && sameFrames(framesIn(s), range));
       if (!had) return void add("act", name, range);
       void saves.change(`เอา ${name} ออก`, (now) => dropSpan(now, had.id));
-      if (had === cur) setDraft(range);
+      if (had === cur) fresh(range);
     },
     like: () => {
       if (why || !cur) return;
@@ -163,11 +173,14 @@ export function useTagEdit({ stage, ready, count, view, marks, saves, locked, fi
       void stage.land(r.a);
     },
     step: (dir: 1 | -1) => {
-      const s = stepSpan(spans, cur, frame, dir);
+      // ช่วงใหม่ที่ยังไม่ใส่ท่าอยู่ในลำดับเดียวกับช่วงของท่า
+      const all = [...spans, ...drafts.filter((d) => d.r).map((d) => asSpan(d, "pose"))],
+        s = stepSpan(all, cur ?? (draft && asSpan(draft, "pose")), frame, dir);
       if (s && ready) impl.show(s);
     },
-    pick: (id: string) => marks.pick(cur?.id === id ? null : id),
-    clear: () => marks.pick(null),
+    pick: (id: string) => marks.pick((cur ?? draft)?.id === id ? null : id),
+    /** ไม่เอาช่วงใหม่นี้ ไม่ส่งคือช่วงที่เลือกอยู่ · ช่วงที่ติดไว้แล้วแค่เลิกเลือก */
+    clear: (id = draft?.id) => (id ? marks.dropDraft(id) : marks.pick(null)),
   };
   const live = useLatestRef(impl),
     // ชิ้นเดิมตลอด แผงขวาจึงไม่วาดใหม่ทุกครั้งที่หัวเล่นขยับ

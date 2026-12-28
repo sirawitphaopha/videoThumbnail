@@ -137,6 +137,18 @@ fn only_films_without_an_index_start_early() {
     }
 }
 
+/// ตัวเล่นเริ่มอ่านก่อนเฉพาะไฟล์ที่ไม่มีดัชนี (BUGS ข้อ 1349)
+#[test]
+fn the_player_starts_early_only_without_an_index() {
+    for name in ["a.mkv", "a.mp4", "ไม่มีนามสกุล", ""] {
+        assert!(player_runway(Path::new(name), 60.0).abs() < 1e-9, "{name}");
+    }
+    for name in ["a.ts", "a.M2TS", "a.mpg", "a.vob"] {
+        let back = player_runway(Path::new(name), 60.0);
+        assert!((back - BLIND).abs() < 1e-9, "{name} {back}");
+    }
+}
+
 /// ตารางเฟรมอยู่ในแรมหรือไม่ก็ได้ภาพเดียวกัน เวลาหรือค่าอื่นต่างไปจึงเป็นคนละงาน (BUGS ข้อ 1217)
 #[test]
 fn how_far_it_backs_up_is_not_a_different_job() {

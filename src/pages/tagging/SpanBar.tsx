@@ -86,7 +86,7 @@ export default function SpanBar({ cur, range, fr, why, play, acts, onAnim }: Bar
           name: "ไม่เอาช่วงที่เลือกนี้",
           word: "ไม่เอาช่วงนี้",
           why: null,
-          run: acts.clear,
+          run: () => acts.clear(),
         },
     {
       id: "prev",
@@ -129,13 +129,13 @@ function Gif({ range, onAnim }: { range: Frames | null; onAnim: (() => void) | n
   return (
     <button
       type="button"
-      className={"tg-do gif" + (why ? " off" : "")}
+      className={"btn tg-gif " + (why ? "btn-ghost off" : "btn-main")}
       aria-disabled={!!why || undefined}
       title={why ?? "เปิดหน้าต่างทำ GIF WebP หรือ AVIF จากช่วงที่เลือก"}
       onClick={() => !why && onAnim?.()}
       data-tg-do="gif"
     >
-      <IcGallery size={16} />
+      <IcGallery size={18} />
       ทำ GIF จากช่วงนี้
     </button>
   );
@@ -146,7 +146,9 @@ function Face({ cur, range, fr }: Pick<BarProps, "cur" | "range" | "fr">) {
   if (!range || !fr)
     return (
       <div className="tg-name none">
-        <IbRange size={15} />
+        <i>
+          <IbRange size={15} />
+        </i>
         <b>ยังไม่ได้เลือกช่วง</b>
       </div>
     );

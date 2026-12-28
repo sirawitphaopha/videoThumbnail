@@ -1,9 +1,9 @@
 // เปิดคลิปทดสอบในหน้าดูหนังของโปรแกรมจริง ให้ตัวตรวจไม่พึ่งหนังในรายการเปิดล่าสุดของเครื่อง (BUGS ข้อ 840.2)
 // เดิมไม่มีรายการล่าสุด ตัวตรวจเทสหน้าว่าง บางข้อขึ้นผ่านทั้งที่ไม่ได้เปิดหนังเลย
-import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { sleep } from "./cdp-client.mjs";
+import { realClip } from "./real-film.mjs";
 
 const DIR = resolve("test-media/สร้าง/watchfull");
 export const CLIP = join(DIR, "เล่นวน.mp4");
@@ -16,9 +16,7 @@ export async function openClip(c) {
     process.exit(2);
   }
   mkdirSync(DIR, { recursive: true });
-  const args =
-    "-v error -y -f lavfi -i testsrc2=s=1280x720:r=30:d=60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p".split(" ");
-  execFileSync(resolve("src-tauri/tools/ffmpeg.exe"), [...args, CLIP], { windowsHide: true });
+  if (!existsSync(CLIP)) realClip(CLIP, { secs: 60 });
   const recent = await js("localStorage.getItem('watch-recent')");
   await js(
     "[...document.querySelectorAll('[data-navbar] button')].find((x) => x.querySelector('.navtxt')?.textContent.trim() === 'ดูหนัง')?.click()",

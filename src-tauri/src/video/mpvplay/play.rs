@@ -83,6 +83,7 @@ pub async fn mpv_play(app: AppHandle, req: PlayReq) -> Result<(), String> {
         };
         // ไฟล์เดิมยังเปิดอยู่ (ย้ายภาพระหว่างเล่น) ไปเวลาใหม่แบบตรงเฟรม ไม่ต้องเปิดไฟล์ใหม่
         // ไฟล์ที่กำลังเปิดอยู่ (กดเล่นแล้วเลือกบรรทัดทันที) รอให้เปิดเสร็จก่อน ไม่งั้นคำสั่ง seek ล้ม · seek ไม่ได้ เปิดไฟล์ใหม่จากเวลานั้นแทน
+        m.aim(&movie, t0);
         let loaded = m.is_open(&movie) && m.get("idle-active").as_deref() == Some("no");
         let sought = loaded
             && ready(&m)

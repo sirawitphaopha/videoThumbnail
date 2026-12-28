@@ -37,7 +37,7 @@ export default function PinLane(p: LaneProps) {
         if (to < -HALF || left > width + HALF) return null;
         return (
           <span key={q.id}>
-            {to > left + HALF && <i style={{ left, width: to - left }} />}
+            {to > left + HALF && <i className={q.who} style={{ left, width: to - left }} />}
             <button
               ref={q.id === open ? at : undefined}
               type="button"
@@ -45,8 +45,8 @@ export default function PinLane(p: LaneProps) {
               style={{ left }}
               aria-haspopup="dialog"
               aria-expanded={q.id === open}
-              aria-label={`${pinName(q)} ${clock1(q.at * 1000)}`}
-              title={`${pinName(q)} ${clock1(q.at * 1000)}`}
+              aria-label={`${pinName(q)} ${clock1(p.pg.stage.fr?.timeAt(q.frame) ?? 0)}`}
+              title={`${pinName(q)} ${clock1(p.pg.stage.fr?.timeAt(q.frame) ?? 0)}`}
               onPointerDown={hold}
               onClick={(e) => {
                 at.current = e.currentTarget;
@@ -74,16 +74,18 @@ export default function PinLane(p: LaneProps) {
 }
 
 type CardProps = PinProps & { pin: TagPin; show: ReturnType<typeof usePinPlay>; onClose: () => void };
-function Card({ pin, show, saves, why, onClose }: CardProps) {
+function Card({ pin, show, saves, why, onClose, pg, frameAt }: CardProps) {
   const on = show.pin?.id === pin.id,
+    /** นับจากเฟรมแรกแบบเดียวกับเวลาข้างปุ่มเล่น */
+    ms = (frame: number) => pg.stage.fr?.timeAt(frame) ?? 0,
     name = pinName(pin);
   return (
     <div className="tg-pincard" data-tg-pincard={pin.id}>
       <div className="sp-mhead">
         {name}
         <small>
-          {clock1(pin.at * 1000)}
-          {pin.end !== null && ` จบที่ ${clock1(pin.end * 1000)}`}
+          {clock1(ms(pin.frame))}
+          {pin.end !== null && ` จบที่ ${clock1(ms(frameAt(pin.end)))}`}
         </small>
       </div>
       {on ? (

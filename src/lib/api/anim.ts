@@ -38,8 +38,9 @@ export type AnimTry = Made & { whole: { bytes: number; low: number; high: number
 export type AnimMade = Made & { notes: string[] };
 
 export const animApi = {
-  /** ลองทำไว้เล่นบนจอ · ส่ง id เดิมซ้ำยกเลิกตัวเก่า */
-  try: (path: string, spec: AnimSpec, id: string) => call<AnimTry>("anim_try", { path, spec, id }),
+  /** ลองทำไว้เล่นบนจอ sample วินาทีแรกของช่วง ยาวกว่าช่วงคือทั้งช่วง · ส่ง id เดิมซ้ำยกเลิกตัวเก่า */
+  try: (path: string, spec: AnimSpec, sample: number, id: string) =>
+    call<AnimTry>("anim_try", { path, spec, sample, id }),
   /** ชื่อซ้ำต่อเลขให้เอง */
   make: (path: string, spec: AnimSpec, name: string, id: string) =>
     call<AnimMade>("anim_make", { path, spec, name, id }),

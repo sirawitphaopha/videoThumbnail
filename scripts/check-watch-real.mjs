@@ -6,7 +6,13 @@ import { spawnSync } from "node:child_process";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 import { stampReal } from "./lib/real-stamp.mjs";
 
-const PARTS = ["check-peek-black.mjs", "check-menu-black.mjs", "check-watch-fit.mjs", "check-watch-keys.mjs"];
+const PARTS = [
+  "check-peek-black.mjs",
+  "check-menu-black.mjs",
+  "check-watch-fit.mjs",
+  "check-watch-keys.mjs",
+  "check-watch-seek.mjs",
+];
 const from = Date.now(),
   c = await connect(),
   js = (s) => c.evaluate(s);

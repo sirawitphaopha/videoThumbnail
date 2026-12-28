@@ -40,12 +40,13 @@ fn local(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_local_data_dir().map_err(|e| e.to_string())
 }
 
-/// ลองทำไว้เล่นบนจอ · ช่วงยาวหรือภาพใหญ่ลองแค่บางส่วนแล้วคาดขนาดของทั้งช่วง
+/// ลองทำไว้เล่นบนจอ sample วินาทีของช่วง แล้วคาดขนาดของทั้งช่วง · ยาวกว่าช่วงคือลองทั้งช่วง
 #[tauri::command]
 pub async fn anim_try(
     app: AppHandle,
     path: String,
     spec: AnimSpec,
+    sample: f64,
     id: String,
 ) -> Result<Tried, String> {
     let turn = Ticket::new(&id, SHOT);
@@ -58,7 +59,7 @@ pub async fn anim_try(
             path: &path,
             spec: &spec,
         };
-        with_ctx(&app, &slot, |cx| DESK.attempt(&ask, &shelf, cx))
+        with_ctx(&app, &slot, |cx| DESK.attempt(&ask, sample, &shelf, cx))
     })
     .await
 }

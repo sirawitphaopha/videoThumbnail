@@ -1,6 +1,7 @@
 // AI ฟังเสียงในโปรแกรมจริง ถอดคำพูดสองโมเดลกับแยกชนิดเสียง ตั้งแต่ใส่คิวจนผลลงไฟล์ (BUGS ข้อ 1231)
 // ใช้: node scripts/check-tagging-sound-live.mjs จากแท็บ Terminal · เปิดโปรแกรมโหมดพัฒนาก่อน (scripts/dev-app.ps1) · ต้องโหลดโมเดลฟังเสียงในโปรแกรมแล้ว
 // หนังห้องสีหนึ่งนาทีกว่ากับเสียงอ่านของ Windows สร้างใหม่ทุกครั้ง ไม่เปิดหนังของพี่กัน · ความแม่นวัดแยก (hint/real_tests.rs)
+import { FILM } from "./lib/real-film.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -15,13 +16,13 @@ const run = (tool, args) => {
   const r = spawnSync(tool, args, { encoding: "utf8", windowsHide: true });
   if (r.status !== 0) throw new Error(`${tool} ${r.stderr.trim()}`);
 };
-/** หนังห้องสีที่มีคนพูดตลอดเรื่อง */
+/** หนังที่มีคนพูดตลอดเรื่อง */
 function talking(file, temp) {
   const wav = join(temp, "พูด.wav");
   const speak = `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('${wav}'); $s.Speak('${SAY.repeat(12)}'); $s.Dispose()`;
   run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", speak]);
   // prettier-ignore
-  run(join("src-tauri", "tools", "ffmpeg.exe"), ["-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "color=0x5A78C8:s=320x180:r=24", "-i", wav, "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "flac", "-shortest", file]);
+  run(join("src-tauri", "tools", "ffmpeg.exe"), ["-v", "error", "-nostdin", "-y", "-i", FILM, "-i", wav, "-map", "0:v:0", "-map", "1:a:0", "-vf", "scale=320:180", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "flac", "-shortest", file]);
 }
 
 const L = await openLive("tagging-sound", "test-media/ผลเทส/แท็กฉาก/ภาพ-จริง"),

@@ -259,3 +259,22 @@ fn history_follows_new_name_in_library() {
     assert!(lib.take_rescan(), "คำสั่งอ่านที่ค้างต้องยังอยู่หลังเปลี่ยนชื่อ");
     assert!(!lib.take_rescan(), "เอาออกแล้วไม่ค้างให้อ่านซ้ำสองรอบ");
 }
+
+#[test]
+fn a_long_film_name_is_cut_to_what_windows_takes() {
+    let dir = Path::new("D:\\ภาพ");
+    assert_eq!(fit_stem(dir, "ดาวเหนือ (2023)", 40), "ดาวเหนือ (2023)");
+    let name = format!("ABC-123 {}", "ชื่อยาวมาก ".repeat(40));
+    let short = fit_stem(dir, name.trim(), 40);
+    let whole = utf16_len(&dir.join(&short).to_string_lossy()) + 40;
+    assert!(
+        (MAX_PATH_LEN - 12..=MAX_PATH_LEN).contains(&whole),
+        "{whole}"
+    );
+    assert!(short.starts_with("ABC-123 ") && short.ends_with("ชื่อยาวมาก"));
+    // โฟลเดอร์สั้นแต่ชื่อยาวกว่าที่ชื่อไฟล์หนึ่งชื่อรับได้
+    assert!(utf16_len(&fit_stem(Path::new("D:"), &"ก".repeat(400), 10)) <= MAX_NAME_LEN - 10);
+    // โฟลเดอร์ยาวจนไม่เหลือที่ ยังได้ชื่อที่อ่านออก · อิโมจิกินสองหน่วย ตัดครึ่งตัวไม่ได้
+    let deep = PathBuf::from(format!("D:\\{}", "x".repeat(300)));
+    assert_eq!(fit_stem(&deep, &"😀".repeat(40), 10), "😀".repeat(6));
+}

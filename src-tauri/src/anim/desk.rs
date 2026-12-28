@@ -8,7 +8,6 @@ use serde::Serialize;
 
 use super::Miss;
 use super::make::{Order, make, remarks};
-use super::makers::Maker;
 use super::plan::Plan;
 use super::roll::{self, Roll};
 use super::spec::{AnimSpec, Play};
@@ -23,9 +22,8 @@ use crate::vencode::source::{self, SourceInfo};
 
 /// ไฟล์ลองที่เก็บไว้ต่อหน้าต่าง หน้าจอยังแสดงตัวก่อนอยู่จนตัวใหม่โหลดเสร็จ
 const KEEP: usize = 3;
-/// ลองบางส่วน อย่างน้อยเท่านี้เฟรม อย่างมากเท่านี้วินาที
+/// ลองบางส่วน อย่างน้อยเท่านี้เฟรม
 const FEW: f64 = 8.0;
-const LONG: f64 = 3.0;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Tried {
@@ -81,12 +79,12 @@ impl Desk {
         self.seen.fetch(path, |p| source::read(tools, p))
     }
 
-    /// ลองทำไว้เล่นบนจอ · shelf โฟลเดอร์ที่หน้าจอเปิดไฟล์ได้
-    pub fn attempt(&self, ask: &Ask, shelf: &Path, cx: &Ctx) -> Result<Tried, Miss> {
+    /// ลองทำไว้เล่นบนจอ sample วินาที (BUGS ข้อ 1359) · shelf โฟลเดอร์ที่หน้าจอเปิดไฟล์ได้
+    pub fn attempt(&self, ask: &Ask, sample: f64, shelf: &Path, cx: &Ctx) -> Result<Tried, Miss> {
         let src = self.source(ask.path, cx.tools)?;
         let all = Plan::new(ask.spec, src.clone())?;
         let frames = ask.spec.play.frames(all.frames);
-        let part = part_of(ask.spec, &all, Maker::of(ask.spec, cx.tools));
+        let part = part_of(ask.spec, &all, sample);
         let spec = part.as_ref().unwrap_or(ask.spec);
         let plan = if part.is_some() {
             Plan::new(spec, src)?
@@ -245,16 +243,10 @@ impl Whole {
     }
 }
 
-/// ส่วนที่ลองแทนทั้งช่วง ไม่มีคือลองทั้งช่วงได้เลย · เริ่มจากฝั่งที่ไฟล์เล่นก่อน
-fn part_of(spec: &AnimSpec, plan: &Plan, maker: Maker) -> Option<AnimSpec> {
-    let dots = plan.size.dots() * spec.play.frames(plan.frames);
-    let budget = maker.brisk();
-    if dots <= budget {
-        return None;
-    }
+/// ส่วนที่ลองแทนทั้งช่วง ยาว sample วินาทีของไฟล์ ไม่มีคือลองทั้งช่วง · เริ่มจากฝั่งที่ไฟล์เล่นก่อน
+fn part_of(spec: &AnimSpec, plan: &Plan, sample: f64) -> Option<AnimSpec> {
     // นับเป็นเฟรมของไฟล์ ส่วนที่ลองจึงได้เฟรมชุดเดียวกับไฟล์เต็ม ไม่เลื่อนไปอยู่ระหว่างกลาง
-    let fits = plan.frames as f64 * budget as f64 / dots as f64;
-    let few = fits.min(LONG * plan.rate.fps()).max(FEW).round();
+    let few = (sample * plan.rate.fps()).max(FEW).round();
     let left = plan.frames as f64 - few;
     if left <= 0.0 {
         return None;

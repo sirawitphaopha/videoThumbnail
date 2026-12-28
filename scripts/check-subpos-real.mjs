@@ -6,6 +6,7 @@
 // ② ลอกหนังซับรูป (PGS ไทย VobSub อังกฤษ) จากชุดทดสอบ · ตั้งโฟลเดอร์หนังชั่วคราวแล้วคืนเดิม ความดังศูนย์ ไม่แตะหนังจริง
 import { mkdirSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { realClip } from "./lib/real-film.mjs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const T = "D:/movie-shelf/src-tauri/tools";
@@ -36,23 +37,7 @@ Dialogue: 0,0:00:00.00,0:00:08.00,Default,,0,0,0,,{\\an7\\pos(120,90)}มุม�
 Dialogue: 0,0:00:00.00,0:00:08.00,Default,,0,0,0,,{\\an6\\pos(1800,540)}ขวากลาง R
 `,
 );
-execFileSync(`${T}/ffmpeg.exe`, [
-  "-hide_banner",
-  "-loglevel",
-  "error",
-  "-y",
-  "-f",
-  "lavfi",
-  "-i",
-  "color=c=0x203040:s=1920x1080:r=24:d=8",
-  "-c:v",
-  "libx264",
-  "-x264-params",
-  "threads=3",
-  "-pix_fmt",
-  "yuv420p",
-  RAWV,
-]);
+realClip(RAWV, { secs: 8, size: "1920x1080", fps: 24 });
 execFileSync(`${T}/mkvmerge.exe`, ["-q", "-o", POS, RAWV, "--language", "0:tha", ASSF]);
 rmSync(RAWV);
 rmSync(ASSF);

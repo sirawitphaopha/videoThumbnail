@@ -48,6 +48,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  /* เลือกช่วงหรือไม่เลือกก็สูงเท่ากัน ปุ่มข้างล่างไม่ขยับ (BUGS ข้อ 1351) */
+  min-height: 38px;
 }
 .tg-name > i {
   flex: none;
@@ -80,6 +82,10 @@
 .tg-name.none {
   color: var(--txt3);
 }
+.tg-name.none > i {
+  background: var(--win2);
+  color: var(--txt3);
+}
 .tg-name.none b {
   font-weight: 500;
 }
@@ -110,9 +116,17 @@
 .tg-do > span {
   display: none;
 }
-.tg-do.gif {
-  padding: 0 10px;
-  border: 1px solid var(--line);
+/* ปุ่มทำ GIF เต็มแถว สีปุ่มหลัก (BUGS ข้อ 1371) */
+.tg-gif {
+  flex: 1 0 100%;
+  height: 38px;
+  font-size: 14px;
+}
+.tg-gif.off,
+.tg-gif.off:hover {
+  background-color: var(--win2);
+  color: var(--txt3);
+  cursor: not-allowed;
 }
 .tg-do:hover {
   background: var(--accent-soft);
