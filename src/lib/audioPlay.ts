@@ -15,8 +15,18 @@ type St = { playing: boolean; err: string };
 
 let st: St = { playing: false, err: "" };
 const subs = new Set<() => void>();
-const set = (p: Partial<St>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
-export const usePlay = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
+const set = (p: Partial<St>) => {
+  st = { ...st, ...p };
+  subs.forEach((f) => f());
+};
+export const usePlay = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => st,
+  );
 export const getPlay = () => st;
 /** เลขรอบของการเล่น · เปลี่ยนเมื่อมีการสั่งเล่นใหม่หรือหยุด (ตัวเล่นหนังใช้ดูว่าเสียงที่ตัวเองสั่งยังเล่นอยู่ไหม) */
 export const playRun = () => run;
@@ -31,7 +41,10 @@ let startMs = 0;
 let endMs = Infinity;
 let vol = 1;
 
-export function setVolume(v: number) { vol = v; if (gain) gain.gain.value = v; }
+export function setVolume(v: number) {
+  vol = v;
+  if (gain) gain.gain.value = v;
+}
 /** ความดังตอนนี้ (ตัวคูณแบบเส้นตรง) ตัวเล่น mpv ใช้ค่าเดียวกัน */
 export const getVolume = () => vol;
 
@@ -44,7 +57,13 @@ export function playNow(): number | null {
 
 export function stopPlay() {
   run++;
-  for (const n of nodes) { try { n.stop(); } catch { /* ยังไม่เริ่มหรือจบแล้ว */ } }
+  for (const n of nodes) {
+    try {
+      n.stop();
+    } catch {
+      /* ยังไม่เริ่มหรือจบแล้ว */
+    }
+  }
   nodes = [];
   startCtx = 0;
   if (st.playing) set({ playing: false });
@@ -56,8 +75,12 @@ function toBuffer(c: AudioContext, ab: ArrayBuffer): AudioBuffer | null {
   if (n <= 0) return null;
   const v = new DataView(ab);
   const b = c.createBuffer(2, n, RATE);
-  const l = b.getChannelData(0), r = b.getChannelData(1);
-  for (let i = 0; i < n; i++) { l[i] = v.getInt16(i * 4, true) / 32768; r[i] = v.getInt16(i * 4 + 2, true) / 32768; }
+  const l = b.getChannelData(0),
+    r = b.getChannelData(1);
+  for (let i = 0; i < n; i++) {
+    l[i] = v.getInt16(i * 4, true) / 32768;
+    r[i] = v.getInt16(i * 4 + 2, true) / 32768;
+  }
   return b;
 }
 
@@ -68,43 +91,90 @@ export async function play(src: AudSrc, t0: number, t1: number | null) {
   stopPlay();
   const my = run;
   try {
-    if (!ctx) { ctx = new AudioContext({ sampleRate: RATE }); gain = ctx.createGain(); gain.connect(ctx.destination); gain.gain.value = vol; }
+    if (!ctx) {
+      ctx = new AudioContext({ sampleRate: RATE });
+      gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      gain.gain.value = vol;
+    }
     if (ctx.state === "suspended") await ctx.resume();
-  } catch (e) { set({ err: `เปิดลำโพงไม่ได้ ${e}` }); return; }
-  const c = ctx, g = gain!;
+  } catch (e) {
+    set({ err: `เปิดลำโพงไม่ได้ ${e}` });
+    return;
+  }
+  const c = ctx,
+    g = gain!;
   const from = Math.max(0, t0);
   endMs = t1 == null ? Infinity : Math.max(from, t1);
   if (endMs - from < 1) return;
   set({ playing: true, err: "" });
-  let next = from, schedAt = 0;
+  let next = from,
+    schedAt = 0;
   for (;;) {
     const want = Math.min(CHUNK_MS, endMs - next);
     if (want <= 0) break;
     let ab: ArrayBuffer;
-    try { ab = await audApi.pcm(src.path, src.map, next / 1000, want / 1000, src.zero ?? null); } catch (e) { if (run === my) set({ playing: false, err: String(e) }); return; }
+    try {
+      ab = await audApi.pcm(src.path, src.map, next / 1000, want / 1000, src.zero ?? null);
+    } catch (e) {
+      if (run === my) set({ playing: false, err: String(e) });
+      return;
+    }
     if (run !== my) return;
     const b = toBuffer(c, ab);
     if (!b) break;
-    if (!startCtx) { startCtx = c.currentTime + 0.03; startMs = from; schedAt = startCtx; }
+    if (!startCtx) {
+      startCtx = c.currentTime + 0.03;
+      startMs = from;
+      schedAt = startCtx;
+    }
     const s = c.createBufferSource();
-    s.buffer = b; s.connect(g); s.start(schedAt);
+    s.buffer = b;
+    s.connect(g);
+    s.start(schedAt);
     // ก้อนที่ดังจบแล้วเอาออกจากรายการ คืนหน่วยความจำ (ก้อนละราว 1.5 MB เล่นจนจบเรื่องสองชั่วโมงเดิมค้างเกิน 2.5 GB · ผู้ช่วยตรวจทาน F10)
-    s.onended = () => { const i = nodes.indexOf(s); if (i >= 0) nodes.splice(i, 1); s.disconnect(); };
+    s.onended = () => {
+      const i = nodes.indexOf(s);
+      if (i >= 0) nodes.splice(i, 1);
+      s.disconnect();
+    };
     nodes.push(s);
     schedAt += b.duration;
     next += b.duration * 1000;
     // ก้อนสั้นกว่าที่ขอคือถึงท้ายไฟล์แล้ว
-    if (b.duration * 1000 < want - 30) { endMs = Math.min(endMs, next); break; }
+    if (b.duration * 1000 < want - 30) {
+      endMs = Math.min(endMs, next);
+      break;
+    }
     // รอจนเสียงที่ต่อไว้เหลือไม่ถึง 2 วินาทีค่อยขอก้อนถัดไป
     while (run === my && schedAt - c.currentTime > AHEAD_S) await wait(100);
     if (run !== my) return;
   }
   // เล่นจนจบแล้วปิดสถานะเอง
   const last = nodes[nodes.length - 1];
-  if (!last) { if (run === my) { startCtx = 0; set({ playing: false }); } return; }
+  if (!last) {
+    if (run === my) {
+      startCtx = 0;
+      set({ playing: false });
+    }
+    return;
+  }
   const drop = last.onended;
-  last.onended = (ev) => { drop?.call(last, ev); if (run === my) { nodes = []; startCtx = 0; set({ playing: false }); } };
+  last.onended = (ev) => {
+    drop?.call(last, ev);
+    if (run === my) {
+      nodes = [];
+      startCtx = 0;
+      set({ playing: false });
+    }
+  };
 }
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ · อ่านเวลาที่กำลังเล่น
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__audioNow = () => ({ playing: st.playing, now: playNow(), err: st.err, nodes: nodes.length });
+if (import.meta.env.DEV)
+  (window as unknown as Record<string, unknown>).__audioNow = () => ({
+    playing: st.playing,
+    now: playNow(),
+    err: st.err,
+    nodes: nodes.length,
+  });

@@ -218,7 +218,8 @@ const info = await q("return document.querySelector('.detail .stat')?.innerText.
 check(
   "ไฟล์ MP4 ขึ้นการ์ด ยังไม่ได้ห่อเป็น MKV พร้อมปุ่มห่อเป็น MKV",
   info.startsWith("ยังไม่ได้ห่อเป็น MKV") &&
-    (await q("return document.querySelector('.detail .minirow .btn-main')?.innerText")) === "ห่อเป็น MKV พร้อมโปสเตอร์",
+    (await q("return document.querySelector('.detail .wraprow .btn-main')?.innerText.trim()")) ===
+      "ห่อเป็น MKV พร้อมโปสเตอร์",
   info,
 );
 await shot("05-การ์ดไม่ใช่MKV.png", ".detail", 0);

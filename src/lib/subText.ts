@@ -10,7 +10,9 @@ export function fmtTime(ms: number, kind: SubDoc["kind"]) {
   const raw = Math.max(0, Math.round(ms));
   // ASS ปัดเซนติวินาทีแบบเดียวกับตัวเขียนฝั่ง Rust (ass_time) เวลาในจอกับในไฟล์จึงตรงกัน
   const t = ass ? raw + 5 - ((raw + 5) % 10) : raw;
-  const h = Math.floor(t / 3_600_000), m = Math.floor(t / 60_000) % 60, s = Math.floor(t / 1000) % 60;
+  const h = Math.floor(t / 3_600_000),
+    m = Math.floor(t / 60_000) % 60,
+    s = Math.floor(t / 1000) % 60;
   const p = (n: number, w = 2) => String(n).padStart(w, "0");
   if (ass) return `${h}:${p(m)}:${p(s)}.${p((t % 1000) / 10)}`;
   return `${p(h)}:${p(m)}:${p(s)}${kind === "vtt" ? "." : ","}${p(t % 1000, 3)}`;
@@ -44,10 +46,15 @@ export function fromBox(text: string, d: SubDoc) {
 
 /** ตัวอักษรที่คนอ่าน ไม่นับแท็ก ตัวขึ้นบรรทัด และช่องว่าง (ใช้คิดตัวต่อวินาที) */
 export function plain(text: string) {
-  return text.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").replace(/\\[Nnh]/g, "").replace(/\s/g, "");
+  return text
+    .replace(/\{[^}]*\}/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\\[Nnh]/g, "")
+    .replace(/\s/g, "");
 }
 /** ตัวแบ่งกลุ่มอักขระที่ตาเห็นเป็นตัวเดียว (grapheme) · WebView2 กับ Chromium มี Intl.Segmenter */
-const GRAPHEME = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "grapheme" }) : null;
+const GRAPHEME =
+  typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("th", { granularity: "grapheme" }) : null;
 const SKIP = /^[\s\p{P}]+$/u;
 
 /** จำนวนตัวอักษรที่ตาอ่าน แบบ Aegisub (libaegisub/common/character_count.cpp ตัวแบ่ง grapheme ของ ICU ไม่นับช่องว่างกับวรรคตอน)
@@ -86,13 +93,21 @@ export function gridText(text: string, d: SubDoc, mode: TagMode) {
 export function wrapTag(text: string, a: number, b: number, tag: "b" | "i" | "u" | "s", d: SubDoc) {
   const [open, close] = isAss(d) ? [`{\\${tag}1}`, `{\\${tag}0}`] : [`<${tag}>`, `</${tag}>`];
   if (a === b) return { text: text.slice(0, a) + open + text.slice(a), a: a + open.length, b: a + open.length };
-  return { text: text.slice(0, a) + open + text.slice(a, b) + close + text.slice(b), a: a + open.length, b: b + open.length };
+  return {
+    text: text.slice(0, a) + open + text.slice(a, b) + close + text.slice(b),
+    a: a + open.length,
+    b: b + open.length,
+  };
 }
 
 /** ใส่แท็กของ ASS ตรงเคอร์เซอร์ หรือห่อข้อความที่เลือก (ฟอนต์ ขนาด สี) · reset คือแท็กปิดท้ายข้อความที่เลือก */
 export function insertAss(text: string, a: number, b: number, tag: string, reset?: string) {
   if (a === b || !reset) return { text: text.slice(0, a) + tag + text.slice(a), a: a + tag.length, b: b + tag.length };
-  return { text: text.slice(0, a) + tag + text.slice(a, b) + reset + text.slice(b), a: a + tag.length, b: b + tag.length };
+  return {
+    text: text.slice(0, a) + tag + text.slice(a, b) + reset + text.slice(b),
+    a: a + tag.length,
+    b: b + tag.length,
+  };
 }
 
 /** สีหน้าจอ #RRGGBB เป็นสีแท็ก ASS &HBBGGRR& */
@@ -117,7 +132,7 @@ export function lastTag(text: string, upto: number, name: string) {
 /** ชื่อช่องของสไตล์ตามบรรทัด Format · หาตำแหน่งแบบไม่สนตัวพิมพ์ */
 export function styleField(d: SubDoc, fields: string[], name: string) {
   const i = d.styleFormat.findIndex((f) => f.toLowerCase() === name.toLowerCase());
-  return i >= 0 ? fields[i] ?? "" : "";
+  return i >= 0 ? (fields[i] ?? "") : "";
 }
 
 /* ---------- ส่วน [Aegisub Project Garbage] ของไฟล์ ASS (แผนหน้าแก้ซับ ขั้น 4) ----------
@@ -147,12 +162,17 @@ export function garbageSet(d: SubDoc, key: string, value: string | null): SubDoc
   const h = sk.findIndex((x) => x.k === "line" && x.t.trim() === GARBAGE);
   if (h >= 0) {
     let end = h + 1;
-    while (end < sk.length) { const x = sk[end]; if (x.k !== "line" || isHead(x.t)) break; end++; }
+    while (end < sk.length) {
+      const x = sk[end];
+      if (x.k !== "line" || isHead(x.t)) break;
+      end++;
+    }
     for (let i = h + 1; i < end; i++) {
       const x = sk[i];
       const m = x.k === "line" ? /^([^:]+):/.exec(x.t) : null;
       if (m && m[1].trim() === key) {
-        if (value == null) sk.splice(i, 1); else sk[i] = { k: "line", t: `${key}: ${value}`, e: x.k === "line" ? x.e : eol };
+        if (value == null) sk.splice(i, 1);
+        else sk[i] = { k: "line", t: `${key}: ${value}`, e: x.k === "line" ? x.e : eol };
         return { ...d, skeleton: sk };
       }
     }
@@ -169,6 +189,12 @@ export function garbageSet(d: SubDoc, key: string, value: string | null): SubDoc
   let at = si < 0 ? 0 : si + 1;
   while (at < sk.length && sk[at].k === "line" && !isHead((sk[at] as { t: string }).t)) at++;
   // บรรทัดว่างที่คั่นอยู่ก่อนส่วนถัดไปยังอยู่ระหว่างสองส่วน ส่วนใหม่จบด้วยบรรทัดว่างของตัวเอง
-  sk.splice(at, 0, { k: "line", t: GARBAGE, e: eol }, { k: "line", t: `${key}: ${value}`, e: eol }, { k: "line", t: "", e: eol });
+  sk.splice(
+    at,
+    0,
+    { k: "line", t: GARBAGE, e: eol },
+    { k: "line", t: `${key}: ${value}`, e: eol },
+    { k: "line", t: "", e: eol },
+  );
   return { ...d, skeleton: sk };
 }

@@ -11,16 +11,25 @@ import { liveAll } from "../../lib/liveDom";
 export function useTtlAlign(again: number): HTMLElement | null {
   const active = usePageActive();
   const [ttl, setTtl] = useState<HTMLElement | null>(null);
-  useEffect(() => { setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]")); }, []);
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- ช่องบนแถบชื่ออยู่นอกหน้านี้ มีให้หาหลังวาดครั้งแรก
+    setTtl(document.querySelector<HTMLElement>("[data-ttl-slot]"));
+  }, []);
   useLayoutEffect(() => {
     if (!active || !ttl) return;
     const findHead = () => liveAll(".shelfhead.solo").find((el) => el.getBoundingClientRect().width > 0) ?? null;
     const fit = () => {
-      const row = ttl.querySelector<HTMLElement>("[data-shelfttl]"), head = findHead();
+      const row = ttl.querySelector<HTMLElement>("[data-shelfttl]"),
+        head = findHead();
       // ช่องค้นหายาวครอบกลุ่มภาพปก/ตารางถึงกลุ่มเล็ก/กลาง/ใหญ่ ปุ่มเรียงชิดขวาสุดตรงกลุ่มปกตั้ง/ปกนอน (BUGS ข้อ 203.31 "ย้ายอันนี้ขยับไปขวาสุดหน่อย เเละขยายเเถบค้นหาห้ยาวขึ้น เเต่ก็ต้องยังเรียงเป็นเเนวด้วย")
-      const view = head?.children[1] as HTMLElement | undefined, size = head?.children[2] as HTMLElement | undefined, orient = head?.children[3] as HTMLElement | undefined;
+      const view = head?.children[1] as HTMLElement | undefined,
+        size = head?.children[2] as HTMLElement | undefined,
+        orient = head?.children[3] as HTMLElement | undefined;
       if (!row || !view || !size || !orient) return;
-      const v = view.getBoundingClientRect(), z = size.getBoundingClientRect(), o = orient.getBoundingClientRect(), r = row.getBoundingClientRect();
+      const v = view.getBoundingClientRect(),
+        z = size.getBoundingClientRect(),
+        o = orient.getBoundingClientRect(),
+        r = row.getBoundingClientRect();
       const gap = Math.max(0, Math.round(o.left - z.right));
       row.style.setProperty("--ttl-sw", `${Math.round(z.right - v.left)}px`);
       row.style.setProperty("--ttl-zw", `${Math.max(120, Math.round(r.right - gap - o.left))}px`);
@@ -29,11 +38,15 @@ export function useTtlAlign(again: number): HTMLElement | null {
     };
     fit();
     const ro = new ResizeObserver(fit);
-    const head = findHead(), row = ttl.querySelector("[data-shelfttl]");
+    const head = findHead(),
+      row = ttl.querySelector("[data-shelfttl]");
     if (head) ro.observe(head);
     if (row) ro.observe(row);
     window.addEventListener("resize", fit);
-    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
   }, [active, ttl, again]);
   return active ? ttl : null;
 }

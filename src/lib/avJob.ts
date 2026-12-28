@@ -3,7 +3,21 @@
    ความคืบหน้าฟังที่นี่ที่เดียว เปลี่ยนหน้าแล้วยังรับต่อ */
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { inApp, type AddedFile, type ApplyProblem, type Chapter, type CoverPreview, type FontFile, type FontHit, type MergeAttachment, type MergeMovie, type MergeResult, type MergeTrack, type PosterInfo, type PosterProgress } from "./api";
+import {
+  inApp,
+  type AddedFile,
+  type ApplyProblem,
+  type Chapter,
+  type CoverPreview,
+  type FontFile,
+  type FontHit,
+  type MergeAttachment,
+  type MergeMovie,
+  type MergeResult,
+  type MergeTrack,
+  type PosterInfo,
+  type PosterProgress,
+} from "./api";
 import type { CropChoice } from "../components/CropDialog";
 
 /** แถวในตารางแทร็ก · key ไม่ซ้ำตลอดหน้า · base = ค่าตอนเปิดไฟล์ ใช้ดูว่าแก้อะไรไปแล้ว */
@@ -57,7 +71,21 @@ export type AvState = {
 };
 
 const EMPTY_SLOT: CoverSlot = { mode: "keep", old: null, neu: null };
-const START: AvState = { movie: null, tracks: [], sel: null, covers: { cover: EMPTY_SLOT, cover_land: EMPTY_SLOT }, once: {}, run: { state: "idle" }, runMovie: null, fontExtra: [], fontOff: [], method: "merge", xPick: [], xRaw: [], chapters: null };
+const START: AvState = {
+  movie: null,
+  tracks: [],
+  sel: null,
+  covers: { cover: EMPTY_SLOT, cover_land: EMPTY_SLOT },
+  once: {},
+  run: { state: "idle" },
+  runMovie: null,
+  fontExtra: [],
+  fontOff: [],
+  method: "merge",
+  xPick: [],
+  xRaw: [],
+  chapters: null,
+};
 
 let st: AvState = START;
 const subs = new Set<() => void>();
@@ -76,18 +104,36 @@ export function resetAv(keepRun = false) {
   subs.forEach((f) => f());
 }
 export function useAv() {
-  return useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => st);
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => {
+        subs.delete(cb);
+      };
+    },
+    () => st,
+  );
 }
 
 export function trackFrom(t: MergeTrack, extra: Partial<AvTrack> = {}): AvTrack {
-  return { ...t, key: nextKey(), base: { lang: t.lang, name: t.name, default: t.default, delay: t.delay, keep: t.keep }, ...extra };
+  return {
+    ...t,
+    key: nextKey(),
+    base: { lang: t.lang, name: t.name, default: t.default, delay: t.delay, keep: t.keep },
+    ...extra,
+  };
 }
 export function tracksOfAdded(f: AddedFile): AvTrack[] {
   // แทร็กภาพของไฟล์ที่ลากมาเพิ่ม เริ่มต้นไม่ใส่ เปิดใส่เองได้ที่ปุ่มท้ายแถว
   // เดิมภาพของไฟล์นั้นติดเข้าไฟล์ใหม่และไม่มีปุ่มเอาออก ไฟล์ใหม่มีภาพสองแทร็ก (AUDIT 12 พ.ย. 2569 ข้อ 15)
   return f.tracks.map((t) => {
     const tt = t.kind === "video" ? { ...t, keep: false, default: false } : t;
-    return trackFrom(tt, { delayFromName: f.delayFromName, longerBy: f.longerBy, notes: f.notes, fonts: t.kind === "subtitle" && f.fonts?.length ? f.fonts : undefined });
+    return trackFrom(tt, {
+      delayFromName: f.delayFromName,
+      longerBy: f.longerBy,
+      notes: f.notes,
+      fonts: t.kind === "subtitle" && f.fonts?.length ? f.fonts : undefined,
+    });
   });
 }
 

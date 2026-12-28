@@ -4,6 +4,7 @@
 // พิสูจน์แดง: ก่อนทำงานนี้ tagGroups.ts ไม่มี ตัวตรวจล้มตั้งแต่บรรทัด import
 import { javCss } from "./lib/css-parts.mjs";
 import { readFileSync } from "node:fs";
+import { flat } from "./lib/flat.mjs";
 import * as T from "../src/lib/tagGroups.ts";
 
 const rd = (p) => {
@@ -208,7 +209,7 @@ T.setTagConfig(undefined);
 check("ไม่มีค่าตั้งแท็ก แท็กเว็บขึ้นตามเดิม ไม่ล้ม", eq(T.shownTags(["Anal Sex"], "X-1"), ["Anal Sex"]));
 
 // ── ต่อสาย ──
-const chips = rd("src/pages/shelf/JavTagChips.tsx"),
+const chips = flat(rd("src/pages/shelf/JavTagChips.tsx")),
   parts = rd("src/pages/shelf/JavParts.tsx"),
   pick = rd("src/pages/shelf/JavTagPick.tsx");
 const bar = rd("src/pages/shelf/JavFilterBar.tsx") + rd("src/pages/shelf/useJavFilterOpts.ts"),
@@ -216,7 +217,7 @@ const bar = rd("src/pages/shelf/JavFilterBar.tsx") + rd("src/pages/shelf/useJavF
     .replace(/\s+/g, " ")
     .replace(/, ([\])])/g, "$1"),
   page = rd("src/pages/shelf/useShelfPage.ts") + rd("src/pages/shelf/ShelfDetail.tsx");
-const setT = rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx"),
+const setT = flat(rd("src/pages/settings/SetJavTags.tsx") + rd("src/pages/settings/JavTagBar.tsx")),
   setA = rd("src/pages/settings/SetAdult.tsx"),
   menus = rd("src/lib/ctxMenuList.ts"),
   labels = rd("src/lib/ctxLabels.json");

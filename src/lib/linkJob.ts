@@ -3,7 +3,15 @@
    ภาพเล็กทำเบื้องหลังแล้วแจ้งทีละรูป (link-thumb) · ความคืบหน้าตอนยืนยันฟังที่นี่ที่เดียว เปลี่ยนหน้าแล้วยังรับต่อ */
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { inApp, linkApi, type ConfirmResult, type LinkImage, type LinkPick, type LinkProgress, type LinkReplyData } from "./api";
+import {
+  inApp,
+  linkApi,
+  type ConfirmResult,
+  type LinkImage,
+  type LinkPick,
+  type LinkProgress,
+  type LinkReplyData,
+} from "./api";
 
 export type LinkRun =
   | { state: "idle" }
@@ -33,7 +41,18 @@ export type LinkJob = {
 };
 
 const EMPTY: LinkReplyData = { rows: [], imageFolders: [], loose: [], scope: "nocover", waiting: 0 };
-let job: LinkJob = { reply: EMPTY, images: [], thumbs: {}, run: { state: "idle" }, view: "start", focus: null, focusCrop: false, overRow: null, resume: false, reading: false };
+let job: LinkJob = {
+  reply: EMPTY,
+  images: [],
+  thumbs: {},
+  run: { state: "idle" },
+  view: "start",
+  focus: null,
+  focusCrop: false,
+  overRow: null,
+  resume: false,
+  reading: false,
+};
 const subs = new Set<() => void>();
 
 export function setLinkJob(patch: Partial<LinkJob>) {
@@ -44,7 +63,15 @@ export function getLinkJob() {
   return job;
 }
 export function useLinkJob() {
-  return useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => job);
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => {
+        subs.delete(cb);
+      };
+    },
+    () => job,
+  );
 }
 export function setReply(reply: LinkReplyData) {
   setLinkJob({ reply });
@@ -78,13 +105,21 @@ export async function runConfirm(which: string): Promise<ConfirmResult | null> {
 }
 
 if (inApp) {
-  linkApi.state().then((reply) => setLinkJob({ reply, resume: reply.waiting > 0 })).catch(() => {});
+  linkApi
+    .state()
+    .then((reply) => setLinkJob({ reply, resume: reply.waiting > 0 }))
+    .catch(() => {});
   // ภาพเล็กที่เสร็จรวมเป็นชุดละ 80 ms แล้วแจ้งหน้าจอครั้งเดียว เดิมแจ้งทีละรูป ตารางกับกระดานวาดใหม่ทั้งหน้าเป็นพันรอบ (AUDIT ข้อ 69)
-  let thumbQ = new Map<string, LinkImage>(), thumbT = 0;
+  let thumbQ = new Map<string, LinkImage>(),
+    thumbT = 0;
   const flushThumbs = () => {
     thumbT = 0;
-    const q = thumbQ; thumbQ = new Map();
-    const images = job.images.map((i) => { const m = q.get(i.path); return m ? { ...i, ...m, used: i.used } : i; });
+    const q = thumbQ;
+    thumbQ = new Map();
+    const images = job.images.map((i) => {
+      const m = q.get(i.path);
+      return m ? { ...i, ...m, used: i.used } : i;
+    });
     const thumbs = { ...job.thumbs };
     for (const m of q.values()) if (m.thumb) thumbs[m.path] = m.thumb;
     setLinkJob({ images, thumbs });

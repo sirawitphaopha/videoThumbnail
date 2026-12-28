@@ -19,19 +19,34 @@ export function splitFetchErr(err: string): { sites: { site: string; why: string
 export default function JavFetchErr({ err }: { err: string }) {
   const [open, setOpen] = useState(false);
   const p = splitFetchErr(err);
-  if (!p) return <span className="toolbad jerr-one" title={err} data-jav-err>{err}</span>;
+  if (!p)
+    return (
+      <span className="toolbad jerr-one" title={err} data-jav-err>
+        {err}
+      </span>
+    );
   return (
     <span className="jerr" data-jav-err>
       <span className="jerr-head">
         <span className="toolbad">ไม่พบข้อมูล ลองแล้ว {p.sites.length} เว็บ</span>
-        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-jav-err-more>
-          <IcChevronDown size={12} />{open ? "ซ่อนเหตุผล" : "ดูเหตุผลทีละเว็บ"}
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          data-jav-err-more
+        >
+          <IcChevronDown size={12} />
+          {open ? "ซ่อนเหตุผล" : "ดูเหตุผลทีละเว็บ"}
         </button>
       </span>
       {open && (
         <span className="jerr-list" data-jav-err-list>
           {p.sites.map((s, i) => (
-            <span key={i} className="jerr-row" title={s.why}><b>{s.site}</b><span>{s.why}</span></span>
+            <span key={i} className="jerr-row" title={s.why}>
+              <b>{s.site}</b>
+              <span>{s.why}</span>
+            </span>
           ))}
         </span>
       )}

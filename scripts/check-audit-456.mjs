@@ -3,6 +3,7 @@
 // app/outfile_lock_tests.rs ต้องรันบน Windows · ของที่ต้องลองบนคอม ใส่ปกลง MKV บนไดรฟ์ช้า · โหลดไฟล์หนังลงโฟลเดอร์ที่ชั้นวางเฝ้าอยู่ (BUGS ข้อ 456 ⏳)
 // node scripts/check-audit-456.mjs
 import { readFileSync } from "fs";
+import { has } from "./lib/src-has.mjs";
 
 const results = [];
 const check = (name, ok, got) => {
@@ -23,7 +24,7 @@ const slice = (s, a, b) => {
 const R = "src-tauri/src/";
 // รูปแบบที่ราวกั้น Rust ใช้ อ่านจากไฟล์ตรง ๆ (import แล้วตัวราวกั้นจะรันทั้งตัว)
 const guardSrc = rd("scripts/check-rust-guard.mjs");
-const reText = (guardSrc.match(/const POISON_RE = (\/.*\/);/) ?? [])[1];
+const reText = (guardSrc.match(/const POISON_RE =\s+(\/.*\/);/) ?? [])[1];
 const POISON_RE = reText ? new Function(`return ${reText}`)() : /$^/;
 
 const apply = rd(R + "cover/poster/apply.rs") + rd(R + "cover/poster/apply_cover.rs"),
@@ -92,8 +93,8 @@ check(
 check(
   "ข้อ 41 หน้าใส่ปกยังใช้ not_in_use ก่อนแก้ไฟล์จริง",
   apply.includes("must_be_free(&src, &untouched)?;") &&
-    apply.includes("if !not_in_use(src)") &&
-    rd(R + "app/precheck.rs").includes("if not_in_use(src)"),
+    apply.includes("if !reading::is_free(src)") &&
+    rd(R + "app/reading.rs").includes("if not_in_use(path)"),
   null,
 );
 const pairs = rd(R + "cover/pairs.rs");
@@ -119,7 +120,7 @@ check(
 );
 check(
   "ข้อ 44 ล้างโฟลเดอร์ previews ตอนเปิดโปรแกรมก่อนตั้งกติกา",
-  rd(R + "app/boot.rs").includes("if sub == PREVIEWS_SWEEP { let _ = std::fs::remove_dir_all(&d); }"),
+  has(rd(R + "app/boot.rs"), "if sub == PREVIEWS_SWEEP { let _ = std::fs::remove_dir_all(&d); }"),
   null,
 );
 

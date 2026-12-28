@@ -16,24 +16,42 @@ export async function setFull(v: boolean) {
   document.documentElement.toggleAttribute("data-full", v);
   subs.forEach((f) => f(v));
   const dry = (window as unknown as { __fullDry?: (v: boolean) => void }).__fullDry;
-  if (dry) { dry(v); return; }
+  if (dry) {
+    dry(v);
+    return;
+  }
   if (!inApp) return;
   try {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow().setFullscreen(v);
-  } catch { /* สั่งหน้าต่างไม่ได้ ยังซ่อนแถบในหน้าได้ */ }
+  } catch {
+    /* สั่งหน้าต่างไม่ได้ ยังซ่อนแถบในหน้าได้ */
+  }
 }
 
 export function useFullscreen(): [boolean, (v: boolean) => void] {
   const [v, setV] = useState(on);
-  useEffect(() => { subs.add(setV); return () => { subs.delete(setV); }; }, []);
+  useEffect(() => {
+    subs.add(setV);
+    return () => {
+      subs.delete(setV);
+    };
+  }, []);
   return [v, (n) => void setFull(n)];
 }
 
 // Esc หรือ F11 ออกจากเต็มจอ · ติดตัวดักครั้งเดียวทั้งโปรแกรม (ดักช่วงจับ ก่อนชิ้นอื่น Esc จึงไม่ไปปิดของอื่นตอนออกเต็มจอ)
 if (typeof window !== "undefined") {
-  window.addEventListener("keydown", (e) => {
-    if (!on) return;
-    if (e.key === "Escape" || e.key === "F11") { e.preventDefault(); e.stopPropagation(); void setFull(false); }
-  }, true);
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!on) return;
+      if (e.key === "Escape" || e.key === "F11") {
+        e.preventDefault();
+        e.stopPropagation();
+        void setFull(false);
+      }
+    },
+    true,
+  );
 }

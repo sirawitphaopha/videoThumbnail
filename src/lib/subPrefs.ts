@@ -21,22 +21,43 @@ export type SubPrefs = {
   fontSize: number;
 };
 
-export const SUB_PREFS_DEFAULT: SubPrefs = { maxLine: 42, cpsMax: 20, minDurMs: 700, maxDurMs: 7000, minGapMs: 80, autosaveSec: 60, autosaveKeep: 10, saveEnc: "keep", fontSize: 16 };
+export const SUB_PREFS_DEFAULT: SubPrefs = {
+  maxLine: 42,
+  cpsMax: 20,
+  minDurMs: 700,
+  maxDurMs: 7000,
+  minGapMs: 80,
+  autosaveSec: 60,
+  autosaveKeep: 10,
+  saveEnc: "keep",
+  fontSize: 16,
+};
 
 const KEY = "movieShelf.subPrefs";
 const subs = new Set<() => void>();
 
 function load(): SubPrefs {
-  try { return { ...SUB_PREFS_DEFAULT, ...(JSON.parse(localStorage.getItem(KEY) ?? "null") ?? {}) }; } catch { return { ...SUB_PREFS_DEFAULT }; }
+  try {
+    return { ...SUB_PREFS_DEFAULT, ...JSON.parse(localStorage.getItem(KEY) ?? "null") };
+  } catch {
+    return { ...SUB_PREFS_DEFAULT };
+  }
 }
 let prefs: SubPrefs = typeof localStorage === "undefined" ? { ...SUB_PREFS_DEFAULT } : load();
 
 export const getSubPrefs = () => prefs;
 export function setSubPrefs(patch: Partial<SubPrefs>) {
   prefs = { ...prefs, ...patch };
-  try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* จำไม่ได้ก็ใช้ค่านี้ไปก่อน */ }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    /* จำไม่ได้ก็ใช้ค่านี้ไปก่อน */
+  }
   subs.forEach((f) => f());
 }
 export function useSubPrefs(): SubPrefs {
-  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, getSubPrefs);
+  return useSyncExternalStore((f) => {
+    subs.add(f);
+    return () => subs.delete(f);
+  }, getSubPrefs);
 }

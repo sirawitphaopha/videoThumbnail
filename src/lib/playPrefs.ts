@@ -31,29 +31,51 @@ export type PlayPrefs = {
 };
 export const PLAY_DEFAULT: PlayPrefs = {
   dec: { flac: "ffmpeg", ape: "ffmpeg", tak: "ffmpeg", mp3: "ffmpeg", wv: "ffmpeg" },
-  follow: true, stopBack: true, stopOnLeave: true, meter: true, hold: 1.5, floor: -60,
+  follow: true,
+  stopBack: true,
+  stopOnLeave: true,
+  meter: true,
+  hold: 1.5,
+  floor: -60,
 };
 const KEY = "ms.playPrefs";
 
 function load(): PlayPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<PlayPrefs> | null;
-    if (v && typeof v === "object") return { ...PLAY_DEFAULT, ...v, dec: { ...PLAY_DEFAULT.dec, ...(v.dec ?? {}) } };
-  } catch { /* ค่าเสียหรืออ่านไม่ได้ ใช้ค่าตั้งต้น */ }
+    if (v && typeof v === "object") return { ...PLAY_DEFAULT, ...v, dec: { ...PLAY_DEFAULT.dec, ...v.dec } };
+  } catch {
+    /* ค่าเสียหรืออ่านไม่ได้ ใช้ค่าตั้งต้น */
+  }
   return PLAY_DEFAULT;
 }
 let now = load();
 const subs = new Set<() => void>();
 export const getPlayPrefs = () => now;
-export const usePlayPrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => now);
+export const usePlayPrefs = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => now,
+  );
 export function setPlayPrefs(p: Partial<PlayPrefs>) {
-  now = { ...now, ...p, dec: { ...now.dec, ...(p.dec ?? {}) } };
-  try { localStorage.setItem(KEY, JSON.stringify(now)); } catch { /* จำไม่ได้ ใช้ค่านี้ถึงปิดโปรแกรม */ }
+  now = { ...now, ...p, dec: { ...now.dec, ...p.dec } };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(now));
+  } catch {
+    /* จำไม่ได้ ใช้ค่านี้ถึงปิดโปรแกรม */
+  }
   subs.forEach((f) => f());
 }
 export function resetPlayPrefs() {
   now = PLAY_DEFAULT;
-  try { localStorage.removeItem(KEY); } catch { /* ไม่มีที่เก็บ */ }
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* ไม่มีที่เก็บ */
+  }
   subs.forEach((f) => f());
 }
 

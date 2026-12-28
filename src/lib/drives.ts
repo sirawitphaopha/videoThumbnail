@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, driveApi, type DriveSpace, type FreeInfo } from "./api";
 import { fmtSize } from "./format";
 import { useSettings } from "./settings";
+import { useOnChange } from "./useOnChange";
 
 /** เหลือน้อยกว่านี้ถือว่าใกล้เต็ม (พี่กันสั่ง "ถ้าเนื้อที่เหลือ 10% ไปเตือน") */
 export const LOW_FREE = 0.1;
@@ -15,37 +16,66 @@ let state: State = { list: null, failed: false };
 let key = "";
 let busy = false;
 const subs = new Set<() => void>();
-const set = (s: State) => { state = s; subs.forEach((f) => f()); };
+const set = (s: State) => {
+  state = s;
+  subs.forEach((f) => f());
+};
 
 async function load(folders: string[]) {
   if (busy) return;
   busy = true;
   // รุ่นทดสอบ ตัวตรวจป้อนไดรฟ์ใกล้เต็มจำลองผ่าน window.__driveSample ได้ ไว้ถ่ายคำเตือนที่ของจริงยังไม่เกิด · ตัวจริงไม่มีทางนี้
-  const sample = import.meta.env.DEV ? (window as unknown as { __driveSample?: DriveSpace[] }).__driveSample : undefined;
-  try { set({ list: sample ?? await api.driveSpace(folders), failed: false }); }
-  // อ่านไม่ได้ต้องต่างจากไม่มีข้อมูล (สกิล loading-skeleton) · ของเดิมที่เคยอ่านได้ยังแสดงต่อ
-  catch { set({ list: state.list, failed: true }); }
-  finally { busy = false; }
+  const sample = import.meta.env.DEV
+    ? (window as unknown as { __driveSample?: DriveSpace[] }).__driveSample
+    : undefined;
+  try {
+    set({ list: sample ?? (await api.driveSpace(folders)), failed: false });
+  } catch {
+    // อ่านไม่ได้ต้องต่างจากไม่มีข้อมูล (สกิล loading-skeleton) · ของเดิมที่เคยอ่านได้ยังแสดงต่อ
+    set({ list: state.list, failed: true });
+  } finally {
+    busy = false;
+  }
 }
 
 export function useDriveSpace(): State & { refresh: () => void } {
   const { settings } = useSettings();
   const folders = settings?.folders;
-  const s = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
+  const s = useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => {
+        subs.delete(f);
+      };
+    },
+    () => state,
+  );
   useEffect(() => {
     if (!folders) return;
     const k = folders.join("\n");
-    if (k !== key || !state.list) { key = k; void load(folders); }
+    if (k !== key || !state.list) {
+      key = k;
+      void load(folders);
+    }
     const again = () => void load(folders);
     window.addEventListener("focus", again);
     const t = window.setInterval(again, 120_000);
-    return () => { window.removeEventListener("focus", again); window.clearInterval(t); };
+    return () => {
+      window.removeEventListener("focus", again);
+      window.clearInterval(t);
+    };
   }, [folders]);
-  return { ...s, refresh: () => { if (folders) void load(folders); } };
+  return {
+    ...s,
+    refresh: () => {
+      if (folders) void load(folders);
+    },
+  };
 }
 
 // รุ่นทดสอบ ตัวตรวจสั่งอ่านความจุใหม่หลังตั้ง __driveSample · ตัวจริงไม่มี
-if (import.meta.env.DEV) (window as unknown as { __driveReload?: () => void }).__driveReload = () => void load(key ? key.split("\n") : []);
+if (import.meta.env.DEV)
+  (window as unknown as { __driveReload?: () => void }).__driveReload = () => void load(key ? key.split("\n") : []);
 
 /** ชื่อไดรฟ์ที่คนอ่าน "C:\" เป็น "ไดรฟ์ C" · ไดรฟ์เครือข่ายใช้ที่อยู่เต็ม */
 export function driveName(root: string): string {
@@ -65,14 +95,30 @@ export const sizeNb = (s: string) => s.replace(" ", " ");
 /** ที่ว่างของไดรฟ์ที่งานจะเขียนไฟล์ อ่านใหม่ตอนที่อยู่เปลี่ยน ตอนกลับมาที่หน้าต่าง และทุก 30 วินาที (BUGS ข้อ 94) · ไม่มีที่อยู่ได้ null */
 export function useFree(path: string | null | undefined): FreeInfo | null {
   const [info, setInfo] = useState<FreeInfo | null>(null);
+  useOnChange([!path], () => {
+    if (!path) setInfo(null);
+  });
   useEffect(() => {
-    if (!path) { setInfo(null); return; }
+    if (!path) return;
     let live = true;
-    const read = () => { driveApi.free(path).then((f) => { if (live) setInfo(f); }, () => { if (live) setInfo(null); }); };
+    const read = () => {
+      driveApi.free(path).then(
+        (f) => {
+          if (live) setInfo(f);
+        },
+        () => {
+          if (live) setInfo(null);
+        },
+      );
+    };
     read();
     window.addEventListener("focus", read);
     const t = window.setInterval(read, 30_000);
-    return () => { live = false; window.removeEventListener("focus", read); window.clearInterval(t); };
+    return () => {
+      live = false;
+      window.removeEventListener("focus", read);
+      window.clearInterval(t);
+    };
   }, [path]);
   return info;
 }

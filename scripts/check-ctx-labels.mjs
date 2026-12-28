@@ -50,7 +50,7 @@ const raw = MENUS.flatMap((f) =>
     ...code[f].matchAll(/\blabel: (?:"[^"]*[ก-๙A-Za-z][^"]*"|`(?!\$\{)[^`]*`)/g),
     ...code[f].matchAll(/\b(?:it|item|mi)\("\w+", ["`]/g),
   ]
-    .filter((m) => !/value: [^,{}]*, $/.test(code[f].slice(Math.max(0, m.index - 60), m.index)))
+    .filter((m) => !/value: [^,{}]*,\s*$/.test(code[f].slice(Math.max(0, m.index - 80), m.index)))
     .map((m) => `${f.split("/").pop()} ${m[0].slice(0, 40)}`),
 );
 check('เมนูทุกไฟล์ไม่มีชื่อข้อเขียนตรง ๆ ใช้ L("รหัส") ทั้งหมด', raw.length === 0, raw.slice(0, 6).join(" | "));
@@ -162,7 +162,9 @@ const tabSrc = rd("src/pages/settings/CtxLabelsTab.tsx"),
   setSrc = rd("src/pages/settings/SetCtxMenus.tsx");
 check(
   "แท็บชื่อข้อกับช่องแก้หน้าหมายเหตุใช้ช่องพิมพ์ไทย ThaiInput ไม่ใช้ input เปล่า",
-  /<ThaiInput /.test(tabSrc) && !/<input /.test(tabSrc) && !/<input /.test(rd("src/pages/settings/tips/TipEditor.tsx")),
+  /<ThaiInput\s/.test(tabSrc) &&
+    !/<input\s/.test(tabSrc) &&
+    !/<input\s/.test(rd("src/pages/settings/tips/TipEditor.tsx")),
 );
 check(
   "หน้าตั้งค่าเมนูคลิกขวามีแท็บชื่อข้อ แก้ได้เฉพาะโหมดพัฒนา บันทึกเขียนไฟล์ทั้งไฟล์",

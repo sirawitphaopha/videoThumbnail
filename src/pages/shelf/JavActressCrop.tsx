@@ -11,7 +11,11 @@ export async function resolveMovieCoverPath(m: Movie, meta?: JavMeta): Promise<s
   const local = m.shownLink?.source || m.linked?.[0]?.source;
   if (local) return local;
   if (meta?.coverUrl) {
-    try { return await javApi.downloadCover(meta.coverUrl, meta.code || m.name); } catch { /* ตกไปใช้ thumb ในเครื่อง */ }
+    try {
+      return await javApi.downloadCover(meta.coverUrl, meta.code || m.name);
+    } catch {
+      /* ตกไปใช้ thumb ในเครื่อง */
+    }
   }
   return m.thumb || "";
 }
@@ -44,6 +48,7 @@ export default function JavActressCrop(p: {
   };
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- เปิดรูปครั้งเดียวต่อที่อยู่ ขึ้นว่ากำลังทำระหว่างรอ
     void openImg(p.imagePath);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.imagePath]);

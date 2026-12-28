@@ -133,7 +133,16 @@ export async function resetSettings({ test = true } = {}) {
     if (Object.keys(patch).length) await c.evaluate(`${invoke("set_settings", { patch })}.then(() => true)`);
     if ("folders" in patch || "adultFolders" in patch) {
       await c.evaluate(`${invoke("scan_library")}.then(() => true, () => true)`);
-      for (let i = 0; i < 100 && (await c.evaluate(invoke("get_library"))).scanning; i++) await sleep(300);
+    }
+    // ตัวก่อนหน้าคืนโฟลเดอร์เองแล้วปิดไปทั้งที่ชั้นวางยังสแกน ตัวถัดไปหาหนังทดสอบไม่เจอ รอให้ครบก่อน (BUGS ข้อ 1298)
+    // สแกนคลังจริงทั้งไดรฟ์ใช้ 40 วินาทีขึ้นไป รอได้ถึงห้านาที ครบเมื่อไหร่ไปต่อทันที
+    const has = (l) => extra.every((d) => l.movies.some((m) => m.path.startsWith(d)));
+    for (let i = 0; i < 1000; i++) {
+      const l = await c.evaluate(invoke("get_library"));
+      if (!l.scanning && has(l)) break;
+      // สแกนจบแล้วยังไม่มีหนังทดสอบ สั่งสแกนใหม่
+      if (!l.scanning && i % 20 === 19) await c.evaluate(`${invoke("scan_library")}.then(() => true, () => true)`);
+      await sleep(300);
     }
     // หน้าจอจำค่าชุดเก่าไว้ในตัว ต้องโหลดใหม่
     await c.evaluate("location.hash = ''; location.reload(); true").catch(() => {});

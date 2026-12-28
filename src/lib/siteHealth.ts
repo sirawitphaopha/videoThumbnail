@@ -5,10 +5,21 @@ import { useSettings } from "./settings";
 
 export const SITE_HEALTH_DONE = "jav-site-health-done";
 // broken เว็บตอบแต่อ่านข้อมูลหลักไม่ได้สักช่อง ตัวอ่านพังเพราะเว็บเปลี่ยนหน้า (Gemini ชุดแรก BUGS ข้อ 588.2)
-export const STATUS_LABEL = { ok: "ได้ข้อมูล", broken: "อ่านข้อมูลไม่ได้", notfound: "ไม่มีเรื่องนี้", blocked: "เว็บกันเครื่องเรา", down: "เว็บล่มหรือเน็ตมีปัญหา", skip: "ข้าม", none: "ไม่ได้ลอง" } as const;
+export const STATUS_LABEL = {
+  ok: "ได้ข้อมูล",
+  broken: "อ่านข้อมูลไม่ได้",
+  notfound: "ไม่มีเรื่องนี้",
+  blocked: "เว็บกันเครื่องเรา",
+  down: "เว็บล่มหรือเน็ตมีปัญหา",
+  skip: "ข้าม",
+  none: "ไม่ได้ลอง",
+} as const;
 
 /** วันนี้ปปปป-ดด-วว ตามเวลาเครื่อง */
-const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const todayYmd = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 /** เปิดโปรแกรมแล้วยังไม่ได้ลองวันนี้ และเปิดการออกเน็ตไว้ ลองให้เองหลังเปิดหนึ่งนาที ไม่แย่งงานตอนเปิดโปรแกรม */
 export function useDailySiteHealth() {
@@ -18,11 +29,17 @@ export function useDailySiteHealth() {
     if (!online) return;
     let live = true;
     const t = setTimeout(() => {
-      void javApi.siteHealthGet().then((log) => {
-        if (!live || log.days[todayYmd()]) return;
-        return javApi.siteHealthRun().then(() => window.dispatchEvent(new Event(SITE_HEALTH_DONE)));
-      }).catch(() => {});
+      void javApi
+        .siteHealthGet()
+        .then((log) => {
+          if (!live || log.days[todayYmd()]) return;
+          return javApi.siteHealthRun().then(() => window.dispatchEvent(new Event(SITE_HEALTH_DONE)));
+        })
+        .catch(() => {});
     }, 60_000);
-    return () => { live = false; clearTimeout(t); };
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   }, [online]);
 }

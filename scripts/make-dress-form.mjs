@@ -26,7 +26,13 @@ for (const line of readFileSync(src, "utf8").split(/\r?\n/)) {
     verts.push([x, y, z]);
   } else if (line.startsWith("g ")) group = line.slice(2).trim();
   else if (line.startsWith("f ") && group === "base.obj") {
-    faces.push(line.slice(2).trim().split(/\s+/).map((t) => Number(t.split("/")[0]) - 1));
+    faces.push(
+      line
+        .slice(2)
+        .trim()
+        .split(/\s+/)
+        .map((t) => Number(t.split("/")[0]) - 1),
+    );
   }
 }
 

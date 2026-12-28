@@ -7,7 +7,8 @@ import { javApi, type JavMeta } from "../../lib/api";
 import { useToast } from "../../components/Toasts";
 import { IcRefresh } from "../../components/icons";
 
-export type RefetchField = "title" | "date" | "studio" | "series" | "actresses" | "director" | "tags" | "runtime" | "rating" | "plot" | "cover";
+export type RefetchField =
+  "title" | "date" | "studio" | "series" | "actresses" | "director" | "tags" | "runtime" | "rating" | "plot" | "cover";
 
 export const REFETCH_FIELDS: { id: RefetchField; label: string }[] = [
   { id: "title", label: "ชื่อเรื่อง" },
@@ -23,7 +24,11 @@ export const REFETCH_FIELDS: { id: RefetchField; label: string }[] = [
   { id: "cover", label: "ลิงก์ปก" },
 ];
 
-export default function JavRefetchFields(p: { movieId: string; code: string; onGot: (meta: JavMeta, fields: RefetchField[]) => void }) {
+export default function JavRefetchFields(p: {
+  movieId: string;
+  code: string;
+  onGot: (meta: JavMeta, fields: RefetchField[]) => void;
+}) {
   const toast = useToast();
   const [pick, setPick] = useState<RefetchField[]>([]);
   const [busy, setBusy] = useState(false);
@@ -40,7 +45,9 @@ export default function JavRefetchFields(p: { movieId: string; code: string; onG
       toast({ kind: "ok", title: "ดึงทับช่องที่เลือกแล้ว", detail: "ตรวจในฟอร์มแล้วกดบันทึก" });
     } catch (e) {
       toast({ kind: "bad", title: "ดึงข้อมูลไม่สำเร็จ", detail: String(e) });
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <div className="javfld" data-jav-refetch>
@@ -49,11 +56,29 @@ export default function JavRefetchFields(p: { movieId: string; code: string; onG
         {REFETCH_FIELDS.map((f) => {
           const on = pick.includes(f.id);
           return (
-            <button key={f.id} type="button" className={"javchip pick" + (on ? " act fav" : "")} aria-pressed={on} data-refetch-field={f.id} onClick={() => toggle(f.id)}>{f.label}</button>
+            <button
+              key={f.id}
+              type="button"
+              className={"javchip pick" + (on ? " act fav" : "")}
+              aria-pressed={on}
+              data-refetch-field={f.id}
+              onClick={() => toggle(f.id)}
+            >
+              {f.label}
+            </button>
           );
         })}
-        <button type="button" className={"btn btn-sm " + (why ? "btn-wait" : "btn-main")} style={{ marginLeft: "auto" }} aria-disabled={!!why || undefined} title={why || undefined} data-refetch-run onClick={() => void run()}>
-          <IcRefresh size={13} />{busy ? "กำลังดึง…" : "ดึงทับ"}
+        <button
+          type="button"
+          className={"btn btn-sm " + (why ? "btn-wait" : "btn-main")}
+          style={{ marginLeft: "auto" }}
+          aria-disabled={!!why || undefined}
+          title={why || undefined}
+          data-refetch-run
+          onClick={() => void run()}
+        >
+          <IcRefresh size={13} />
+          {busy ? "กำลังดึง…" : "ดึงทับ"}
         </button>
       </div>
     </div>

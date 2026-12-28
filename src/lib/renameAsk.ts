@@ -7,8 +7,18 @@ export type RenameAsk = { kind: "clash" | "rename"; movie: string; others: strin
 
 let st: RenameAsk = null;
 const subs = new Set<() => void>();
-const set = (v: RenameAsk) => { st = v; subs.forEach((f) => f()); };
-export const useRenameAsk = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
+const set = (v: RenameAsk) => {
+  st = v;
+  subs.forEach((f) => f());
+};
+export const useRenameAsk = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => st,
+  );
 export const closeRenameAsk = () => set(null);
 
 /** บันทึกไม่ได้เพราะชื่อหนังชนกับเรื่องอื่น · others ที่อยู่ของเรื่องที่ชน */

@@ -15,7 +15,8 @@ export function kindOf(m: Movie, reminderDays: number): Kind {
   if (m.status === "bad" || (m.error && !m.missing)) return "bad";
   if (m.ext !== "mkv") return "info";
   // partial ตรวจแบบเร็วบอกไม่ได้ว่าไฟล์ครบ เป็นเหลืองชวนตรวจละเอียด (AUDIT ข้อ 28)
-  if (m.status === "unchecked" || m.status === "changed" || m.status === "partial" || reminderDue(m, reminderDays)) return "warn";
+  if (m.status === "unchecked" || m.status === "changed" || m.status === "partial" || reminderDue(m, reminderDays))
+    return "warn";
   return "ok";
 }
 
@@ -28,7 +29,8 @@ export const SHELF_LABEL: Record<Kind, string> = {
 };
 
 /** เหตุที่อ่านไฟล์ไม่ได้ ไฟล์ว่างบอกตรง ๆ */
-export const brokenText = (m: Movie) => (m.size === 0 ? "อ่านไฟล์ไม่ได้ ไฟล์ว่างเปล่า 0 ไบต์ ต้องหาไฟล์ใหม่" : m.error ?? "อ่านไฟล์ไม่ได้");
+export const brokenText = (m: Movie) =>
+  m.size === 0 ? "อ่านไฟล์ไม่ได้ ไฟล์ว่างเปล่า 0 ไบต์ ต้องหาไฟล์ใหม่" : (m.error ?? "อ่านไฟล์ไม่ได้");
 
 /** ป้ายของจุดสีบนปกแต่ละเรื่อง จุดเหลืองบอกเหตุของเรื่องนั้น (AUDIT ข้อ 61 · เดิมทุกเรื่องขึ้นว่ายังไม่เคยตรวจหรือไฟล์เปลี่ยน ทั้งที่บางเรื่องแค่ถึงเวลาตรวจซ้ำ) */
 export function labelOf(m: Movie, reminderDays: number): string {

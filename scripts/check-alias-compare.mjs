@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import { flat } from "./lib/flat.mjs";
 registerHooks({
   resolve(spec, ctx, next) {
     try {
@@ -75,11 +76,11 @@ check(
     .some((x) => x.main === "Shino Megumi" && x.src.join("+") === "minnano+javlibrary"),
   null,
 );
-const ui = readFileSync("src/pages/shelf/JavMainNames.tsx", "utf8");
+const ui = flat(readFileSync("src/pages/shelf/JavMainNames.tsx", "utf8"));
 check(
   "หน้าจอขึ้นป้ายยืนยันสองเว็บ มีไอคอน ชื่อจาก minnano-av อย่างเดียวไม่มีป้าย หัวรายการบอก",
   /<IbTick size=\{10\} \/>ยืนยันสองเว็บ/.test(ui) &&
-    /it\.src\.filter\(\(s\) => s !== "minnano"\)/.test(ui) &&
+    /it\.src ?\.filter\(\(s\) => s !== "minnano"\)/.test(ui) &&
     /ไม่มีป้ายคือชื่อจาก minnano-av/.test(ui) &&
     /a\.aliases \?\? \[\]/.test(ui),
   null,

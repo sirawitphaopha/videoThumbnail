@@ -27,7 +27,12 @@ export function setCtxLabels(next: Record<string, string>) {
   ver++;
   subs.forEach((f) => f());
 }
-export const onCtxLabelsChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const onCtxLabelsChange = (f: () => void) => {
+  subs.add(f);
+  return () => {
+    subs.delete(f);
+  };
+};
 export const ctxLabelsVersion = () => ver;
 /** ข้อความทั้งไฟล์แบบเดียวกับที่เก็บในโฟลเดอร์ (ย่อหน้าสองช่อง ขึ้นบรรทัดท้ายไฟล์) */
 export const ctxLabelsText = (d: Record<string, string>) => JSON.stringify(d, null, 2) + "\n";

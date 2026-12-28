@@ -19,5 +19,12 @@ export default function JavRecentPage(_p: {
   onBitrate: (path: string) => void;
   onAv: (path: string) => void;
 }) {
-  return <JavLatest onSettings={() => { requestSettingsSec("adult"); _p.onPage("settings"); }} />;
+  return (
+    <JavLatest
+      onSettings={() => {
+        requestSettingsSec("adult");
+        _p.onPage("settings");
+      }}
+    />
+  );
 }

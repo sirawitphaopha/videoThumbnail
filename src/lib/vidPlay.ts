@@ -26,21 +26,37 @@ export type Engine = "mpv" | "aegisub";
 type St = { playing: boolean; frame: number | null; err: string; engine: Engine | null; still: string | null };
 let st: St = { playing: false, frame: null, err: "", engine: null, still: null };
 const subs = new Set<() => void>();
-const set = (p: Partial<St>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
-export const useVidPlay = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
+const set = (p: Partial<St>) => {
+  st = { ...st, ...p };
+  subs.forEach((f) => f());
+};
+export const useVidPlay = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => st,
+  );
 export const getVidPlay = () => st;
 
 /** ตัวสลับเล่นหยุดของกรอบวิดีโอที่เปิดอยู่ ให้คีย์ลัด Ctrl+P ของหน้าแก้ซับเรียก (video/play ของ Aegisub) */
 let toggler: (() => void) | null = null;
-export const setPlayToggle = (f: (() => void) | null) => { toggler = f; };
+export const setPlayToggle = (f: (() => void) | null) => {
+  toggler = f;
+};
 export const toggleVidPlay = () => toggler?.();
 
 /** ผืนวาดของกรอบภาพ หน้าจอผูกไว้ตอนเล่นแบบ Aegisub */
 let canvas: HTMLCanvasElement | null = null;
-export const bindPlayCanvas = (c: HTMLCanvasElement | null) => { canvas = c; };
+export const bindPlayCanvas = (c: HTMLCanvasElement | null) => {
+  canvas = c;
+};
 /** กล่องตรงตำแหน่งภาพ หน้าจอผูกไว้ตอนเล่นแบบ mpv หน้าต่างภาพของ mpv วางทับกล่องนี้ (ส่วนที่อยู่ในกรอบวิดีโอ) */
 let mpvBox: HTMLElement | null = null;
-export const bindMpvBox = (el: HTMLElement | null) => { mpvBox = el; };
+export const bindMpvBox = (el: HTMLElement | null) => {
+  mpvBox = el;
+};
 
 let run = 0;
 let raf = 0;
@@ -76,8 +92,15 @@ export function stopVidPlay(keepAudio = false, keepPos = false) {
     releaseMpv("subedit");
     // เริ่มใหม่จากตำแหน่งอื่นด้วยตัวเล่นเดิม ไฟล์ยังเปิดไว้ คำสั่งเล่นถัดไปแค่ไปเวลาใหม่
     if (!keepPos) {
-      const t = mpvTable, fr = mpvFr, my = run;
-      void vidApi.mpvStop(true).then((sec) => { if (run === my && sec != null && t && fr) seek(mpvFrame(t, fr, sec)); }, () => {});
+      const t = mpvTable,
+        fr = mpvFr,
+        my = run;
+      void vidApi.mpvStop(true).then(
+        (sec) => {
+          if (run === my && sec != null && t && fr) seek(mpvFrame(t, fr, sec));
+        },
+        () => {},
+      );
     }
   } else {
     void vidApi.playStop().catch(() => {});
@@ -90,10 +113,24 @@ export function stopVidPlay(keepAudio = false, keepPos = false) {
 
 /** ตัวเล่นที่ต้องการกับของที่แบบ mpv ใช้ (ซับที่กำลังแก้ ดีเลย์ของซับ)
     endFrame เล่นถึงเฟรมก่อนเฟรมนี้แล้วหยุด ภาพค้างที่เฟรมสุดท้าย · endMs เวลาจบของเสียง (เล่นเฉพาะบรรทัด แบบ VideoController::PlayLine BUGS ข้อ 113) */
-export type PlayOpts = { engine: Engine; sub: () => Promise<string | null>; delayMs: number; endFrame?: number; endMs?: number };
+export type PlayOpts = {
+  engine: Engine;
+  sub: () => Promise<string | null>;
+  delayMs: number;
+  endFrame?: number;
+  endMs?: number;
+};
 
 /** เล่นจากเฟรม n0 · aud แทร็กเสียงที่หน้าแก้ซับใช้ (ไม่มี = เล่นภาพอย่างเดียว) · h ความสูงภาพที่ขอ (แบบ Aegisub) */
-export async function startVidPlay(movie: string, t: VidTable, fr: Framerate, n0: number, aud: AudSrc | null, h: number, o?: PlayOpts) {
+export async function startVidPlay(
+  movie: string,
+  t: VidTable,
+  fr: Framerate,
+  n0: number,
+  aud: AudSrc | null,
+  h: number,
+  o?: PlayOpts,
+) {
   const restart = st.playing && engine === (o?.engine ?? "aegisub");
   const was = st.playing ? engine : null;
   stopVidPlay(false, true);
@@ -103,24 +140,49 @@ export async function startVidPlay(movie: string, t: VidTable, fr: Framerate, n0
   return startAegisub(movie, t, fr, n0, aud, h, "", o?.endFrame, o?.endMs);
 }
 
-async function startAegisub(movie: string, t: VidTable, fr: Framerate, n0: number, aud: AudSrc | null, h: number, why = "", endFrame?: number, endMs?: number) {
+async function startAegisub(
+  movie: string,
+  t: VidTable,
+  fr: Framerate,
+  n0: number,
+  aud: AudSrc | null,
+  h: number,
+  why = "",
+  endFrame?: number,
+  endMs?: number,
+) {
   const my = ++run;
   engine = "aegisub";
   const last = (fr.count || t.times.length) - 1;
   if (n0 >= last || (endFrame != null && n0 >= endFrame)) return;
-  queue = []; shown = n0;
+  queue = [];
+  shown = n0;
   set({ playing: true, frame: n0, err: why, engine: "aegisub" });
   let k = 0;
   const onFrame = (b: ArrayBuffer) => {
     if (run !== my) return;
     const n = n0 + k++;
-    void createImageBitmap(new Blob([b], { type: "image/jpeg" })).then((bmp) => {
-      if (run !== my) { bmp.close(); return; }
-      queue.push({ n, bmp });
-      queue.sort((a, c) => a.n - c.n);
-    }, () => {});
+    void createImageBitmap(new Blob([b], { type: "image/jpeg" })).then(
+      (bmp) => {
+        if (run !== my) {
+          bmp.close();
+          return;
+        }
+        queue.push({ n, bmp });
+        queue.sort((a, c) => a.n - c.n);
+      },
+      () => {},
+    );
   };
-  vidApi.play(movie, seekOf(t, n0), h, onFrame).then(() => {}, (e) => { if (run === my) { set({ err: String(e) }); stopVidPlay(); } });
+  vidApi.play(movie, seekOf(t, n0), h, onFrame).then(
+    () => {},
+    (e) => {
+      if (run === my) {
+        set({ err: String(e) });
+        stopVidPlay();
+      }
+    },
+  );
   const t0 = fr.timeAt(n0);
   // play เรียก stopPlay ก่อนรอใด ๆ เลขรอบของเสียงจึงเปลี่ยนทันทีหลังเรียก จดไว้ดูว่ายังเป็นเสียงของเราไหม
   if (aud) void playAudio(aud, t0, endMs ?? null);
@@ -133,17 +195,30 @@ async function startAegisub(movie: string, t: VidTable, fr: Framerate, n0: numbe
     let now: number | null;
     if (aud) {
       // มีการสั่งเล่นเสียงอย่างอื่นหรือหยุดเสียง (เล่นบรรทัด ปุ่มหยุด) หรือเสียงจบไฟล์ ภาพหยุดตาม
-      if (playRun() !== myAud) { stopVidPlay(true); return; }
+      if (playRun() !== myAud) {
+        stopVidPlay(true);
+        return;
+      }
       const a = playNow();
       if (a != null) heard = true;
-      if (heard && !getPlay().playing) { stopVidPlay(true); return; }
+      if (heard && !getPlay().playing) {
+        stopVidPlay(true);
+        return;
+      }
       now = a;
     } else now = t0 + (performance.now() - wall);
     if (now != null) {
       const want = Math.min(last, fr.frameAt(now));
       // ถึงเฟรมจบของบรรทัด หยุด ภาพค้างที่เฟรมที่เห็นอยู่ (OnPlayTimer next_frame >= end_frame)
-      if (endFrame != null && want >= endFrame) { stopVidPlay(); return; }
-      if (want >= last) { draw(last); stopVidPlay(); return; }
+      if (endFrame != null && want >= endFrame) {
+        stopVidPlay();
+        return;
+      }
+      if (want >= last) {
+        draw(last);
+        stopVidPlay();
+        return;
+      }
       draw(want);
     } else draw(n0);
     raf = requestAnimationFrame(tick);
@@ -161,7 +236,10 @@ function draw(want: number) {
   if (!pick) return;
   const c = canvas;
   if (c) {
-    if (c.width !== pick.bmp.width || c.height !== pick.bmp.height) { c.width = pick.bmp.width; c.height = pick.bmp.height; }
+    if (c.width !== pick.bmp.width || c.height !== pick.bmp.height) {
+      c.width = pick.bmp.width;
+      c.height = pick.bmp.height;
+    }
     c.getContext("2d")?.drawImage(pick.bmp, 0, 0);
   }
   pick.bmp.close();
@@ -190,75 +268,138 @@ async function waitBox(my: number) {
   return null;
 }
 
-async function startMpv(movie: string, t: VidTable, fr: Framerate, n0: number, aud: AudSrc | null, h: number, o: PlayOpts) {
+async function startMpv(
+  movie: string,
+  t: VidTable,
+  fr: Framerate,
+  n0: number,
+  aud: AudSrc | null,
+  h: number,
+  o: PlayOpts,
+) {
   const my = ++run;
   const last = (fr.count || t.times.length) - 1;
   if (n0 >= last) return;
-  engine = "mpv"; mpvTable = t; mpvFr = fr; shown = n0;
+  engine = "mpv";
+  mpvTable = t;
+  mpvFr = fr;
+  shown = n0;
   // เสียงของหน้าแก้ซับหยุดก่อน mpv เล่นเสียงเอง · จดเลขรอบไว้ ถ้ามีการสั่งเล่นเสียงอย่างอื่น ภาพหยุดตาม
   stopPlay();
   const myAud = playRun();
   set({ playing: true, frame: n0, err: "", engine: "mpv" });
   const g = await waitBox(my);
   if (run !== my) return;
-  if (!g) { stopVidPlay(); return; }
-  let audioFf: number | null = null, audioFile: string | null = null;
+  if (!g) {
+    stopVidPlay();
+    return;
+  }
+  let audioFf: number | null = null,
+    audioFile: string | null = null;
   if (aud) {
     if (aud.path !== movie) audioFile = aud.path;
-    else { const m = /^0:(\d+)$/.exec(aud.map); if (m) audioFf = Number(m[1]); }
+    else {
+      const m = /^0:(\d+)$/.exec(aud.map);
+      if (m) audioFf = Number(m[1]);
+    }
   }
   let sub: string | null = null;
-  try { sub = await o.sub(); } catch { sub = null; }
+  try {
+    sub = await o.sub();
+  } catch {
+    sub = null;
+  }
   if (run !== my) return;
   let vol = getVolume();
   try {
     // ตัวตรวจจำลองว่าเปิด mpv ไม่ได้ (รุ่นทดสอบเท่านั้น) ดูว่าเล่นแบบ Aegisub แทนจริง
-    if (import.meta.env.DEV && (window as unknown as { __mpvFail?: string }).__mpvFail) throw new Error((window as unknown as { __mpvFail: string }).__mpvFail);
+    if (import.meta.env.DEV && (window as unknown as { __mpvFail?: string }).__mpvFail)
+      throw new Error((window as unknown as { __mpvFail: string }).__mpvFail);
     // หน้าดูหนังเอา mpv ไปใช้ต่อ หน้านี้หยุดโดยไม่ปิดไฟล์ของหน้านั้น (BUGS ข้อ 170 ขั้น 2)
     claimMpv("subedit", () => stopVidPlay(false, true));
-    await vidApi.mpvPlay({ movie, t0: seekOf(t, n0), audioFf, audioFile, sub, subDelay: mpvDelay(t, o.delayMs), ...g, volume: mpvVol(vol) });
+    await vidApi.mpvPlay({
+      movie,
+      t0: seekOf(t, n0),
+      audioFf,
+      audioFile,
+      sub,
+      subDelay: mpvDelay(t, o.delayMs),
+      ...g,
+      volume: mpvVol(vol),
+    });
   } catch (e) {
     if (run !== my) return;
     // เปิด mpv ไม่ได้ เล่นแบบ Aegisub แทน แล้วบอกเหตุผลใต้ภาพ
     set({ playing: false, engine: null });
-    return startAegisub(movie, t, fr, n0, aud, h, `เล่นด้วย mpv ไม่ได้ จึงเล่นแบบ Aegisub แทน (${String(e)})`, o.endFrame, o.endMs);
+    return startAegisub(
+      movie,
+      t,
+      fr,
+      n0,
+      aud,
+      h,
+      `เล่นด้วย mpv ไม่ได้ จึงเล่นแบบ Aegisub แทน (${String(e)})`,
+      o.endFrame,
+      o.endMs,
+    );
   }
   // รอบนี้ถูกแทนระหว่างรอ mpv · ถ้ารอบใหม่เล่นด้วย mpv อยู่ ห้ามหยุด mpv ทับรอบใหม่ (คำสั่งเล่นของรอบใหม่ต่อคิวอยู่หลังรอบนี้)
-  if (run !== my) { if (!(st.playing && engine === "mpv")) void vidApi.mpvStop(true).catch(() => {}); return; }
+  if (run !== my) {
+    if (!(st.playing && engine === "mpv")) void vidApi.mpvStop(true).catch(() => {});
+    return;
+  }
   let geo: MpvRect | null = g;
   let busy = false;
   timer = window.setInterval(() => {
     if (run !== my || busy) return;
-    if (playRun() !== myAud) { stopVidPlay(true); return; }
+    if (playRun() !== myAud) {
+      stopVidPlay(true);
+      return;
+    }
     const ng = mpvGeom();
-    if (!ng) { stopVidPlay(); return; }
+    if (!ng) {
+      stopVidPlay();
+      return;
+    }
     if (!sameGeom(ng, geo)) {
       // ของทับกรอบ ภาพของ mpv ซ่อน ขึ้นภาพนิ่งของเฟรมนั้นแทน · ของที่ทับปิดแล้ว ภาพนิ่งออก mpv กลับมาแสดง (BUGS ข้อ 134 ข้อ ②)
-      if (!ng.show && geo?.show !== false) void mpvStill().then((p) => { if (run === my && p) set({ still: p }); });
+      if (!ng.show && geo?.show !== false)
+        void mpvStill().then((p) => {
+          if (run === my && p) set({ still: p });
+        });
       if (ng.show && st.still) set({ still: null });
-      geo = ng; void vidApi.mpvRect(ng).catch(() => {});
+      geo = ng;
+      void vidApi.mpvRect(ng).catch(() => {});
     }
     const v = getVolume();
-    if (v !== vol) { vol = v; void vidApi.mpvVolume(mpvVol(v)).catch(() => {}); }
+    if (v !== vol) {
+      vol = v;
+      void vidApi.mpvVolume(mpvVol(v)).catch(() => {});
+    }
     busy = true;
-    vidApi.mpvState().then((s) => {
-      busy = false;
-      if (run !== my) return;
-      if (s.t != null) {
-        const n = mpvFrame(t, fr, s.t);
-        // เล่นเฉพาะบรรทัด ถึงเฟรมจบแล้วหยุด ภาพอยู่ที่เฟรมสุดท้ายก่อนเฟรมจบ (ถามสถานะทุก 50 ms จึงเลยไปได้หนึ่งสองเฟรม)
-        if (o.endFrame != null && n >= o.endFrame) {
-          const end = Math.max(n0, o.endFrame - 1);
-          stopVidPlay(false, true);
-          void vidApi.mpvStop(true).catch(() => {});
-          seek(end);
-          return;
+    vidApi.mpvState().then(
+      (s) => {
+        busy = false;
+        if (run !== my) return;
+        if (s.t != null) {
+          const n = mpvFrame(t, fr, s.t);
+          // เล่นเฉพาะบรรทัด ถึงเฟรมจบแล้วหยุด ภาพอยู่ที่เฟรมสุดท้ายก่อนเฟรมจบ (ถามสถานะทุก 50 ms จึงเลยไปได้หนึ่งสองเฟรม)
+          if (o.endFrame != null && n >= o.endFrame) {
+            const end = Math.max(n0, o.endFrame - 1);
+            stopVidPlay(false, true);
+            void vidApi.mpvStop(true).catch(() => {});
+            seek(end);
+            return;
+          }
+          shown = n;
+          if (st.frame !== n) set({ frame: n });
         }
-        shown = n;
-        if (st.frame !== n) set({ frame: n });
-      }
-      if (s.eof) stopVidPlay();
-    }, () => { busy = false; });
+        if (s.eof) stopVidPlay();
+      },
+      () => {
+        busy = false;
+      },
+    );
   }, 50);
 }
 
@@ -269,4 +410,8 @@ export function mpvSubUpdate(sub: string | null, t: VidTable, delayMs: number) {
 }
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ
-if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __vidPlay: () => ({ ...st, queue: queue.length }), __vidPlayStop: () => stopVidPlay() });
+if (import.meta.env.DEV)
+  Object.assign(window as unknown as Record<string, unknown>, {
+    __vidPlay: () => ({ ...st, queue: queue.length }),
+    __vidPlayStop: () => stopVidPlay(),
+  });

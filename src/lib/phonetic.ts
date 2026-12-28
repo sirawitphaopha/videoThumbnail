@@ -7,27 +7,53 @@
 
 const PAIRS: [string, string][] = [
   // เสียงกักหน้า ch ก่อน (Mitchi เป็น Michi)
-  ["tch", "ch"], ["cch", "ch"],
+  ["tch", "ch"],
+  ["cch", "ch"],
   // เสียงควบ
-  ["jya", "zya"], ["jyu", "zyu"], ["jyo", "zyo"],
-  ["sha", "sya"], ["shu", "syu"], ["sho", "syo"],
-  ["cha", "tya"], ["chu", "tyu"], ["cho", "tyo"],
-  ["ja", "zya"], ["ju", "zyu"], ["jo", "zyo"],
+  ["jya", "zya"],
+  ["jyu", "zyu"],
+  ["jyo", "zyo"],
+  ["sha", "sya"],
+  ["shu", "syu"],
+  ["sho", "syo"],
+  ["cha", "tya"],
+  ["chu", "tyu"],
+  ["cho", "tyo"],
+  ["ja", "zya"],
+  ["ju", "zyu"],
+  ["jo", "zyo"],
   // เฮปเบิร์นเป็นคุนเร
-  ["shi", "si"], ["chi", "ti"], ["tsu", "tu"], ["fu", "hu"], ["ji", "zi"],
+  ["shi", "si"],
+  ["chi", "ti"],
+  ["tsu", "tu"],
+  ["fu", "hu"],
+  ["ji", "zi"],
 ];
 const VOWEL = /[aiueo]/;
 
 /** กุญแจเสียงของหนึ่งคำ · loose = โหมดช่องค้นหา ยุบพยัญชนะซ้ำเพิ่ม */
 export function soundWord(word: string, loose = false): string {
-  let s = word.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]/g, "");
+  let s = word
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z]/g, "");
   for (const [a, b] of PAIRS) s = s.split(a).join(b);
   // เสียงยาว · oh ยุบเฉพาะไม่ตามด้วยสระ Satoh เป็น sato แต่ Koharu คงเดิม
   let out = "";
   for (let i = 0; i < s.length; i++) {
-    const c = s[i], n = s[i + 1] ?? "";
-    if ((c === "o" && (n === "u" || n === "o")) || (c === "u" && n === "u")) { out += c; i++; continue; }
-    if (c === "o" && n === "h" && !VOWEL.test(s[i + 2] ?? "")) { out += c; i++; continue; }
+    const c = s[i],
+      n = s[i + 1] ?? "";
+    if ((c === "o" && (n === "u" || n === "o")) || (c === "u" && n === "u")) {
+      out += c;
+      i++;
+      continue;
+    }
+    if (c === "o" && n === "h" && !VOWEL.test(s[i + 2] ?? "")) {
+      out += c;
+      i++;
+      continue;
+    }
     out += c;
   }
   // m หน้า b p m เป็น n (Namba กับ Nanba · Homma กับ Honma)
@@ -39,17 +65,25 @@ export function soundWord(word: string, loose = false): string {
 
 /** กุญแจเสียงทั้งชื่อ คำเรียงตามเดิม */
 export function soundKey(name: string, loose = false): string {
-  return name.trim().split(/\s+/).map((w) => soundWord(w, loose)).filter(Boolean).join(" ");
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((w) => soundWord(w, loose))
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** ระยะแก้ตัวอักษรแบบสลับตัวติดกันนับหนึ่ง (Damerau แบบจำกัด) */
 function editDist(a: string, b: string): number {
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
   for (let i = 1; i <= a.length; i++) {
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
     }
   }
   return d[a.length][b.length];
@@ -64,7 +98,9 @@ export function soundMatch(query: string, name: string): 0 | 1 | 2 {
   if (!qs.length || !ns.length) return 0;
   if (qs.every((q) => ns.some((n) => n.startsWith(q)))) return 2;
   // พิมพ์ผิด คำยาว 3 ตัวขึ้นไปผิดได้ 1 ตัว (สลับตัวติดกันนับหนึ่ง) คำยาว 8 ตัวขึ้นไปผิดได้ 2 ตัว
-  const near = (q: string, n: string) => q.length >= 3 && editDist(q, n.slice(0, Math.max(q.length, Math.min(n.length, q.length + 1)))) <= (q.length >= 8 ? 2 : 1);
+  const near = (q: string, n: string) =>
+    q.length >= 3 &&
+    editDist(q, n.slice(0, Math.max(q.length, Math.min(n.length, q.length + 1)))) <= (q.length >= 8 ? 2 : 1);
   if (qs.every((q) => ns.some((n) => n.startsWith(q) || near(q, n)))) return 1;
   return 0;
 }

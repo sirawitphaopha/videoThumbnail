@@ -17,6 +17,27 @@ const hitShown = (p) =>
     return !!h && h.top >= b.top && h.bottom <= b.bottom;
   });
 
+/** รอจนช่องโค้ดหยุดเลื่อนและมีบรรทัดวาดแล้ว ไม่เกินห้าวินาที (BUGS ข้อ 1298.1) */
+const settled = async (p) => {
+  const at = () =>
+    p.evaluate(() => {
+      const e = document.querySelector(".fc-codescroll"),
+        b = e.getBoundingClientRect();
+      return [
+        Math.round(e.scrollTop),
+        document.elementsFromPoint(b.left + 60, b.top + b.height / 2).some((x) => x.closest?.(".fc-line")),
+      ];
+    });
+  await p.waitForTimeout(350);
+  let was = await at();
+  for (let i = 0; i < 30; i++) {
+    await p.waitForTimeout(150);
+    const now = await at();
+    if (now[1] && now[0] === was[0]) return;
+    was = now;
+  }
+};
+
 async function buttons({ ROOT, open, check, shot }) {
   const p = await open(2560, 1392),
     src = readFileSync(join(ROOT, PADDLE), "utf8").replace(/\r\n/g, "\n"),
@@ -122,10 +143,22 @@ async function longest({ ROOT, open, check, cards }) {
   const t0 = Date.now();
   await tabTo(p, "โค้ด");
   await p.waitForSelector(`[data-fc-code='${path}']`);
-  const ms = Date.now() - t0;
+  const first = Date.now() - t0;
+  // เปิดครั้งแรกรวมเวลาอ่านก้อนโค้ดจากเซิร์ฟเวอร์ทดสอบ วัดการวาดจากครั้งที่สอง
+  await tabTo(p, "ภาพรวม");
+  await p.waitForTimeout(200);
+  const t1 = Date.now();
+  await tabTo(p, "โค้ด");
+  await p.waitForSelector(`[data-fc-code='${path}']`);
+  const ms = Date.now() - t1;
   await p.waitForTimeout(400);
   const drawn = await lines(p).count();
-  check(`ไฟล์ยาวสุด ${n} บรรทัด วาดเฉพาะใกล้จอ ไม่ค้าง`, drawn > 20 && drawn < 400 && ms < 6000, [path, drawn, ms]);
+  check(`ไฟล์ยาวสุด ${n} บรรทัด วาดเฉพาะใกล้จอ ไม่ค้าง`, drawn > 20 && drawn < 400 && ms < 3000 && first < 30000, [
+    path,
+    drawn,
+    ms,
+    first,
+  ]);
   const width = () => p.evaluate(() => document.querySelector(".fc-codescroll").scrollWidth);
   await p.locator(".fc-find input").fill("e");
   await p.waitForTimeout(300);
@@ -145,9 +178,11 @@ async function longest({ ROOT, open, check, cards }) {
     (await p.locator(".fc-where").innerText()) === "ไม่เจอ" && (await p.locator("[data-fc-tool=next]").isDisabled()),
   );
   await p.locator(".fc-find input").fill("");
+  // ล้างคำค้นแล้วทั้งไฟล์จัดใหม่ แผนที่วัดจากของเดิมได้ถ้ากดทันที รอให้จัดเสร็จเหมือนคนใช้
+  await settled(p);
   const map = await p.locator("[data-fc-map]").boundingBox();
   await p.mouse.click(map.x + map.width / 2, map.y + map.height * 0.6);
-  await p.waitForTimeout(350);
+  await settled(p);
   const blank = () =>
     p.evaluate(() => {
       const b = document.querySelector(".fc-codescroll").getBoundingClientRect();

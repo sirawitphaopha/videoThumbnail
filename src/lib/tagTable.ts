@@ -19,15 +19,34 @@ export const TAG_SHOWS: { value: TagShow; label: string; pass: (g: TagGroup, c: 
 ];
 
 /** คำที่คนเรียกหมวดนี้ แต่ไม่อยู่ในชื่อหมวด */
-const CAT_WORDS: Record<string, string> = { kink: "ของเล่น เซ็กซ์ทอย", look: "สีผม ทรงผม", role: "อาชีพ ชุด คอสเพลย์", scene: "ที่เกิดเหตุ", format: "คุณภาพ ความละเอียด" };
-const textOf = (g: TagGroup) => [g.name, g.meaning, ...g.words, ...(g.hints ?? []), catLabel(g.cat), CAT_WORDS[g.cat ?? ""] ?? ""].join("\n");
+const CAT_WORDS: Record<string, string> = {
+  kink: "ของเล่น เซ็กซ์ทอย",
+  look: "สีผม ทรงผม",
+  role: "อาชีพ ชุด คอสเพลย์",
+  scene: "ที่เกิดเหตุ",
+  format: "คุณภาพ ความละเอียด",
+};
+const textOf = (g: TagGroup) =>
+  [g.name, g.meaning, ...g.words, ...(g.hints ?? []), catLabel(g.cat), CAT_WORDS[g.cat ?? ""] ?? ""].join("\n");
 
-export type TagView = { list: TagGroup[]; /** คำที่ใช้ค้นจริง */ used: string; swapped: boolean; /** จำนวนต่อหมวดหลังค้นและกรอง */ per: Map<string, number> };
+export type TagView = {
+  list: TagGroup[];
+  /** คำที่ใช้ค้นจริง */ used: string;
+  swapped: boolean;
+  /** จำนวนต่อหมวดหลังค้นและกรอง */ per: Map<string, number>;
+};
 export function viewTags(groups: TagGroup[], o: { q: string; show: TagShow; sort: TagSort }, c: TagCount): TagView {
   const pass = TAG_SHOWS.find((x) => x.value === o.show)!.pass;
-  const r = searchByName(groups.filter((g) => pass(g, c)), o.q, textOf);
+  const r = searchByName(
+    groups.filter((g) => pass(g, c)),
+    o.q,
+    textOf,
+  );
   // แบ่งตามหมวดเสมอ การเรียงมีผลข้างในหมวด (BUGS ข้อ 584.158)
-  const list = [...r.items].sort((a, b) => catOrder(a.cat) - catOrder(b.cat) || (o.sort === "count" ? c.n(b) - c.n(a) : 0) || a.name.localeCompare(b.name));
+  const list = [...r.items].sort(
+    (a, b) =>
+      catOrder(a.cat) - catOrder(b.cat) || (o.sort === "count" ? c.n(b) - c.n(a) : 0) || a.name.localeCompare(b.name),
+  );
   const per = new Map<string, number>();
   for (const g of list) per.set(catLabel(g.cat), (per.get(catLabel(g.cat)) ?? 0) + 1);
   return { list, used: r.used, swapped: r.swapped, per };

@@ -9,7 +9,10 @@ export default function OnlineOffHint(p: { err: string; onSettings?: () => void 
   return (
     <span className="jl-offhint" data-online-off>
       <span className="toolbad">{p.err}</span>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={p.onSettings} data-online-off-go><IcSettings size={13} />ไปตั้งค่า</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={p.onSettings} data-online-off-go>
+        <IcSettings size={13} />
+        ไปตั้งค่า
+      </button>
     </span>
   );
 }

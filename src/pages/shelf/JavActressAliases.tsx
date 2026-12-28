@@ -25,10 +25,11 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
   const known = useMemo(() => {
     const me = aliasKey(p.name);
     const out = new Set<string>();
-    for (const m of Object.values(p.javMap)) for (const a of m.actresses ?? []) {
-      const n = actressLabel(a, mode);
-      if (n && aliasKey(n) !== me) out.add(n);
-    }
+    for (const m of Object.values(p.javMap))
+      for (const a of m.actresses ?? []) {
+        const n = actressLabel(a, mode);
+        if (n && aliasKey(n) !== me) out.add(n);
+      }
     return [...out].sort((a, b) => a.localeCompare(b));
   }, [p.javMap, p.name, mode, aliasTable]); // eslint-disable-line react-hooks/exhaustive-deps
   const addAlias = async () => {
@@ -49,11 +50,35 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
             <span key={a.name} className="javact-alias-chip" data-alias-manual={a.manual || undefined}>
               {a.name}
               {a.manual ? (
-                <button type="button" className="javact-alias-x" title={`เอา ${a.name} ออกจากชื่ออื่น`} aria-label={`เอา ${a.name} ออกจากชื่ออื่น`} onClick={() => void update({ javActressAliases: withoutAlias(aliasTable, a.name) })}>
-                  <Swap L={LuX} c={<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>} />
+                <button
+                  type="button"
+                  className="javact-alias-x"
+                  title={`เอา ${a.name} ออกจากชื่ออื่น`}
+                  aria-label={`เอา ${a.name} ออกจากชื่ออื่น`}
+                  onClick={() => void update({ javActressAliases: withoutAlias(aliasTable, a.name) })}
+                >
+                  <Swap
+                    L={LuX}
+                    c={
+                      <svg
+                        width="10"
+                        height="10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    }
+                  />
                 </button>
               ) : (
-                <span className="javact-alias-src" title="ชื่อนี้มาจากข้อมูลบนเว็บ เอาออกไม่ได้">จากเว็บ</span>
+                <span className="javact-alias-src" title="ชื่อนี้มาจากข้อมูลบนเว็บ เอาออกไม่ได้">
+                  จากเว็บ
+                </span>
               )}
             </span>
           ))}
@@ -66,9 +91,18 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
           placeholder="พิมพ์หรือเลือกชื่ออื่น"
           label="ชื่ออื่นของนักแสดงคนนี้"
           onChange={setAliasIn}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addAlias(); } }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void addAlias();
+            }
+          }}
         />
-        <datalist id="javact-alias-known">{known.map((n) => <option key={n} value={n} />)}</datalist>
+        <datalist id="javact-alias-known">
+          {known.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
         <button
           type="button"
           className={"btn btn-sm btn-ghost" + (aliasIn.trim() ? "" : " javact-alias-off")}
@@ -77,7 +111,8 @@ export default function JavActressAliases(p: { name: string; javMap: Record<stri
           onClick={() => void addAlias()}
         >
           {/* ไอคอนบวกแบบปุ่มเพิ่มของหน้าอื่น (BUGS ข้อ 584.48) */}
-          <IcPlus size={13} />เพิ่มชื่ออื่น
+          <IcPlus size={13} />
+          เพิ่มชื่ออื่น
         </button>
       </div>
     </div>

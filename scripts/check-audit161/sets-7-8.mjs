@@ -211,7 +211,7 @@ T[32] = async (p, check) => {
   );
 };
 T[126] = async (p, check) => {
-  const src = await SRC("src/pages/check/CheckPage.tsx");
+  const src = await SRC("src/pages/check/ResultDialog.tsx");
   check(
     "126 ปุ่มดูกราฟเสียงช่วงนี้ไม่นับช่วงขาดท้ายที่เขียนว่าภาพเสียงจบ",
     src.includes(`spans.find((sp) => !sp.tail && sp.what.includes("เสียง"))`),

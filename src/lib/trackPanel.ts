@@ -10,19 +10,37 @@ const KEY = "ms.trackPanel";
 const subs = new Set<() => void>();
 
 function read(): TrackPanel {
-  try { const v = localStorage.getItem(KEY); return v === "dialog" || v === "side" || v === "under" ? v : TRACK_PANEL_DEFAULT; } catch { return TRACK_PANEL_DEFAULT; }
+  try {
+    const v = localStorage.getItem(KEY);
+    return v === "dialog" || v === "side" || v === "under" ? v : TRACK_PANEL_DEFAULT;
+  } catch {
+    return TRACK_PANEL_DEFAULT;
+  }
 }
 let cur: TrackPanel = read();
 
 /** save=false ใช้กับกรอบมอคอัป สลับแบบให้ดูโดยไม่จำค่า (กรอบมอคอัปใช้ที่เก็บเดียวกับโปรแกรมโหมดพัฒนา จำแล้วค่าของโปรแกรมจะเปลี่ยนตาม) */
 export function setTrackPanel(v: TrackPanel, save = true) {
   cur = v;
-  if (save) try { localStorage.setItem(KEY, v); } catch { /* จำไม่ได้ก็ใช้ค่านี้ไปจนปิดโปรแกรม */ }
+  if (save)
+    try {
+      localStorage.setItem(KEY, v);
+    } catch {
+      /* จำไม่ได้ก็ใช้ค่านี้ไปจนปิดโปรแกรม */
+    }
   subs.forEach((f) => f());
 }
 
 export function useTrackPanel(): TrackPanel {
-  return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => cur);
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => {
+        subs.delete(f);
+      };
+    },
+    () => cur,
+  );
 }
 
 // มอคอัปที่ใช้หน้าจอจริงสลับแบบข้ามกรอบได้ (docs/mockups/batch9-pick.html)

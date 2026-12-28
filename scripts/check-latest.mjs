@@ -93,10 +93,12 @@ const bundled = [
     "Takc",
     "ffmpeg",
   ],
-  okText = `ล่าสุดแล้ว ${bundled.length} `;
+  // เว็บผู้ทำออกรุ่นใหม่ได้ทุกวัน ตรวจว่าหน้าบอกตรงกับที่เทียบได้ ไม่ใช่ว่าต้องล่าสุดทุกตัว (BUGS ข้อ 1298.8)
+  newer = bundled.filter((n) => r1[n]?.startsWith("new | มีรุ่นใหม่")),
+  okText = `ล่าสุดแล้ว ${bundled.length - newer.length} `;
 check(
-  `เช็กเสร็จใน ${secs} วินาที · ตัวที่แนบมาทั้ง ${bundled.length} ตัวเป็นรุ่นล่าสุดตามหน้าเว็บผู้ทำ (flac opusenc lame wavpack Monkey's Audio qaac refalac TAK ffmpeg)`,
-  got && bundled.every((n) => r1[n]?.startsWith("ok | ล่าสุดแล้ว")),
+  `เช็กเสร็จใน ${secs} วินาที · ตัวที่แนบมาทั้ง ${bundled.length} ตัวบอกได้ว่าล่าสุดหรือมีรุ่นใหม่ตามหน้าเว็บผู้ทำ (flac opusenc lame wavpack Monkey's Audio qaac refalac TAK ffmpeg)`,
+  got && bundled.every((n) => newer.includes(n) || r1[n]?.startsWith("ok | ล่าสุดแล้ว")),
   bundled.map((n) => `${n} ${r1[n]}`).join(" · "),
 );
 check(
@@ -105,9 +107,9 @@ check(
   `qaac64 ${r1.qaac64} · fdkaac ${r1.fdkaac}`,
 );
 check(
-  "แถบบนสรุปเวลาที่เช็ก จำนวนล่าสุดแล้วกับยังไม่ได้ใส่ตรงกับแต่ละแถว มีรุ่นใหม่ 0 เช็กไม่ได้ 0",
+  "แถบบนสรุปเวลาที่เช็ก จำนวนล่าสุดแล้วกับยังไม่ได้ใส่ตรงกับแต่ละแถว กับที่มีรุ่นใหม่ เช็กไม่ได้ 0",
   b1.includes(okText) &&
-    b1.includes("มีรุ่นใหม่ 0") &&
+    b1.includes(`มีรุ่นใหม่ ${newer.length}`) &&
     b1.includes(`ยังไม่ได้ใส่ ${apple ? 1 : 2} `) &&
     b1.includes("เช็กไม่ได้ 0"),
   b1,
@@ -186,7 +188,7 @@ await shot("35-เช็กรุ่นล่าสุด-ทุกสถาน�
 await c.evaluate("delete window.__latestSample");
 await c.click("[data-enclatest]");
 await waitFor(
-  "return document.querySelector('[data-enclatest]').innerText === 'เช็กรุ่นล่าสุด' && document.querySelector('[data-latest-bar]').innerText.includes('มีรุ่นใหม่ 0')",
+  "return document.querySelector('[data-enclatest]').innerText === 'เช็กรุ่นล่าสุด' && document.querySelector('[data-latest-bar]').innerText.includes('เมื่อ')",
   90000,
 );
 check("ลบผลจำลองแล้วกดเช็กใหม่ กลับเป็นผลจริงจากเว็บผู้ทำ", (await bar()).includes(okText), await bar());

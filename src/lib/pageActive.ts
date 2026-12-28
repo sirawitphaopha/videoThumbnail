@@ -13,6 +13,8 @@ export const usePageActive = () => useContext(PageActiveCtx);
 export function usePageActiveRef() {
   const active = useContext(PageActiveCtx);
   const ref = useRef(active);
-  useEffect(() => { ref.current = active; }, [active]);
+  useEffect(() => {
+    ref.current = active;
+  }, [active]);
   return ref;
 }

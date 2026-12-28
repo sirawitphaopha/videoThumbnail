@@ -34,14 +34,19 @@ export function zodiacOfBirth(birth: string): Zodiac | null {
   const m = /^\d{4}-(\d{2})-(\d{2})/.exec(birth || "");
   if (!m) return null;
   // เดือนกับวันที่ไม่มีจริง (0000-00-00) ไม่ได้ราศีมังกร (Gemini รอบสอง BUGS ข้อ 584.239)
-  const month = Number(m[1]), day = Number(m[2]);
+  const month = Number(m[1]),
+    day = Number(m[2]);
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   const md = month * 100 + day;
   // หาราศีที่วันเริ่มล่าสุดไม่เกินวันเกิด ก่อน 20 ม.ค. เป็นมังกร
-  let best: Zodiac | null = null, bestFrom = -1;
+  let best: Zodiac | null = null,
+    bestFrom = -1;
   for (const z of ZODIACS) {
     const f = z.from[0] * 100 + z.from[1];
-    if (f <= md && f > bestFrom) { best = z; bestFrom = f; }
+    if (f <= md && f > bestFrom) {
+      best = z;
+      bestFrom = f;
+    }
   }
   return best ?? ZODIACS.find((z) => z.key === "capricorn") ?? null;
 }

@@ -107,7 +107,14 @@ const startCheck = async () => {
 };
 
 await inv("set_settings", {
-  patch: { folders: [DIR], playerPath: "", recheckReminderDays: 30, defaultCheck: "quick", quickCheckOnStart: false },
+  patch: {
+    folders: [DIR],
+    adultFolders: [],
+    playerPath: "",
+    recheckReminderDays: 30,
+    defaultCheck: "quick",
+    quickCheckOnStart: false,
+  },
 });
 if (BUILT) {
   // จดทุกครั้งที่กติกาความปลอดภัยกันของ ตั้งแต่ก่อนหน้าโหลด · ตัวเทสโหลดหน้าใหม่ครั้งเดียวบรรทัดถัดไป จึงครอบทั้งการเทส

@@ -4,7 +4,14 @@
    ความคืบหน้าฟังที่นี่ที่เดียว เปลี่ยนหน้าแล้วยังรับต่อ */
 import { useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { inApp, type ApplyProblem, type ApplyResult, type MovieInfo, type PosterInfo, type PosterProgress } from "./api";
+import {
+  inApp,
+  type ApplyProblem,
+  type ApplyResult,
+  type MovieInfo,
+  type PosterInfo,
+  type PosterProgress,
+} from "./api";
 
 export type Run =
   | { state: "idle" }
@@ -26,7 +33,15 @@ export type PosterJob = {
   name: string | null;
 };
 
-let job: PosterJob = { run: { state: "idle" }, path: null, movie: null, mode: "wrap", poster: null, choice: null, name: null };
+let job: PosterJob = {
+  run: { state: "idle" },
+  path: null,
+  movie: null,
+  mode: "wrap",
+  poster: null,
+  choice: null,
+  name: null,
+};
 const subs = new Set<() => void>();
 
 export function setPosterJob(patch: Partial<PosterJob>) {
@@ -37,11 +52,20 @@ export function getPosterJob() {
   return job;
 }
 export function usePosterJob() {
-  return useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => job);
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => {
+        subs.delete(cb);
+      };
+    },
+    () => job,
+  );
 }
 
 // ตัวตรวจตั้งสถานะงานจำลองได้ (เฉพาะโหมดพัฒนา) ไว้ลองลากไฟล์ระหว่างงานวิ่ง (AUDIT ข้อ 5 · check-result)
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__posterJobLib = { get: getPosterJob, set: setPosterJob };
+if (import.meta.env.DEV)
+  (window as unknown as Record<string, unknown>).__posterJobLib = { get: getPosterJob, set: setPosterJob };
 
 if (inApp) {
   listen<PosterProgress>("poster-progress", (e) => {

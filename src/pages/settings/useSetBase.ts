@@ -14,19 +14,31 @@ import { useTrackPanel } from "../../lib/trackPanel";
 let lastSec = "folders";
 
 export function useSetBase() {
-  const [sec, setSec] = useState(() => { const p = takeSettingsSec(); if (p) lastSec = p; return lastSec; });
+  const [sec, setSec] = useState(() => {
+    const p = takeSettingsSec();
+    if (p) lastSec = p;
+    return lastSec;
+  });
   const trackPanel = useTrackPanel();
   const [tpBig, setTpBig] = useState<{ src: string; rect: DOMRect; name: string } | null>(null);
   // มี libmpv-2.dll ให้ตัวเล่น mpv ไหม (ไม่มี โปรแกรมเล่นแบบ Aegisub แทน)
   const [mpvOk, setMpvOk] = useState<boolean | null>(null);
-  useEffect(() => { if (inApp) vidApi.mpvAvailable().then(setMpvOk, () => setMpvOk(null)); }, []);
-  const goSec = (id: string) => { lastSec = id; setSec(id); document.querySelector("[data-settingsscroll]")?.scrollTo(0, 0); };
+  useEffect(() => {
+    if (inApp) vidApi.mpvAvailable().then(setMpvOk, () => setMpvOk(null));
+  }, []);
+  const goSec = (id: string) => {
+    lastSec = id;
+    setSec(id);
+    document.querySelector("[data-settingsscroll]")?.scrollTo(0, 0);
+  };
   // ปุ่มจากหน้าอื่นสั่งเปิดหัวข้อ เช่นปุ่มดูความจุไดรฟ์บนชั้นวาง (BUGS ข้อ 88) · หน้านี้เปิดค้างแบบซ่อนอยู่ จึงรับผ่านเหตุการณ์
   useEffect(() => {
-    const on = (e: Event) => { takeSettingsSec(); goSec((e as CustomEvent<string>).detail); };
+    const on = (e: Event) => {
+      takeSettingsSec();
+      goSec((e as CustomEvent<string>).detail);
+    };
     window.addEventListener("ms-settings-sec", on);
     return () => window.removeEventListener("ms-settings-sec", on);
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, []);
   const { settings, update } = useSettings();
   const { folders, scan, movies, loaded } = useLibrary();
@@ -48,8 +60,15 @@ export function useSetBase() {
     if (!migrating || !inApp) return;
     let off: (() => void) | undefined;
     let live = true;
-    listen<{ done: number; total: number }>("link-progress", (e) => setMigrateProg(e.payload)).then((u) => { if (live) off = u; else u(); });
-    return () => { live = false; off?.(); setMigrateProg(null); };
+    listen<{ done: number; total: number }>("link-progress", (e) => setMigrateProg(e.payload)).then((u) => {
+      if (live) off = u;
+      else u();
+    });
+    return () => {
+      live = false;
+      off?.();
+      setMigrateProg(null);
+    };
   }, [migrating]);
   const migrate = async () => {
     if (migrating || !settings) return;
@@ -57,12 +76,57 @@ export function useSetBase() {
     try {
       const r = await linkApi.migrate(settings.linkStore);
       setAskMigrate(false);
-      toast({ kind: r.failed ? "warn" : "ok", title: r.failed ? `ย้ายแล้ว ${r.done} เรื่อง และไม่สำเร็จ ${r.failed} เรื่อง` : `ย้ายแล้ว ${r.done} เรื่อง`, detail: "ไฟล์หนังกับรูปต้นฉบับไม่ถูกแตะ" });
+      toast({
+        kind: r.failed ? "warn" : "ok",
+        title: r.failed ? `ย้ายแล้ว ${r.done} เรื่อง และไม่สำเร็จ ${r.failed} เรื่อง` : `ย้ายแล้ว ${r.done} เรื่อง`,
+        detail: "ไฟล์หนังกับรูปต้นฉบับไม่ถูกแตะ",
+      });
       r.notes.forEach((n) => toast({ kind: "warn", title: "มีเรื่องที่ต้องดู", detail: n }));
     } catch (e) {
       toast({ kind: "bad", title: "ย้ายไม่สำเร็จ", detail: String(e) });
-    } finally { setMigrating(false); }
+    } finally {
+      setMigrating(false);
+    }
   };
   /** บันทึกการใช้งาน (พี่กันเสนอ 12 พ.ย. 2569) · อ่านใหม่ทุกครั้งที่เปิดหัวข้อนี้ จำนวนรายการเพิ่มตามงานที่ทำ · bad = อ่านไม่ได้ ต่างจากยังไม่มีรายการ */
-  return { sec, setSec, trackPanel, tpBig, setTpBig, mpvOk, setMpvOk, goSec, settings, update, folders, scan, movies, loaded, drives, toast, skel, removing, setRemoving, icarosHelp, setIcarosHelp, players, setPlayers, tools, setTools, icaros, setIcaros, checking, setChecking, cache, setCache, askMigrate, setAskMigrate, migrating, setMigrating, migrateProg, setMigrateProg, migrate };
+  return {
+    sec,
+    setSec,
+    trackPanel,
+    tpBig,
+    setTpBig,
+    mpvOk,
+    setMpvOk,
+    goSec,
+    settings,
+    update,
+    folders,
+    scan,
+    movies,
+    loaded,
+    drives,
+    toast,
+    skel,
+    removing,
+    setRemoving,
+    icarosHelp,
+    setIcarosHelp,
+    players,
+    setPlayers,
+    tools,
+    setTools,
+    icaros,
+    setIcaros,
+    checking,
+    setChecking,
+    cache,
+    setCache,
+    askMigrate,
+    setAskMigrate,
+    migrating,
+    setMigrating,
+    migrateProg,
+    setMigrateProg,
+    migrate,
+  };
 }

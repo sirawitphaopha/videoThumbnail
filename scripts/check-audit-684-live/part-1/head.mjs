@@ -43,6 +43,7 @@ import {
   row,
   say,
   scanned,
+  setId,
   sleep,
   toasts,
   tryInv,
@@ -57,8 +58,13 @@ await js("location.reload()").catch(() => {});
 await sleep(3000);
 await tryInv("scan_library", {});
 await scanned();
-id = (await inv("get_library")).movies.find((m) => m.path === CROP)?.id;
+// สแกนอาจเริ่มช้ากว่าที่ถาม รอจนหนังขึ้นชั้นจริง (BUGS ข้อ 1298.1)
+for (let i = 0; i < 100 && !id; i++) {
+  id = (await inv("get_library")).movies.find((m) => m.path === CROP)?.id;
+  if (!id) await sleep(300);
+}
 if (!id) throw new Error("หนังทดสอบไม่ขึ้นชั้น");
+setId(id);
 
 export {
   A,

@@ -200,11 +200,13 @@ import { INSPIRED_CRATES, c, check, q, sleep, waitFor } from "./head.mjs";
     "const rows = [...document.querySelectorAll('[data-tech-row]')]; return rows.map((r) => ({ k: r.querySelector('.techtext b').innerText.trim(), img: [...r.querySelectorAll('.techicons img')].map((i) => i.naturalWidth) }));",
   );
   check(
-    "หน้าต่างชุดเทคโนโลยีมี 10 แถว ทุกแถวมีไอคอน รูปโหลดขึ้นครบ (BUGS 236.3.1)",
-    tech.length === 10 &&
+    "หน้าต่างชุดเทคโนโลยีมี 11 แถว ทุกแถวมีไอคอน รูปโหลดขึ้นครบ (BUGS 236.3.1)",
+    tech.length === 11 &&
       tech[0].k === "โครงโปรแกรม" &&
-      tech[9].k === "ตัวช่วยเขียนโปรแกรม" &&
-      tech.filter((t) => t.k !== "ฟอนต์").every((t) => t.img.length > 0 && t.img.every((w) => w > 0)),
+      tech[10].k === "ตัวช่วยเขียนโปรแกรม" &&
+      tech
+        .filter((t) => !["ฟอนต์", "แดชบอร์ดนักแสดง"].includes(t.k))
+        .every((t) => t.img.length > 0 && t.img.every((w) => w > 0)),
     JSON.stringify(tech),
   );
   await c.key("Escape");

@@ -104,16 +104,16 @@ try {
   );
   if (
     await waitFor(
-      `return [...document.querySelectorAll('div')].some((d) => d.style.fontSize === '17px' && d.innerText.includes(${JSON.stringify(NAME.slice(0, 12))}))`,
+      `return [...document.querySelectorAll('.mihead-name')].some((d) => d.innerText.includes(${JSON.stringify(NAME.slice(0, 12))}))`,
       8000,
     )
   ) {
     const h = await q(
-      `const d = [...document.querySelectorAll('div')].find((x) => x.style.fontSize === '17px' && x.innerText.includes(${JSON.stringify(NAME.slice(0, 12))})); const r = document.createRange(); r.selectNodeContents(d); const t = r.getBoundingClientRect(), page = null; return { right: Math.round(t.right), pageRight: innerWidth, docOver: document.documentElement.scrollWidth > innerWidth }`,
+      `const d = [...document.querySelectorAll('.mihead-name')].find((x) => x.innerText.includes(${JSON.stringify(NAME.slice(0, 12))})); const r = document.createRange(); r.selectNodeContents(d); const t = r.getBoundingClientRect(), page = null; return { right: Math.round(t.right), pageRight: innerWidth, docOver: document.documentElement.scrollWidth > innerWidth }`,
     );
     check("หน้าข้อมูลไฟล์ หัวชื่อยาวไม่ล้นขวา ไม่มีแถบเลื่อนแนวนอน", h.right <= h.pageRight && !h.docOver, JSON.stringify(h));
     await c
-      .shot(`${OUT}/34-หน้าข้อมูลไฟล์ชื่อยาว.png`, `div[style*="font-size: 17px"]`, 2)
+      .shot(`${OUT}/34-หน้าข้อมูลไฟล์ชื่อยาว.png`, ".mihead-name", 2)
       .catch((e) => console.log("ถ่ายภาพหน้าข้อมูลไฟล์ไม่ได้", String(e)));
     await q(
       `[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'กลับไปชั้นวาง')?.click(); return 1`,

@@ -2,8 +2,9 @@
    ① เมนูเลือกค่า (ดรอปดาวน์ กล่องการแสดงผล) กดข้างนอกแล้วปิดได้
    ② แผงที่มีงานค้าง (หน้าต่างยืนยันลบ หน้าต่างครอป) กดข้างนอกห้ามปิด
    🚨 ทั้งสองชนิดต้องปิดด้วย Esc ได้เสมอ */
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { usePageActiveRef } from "./pageActive";
+import { useLatestRef } from "./useLatestRef";
 
 /* ชั้นของที่ปิดด้วย Esc · กดหนึ่งครั้งปิดเฉพาะชั้นบนสุด (ชั้นที่เปิดทีหลังสุด)
    เดิมทุกชั้นดักที่หน้าต่างแยกกัน กดครั้งเดียวทำงานทุกตัวตามลำดับที่ลงทะเบียน หน้าต่างแผงลงทะเบียนก่อนดรอปดาวน์ข้างใน
@@ -24,19 +25,21 @@ function onEsc(e: KeyboardEvent) {
 
 /** ปิดด้วยปุ่ม Esc · ดักที่หน้าต่าง ไม่ใช่ที่กล่อง เพราะโฟกัสอาจอยู่ที่ปุ่มข้างนอก · ปิดเฉพาะชั้นบนสุดของหน้าที่เปิดอยู่ */
 export function useEscClose(open: boolean, close: () => void) {
-  const latest = useRef(close);
-  latest.current = close;
+  const latest = useLatestRef(close);
   const pageOn = usePageActiveRef();
   useEffect(() => {
     if (!open) return;
     const layer = { close: () => latest.current(), on: () => pageOn.current };
     escStack.push(layer);
-    if (!escBound) { window.addEventListener("keydown", onEsc); escBound = true; }
+    if (!escBound) {
+      window.addEventListener("keydown", onEsc);
+      escBound = true;
+    }
     return () => {
       const i = escStack.lastIndexOf(layer);
       if (i >= 0) escStack.splice(i, 1);
     };
-  }, [open]);
+  }, [open, latest, pageOn]);
 }
 
 /** กดข้างนอกแล้วปิด · ใช้กับเมนูเลือกค่าเท่านั้น · ดักตอนกดลง ไม่ใช่ตอนปล่อย */
@@ -60,7 +63,10 @@ export function kb(fn: (e: React.SyntheticEvent) => void) {
     role: "button" as const,
     tabIndex: 0,
     onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(e); }
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fn(e);
+      }
     },
   };
 }

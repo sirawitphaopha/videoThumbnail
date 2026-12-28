@@ -200,6 +200,10 @@ const { folders: folders0, coverOrient: orient0 } = (await inv("get_settings")).
 const appDir = dirname((await inv("actlog_info")).dir),
   INAPP = join(appDir, "grab", "audit684");
 let id = null;
+/** ส่วนย่อยหาหนังทดสอบเจอแล้วบอกตัวกลาง ตัวแปรที่ส่งออกแก้จากไฟล์อื่นไม่ได้ (BUGS ข้อ 1298) */
+export const setId = (v) => {
+  id = v;
+};
 
 const movie = async () => (await inv("get_library")).movies.find((m) => m.id === id);
 const linked = async (o) => ((await movie()).linked ?? []).find((l) => l.orient === o);

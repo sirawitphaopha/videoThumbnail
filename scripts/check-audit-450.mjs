@@ -124,7 +124,7 @@ const rn = rd(J + "rename.rs") + rd(J + "rename/names.rs"); // แยกไฟ�
 const rh = rd(J + "rename_history.rs");
 check(
   "ข้อ 29 ย้อนชื่อแล้วจดไฟล์ที่ข้ามไว้ กดย้อนซ้ำได้",
-  slice(rh, "fn undo_now(", "\n}\n").includes("batch.pairs = left.clone();") &&
+  slice(rh, "fn undo_now(", "\n}\n").includes("batch.pairs.clone_from(&left);") &&
     !slice(rh, "fn undo_now(", "\n}\n").includes("remove_file"),
   null,
 );
@@ -151,16 +151,16 @@ check(
 const ff = rd(J + "fetch_files.rs");
 check(
   "ข้อ 32 แคชปกตั้งชื่อตามลิงก์ เช็กว่าเป็นรูปจริง ไม่เก็บ Now Printing",
-  ff.includes("cover_cache_name(&code, &url)") &&
+  ff.includes("cover_cache_name(code, &url)") &&
     ff.includes("image_dims(&dest).is_ok()") &&
-    ff.includes("fetch_image(&url, &dest, &proxy, true)"),
+    ff.includes("fetch_image(&url, &dest, &proxy, want_wide)"),
   null,
 );
-const fe = rd(J + "fetch.rs"),
-  fh = rd(J + "fetch_html.rs");
+const fe = rd(J + "fetch.rs");
 check(
   "ข้อ 33 MGStage อ่านรหัสจากแถว 品番 แล้วเช็กกับรหัสที่ขอ",
-  fh.includes('key.contains("品番")') && rd(J + "fetch_sites.rs").includes('checked_code(m, code, "MGStage")'),
+  rd(J + "fetch_mgstage.rs").includes('key.contains("品番")') &&
+    rd(J + "fetch_sites.rs").includes('checked_code(m, code, "MGStage")'),
   null,
 );
 check(

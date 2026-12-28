@@ -120,6 +120,11 @@ const nav = (t) =>
 await nav("คลังหนังผู้ใหญ่");
 await p.waitForSelector("[data-jav-bar]");
 await p.waitForTimeout(500);
+// ปิดแบ่งตามวันขาย (BUGS ข้อ 1024) ไม่งั้นชั้นเรียงตามวันก่อนค่าที่เลือก
+if (await p.evaluate(() => document.querySelector("[data-jav-byday]")?.getAttribute("aria-pressed") === "true")) {
+  await p.click("[data-jav-byday]:visible");
+  await p.waitForTimeout(400);
+}
 // สลับหน้าแล้วไม่โหลดใหม่ (BUGS ข้อ 359) ชั้นวางสองหน้าค้างอยู่ใน DOM ได้ อ่านเฉพาะของที่มองเห็น
 const order = () =>
   p.evaluate(

@@ -12,15 +12,24 @@ export function runFits(list: FitJob[]) {
   while (live.length) live = live.filter((g) => !g.next().done);
 }
 
-const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
-  const list: FitJob[] = [];
-  for (const e of entries) { const f = jobs.get(e.target); if (f) list.push(f); }
-  if (list.length) runFits(list);
-});
+const ro =
+  typeof ResizeObserver === "undefined"
+    ? null
+    : new ResizeObserver((entries) => {
+        const list: FitJob[] = [];
+        for (const e of entries) {
+          const f = jobs.get(e.target);
+          if (f) list.push(f);
+        }
+        if (list.length) runFits(list);
+      });
 
 /** จัดครั้งแรกก่อนจอวาด และทุกครั้งที่ at เปลี่ยนขนาด · at ควรเป็นกล่องที่สูงไม่เปลี่ยนตามผลของงาน ไม่งั้นเบราว์เซอร์เตือนว่าวัดวน */
 export function watchFit(at: Element, job: FitJob): () => void {
   jobs.set(at, job);
   ro?.observe(at);
-  return () => { jobs.delete(at); ro?.unobserve(at); };
+  return () => {
+    jobs.delete(at);
+    ro?.unobserve(at);
+  };
 }

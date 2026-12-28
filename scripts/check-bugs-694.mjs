@@ -381,7 +381,7 @@ for (const size of [
       list: d.querySelector(".fmb-list").clientHeight,
     };
   });
-  check(`697 จำนวนที่จัดแล้วกับรายชื่อตรงข้อมูล ${at}`, r.done.startsWith(String(done)) && r.rows === done, {
+  check(`697 จำนวนที่จัดแล้วกับรายชื่อตรงข้อมูล ${at}`, r.done.startsWith(done.toLocaleString("en-US")) && r.rows === done, {
     จัดแล้ว: r.done,
     แถว: r.rows,
   });

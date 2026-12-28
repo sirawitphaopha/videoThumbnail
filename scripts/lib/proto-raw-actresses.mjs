@@ -28,7 +28,11 @@ const deepActresses = (o) => {
 
 const READ = {
   FANZA: (t) =>
-    (parse(t)?.data?.ppvContent?.actresses ?? []).map((a) => ({ img: imgKey(a.imageUrl), kanji: a.name ?? "", kana: a.nameRuby ?? "" })),
+    (parse(t)?.data?.ppvContent?.actresses ?? []).map((a) => ({
+      img: imgKey(a.imageUrl),
+      kanji: a.name ?? "",
+      kana: a.nameRuby ?? "",
+    })),
   "r18.dev": (t) =>
     (parse(t)?.actresses ?? []).map((a) => ({
       id: a.id,
@@ -38,7 +42,12 @@ const READ = {
       romaji: a.name_romaji ?? a.name ?? "",
     })),
   libredmm: (t) =>
-    deepActresses(parse(t)).map((a) => ({ id: a.id, img: imgKey(a.image_url), kanji: a.name ?? "", kana: a.ruby ?? "" })),
+    deepActresses(parse(t)).map((a) => ({
+      id: a.id,
+      img: imgKey(a.image_url),
+      kanji: a.name ?? "",
+      kana: a.ruby ?? "",
+    })),
   Jav321: (t) => {
     const seen = new Map();
     for (const m of t.matchAll(/href="\/star\/(\d+)\/\d+"[^>]*>([^<]+)</g))

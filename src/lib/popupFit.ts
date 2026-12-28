@@ -3,6 +3,8 @@
    ห้ามเขียน top: calc(100% + 6px) หรือ maxHeight ตายตัวในของที่กางเอง
    กล่องที่กางต้องติดคลาส pop-in เสมอ ทั้งเพื่อแอนิเมชันและให้คำสั่งตรวจหาเจอ */
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLatestRef } from "./useLatestRef";
+import { useOnChange } from "./useOnChange";
 
 const GAP = 12;
 
@@ -20,7 +22,8 @@ export type Placement = { up: boolean; max: number };
 /** ขอบบนกับขอบล่างที่กล่องที่กางเห็นได้จริง · กล่องที่ตัดของล้น (แผงขวา หน้าต่างซ้อน กล่องเลื่อน) ที่ครอบอยู่ตัดของที่กางแบบวางในกล่องด้วย
     เดิมวัดถึงขอบหน้าต่างอย่างเดียว รายการภาษาในแผงขวาโดนตัดส่วนล่างราว 200 px (AUDIT 12 พ.ย. 2569 ข้อ 18) */
 function clipEdges(el: HTMLElement): { top: number; bottom: number } {
-  let top = visibleTop(), bottom = window.innerHeight;
+  let top = visibleTop(),
+    bottom = window.innerHeight;
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
     const o = getComputedStyle(p).overflowY;
     if (o === "visible") continue;
@@ -49,7 +52,10 @@ export function useDropPlacement(
       const r = wrap.getBoundingClientRect();
       const need = panel.scrollHeight;
       // กล่องที่วางแบบลอยบนสุดของหน้า (fixed) ไม่โดนกล่องที่ครอบตัด วัดถึงขอบหน้าต่าง · แบบวางในกล่องวัดถึงขอบกล่องที่ตัดของล้น
-      const edge = getComputedStyle(panel).position === "fixed" ? { top: visibleTop(), bottom: window.innerHeight } : clipEdges(wrap);
+      const edge =
+        getComputedStyle(panel).position === "fixed"
+          ? { top: visibleTop(), bottom: window.innerHeight }
+          : clipEdges(wrap);
       const below = edge.bottom - r.bottom - GAP;
       const above = r.top - edge.top - GAP;
       const up = need > below && above > below;
@@ -87,7 +93,8 @@ export function dropStyle(place: Placement) {
    ตัวนี้วัดขอบซ้ายขวาที่เห็นได้จริง (กล่องที่ครอบซึ่งตัดของล้นแนวนอน เช่นกรอบหน้าที่อยู่ขวาของเมนูซ้าย) แล้วขยับกล่องเข้ามา */
 const SIDE_GAP = 8;
 function sideEdges(el: HTMLElement): { left: number; right: number } {
-  let left = 0, right = window.innerWidth;
+  let left = 0,
+    right = window.innerWidth;
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
     if (getComputedStyle(p).overflowX === "visible") continue;
     const r = p.getBoundingClientRect();
@@ -99,19 +106,31 @@ function sideEdges(el: HTMLElement): { left: number; right: number } {
 export type Side = { left: number } | null;
 /** ตำแหน่งแนวนอนของกล่องที่กาง (กล่องวางแบบ absolute ในกรอบ position relative ที่ครอบปุ่ม) · anchor ขอบที่ยึดเมื่อที่พอ
     คืน left เทียบกับกรอบที่ครอบ · วัดหลังวาดก่อนจอติด ไม่เห็นกระโดด · วัดใหม่เมื่อกล่องเปลี่ยนความกว้างหรือย่อหน้าต่าง */
-export function useSideFit(open: boolean, wrapRef: RefObject<HTMLElement | null>, panelRef: RefObject<HTMLElement | null>, anchor: "left" | "right",
+export function useSideFit(
+  open: boolean,
+  wrapRef: RefObject<HTMLElement | null>,
+  panelRef: RefObject<HTMLElement | null>,
+  anchor: "left" | "right",
   /** ขอบขวาที่ห้ามเลย (ตำแหน่งบนจอ) เช่นดรอปดาวน์ที่ห้ามบังชิ้นข้างขวา (keepLeftOf ของ Dropdown) */
-  limitRight?: () => number | null | undefined): Side {
+  limitRight?: () => number | null | undefined,
+): Side {
   const [side, setSide] = useState<Side>(null);
   const last = useRef<Side>(null);
-  const lim = useRef(limitRight);
-  lim.current = limitRight;
+  const lim = useLatestRef(limitRight);
+  useOnChange([open], () => {
+    if (!open) setSide(null);
+  });
   useLayoutEffect(() => {
-    if (!open) { last.current = null; setSide(null); return; }
+    if (!open) {
+      last.current = null;
+      return;
+    }
     const measure = () => {
-      const wrap = wrapRef.current, panel = panelRef.current;
+      const wrap = wrapRef.current,
+        panel = panelRef.current;
       if (!wrap || !panel) return;
-      const r = wrap.getBoundingClientRect(), w = panel.offsetWidth;
+      const r = wrap.getBoundingClientRect(),
+        w = panel.offsetWidth;
       const e = sideEdges(wrap);
       let x = anchor === "left" ? r.left : r.right - w;
       x = Math.min(x, e.right - SIDE_GAP - w);
@@ -127,9 +146,13 @@ export function useSideFit(open: boolean, wrapRef: RefObject<HTMLElement | null>
     const ro = new ResizeObserver(measure);
     if (panelRef.current) ro.observe(panelRef.current);
     window.addEventListener("resize", measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [open, wrapRef, panelRef, anchor]);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [open, wrapRef, panelRef, anchor, lim]);
   return side;
 }
 /** สไตล์แนวนอนคู่กับ useSideFit · ยังไม่ได้วัดใช้ขอบที่ยึด */
-export const sideStyle = (side: Side, anchor: "left" | "right") => (side ? { left: side.left } : anchor === "left" ? { left: 0 } : { right: 0 });
+export const sideStyle = (side: Side, anchor: "left" | "right") =>
+  side ? { left: side.left } : anchor === "left" ? { left: 0 } : { right: 0 };

@@ -3,7 +3,9 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const [owner, port] = process.argv.slice(2).map(Number);
+const [owner, port] = process.argv.slice(2, 4).map(Number);
+// ต้องตั้งก่อนอ่าน settings-guard.mjs ที่นั่นหาไฟล์จากโฟลเดอร์ชั่วคราว
+if (process.argv[4]) process.env.TEMP = process.env.TMP = process.argv[4];
 process.env.CDP_PORT = String(port);
 const { connect, sleep } = await import("./cdp-client.mjs");
 const { DIR, alive, fileOf, restore } = await import("./settings-guard.mjs");

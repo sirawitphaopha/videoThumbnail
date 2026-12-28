@@ -15,8 +15,8 @@ const check = (name, ok, note = "") => {
   console.log(`${ok ? "✅" : "❌"} ${name}${note !== "" ? " · " + note : ""}`);
 };
 const measure = () =>
-  q(`const w = document.querySelector('[data-table]'), t = w.querySelector('table'), r = (e) => e.getBoundingClientRect();
-  const rows = [...t.querySelectorAll('tbody tr')];
+  q(`const w = document.querySelector('[data-pageslot=shelf] [data-table]'), t = w.querySelector('table'), r = (e) => e.getBoundingClientRect();
+  const rows = [...t.querySelectorAll('tbody tr')].filter((x) => x.querySelector('.lv-a')); /* แถวไกลจอเป็นแถวเปล่า (ข้อ 715) */
   const one = (td) => { const on = [...td.querySelectorAll('.lvchip, .lvmore')].filter((x) => x.style.display !== 'none'); return new Set(on.map((x) => Math.round(r(x).top))).size <= 1 && on.every((x) => r(x).right <= r(td).right + 0.5); };
   return { กว้างกรอบ: Math.round(r(w).width), กว้างตาราง: Math.round(r(t).width), ขวาสุดเกิน: Math.round(Math.max(...rows.slice(0, 1).map((x) => r(x.lastElementChild).right)) - r(w).right),
     head: [...t.querySelectorAll('thead th')].map((h) => h.innerText.trim()),
@@ -40,7 +40,8 @@ try {
   await sleep(2500);
   for (
     let i = 0;
-    i < 40 && !(await q("return !!document.querySelector('[data-table] tbody tr');").catch(() => false));
+    i < 40 &&
+    !(await q("return !!document.querySelector('[data-pageslot=shelf] [data-table] tbody tr');").catch(() => false));
     i++
   )
     await sleep(250);
@@ -59,7 +60,7 @@ try {
     await sleep(450);
     for (const panel of [false, true]) {
       if (panel) {
-        await q("document.querySelector('[data-table] tbody tr').click();");
+        await q("document.querySelector('[data-pageslot=shelf] [data-table] tbody tr').click();");
         await sleep(350);
       } else await closePanel();
       const m = await measure();
@@ -84,7 +85,7 @@ try {
         `+0 ${m.ป้ายศูนย์} · ตัดไม่มีจุด ${m.ป้ายตัดไม่มีจุด}`,
       );
       const st = await q(
-        "const r = (e) => e.getBoundingClientRect(); return [...document.querySelectorAll('[data-table] tbody tr')].filter((x) => { const c = x.children[1], s = c.querySelector('.stars'); return !s || r(s).right > r(c).right + 0.5; }).length;",
+        "const r = (e) => e.getBoundingClientRect(); return [...document.querySelectorAll('[data-pageslot=shelf] [data-table] tbody tr')].filter((x) => { const c = x.children[1]; if (!c) return false; const s = c.querySelector('.stars'); return !s || r(s).right > r(c).right + 0.5; }).length;",
       );
       check(`${tag} ดาวใต้ชื่อไม่ล้นช่องชื่อ`, st === 0, st);
       check(
@@ -94,7 +95,7 @@ try {
       );
       if (w === 1280 && !panel) {
         const look =
-          await q(`const css = (e) => e ? getComputedStyle(e).backgroundColor : null; const find = (t) => [...document.querySelectorAll('[data-table] .lvchip')].find((e) => e.textContent.includes(t));
+          await q(`const css = (e) => e ? getComputedStyle(e).backgroundColor : null; const find = (t) => [...document.querySelectorAll('[data-pageslot=shelf] [data-table] .lvchip')].find((e) => e.textContent.includes(t));
           return { H264: css(find('AVC')), HEVC: css(find('HEVC')), AAC: css(find('AAC')), AC3: css(find('AC-3')), SRT: css(find('SRT')), ASS: css(find('ASS')) };`);
         const vals = Object.values(look).filter(Boolean);
         check(
@@ -111,7 +112,7 @@ try {
           "ช่องเสียงบอกภาษา",
           (
             await q(
-              "return [...document.querySelectorAll('[data-table] .lv-a .lvchip')].map((e) => e.textContent).join(' ');",
+              "return [...document.querySelectorAll('[data-pageslot=shelf] [data-table] .lv-a .lvchip')].map((e) => e.textContent).join(' ');",
             )
           ).includes("ไทย"),
           m.ตัวอย่าง[1],
@@ -120,17 +121,17 @@ try {
     }
   }
   // หน้าต่าง 1024 เมนูย่อ เปิดแผงขวา กรอบตารางราว 604 จุด (เคยทำช่องชื่อเหลือ 20 จุด)
-  await q("document.querySelector('[data-table] tbody tr').click();");
+  await q("document.querySelector('[data-pageslot=shelf] [data-table] tbody tr').click();");
   await sleep(300);
   if (!(await q("return !!document.querySelector('.detail');"))) {
-    await q("document.querySelector('[data-table] tbody tr').click();");
+    await q("document.querySelector('[data-pageslot=shelf] [data-table] tbody tr').click();");
     await sleep(300);
   }
   await q("document.querySelector('.navtoggle').click();");
   await sleep(500);
   const mini = await measure();
   const miniStars = await q(
-    "const r = (e) => e.getBoundingClientRect(); return [...document.querySelectorAll('[data-table] tbody tr')].filter((x) => { const c = x.children[1], s = c.querySelector('.stars'); return r(s).right > r(c).right + 0.5; }).length;",
+    "const r = (e) => e.getBoundingClientRect(); return [...document.querySelectorAll('[data-pageslot=shelf] [data-table] tbody tr')].filter((x) => { const c = x.children[1]; if (!c) return false; const s = c.querySelector('.stars'); return r(s).right > r(c).right + 0.5; }).length;",
   );
   check(
     "หน้าต่าง 1024 เมนูย่อ เปิดแผงขวา ช่องชื่อกว้างพอ ดาวไม่ล้น ตารางไม่ตกขอบ",
@@ -159,7 +160,7 @@ try {
       await sleep(150);
     await sleep(150);
     const got = await q(
-      `const b = ${seg(t)}, i = document.querySelector('.lv tbody .th:not(.wide)'), w = document.querySelector('[data-table]'), tb = w.querySelector('table'), last = tb.querySelector('tbody tr').lastElementChild; const cell = i.closest('td').getBoundingClientRect(), ib = i.getBoundingClientRect(); return { กดได้: b.getAttribute('aria-disabled') !== 'true' && !b.disabled, h: Math.round(ib.height), w: Math.round(ib.width), อยู่กลาง: Math.abs((cell.left + cell.width / 2) - (ib.left + ib.width / 2)) < 1.5, ในช่อง: ib.left >= cell.left && ib.right <= cell.right, ล้น: last.getBoundingClientRect().right > w.getBoundingClientRect().right }; `,
+      `const b = ${seg(t)}, i = document.querySelector('.lv tbody .th:not(.wide)'), w = document.querySelector('[data-pageslot=shelf] [data-table]'), tb = w.querySelector('table'), last = tb.querySelector('tbody tr').lastElementChild; const cell = i.closest('td').getBoundingClientRect(), ib = i.getBoundingClientRect(); return { กดได้: b.getAttribute('aria-disabled') !== 'true' && !b.disabled, h: Math.round(ib.height), w: Math.round(ib.width), อยู่กลาง: Math.abs((cell.left + cell.width / 2) - (ib.left + ib.width / 2)) < 1.5, ในช่อง: ib.left >= cell.left && ib.right <= cell.right, ล้น: last.getBoundingClientRect().right > w.getBoundingClientRect().right }; `,
     );
     check(
       `ปุ่ม${t} ในตาราง รูปสูง ${h} จุด อยู่กลางช่อง ตารางไม่ตกขอบ`,
@@ -170,12 +171,15 @@ try {
   }
   await q(`${seg("กลาง")}.click();`);
   await sleep(300);
-  await q("document.querySelector('.lv img.th')?.scrollIntoView({ block: 'center' });");
+  // รูปเล็กโหลดทีหลังแถว รอจนมี
+  for (let i = 0; i < 40 && !(await q("return !!document.querySelector('[data-pageslot=shelf] .lv img.th');")); i++)
+    await sleep(200);
+  await q("document.querySelector('[data-pageslot=shelf] .lv img.th')?.scrollIntoView({ block: 'center' });");
   await sleep(250);
-  await c.hover(".lv img.th");
+  await c.hover("[data-pageslot=shelf] .lv img.th");
   await sleep(350);
   const pop = await q(
-    "const p = document.querySelector('[data-bigpop]'); if (!p) return null; const r = p.getBoundingClientRect(), i = p.querySelector('img'), s = document.querySelector('.lv img.th').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), ในจอ: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, ขึ้นรูป: i.complete && i.naturalWidth > 0, ไม่ทับรูปเล็ก: r.left >= s.right || r.right <= s.left };",
+    "const p = document.querySelector('[data-bigpop]'); if (!p) return null; const r = p.getBoundingClientRect(), i = p.querySelector('img'), s = document.querySelector('[data-pageslot=shelf] .lv img.th').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), ในจอ: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, ขึ้นรูป: i.complete && i.naturalWidth > 0, ไม่ทับรูปเล็ก: r.left >= s.right || r.right <= s.left };",
   );
   check(
     "ชี้รูปในตาราง ขึ้นภาพใหญ่ ไม่ตกจอ ไม่ทับรูปเล็ก",
@@ -187,10 +191,12 @@ try {
   await sleep(250);
   check("เอาเมาส์ออก ภาพใหญ่หาย", await q("return !document.querySelector('[data-bigpop]');"));
   await q(
-    "[...document.querySelectorAll('[data-table] thead button')].find((b) => b.innerText.includes('Subtitle')).click();",
+    "[...document.querySelectorAll('[data-pageslot=shelf] [data-table] thead button')].find((b) => b.innerText.includes('Subtitle')).click();",
   );
   await sleep(200);
-  const sorted = await q("return [...document.querySelectorAll('[data-table] tbody .lv-s')].map((t) => t.innerText);");
+  const sorted = await q(
+    "return [...document.querySelectorAll('[data-pageslot=shelf] [data-table] tbody .lv-s')].map((t) => t.innerText);",
+  );
   check(
     "กดหัวคอลัมน์ Subtitle เรียงได้",
     sorted.join("|") === [...sorted].sort((a, b) => a.localeCompare(b, "th")).join("|"),

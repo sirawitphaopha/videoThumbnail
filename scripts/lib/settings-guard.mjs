@@ -56,7 +56,8 @@ export async function guardSettings(evaluate, port) {
   mkdirSync(DIR, { recursive: true });
   // ShowWindow 0 ซ่อนหน้าต่าง ไม่ใส่แล้วเทสหนึ่งตัวเด้งหน้าต่างดำขึ้นจอหนึ่งบาน (BUGS ข้อ 822)
   // ให้ Windows เปิดตัวเฝ้า ไม่ใช่ลูกของตัวตรวจ · เปิดเป็นลูกแล้วตัวตรวจโดนตัดเวลา ตัวเฝ้าโดนปิดตามไปด้วย ค่าไม่ได้คืน
-  const line = [process.execPath, WATCH, String(process.pid), String(port)].map((x) => `"${x}"`).join(" ");
+  // Windows เปิดให้แล้วตัวเฝ้าได้โฟลเดอร์ชั่วคราวตั้งต้น ไม่ใช่ของตัวตรวจ หาไฟล์ค่าเดิมไม่เจอ ต้องส่งไปด้วย (BUGS ข้อ 1298.1)
+  const line = [process.execPath, WATCH, String(process.pid), String(port), tmpdir()].map((x) => `"${x}"`).join(" ");
   const r = spawnSync(
     "powershell.exe",
     [

@@ -26,7 +26,18 @@ export type AudOpts = {
   /** ความสูงภาพคลื่นเสียง (Aegisub 200 จุด · แคลร์ตั้ง 132 ให้เท่าคอลัมน์ภาพหนัง ตารางเหลือที่ที่หน้าต่าง 1280 × 800) */
   height: number;
 };
-export const AUD_DEFAULT: AudOpts = { autoCommit: false, autoNext: true, autoScroll: true, spectrum: false, medusa: false, link: true, hzoom: 0, vzoom: 50, volume: 50, height: 132 };
+export const AUD_DEFAULT: AudOpts = {
+  autoCommit: false,
+  autoNext: true,
+  autoScroll: true,
+  spectrum: false,
+  medusa: false,
+  link: true,
+  hzoom: 0,
+  vzoom: 50,
+  volume: 50,
+  height: 132,
+};
 
 /** ตัวคูณซูมของแต่ละระดับ (GetZoomLevelFactor ของ Aegisub) */
 export function zoomFactor(level: number) {
@@ -53,25 +64,55 @@ export type Pend = {
   links: { id: number; start: number; end: number }[];
 };
 /** zero เวลาเฟรมแรกของภาพในไฟล์ วินาที · เสียงในหนังเลื่อนให้เวลา 0 ตรงเฟรมแรกของภาพแบบ Aegisub (BUGS ข้อ 115) · ไฟล์เสียงแยกไม่มี */
-export type AudSource = { path: string; map: string; idx: number; name: string; own: boolean; zero?: number | null } | null;
+export type AudSource = {
+  path: string;
+  map: string;
+  idx: number;
+  name: string;
+  own: boolean;
+  zero?: number | null;
+} | null;
 
 type St = { opts: AudOpts; pend: Pend | null; left: number; own: AudSource };
 
 const LS = "se-aud";
-const load = (): AudOpts => { try { const v = JSON.parse(localStorage.getItem(LS) ?? "null"); return v && typeof v === "object" ? { ...AUD_DEFAULT, ...v } : AUD_DEFAULT; } catch { return AUD_DEFAULT; } };
+const load = (): AudOpts => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS) ?? "null");
+    return v && typeof v === "object" ? { ...AUD_DEFAULT, ...v } : AUD_DEFAULT;
+  } catch {
+    return AUD_DEFAULT;
+  }
+};
 
 let st: St = { opts: load(), pend: null, left: 0, own: null };
 const subs = new Set<() => void>();
-function set(p: Partial<St>) { st = { ...st, ...p }; subs.forEach((f) => f()); }
+function set(p: Partial<St>) {
+  st = { ...st, ...p };
+  subs.forEach((f) => f());
+}
 export const getTiming = () => st;
-export const useTiming = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
+export const useTiming = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => st,
+  );
 
 export function setOpt<K extends keyof AudOpts>(k: K, v: AudOpts[K]) {
   const opts = { ...st.opts, [k]: v };
-  try { localStorage.setItem(LS, JSON.stringify(opts)); } catch { /* ไม่มีที่เก็บก็ใช้ได้รอบนี้ */ }
+  try {
+    localStorage.setItem(LS, JSON.stringify(opts));
+  } catch {
+    /* ไม่มีที่เก็บก็ใช้ได้รอบนี้ */
+  }
   set({ opts });
 }
-export const setLeft = (ms: number) => { if (ms !== st.left) set({ left: ms }); };
+export const setLeft = (ms: number) => {
+  if (ms !== st.left) set({ left: ms });
+};
 export const setPend = (p: Pend | null) => set({ pend: p });
 export const setOwnAudio = (s: AudSource) => set({ own: s });
 
@@ -83,13 +124,17 @@ export function rangeOf(ev: { id: number; start: number; end: number }) {
 
 /** ความกว้างภาพคลื่นเสียงตอนนี้ (จุด) · กรอบคลื่นเสียงบอกทุกครั้งที่เปลี่ยน ปุ่มไปที่ช่วงกับคีย์ลัดเลื่อนภาพใช้ */
 let viewW = 600;
-export const setViewW = (v: number) => { viewW = v; };
+export const setViewW = (v: number) => {
+  viewW = v;
+};
 export const getViewW = () => viewW;
 
 /** ให้ช่วง a ถึง b (เวลาของหนัง) อยู่ในภาพ แบบ ScrollTimeRangeInView ของ Aegisub
     เว้นขอบข้างละ 5% · อยู่ในภาพแล้วไม่ขยับ · ใส่ได้ทั้งช่วงจัดกลาง · ยาวกว่าภาพ ให้ขอบที่เห็นอยู่ชิดขอบภาพ */
 export function scrollIntoView(a: number, b: number, widthPx: number, mpp: number) {
-  const w = widthPx * mpp, adj = w / 20, inner = (w * 9) / 10;
+  const w = widthPx * mpp,
+    adj = w / 20,
+    inner = (w * 9) / 10;
   const cl = st.left + adj;
   if (a >= cl && b <= cl + inner) return;
   const len = b - a;
@@ -102,4 +147,5 @@ export function scrollIntoView(a: number, b: number, widthPx: number, mpp: numbe
 }
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__subTiming = { get: () => st, setOpt, setLeft, setPend, setOwnAudio };
+if (import.meta.env.DEV)
+  (window as unknown as Record<string, unknown>).__subTiming = { get: () => st, setOpt, setLeft, setPend, setOwnAudio };

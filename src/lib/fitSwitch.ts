@@ -9,14 +9,17 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
     บวกส่วนที่ลูกโดนบีบ ข้อความที่ถูกตัด (scrollWidth เกิน) กับแถบซูม .hzoom ที่หดต่ำกว่า 200 จุด
     ชิ้นที่หดได้ซ้อนหรือหดลงโดยไม่ล้น scrollWidth ของแถวจึงพิสูจน์ไม่ได้ (กฎ CLAUDE.md) */
 export function needWidth(el: HTMLElement) {
-  const cs = getComputedStyle(el), gap = parseFloat(cs.columnGap) || 0;
+  const cs = getComputedStyle(el),
+    gap = parseFloat(cs.columnGap) || 0;
   const kids = [...el.children].filter((k) => getComputedStyle(k).display !== "none") as HTMLElement[];
   let w = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + gap * Math.max(0, kids.length - 1);
   for (const k of kids) {
     w += k.offsetWidth + Math.max(0, k.scrollWidth - k.clientWidth);
     // แถบซูมหดจาก 200 ได้ถึง 130 เท่ากับตอนหัวกราฟแคบ ก่อนนับว่าวางไม่พอ · เดิมนับตั้งแต่ต่ำกว่า 200 หน้าความถี่เฉลี่ยตอนขยายเต็มจอ 1600 × 852
     // หัวกราฟกว้าง 1,120 ขาด 24 จุดก็เป็นดรอปดาวน์ (BUGS ข้อ 102 พี่กันทัก 13 พ.ย. 2569 "ขยายจอสุดเเเล้วทำไมมันยังเป็นดรอปดาว หน้านี้")
-    k.querySelectorAll<HTMLElement>(".hzoom").forEach((h) => { if (getComputedStyle(h).display !== "none") w += Math.max(0, 130 - h.offsetWidth); });
+    k.querySelectorAll<HTMLElement>(".hzoom").forEach((h) => {
+      if (getComputedStyle(h).display !== "none") w += Math.max(0, 130 - h.offsetWidth);
+    });
   }
   return w;
 }
@@ -25,18 +28,25 @@ export function needWidth(el: HTMLElement) {
     ใช้กับหัวกราฟหน้ากราฟเสียง ทุกชิ้นในหัวกราฟเดียวกันสลับพร้อมกัน (BUGS ข้อ 76) · วัดหลังวาดก่อนจอติด ไม่เห็นกระโดด */
 export function useFitClass(selector: string, cls = "narrow") {
   useLayoutEffect(() => {
-    const run = () => document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
-      if (!el.isConnected || !el.clientWidth) return;
-      // ของในหัวกราฟเปลี่ยน (สลับมุมมอง โหมดช่อง) ความกว้างที่จำไว้ใช้ไม่ได้ วัดใหม่จากแบบเต็ม
-      const key = `${el.childElementCount}:${el.textContent?.length ?? 0}`;
-      if (el.dataset.fitKey !== key) { el.dataset.fitKey = key; el.classList.remove(cls); }
-      if (el.classList.contains(cls)) {
-        if (Number(el.dataset.fitNeed || 0) > el.clientWidth) return;
-        el.classList.remove(cls); // กว้างพอแล้ว ลองแบบเต็ม ไม่พอก็กลับเป็นแบบแคบ ในจังหวะเดียวกันก่อนจอติด
-      }
-      const need = needWidth(el);
-      if (need > el.clientWidth + 1) { el.dataset.fitNeed = String(Math.ceil(need)); el.classList.add(cls); }
-    });
+    const run = () =>
+      document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        if (!el.isConnected || !el.clientWidth) return;
+        // ของในหัวกราฟเปลี่ยน (สลับมุมมอง โหมดช่อง) ความกว้างที่จำไว้ใช้ไม่ได้ วัดใหม่จากแบบเต็ม
+        const key = `${el.childElementCount}:${el.textContent?.length ?? 0}`;
+        if (el.dataset.fitKey !== key) {
+          el.dataset.fitKey = key;
+          el.classList.remove(cls);
+        }
+        if (el.classList.contains(cls)) {
+          if (Number(el.dataset.fitNeed || 0) > el.clientWidth) return;
+          el.classList.remove(cls); // กว้างพอแล้ว ลองแบบเต็ม ไม่พอก็กลับเป็นแบบแคบ ในจังหวะเดียวกันก่อนจอติด
+        }
+        const need = needWidth(el);
+        if (need > el.clientWidth + 1) {
+          el.dataset.fitNeed = String(Math.ceil(need));
+          el.classList.add(cls);
+        }
+      });
     run();
     const ro = new ResizeObserver(run);
     document.querySelectorAll(selector).forEach((e) => ro.observe(e));
@@ -48,16 +58,31 @@ export function useFitSwitch(ref: RefObject<HTMLElement | null>, key: unknown = 
   const [compact, setCompact] = useState(false);
   const need = useRef(0);
   const lastKey = useRef(key);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- วัดใหม่ทุกครั้งที่วาด ของในแถวเปลี่ยนได้ทุกเมื่อ ตั้งค่าเฉพาะตอนผลเปลี่ยนจึงไม่วน
   useLayoutEffect(() => {
-    const el = ref.current; if (!el) return;
+    const el = ref.current;
+    if (!el) return;
     // ของในแถวเปลี่ยน (เช่นเปิดไฟล์เสียงแทนวิดีโอ) ความกว้างที่จำไว้ใช้ไม่ได้ ลองแบบเต็มใหม่
-    if (lastKey.current !== key) { lastKey.current = key; need.current = 0; if (compact) { setCompact(false); return; } }
+    if (lastKey.current !== key) {
+      lastKey.current = key;
+      need.current = 0;
+      if (compact) {
+        // oxlint-disable-next-line react/set-state-in-effect -- ต้องวัดความกว้างจริงบนจอก่อน
+        setCompact(false);
+        return;
+      }
+    }
     const check = () => {
-      if (!compact) { if (el.scrollWidth > el.clientWidth + 1) { need.current = el.scrollWidth; setCompact(true); } }
-      else if (need.current && el.clientWidth >= need.current) setCompact(false);
+      if (!compact) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          need.current = el.scrollWidth;
+          setCompact(true);
+        }
+      } else if (need.current && el.clientWidth >= need.current) setCompact(false);
     };
     check();
-    const ro = new ResizeObserver(check); ro.observe(el);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
     return () => ro.disconnect();
   });
   return compact;

@@ -9,8 +9,19 @@ import { L } from "../../lib/ctxLabels";
 /** run(true) ดูตั้งแต่ต้น · run(false) ต่อจากที่ค้าง */
 export function watchItem(path: string, why: string | null | undefined, run: (fromStart: boolean) => void): CtxItem {
   const at = resumeAt(path);
-  return { id: "watch", label: L("watch"), icon: <IcWatch size={15} />, why: why ?? null, sub: [
-    { id: "watch:resume", label: at ? L("resumeAt", { at: clock(at, false) }) : L("resume"), why: at ? null : "ยังไม่เคยดูเรื่องนี้ค้างไว้ หรือปิดการจำตำแหน่งในหน้าตั้งค่า", run: () => run(false) },
-    { id: "watch:start", label: L("watch_start"), run: () => run(true) },
-  ] };
+  return {
+    id: "watch",
+    label: L("watch"),
+    icon: <IcWatch size={15} />,
+    why: why ?? null,
+    sub: [
+      {
+        id: "watch:resume",
+        label: at ? L("resumeAt", { at: clock(at, false) }) : L("resume"),
+        why: at ? null : "ยังไม่เคยดูเรื่องนี้ค้างไว้ หรือปิดการจำตำแหน่งในหน้าตั้งค่า",
+        run: () => run(false),
+      },
+      { id: "watch:start", label: L("watch_start"), run: () => run(true) },
+    ],
+  };
 }

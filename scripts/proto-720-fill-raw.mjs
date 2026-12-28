@@ -9,7 +9,10 @@ import { imgKey, readRaw } from "./lib/proto-raw-actresses.mjs";
 
 const dir = process.argv[2];
 const isJp = (x) => /[\u3040-\u30ff\u4e00-\u9fff]/.test(x ?? "");
-const bare = (x) => String(x ?? "").replace(/[（(].*$/, "").trim();
+const bare = (x) =>
+  String(x ?? "")
+    .replace(/[（(].*$/, "")
+    .trim();
 const lines = (f) =>
   readFileSync(f, "utf8")
     .split("\n")

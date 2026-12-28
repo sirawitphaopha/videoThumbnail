@@ -13,14 +13,21 @@ export function isWebPhoto(path: string | null | undefined): boolean {
 /** ลายนิ้วมือของลิงก์แบบเดียวกับ web_file_name ใน actress_photos.rs (FNV-1a 64 บิต) ชื่อไฟล์เก็บแค่ค่านี้ ไม่ได้เก็บชื่อเว็บ */
 export function webHash(url: string): string {
   let h = 0xcbf29ce484222325n;
-  for (const b of new TextEncoder().encode(url.trim())) { h ^= BigInt(b); h = (h * 0x100000001b3n) & 0xffffffffffffffffn; }
+  for (const b of new TextEncoder().encode(url.trim())) {
+    h ^= BigInt(b);
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
   return h.toString(16).padStart(16, "0");
 }
 
 /** ชื่อเว็บของลิงก์รูป DMM minnano-av หรือชื่อโดเมน */
 export function siteOfUrl(url: string): string {
   let host = "";
-  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
   // ต้องเป็นโดเมนนั้นหรือโดเมนย่อย libredmm.com ไม่ใช่ DMM (Gemini รอบสอง BUGS ข้อ 584.239)
   if (/(^|\.)dmm\.(co\.jp|com)$/.test(host)) return "DMM";
   if (/(^|\.)minnano-av\.com$/.test(host)) return "minnano-av";
@@ -48,7 +55,11 @@ export function photoUrlsOf(name: string, javMap: Record<string, JavMeta>): stri
 }
 
 /** ดึงรูปของคนนี้ คืนรูปทั้งหมดหลังดึง และค่าตั้งรูปที่เลือกใช้ชุดใหม่ (null = ไม่ต้องเปลี่ยน คนนี้มีรูปที่เลือกแล้ว) */
-export async function fetchActressPhotos(name: string, javMap: Record<string, JavMeta>, photos: Record<string, string> | undefined): Promise<{ all: string[]; added: number; failed: string[]; nextPhotos: Record<string, string> | null }> {
+export async function fetchActressPhotos(
+  name: string,
+  javMap: Record<string, JavMeta>,
+  photos: Record<string, string> | undefined,
+): Promise<{ all: string[]; added: number; failed: string[]; nextPhotos: Record<string, string> | null }> {
   const urls = photoUrlsOf(name, javMap);
   if (!urls.length) throw new Error("ข้อมูลเรื่องของนักแสดงคนนี้ไม่มีลิงก์รูป ดึงข้อมูลเรื่องจากรหัสก่อน");
   const before = await javApi.actressPhotoList(name).catch(() => [] as string[]);
@@ -56,5 +67,10 @@ export async function fetchActressPhotos(name: string, javMap: Record<string, Ja
   const added = all.filter((p) => !before.includes(p));
   const chosen = getActressPhoto(photos, name);
   const pick = added[0] ?? all[0];
-  return { all, added: added.length, failed, nextPhotos: !chosen && pick ? withActressPhoto(photos, name, pick) : null };
+  return {
+    all,
+    added: added.length,
+    failed,
+    nextPhotos: !chosen && pick ? withActressPhoto(photos, name, pick) : null,
+  };
 }

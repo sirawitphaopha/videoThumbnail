@@ -16,7 +16,8 @@ const VER = Number(process.argv[3] ?? 3);
 // ตารางชื่อนักแสดงของ Javinizer อยู่ scripts/lib/proto-720-names-jv.mjs
 const jvRows = VER >= 3 ? loadJavinizer() : [];
 const jvBy = new Map();
-for (const r of jvRows) if (r.jp && r.full.includes(" ")) for (const k of [r.jp, hiraOf(r.jp)]) if (!jvBy.has(k)) jvBy.set(k, r.full);
+for (const r of jvRows)
+  if (r.jp && r.full.includes(" ")) for (const k of [r.jp, hiraOf(r.jp)]) if (!jvBy.has(k)) jvBy.set(k, r.full);
 function hiraOf(s) {
   return s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
@@ -110,7 +111,10 @@ const oldFromHints = (oldKanji, hints, mainRomaji) => {
     return w.length === 2 && w.some((x) => looseRomaji(x) === t) && !sameName(h, mainRomaji);
   });
   if (!hit) return "";
-  const w = hit.trim().split(/\s+/).map((x) => cap(x.toLowerCase()));
+  const w = hit
+    .trim()
+    .split(/\s+/)
+    .map((x) => cap(x.toLowerCase()));
   return looseRomaji(w[1]) === t ? `${w[0]} ${w[1]}` : `${w[1]} ${w[0]}`;
 };
 /** คำใบ้ (ชื่อจากเว็บอื่นที่เป็นคนเดียวกัน) ของนักแสดงหนึ่งคนในเรื่องหนึ่ง */
@@ -220,8 +224,22 @@ for (const code of codes) {
     const agree = Object.entries(written)
       .filter(([, w]) => sameName(splitParen(w)[0], romaji))
       .map(([s]) => s);
-    if (jv && !latinName(k.main)) (sameName(jv, romaji) ? agree : diff).push(sameName(jv, romaji) ? "Javinizer" : `Javinizer เขียน ${jv}`);
-    people.push({ code, src, kanji: k.main, kana: kana.main, romaji, how, split, olds, written, diff, longVowel, agree });
+    if (jv && !latinName(k.main))
+      (sameName(jv, romaji) ? agree : diff).push(sameName(jv, romaji) ? "Javinizer" : `Javinizer เขียน ${jv}`);
+    people.push({
+      code,
+      src,
+      kanji: k.main,
+      kana: kana.main,
+      romaji,
+      how,
+      split,
+      olds,
+      written,
+      diff,
+      longVowel,
+      agree,
+    });
   }
   for (const [site, m] of others)
     for (const x of m.actresses)
@@ -326,7 +344,11 @@ const L = [
   `- แบบรายงานตรวจทานข้อ 11 เสียงเดียวกันสะกดเสียงยาวต่าง ${count(persons, (q) => q.longVowel.size)} คน · ${bySite("longVowel") || "-"}`,
   `- เว็บอื่นเขียนต่างจากที่แปลง ${count(persons, (q) => q.diff.size)} คน · ${bySite("diff") || "-"}`,
   `- คันจิเดียวกันแต่คานะต่าง ${sameKanji.length} กลุ่ม · คานะเดียวกันแต่คันจิต่าง ${sameKana.length} กลุ่ม`,
-  `- นักแสดงที่เว็บอื่นมี แต่เว็บหลักไม่มี ${extras.length} ครั้ง · ${Object.entries(extras.reduce((c, e) => ({ ...c, [e.site]: (c[e.site] ?? 0) + 1 }), {})).map(([s, n]) => `${s} ${n}`).join(" · ") || "-"}`,
+  `- นักแสดงที่เว็บอื่นมี แต่เว็บหลักไม่มี ${extras.length} ครั้ง · ${
+    Object.entries(extras.reduce((c, e) => ({ ...c, [e.site]: (c[e.site] ?? 0) + 1 }), {}))
+      .map(([s, n]) => `${s} ${n}`)
+      .join(" · ") || "-"
+  }`,
   "",
   `- ความมั่นใจ ${LEVELS.map((l) => `${l} ${count(persons, (q) => q.level === l)} คน`).join(" · ")} · เรื่องที่ไม่มีคานะ ${noKana.length} เรื่องต้องกรอกเอง`,
   "",
@@ -337,7 +359,10 @@ const L = [
   ...persons
     .filter((q) => q.level !== "มั่นใจ")
     .sort((a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level))
-    .map((q) => `| ${q.level} | ${q.kanji} | ${q.kana} | ${[...q.romajis].join(" / ")} | ${q.codes.join(" ")} | ${q.why} |`),
+    .map(
+      (q) =>
+        `| ${q.level} | ${q.kanji} | ${q.kana} | ${[...q.romajis].join(" / ")} | ${q.codes.join(" ")} | ${q.why} |`,
+    ),
   "",
   "## เรื่องที่ไม่มีคำอ่านคานะ ชื่อจากเว็บอื่นอย่างเดียว",
   "",
@@ -374,7 +399,16 @@ const P = [
       `| ${p.code} | ${p.src} | ${p.kanji} | ${p.kana} | ${p.romaji}${p.split ? "" : " (แบ่งนามสกุลไม่ได้)"} | ${p.olds.map((o) => `${o.kanji} ${o.romaji}`).join(" · ") || "-"} | ${p.diff.join(" · ") || "-"} |`,
   ),
 ];
-const plain = (q) => ({ ...q, romajis: [...q.romajis], hows: [...q.hows], olds: [...q.olds], diff: [...q.diff], longVowel: [...q.longVowel], agree: [...q.agree], written: [...q.written] });
+const plain = (q) => ({
+  ...q,
+  romajis: [...q.romajis],
+  hows: [...q.hows],
+  olds: [...q.olds],
+  diff: [...q.diff],
+  longVowel: [...q.longVowel],
+  agree: [...q.agree],
+  written: [...q.written],
+});
 const vdir = join(dir, "ตัวแปลง", `v${VER}`);
 // รุ่นที่ล็อกแล้วห้ามเขียนทับ (BUGS ข้อ 943.4 พี่กัน "รุ่นสองเก็บไว้นะ ไม่ลบ ไม่ทับ") · ผลรอบนี้ยังเขียนที่รากโฟลเดอร์ตามเดิม
 const locked = existsSync(join(vdir, "ล็อก.txt"));
@@ -386,7 +420,10 @@ for (const [f, body] of [
   ["ชื่อนักแสดง-รายเรื่อง.md", P.join("\n") + "\n"],
 ])
   if (!locked) writeFileSync(join(vdir, f), body);
-writeFileSync(join(dir, "ชื่อนักแสดง.json"), JSON.stringify({ people, persons: persons.map(plain), extras, noKana }, null, 1));
+writeFileSync(
+  join(dir, "ชื่อนักแสดง.json"),
+  JSON.stringify({ people, persons: persons.map(plain), extras, noKana }, null, 1),
+);
 writeFileSync(join(dir, "ชื่อนักแสดง.md"), L.join("\n") + "\n");
 writeFileSync(join(dir, "ชื่อนักแสดง-รายเรื่อง.md"), P.join("\n") + "\n");
 console.log(L.slice(4, 16).join("\n"));

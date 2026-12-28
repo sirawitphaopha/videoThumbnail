@@ -102,7 +102,8 @@ try {
   const subs = await ev(() => [...document.querySelectorAll('[data-mm^="with:"]')].map((x) => x.dataset.mm));
   const id = subs.find((s) => /vlc-fake/i.test(s));
   check("เมนูย่อยมีโปรแกรมเล่นจำลอง", !!id, JSON.stringify(subs));
-  if (id) await ev((id) => document.querySelector(`[data-mm="${id}"]`)?.click(), id);
+  // รหัสมีที่อยู่ไฟล์ แบ็กสแลชในตัวเลือก CSS หายไป หาไม่เจอ จึงเทียบค่าตรง ๆ
+  if (id) await ev((id) => [...document.querySelectorAll("[data-mm]")].find((x) => x.dataset.mm === id)?.click(), id);
   for (let i = 0; i < 40 && !existsSync(ARGS); i++) await sleep(250);
   await sleep(500);
   const got = existsSync(ARGS) ? readFileSync(ARGS, "utf8").trim() : "";

@@ -9,19 +9,45 @@ export type HdrReq = { key: string; name: string; color: ColorInfo; done: (p: Ri
 
 let st: HdrReq = null;
 const subs = new Set<() => void>();
-const set = (v: HdrReq) => { st = v; subs.forEach((f) => f()); };
-export const useHdrReq = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st);
-export const finishHdr = (p: RichPlan | null) => { const r = st; set(null); r?.done(p); };
+const set = (v: HdrReq) => {
+  st = v;
+  subs.forEach((f) => f());
+};
+export const useHdrReq = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => st,
+  );
+export const finishHdr = (p: RichPlan | null) => {
+  const r = st;
+  set(null);
+  r?.done(p);
+};
 
 const colors = new Map<string, Promise<ColorInfo | null>>();
 /** ข้อมูลสีของหนัง จำไว้จนปิดโปรแกรม · อ่านไม่ได้นับเป็นหนังธรรมดา */
-export const colorOf = (movie: string) => { let p = colors.get(movie); if (!p) { p = grabApi.color(movie).catch(() => null); colors.set(movie, p); } return p; };
+export const colorOf = (movie: string) => {
+  let p = colors.get(movie);
+  if (!p) {
+    p = grabApi.color(movie).catch(() => null);
+    colors.set(movie, p);
+  }
+  return p;
+};
 
 /** กุญแจของคำตอบที่จำไว้ เลขเรื่องบนชั้นวาง หรือที่อยู่ตัวเล็ก */
 export const hdrKey = (movie: string, id: string | null) => id ?? movie.toLowerCase();
 
 /** ตัดสินจากชนิดไฟล์ที่ตั้งกับคำตอบที่จำไว้ · ask = ต้องขึ้นหน้าต่างถาม */
-export function richDecide(color: ColorInfo | null, format: string, pick: "heic" | "sdr" | undefined, png16 = true): RichPlan | "ask" {
+export function richDecide(
+  color: ColorInfo | null,
+  format: string,
+  pick: "heic" | "sdr" | undefined,
+  png16 = true,
+): RichPlan | "ask" {
   if (!color || (!color.hdr && !color.deep)) return { hdr: false };
   if (format === "heic") return { hdr: true };
   // ตั้งเป็น PNG และเปิด PNG 16 บิต เก็บสีเต็มได้โดยไม่ต้องเปลี่ยนชนิด ไม่ต้องถาม (AUDIT-2026-12-12 ข้อ 84 · BUGS ข้อ 482.9)
@@ -35,9 +61,13 @@ export function richDecide(color: ColorInfo | null, format: string, pick: "heic"
 export function planRich(movie: string, id: string | null): Promise<RichPlan | null> {
   return colorOf(movie).then((color) => {
     if (!color || (!color.hdr && !color.deep)) return { hdr: false };
-    return new Promise<RichPlan | null>((done) => { st?.done(null); set({ key: hdrKey(movie, id), name: movie.split(/[\\/]/).pop() ?? movie, color, done }); });
+    return new Promise<RichPlan | null>((done) => {
+      st?.done(null);
+      set({ key: hdrKey(movie, id), name: movie.split(/[\\/]/).pop() ?? movie, color, done });
+    });
   });
 }
 
 // ทางลัดให้ตัวตรวจ check-framegrab-names เฉพาะรุ่นทดสอบ
-if (import.meta.env.DEV) Object.assign(window as unknown as Record<string, unknown>, { __hdrLib: { richDecide }, __hdrReq: () => st });
+if (import.meta.env.DEV)
+  Object.assign(window as unknown as Record<string, unknown>, { __hdrLib: { richDecide }, __hdrReq: () => st });

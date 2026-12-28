@@ -79,7 +79,11 @@ try {
       code: codeChecks,
     },
     want = process.argv.slice(2);
-  await Promise.all(Object.entries(parts).map(([k, run]) => (!want.length || want.includes(k) ? run(ctx) : null)));
+  const go = ([k, run]) => (!want.length || want.includes(k) ? run(ctx) : null);
+  // แท็บโค้ดจับเวลาวาด รันคนเดียวหลังส่วนอื่น ไม่งั้นได้เวลาที่เครื่องแย่งกัน (BUGS ข้อ 1298.10)
+  const { code, ...rest } = parts;
+  await Promise.all(Object.entries(rest).map(go));
+  await go(["code", code]);
   check("ไม่มีข้อผิดพลาดในหน้าตลอดการตรวจ", !errs.length, errs.slice(0, 3).join(" | "));
 } catch (e) {
   check("ตัวตรวจทำงานจนจบ", false, e.stack?.split("\n").slice(0, 4).join(" ") ?? String(e));

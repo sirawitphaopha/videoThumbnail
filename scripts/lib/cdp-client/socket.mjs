@@ -54,7 +54,10 @@ export async function openSocket() {
 
   const evaluate = async (expression) => {
     const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    // คำสั่งของโปรแกรมที่ไม่สำเร็จคืนเป็นข้อความเปล่า ไม่มี description เดิมขึ้นแค่ Uncaught (in promise) ไม่รู้ว่าเพราะอะไร
+    const x = r.exceptionDetails;
+    if (x)
+      throw new Error(x.exception?.description ?? (x.exception?.value && JSON.stringify(x.exception.value)) ?? x.text);
     return r.result.value;
   };
 

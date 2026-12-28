@@ -4,12 +4,16 @@
      คืนคำที่ใช้ค้นจริงออกไป ไว้ไฮไลต์และขึ้นป้าย "ค้นว่า ..."
    ✓ คำไทยที่ตาเห็นเหมือนกันแต่เครื่องมองต่างกัน (ำ กับ ํา) ทำให้เป็นแบบเดียวกันก่อนเทียบ */
 
-const TH = "ๆไำพะัีรนยบลฃฟหกดเ้่าสวงผปแอิืทมใฝๅ/-ภถุึคตจขช_๐\"ฎฑธํ๊ณฯญฐ,ฅฤฆฏโฌ็๋ษศซ.()ฉฮฺ์?ฒฬฦ+๑๒๓๔ู฿๕๖๗๘๙%";
+const TH = 'ๆไำพะัีรนยบลฃฟหกดเ้่าสวงผปแอิืทมใฝๅ/-ภถุึคตจขช_๐"ฎฑธํ๊ณฯญฐ,ฅฤฆฏโฌ็๋ษศซ.()ฉฮฺ์?ฒฬฦ+๑๒๓๔ู฿๕๖๗๘๙%';
 const EN = "qwertyuiop[]\\asdfghjkl;'zxcvbnm,./1234567890-=`QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>?!@#$%^&*()_+~";
 
 const TH2EN = new Map<string, string>();
 const EN2TH = new Map<string, string>();
-[...TH].forEach((c, i) => { TH2EN.set(c, EN[i]); EN2TH.set(EN[i], c); });
+[...TH].forEach((c, i) => {
+  const e = EN.charAt(i);
+  TH2EN.set(c, e);
+  EN2TH.set(e, c);
+});
 
 /** ทำข้อความให้เทียบกันได้ · ตัวเล็ก · ำ แบบแยกสองตัวเป็นตัวเดียว · NFC */
 export function norm(s: string): string {
@@ -34,7 +38,10 @@ export function searchByName<T>(items: T[], query: string, nameOf: (t: T) => str
   if (!q) return { items, used: "", swapped: false };
   const run = (qq: string) => {
     const words = norm(qq).split(/\s+/).filter(Boolean);
-    return items.filter((t) => { const n = norm(nameOf(t)); return words.every((w) => n.includes(w)); });
+    return items.filter((t) => {
+      const n = norm(nameOf(t));
+      return words.every((w) => n.includes(w));
+    });
   };
   const direct = run(q);
   if (direct.length) return { items: direct, used: q, swapped: false };
@@ -51,12 +58,15 @@ export function highlightParts(name: string, used: string): { text: string; hit:
   const words = norm(used).split(/\s+/).filter(Boolean);
   if (!words.length) return [{ text: name, hit: false }];
   const n = norm(name);
-  const mark = new Array(name.length).fill(false);
+  const mark = Array.from({ length: name.length }, () => false);
   // ความยาวของ norm กับต้นฉบับตรงกันเมื่อไม่มี ํา · มีแล้วไม่ไฮไลต์ดีกว่าไฮไลต์ผิดที่
   if (n.length !== name.length) return [{ text: name, hit: false }];
   for (const w of words) {
     let i = n.indexOf(w);
-    while (i >= 0) { for (let k = i; k < i + w.length; k++) mark[k] = true; i = n.indexOf(w, i + w.length); }
+    while (i >= 0) {
+      for (let k = i; k < i + w.length; k++) mark[k] = true;
+      i = n.indexOf(w, i + w.length);
+    }
   }
   const out: { text: string; hit: boolean }[] = [];
   for (let i = 0; i < name.length; i++) {

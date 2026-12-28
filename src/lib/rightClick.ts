@@ -8,17 +8,34 @@ let down: { t: number; x: number; y: number } | null = null;
 
 /** เรียกครั้งเดียวตอนเปิดโปรแกรม ก่อนตัวฟังเมนูคลิกขวาตัวอื่น */
 export function startRightClickGuard() {
-  window.addEventListener("mousedown", (e) => { if (e.button === 2) down = { t: performance.now(), x: e.clientX, y: e.clientY }; }, true);
-  window.addEventListener("contextmenu", (e) => {
-    const d = down;
-    down = null;
-    // ช่องทางทดสอบ ปิดตัวดักชั่วคราว พิสูจน์ว่าตัวตรวจ check-rightclick แดงเมื่อไม่มีตัวดัก
-    if (!d || (window as unknown as { __noRightGuard?: boolean }).__noRightGuard) return;
-    const held = performance.now() - d.t > HOLD_MS, moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > MOVE_PX;
-    if (held || moved) { e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation(); }
-  }, true);
+  window.addEventListener(
+    "mousedown",
+    (e) => {
+      if (e.button === 2) down = { t: performance.now(), x: e.clientX, y: e.clientY };
+    },
+    true,
+  );
+  window.addEventListener(
+    "contextmenu",
+    (e) => {
+      const d = down;
+      down = null;
+      // ช่องทางทดสอบ ปิดตัวดักชั่วคราว พิสูจน์ว่าตัวตรวจ check-rightclick แดงเมื่อไม่มีตัวดัก
+      if (!d || (window as unknown as { __noRightGuard?: boolean }).__noRightGuard) return;
+      const held = performance.now() - d.t > HOLD_MS,
+        moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > MOVE_PX;
+      if (held || moved) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+      }
+    },
+    true,
+  );
   // เมนูคลิกขวาพื้นฐานของเบราว์เซอร์ (บันทึกรูปเป็น คัดลอกรูป ตรวจสอบ) ไม่ขึ้นทั้งโปรแกรม ทุกชิ้น รวมช่องพิมพ์ (BUGS ข้อ 203.78
   // พี่กันสั่ง "เอาคลิกขวาพื้นฐานของเว็บอันนี้เอาออกจากโปรแกรมให้หมด") · ฟังขาออกหลังตัวฟังของทุกหน้า เมนูของหน้าเองยังขึ้นตามปกติ
   // ตัวจริงที่ติดตั้งปิดเมนูนี้อยู่แล้ว ที่เห็นคือโหมดพัฒนา ตัวนี้ทำให้สองแบบเหมือนกัน
-  window.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+  window.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+  });
 }

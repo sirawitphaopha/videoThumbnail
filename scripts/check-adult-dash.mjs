@@ -39,7 +39,7 @@ const sideW = () => q(`return Math.round(document.querySelector(".side")?.getBou
 const side0 = await sideW();
 try {
   await nav("แดชบอร์ด");
-  await sleep(1500);
+  for (let i = 0; i < 40 && !(await q(`return !!document.querySelector("[data-adash]");`)); i++) await sleep(250);
   const has = await q(
     `return { dash: !!document.querySelector("[data-adash]"), empty: !!document.querySelector("[data-adash-empty]") };`,
   );
@@ -146,7 +146,7 @@ try {
     open.worst <= 200 && shut.worst <= 200,
     `ขยายค้างนานสุด ${open.worst} ms พับ ${shut.worst} ms`,
   );
-  // เมนูซ้าย 18 ปุ่มห้ามมีแถบเลื่อน ทั้งกางและพับ ตั้งแต่ความสูง 760 ถึง 1,080 · ตอนพับไอคอนห้ามทับคำอังกฤษเกิน 3 จุด (BUGS ข้อ 972 เดิมล้นตั้งแต่ 700 ถึง 1,000)
+  // เมนูซ้ายเกิน 18 ปุ่มแล้วปล่อยยาว เลื่อนในตัว (พี่กันเคาะ BUGS ข้อ 1065) ต้องไม่มีแถบเลื่อนกินที่ และเลื่อนถึงปุ่มสุดท้าย ทั้งกางและพับ ตั้งแต่ความสูง 760 ถึง 1,080 · ตอนพับไอคอนห้ามทับคำอังกฤษเกิน 3 จุด (BUGS ข้อ 972 เดิมล้นตั้งแต่ 700 ถึง 1,000)
   const fits = [];
   for (let r = 0; r < 2; r++) {
     for (const hh of [760, 800, 861, 977, 1080]) {
@@ -163,16 +163,19 @@ try {
         const ic = b.querySelector("svg")?.getBoundingClientRect();
         const en = [...b.querySelectorAll("*")].find((e) => !e.children.length && /^[A-Za-z]/.test(e.textContent.trim()) && e.offsetParent)?.getBoundingClientRect();
         const mini = s.classList.contains("mini-nav");
-        return { h: ${hh}, mini, over: n.scrollHeight - n.clientHeight, lap: mini && ic && en ? Math.round(ic.bottom - en.top) : 0 };`),
+        n.scrollTop = n.scrollHeight;
+        const z = n.lastElementChild.getBoundingClientRect(), f = n.getBoundingClientRect(), end = z.bottom <= f.bottom + 1 && z.top >= f.top - 1;
+        n.scrollTop = 0;
+        return { h: ${hh}, mini, bar: n.offsetWidth - n.clientWidth, end, lap: mini && ic && en ? Math.round(ic.bottom - en.top) : 0 };`),
       );
     }
     await slide();
   }
   await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   // ตอนพับ ปุ่มสูงอย่างน้อย 32 จึงพอดีตั้งแต่ 800 เตี้ยกว่านั้นเลื่อนแทนให้ไอคอนไม่ทับตัวหนังสือ (ตั้งใจ)
-  const badFit = fits.filter((x) => (x.over > 0 && (!x.mini || x.h >= 800)) || x.lap > 3);
+  const badFit = fits.filter((x) => x.bar > 0 || !x.end || x.lap > 3);
   check(
-    "เมนูซ้ายไม่มีแถบเลื่อน กางตั้งแต่สูง 760 พับตั้งแต่ 800 ถึง 1,080 ไอคอนไม่ทับคำอังกฤษ",
+    "เมนูซ้ายสูง 760 ถึง 1,080 ไม่มีแถบเลื่อนกินที่ เลื่อนถึงปุ่มสุดท้าย ไอคอนไม่ทับคำอังกฤษ",
     badFit.length === 0,
     JSON.stringify(badFit.length ? badFit : fits.slice(0, 2)),
   );

@@ -11,10 +11,14 @@ export function keepSame<T>(old: unknown, next: T): T {
     return (out.length === old.length && out.every((v, i) => Object.is(v, old[i])) ? old : out) as T;
   }
   if (plain(old) && plain(next)) {
-    const keys = Object.keys(next), was = Object.keys(old), out: Record<string, unknown> = {};
+    const keys = Object.keys(next),
+      was = Object.keys(old),
+      out: Record<string, unknown> = {};
     for (const k of keys) out[k] = keepSame(old[k], next[k]);
     // ลำดับช่องมีความหมายในบางค่า (กลุ่มแท็ก) สลับลำดับถือว่าเปลี่ยน
-    return (keys.length === was.length && keys.every((k, i) => k === was[i] && Object.is(out[k], old[k])) ? old : out) as T;
+    return (
+      keys.length === was.length && keys.every((k, i) => k === was[i] && Object.is(out[k], old[k])) ? old : out
+    ) as T;
   }
   return next;
 }

@@ -41,7 +41,18 @@ const LIMIT = 200;
 /** พิมพ์ต่อกันในช่องเดียวกันภายในเวลานี้ นับเป็นการแก้ขั้นเดียว เลิกทำทีเดียวได้ทั้งคำ (แคลร์ตั้ง) */
 const MERGE_MS = 1500;
 
-const START: SubEditState = { doc: null, meta: null, saved: null, orig: {}, sel: [], active: null, undo: [], redo: [], dirty: false, autosave: { at: null, err: null } };
+const START: SubEditState = {
+  doc: null,
+  meta: null,
+  saved: null,
+  orig: {},
+  sel: [],
+  active: null,
+  undo: [],
+  redo: [],
+  dirty: false,
+  autosave: { at: null, err: null },
+};
 let st: SubEditState = START;
 const subs = new Set<() => void>();
 let last: { merge: string; at: number } | null = null;
@@ -72,7 +83,15 @@ export function getSubEdit() {
   return st;
 }
 export function useSubEdit() {
-  return useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, () => st);
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => {
+        subs.delete(cb);
+      };
+    },
+    () => st,
+  );
 }
 
 /** เปิดเอกสารใหม่ ล้างประวัติ · บรรทัดแรกที่ไม่ใช่ความคิดเห็นถูกเลือก */
@@ -87,7 +106,16 @@ export function openDoc(doc: SubDoc, meta: SubEditMeta, opts?: { dirty?: boolean
   if (st.meta?.key !== meta.key) setOwnAudio(null);
   // ฉบับบันทึกอัตโนมัติเปิดแล้วนับว่ายังไม่บันทึก (ยังไม่ได้เขียนลงไฟล์เดิม)
   baseUnsaved = !!opts?.dirty;
-  set({ ...START, doc, meta, saved: doc, orig, sel: first ? [first.id] : [], active: first?.id ?? null, dirty: baseUnsaved });
+  set({
+    ...START,
+    doc,
+    meta,
+    saved: doc,
+    orig,
+    sel: first ? [first.id] : [],
+    active: first?.id ?? null,
+    dirty: baseUnsaved,
+  });
 }
 
 export function closeDoc() {
@@ -99,16 +127,33 @@ export function closeDoc() {
 }
 
 /** แก้เอกสาร · label ชื่อการแก้ที่ขึ้นในปุ่มเลิกทำ · merge = คีย์ของการพิมพ์ต่อเนื่อง (เช่น text:12) */
-export function edit(label: string, fn: (d: SubDoc) => SubDoc, opts?: { merge?: string; sel?: number[]; active?: number | null; /** รวมเป็นขั้นเดียวไม่ว่าห่างกันนานแค่ไหน จนกว่าจะมีการแก้หรือเลือกอื่นคั่น (แบบ notepad ขั้น 8) */ sticky?: boolean }) {
+export function edit(
+  label: string,
+  fn: (d: SubDoc) => SubDoc,
+  opts?: {
+    merge?: string;
+    sel?: number[];
+    active?: number | null;
+    /** รวมเป็นขั้นเดียวไม่ว่าห่างกันนานแค่ไหน จนกว่าจะมีการแก้หรือเลือกอื่นคั่น (แบบ notepad ขั้น 8) */ sticky?: boolean;
+  },
+) {
   const prev = st.doc;
   if (!prev) return;
   const next = fn(prev);
   if (next === prev) return;
   const now = Date.now();
-  const same = !!opts?.merge && last?.merge === opts.merge && (opts.sticky || now - last.at < MERGE_MS) && st.undo.length > 0;
+  const same =
+    !!opts?.merge && last?.merge === opts.merge && (opts.sticky || now - last.at < MERGE_MS) && st.undo.length > 0;
   const undo = same ? st.undo : [...st.undo, { doc: prev, sel: st.sel, active: st.active, label }].slice(-LIMIT);
   last = opts?.merge ? { merge: opts.merge, at: now } : null;
-  set({ doc: next, undo, redo: [], dirty: next !== st.saved || baseUnsaved, sel: opts?.sel ?? st.sel, active: opts?.active !== undefined ? opts.active : st.active });
+  set({
+    doc: next,
+    undo,
+    redo: [],
+    dirty: next !== st.saved || baseUnsaved,
+    sel: opts?.sel ?? st.sel,
+    active: opts?.active !== undefined ? opts.active : st.active,
+  });
 }
 
 /** ที่มาของไฟล์ (ที่อยู่ ขนาด เวลาแก้ เลขแทร็ก) รหัสอักษร และเข้ารหัสได้ครบไหม ไม่ใช่การแก้ที่เลิกทำได้
@@ -127,7 +172,14 @@ export function undo() {
   // เวลาที่ลากค้างทิ้งตอนเลิกทำ ไม่ไปลงทับเอกสารที่ย้อนแล้ว (F14)
   setPend(null);
   const doc = keepFile(top.doc);
-  set({ doc, sel: top.sel, active: top.active, undo: st.undo.slice(0, -1), redo: [...st.redo, { doc: st.doc, sel: st.sel, active: st.active, label: top.label }], dirty: doc !== st.saved || baseUnsaved });
+  set({
+    doc,
+    sel: top.sel,
+    active: top.active,
+    undo: st.undo.slice(0, -1),
+    redo: [...st.redo, { doc: st.doc, sel: st.sel, active: st.active, label: top.label }],
+    dirty: doc !== st.saved || baseUnsaved,
+  });
 }
 
 export function redo() {
@@ -136,12 +188,19 @@ export function redo() {
   last = null;
   setPend(null);
   const doc = keepFile(top.doc);
-  set({ doc, sel: top.sel, active: top.active, redo: st.redo.slice(0, -1), undo: [...st.undo, { doc: st.doc, sel: st.sel, active: st.active, label: top.label }], dirty: doc !== st.saved || baseUnsaved });
+  set({
+    doc,
+    sel: top.sel,
+    active: top.active,
+    redo: st.redo.slice(0, -1),
+    undo: [...st.undo, { doc: st.doc, sel: st.sel, active: st.active, label: top.label }],
+    dirty: doc !== st.saved || baseUnsaved,
+  });
 }
 
 export function select(ids: number[], active?: number | null) {
   last = null;
-  set({ sel: ids, active: active !== undefined ? active : ids.at(-1) ?? null });
+  set({ sel: ids, active: active !== undefined ? active : (ids.at(-1) ?? null) });
 }
 
 /** บันทึกสำเร็จ · written คือเอกสารที่เขียนลงไฟล์จริง (ตอนกดบันทึก) · file ที่มาใหม่ของไฟล์ รหัสอักษร เข้ารหัสได้ครบ
@@ -166,34 +225,57 @@ export function nextId(d: SubDoc) {
 
 /** แก้ช่องของบรรทัดเดียว */
 export function updateEvent(id: number, patch: Partial<SubEvent>, label: string, merge?: string) {
-  edit(label, (d) => {
-    let hit = false;
-    const events = d.events.map((e) => {
-      if (e.id !== id) return e;
-      const changed = (Object.keys(patch) as (keyof SubEvent)[]).some((k) => e[k] !== patch[k]);
-      if (!changed) return e;
-      hit = true;
-      return { ...e, ...patch };
-    });
-    return hit ? { ...d, events } : d;
-  }, { merge });
+  edit(
+    label,
+    (d) => {
+      let hit = false;
+      const events = d.events.map((e) => {
+        if (e.id !== id) return e;
+        const changed = (Object.keys(patch) as (keyof SubEvent)[]).some((k) => e[k] !== patch[k]);
+        if (!changed) return e;
+        hit = true;
+        return { ...e, ...patch };
+      });
+      return hit ? { ...d, events } : d;
+    },
+    { merge },
+  );
 }
 
 /** บรรทัดว่างใหม่ที่ใส่ในเอกสารได้ · ช่องที่ฝั่ง Rust ต้องการครบ ไม่มีข้อความเดิม */
 export function blankEvent(d: SubDoc, at: Partial<SubEvent>): SubEvent {
   return {
-    id: nextId(d), comment: false, layer: 0, start: 0, end: 0, style: d.kind === "ass" || d.kind === "ssa" ? (d.styles[0]?.fields[0] ?? "Default") : "",
-    actor: "", marginL: 0, marginR: 0, marginV: 0, effect: "", text: "", ident: null, suffix: "", pre: [], raw: [], ...at,
+    id: nextId(d),
+    comment: false,
+    layer: 0,
+    start: 0,
+    end: 0,
+    style: d.kind === "ass" || d.kind === "ssa" ? (d.styles[0]?.fields[0] ?? "Default") : "",
+    actor: "",
+    marginL: 0,
+    marginR: 0,
+    marginV: 0,
+    effect: "",
+    text: "",
+    ident: null,
+    suffix: "",
+    pre: [],
+    raw: [],
+    ...at,
   };
 }
 
 /** แทรกบรรทัดหลังตำแหน่งที่กำหนด (−1 = บนสุด) แล้วเลือกบรรทัดใหม่ */
 export function insertEvent(after: number, e: SubEvent, label: string) {
-  edit(label, (d) => {
-    const events = d.events.slice();
-    events.splice(after + 1, 0, e);
-    return { ...d, events };
-  }, { sel: [e.id], active: e.id });
+  edit(
+    label,
+    (d) => {
+      const events = d.events.slice();
+      events.splice(after + 1, 0, e);
+      return { ...d, events };
+    },
+    { sel: [e.id], active: e.id },
+  );
 }
 
 /** ลบบรรทัด แล้วเลือกบรรทัดที่อยู่ตำแหน่งเดิม */
@@ -207,7 +289,10 @@ export function deleteEvents(ids: number[], label: string) {
   const events: SubEvent[] = [];
   let carry: SubEvent["pre"] = [];
   for (const e of d.events) {
-    if (drop.has(e.id)) { if (e.pre.some((r) => r.t.trim())) carry = [...carry, ...e.pre]; continue; }
+    if (drop.has(e.id)) {
+      if (e.pre.some((r) => r.t.trim())) carry = [...carry, ...e.pre];
+      continue;
+    }
     events.push(carry.length ? { ...e, pre: [...carry, ...e.pre] } : e);
     carry = [];
   }
@@ -222,12 +307,16 @@ export function isEdited(e: SubEvent) {
   const s = st.saved;
   if (!s) return false;
   let m = savedMap.get(s);
-  if (!m) { m = new Map(s.events.map((x) => [x.id, x])); savedMap.set(s, m); }
+  if (!m) {
+    m = new Map(s.events.map((x) => [x.id, x]));
+    savedMap.set(s, m);
+  }
   return m.get(e.id) !== e;
 }
 /** จำนวนบรรทัดที่แก้ (รวมบรรทัดที่ลบ) เทียบกับที่บันทึกล่าสุด */
 export function editedCount() {
-  const d = st.doc, s = st.saved;
+  const d = st.doc,
+    s = st.saved;
   if (!d || !s) return 0;
   const now = new Set(d.events.map((e) => e.id));
   return d.events.filter(isEdited).length + s.events.filter((e) => !now.has(e.id)).length;
@@ -246,7 +335,8 @@ export async function requestSave(): Promise<SaveResult | null> {
 
 /* บันทึกอัตโนมัติ ทุก 60 วินาทีเฉพาะตอนมีการแก้ที่ยังไม่ได้เก็บ */
 export async function autosaveNow(): Promise<SubAutosave | null> {
-  const d = st.doc, m = st.meta;
+  const d = st.doc,
+    m = st.meta;
   if (!d || !m || !st.dirty || d === autosaved) return null;
   try {
     const r = await subDocApi.autosave(d, m.name, getSubPrefs().autosaveKeep);
@@ -260,12 +350,20 @@ export async function autosaveNow(): Promise<SubAutosave | null> {
 }
 // ทุกกี่วินาทีตามค่าตั้งซับไตเติล 0 คือปิด (BUGS ข้อ 242.2 เดิมตายตัว AUTOSAVE_MS) · เช็กทุก 5 วินาที เปลี่ยนค่าแล้วมีผลทันที
 let lastAuto = Date.now();
-if (inApp) setInterval(() => { const sec = getSubPrefs().autosaveSec; if (sec > 0 && Date.now() - lastAuto >= sec * 1000) { lastAuto = Date.now(); void autosaveNow(); } }, 5_000);
+if (inApp)
+  setInterval(() => {
+    const sec = getSubPrefs().autosaveSec;
+    if (sec > 0 && Date.now() - lastAuto >= sec * 1000) {
+      lastAuto = Date.now();
+      void autosaveNow();
+    }
+  }, 5_000);
 
 /** เก็บที่แก้เป็นฉบับบันทึกอัตโนมัติก่อนทิ้งเอกสาร (ไม่บันทึก เปิดฉบับอัตโนมัติ ปิดโปรแกรมแบบไม่บันทึก)
     เก็บไม่ได้โยนข้อผิดพลาด ทางเรียกต้องหยุดและบอกคน ไม่ทิ้งที่แก้ทั้งที่ยังไม่มีฉบับให้เปิดคืน (ผู้ช่วยตรวจทาน F7) */
 export async function autosaveStrict(): Promise<void> {
-  const d = st.doc, m = st.meta;
+  const d = st.doc,
+    m = st.meta;
   if (!d || !m || !st.dirty || d === autosaved) return;
   try {
     const r = await subDocApi.autosave(d, m.name, getSubPrefs().autosaveKeep);
@@ -280,12 +378,28 @@ export async function autosaveStrict(): Promise<void> {
 /** คำอธิบายในหน้าต่างฉบับบันทึกอัตโนมัติ ตามค่าที่ตั้งจริง · ปิดอยู่บอกว่าปิด (AUDIT 2026-12-12 ข้อ 62 · เดิมเขียนทุก 60 วินาที เก็บ 10 ฉบับ ตายตัว)
  *  ข้อความยาวคงที่ไม่ต้องคิดตัดบรรทัดใหม่ทุกค่า ใช้ Phr ห่อตามเดิม */
 export function autosaveNote(sec: number, keep: number): string {
-  if (sec <= 0) return `บันทึกอัตโนมัติปิดอยู่ ตั้งได้ที่หน้าตั้งค่าซับไตเติล ฉบับที่เห็นข้างล่างเก็บไว้ตอนเปิดอยู่ หรือตอนเปิดฉบับอื่นกับปิดโดยไม่บันทึก เก็บ ${keep} ฉบับล่าสุดต่อไฟล์`;
+  if (sec <= 0)
+    return `บันทึกอัตโนมัติปิดอยู่ ตั้งได้ที่หน้าตั้งค่าซับไตเติล ฉบับที่เห็นข้างล่างเก็บไว้ตอนเปิดอยู่ หรือตอนเปิดฉบับอื่นกับปิดโดยไม่บันทึก เก็บ ${keep} ฉบับล่าสุดต่อไฟล์`;
   const every = sec >= 120 && sec % 60 === 0 ? `${sec / 60} นาที` : `${sec} วินาที`;
   return `โปรแกรมบันทึกเองทุก ${every}ระหว่างแก้ เก็บ ${keep} ฉบับล่าสุดต่อไฟล์ เปิดฉบับไหนแล้วกดบันทึก จะเขียนทับไฟล์เดิมที่แก้`;
 }
 
 /* ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ */
 if (import.meta.env.DEV) {
-  (window as unknown as { __subEdit: unknown }).__subEdit = { get: getSubEdit, edit, undo, redo, select, updateEvent, insertEvent, deleteEvents, blankEvent, autosaveNow, editedCount, openDoc, closeDoc, markSaved };
+  (window as unknown as { __subEdit: unknown }).__subEdit = {
+    get: getSubEdit,
+    edit,
+    undo,
+    redo,
+    select,
+    updateEvent,
+    insertEvent,
+    deleteEvents,
+    blankEvent,
+    autosaveNow,
+    editedCount,
+    openDoc,
+    closeDoc,
+    markSaved,
+  };
 }

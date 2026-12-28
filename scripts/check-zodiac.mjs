@@ -1,6 +1,7 @@
 // ตัวตรวจราศีกับช่วงที่เล่นของนักแสดง ใช้แสดงและกรอง (BUGS ข้อ 584.193)
 // ใช้: node --experimental-strip-types scripts/check-zodiac.mjs · ไม่ต้องเปิดโปรแกรม
 import { readFileSync } from "node:fs";
+import { flat } from "./lib/flat.mjs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 const z = await import(pathToFileURL(resolve("src/lib/zodiac.ts")).href);
@@ -101,8 +102,8 @@ check(
   null,
 );
 check("กรุ๊ปเลือดตัวเต็มความกว้าง Ａ型 เป็น A", z.bloodLabel("Ａ型") === "A", z.bloodLabel("Ａ型"));
-const bar = readFileSync("src/pages/shelf/JavActressBar.tsx", "utf8"),
-  view = readFileSync("src/pages/shelf/JavActressesView.tsx", "utf8");
+const bar = flat(readFileSync("src/pages/shelf/JavActressBar.tsx", "utf8")),
+  view = flat(readFileSync("src/pages/shelf/JavActressesView.tsx", "utf8"));
 check(
   "แถบกรองมีช่องช่วงที่เล่นกับราศี ล้างตัวกรองล้างด้วย",
   /label="กรองช่วงที่เล่น"/.test(bar) &&

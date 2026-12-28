@@ -358,6 +358,7 @@
     "found": ["", "ที่เจอแล้ว"],
     "fps": ["frames per second", "จำนวนเฟรมต่อวินาที"],
     "frame": ["", "เฟรม ภาพหนึ่งภาพในหนัง"],
+    "framerate": ["frame rate", "อัตราเฟรม"],
     "framegrab": ["frame grab", "แคปเฟรมจากหนัง"],
     "frames": ["", "เฟรมหลายเฟรม"],
     "frameserver": ["frame server", "ตัวส่งภาพเฟรมให้หน้าจอ"],

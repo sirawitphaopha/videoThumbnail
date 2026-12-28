@@ -3,18 +3,40 @@
    (BUGS ข้อ 584.145 584.149 · แผน docs/PLAN-2026-12-15-รวมแท็ก.md) · ตรรกะเดียวกับ src-tauri/src/app/javmeta/tags.rs
    ฟังก์ชันล้วน ไม่แตะ React ตัวตรวจ scripts/check-jav-tags.mjs รันด้วย node ได้ */
 
-export type TagGroup = { name: string; meaning: string; words: string[]; hidden: boolean; hints?: string[]; cat?: string };
+export type TagGroup = {
+  name: string;
+  meaning: string;
+  words: string[];
+  hidden: boolean;
+  hints?: string[];
+  cat?: string;
+};
 /** หมวดของแท็ก เรียงตามนี้ในหน้าตั้งค่ากับดรอปดาวน์ (BUGS ข้อ 584.158 รายงาน docs/REPORT-2026-12-15-สารานุกรมแท็ก.md) */
 export const TAG_CATS: { id: string; label: string }[] = [
-  { id: "act", label: "การกระทำ" }, { id: "kink", label: "อุปกรณ์และแนวเฉพาะ" }, { id: "body", label: "รูปร่าง" }, { id: "look", label: "ผมและเชื้อชาติ" },
-  { id: "role", label: "บทบาทและชุด" }, { id: "scene", label: "สถานการณ์และสถานที่" }, { id: "male", label: "ผู้ชายในเรื่อง" }, { id: "format", label: "รูปแบบและข้อมูลตัวสินค้า" },
+  { id: "act", label: "การกระทำ" },
+  { id: "kink", label: "อุปกรณ์และแนวเฉพาะ" },
+  { id: "body", label: "รูปร่าง" },
+  { id: "look", label: "ผมและเชื้อชาติ" },
+  { id: "role", label: "บทบาทและชุด" },
+  { id: "scene", label: "สถานการณ์และสถานที่" },
+  { id: "male", label: "ผู้ชายในเรื่อง" },
+  { id: "format", label: "รูปแบบและข้อมูลตัวสินค้า" },
 ];
 const OTHER = "ไม่มีหมวด";
 /** ชื่อหมวดบนจอ แท็กที่ไม่อยู่กลุ่มหรือไม่มีหมวดเป็น ไม่มีหมวด */
 export const catLabel = (cat: string | undefined) => TAG_CATS.find((c) => c.id === cat)?.label ?? OTHER;
 /** ลำดับหมวด ใช้เรียง ไม่มีหมวดไว้ท้าย */
-export const catOrder = (cat: string | undefined) => { const i = TAG_CATS.findIndex((c) => c.id === cat); return i < 0 ? TAG_CATS.length : i; };
-export type JavTags = { groups: TagGroup[]; manual: Record<string, string[]>; hiddenFor: Record<string, string[]>; seedVer?: number; qualityShown?: boolean };
+export const catOrder = (cat: string | undefined) => {
+  const i = TAG_CATS.findIndex((c) => c.id === cat);
+  return i < 0 ? TAG_CATS.length : i;
+};
+export type JavTags = {
+  groups: TagGroup[];
+  manual: Record<string, string[]>;
+  hiddenFor: Record<string, string[]>;
+  seedVer?: number;
+  qualityShown?: boolean;
+};
 /** แท็กหนึ่งตัวของเรื่อง · web คำเดิมจากเว็บ · manual ใส่เอง · hidden ซ่อนทั้งคลัง · off ซ่อนเฉพาะเรื่องนี้ */
 export type TagView = { name: string; meaning: string; hidden: boolean; manual: boolean; off: boolean; web: string[] };
 
@@ -33,7 +55,13 @@ let idx: Map<string, TagGroup> | null = null;
 export function setTagConfig(t: Partial<JavTags> | undefined) {
   if (t === raw) return;
   raw = t;
-  cfg = { groups: t?.groups ?? [], manual: t?.manual ?? {}, hiddenFor: t?.hiddenFor ?? {}, seedVer: t?.seedVer, qualityShown: t?.qualityShown };
+  cfg = {
+    groups: t?.groups ?? [],
+    manual: t?.manual ?? {},
+    hiddenFor: t?.hiddenFor ?? {},
+    seedVer: t?.seedVer,
+    qualityShown: t?.qualityShown,
+  };
   idx = null;
 }
 export const tagConfig = () => cfg;
@@ -56,8 +84,8 @@ export const groupOf = (word: string) => index().get(normTag(word));
 /** แท็กทั้งหมดของเรื่อง เรียงแท็กเว็บก่อนแล้วแท็กที่ใส่เอง ตัดที่ซ้ำ · รวมตัวที่ซ่อน (ติดป้าย hidden off) ให้หน้าจอเลือกเอง */
 export function tagViews(tags: string[] | undefined, code: string | undefined): TagView[] {
   const k = codeKey(code ?? "");
-  const manual = k ? cfg.manual[k] ?? [] : [];
-  const offSet = new Set((k ? cfg.hiddenFor[k] ?? [] : []).map(normTag));
+  const manual = k ? (cfg.manual[k] ?? []) : [];
+  const offSet = new Set((k ? (cfg.hiddenFor[k] ?? []) : []).map(normTag));
   const out = new Map<string, TagView>();
   const add = (raw: string, isManual: boolean) => {
     if (!normTag(raw)) return;
@@ -65,17 +93,32 @@ export function tagViews(tags: string[] | undefined, code: string | undefined): 
     const name = g ? g.name.trim() : raw.trim();
     const key = normTag(name);
     const cur = out.get(key);
-    if (cur) { if (!isManual) cur.web.push(raw); else cur.manual = true; return; }
-    out.set(key, { name, meaning: g?.meaning ?? "", hidden: !!g?.hidden, manual: isManual, off: false, web: isManual ? [] : [raw] });
+    if (cur) {
+      if (!isManual) cur.web.push(raw);
+      else cur.manual = true;
+      return;
+    }
+    out.set(key, {
+      name,
+      meaning: g?.meaning ?? "",
+      hidden: !!g?.hidden,
+      manual: isManual,
+      off: false,
+      web: isManual ? [] : [raw],
+    });
   };
   for (const t of tags ?? []) add(t, false);
   for (const t of manual) add(t, true);
-  for (const v of out.values()) v.off = !v.manual && (offSet.has(normTag(v.name)) || v.web.some((w) => offSet.has(normTag(w))));
+  for (const v of out.values())
+    v.off = !v.manual && (offSet.has(normTag(v.name)) || v.web.some((w) => offSet.has(normTag(w))));
   return [...out.values()];
 }
 
 /** แท็กที่ขึ้นในตัวกรองและนับ ไม่รวมที่ซ่อนทั้งคลังหรือซ่อนเฉพาะเรื่อง */
-export const shownTags = (tags: string[] | undefined, code: string | undefined) => tagViews(tags, code).filter((v) => !v.hidden && !v.off).map((v) => v.name);
+export const shownTags = (tags: string[] | undefined, code: string | undefined) =>
+  tagViews(tags, code)
+    .filter((v) => !v.hidden && !v.off)
+    .map((v) => v.name);
 
 /** แท็กที่แนะนำจากชื่อเรื่องญี่ปุ่น · คำตั้งแต่สองตัวอักษร คำตัวเดียวตรงมั่วเกิน · คำญี่ปุ่นของกลุ่มกับคำแนะนำ เจอในชื่อเรื่องแต่เรื่องยังไม่มีแท็กนั้น · ไม่ใช้ชื่ออังกฤษ (พี่กัน "เเต่ต้องดูจากชื่อญี่ปุ่น") */
 export function suggestTags(titleOrig: string | undefined, have: TagView[]): TagGroup[] {
@@ -84,8 +127,14 @@ export function suggestTags(titleOrig: string | undefined, have: TagView[]): Tag
   if (!title || !isJa(title)) return [];
   // แท็กที่กดซ่อนเฉพาะเรื่องไว้ ไม่แนะนำกลับมาอีก (Gemini รอบสอง BUGS ข้อ 584.239)
   const got = new Set(have.map((v) => normTag(v.name)));
-  return cfg.groups.filter((g) => !g.hidden && !got.has(normTag(g.name)) &&
-    [...g.words.filter(isJa), ...(g.hints ?? [])].some((w) => [...w.trim()].length >= 2 && title.includes(w.normalize("NFKC").toLowerCase())));
+  return cfg.groups.filter(
+    (g) =>
+      !g.hidden &&
+      !got.has(normTag(g.name)) &&
+      [...g.words.filter(isJa), ...(g.hints ?? [])].some(
+        (w) => [...w.trim()].length >= 2 && title.includes(w.normalize("NFKC").toLowerCase()),
+      ),
+  );
 }
 
 // ── แก้ค่าตั้ง คืนค่าใหม่ ไม่แก้ของเดิม ──
@@ -95,7 +144,8 @@ const listWith = (m: Record<string, string[]>, code: string, name: string, on: b
   const cur = (m[k] ?? []).filter((x) => normTag(x) !== normTag(name));
   const next = on ? [...cur, name.trim()] : cur;
   const out = { ...m };
-  if (next.length) out[k] = next; else delete out[k];
+  if (next.length) out[k] = next;
+  else delete out[k];
   return out;
 };
 
@@ -106,14 +156,19 @@ export function withManual(t: JavTags, code: string, name: string, on: boolean):
 }
 
 /** ซ่อนหรือเลิกซ่อนแท็กของเว็บเฉพาะเรื่อง ข้อมูลเว็บยังเก็บ */
-export const withHiddenFor = (t: JavTags, code: string, name: string, on: boolean): JavTags => ({ ...t, hiddenFor: listWith(t.hiddenFor, code, name, on) });
+export const withHiddenFor = (t: JavTags, code: string, name: string, on: boolean): JavTags => ({
+  ...t,
+  hiddenFor: listWith(t.hiddenFor, code, name, on),
+});
 
 /** รวมคำเข้ากลุ่ม (เอาออกจากกลุ่มเดิมก่อน) · ไม่มีกลุ่มชื่อนี้สร้างใหม่ */
 export function withWord(t: JavTags, word: string, groupName: string): JavTags {
-  const w = word.trim(), gk = normTag(groupName);
+  const w = word.trim(),
+    gk = normTag(groupName);
   const groups = t.groups.map((g) => ({ ...g, words: g.words.filter((x) => normTag(x) !== normTag(w)) }));
   const at = groups.findIndex((g) => normTag(g.name) === gk);
-  if (at < 0) groups.push({ name: groupName.trim(), meaning: "", words: normTag(w) === gk ? [] : [w], hidden: false, hints: [] });
+  if (at < 0)
+    groups.push({ name: groupName.trim(), meaning: "", words: normTag(w) === gk ? [] : [w], hidden: false, hints: [] });
   else if (normTag(groups[at].name) !== normTag(w)) groups[at] = { ...groups[at], words: [...groups[at].words, w] };
   return { ...t, groups };
 }
@@ -126,10 +181,16 @@ export function withGroup(t: JavTags, oldName: string, g: TagGroup): JavTags {
 }
 
 /** ลบกลุ่ม คำที่เคยรวมกลับเป็นแท็กเดิมของเว็บ */
-export const withoutGroup = (t: JavTags, name: string): JavTags => ({ ...t, groups: t.groups.filter((g) => normTag(g.name) !== normTag(name)) });
+export const withoutGroup = (t: JavTags, name: string): JavTags => ({
+  ...t,
+  groups: t.groups.filter((g) => normTag(g.name) !== normTag(name)),
+});
 
 /** รหัสหนังที่ใส่แท็กนี้เอง */
-export const codesWith = (t: JavTags, name: string) => Object.entries(t.manual).filter(([, v]) => v.some((x) => normTag(x) === normTag(name))).map(([k]) => k);
+export const codesWith = (t: JavTags, name: string) =>
+  Object.entries(t.manual)
+    .filter(([, v]) => v.some((x) => normTag(x) === normTag(name)))
+    .map(([k]) => k);
 
 /** รุ่นของชุดตั้งต้น tagSeed.json · ต้องตรงกับ SEED_VER ใน tags.rs · รุ่น 2 คือ 159 แท็กแบ่งหมวด แยก Gonzo จาก POV (BUGS ข้อ 584.158) */
 export const SEED_VER = 2;
@@ -141,7 +202,8 @@ export function upgradeTags(t: JavTags, seed: TagGroup[]): JavTags {
   if ((t.seedVer ?? 1) >= SEED_VER) return t;
   const seedNames = new Set(seed.map((g) => normTag(g.name)));
   const owned = new Set(seed.flatMap((g) => [g.name, ...g.words].map(normTag)));
-  const mine = t.groups.filter((g) => !seedNames.has(normTag(g.name))).map((g) => ({ ...g, words: g.words.filter((w) => !owned.has(normTag(w))) }));
+  const mine = t.groups
+    .filter((g) => !seedNames.has(normTag(g.name)))
+    .map((g) => ({ ...g, words: g.words.filter((w) => !owned.has(normTag(w))) }));
   return { ...t, groups: [...seed.map((g) => ({ ...g })), ...mine], seedVer: SEED_VER };
 }
-

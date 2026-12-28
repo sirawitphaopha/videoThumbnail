@@ -31,19 +31,34 @@ export function inField(t: EventTarget | null) {
 }
 
 /** หาคีย์ลัดที่ตรงกับปุ่มที่กด · ไม่ตรง = undefined */
-export function match(keys: Hotkey[], e: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">, field: boolean) {
+export function match(
+  keys: Hotkey[],
+  e: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">,
+  field: boolean,
+) {
   // คีย์จากทะเบียนที่เป็นคีย์พิมพ์ (ตั้งเองเป็นตัวอักษรเดี่ยว) ไม่ทำงานในช่อง แม้คำสั่งบอกว่าใช้ตอนพิมพ์ได้
-  return keys.find((h) => (h.id ? isKey(e, h.id) && !(field && typingKey(comboOf(e) ?? "")) : h.code === e.code && !!h.ctrl === (e.ctrlKey || e.metaKey) && !!h.shift === e.shiftKey && !!h.alt === e.altKey) && (!field || h.field));
+  return keys.find(
+    (h) =>
+      (h.id
+        ? isKey(e, h.id) && !(field && typingKey(comboOf(e) ?? ""))
+        : h.code === e.code &&
+          !!h.ctrl === (e.ctrlKey || e.metaKey) &&
+          !!h.shift === e.shiftKey &&
+          !!h.alt === e.altKey) &&
+      (!field || h.field),
+  );
 }
 
 /** ติดตั้งคีย์ลัดของหน้า · keys อ่านค่าล่าสุดทุกครั้งที่กด ไม่ต้องติดตั้งใหม่ตอนค่าเปลี่ยน */
 export function useHotkeys(keys: Hotkey[], active: RefObject<boolean>) {
   const ref = useRef(keys);
-  useLayoutEffect(() => { ref.current = keys; });
+  useLayoutEffect(() => {
+    ref.current = keys;
+  });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       // ตัวกันคีย์ลัดของเบราว์เซอร์ในตัวจริง (main.tsx) ติดป้าย defaultPrevented ไว้ก่อน ไม่นับว่าตัวดักอื่นใช้แป้นนี้ไปแล้ว (browserKeys.ts)
-      if (!active.current || (e.defaultPrevented && !browserBlocked.has(e)) || e.repeat && e.code === "Space") return;
+      if (!active.current || (e.defaultPrevented && !browserBlocked.has(e)) || (e.repeat && e.code === "Space")) return;
       // มีหน้าต่างซ้อนเปิด ใช้ได้เฉพาะคีย์ที่บอกว่าใช้กับหน้าต่างนั้นได้
       const dlg = document.body.hasAttribute("data-dialog-open");
       const list = dlg ? ref.current.filter((k) => k.dialog && document.querySelector(k.dialog)) : ref.current;
@@ -52,7 +67,12 @@ export function useHotkeys(keys: Hotkey[], active: RefObject<boolean>) {
       if (!h) return;
       // Enter กับ Space ตอนโฟกัสอยู่ที่ปุ่ม ให้ปุ่มทำงานตามปกติ ไม่เอาไปเป็นคีย์ลัดของหน้า
       // ข้ามเฉพาะ Enter Space ลูกศร ที่ปุ่มใช้เอง คีย์อื่นของคำสั่งเดียวกัน (G S) ยังทำงานแม้โฟกัสอยู่ที่ปุ่ม แบบเดิมก่อนย้ายเข้าทะเบียน
-      if (h.noButton && /^(Enter|NumpadEnter|Space|Arrow)/.test(e.code) && (e.target as HTMLElement | null)?.closest?.("button, a, [role='button'], [role='option']")) return;
+      if (
+        h.noButton &&
+        /^(Enter|NumpadEnter|Space|Arrow)/.test(e.code) &&
+        (e.target as HTMLElement | null)?.closest?.("button, a, [role='button'], [role='option']")
+      )
+        return;
       e.preventDefault();
       h.run(e);
     };

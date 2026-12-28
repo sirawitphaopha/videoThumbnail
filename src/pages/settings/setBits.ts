@@ -17,7 +17,10 @@ export function setBits(pg: SetCtx) {
     const f = await pickFolder("เลือกโฟลเดอร์หนัง");
     if (!f) return;
     // D:\หนัง กับ D:\หนัง\ คือโฟลเดอร์เดียวกัน (AUDIT ข้อ 130)
-    if (settings.folders.some((x) => folderKey(x) === folderKey(f))) { toast({ kind: "warn", ms: 6000, key: "set-folder", title: "โฟลเดอร์นี้อยู่บนชั้นแล้ว", detail: f }); return; }
+    if (settings.folders.some((x) => folderKey(x) === folderKey(f))) {
+      toast({ kind: "warn", ms: 6000, key: "set-folder", title: "โฟลเดอร์นี้อยู่บนชั้นแล้ว", detail: f });
+      return;
+    }
     // บันทึกไม่สำเร็จ ไม่อ่านโฟลเดอร์ ไม่ขึ้นแถบเขียว (AUDIT ข้อ 135 · เดิมขึ้นแถบเขียวว่าเพิ่มแล้วทั้งที่ค่ายังไม่เปลี่ยน)
     if (!(await set({ folders: [...settings.folders, f] }))) return;
     scan();
@@ -40,16 +43,25 @@ export function setBits(pg: SetCtx) {
     if (!list.some((x) => x.toLowerCase() === f.toLowerCase())) await set({ players: [...list, f] });
   };
   const removePlayer = (path: string, wasDefault: boolean) =>
-    set({ players: (settings.players ?? []).filter((x) => x.toLowerCase() !== path.toLowerCase()), ...(wasDefault ? { playerPath: "" } : {}) });
+    set({
+      players: (settings.players ?? []).filter((x) => x.toLowerCase() !== path.toLowerCase()),
+      ...(wasDefault ? { playerPath: "" } : {}),
+    });
   const jpgNow = jpg ?? settings.jpgQuality;
   const onJpg = (v: number) => {
     setJpg(v);
     window.clearTimeout(jpgTimer.current);
-    jpgTimer.current = window.setTimeout(() => { void set({ jpgQuality: v }); }, 300);
+    jpgTimer.current = window.setTimeout(() => {
+      void set({ jpgQuality: v });
+    }, 300);
   };
   const clearCache = async () => {
-    try { setCache(await graphApi.cacheClear()); toast({ kind: "ok", title: "ล้างผลอ่านคลื่นที่เก็บไว้แล้ว", detail: "เปิดกราฟเสียงครั้งหน้าจะอ่านไฟล์ใหม่ และไฟล์หนังไม่ถูกแตะ" }); }
-    catch (e) { toast({ kind: "bad", title: "ล้างไม่ได้", detail: String(e) }); }
+    try {
+      setCache(await graphApi.cacheClear());
+      toast({ kind: "ok", title: "ล้างผลอ่านคลื่นที่เก็บไว้แล้ว", detail: "เปิดกราฟเสียงครั้งหน้าจะอ่านไฟล์ใหม่ และไฟล์หนังไม่ถูกแตะ" });
+    } catch (e) {
+      toast({ kind: "bad", title: "ล้างไม่ได้", detail: String(e) });
+    }
   };
   const countOf = (f: string) => folders.find((x) => folderKey(x.path) === folderKey(f));
   /** จำนวนเรื่องใต้โฟลเดอร์ · ยังไม่ได้อ่านโฟลเดอร์รอบนี้ (ปิดสวิตช์อ่านตอนเปิด หรือกำลังอ่านอยู่) นับจากชั้นวางที่จำไว้ · คลังยังโหลดไม่เสร็จขึ้นขีด
@@ -63,11 +75,42 @@ export function setBits(pg: SetCtx) {
   const appLow = drives.list?.find((d) => d.app && isLow(d)) ?? null;
   const toggleStore = (v: Settings["linkStore"]) => {
     const on = stores.includes(v);
-    if (on && stores.length === 1) { toast({ kind: "warn", ms: 6000, key: "set-store", title: "ต้องเลือกอย่างน้อยหนึ่งแบบ", detail: "ติ๊กแบบอื่นก่อน แล้วค่อยเอาแบบนี้ออก" }); return; }
+    if (on && stores.length === 1) {
+      toast({
+        kind: "warn",
+        ms: 6000,
+        key: "set-store",
+        title: "ต้องเลือกอย่างน้อยหนึ่งแบบ",
+        detail: "ติ๊กแบบอื่นก่อน แล้วค่อยเอาแบบนี้ออก",
+      });
+      return;
+    }
     const next = (["beside", "app", "link"] as const).filter((x) => (x === v ? !on : stores.includes(x)));
     void set({ linkStores: next, linkStore: next[0] });
   };
-  const migrateCount = movies.filter((m) => (m.linked ?? []).some((c) => c.store !== settings.linkStore || !!c.appCopy !== wantCopy)).length;
-  const modeName = LINK_MODES.filter((x) => stores.includes(x.v)).map((x) => x.title).join(" กับ ");
-  return { set, addFolder, removeFolder, changeOriginals, addPlayer, removePlayer, jpgNow, onJpg, clearCache, countOf, folderCount, stores, wantCopy, appLow, toggleStore, migrateCount, modeName };
+  const migrateCount = movies.filter((m) =>
+    (m.linked ?? []).some((c) => c.store !== settings.linkStore || !!c.appCopy !== wantCopy),
+  ).length;
+  const modeName = LINK_MODES.filter((x) => stores.includes(x.v))
+    .map((x) => x.title)
+    .join(" กับ ");
+  return {
+    set,
+    addFolder,
+    removeFolder,
+    changeOriginals,
+    addPlayer,
+    removePlayer,
+    jpgNow,
+    onJpg,
+    clearCache,
+    countOf,
+    folderCount,
+    stores,
+    wantCopy,
+    appLow,
+    toggleStore,
+    migrateCount,
+    modeName,
+  };
 }

@@ -120,7 +120,7 @@ check(
   "ข้อ 471.6 แถบตัวกรองมีดรอปดาวน์กรองปีพร้อมจำนวนเรื่อง ปุ่มล้างตัวกรองล้างปีด้วย",
   has(bar, '<Dropdown label="กรองปี" value={p.filter.year}') &&
     bar.includes("p.filter.year ||") &&
-    has(bar, 'tag: "", year: "", state: "all", favOnly: false };') &&
+    has(bar, 'tag: "", year: "", state: "all", favOnly: false,') &&
     bar.includes("onChange(NO_JAV_FILTER)") &&
     bar.includes("note: String(yearN.get(y) ?? 0)"),
 );

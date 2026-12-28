@@ -21,9 +21,9 @@ const ui = all(
     "useBulkRun.ts",
     "profileBulkSave.ts",
   ),
-  bar = rd("src/pages/shelf/JavActressBar.tsx"),
+  bar = flat(rd("src/pages/shelf/JavActressBar.tsx")),
   rs = rd("src-tauri/src/app/javmeta/actress_profile_bulk.rs");
-const main = rd("src/pages/shelf/JavMainNames.tsx"),
+const main = flat(rd("src/pages/shelf/JavMainNames.tsx")),
   prof = all("JavActressProfile.tsx", "JavActressBox.tsx", "useActressFetch.ts"),
   rev = all("JavProfileReview.tsx", "JavProfileKana.tsx", "profileFields.ts", "profileSave.ts"),
   rn = rd("src-tauri/src/app/javmeta/actress_rename.rs"),
@@ -256,7 +256,7 @@ const checks = [
     "ตัวกรองทุกช่องบนหน้านักแสดงมีจำนวนคนต่อท้ายตัวเลือก ตัวเลือกทั้งหมดบอกจำนวนรวม คัพเลือกทีละตัว ส่วนสูงมี 165 ถึง 169 กับ 170 ขึ้นไป (ข้อ 584.236 584.236.1 584.236.2)",
     ["age", "height", "cup", "bust", "waist", "hip"].every((k) => bar.includes(`options={prof("${k}", `)) &&
       /note: cnt\(photoOk\[v\]\)/.test(bar) &&
-      /ERA_OPTIONS\.map\(\(o\) => \(o\.value \? \{ \.\.\.o, note: cnt\(\(x\) => matchEra/.test(bar) &&
+      /ERA_OPTIONS\.map\(\(o\) => ?\(?o\.value \? \{ \.\.\.o, note: cnt\(\(x\) => matchEra/.test(bar) &&
       /note: cnt\(\(x\) => matchZodiac\(x\.prof, o\.value\)\)/.test(bar) &&
       /label: `ราศีทั้งหมด \(\$\{total\}\)`/.test(bar) &&
       /cups\.map\(\(c\) => \(\{ value: c, label: `คัพ \$\{c\}` \}\)\)/.test(bar) &&
@@ -369,7 +369,7 @@ const checks = [
       /if \(photoOn && got\.photo\)/.test(rev) &&
       /บันทึก \(\{picks\} ช่อง\)/.test(rev) &&
       (rev.match(/await update\(/g) ?? []).length === 1 &&
-      /javApi\.latestThumb\(p\.url, keyOf\(p\.url\)\)/.test(rd("src/pages/shelf/JavProfilePhotoRow.tsx")),
+      /javApi ?\.latestThumb\(p\.url, keyOf\(p\.url\)\)/.test(flat(rd("src/pages/shelf/JavProfilePhotoRow.tsx"))),
   ],
   [
     "หัวประวัติในแผงเขียนแค่ประวัติ (ชื่ออยู่แถวตัวอ่าน) แถวประวัติอยู่ในกรอบ (ข้อ 584.215 584.226)",
@@ -392,14 +392,14 @@ const checks = [
   ],
   [
     "รูปโปรไฟล์ใช้ตัวรูปขยายเดิม HoverBig ปุ่มมุมสีจากรูป กดรูปขยาย (ข้อ 584.216 584.216.2)",
-    /<HoverBig src=\{src\} noPop clickOpen/.test(rd("src/pages/shelf/JavProfilePhotoRow.tsx")) &&
-      !/ImageViewer/.test(rd("src/pages/shelf/JavProfilePhotoRow.tsx")),
+    /<HoverBig src=\{src\} noPop clickOpen/.test(flat(rd("src/pages/shelf/JavProfilePhotoRow.tsx"))) &&
+      !/ImageViewer/.test(flat(rd("src/pages/shelf/JavProfilePhotoRow.tsx"))),
   ],
   [
     "ไม่มีกล่องสีตายตัวทับรูปโปรไฟล์ ไม่มีปุ่มดูรูปใหญ่ที่เพิ่มเอง (ข้อ 584.216.1 584.216.2)",
-    !/jprof-photo-zoom/.test(rd("src/pages/shelf/JavProfilePhotoRow.tsx")) &&
+    !/jprof-photo-zoom/.test(flat(rd("src/pages/shelf/JavProfilePhotoRow.tsx"))) &&
       !/jprof-photo-zoom/.test(css) &&
-      !/ดูรูปใหญ่/.test(rd("src/pages/shelf/JavProfilePhotoRow.tsx")),
+      !/ดูรูปใหญ่/.test(flat(rd("src/pages/shelf/JavProfilePhotoRow.tsx"))),
   ],
   [
     "ปุ่มเก็บรูปจาก minnano-av ขึ้นเฉพาะตอนยังไม่ได้เก็บ (ข้อ 584.217)",

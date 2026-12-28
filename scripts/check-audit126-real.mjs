@@ -82,7 +82,7 @@ try {
   );
   const sound = spans.find((sp) => !sp.tail && String(sp.what).includes("เสียง"));
   check(
-    "AUDIT 126 ไม่มีช่วงเสียงเสียที่ไม่ใช่ช่วงขาดท้าย ปุ่มดูกราฟเสียงช่วงนี้จึงไม่ขึ้น (เงื่อนไขเดียวกับ CheckPage.tsx)",
+    "AUDIT 126 ไม่มีช่วงเสียงเสียที่ไม่ใช่ช่วงขาดท้าย ปุ่มดูกราฟเสียงช่วงนี้จึงไม่ขึ้น (เงื่อนไขเดียวกับ ResultDialog.tsx)",
     !sound,
     JSON.stringify(sound ?? null),
   );

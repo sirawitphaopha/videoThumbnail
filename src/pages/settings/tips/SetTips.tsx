@@ -30,43 +30,94 @@ export default function SetTips({ pg }: { pg: SetOpen }) {
   const pages = groupTips(all).map((g) => ({ value: g.page, label: `${g.page} (${g.rows.length})` }));
   const cur = list.find((r) => r.id === sel) ?? list[0] ?? null;
   const edit = canEdit();
-  const shown: TipEntry | null = cur ? drafts[cur.id] ?? cur.e : null;
-  const setDraft = (e: TipEntry | null) => { if (!cur) return; setDrafts((d) => { const n = { ...d }; if (e) n[cur.id] = e; else delete n[cur.id]; return n; }); };
+  const shown: TipEntry | null = cur ? (drafts[cur.id] ?? cur.e) : null;
+  const setDraft = (e: TipEntry | null) => {
+    if (!cur) return;
+    setDrafts((d) => {
+      const n = { ...d };
+      if (e) n[cur.id] = e;
+      else delete n[cur.id];
+      return n;
+    });
+  };
 
   return (
     <SecCard id="tips" sec={sec}>
-      <h3>หมายเหตุ <InfoTip title="หน้าหมายเหตุ" tip={tip("SetTips.page")} /></h3>
-      <div className="small" style={{ marginBottom: 10 }}><Phr>{`รวมกล่อง ⓘ ทุกกล่องในโปรแกรม ${all.length} กล่อง บอกว่าอยู่หน้าไหนจุดไหน ${edit ? "แก้ข้อความที่นี่แล้วกล่องจริงทุกหน้าเปลี่ยนตาม" : "ตัวติดตั้งดูได้อย่างเดียว แก้ได้ในโหมดพัฒนา"}`}</Phr></div>
+      <h3>
+        หมายเหตุ <InfoTip title="หน้าหมายเหตุ" tip={tip("SetTips.page")} />
+      </h3>
+      <div className="small" style={{ marginBottom: 10 }}>
+        <Phr>{`รวมกล่อง ⓘ ทุกกล่องในโปรแกรม ${all.length} กล่อง บอกว่าอยู่หน้าไหนจุดไหน ${edit ? "แก้ข้อความที่นี่แล้วกล่องจริงทุกหน้าเปลี่ยนตาม" : "ตัวติดตั้งดูได้อย่างเดียว แก้ได้ในโหมดพัฒนา"}`}</Phr>
+      </div>
       <div className="tips-top">
         <SearchBox value={q} onChange={setQ} placeholder="ค้นข้อความในกล่อง" label="ค้นหมายเหตุ" width={260} />
-        <Dropdown label="หน้าที่มีกล่อง" value={page} onChange={setPage} options={[{ value: "all", label: `ทุกหน้า (${all.length})` }, ...pages]} />
+        <Dropdown
+          label="หน้าที่มีกล่อง"
+          value={page}
+          onChange={setPage}
+          options={[{ value: "all", label: `ทุกหน้า (${all.length})` }, ...pages]}
+        />
         <span className="small" data-tips-count>{`${list.length} กล่อง`}</span>
-        <span className={"tips-mode " + (edit ? "on" : "")} data-tips-mode={edit ? "edit" : "view"}>{edit ? "แก้ได้ โหมดพัฒนา" : "ดูได้อย่างเดียว"}</span>
+        <span className={"tips-mode " + (edit ? "on" : "")} data-tips-mode={edit ? "edit" : "view"}>
+          {edit ? "แก้ได้ โหมดพัฒนา" : "ดูได้อย่างเดียว"}
+        </span>
       </div>
       {/* วาดเนื้อเฉพาะตอนเปิดหัวข้อนี้ กล่องตัวอย่างใช้ชั้น infotip เดียวกับกล่องจริง ซ่อนไว้ทั้งที่อยู่ในหน้าแล้วตัวตรวจอื่นที่หา .infotip จะเจอผิดตัว */}
-      {sec !== "tips" ? null : !list.length ? <div className="small" data-tips-none>{`ไม่มีกล่องที่ตรงกับคำว่า ${q.trim()}`}</div> : (
+      {sec !== "tips" ? null : !list.length ? (
+        <div className="small" data-tips-none>{`ไม่มีกล่องที่ตรงกับคำว่า ${q.trim()}`}</div>
+      ) : (
         <div className="tips-body">
           <div className="tips-list" data-tips-list>
             {groups.map((g) => (
               <section key={g.page} data-tips-page={g.page}>
-                <h4 className="imghead tips-ph">{g.page}<span className="small">{`${g.rows.length} กล่อง`}</span></h4>
+                <h4 className="imghead tips-ph">
+                  {g.page}
+                  <span className="small">{`${g.rows.length} กล่อง`}</span>
+                </h4>
                 {g.rows.map((r) => (
-                  <button key={r.id} type="button" className={"tips-row" + (r.id === cur?.id ? " on" : "")} aria-pressed={r.id === cur?.id} onClick={() => setSel(r.id)} data-tips-row={r.id}>
-                    <span className="tips-rt">{titleOf(drafts[r.id] ?? r.e)}{drafts[r.id] && <span className="tips-dirty" data-tips-dirty> ยังไม่บันทึก</span>}</span>
+                  <button
+                    key={r.id}
+                    type="button"
+                    className={"tips-row" + (r.id === cur?.id ? " on" : "")}
+                    aria-pressed={r.id === cur?.id}
+                    onClick={() => setSel(r.id)}
+                    data-tips-row={r.id}
+                  >
+                    <span className="tips-rt">
+                      {titleOf(drafts[r.id] ?? r.e)}
+                      {drafts[r.id] && (
+                        <span className="tips-dirty" data-tips-dirty>
+                          {" "}
+                          ยังไม่บันทึก
+                        </span>
+                      )}
+                    </span>
                     {r.e.where !== titleOf(drafts[r.id] ?? r.e) && <span className="small tips-rw">{r.e.where}</span>}
                   </button>
                 ))}
               </section>
             ))}
           </div>
-          {cur && shown && <div className="tips-side" data-tips-side={cur.id}>
-            <div className={"infotip tipprev" + (cur.e.plain ? " plain" : "")} role="note" aria-label={`ตัวอย่างกล่อง ${titleOf(shown)}`} data-tipprev={cur.id}>
-              <TipBody title={shown.title ?? shown.sample ?? cur.e.where} tip={shown} noAbbr={cur.e.noAbbr} />
+          {cur && shown && (
+            <div className="tips-side" data-tips-side={cur.id}>
+              <div
+                className={"infotip tipprev" + (cur.e.plain ? " plain" : "")}
+                role="note"
+                aria-label={`ตัวอย่างกล่อง ${titleOf(shown)}`}
+                data-tipprev={cur.id}
+              >
+                <TipBody title={shown.title ?? shown.sample ?? cur.e.where} tip={shown} noAbbr={cur.e.noAbbr} />
+              </div>
+              <div className="small tips-where" data-tips-where>
+                <Phr>{`อยู่ที่ ${cur.e.page} ${cur.e.where}`}</Phr>
+              </div>
+              <div
+                className="small tips-file"
+                data-tips-file
+              >{`รหัส ${cur.id} ในไฟล์ src/lib/tips/${cur.file}.json`}</div>
+              {edit && <TipEditor row={cur} draft={shown} setDraft={setDraft} />}
             </div>
-            <div className="small tips-where" data-tips-where><Phr>{`อยู่ที่ ${cur.e.page} ${cur.e.where}`}</Phr></div>
-            <div className="small tips-file" data-tips-file>{`รหัส ${cur.id} ในไฟล์ src/lib/tips/${cur.file}.json`}</div>
-            {edit && <TipEditor row={cur} draft={shown} setDraft={setDraft} />}
-          </div>}
+          )}
         </div>
       )}
     </SecCard>

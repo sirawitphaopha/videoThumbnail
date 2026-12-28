@@ -52,13 +52,19 @@ const A = "ดาวเหนือ (2023)",
   B = "Harbor Lights (2021)",
   C = "Clip (2015)";
 try {
-  for (const [id] of oldRatings) await inv("set_rating", { id, stars: 0 });
+  for (const [id, was] of oldRatings) if (was) await inv("set_rating", { id, stars: 0 });
   await inv("set_rating", { id: idOf(A), stars: 5 });
   await inv("set_rating", { id: idOf(B), stars: 3 });
   await inv("set_rating", { id: idOf(C), stars: 1 });
   await reload({ viewMode: "grid", sort: "name-asc", coverSize: "m", showNames: true, showDots: true });
 
-  const all = await books();
+  // ชั้นวางวาดเฉพาะปกใกล้จอ (ข้อ 715) นับจากแถบล่างแทนการนับปก
+  const found = async () =>
+      +(/เจอ ([\d,]+) จาก/.exec(await q("return document.querySelector('[data-statusbar]').innerText;"))?.[1] ?? NaN),
+    total = lib0.filter(
+      (m) => !(before.adultFolders ?? []).some((d) => m.path.toLowerCase().startsWith(d.toLowerCase())),
+    ).length,
+    all = await books();
   await pickStar("4 ดาวขึ้นไป");
   check(
     "กรอง 4 ดาวขึ้นไป เหลือเรื่องที่ได้ 5 ดาว",
@@ -79,7 +85,7 @@ try {
   await pickStar("ยังไม่ให้ดาว");
   check(
     "กรองยังไม่ให้ดาว ไม่เหลือเรื่องที่มีดาว",
-    !(await books()).some((n) => [A, B, C].includes(n)) && (await books()).length === all.length - 3,
+    !(await books()).some((n) => [A, B, C].includes(n)) && (await found()) === total - 3,
   );
   await inv("set_rating", { id: idOf(A), stars: 0 });
   await sleep(300);
@@ -105,7 +111,7 @@ try {
   await c.book(B);
   await waitFor("return !!document.querySelector('.fstars .stars');");
   check("แผงขวามีดาว ตรงกับบนชั้น", (await q("return document.querySelector('.fstars .stars').dataset.stars;")) === "3");
-  await c.click('.fstars [data-star="4"]');
+  await c.clickStill('.fstars [data-star="4"]');
   await sleep(350);
   const after = await inv("get_library").then((r) => r.movies.find((m) => m.name === B).rating);
   check(
@@ -132,9 +138,9 @@ try {
   await waitFor("return !!document.querySelector('[data-table] tbody tr');");
   await sleep(300);
   const rowOf = (n) =>
-    `[...document.querySelectorAll('[data-table] tbody tr')].find((r) => r.children[1].innerText.includes(${JSON.stringify(n)}))`;
+    `[...document.querySelectorAll('[data-table] tbody tr')].find((r) => r.children[1]?.innerText.includes(${JSON.stringify(n)}))`;
   const tb = await q(
-    `const rows = [...document.querySelectorAll('[data-table] tbody tr')]; const r0 = rows[0], name = r0.children[1], st = name.querySelector('.stars'), r = (e) => e.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(name.firstChild); return { ครบ: rows.every((x) => x.children[1].querySelector('.stars')), ชื่อยังมีนามสกุล: name.innerText.includes('.'), ดาวใต้ชื่อ: r(st).top >= g.getBoundingClientRect().bottom - 3, ซ้ายตรงชื่อ: Math.abs(r(st).left - g.getBoundingClientRect().left) <= 2, แถวสูง: Math.round(r(r0).height), ในช่อง: r(st).right <= r(name).right };`,
+    `const rows = [...document.querySelectorAll('[data-table] tbody tr')].filter((x) => x.children[1]); const r0 = rows[0], name = r0.children[1], st = name.querySelector('.stars'), r = (e) => e.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(name.firstChild); return { ครบ: rows.every((x) => x.children[1].querySelector('.stars')), ชื่อยังมีนามสกุล: name.innerText.includes('.'), ดาวใต้ชื่อ: r(st).top >= g.getBoundingClientRect().bottom - 3, ซ้ายตรงชื่อ: Math.abs(r(st).left - g.getBoundingClientRect().left) <= 2, แถวสูง: Math.round(r(r0).height), ในช่อง: r(st).right <= r(name).right };`,
   );
   check(
     "ตาราง ทุกแถวมีดาวใต้ชื่อ แนวตรงกับชื่อ ไม่ล้นช่อง",
@@ -169,7 +175,8 @@ try {
   await c.send("Emulation.clearDeviceMetricsOverride", {});
 } finally {
   await c.send("Emulation.clearDeviceMetricsOverride", {}).catch(() => null);
-  for (const [id, stars] of oldRatings) await inv("set_rating", { id, stars }).catch(() => null);
+  for (const [id, stars] of oldRatings)
+    if (stars || [A, B, C].some((n) => idOf(n) === id)) await inv("set_rating", { id, stars }).catch(() => null);
   await inv("set_settings", {
     patch: {
       viewMode: before.viewMode,

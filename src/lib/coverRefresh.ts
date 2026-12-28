@@ -17,11 +17,25 @@ export function useCoverRefresh(on: boolean, movies: Movie[]) {
     void (async () => {
       try {
         const beside = new Set(movies.filter((m) => m.linked?.some((l) => l.store === "beside")).map((m) => m.id));
-        const old = (await javApi.coverList()).filter((r) => r.squeezed && !tried.has(r.code) && ![r.movieId, ...(r.movieIds ?? [])].some((id) => beside.has(id)));
+        const old = (await javApi.coverList()).filter(
+          (r) => r.squeezed && !tried.has(r.code) && ![r.movieId, ...(r.movieIds ?? [])].some((id) => beside.has(id)),
+        );
         let ok = 0;
-        for (const r of old) { tried.add(r.code); try { await javApi.coverLink(r.code); ok++; } catch { /* ยังอยู่ในการ์ดแก้ปกหน้าตั้งค่า */ } }
+        for (const r of old) {
+          tried.add(r.code);
+          try {
+            await javApi.coverLink(r.code);
+            ok++;
+          } catch {
+            /* ยังอยู่ในการ์ดแก้ปกหน้าตั้งค่า */
+          }
+        }
         if (ok) toast({ kind: "ok", title: `ทำรูปปกใหม่ให้เห็นเต็มใบแล้ว ${ok} เรื่อง`, detail: "ทำจากรูปเดิมในเครื่อง" });
-      } catch { /* อ่านทะเบียนปกไม่ได้ หน้าตั้งค่าบอกเหตุผลเอง */ } finally { busy = false; }
+      } catch {
+        /* อ่านทะเบียนปกไม่ได้ หน้าตั้งค่าบอกเหตุผลเอง */
+      } finally {
+        busy = false;
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, n]);

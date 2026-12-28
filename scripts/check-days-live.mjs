@@ -32,11 +32,11 @@ await flip(true);
 // ① ไล่ทั้งคลัง ทุกการ์ดต้องอยู่ใต้หัวข้อวันของตัวเอง
 const all =
   await js(`const meta = new Map((await window.__TAURI_INTERNALS__.invoke('jav_meta_list')).map((m) => [m.movieId, m.releaseDate])), M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-  const seen = new Map(), wrong = [], heads = new Map(), H = new Set(); let blank = 0; w.scrollTop = 0; await W(300); const len0 = w.scrollHeight;
-  for (let y = 0; y < w.scrollHeight; y += w.clientHeight * 0.8) { w.scrollTop = y; await W(40); let day = null, b = w.getBoundingClientRect();
+  const seenFar = (e) => { const r = e.getBoundingClientRect(), b = w.getBoundingClientRect(); return r.bottom > b.top + 1 && r.top < b.bottom - 1; }; const seen = new Map(), wrong = [], heads = new Map(), H = new Set(); let blank = 0; w.scrollTop = 0; await W(300); const len0 = w.scrollHeight;
+  for (let y = 0; y < w.scrollHeight; y += w.clientHeight * 0.8) { w.scrollTop = y; await W(40); let day = null, far = false, b = w.getBoundingClientRect();
     for (const e of s.children) { if (e.matches('.shelf-day')) { day = e.firstChild.textContent; heads.set(day, parseInt(e.querySelector('.small').textContent)); H.add(e.offsetHeight); }
       else if (e.dataset.mid) { const d = meta.get(e.dataset.mid) ?? ''; if (day) { seen.set(e.dataset.mid, day); const [Y, m, D] = d.split('-').map(Number); if (d && !['วันนี้', 'เมื่อวานนี้'].includes(day) && !day.endsWith(D + ' ' + M[m - 1] + ' ' + Y)) wrong.push([e.dataset.movie, day, d]); } }
-      else if (e.hasAttribute('data-far')) { day = null; const r = e.getBoundingClientRect(); if (r.bottom > b.top + 1 && r.top < b.bottom - 1) blank++; } } }
+      else if (e.hasAttribute('data-far')) { day = null; if (seenFar(e)) far = true; } } if (far) { await W(150); if ([...s.children].some((e) => e.hasAttribute('data-far') && seenFar(e))) blank++; } }
   const days = [...s.querySelectorAll('[data-rowend][data-day]')].map((e) => e.dataset.day), order = days.filter(Boolean);
   const len1 = w.scrollHeight; w.scrollTop = 0; await W(200);
   return { เรื่องที่เห็นใต้หัวข้อ: seen.size, อยู่ผิดวัน: wrong.slice(0, 3), หัวข้อ: heads.size, วันทั้งหมด: days.length, รวมเลขหัวข้อ: [...heads.values()].reduce((a, b) => a + b, 0), ใหม่ไปเก่า: order.every((d, i) => !i || d < order[i - 1]), หัวข้อสูง: [...H], แถวว่าง: blank, ยาว: [len0, len1], ในคลัง: Number(document.querySelector('button.nav[aria-label="คลังหนังผู้ใหญ่"]').textContent.replace(/\\D/g, '')) };`);
@@ -48,7 +48,7 @@ check(
 check(
   "เรียงใหม่ไปเก่า หัวข้อสูง 48 ไม่มีแถวว่าง แถบเลื่อนยาวใกล้จริง",
   all.ใหม่ไปเก่า && all.หัวข้อสูง.join() === "48" && !all.แถวว่าง && Math.abs(all.ยาว[0] - all.ยาว[1]) / all.ยาว[1] < 0.03,
-  { ยาว: all.ยาว },
+  { ยาว: all.ยาว, ใหม่ไปเก่า: all.ใหม่ไปเก่า, หัวข้อสูง: all.หัวข้อสูง, แถวว่าง: all.แถวว่าง },
 );
 
 // ② แถบปี · รอบไล่คลังข้างบนเพิ่งเลื่อน รอให้แถบหายก่อน

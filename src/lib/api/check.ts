@@ -7,9 +7,28 @@ export type CheckMode = "quick" | "full";
 export type CheckSpan = { from: number; to: number; what: string; tail?: boolean };
 export type CheckProgress = { id: string; percent: number; index: number; total: number };
 export type CheckItem = { id: string; error: string | null };
-export type CheckFinished = { mode: CheckMode; total: number; done: number; ok: number; bad: number; changed: number; partial: number; failed: number; cancelled: boolean; seconds: number; at: number };
+export type CheckFinished = {
+  mode: CheckMode;
+  total: number;
+  done: number;
+  ok: number;
+  bad: number;
+  changed: number;
+  partial: number;
+  failed: number;
+  cancelled: boolean;
+  seconds: number;
+  at: number;
+};
 export type PlayResult = { player: string; seeked: boolean };
-export type PlayerInfo = { path: string; name: string; exists: boolean; added: boolean; isDefault: boolean; icon?: string | null };
+export type PlayerInfo = {
+  path: string;
+  name: string;
+  exists: boolean;
+  added: boolean;
+  isDefault: boolean;
+  icon?: string | null;
+};
 export type PlayerList = { players: PlayerInfo[]; systemDefault: boolean; systemIcon?: string | null };
 
 /** โปรแกรมเล่นในเครื่อง (players.rs) */

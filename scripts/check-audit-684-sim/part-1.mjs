@@ -195,9 +195,10 @@ await item(2, async () => {
     need[0],
   );
   const s0 = await p.count("mpv_watch_seek");
-  await p.keyboard.press("Shift+ArrowRight");
+  // ลูกศรเปล่าข้าม 5 วินาทีแบบ MPC-HC ส่วน Shift ไป keyframe ต้องรอตาราง (BUGS ข้อ 1258)
+  await p.keyboard.press("ArrowRight");
   await p.waitForTimeout(300);
-  check(2, "กด Shift กับลูกศรข้ามเวลาได้ก่อนตารางมา", (await p.count("mpv_watch_seek")) > s0);
+  check(2, "กดลูกศรข้ามเวลาได้ก่อนตารางมา", (await p.count("mpv_watch_seek")) > s0);
   const bar = await p.evaluate(() => {
     const r = document.querySelector("[data-wtlbar]").getBoundingClientRect();
     return { x: r.x + r.width * 0.5, y: r.y + r.height / 2 };
@@ -229,7 +230,8 @@ await item(2, async () => {
   check(2, "สั่งไป 2:00 ระหว่างรอตาราง หนังไปตามที่สั่ง", Math.abs(last - 120) < 1, `คำสั่งสุดท้ายไปที่ ${last} วินาที`);
   const after = await p.evaluate(() => ({
     n: document.querySelector("[data-wframe]")?.textContent,
-    off: document.querySelectorAll(".wneed[aria-disabled]").length,
+    // ปุ่มหนังเรื่องถัดไปไม่ได้ใช้ตารางเฟรม (BUGS ข้อ 1264)
+    off: document.querySelectorAll(".wneed[aria-disabled]:not([data-wnextfile])").length,
   }));
   check(2, "ตารางมาแล้วเลขเฟรมขึ้น ปุ่มกลับมาใช้ได้", /เฟรม [\d,]+/.test(after.n ?? "") && after.off === 0, after);
   await p.close();

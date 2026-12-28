@@ -97,34 +97,139 @@ export const EXT_INFO: Record<string, { t: string }> = {
 };
 
 export const FILE_TYPES: FtGroup[] = [
-  { key: "video", title: "วิดีโอ", rows: [
-    { name: "ไฟล์หนังที่เปิดได้", exts: MOVIE_EXT, data: "movie", what: "ชั้นวางแสดงไฟล์ชนิดนี้ และเปิดได้ทุกหน้าที่รับไฟล์หนัง ทั้งใส่โปสเตอร์ เสียงและซับ ซับไตเติล กราฟเสียง บิตเรต และ MediaInfo" },
-    { name: "ไฟล์หนังที่ทำออกมา", exts: ["mkv", "mp4"], data: "movie-out", what: "ใส่โปสเตอร์หรือรวมไฟล์แล้วได้ MKV หรือ MP4 ตามที่เลือก โดย MKV เก็บปก ซับ และฟอนต์ได้ครบกว่า" },
-    { name: "ยังเปิดไม่ได้", exts: ["wmv", "iso"], data: "movie-no", what: "ไฟล์ WMV ต้องแปลงเป็น MKV หรือ MP4 ก่อน ส่วนอิมเมจแผ่น ISO ต้องแตกไฟล์หนังออกมาก่อน" },
-  ] },
-  { key: "audio", title: "เสียง", rows: [
-    { name: "ไฟล์เสียงที่เปิดได้", exts: AUDIO_EXT, data: "audio", what: "หน้ากราฟเสียง คิวแปลงเสียง และ MediaInfo เปิดได้ ส่วนไฟล์หนังก็เปิดได้โดยใช้แทร็กเสียงในหนัง" },
-    { name: "ไฟล์เสียงที่ใส่เข้าหนังได้", exts: ADD_AUDIO, data: "audio-add", what: "หน้าเสียงและซับเพิ่มเป็นแทร็กเสียงใหม่ของหนังได้ และแปลงชนิดเสียงไปพร้อมกันได้" },
-    { name: "ไฟล์ที่ได้จากการแปลงเสียง", exts: ENCODE_OUT_EXT, data: "audio-out", what: "M4A เป็นได้ทั้ง AAC และ ALAC ส่วน APE กับ TAK ใช้ได้เฉพาะหน้าแปลงเสียง เพราะใส่ในหนังไม่ได้" },
-    { name: "เสียงของบรรทัดซับ", exts: ["wav"], data: "audio-wav", what: "หน้าแก้ซับบันทึกเสียงช่วงของบรรทัดที่เลือกเป็นไฟล์ WAV ได้" },
-  ] },
-  { key: "image", title: "รูป", rows: [
-    { name: "รูปโปสเตอร์", exts: IMAGE_EXT, data: "image", what: "หน้าใส่โปสเตอร์ จับคู่ปก และช่องปกของหน้าเสียงและซับรับได้ โดยรูปที่ไม่ใช่ JPG หรือ PNG โปรแกรมแปลงก่อนแนบ" },
-    { name: "รูปกราฟที่บันทึก", exts: ["png", "jpg", "webp", "heic", "tif"], data: "image-graph", what: "หน้ากราฟเสียงบันทึกรูปกราฟเป็นชนิดเหล่านี้ได้ ตามที่ตั้งในหัวข้อกราฟเสียง" },
-  ] },
-  { key: "subtitle", title: "ซับ", rows: [
-    { name: "ซับข้อความที่แก้ได้ตรง ๆ", exts: SUB_TEXT, data: "sub-text", what: "หน้าซับไตเติลเปิดแก้ได้ทุกช่อง แล้วบันทึกเป็น SRT หรือ ASS" },
-    { name: "ซับข้อความแบบอื่น", exts: SUB_OTHER, data: "sub-other", what: "เปิดแล้วโปรแกรมแปลงเป็น ASS หรือ SRT ให้ก่อนแก้ ถ้าจะใส่ในหนังต้องบันทึกเป็น SRT หรือ ASS ก่อน" },
-    { name: "ซับภาพ", exts: SUB_IMAGE, data: "sub-image", what: "ดูได้ในตัวดูซับรูปภาพ ใส่ในหนังได้ และแปลงเป็นซับภาพชนิดอื่นได้ โดย VobSub ใช้ไฟล์ .idx คู่กับ .sub" },
-    { name: "ซับภาพที่ส่งออกได้", exts: ["sup", "idx", "xml"], data: "sub-out", what: "ส่งออกซับข้อความเป็น PGS (.sup) และแปลงซับภาพเป็น PGS, VobSub หรือ BDN XML ที่มาพร้อมภาพ PNG" },
-  ] },
-  { key: "other", title: "อื่น ๆ", rows: [
-    { name: "ฟอนต์", exts: FONT_EXT, data: "font", what: "ฝังไปกับซับ ASS ตอนรวมไฟล์ และลากมาเพิ่มเองได้ในหน้าเสียงและซับ" },
-    { name: "ไฟล์ keyframe", exts: KEYFRAME_EXT, data: "keyframe", what: "หน้าแก้ซับเปิดไฟล์ keyframe ได้หลายแบบตาม Aegisub แล้วบันทึกเป็น .txt" },
-    { name: "chapter", exts: ["xml"], data: "chapter", what: "แยก chapter ออกจากหนังเป็นไฟล์ XML ได้ในวิธีแยกไฟล์ของหน้าเสียงและซับ" },
-    // ไฟล์ที่แยกแบบ gMKVExtractGUI (BUGS ข้อ 130 · extract.rs out_name_with)
-    { name: "ที่แยกจากไฟล์ MKV", exts: ["xml", "txt", "cue"], data: "mkv-extra", what: "แท็กเป็น XML ส่วน Chapter แบบ OGM กับเวลาของแต่ละเฟรมเป็น TXT และ CUE sheet" },
-    { name: "ค่า hash", exts: ["sha256"], data: "hash", what: "หน้า MediaInfo บันทึกค่า SHA-256 ไว้ข้างไฟล์หนัง ไว้ตรวจทีหลังว่าไฟล์เปลี่ยนไหม" },
-    { name: "โปรแกรมเล่นหนัง", exts: ["exe"], data: "player", what: "เลือกโปรแกรมเล่นหนังเองได้ในหัวข้อเปิดเล่นหนัง" },
-  ] },
+  {
+    key: "video",
+    title: "วิดีโอ",
+    rows: [
+      {
+        name: "ไฟล์หนังที่เปิดได้",
+        exts: MOVIE_EXT,
+        data: "movie",
+        what: "ชั้นวางแสดงไฟล์ชนิดนี้ และเปิดได้ทุกหน้าที่รับไฟล์หนัง ทั้งใส่โปสเตอร์ เสียงและซับ ซับไตเติล กราฟเสียง บิตเรต และ MediaInfo",
+      },
+      {
+        name: "ไฟล์หนังที่ทำออกมา",
+        exts: ["mkv", "mp4"],
+        data: "movie-out",
+        what: "ใส่โปสเตอร์หรือรวมไฟล์แล้วได้ MKV หรือ MP4 ตามที่เลือก โดย MKV เก็บปก ซับ และฟอนต์ได้ครบกว่า",
+      },
+      {
+        name: "ยังเปิดไม่ได้",
+        exts: ["wmv", "iso"],
+        data: "movie-no",
+        what: "ไฟล์ WMV ต้องแปลงเป็น MKV หรือ MP4 ก่อน ส่วนอิมเมจแผ่น ISO ต้องแตกไฟล์หนังออกมาก่อน",
+      },
+    ],
+  },
+  {
+    key: "audio",
+    title: "เสียง",
+    rows: [
+      {
+        name: "ไฟล์เสียงที่เปิดได้",
+        exts: AUDIO_EXT,
+        data: "audio",
+        what: "หน้ากราฟเสียง คิวแปลงเสียง และ MediaInfo เปิดได้ ส่วนไฟล์หนังก็เปิดได้โดยใช้แทร็กเสียงในหนัง",
+      },
+      {
+        name: "ไฟล์เสียงที่ใส่เข้าหนังได้",
+        exts: ADD_AUDIO,
+        data: "audio-add",
+        what: "หน้าเสียงและซับเพิ่มเป็นแทร็กเสียงใหม่ของหนังได้ และแปลงชนิดเสียงไปพร้อมกันได้",
+      },
+      {
+        name: "ไฟล์ที่ได้จากการแปลงเสียง",
+        exts: ENCODE_OUT_EXT,
+        data: "audio-out",
+        what: "M4A เป็นได้ทั้ง AAC และ ALAC ส่วน APE กับ TAK ใช้ได้เฉพาะหน้าแปลงเสียง เพราะใส่ในหนังไม่ได้",
+      },
+      {
+        name: "เสียงของบรรทัดซับ",
+        exts: ["wav"],
+        data: "audio-wav",
+        what: "หน้าแก้ซับบันทึกเสียงช่วงของบรรทัดที่เลือกเป็นไฟล์ WAV ได้",
+      },
+    ],
+  },
+  {
+    key: "image",
+    title: "รูป",
+    rows: [
+      {
+        name: "รูปโปสเตอร์",
+        exts: IMAGE_EXT,
+        data: "image",
+        what: "หน้าใส่โปสเตอร์ จับคู่ปก และช่องปกของหน้าเสียงและซับรับได้ โดยรูปที่ไม่ใช่ JPG หรือ PNG โปรแกรมแปลงก่อนแนบ",
+      },
+      {
+        name: "รูปกราฟที่บันทึก",
+        exts: ["png", "jpg", "webp", "heic", "tif"],
+        data: "image-graph",
+        what: "หน้ากราฟเสียงบันทึกรูปกราฟเป็นชนิดเหล่านี้ได้ ตามที่ตั้งในหัวข้อกราฟเสียง",
+      },
+    ],
+  },
+  {
+    key: "subtitle",
+    title: "ซับ",
+    rows: [
+      {
+        name: "ซับข้อความที่แก้ได้ตรง ๆ",
+        exts: SUB_TEXT,
+        data: "sub-text",
+        what: "หน้าซับไตเติลเปิดแก้ได้ทุกช่อง แล้วบันทึกเป็น SRT หรือ ASS",
+      },
+      {
+        name: "ซับข้อความแบบอื่น",
+        exts: SUB_OTHER,
+        data: "sub-other",
+        what: "เปิดแล้วโปรแกรมแปลงเป็น ASS หรือ SRT ให้ก่อนแก้ ถ้าจะใส่ในหนังต้องบันทึกเป็น SRT หรือ ASS ก่อน",
+      },
+      {
+        name: "ซับภาพ",
+        exts: SUB_IMAGE,
+        data: "sub-image",
+        what: "ดูได้ในตัวดูซับรูปภาพ ใส่ในหนังได้ และแปลงเป็นซับภาพชนิดอื่นได้ โดย VobSub ใช้ไฟล์ .idx คู่กับ .sub",
+      },
+      {
+        name: "ซับภาพที่ส่งออกได้",
+        exts: ["sup", "idx", "xml"],
+        data: "sub-out",
+        what: "ส่งออกซับข้อความเป็น PGS (.sup) และแปลงซับภาพเป็น PGS, VobSub หรือ BDN XML ที่มาพร้อมภาพ PNG",
+      },
+    ],
+  },
+  {
+    key: "other",
+    title: "อื่น ๆ",
+    rows: [
+      { name: "ฟอนต์", exts: FONT_EXT, data: "font", what: "ฝังไปกับซับ ASS ตอนรวมไฟล์ และลากมาเพิ่มเองได้ในหน้าเสียงและซับ" },
+      {
+        name: "ไฟล์ keyframe",
+        exts: KEYFRAME_EXT,
+        data: "keyframe",
+        what: "หน้าแก้ซับเปิดไฟล์ keyframe ได้หลายแบบตาม Aegisub แล้วบันทึกเป็น .txt",
+      },
+      {
+        name: "chapter",
+        exts: ["xml"],
+        data: "chapter",
+        what: "แยก chapter ออกจากหนังเป็นไฟล์ XML ได้ในวิธีแยกไฟล์ของหน้าเสียงและซับ",
+      },
+      // ไฟล์ที่แยกแบบ gMKVExtractGUI (BUGS ข้อ 130 · extract.rs out_name_with)
+      {
+        name: "ที่แยกจากไฟล์ MKV",
+        exts: ["xml", "txt", "cue"],
+        data: "mkv-extra",
+        what: "แท็กเป็น XML ส่วน Chapter แบบ OGM กับเวลาของแต่ละเฟรมเป็น TXT และ CUE sheet",
+      },
+      {
+        name: "ค่า hash",
+        exts: ["sha256"],
+        data: "hash",
+        what: "หน้า MediaInfo บันทึกค่า SHA-256 ไว้ข้างไฟล์หนัง ไว้ตรวจทีหลังว่าไฟล์เปลี่ยนไหม",
+      },
+      { name: "โปรแกรมเล่นหนัง", exts: ["exe"], data: "player", what: "เลือกโปรแกรมเล่นหนังเองได้ในหัวข้อเปิดเล่นหนัง" },
+    ],
+  },
 ];

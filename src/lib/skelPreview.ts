@@ -11,5 +11,13 @@ export function setSkelPreview(v: boolean) {
 }
 
 export function useSkelPreview(): boolean {
-  return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => on);
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => {
+        subs.delete(f);
+      };
+    },
+    () => on,
+  );
 }

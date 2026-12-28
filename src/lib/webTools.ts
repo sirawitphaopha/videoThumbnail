@@ -21,7 +21,4 @@ export type WebToolsState = {
 } | null;
 
 export type WebToolsDo =
-  | { action: "grab" }
-  | { action: "region" }
-  | { action: "apply"; kind: PickKind }
-  | { action: "dropPick" };
+  { action: "grab" } | { action: "region" } | { action: "apply"; kind: PickKind } | { action: "dropPick" };

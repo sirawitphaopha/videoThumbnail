@@ -6,19 +6,57 @@ import type { SubDoc, SubStyle } from "./api";
 
 export type Rgba = { r: number; g: number; b: number; a: number };
 export type StyleV = {
-  name: string; font: string; size: number;
-  primary: Rgba; secondary: Rgba; outline: Rgba; shadow: Rgba;
-  bold: boolean; italic: boolean; underline: boolean; strike: boolean;
-  scaleX: number; scaleY: number; spacing: number; angle: number;
-  border: number; outlineW: number; shadowW: number; align: number;
-  mL: number; mR: number; mV: number; enc: number;
+  name: string;
+  font: string;
+  size: number;
+  primary: Rgba;
+  secondary: Rgba;
+  outline: Rgba;
+  shadow: Rgba;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strike: boolean;
+  scaleX: number;
+  scaleY: number;
+  spacing: number;
+  angle: number;
+  border: number;
+  outlineW: number;
+  shadowW: number;
+  align: number;
+  mL: number;
+  mR: number;
+  mV: number;
+  enc: number;
 };
 type Key = keyof StyleV;
 /** ชื่อช่องในบรรทัด Format (ตัวพิมพ์เล็ก) กับค่าในโปรแกรม · SSA ใช้ TertiaryColour แทน OutlineColour */
 const COL: Record<string, Key> = {
-  name: "name", fontname: "font", fontsize: "size", primarycolour: "primary", secondarycolour: "secondary", outlinecolour: "outline", tertiarycolour: "outline",
-  backcolour: "shadow", bold: "bold", italic: "italic", underline: "underline", strikeout: "strike", scalex: "scaleX", scaley: "scaleY", spacing: "spacing",
-  angle: "angle", borderstyle: "border", outline: "outlineW", shadow: "shadowW", alignment: "align", marginl: "mL", marginr: "mR", marginv: "mV", encoding: "enc",
+  name: "name",
+  fontname: "font",
+  fontsize: "size",
+  primarycolour: "primary",
+  secondarycolour: "secondary",
+  outlinecolour: "outline",
+  tertiarycolour: "outline",
+  backcolour: "shadow",
+  bold: "bold",
+  italic: "italic",
+  underline: "underline",
+  strikeout: "strike",
+  scalex: "scaleX",
+  scaley: "scaleY",
+  spacing: "spacing",
+  angle: "angle",
+  borderstyle: "border",
+  outline: "outlineW",
+  shadow: "shadowW",
+  alignment: "align",
+  marginl: "mL",
+  marginr: "mR",
+  marginv: "mV",
+  encoding: "enc",
 };
 const COLORS: Key[] = ["primary", "secondary", "outline", "shadow"];
 const BOOLS: Key[] = ["bold", "italic", "underline", "strike"];
@@ -27,10 +65,29 @@ const INTS: Key[] = ["border", "align", "mL", "mR", "mV", "enc"];
 
 /** ค่าตั้งต้นของสไตล์ใหม่ (AssStyle ของ Aegisub) */
 export const STYLE_DEFAULT: StyleV = {
-  name: "Default", font: "Arial", size: 48,
-  primary: { r: 255, g: 255, b: 255, a: 0 }, secondary: { r: 255, g: 0, b: 0, a: 0 }, outline: { r: 0, g: 0, b: 0, a: 0 }, shadow: { r: 0, g: 0, b: 0, a: 0 },
-  bold: false, italic: false, underline: false, strike: false, scaleX: 100, scaleY: 100, spacing: 0, angle: 0,
-  border: 1, outlineW: 2, shadowW: 2, align: 2, mL: 10, mR: 10, mV: 10, enc: 1,
+  name: "Default",
+  font: "Arial",
+  size: 48,
+  primary: { r: 255, g: 255, b: 255, a: 0 },
+  secondary: { r: 255, g: 0, b: 0, a: 0 },
+  outline: { r: 0, g: 0, b: 0, a: 0 },
+  shadow: { r: 0, g: 0, b: 0, a: 0 },
+  bold: false,
+  italic: false,
+  underline: false,
+  strike: false,
+  scaleX: 100,
+  scaleY: 100,
+  spacing: 0,
+  angle: 0,
+  border: 1,
+  outlineW: 2,
+  shadowW: 2,
+  align: 2,
+  mL: 10,
+  mR: 10,
+  mV: 10,
+  enc: 1,
 };
 
 /** สีของ ASS · &HAABBGGRR หรือ &HBBGGRR หรือเลขฐานสิบ (SSA) · อ่านไม่ออกได้ดำทึบ (agi::Color) */
@@ -47,8 +104,14 @@ const h2 = (n: number) => n.toString(16).toUpperCase().padStart(2, "0");
 /** แบบที่ Aegisub เขียนในบรรทัดสไตล์ (GetAssStyleFormatted) */
 export const fmtColor = (c: Rgba) => `&H${h2(c.a)}${h2(c.b)}${h2(c.g)}${h2(c.r)}`;
 /** ตัวเลขแบบ %g ของ C (ทศนิยมไม่เกิน 6 หลักสำคัญ ไม่มีศูนย์ท้าย) */
-export const fmtG = (v: number) => { const x = Number(v.toPrecision(6)); return Object.is(x, -0) ? "0" : String(x); };
-const num = (s: string) => { const v = parseFloat(s); return Number.isFinite(v) ? v : 0; };
+export const fmtG = (v: number) => {
+  const x = Number(v.toPrecision(6));
+  return Object.is(x, -0) ? "0" : String(x);
+};
+const num = (s: string) => {
+  const v = parseFloat(s);
+  return Number.isFinite(v) ? v : 0;
+};
 
 function parseField(k: Key, s: string): StyleV[Key] {
   if (TEXTS.includes(k)) return s;
@@ -64,15 +127,20 @@ function fmtField(k: Key, v: StyleV[Key]): string {
   if (INTS.includes(k)) return String(Math.trunc(v as number));
   return fmtG(v as number);
 }
-const same = (a: StyleV[Key], b: StyleV[Key]) => (typeof a === "object" ? JSON.stringify(a) === JSON.stringify(b) : a === b);
+const same = (a: StyleV[Key], b: StyleV[Key]) =>
+  typeof a === "object" ? JSON.stringify(a) === JSON.stringify(b) : a === b;
 
 /** ช่องที่ไฟล์นี้มี (ตามบรรทัด Format) · SSA ไม่มีขีดเส้นใต้ ขีดฆ่า ย่อขยาย ระยะตัวอักษร หมุน */
-export const styleKeys = (d: SubDoc): Key[] => d.styleFormat.map((f) => COL[f.toLowerCase()]).filter((k): k is Key => !!k);
+export const styleKeys = (d: SubDoc): Key[] =>
+  d.styleFormat.map((f) => COL[f.toLowerCase()]).filter((k): k is Key => !!k);
 
 /** อ่านสไตล์เป็นค่า · ช่องที่ไฟล์ไม่มีใช้ค่าตั้งต้น */
 export function readStyle(d: SubDoc, s: SubStyle): StyleV {
   const v: StyleV = { ...STYLE_DEFAULT };
-  d.styleFormat.forEach((f, i) => { const k = COL[f.toLowerCase()]; if (k) (v as Record<Key, unknown>)[k] = parseField(k, s.fields[i] ?? ""); });
+  d.styleFormat.forEach((f, i) => {
+    const k = COL[f.toLowerCase()];
+    if (k) (v as Record<Key, unknown>)[k] = parseField(k, s.fields[i] ?? "");
+  });
   return v;
 }
 
@@ -95,7 +163,8 @@ function nextId(d: SubDoc) {
 }
 export const styleName = (s: SubStyle) => s.fields[0] ?? "";
 /** ชื่อซ้ำไม่สนตัวพิมพ์ (AssFile::GetStyle) */
-export const findStyle = (d: SubDoc, name: string) => d.styles.find((s) => styleName(s).toLowerCase() === name.toLowerCase()) ?? null;
+export const findStyle = (d: SubDoc, name: string) =>
+  d.styles.find((s) => styleName(s).toLowerCase() === name.toLowerCase()) ?? null;
 /** ชื่อไม่ซ้ำสำหรับสำเนา "ชื่อ - สำเนา" แล้ว "ชื่อ - สำเนา (2)" (unique_name ของ Aegisub) */
 export function uniqueName(d: SubDoc, name: string) {
   if (!findStyle(d, name)) return name;
@@ -117,15 +186,25 @@ const rTag = /\\r([^\\}]*)/g;
 /** บรรทัดที่ใช้สไตล์นี้ ทั้งช่องสไตล์และแท็ก \r */
 export function styleUses(d: SubDoc, name: string) {
   let n = 0;
-  for (const e of d.events) if (e.style === name || [...e.text.matchAll(/\{[^}]*\}/g)].some((m) => [...m[0].matchAll(rTag)].some((r) => r[1] === name))) n++;
+  for (const e of d.events)
+    if (
+      e.style === name ||
+      [...e.text.matchAll(/\{[^}]*\}/g)].some((m) => [...m[0].matchAll(rTag)].some((r) => r[1] === name))
+    )
+      n++;
   return n;
 }
 /** เปลี่ยนชื่อสไตล์ในบรรทัดทั้งหมด (StyleRenamer::Replace) */
 export function renameUses(d: SubDoc, from: string, to: string): SubDoc {
-  return { ...d, events: d.events.map((e) => {
-    const text = e.text.replace(/\{[^}]*\}/g, (b) => b.replace(rTag, (m, nm: string) => (nm === from ? `\\r${to}` : m)));
-    return e.style === from || text !== e.text ? { ...e, style: e.style === from ? to : e.style, text } : e;
-  }) };
+  return {
+    ...d,
+    events: d.events.map((e) => {
+      const text = e.text.replace(/\{[^}]*\}/g, (b) =>
+        b.replace(rTag, (m, nm: string) => (nm === from ? `\\r${to}` : m)),
+      );
+      return e.style === from || text !== e.text ? { ...e, style: e.style === from ? to : e.style, text } : e;
+    }),
+  };
 }
 export function deleteStyles(d: SubDoc, ids: Set<number>): SubDoc {
   return { ...d, styles: d.styles.filter((s) => !ids.has(s.id)) };
@@ -140,7 +219,10 @@ export function moveStyle(d: SubDoc, id: number, to: number): SubDoc {
 }
 /** เรียงตามชื่อ ไม่สนตัวพิมพ์ (OnCurrentSort) */
 export function sortStyles(d: SubDoc): SubDoc {
-  return { ...d, styles: d.styles.slice().sort((a, b) => styleName(a).toLowerCase().localeCompare(styleName(b).toLowerCase())) };
+  return {
+    ...d,
+    styles: d.styles.slice().sort((a, b) => styleName(a).toLowerCase().localeCompare(styleName(b).toLowerCase())),
+  };
 }
 
 /* ---------------------------------------------------------------- [Script Info]
@@ -164,8 +246,14 @@ export function infoSet(d: SubDoc, key: string, value: string): SubDoc {
   const eol = d.eol || "\r\n";
   const h = sk.findIndex((x) => x.k === "line" && x.t.trim().toLowerCase() === INFO);
   if (h < 0) return d;
-  let end = h + 1, lastText = h;
-  while (end < sk.length) { const x = sk[end]; if (x.k !== "line" || isHead(x.t)) break; if (x.t.trim()) lastText = end; end++; }
+  let end = h + 1,
+    lastText = h;
+  while (end < sk.length) {
+    const x = sk[end];
+    if (x.k !== "line" || isHead(x.t)) break;
+    if (x.t.trim()) lastText = end;
+    end++;
+  }
   for (let i = h + 1; i < end; i++) {
     const x = sk[i];
     const m = x.k === "line" ? /^([^:;]+):/.exec(x.t) : null;
@@ -187,16 +275,39 @@ export function infoPut(d: SubDoc, key: string, value: string): SubDoc {
     const x = d.skeleton[i];
     if (x.k !== "line" || isHead(x.t)) break;
     const m = /^([^:;]+):/.exec(x.t);
-    if (m && m[1].trim().toLowerCase() === key.toLowerCase()) { const sk = d.skeleton.slice(); sk.splice(i, 1); return { ...d, skeleton: sk }; }
+    if (m && m[1].trim().toLowerCase() === key.toLowerCase()) {
+      const sk = d.skeleton.slice();
+      sk.splice(i, 1);
+      return { ...d, skeleton: sk };
+    }
   }
   return d;
 }
 /** ขนาดภาพของซับ ไม่มีใช้กติกาเดียวกับ Aegisub (AssFile::GetResolution) */
 export function playRes(d: SubDoc): [number, number] {
-  let w = parseInt(infoGet(d, "PlayResX") ?? "", 10) || 0, h = parseInt(infoGet(d, "PlayResY") ?? "", 10) || 0;
-  if (!w && !h) { w = 384; h = 288; } else if (!w) w = h === 1024 ? 1280 : Math.trunc((h * 4) / 3); else if (!h) h = w === 1280 ? 1024 : Math.trunc((w * 3) / 4);
+  let w = parseInt(infoGet(d, "PlayResX") ?? "", 10) || 0,
+    h = parseInt(infoGet(d, "PlayResY") ?? "", 10) || 0;
+  if (!w && !h) {
+    w = 384;
+    h = 288;
+  } else if (!w) w = h === 1024 ? 1280 : Math.trunc((h * 4) / 3);
+  else if (!h) h = w === 1280 ? 1024 : Math.trunc((w * 3) / 4);
   return [w, h];
 }
 
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ (check-subtools.mjs)
-if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__subStyleLib = { parseColor, fmtColor, fmtG, readStyle, writeStyle, styleUses, renameUses, uniqueName, playRes, infoGet, infoSet, infoPut };
+if (import.meta.env.DEV)
+  (window as unknown as Record<string, unknown>).__subStyleLib = {
+    parseColor,
+    fmtColor,
+    fmtG,
+    readStyle,
+    writeStyle,
+    styleUses,
+    renameUses,
+    uniqueName,
+    playRes,
+    infoGet,
+    infoSet,
+    infoPut,
+  };

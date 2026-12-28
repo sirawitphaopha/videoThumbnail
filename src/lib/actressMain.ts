@@ -3,13 +3,21 @@
    ฝั่ง Rust ย้ายประวัติกับไฟล์รูป (actress_rename.rs) แล้วส่งคู่ที่อยู่รูปเดิมกับใหม่มาให้แก้รูปที่เลือกใช้ · ไม่แตะข้อมูลเรื่อง */
 const norm = (s: string) => s.trim().toLowerCase();
 
-export type MainPatch = { javActressAliases: Record<string, string[]>; javActressPhotos: Record<string, string>; javFavActresses: string[] };
+export type MainPatch = {
+  javActressAliases: Record<string, string[]>;
+  javActressPhotos: Record<string, string>;
+  javFavActresses: string[];
+};
 
 export function mainPatch(
   cur: { aliases?: Record<string, string[]>; photos?: Record<string, string>; favs?: string[] },
-  oldMain: string, newMain: string, group: string[], moved: [string, string][] = [],
+  oldMain: string,
+  newMain: string,
+  group: string[],
+  moved: [string, string][] = [],
 ): MainPatch {
-  const nm = newMain.trim(), om = oldMain.trim();
+  const nm = newMain.trim(),
+    om = oldMain.trim();
   const inGroup = new Set([om, nm, ...group].map(norm).filter(Boolean));
   // แถวเดิมของกลุ่มนี้ทุกแถวรวมเป็นแถวเดียว หัวแถวคือชื่อใหม่ ชื่อเดิมกับชื่ออื่นทั้งหมดอยู่ในแถว · แถวของคนอื่นคงเดิม
   const aliases: Record<string, string[]> = {};
@@ -20,10 +28,12 @@ export function mainPatch(
     else aliases[main] = list;
   }
   const seen = new Set([norm(nm)]);
-  aliases[nm] = [om, ...group, ...rest].map((x) => x.trim()).filter((x) => x && !seen.has(norm(x)) && (seen.add(norm(x)), true));
+  aliases[nm] = [om, ...group, ...rest]
+    .map((x) => x.trim())
+    .filter((x) => x && !seen.has(norm(x)) && (seen.add(norm(x)), true));
   // รูปที่เลือกใช้ย้ายไปชื่อใหม่ ที่อยู่ไฟล์เปลี่ยนตามที่ย้าย · ชื่อใหม่มีรูปที่เลือกไว้แล้วคงของชื่อใหม่
   const map = new Map(moved);
-  const photos = { ...(cur.photos ?? {}) };
+  const photos = { ...cur.photos };
   const oldPhoto = photos[om];
   delete photos[om];
   for (const [k, v] of Object.entries(photos)) if (map.has(v)) photos[k] = map.get(v)!;
