@@ -59,7 +59,7 @@ try {
   if (!adult) throw new Error("ไม่พบหนังในคลังผู้ใหญ่");
   await c.click(`.book[data-mid=${JSON.stringify(adult)}]`);
   await sleep(500);
-  await c.click("[data-detail-watch]");
+  await c.clickStill("[data-detail-watch]");
   const playing = await waitFor("return window.__watch?.().playing === true", 8000);
   ok(
     playing,
@@ -89,7 +89,7 @@ try {
   if (!shelf) throw new Error("ไม่พบหนังในชั้นวาง");
   await c.click(`.book[data-mid=${JSON.stringify(shelf)}]`);
   await sleep(500);
-  await c.click("[data-detail-watch]");
+  await c.clickStill("[data-detail-watch]");
   const playing2 = await waitFor("return window.__watch?.().playing === true", 8000);
   ok(
     playing2,

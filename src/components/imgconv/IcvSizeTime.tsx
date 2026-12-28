@@ -4,7 +4,7 @@ import { type ImgReq } from "../../lib/api";
 import Dropdown from "../Dropdown";
 import InfoTip from "../InfoTip";
 import { Switch } from "../ui";
-import { NumBox } from "../subedit/StyleDialogs";
+import { NumBox } from "../subedit/NumBox";
 import { FPS, RES, FILTERS, RES_TIP, SCALE_TIP, FILTER_TIP, FPS_TIP, DELAY_TIP, SHORT_TIP } from "./icvData";
 import { row, OnOff } from "./icvRow";
 import type { IcvCtx } from "./icvCtx";

@@ -13,14 +13,21 @@ export function lineFind(hk: Ln1) {
   const findNext = () => {
     const d = cur();
     const hits = findAll(d, new Set(getSubEdit().sel), fo());
-    if (typeof hits === "string") { setFmsg({ t: hits, bad: true }); return null; }
-    if (!hits.length) { setFmsg({ t: "ไม่เจอคำนี้", bad: true }); hit.current = null; return null; }
+    if (typeof hits === "string") {
+      setFmsg({ t: hits, bad: true });
+      return null;
+    }
+    if (!hits.length) {
+      setFmsg({ t: "ไม่เจอคำนี้", bad: true });
+      hit.current = null;
+      return null;
+    }
     const order = new Map(d.events.map((e, i) => [e.id, i]));
     const FI = { text: 0, style: 1, actor: 2, effect: 3 };
     const key = (h: Hit) => [order.get(h.id) ?? 0, FI[h.field], h.at] as const;
     const after = (a: readonly number[], b: readonly number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
     const h0 = hit.current;
-    const from = h0 && order.has(h0.id) ? key(h0) : [(order.get(getSubEdit().active ?? -1) ?? 0), -1, -1] as const;
+    const from = h0 && order.has(h0.id) ? key(h0) : ([order.get(getSubEdit().active ?? -1) ?? 0, -1, -1] as const);
     const nx = hits.find((h) => after(key(h), from) > 0) ?? hits[0];
     hit.current = nx;
     const line = (order.get(nx.id) ?? 0) + 1;
@@ -33,7 +40,15 @@ export function lineFind(hk: Ln1) {
     const d = cur();
     // จุดที่เจอล่าสุดยังตรงอยู่ แทนที่แล้วค้นต่อ ไม่งั้นค้นหาจุดแรกก่อน
     const still = h && findAll(d, new Set(getSubEdit().sel), fo());
-    if (!h || typeof still === "string" || !still || !still.some((x) => x.id === h.id && x.field === h.field && x.at === h.at)) { findNext(); return; }
+    if (
+      !h ||
+      typeof still === "string" ||
+      !still ||
+      !still.some((x) => x.id === h.id && x.field === h.field && x.at === h.at)
+    ) {
+      findNext();
+      return;
+    }
     edit("แทนที่", (x) => replaceOne(x, h, fo()));
     const e = getSubEdit().doc?.events.find((x) => x.id === h.id);
     const grow = e ? e[h.field].length - d.events.find((x) => x.id === h.id)![h.field].length : 0;
@@ -42,7 +57,10 @@ export function lineFind(hk: Ln1) {
   };
   const doReplaceAll = () => {
     const r = replaceAll(cur(), new Set(getSubEdit().sel), fo());
-    if (typeof r === "string") { setFmsg({ t: r, bad: true }); return; }
+    if (typeof r === "string") {
+      setFmsg({ t: r, bad: true });
+      return;
+    }
     if (r.n) edit(`แทนที่ทั้งหมด ${r.n} จุด`, () => r.doc);
     hit.current = null;
     setFmsg({ t: r.n ? `แทนที่แล้ว ${n0(r.n)} จุด` : "ไม่เจอคำนี้", bad: !r.n });

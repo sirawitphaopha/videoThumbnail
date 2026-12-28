@@ -1,6 +1,9 @@
 // พาไปหน้าที่ต้องการ เลือกเรื่องบนชั้นวาง รอช่องทางทดสอบ เลือกหัวข้อหน้าตั้งค่า · แยกจาก cdp-client.mjs (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน
 import { sleep } from "./socket.mjs";
 
+/** ช่องทางทดสอบอยู่ที่เมนูไหน */
+const MENU = { __subClear: "ซับไตเติล", __subOpen: "ซับไตเติล" };
+
 export function pages({ evaluate, click }) {
   /** เลือกเรื่องบนชั้นวาง กดปกที่เลือกอยู่แล้วแผงจะปิด จึงกดเฉพาะตอนยังไม่ได้เลือก */
   const book = async (name) => {
@@ -39,10 +42,19 @@ export function pages({ evaluate, click }) {
     })()`);
     return click(sel);
   };
-  /** หน้าโหลดตอนเปิดครั้งแรก รอจนช่องทางทดสอบ window.<ชื่อ> พร้อม ไม่เกิน 15 วินาที */
+  /** หน้าโหลดตอนเปิดครั้งแรก รอจนช่องทางทดสอบ window.<ชื่อ> พร้อม ไม่เกิน 15 วินาที
+   * หน้าเพิ่งโหลดใหม่ช้ากว่าที่ตัวตรวจรอ กดเมนูครั้งแรกไม่ติด ช่องทางไม่มีวันมา จึงกดเมนูซ้ำทุกวินาทีครึ่ง (BUGS ข้อ 1296) */
   const ready = async (name) => {
-    for (const t = Date.now(); Date.now() - t < 15000; await sleep(120))
+    const menu = MENU[name];
+    let next = Date.now() + 1500;
+    for (const t = Date.now(); Date.now() - t < 15000; await sleep(120)) {
       if (await evaluate(`typeof window[${JSON.stringify(name)}] === "function"`).catch(() => false)) return true;
+      if (!menu || Date.now() < next) continue;
+      next = Date.now() + 1500;
+      await evaluate(
+        `[...document.querySelectorAll("[data-navbar] button")].find((b) => b.querySelector(".navtxt")?.textContent.trim() === ${JSON.stringify(menu)})?.click()`,
+      ).catch(() => {});
+    }
     return false;
   };
   /** หน้าตั้งค่าแบ่งเป็นหัวข้อ หัวข้ออื่นซ่อนอยู่ กดไม่ได้จนกว่าจะเลือกหัวข้อนั้น */

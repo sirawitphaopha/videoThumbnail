@@ -1,6 +1,6 @@
 // ตัวรันตัวตรวจ check-*.mjs หลายไฟล์ จับเวลา นับข้อ รันซ้ำไฟล์ที่ตกหนึ่งครั้ง (BUGS ข้อ 852)
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../lib/edited-files.mjs";
@@ -89,6 +89,9 @@ export async function runChecks(
     if (k === "live") await reset();
     let r = await run(name, dir);
     if (!r.ok) {
+      // เก็บผลรอบแรกไว้ ไม่งั้นไฟล์ที่ผ่านรอบสองไม่รู้ว่าตกเพราะอะไร (BUGS ข้อ 1296)
+      const first = join(dir, `${name}.txt`);
+      if (existsSync(first)) copyFileSync(first, join(dir, `${name}-รอบแรก.txt`));
       if (k === "live") await reset();
       const again = await run(name, dir);
       r = { ...again, seconds: r.seconds + again.seconds, retried: true };

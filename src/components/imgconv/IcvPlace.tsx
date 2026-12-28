@@ -3,7 +3,7 @@
 import Dropdown from "../Dropdown";
 import InfoTip from "../InfoTip";
 import { Seg, Switch } from "../ui";
-import { NumBox } from "../subedit/StyleDialogs";
+import { NumBox } from "../subedit/NumBox";
 import { MOVEY_TIP, RATIO_TIP, MOVEX_TIP, BASE_TIP, PAL_TIP, INVIS_TIP, type Opts } from "./icvData";
 import { row, OnOff } from "./icvRow";
 import type { IcvCtx } from "./icvCtx";

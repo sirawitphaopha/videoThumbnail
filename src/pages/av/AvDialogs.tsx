@@ -5,7 +5,8 @@ import { IbBack, IcMix } from "../../components/icons";
 import { Phr } from "../../components/ui";
 import AvAskDelete from "./AvAskDelete";
 import AvToolDialogs from "./AvToolDialogs";
-import { StopDialog, baseName } from "./parts";
+import { baseName } from "./parts";
+import { StopDialog } from "./RunCard";
 import type { AvCtx } from "./avCtx";
 
 export default function AvDialogs({ pg }: { pg: AvCtx }) {

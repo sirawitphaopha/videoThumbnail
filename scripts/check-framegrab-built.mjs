@@ -245,7 +245,7 @@ try {
     JSON.stringify(cm2),
   );
   // หน้าดูหนัง คลิกขวาบนภาพ
-  await c.click("[data-detail-watch]");
+  await c.clickStill("[data-detail-watch]");
   await waitFor(() => {
     const b = document.querySelector("[data-wplay]");
     return !!b && b.getAttribute("aria-disabled") !== "true";

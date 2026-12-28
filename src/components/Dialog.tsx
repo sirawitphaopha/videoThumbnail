@@ -46,12 +46,27 @@ export default function Dialog(p: {
     if (me) stack.push(me);
     const trap = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || !me || stack[stack.length - 1] !== me) return;
-      const all = [...me.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => !x.hasAttribute("disabled") && x.getClientRects().length > 0);
-      if (!all.length) { e.preventDefault(); return; }
-      const a = document.activeElement as HTMLElement | null, i = a ? all.indexOf(a) : -1;
-      if (i < 0) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0]).focus(); return; }
-      if (e.shiftKey && i === 0) { e.preventDefault(); all[all.length - 1].focus(); }
-      else if (!e.shiftKey && i === all.length - 1) { e.preventDefault(); all[0].focus(); }
+      const all = [...me.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (x) => !x.hasAttribute("disabled") && x.getClientRects().length > 0,
+      );
+      if (!all.length) {
+        e.preventDefault();
+        return;
+      }
+      const a = document.activeElement as HTMLElement | null,
+        i = a ? all.indexOf(a) : -1;
+      if (i < 0) {
+        e.preventDefault();
+        (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+        return;
+      }
+      if (e.shiftKey && i === 0) {
+        e.preventDefault();
+        all[all.length - 1].focus();
+      } else if (!e.shiftKey && i === all.length - 1) {
+        e.preventDefault();
+        all[0].focus();
+      }
     };
     document.addEventListener("keydown", trap, true);
     return () => {
@@ -59,7 +74,10 @@ export default function Dialog(p: {
       const at = me ? stack.lastIndexOf(me) : -1;
       if (at >= 0) stack.splice(at, 1);
       openCount--;
-      if (openCount <= 0) { openCount = 0; delete document.body.dataset.dialogOpen; }
+      if (openCount <= 0) {
+        openCount = 0;
+        delete document.body.dataset.dialogOpen;
+      }
       prev?.focus?.();
     };
   }, [shown]);
@@ -68,9 +86,17 @@ export default function Dialog(p: {
   return (
     <div
       className={"dlg-back" + (p.confirm ? " confirm" : "")}
-      onMouseDown={(e) => { if (p.kind === "menu" && e.target === e.currentTarget) p.onClose(); }}
+      onMouseDown={(e) => {
+        if (p.kind === "menu" && e.target === e.currentTarget) p.onClose();
+      }}
     >
-      <div ref={box} className="dlg" role="dialog" aria-modal="true" style={{ maxWidth: p.width ?? 440, height: p.height }}>
+      <div
+        ref={box}
+        className="dlg"
+        role="dialog"
+        aria-modal="true"
+        style={{ maxWidth: p.width ?? 440, height: p.height }}
+      >
         <h4>{p.title}</h4>
         {p.children}
         {p.actions && <div className={"acts" + (p.splitActions ? " split" : "")}>{p.actions}</div>}

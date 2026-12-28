@@ -8,6 +8,7 @@ await sleep(2500);
 await q(
   "[...document.querySelectorAll('.side .nav')].find((b) => b.innerText.trim().startsWith('ซับไตเติล'))?.click(); return 1;",
 );
+await c.ready("__subClear");
 await sleep(300);
 
 // ① ตรรกะ

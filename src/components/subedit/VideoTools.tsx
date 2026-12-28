@@ -12,9 +12,22 @@ import { edit, select, useSubEdit } from "../../lib/subEdit";
 import { playRes } from "../../lib/subStyle";
 import { isAss } from "../../lib/subText";
 import {
-  crossText, dragText, hitFeat, linePosition, makeFeatures, shiftText, shownAt, singleAxis, toScript, vStr, type Feat, type Lay, type V2,
+  crossText,
+  dragText,
+  hitFeat,
+  linePosition,
+  makeFeatures,
+  shiftText,
+  shownAt,
+  singleAxis,
+  toScript,
+  vStr,
+  type Feat,
+  type Lay,
+  type V2,
 } from "../../lib/subVisual";
 import type { Framerate } from "../../lib/vidFrames";
+import { useLatestRef } from "../../lib/useLatestRef";
 
 export type VTool = "cross" | "drag";
 
@@ -38,28 +51,44 @@ type Props = {
   onFocus: () => void;
 };
 
-type Drag = { id: number; start: V2; starts: Map<string, V2>; keys: Set<string>; key: string; moved: boolean; selChanged: boolean };
+type Drag = {
+  id: number;
+  start: V2;
+  starts: Map<string, V2>;
+  keys: Set<string>;
+  key: string;
+  moved: boolean;
+  selChanged: boolean;
+};
 let dragSeq = 0;
 
 export default function VideoTools(p: Props) {
   const se = useSubEdit();
-  const sel = se.sel, active = se.active;
+  const sel = se.sel,
+    active = se.active;
   const { doc, lay } = p;
   const res = playRes(doc);
   const ass = isAss(doc);
   const svg = useRef<SVGSVGElement>(null);
   const [mouse, setMouse] = useState<V2 | null>(null);
   const [shift, setShift] = useState(false);
-  const lines = useMemo(() => doc.events.filter((e) => shownAt(e, p.delay, p.tNow, p.fr, p.pos)), [doc, p.delay, p.tNow, p.fr, p.pos]);
-  const base = useMemo(() => (p.tool === "drag" && ass ? makeFeatures(doc, lines, lay) : []), [p.tool, ass, doc, lines, lay]);
+  const lines = useMemo(
+    () => doc.events.filter((e) => shownAt(e, p.delay, p.tNow, p.fr, p.pos)),
+    [doc, p.delay, p.tNow, p.fr, p.pos],
+  );
+  const base = useMemo(
+    () => (p.tool === "drag" && ass ? makeFeatures(doc, lines, lay) : []),
+    [p.tool, ass, doc, lines, lay],
+  );
   const [work, setWork] = useState<Feat[] | null>(null);
   const feats = work ?? base;
   const [selKeys, setSelKeys] = useState<Set<string>>(() => new Set());
   const drag = useRef<Drag | null>(null);
+  /** จุดที่กำลังลาก ใช้ตอนวาด */
+  const [dragKey, setDragKey] = useState<string | null>(null);
   const primary = useRef<string | null>(null);
   const prevSel = useRef<number[]>(sel);
-  const selRef = useRef(sel);
-  selRef.current = sel;
+  const selRef = useLatestRef(sel);
 
   // บรรทัดที่เลือกในตารางเปลี่ยน จุดของบรรทัดที่เลิกเลือกหลุดออก บรรทัดที่เพิ่งเลือกได้จุดตั้งต้น (OnSelectedSetChanged)
   // ตั้งก่อนวาดจอ ไม่งั้นจุดที่เลือกขึ้นสีปกติหนึ่งเฟรมแล้วค่อยเปลี่ยนสี
@@ -69,7 +98,14 @@ export default function VideoTools(p: Props) {
     const now = new Set(sel);
     setSelKeys((old) => {
       const next = new Set([...old].filter((k) => now.has(Number(k.split(":")[0]))));
-      for (const f of base) if (f.kind === "start" && now.has(f.line) && !before.has(f.line) && ![...next].some((k) => k.startsWith(`${f.line}:`))) next.add(f.key);
+      for (const f of base)
+        if (
+          f.kind === "start" &&
+          now.has(f.line) &&
+          !before.has(f.line) &&
+          ![...next].some((k) => k.startsWith(`${f.line}:`))
+        )
+          next.add(f.key);
       return next.size === old.size && [...next].every((k) => old.has(k)) ? old : next;
     });
   }, [sel, base]);
@@ -87,17 +123,21 @@ export default function VideoTools(p: Props) {
 
   // แก้แท็กของทุกบรรทัดที่มีจุดถูกลาก เป็นการแก้ขั้นเดียวต่อการลากหนึ่งครั้ง (Aegisub รวมการแก้ระหว่างลากด้วย commit_id)
   const apply = (d: Drag, fs: Feat[]) => {
-    edit("จัดซับบนภาพ", (cur) => {
-      let changed = false;
-      const events = cur.events.map((ev) => {
-        let t = ev.text;
-        for (const f of fs) if (d.keys.has(f.key) && f.line === ev.id) t = dragText(t, f, fs, lay, res);
-        if (t === ev.text) return ev;
-        changed = true;
-        return { ...ev, text: t };
-      });
-      return changed ? { ...cur, events } : cur;
-    }, { merge: `vdrag:${d.id}`, sticky: true });
+    edit(
+      "จัดซับบนภาพ",
+      (cur) => {
+        let changed = false;
+        const events = cur.events.map((ev) => {
+          let t = ev.text;
+          for (const f of fs) if (d.keys.has(f.key) && f.line === ev.id) t = dragText(t, f, fs, lay, res);
+          if (t === ev.text) return ev;
+          changed = true;
+          return { ...ev, text: t };
+        });
+        return changed ? { ...cur, events } : cur;
+      },
+      { merge: `vdrag:${d.id}`, sticky: true },
+    );
   };
 
   const onDown = (e: React.PointerEvent) => {
@@ -108,7 +148,10 @@ export default function VideoTools(p: Props) {
     const f = hitFeat(feats, m);
     if (!f) {
       // คลิกที่ว่าง เหลือบรรทัดที่กำลังแก้บรรทัดเดียว (เริ่ม hold ของ VisualTool) · กด Alt ไว้ไม่เปลี่ยน
-      if (!e.altKey && feats.length > 1 && active != null) { setSelKeys(new Set()); select([active], active); }
+      if (!e.altKey && feats.length > 1 && active != null) {
+        setSelKeys(new Set());
+        select([active], active);
+      }
       return;
     }
     e.preventDefault();
@@ -128,7 +171,16 @@ export default function VideoTools(p: Props) {
       const change = Math.round(p.fr.timeAt(p.pos) - (line.start + p.delay)) - f.time;
       fs = fs.map((x) => (keys.has(x.key) ? { ...x, time: x.time + change } : x));
     }
-    drag.current = { id: ++dragSeq, start: m, starts: new Map(fs.map((x) => [x.key, x.pos])), keys, key: f.key, moved: false, selChanged };
+    drag.current = {
+      id: ++dragSeq,
+      start: m,
+      starts: new Map(fs.map((x) => [x.key, x.pos])),
+      keys,
+      key: f.key,
+      moved: false,
+      selChanged,
+    };
+    setDragKey(f.key);
     setWork(fs);
     svg.current?.setPointerCapture(e.pointerId);
   };
@@ -141,7 +193,10 @@ export default function VideoTools(p: Props) {
     if (!d || !work || !(e.buttons & 1)) return;
     let dv = { x: m.x - d.start.x, y: m.y - d.start.y };
     if (e.shiftKey) dv = singleAxis(dv);
-    const fs = work.map((x) => { const s = d.starts.get(x.key)!; return d.keys.has(x.key) ? { ...x, pos: { x: s.x + dv.x, y: s.y + dv.y } } : x; });
+    const fs = work.map((x) => {
+      const s = d.starts.get(x.key)!;
+      return d.keys.has(x.key) ? { ...x, pos: { x: s.x + dv.x, y: s.y + dv.y } } : x;
+    });
     if (dv.x || dv.y) d.moved = true;
     setWork(fs);
     apply(d, fs);
@@ -151,6 +206,7 @@ export default function VideoTools(p: Props) {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
+    setDragKey(null);
     setWork(null);
     if (d.moved || d.selChanged) return;
     // คลิกจุดที่เลือกอยู่แล้วโดยไม่ลาก Ctrl เอาออก ไม่กด Ctrl เหลือจุดนั้นจุดเดียว
@@ -176,33 +232,67 @@ export default function VideoTools(p: Props) {
     if (!act) return;
     const m = toScript(pt(e), lay, res);
     let from = linePosition(doc, act);
-    if (p.tool === "drag") { const pf = feats.find((x) => x.key === primary.current); if (pf) from = toScript(pf.pos, lay, res); }
+    if (p.tool === "drag") {
+      const pf = feats.find((x) => x.key === primary.current);
+      if (pf) from = toScript(pf.pos, lay, res);
+    }
     const by = { x: m.x - from.x, y: m.y - from.y };
     const fmt = p.tool === "cross" ? (v: V2) => crossText(v, lay, res) : vStr;
     const ids = new Set(sel.length ? sel : [active]);
-    edit("จัดตำแหน่ง", (cur) => ({ ...cur, events: cur.events.map((ev) => (ids.has(ev.id) ? { ...ev, text: shiftText(cur, ev, by, fmt) } : ev)) }));
+    edit("จัดตำแหน่ง", (cur) => ({
+      ...cur,
+      events: cur.events.map((ev) => (ids.has(ev.id) ? { ...ev, text: shiftText(cur, ev, by, fmt) } : ev)),
+    }));
   };
 
-  const hover = !drag.current && mouse ? hitFeat(feats, mouse) : null;
-  const activeKey = drag.current?.key ?? hover?.key ?? null;
+  const hover = dragKey === null && mouse ? hitFeat(feats, mouse) : null;
+  const activeKey = dragKey ?? hover?.key ?? null;
 
   // เส้นกากบาทกับข้อความพิกัด (VisualToolCross::Draw) ข้อความอยู่มุมของกากบาทที่ใกล้กลางภาพ
   let cross: React.ReactNode = null;
   if (p.tool === "cross" && mouse) {
     const v = toScript(shift ? { x: 2 * lay.x + lay.w - mouse.x, y: 2 * lay.y + lay.h - mouse.y } : mouse, lay, res);
-    const right = mouse.x > p.w / 2, top = mouse.y < p.h / 2;
-    cross = <>
-      <g className="se-vxline"><path d={`M0 ${mouse.y + 0.5}H${p.w}M${mouse.x + 0.5} 0V${p.h}`} /></g>
-      <text className="se-vxtext" x={right ? mouse.x - 4 : mouse.x + 4} y={top ? mouse.y + 3 : mouse.y - 3} textAnchor={right ? "end" : "start"} dominantBaseline={top ? "hanging" : "auto"} data-vxtext>
-        {crossText(v, lay, res)}
-      </text>
-    </>;
+    const right = mouse.x > p.w / 2,
+      top = mouse.y < p.h / 2;
+    cross = (
+      <>
+        <g className="se-vxline">
+          <path d={`M0 ${mouse.y + 0.5}H${p.w}M${mouse.x + 0.5} 0V${p.h}`} />
+        </g>
+        <text
+          className="se-vxtext"
+          x={right ? mouse.x - 4 : mouse.x + 4}
+          y={top ? mouse.y + 3 : mouse.y - 3}
+          textAnchor={right ? "end" : "start"}
+          dominantBaseline={top ? "hanging" : "auto"}
+          data-vxtext
+        >
+          {crossText(v, lay, res)}
+        </text>
+      </>
+    );
   }
 
   return (
-    <svg ref={svg} className={"se-vtools" + (p.tool === "cross" ? " cross" : "")} width={p.w} height={p.h} viewBox={`0 0 ${p.w} ${p.h}`}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { if (!drag.current) setMouse(null); }} onDoubleClick={onDbl}
-      onContextMenu={(e) => { e.preventDefault(); p.onMenu(e, toScript(pt(e), lay, res)); }} data-vtools={p.tool}>
+    <svg
+      ref={svg}
+      className={"se-vtools" + (p.tool === "cross" ? " cross" : "")}
+      width={p.w}
+      height={p.h}
+      viewBox={`0 0 ${p.w} ${p.h}`}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerLeave={() => {
+        if (!drag.current) setMouse(null);
+      }}
+      onDoubleClick={onDbl}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        p.onMenu(e, toScript(pt(e), lay, res));
+      }}
+      data-vtools={p.tool}
+    >
       {p.tool === "drag" && <Feats feats={feats} selKeys={selKeys} activeKey={activeKey} />}
       {cross}
     </svg>
@@ -217,9 +307,27 @@ function Feats(p: { feats: Feat[]; selKeys: Set<string>; activeKey: string | nul
     const { x, y } = f.pos;
     const common = { fill, fillOpacity: 0.3, stroke: C.lineS, strokeWidth: 1 };
     const data = { "data-vfeat": f.kind, "data-vline": f.line, "data-vsel": p.selKeys.has(f.key) ? "1" : undefined };
-    if (f.kind === "start") out.push(<g key={f.key} {...data}><rect x={x - 6} y={y - 6} width={12} height={12} {...common} /><path d={`M${x} ${y - 12}V${y + 12}M${x - 12} ${y}H${x + 12}`} stroke={C.lineS} /></g>);
-    else if (f.kind === "end") out.push(<g key={f.key} {...data}><circle cx={x} cy={y} r={6} {...common} /><path d={`M${x} ${y - 12}V${y + 12}M${x - 12} ${y}H${x + 12}`} stroke={C.lineS} /></g>);
-    else out.push(<g key={f.key} {...data}><path d={`M${x - 9} ${y - 6}L${x + 9} ${y - 6}L${x} ${y + 10}Z`} {...common} /><path d={`M${x} ${y}V${y - 16}M${x} ${y}L${x - 14} ${y + 8}M${x} ${y}L${x + 14} ${y + 8}`} stroke={C.lineS} /></g>);
+    if (f.kind === "start")
+      out.push(
+        <g key={f.key} {...data}>
+          <rect x={x - 6} y={y - 6} width={12} height={12} {...common} />
+          <path d={`M${x} ${y - 12}V${y + 12}M${x - 12} ${y}H${x + 12}`} stroke={C.lineS} />
+        </g>,
+      );
+    else if (f.kind === "end")
+      out.push(
+        <g key={f.key} {...data}>
+          <circle cx={x} cy={y} r={6} {...common} />
+          <path d={`M${x} ${y - 12}V${y + 12}M${x - 12} ${y}H${x + 12}`} stroke={C.lineS} />
+        </g>,
+      );
+    else
+      out.push(
+        <g key={f.key} {...data}>
+          <path d={`M${x - 9} ${y - 6}L${x + 9} ${y - 6}L${x} ${y + 10}Z`} {...common} />
+          <path d={`M${x} ${y}V${y - 16}M${x} ${y}L${x - 14} ${y + 8}M${x} ${y}L${x + 14} ${y + 8}`} stroke={C.lineS} />
+        </g>,
+      );
   }
   // เส้นเชื่อม จุดปลาย \move มีหัวลูกศร \org เป็นเส้นประ จุดใกล้กันไม่วาด
   for (const f of p.feats) {
@@ -227,18 +335,35 @@ function Feats(p: { feats: Feat[]; selKeys: Set<string>; activeKey: string | nul
     const s = p.feats.find((x) => x.line === f.line && x.kind === "start");
     if (!s) continue;
     const arrow = f.kind === "end" ? 10 : 0;
-    const dx = f.pos.x - s.pos.x, dy = f.pos.y - s.pos.y;
+    const dx = f.pos.x - s.pos.x,
+      dy = f.pos.y - s.pos.y;
     const len = Math.hypot(dx, dy);
     if (len < 20 + arrow) continue;
-    const ux = dx / len, uy = dy / len;
+    const ux = dx / len,
+      uy = dy / len;
     const a = { x: s.pos.x + ux * 10, y: s.pos.y + uy * 10 };
     const b = { x: f.pos.x - ux * (10 + arrow), y: f.pos.y - uy * (10 + arrow) };
     if (arrow) {
-      const tip = { x: b.x + ux * arrow, y: b.y + uy * arrow }, nx = -uy * 4, ny = ux * 4;
-      out.push(<g key={`ln-${f.key}`} stroke={C.lineP} strokeOpacity={0.8} strokeWidth={2} fill={C.lineP} fillOpacity={0.8}>
-        <path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} /><path d={`M${tip.x} ${tip.y}L${b.x + nx} ${b.y + ny}L${b.x - nx} ${b.y - ny}Z`} strokeWidth={0} />
-      </g>);
-    } else out.push(<path key={`ln-${f.key}`} d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke={C.lineP} strokeOpacity={0.5} strokeWidth={2} strokeDasharray="6 6" />);
+      const tip = { x: b.x + ux * arrow, y: b.y + uy * arrow },
+        nx = -uy * 4,
+        ny = ux * 4;
+      out.push(
+        <g key={`ln-${f.key}`} stroke={C.lineP} strokeOpacity={0.8} strokeWidth={2} fill={C.lineP} fillOpacity={0.8}>
+          <path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} />
+          <path d={`M${tip.x} ${tip.y}L${b.x + nx} ${b.y + ny}L${b.x - nx} ${b.y - ny}Z`} strokeWidth={0} />
+        </g>,
+      );
+    } else
+      out.push(
+        <path
+          key={`ln-${f.key}`}
+          d={`M${a.x} ${a.y}L${b.x} ${b.y}`}
+          stroke={C.lineP}
+          strokeOpacity={0.5}
+          strokeWidth={2}
+          strokeDasharray="6 6"
+        />,
+      );
   }
   return <>{out}</>;
 }

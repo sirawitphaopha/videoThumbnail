@@ -16,18 +16,57 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children"> 
 };
 
 /** ปุ่มเลือกทั้งหมดแบบตัวหนังสือ ไอคอนติ๊ก IbTick คู่กับปุ่มล้างทั้งหมด (BUGS ข้อ 230) */
-export function SelectAllBtn({ label = "เลือกทั้งหมด", className, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children"> & { label?: string }) {
-  return <button type="button" className={"clear-text" + (className ? " " + className : "")} {...rest}><IbTick size={13} />{label}</button>;
+export function SelectAllBtn({
+  label = "เลือกทั้งหมด",
+  className,
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "children"> & { label?: string }) {
+  return (
+    <button type="button" className={"clear-text" + (className ? " " + className : "")} {...rest}>
+      <IbTick size={13} />
+      {label}
+    </button>
+  );
 }
 
-export default function ClearAllBtn({ kind = "big", busy, busyWhy, label = "ล้างทั้งหมด", className, style, title, onClick, ...rest }: Props) {
+export default function ClearAllBtn({
+  kind = "big",
+  busy,
+  busyWhy,
+  label = "ล้างทั้งหมด",
+  className,
+  style,
+  title,
+  onClick,
+  ...rest
+}: Props) {
   if (kind === "text") {
-    return <button type="button" className={"clear-text" + (className ? " " + className : "")} style={style} title={title} onClick={onClick} {...rest}><IbTrash size={13} />{label}</button>;
+    return (
+      <button
+        type="button"
+        className={"clear-text" + (className ? " " + className : "")}
+        style={style}
+        title={title}
+        onClick={onClick}
+        {...rest}
+      >
+        <IbTrash size={13} />
+        {label}
+      </button>
+    );
   }
   return (
-    <button type="button" className={"btn " + (busy ? "btn-wait" : "btn-ghost") + (className ? " " + className : "")} style={style}
-      aria-disabled={busy || undefined} title={busy ? busyWhy : title} onClick={onClick} {...rest}>
-      <IbTrash size={15} />{label}
+    <button
+      type="button"
+      className={"btn " + (busy ? "btn-wait" : "btn-ghost") + (className ? " " + className : "")}
+      style={style}
+      aria-disabled={busy || undefined}
+      title={busy ? busyWhy : title}
+      onClick={onClick}
+      {...rest}
+    >
+      <IbTrash size={15} />
+      {label}
     </button>
   );
 }

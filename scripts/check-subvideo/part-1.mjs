@@ -46,14 +46,9 @@ const frameNo = async () => {
   const m = / - (\d+)$/.exec(t);
   return m ? +m[1] : null;
 };
-/** รอภาพของเฟรม n ขึ้นจอ แล้วอ่านค่าความสว่างกลางกล่อง คืนเลขเฟรมในช่วง 0 ถึง 31 ที่ค่าสีตรงที่สุด */
-const imgFrame = async (n) => {
-  await waitFor(
-    `const i = document.querySelector('[data-vframe] img'); return !!i && i.alt === ${JSON.stringify(`ภาพหนังเฟรม ${n}`)} && i.complete;`,
-    8000,
-  );
-  await sleep(150);
-  return q(`const i = document.querySelector('[data-vframe] img'); if (!i) return null;
+/** อ่านค่าความสว่างกลางกล่องของภาพบนจอ คืนเลขเฟรมในช่วง 0 ถึง 31 ที่ค่าสีตรงที่สุด */
+const boxNow = () =>
+  q(`const i = document.querySelector('[data-vframe] img'); if (!i) return null;
     const cv = document.createElement('canvas'); cv.width = i.naturalWidth; cv.height = i.naturalHeight;
     const g = cv.getContext('2d'); g.drawImage(i, 0, 0);
     const p = g.getImageData(Math.round(cv.width / 2), Math.round(cv.height / 2), 1, 1).data;
@@ -61,6 +56,18 @@ const imgFrame = async (n) => {
     const yTv = y * 219 / 255 + 16;
     let best = 0, bd = 1e9; for (let k = 0; k < 32; k++) { const d = Math.abs(((k * 8) % 256) - yTv); if (d < bd) { bd = d; best = k; } }
     return best;`);
+/** รอภาพของเฟรม n ขึ้นจอ ไม่เกิน 8 วินาที คืนเลขที่อ่านได้
+ * ป้ายเลขเฟรมเปลี่ยนก่อนภาพ ภาพเก่าค้างระหว่างดึง จึงรอจนสีเป็นของเฟรมนั้น ไม่ใช่รอป้าย (BUGS ข้อ 1296.1)
+ * เฟรมที่กล่องมืดสุด สีถูกตัดจนอ่านคลาดได้สองเฟรม เช่นเฟรม 96 */
+const imgFrame = async (n) => {
+  const want = n % 32,
+    near = want < 2 ? 2 : 0;
+  let got = null;
+  for (const t = Date.now(); Date.now() - t < 8000; await sleep(50)) {
+    got = await boxNow();
+    if (got != null && Math.abs(got - want) <= near) break;
+  }
+  return got;
 };
 /** ฉากของภาพจากสีพื้นมุมล่างซ้าย (หนังทดสอบพื้นสว่าง 40 + 36 × ฉาก) · ใช้กับเฟรมที่กล่องกลางมืดหรือสว่างจนค่าสีถูกตัด เช่นเฟรม 96 */
 const imgScene = () =>
@@ -69,7 +76,7 @@ const imgScene = () =>
   const g = cv.getContext('2d'); g.drawImage(i, 0, 0);
   const p = g.getImageData(Math.round(cv.width * 0.06), Math.round(cv.height * 0.85), 1, 1).data;
   const yTv = (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) * 219 / 255 + 16;
-  return Math.round((yTv - 41) / 36);`);
+  return Math.max(0, Math.round((yTv - 41) / 36));`);
 
 await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 

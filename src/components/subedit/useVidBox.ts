@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setFitPct, useVid, vidKeys, vidRate, vidSrc } from "../../lib/vidFrames";
 import { FIT_W, FIT_H, TOOLBAR_W, BAR_MIN, AUD_SIDE, type Props } from "./vidShared";
+import { useOnChange } from "../../lib/useOnChange";
 
 export function useVidBox(p: Props) {
   const st = useVid();
@@ -12,11 +13,11 @@ export function useVidBox(p: Props) {
   const t = st.table;
   const d = p.delayMs;
   const host = useRef<HTMLDivElement>(null);
-  const view = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [avail, setAvail] = useState(FIT_W);
   const [img, setImg] = useState<string | null>(null);
   const [fail, setFail] = useState(false);
-  const lastPos = useRef<number | null>(null);
+  const lastPosRef = useRef<number | null>(null);
 
   // ความกว้างที่ภาพขยายได้ เหลือที่ให้คลื่นเสียงอย่างน้อย 360 จุด แผงซูมกับความดังข้างคลื่น 78 จุด (AUD_SIDE) กับแถบเครื่องมือซ้ายของภาพ (TOOLBAR_W)
   // เดิมกัน 380 รวมแผงข้างคลื่นที่เพิ่มมาตอนขั้น 5 คลื่นจริงเหลือ 302 จุดตอนเมนูซ้ายกางที่ 1280 × 800 (เจอตอนรันตัวตรวจชุด BUGS ข้อ 113 ถึง 121)
@@ -42,7 +43,7 @@ export function useVidBox(p: Props) {
   // รีเซ็ตการเลื่อนภาพคืนเป็น 1 (ResetContentZoom) · เปลี่ยนหนังคืนเป็น 1
   const [cz, setCz] = useState(1);
   const czMovie = src.kind === "movie" ? src.path : src.kind;
-  useEffect(() => setCz(1), [czMovie]);
+  useOnChange([czMovie], () => setCz(1));
   const baseW = z ? (natW * z) / 100 : natW * fitS;
   const baseH = z ? (natH * z) / 100 : natH * fitS;
   const imgW = Math.max(1, Math.round(baseW * cz));
@@ -51,8 +52,47 @@ export function useVidBox(p: Props) {
   // พื้นดำรอบกรอบภาพกว้างพอให้แถบใต้ภาพวางปุ่มครบแถวเดียว กรอบภาพยังเท่าภาพ พิกัดของเครื่องมือบนภาพกับการขยายเนื้อภาพไม่เปลี่ยน
   // (เดิมขยายตัวกรอบเอง ภาพวางกลางกรอบ ขยายเนื้อภาพนิดเดียวแล้วเลื่อนให้จุดที่ชี้อยู่ใต้เมาส์ไม่ได้ เจอใน check-subvtools)
   const wrapW = Math.max(boxW, Math.min(avail, BAR_MIN - TOOLBAR_W));
-  const boxH = z ? Math.min(Math.max(Math.round(baseH), 90), Math.max(FIT_H, Math.round(window.innerHeight * 0.45))) : FIT_H;
+  const boxH = z
+    ? Math.min(Math.max(Math.round(baseH), 90), Math.max(FIT_H, Math.round(window.innerHeight * 0.45)))
+    : FIT_H;
   // ความสูงภาพที่ขอ ปัดเป็นขั้นละ 30 จุด ภาพขนาดใกล้กันใช้ภาพที่เก็บไว้ร่วมกันได้ ไม่เกินขนาดจริง
-  const reqH = Math.max(90, Math.min(Math.min(natH, 2160), Math.ceil((imgH * (window.devicePixelRatio || 1)) / 30) * 30));
-  return { st, src, fr, keys, t, d, host, view, avail, setAvail, img, setImg, fail, setFail, lastPos, natH, natW0, dar, natW, fitS, z, cz, setCz, czMovie, baseW, baseH, imgW, imgH, boxW, wrapW, boxH, reqH, p };
+  const reqH = Math.max(
+    90,
+    Math.min(Math.min(natH, 2160), Math.ceil((imgH * (window.devicePixelRatio || 1)) / 30) * 30),
+  );
+  return {
+    st,
+    src,
+    fr,
+    keys,
+    t,
+    d,
+    host,
+    viewRef,
+    avail,
+    setAvail,
+    img,
+    setImg,
+    fail,
+    setFail,
+    lastPosRef,
+    natH,
+    natW0,
+    dar,
+    natW,
+    fitS,
+    z,
+    cz,
+    setCz,
+    czMovie,
+    baseW,
+    baseH,
+    imgW,
+    imgH,
+    boxW,
+    wrapW,
+    boxH,
+    reqH,
+    p,
+  };
 }

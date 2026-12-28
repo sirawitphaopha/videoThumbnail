@@ -11,9 +11,15 @@ export default function CropSettings() {
   if (!settings) return null;
   return (
     <div className="cropshrink" data-crop-shrink>
-      <Switch on={settings.shrinkLargePosters} onChange={(v) => void update({ shrinkLargePosters: v })} label="ย่อรูปโปสเตอร์ที่ใหญ่เกิน 1000 × 1500 px" />
+      <Switch
+        on={settings.shrinkLargePosters}
+        onChange={(v) => void update({ shrinkLargePosters: v })}
+        label="ย่อรูปโปสเตอร์ที่ใหญ่เกิน 1000 × 1500 px"
+      />
       {/* ชื่อเดียวกับสวิตช์ในหน้าตั้งค่า หัวข้อรูปโปสเตอร์ คนเห็นแล้วรู้ว่าเป็นตัวเดียวกัน (BUGS ข้อ 55 ต่อ พี่กัน "จุดนี้ ใส่ในตั้งค่าด้วย") */}
-      <span>ย่อรูปโปสเตอร์ที่ใหญ่เกิน <span className="nw">1000 × 1500 px</span></span>
+      <span>
+        ย่อรูปโปสเตอร์ที่ใหญ่เกิน <span className="nw">1000 × 1500 px</span>
+      </span>
       <InfoTip title="ย่อรูปโปสเตอร์ที่ใหญ่เกินคืออะไร" tip={tip("CropSettings.inline")} />
     </div>
   );

@@ -10,7 +10,7 @@ import { AudioMenu } from "./AudioMenu";
 import type { AuCtx } from "./audCtx";
 
 export function AudWave({ pg }: { pg: AuCtx }) {
-  const { X, cursor, cv, d, h, left, mpp, onDown, onHover, p, right, setMouse, w, wrap } = pg;
+  const { X, cursor, cvRef, d, h, left, mpp, onDown, onHover, p, right, setMouse, w, wrap } = pg;
   const src = pg.src!;
   // ขีดบอกเวลาใต้ภาพ ห่างกันอย่างน้อย 80 จุด
   const step =
@@ -21,7 +21,7 @@ export function AudWave({ pg }: { pg: AuCtx }) {
     <>
       <div className="se-wavebox" ref={wrap}>
         <canvas
-          ref={cv}
+          ref={cvRef}
           className="se-aud"
           style={{ height: h, cursor }}
           tabIndex={0}

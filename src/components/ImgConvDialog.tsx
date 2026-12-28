@@ -21,14 +21,56 @@ export default function ImgConvDialog(p: IcvProps) {
   const pg = c1;
   const { busy, exists, go, out, path, pct, setPath, why } = pg;
   return (
-    <Dialog open={p.open} onClose={() => { if (!busy) p.onClose(); }} kind="work" title="แปลงซับภาพ" width={1120} height="calc(100vh - 48px)"
-      actions={<>
-        {busy ? <button type="button" className="btn btn-ghost" onClick={() => void imgApi.cancel()} data-icv-stop>หยุด</button>
-          : <button type="button" className="btn btn-ghost" onClick={p.onClose}>{out ? "ปิด" : "ยกเลิก"}</button>}
-        {exists && !busy && <button type="button" className="btn btn-ghost" onClick={() => { void subDocApi.freeName(path).then((f2) => { setPath(f2); void go(f2); }); }} data-icv-renum>ตั้งชื่อใหม่ต่อเลข</button>}
-        <button type="button" className={"btn " + (why ? "btn-wait" : "btn-main")} aria-disabled={!!why || undefined} title={why} onClick={() => { if (!why) void go(); }} data-icv-go>
-          <Keep all={["แปลง", "กำลังแปลง… 100%"]}>{busy ? `กำลังแปลง… ${pct}%` : "แปลง"}</Keep></button>
-      </>}>
+    <Dialog
+      open={p.open}
+      onClose={() => {
+        if (!busy) p.onClose();
+      }}
+      kind="work"
+      title="แปลงซับภาพ"
+      width={1120}
+      height="calc(100vh - 48px)"
+      actions={
+        <>
+          {busy ? (
+            <button type="button" className="btn btn-ghost" onClick={() => void imgApi.cancel()} data-icv-stop>
+              หยุด
+            </button>
+          ) : (
+            <button type="button" className="btn btn-ghost" onClick={p.onClose}>
+              {out ? "ปิด" : "ยกเลิก"}
+            </button>
+          )}
+          {exists && !busy && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                void subDocApi.freeName(path).then((f2) => {
+                  setPath(f2);
+                  void go(f2);
+                });
+              }}
+              data-icv-renum
+            >
+              ตั้งชื่อใหม่ต่อเลข
+            </button>
+          )}
+          <button
+            type="button"
+            className={"btn " + (why ? "btn-wait" : "btn-main")}
+            aria-disabled={!!why || undefined}
+            title={why}
+            onClick={() => {
+              if (!why) void go();
+            }}
+            data-icv-go
+          >
+            <Keep all={["แปลง", "กำลังแปลง… 100%"]}>{busy ? `กำลังแปลง… ${pct}%` : "แปลง"}</Keep>
+          </button>
+        </>
+      }
+    >
       <div className="icv" data-icv>
         <div className="icv-cols">
           <IcvLeft pg={pg} />

@@ -22,13 +22,38 @@ export default function SubEditor(p: SubEditorProps) {
   const pg = useSePage(p);
   // ขนาดตัวหนังสือของช่องแก้ข้อความกับตาราง ตามค่าตั้งซับไตเติล (BUGS ข้อ 242.2)
   const subFs = useSubPrefs().fontSize;
-  const { doc, load, root } = pg;
-  if (load.s === "failed") return <div className="stat bad" data-se-loaderr><CardIcon kind="bad" /><div><b>เปิดซับไม่ได้</b><Phr>{load.err}</Phr></div></div>;
-  if (load.s === "busy" || !doc) return <section className="card se" aria-busy="true" data-subedit><Skel w="60%" h={30} /><div className="aegtop se-top" style={{ marginTop: 12 }}><Skel w="100%" h={203} r={0} /><Skel w="100%" h={150} /></div><Skel w="100%" h={160} style={{ marginTop: 12 }} /></section>;
+  const { doc, load, rootRef } = pg;
+  if (load.s === "failed")
+    return (
+      <div className="stat bad" data-se-loaderr>
+        <CardIcon kind="bad" />
+        <div>
+          <b>เปิดซับไม่ได้</b>
+          <Phr>{load.err}</Phr>
+        </div>
+      </div>
+    );
+  if (load.s === "busy" || !doc)
+    return (
+      <section className="card se" aria-busy="true" data-subedit>
+        <Skel w="60%" h={30} />
+        <div className="aegtop se-top" style={{ marginTop: 12 }}>
+          <Skel w="100%" h={203} r={0} />
+          <Skel w="100%" h={150} />
+        </div>
+        <Skel w="100%" h={160} style={{ marginTop: 12 }} />
+      </section>
+    );
 
   const e = { ...pg, ...seVals(pg) };
   return (
-    <section className="card se" ref={root} data-subedit data-se-kind={doc.kind} style={{ "--se-fs": `${subFs}px` } as React.CSSProperties}>
+    <section
+      className="card se"
+      ref={rootRef}
+      data-subedit
+      data-se-kind={doc.kind}
+      style={{ "--se-fs": `${subFs}px` } as React.CSSProperties}
+    >
       <SeTools pg={e} />
       <SeTabs pg={e} />
       <SeDialogs pg={e} />

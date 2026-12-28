@@ -70,9 +70,9 @@
         ""
       ]
     ],
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleManager.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx"
+      "src/components/subedit/StyleManager.tsx"
     ]
   },
   "StyleDialogs.TIPS.color": {
@@ -106,9 +106,9 @@
         ""
       ]
     ],
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleEditor.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx"
+      "src/components/subedit/StyleEditor.tsx"
     ]
   },
   "StyleDialogs.TIPS.border": {
@@ -131,9 +131,9 @@
       ]
     ],
     "r": "ใช้ขอบปกติ",
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleEditor.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx"
+      "src/components/subedit/StyleEditor.tsx"
     ]
   },
   "StyleDialogs.TIPS.size": {
@@ -141,9 +141,9 @@
     "where": "ความหนาขอบกับระยะเงา",
     "title": "ความหนาขอบกับระยะเงา",
     "w": "ความหนาขอบกับระยะเงาเป็นจุดตามขนาดภาพของซับ (PlayRes) ไม่ใช่จุดบนจอ ซับขนาดภาพ 1920 × 1080 ใช้ตัวเลขมากกว่าซับ 640 × 360 ราวสามเท่าเพื่อหน้าตาเท่ากัน",
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleEditor.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx",
+      "src/components/subedit/StyleEditor.tsx",
       "src/pages/graph/PsdView.tsx"
     ]
   },
@@ -152,9 +152,9 @@
     "where": "ตำแหน่ง",
     "title": "ตำแหน่ง",
     "w": "ตำแหน่งของซับบนภาพ จัดแบบแป้นตัวเลข 1 2 3 แถวล่าง 4 5 6 กลางจอ 7 8 9 แถวบน ซ้าย กลาง ขวา ตามลำดับ ค่าปกติคือ 2 กลางล่าง",
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleEditor.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx"
+      "src/components/subedit/StyleEditor.tsx"
     ]
   },
   "StyleDialogs.TIPS.margin": {
@@ -162,9 +162,9 @@
     "where": "ระยะขอบ",
     "title": "ระยะขอบ",
     "w": "ระยะจากขอบภาพเป็นจุดตามขนาดภาพของซับ ซ้ายกับขวากันไม่ให้ข้อความชิดขอบ บนล่างคือระยะจากขอบล่าง (ซับแถวล่าง) หรือขอบบน (ซับแถวบน) บรรทัดที่ตั้งระยะขอบเองในช่องแก้บรรทัดใช้ค่าของบรรทัดแทน",
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleEditor.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx"
+      "src/components/subedit/StyleEditor.tsx"
     ]
   },
   "StyleDialogs.TIPS.misc": {
@@ -198,9 +198,9 @@
         ""
       ]
     ],
-    "src": "src/components/subedit/StyleDialogs.tsx",
+    "src": "src/components/subedit/StyleEditor.tsx",
     "uses": [
-      "src/components/subedit/StyleDialogs.tsx"
+      "src/components/subedit/StyleEditor.tsx"
     ]
   },
   "editorParts.ENC_TIP": {
@@ -638,9 +638,9 @@
     "title": "ขนาดภาพของซับ",
     "w": "ขนาดภาพของซับ (PlayRes) คือขนาดที่ใช้วัดตำแหน่ง ขนาดตัวอักษร ขอบ เงา ระยะขอบในไฟล์ เปลี่ยนแล้วโปรแกรมคูณตัวเลขให้หน้าตาบนจอเท่าเดิม ทั้งขนาดตัวอักษร ขอบ เงา ระยะตัวอักษร ระยะขอบของสไตล์และบรรทัด แท็กตำแหน่ง แท็กขนาด และรูปวาด ใช้ตอนเอาซับไปใช้กับหนังที่ขนาดภาพต่างจากเดิม เช่นซับทำไว้กับ 720p แล้วจะใส่หนัง 1080p",
     "r": "ตั้งขนาดใหม่ให้เท่าภาพของหนังที่จะใช้",
-    "src": "src/components/subedit/ToolDialogs.tsx",
+    "src": "src/components/subedit/ResampleDialog.tsx",
     "uses": [
-      "src/components/subedit/ToolDialogs.tsx",
+      "src/components/subedit/ResampleDialog.tsx",
       "src/components/imgconv/IcvLeft.tsx",
       "src/components/subedit/PropsDialog.tsx"
     ]
@@ -677,9 +677,9 @@
       ]
     ],
     "r": "ไม่แน่ใจใช้เพิ่มขอบ",
-    "src": "src/components/subedit/ToolDialogs.tsx",
+    "src": "src/components/subedit/ResampleDialog.tsx",
     "uses": [
-      "src/components/subedit/ToolDialogs.tsx"
+      "src/components/subedit/ResampleDialog.tsx"
     ]
   },
   "ToolDialogs.TR_TIP": {
@@ -725,9 +725,9 @@
         ""
       ]
     ],
-    "src": "src/components/subedit/ToolDialogs.tsx",
+    "src": "src/components/subedit/TranslateDialog.tsx",
     "uses": [
-      "src/components/subedit/ToolDialogs.tsx"
+      "src/components/subedit/TranslateDialog.tsx"
     ]
   },
   "PropsDialog.SCRIPT_TIP": {
@@ -1082,9 +1082,9 @@
       ]
     ],
     "r": "ซับหนังทั่วไปใช้แค่สไตล์ Default ช่องอื่นปล่อยว่างหรือ 0 ได้",
-    "src": "src/components/subedit/SubEditBox.tsx",
+    "src": "src/components/subedit/SubEditFields.tsx",
     "uses": [
-      "src/components/subedit/SubEditBox.tsx"
+      "src/components/subedit/SubEditFields.tsx"
     ]
   },
   "SubEditBox.TIME_TIP": {
@@ -1107,9 +1107,9 @@
       ]
     ],
     "r": "ใช้เวลาเป็นหลัก สลับเป็นเฟรมตอนต้องการให้ซับขึ้นหรือหายตรงภาพพอดี",
-    "src": "src/components/subedit/SubEditBox.tsx",
+    "src": "src/components/subedit/SubEditFields.tsx",
     "uses": [
-      "src/components/subedit/SubEditBox.tsx"
+      "src/components/subedit/SubEditFields.tsx"
     ]
   },
   "SubEditBox.typeTip": {

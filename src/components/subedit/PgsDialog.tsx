@@ -27,14 +27,62 @@ export default function PgsDialog(p: PgProps) {
   const run = pg.run!;
   return (
     <>
-      <Dialog open={p.open} onClose={() => { if (!busy) p.onClose(); }} kind="work" title="ส่งออกเป็น PGS" width={1100} height="min(760px, calc(100vh - 48px))"
-        actions={<>
-          {busy ? <button type="button" className="btn btn-ghost" onClick={() => void pgsApi.cancel()} data-pgs-stop>หยุด</button>
-            : <button type="button" className="btn btn-ghost" onClick={p.onClose}>{out ? "ปิด" : "ยกเลิก"}</button>}
-          {exists && !busy && <button type="button" className="btn btn-ghost" onClick={() => { void subDocApi.freeName(path).then((f2) => { setPath(f2); void go(f2); }); }} data-pgs-renum>ตั้งชื่อใหม่ต่อเลข</button>}
-          <button type="button" className={"btn " + (why ? "btn-wait" : "btn-main")} aria-disabled={!!why || undefined} title={why} onClick={() => { if (!why) void go(); }} data-pgs-go>
-            <Keep all={["ส่งออก", "กำลังส่งออก… 100%", "SUPer กำลังทำไฟล์… 100%", "Subtitle Edit กำลังทำไฟล์…"]}>{!busy ? "ส่งออก" : run.phase === "seconv" ? "Subtitle Edit กำลังทำไฟล์…" : `${run.phase === "super" ? "SUPer กำลังทำไฟล์" : "กำลังส่งออก"}… ${pct}%`}</Keep></button>
-        </>}>
+      <Dialog
+        open={p.open}
+        onClose={() => {
+          if (!busy) p.onClose();
+        }}
+        kind="work"
+        title="ส่งออกเป็น PGS"
+        width={1100}
+        height="min(760px, calc(100vh - 48px))"
+        actions={
+          <>
+            {busy ? (
+              <button type="button" className="btn btn-ghost" onClick={() => void pgsApi.cancel()} data-pgs-stop>
+                หยุด
+              </button>
+            ) : (
+              <button type="button" className="btn btn-ghost" onClick={p.onClose}>
+                {out ? "ปิด" : "ยกเลิก"}
+              </button>
+            )}
+            {exists && !busy && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  void subDocApi.freeName(path).then((f2) => {
+                    setPath(f2);
+                    void go(f2);
+                  });
+                }}
+                data-pgs-renum
+              >
+                ตั้งชื่อใหม่ต่อเลข
+              </button>
+            )}
+            <button
+              type="button"
+              className={"btn " + (why ? "btn-wait" : "btn-main")}
+              aria-disabled={!!why || undefined}
+              title={why}
+              onClick={() => {
+                if (!why) void go();
+              }}
+              data-pgs-go
+            >
+              <Keep all={["ส่งออก", "กำลังส่งออก… 100%", "SUPer กำลังทำไฟล์… 100%", "Subtitle Edit กำลังทำไฟล์…"]}>
+                {!busy
+                  ? "ส่งออก"
+                  : run.phase === "seconv"
+                    ? "Subtitle Edit กำลังทำไฟล์…"
+                    : `${run.phase === "super" ? "SUPer กำลังทำไฟล์" : "กำลังส่งออก"}… ${pct}%`}
+              </Keep>
+            </button>
+          </>
+        }
+      >
         <div className="se-dummy se-cdlg se-pgs" data-pgs>
           <div className="se-pgscols">
             <div className="se-pgsl" data-pgs-left>
@@ -53,8 +101,14 @@ export default function PgsDialog(p: PgProps) {
           <PgsStatus pg={pg} />
         </div>
       </Dialog>
-      <FontDialog open={font} current={{ name: style.font, size: String(style.size) }} sample={sample} onClose={() => setFont(false)} onApply={() => {}}
-        onPick={(name, sz) => setStyle((o) => ({ ...o, font: name, size: parseFloat(sz) || o.size }))} />
+      <FontDialog
+        open={font}
+        current={{ name: style.font, size: String(style.size) }}
+        sample={sample}
+        onClose={() => setFont(false)}
+        onApply={() => {}}
+        onPick={(name, sz) => setStyle((o) => ({ ...o, font: name, size: parseFloat(sz) || o.size }))}
+      />
     </>
   );
 }

@@ -15,11 +15,13 @@ export default function JumpBtns({ target = ".dlg" }: { target?: string }) {
   useEffect(() => {
     const box = me.current?.closest<HTMLElement>(target);
     if (!box) return;
-    let raf = 0, sleepT = 0;
+    let raf = 0,
+      sleepT = 0;
     const measure = () => {
       raf = 0;
       const max = box.scrollHeight - box.clientHeight;
-      const up = max > 4 && box.scrollTop > 4, down = max > 4 && box.scrollTop < max - 4;
+      const up = max > 4 && box.scrollTop > 4,
+        down = max > 4 && box.scrollTop < max - 4;
       setSt((p) => (p.up === up && p.down === down ? p : { up, down }));
     };
     const onScroll = () => {
@@ -29,14 +31,25 @@ export default function JumpBtns({ target = ".dlg" }: { target?: string }) {
       sleepT = window.setTimeout(() => setAwake(false), 1500);
     };
     // ความสูงเนื้อหาเปลี่ยนเอง (สลับแท็บ กรอง) วัดใหม่โดยไม่ปลุกปุ่ม
-    const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
+    const ro = new ResizeObserver(() => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    });
     ro.observe(box);
     if (box.firstElementChild) ro.observe(box.firstElementChild);
-    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
+    const mo = new MutationObserver(() => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    });
     mo.observe(box, { childList: true, subtree: true });
     box.addEventListener("scroll", onScroll, { passive: true });
     measure();
-    return () => { box.removeEventListener("scroll", onScroll); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); window.clearTimeout(sleepT); glide.current?.(); };
+    return () => {
+      box.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+      mo.disconnect();
+      cancelAnimationFrame(raf);
+      window.clearTimeout(sleepT);
+      glide.current?.();
+    };
   }, [target]);
 
   const go = (toBottom: boolean) => {
@@ -45,16 +58,29 @@ export default function JumpBtns({ target = ".dlg" }: { target?: string }) {
     glide.current?.();
     // ท้ายกล่องขยับได้ระหว่างเลื่อน รายการยาวที่วาดเฉพาะแถวใกล้จอ แถวจริงสูงไม่เท่าที่กะไว้ จึงถามปลายทางใหม่ทุกเฟรม (BUGS ข้อ 719.7)
     const end = () => (toBottom ? box.scrollHeight - box.clientHeight : 0);
-    const start = box.scrollTop, dist = end() - start;
-    if (document.hidden || Math.abs(dist) < 2) { box.scrollTop = end(); return; }
+    const start = box.scrollTop,
+      dist = end() - start;
+    if (document.hidden || Math.abs(dist) < 2) {
+      box.scrollTop = end();
+      return;
+    }
     const dur = Math.min(620, Math.max(280, Math.abs(dist) * 0.42));
     const t0 = performance.now();
-    let id = 0, more = 6; // ถึงแล้วตามท้ายกล่องต่ออีกไม่กี่เฟรม แถวสุดท้ายเพิ่งวาด
-    const stop = () => { cancelAnimationFrame(id); box.removeEventListener("wheel", stop); box.removeEventListener("touchstart", stop); window.removeEventListener("keydown", stop); glide.current = null; };
+    let id = 0,
+      more = 6; // ถึงแล้วตามท้ายกล่องต่ออีกไม่กี่เฟรม แถวสุดท้ายเพิ่งวาด
+    const stop = () => {
+      cancelAnimationFrame(id);
+      box.removeEventListener("wheel", stop);
+      box.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+      glide.current = null;
+    };
     const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const k = Math.min(1, (t - t0) / dur),
+        e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       box.scrollTop = start + (end() - start) * e;
-      if (k < 1 || more-- > 0) id = requestAnimationFrame(step); else stop();
+      if (k < 1 || more-- > 0) id = requestAnimationFrame(step);
+      else stop();
     };
     box.addEventListener("wheel", stop, { passive: true });
     box.addEventListener("touchstart", stop, { passive: true });
@@ -66,8 +92,32 @@ export default function JumpBtns({ target = ".dlg" }: { target?: string }) {
   return (
     <div ref={me} className="jumpwrap" data-jump>
       <div className="jumpbox">
-        <button type="button" className="jumpbtn up" data-show={st.up} data-awake={awake} aria-label="ขึ้นบนสุด" title="ขึ้นบนสุด" tabIndex={st.up ? 0 : -1} onClick={() => go(false)} data-jump-up><IcToTop /></button>
-        <button type="button" className="jumpbtn down" data-show={st.down} data-awake={awake} aria-label="ลงล่างสุด" title="ลงล่างสุด" tabIndex={st.down ? 0 : -1} onClick={() => go(true)} data-jump-down><IcToBottom /></button>
+        <button
+          type="button"
+          className="jumpbtn up"
+          data-show={st.up}
+          data-awake={awake}
+          aria-label="ขึ้นบนสุด"
+          title="ขึ้นบนสุด"
+          tabIndex={st.up ? 0 : -1}
+          onClick={() => go(false)}
+          data-jump-up
+        >
+          <IcToTop />
+        </button>
+        <button
+          type="button"
+          className="jumpbtn down"
+          data-show={st.down}
+          data-awake={awake}
+          aria-label="ลงล่างสุด"
+          title="ลงล่างสุด"
+          tabIndex={st.down ? 0 : -1}
+          onClick={() => go(true)}
+          data-jump-down
+        >
+          <IcToBottom />
+        </button>
       </div>
     </div>
   );

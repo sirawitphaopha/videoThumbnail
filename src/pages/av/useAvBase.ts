@@ -8,7 +8,12 @@ import { useLibrary } from "../../lib/library";
 import { setAv, useAv, type AvTrack } from "../../lib/avJob";
 import type { Page } from "../../components/Sidebar";
 
-export type AvProps = { initialPath: string | null; onConsumed: () => void; onPage: (pg: Page) => void; onGraph: (path: string, track?: number) => void };
+export type AvProps = {
+  initialPath: string | null;
+  onConsumed: () => void;
+  onPage: (pg: Page) => void;
+  onGraph: (path: string, track?: number) => void;
+};
 
 export function useAvBase(p: AvProps) {
   const { settings } = useSettings();
@@ -28,10 +33,43 @@ export function useAvBase(p: AvProps) {
   const method = av.method;
   const setMethod = (v: "merge" | "pair" | "extract") => setAv({ method: v });
   const [encs, setEncs] = useState<EncoderInfo[] | null>(null);
-  const openCodec = (key: string) => { setCodecFor(key); if (!encs) encodeApi.status().then(setEncs, () => setEncs([])); };
+  const openCodec = (key: string) => {
+    setCodecFor(key);
+    if (!encs) encodeApi.status().then(setEncs, () => setEncs([]));
+  };
   const output = (av.once.output ?? settings?.outputFormat ?? "mkv") as "mkv" | "mp4";
   const original = (av.once.original ?? settings?.originalAfter ?? "keep") as "keep" | "trash";
   const working = run.state === "working";
   const nth = (t: AvTrack) => tracks.filter((x) => x.inMovie && x.kind === t.kind && x.tid <= t.tid).length;
-  return { p, settings, toast, movies, av, movie, tracks, sel, covers, run, codecFor, setCodecFor, codecSpeed, setCodecSpeed, delayFor, setDelayFor, subFor, setSubFor, chapOpen, setChapOpen, method, setMethod, encs, setEncs, openCodec, output, original, working, nth };
+  return {
+    p,
+    settings,
+    toast,
+    movies,
+    av,
+    movie,
+    tracks,
+    sel,
+    covers,
+    run,
+    codecFor,
+    setCodecFor,
+    codecSpeed,
+    setCodecSpeed,
+    delayFor,
+    setDelayFor,
+    subFor,
+    setSubFor,
+    chapOpen,
+    setChapOpen,
+    method,
+    setMethod,
+    encs,
+    setEncs,
+    openCodec,
+    output,
+    original,
+    working,
+    nth,
+  };
 }

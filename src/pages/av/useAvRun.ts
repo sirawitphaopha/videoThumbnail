@@ -19,7 +19,10 @@ export function useAvRun(c: C2) {
         movie: s.movie.path,
         tracks: s.tracks.map(({ key: _k, base: _b, delayFromName: _d, longerBy: _l, notes: _n, fonts: _f, ...t }) => t),
         covers: { portrait: s.covers.cover.mode, land: s.covers.cover_land.mode },
-        output, original, checkSource: settings?.checkSourceBefore ?? true, checkOutput: settings?.checkOutputAfter ?? true,
+        output,
+        original,
+        checkSource: settings?.checkSourceBefore ?? true,
+        checkOutput: settings?.checkOutputAfter ?? true,
         fonts: fontFiles,
         chapters: s.chapters,
       });
@@ -27,15 +30,24 @@ export function useAvRun(c: C2) {
       resetAv(true);
       setAv({ run: { state: "done", result } });
     } catch (e) {
-      const problem = e && typeof e === "object" && "title" in e ? (e as ApplyProblem) : { kind: "other", title: "รวมไฟล์ไม่สำเร็จ", detail: [String(e)] };
+      const problem =
+        e && typeof e === "object" && "title" in e
+          ? (e as ApplyProblem)
+          : { kind: "other", title: "รวมไฟล์ไม่สำเร็จ", detail: [String(e)] };
       setAv({ run: { state: "failed", problem } });
     }
   };
   /** ทุกทางที่เริ่มงานผ่านตัวนี้ · ① มีซับ VTT บอกก่อนว่าจะแปลงเป็น SRT ② ตั้งลบไฟล์เดิม ยืนยัน 2 ขั้น (แบบหน้าใส่โปสเตอร์) */
   const pressStart = (stepVttDone = false) => {
     if (blocked || working) return;
-    if (vtts.length && !stepVttDone) { setAskVtt(true); return; }
-    if (original === "trash") { setAskDelete(1); return; }
+    if (vtts.length && !stepVttDone) {
+      setAskVtt(true);
+      return;
+    }
+    if (original === "trash") {
+      setAskDelete(1);
+      return;
+    }
     start();
   };
   // คืนตารางเป็นแทร็กเดิมของหนัง เอาไฟล์ที่เพิ่ม ปก ฟอนต์ บท และที่แก้ในตารางออก ไฟล์หนังยังอยู่ ไม่ต้องใส่ใหม่
@@ -43,8 +55,17 @@ export function useAvRun(c: C2) {
   const resetEdits = () => {
     const m = getAv().movie;
     if (working || !m) return;
-    setAv((s) => ({ tracks: m.tracks.map((t) => trackFrom(t)), sel: null, fontExtra: [], fontOff: [], chapters: null,
-      covers: { cover: { ...s.covers.cover, mode: "keep", neu: null }, cover_land: { ...s.covers.cover_land, mode: "keep", neu: null } } }));
+    setAv((s) => ({
+      tracks: m.tracks.map((t) => trackFrom(t)),
+      sel: null,
+      fontExtra: [],
+      fontOff: [],
+      chapters: null,
+      covers: {
+        cover: { ...s.covers.cover, mode: "keep", neu: null },
+        cover_land: { ...s.covers.cover_land, mode: "keep", neu: null },
+      },
+    }));
     mergeApi.coverDrop(null).catch(() => {});
     posterApi.clear("cover").catch(() => {});
   };

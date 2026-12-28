@@ -263,14 +263,25 @@ try {
       ?.click(),
   );
   await sleep(1200);
-  await c.click(`[data-mid="${m.id}"]`);
-  await waitFor(() => !!document.querySelector("[data-detail-watch]"), 8000);
-  await c.click("[data-detail-watch]");
+  // ชั้นวางเพิ่งโหลดใหม่ กดครั้งแรกอาจไม่ติด กดซ้ำจนแผงขึ้น (BUGS ข้อ 1296.3)
+  for (let i = 0; i < 3; i++) {
+    await c.click(`[data-mid="${m.id}"]`);
+    if (await waitFor(() => !!document.querySelector("[data-detail-watch]"), 5000)) break;
+  }
+  await c.clickStill("[data-detail-watch]");
   const ready = await waitFor(() => {
     const b = document.querySelector("[data-wplay]");
     return !!b && b.getAttribute("aria-disabled") !== "true";
   }, 60000);
-  check("168 ④ หน้าดูหนังเปิด MKV ที่ใส่ .sup ได้", ready);
+  const why = await evp(() => {
+    const b = document.querySelector("[data-wplay]");
+    return {
+      ปุ่มเล่น: b ? (b.getAttribute("title") ?? b.getAttribute("aria-label")) : "ไม่มี",
+      แผงหนัง: !!document.querySelector("[data-detail-watch]"),
+      ข้อความ: (document.querySelector("[data-pageslot=watch]")?.innerText ?? "").slice(0, 200),
+    };
+  });
+  check("168 ④ หน้าดูหนังเปิด MKV ที่ใส่ .sup ได้", ready, ready ? "" : JSON.stringify(why));
   // ภาพตอนปิดซับเทียบตอนเปิดซับ PGS ที่เวลาเดียวกัน
   await inv("mpv_watch_seek", { t: 10.0, exact: true });
   await sleep(1500);

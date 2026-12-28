@@ -20,7 +20,14 @@ export default function SubAudio(p: Props) {
   const c2 = { ...c1, ...useAudMouse(c1) };
   const pg = c2;
   const { grip, src } = pg;
-  if (!src) return <div className="se-audio"><div className="small se-anone" data-se-noaudio>{p.noAudio}</div></div>;
+  if (!src)
+    return (
+      <div className="se-audio">
+        <div className="small se-anone" data-se-noaudio>
+          {p.noAudio}
+        </div>
+      </div>
+    );
 
   return (
     <div className="se-audio" data-se-audio>
@@ -28,7 +35,17 @@ export default function SubAudio(p: Props) {
         <AudWave pg={pg} />
         <AudSliders pg={pg} />
       </div>
-      <div className="se-grip" onMouseDown={grip} title="ลากขึ้นลงเพื่อปรับความสูงของคลื่นเสียง" role="separator" aria-orientation="horizontal" aria-label="ปรับความสูงของคลื่นเสียง" data-se-grip><i /></div>
+      <div
+        className="se-grip"
+        onMouseDown={grip}
+        title="ลากขึ้นลงเพื่อปรับความสูงของคลื่นเสียง"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="ปรับความสูงของคลื่นเสียง"
+        data-se-grip
+      >
+        <i />
+      </div>
     </div>
   );
 }

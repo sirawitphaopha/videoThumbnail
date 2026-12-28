@@ -41,16 +41,34 @@ export default function ThaiInput(p: {
   const own = useRef<HTMLInputElement>(null);
   const input = p.inputRef ?? own;
   const [focus, setFocus] = useState(false);
-  const txt: React.CSSProperties | undefined = p.fontSize || p.italic ? { fontSize: p.fontSize, fontStyle: p.italic ? "italic" : undefined } : undefined;
-  const sync = () => { if (draw.current && input.current) draw.current.scrollLeft = input.current.scrollLeft; };
+  const txt: React.CSSProperties | undefined =
+    p.fontSize || p.italic ? { fontSize: p.fontSize, fontStyle: p.italic ? "italic" : undefined } : undefined;
+  const sync = () => {
+    if (draw.current && input.current) draw.current.scrollLeft = input.current.scrollLeft;
+  };
   return (
     <div
-      className={"inp" + (focus && !p.readOnly ? " focus" : "") + (p.err ? " err" : "") + (p.disabled ? " off" : "") + (p.className ? " " + p.className : "")}
-      style={p.style} title={p.title} aria-disabled={p.disabled || undefined}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus(); } }}
+      className={
+        "inp" +
+        (focus && !p.readOnly ? " focus" : "") +
+        (p.err ? " err" : "") +
+        (p.disabled ? " off" : "") +
+        (p.className ? " " + p.className : "")
+      }
+      style={p.style}
+      title={p.title}
+      aria-disabled={p.disabled || undefined}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          input.current?.focus();
+        }
+      }}
     >
       <div className="sb-field">
-        <div ref={draw} className="sb-draw" aria-hidden="true" style={txt}><span className={p.value || !p.placeholder ? "" : "ph"}>{p.value || p.placeholder}</span></div>
+        <div ref={draw} className="sb-draw" aria-hidden="true" style={txt}>
+          <span className={p.value || !p.placeholder ? "" : "ph"}>{p.value || p.placeholder}</span>
+        </div>
         <input
           ref={input}
           {...p.inputProps}
@@ -65,12 +83,28 @@ export default function ThaiInput(p: {
           autoFocus={p.autoFocus}
           spellCheck={false}
           autoComplete="off"
-          onChange={(e) => { p.onChange(e.target.value); requestAnimationFrame(sync); }}
+          onChange={(e) => {
+            p.onChange(e.target.value);
+            requestAnimationFrame(sync);
+          }}
           onScroll={sync}
           onKeyUp={sync}
           onSelect={sync}
-          onFocus={(e) => { setFocus(true); const el = e.currentTarget; if (p.selectOnFocus) el.select(); else { el.setSelectionRange(el.value.length, el.value.length); el.scrollLeft = el.scrollWidth; } sync(); p.onFocus?.(); }}
-          onBlur={() => { setFocus(false); p.onBlur?.(); }}
+          onFocus={(e) => {
+            setFocus(true);
+            const el = e.currentTarget;
+            if (p.selectOnFocus) el.select();
+            else {
+              el.setSelectionRange(el.value.length, el.value.length);
+              el.scrollLeft = el.scrollWidth;
+            }
+            sync();
+            p.onFocus?.();
+          }}
+          onBlur={() => {
+            setFocus(false);
+            p.onBlur?.();
+          }}
           onKeyDown={p.onKeyDown}
         />
       </div>

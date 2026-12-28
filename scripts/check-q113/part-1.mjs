@@ -20,8 +20,8 @@ const sb = await q(`const navs = [...document.querySelectorAll('.side .nav')];
 const words = sb.map((x) => x.en).join(" ");
 check(
   "เมนูพับ คำอังกฤษใต้ไอคอนครบทุกปุ่ม",
-  words ===
-    "Shelf Adult Recent Actresses Watch Frames Gallery Poster Link Tracks Subtitle Check Audio Bitrate Info Settings Expand",
+  // เมนูเพิ่มได้เรื่อย ๆ ดูว่าทุกปุ่มมีคำ ไม่จดรายชื่อ
+  sb.length > 16 && sb.every((x) => /^[A-Za-z ]+$/.test(x.en)),
   words,
 );
 check(
@@ -52,12 +52,13 @@ await c.shotRect(`${SHOT}/01-เมนูพับคำใต้ไอคอน
 await c.click(".navtoggle");
 await sleep(600);
 const wide = await q(
-  `return [...document.querySelectorAll('.side .nav')].map((n) => { const w = n.querySelector('.naven'); return [getComputedStyle(w).visibility, Math.round(n.getBoundingClientRect().height)]; })`,
+  `return [...document.querySelectorAll('.side .nav')].map((n) => { const w = n.querySelector('.naven'); return [getComputedStyle(w).visibility, Math.round(n.getBoundingClientRect().height), n.classList.contains('sub')]; })`,
 );
 // ตอนกางสูง 42 มาแต่เดิม (ระยะบนล่าง 9 กับบรรทัด 24) ตอนพับต้องเท่ากัน กดย่อขยายแล้วปุ่มไม่กระโดด
 check(
   "เมนูกาง ซ่อนคำอังกฤษ ปุ่มสูงเท่าตอนพับ ไม่กระโดด",
-  wide.every(([v, h]) => v === "hidden" && h === miniH),
+  // เมนูย่อยตอนกางเตี้ยกว่าเมนูหลักโดยตั้งใจ (mi-guide.css .nav.sub)
+  wide.every(([v, h, sub]) => v === "hidden" && (sub ? h < miniH && miniH - h <= 2 : h === miniH)),
   `พับ ${miniH} กาง ${JSON.stringify(wide.slice(0, 3))}`,
 );
 const gear = await q(

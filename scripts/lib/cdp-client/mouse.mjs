@@ -28,6 +28,17 @@ export function mouse({ send, evaluate }) {
     return b;
   };
 
+  /** กดของที่เพิ่งเลื่อนเข้าจอ รอจนหยุดนิ่งก่อน ไม่งั้นโดนปุ่มข้าง ๆ · แผงรายละเอียดหนังเลื่อนราว 0.15 วินาที (BUGS ข้อ 1296.3) */
+  const clickStill = async (selector) => {
+    for (let i = 0, was = null; i < 30; i++) {
+      const b = await box(selector);
+      if (was && was.x === b.x && was.y === b.y) break;
+      was = b;
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return click(selector);
+  };
+
   /** ลากเมาส์จริงจาก (x0, y0) ไป (x1, y1) ทีละ steps ขั้น · button left right middle · modifiers Alt 1 Ctrl 2 Shift 8 (หน้าแก้ซับ ขั้น 5) */
   const drag = async (x0, y0, x1, y1, { button = "left", modifiers = 0, steps = 8 } = {}) => {
     const buttons = button === "left" ? 1 : button === "right" ? 2 : 4;
@@ -62,5 +73,5 @@ export function mouse({ send, evaluate }) {
     });
   };
 
-  return { box, move, hover, click, drag };
+  return { box, move, hover, click, clickStill, drag };
 }

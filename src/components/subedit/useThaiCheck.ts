@@ -3,15 +3,32 @@
 import { useEffect, useState } from "react";
 import { ocrApi } from "../../lib/api";
 import { useOcrJob } from "../../lib/ocrJob";
+import { useOnChange } from "../../lib/useOnChange";
 
 export function useThaiCheck(text: string): string[] {
   const engine = useOcrJob().cfg.thaiSeg ?? "kham";
   const [words, setWords] = useState<string[]>([]);
+  const check = !!engine && /[฀-๿]/.test(text);
+  useOnChange([check], () => {
+    if (!check) setWords([]);
+  });
   useEffect(() => {
-    if (!engine || !/[฀-๿]/.test(text)) { setWords([]); return; }
+    if (!check) return;
     let live = true;
-    const t = window.setTimeout(() => { ocrApi.thaiCheck(text, engine).then((w) => { if (live) setWords(Array.isArray(w) ? w : []); }, () => { if (live) setWords([]); }); }, 350);
-    return () => { live = false; window.clearTimeout(t); };
-  }, [text, engine]);
+    const t = window.setTimeout(() => {
+      ocrApi.thaiCheck(text, engine).then(
+        (w) => {
+          if (live) setWords(Array.isArray(w) ? w : []);
+        },
+        () => {
+          if (live) setWords([]);
+        },
+      );
+    }, 350);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [text, engine, check]);
   return words;
 }

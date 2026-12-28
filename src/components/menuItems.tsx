@@ -8,7 +8,14 @@ import { IcCopy, IcExpand, IcFolder, IcLike, IcPoster, LIKE_PINK } from "./icons
 import { L } from "../lib/ctxLabels";
 
 type Base = { run?: () => void; why?: string | null; hint?: string; label?: string; id?: string };
-const item = (id: string, label: string, icon: ReactNode, o: Base): CtxItem => ({ id: o.id ?? id, label: o.label ?? label, icon, hint: o.hint, why: o.why ?? null, run: o.run });
+const item = (id: string, label: string, icon: ReactNode, o: Base): CtxItem => ({
+  id: o.id ?? id,
+  label: o.label ?? label,
+  icon,
+  hint: o.hint,
+  why: o.why ?? null,
+  run: o.run,
+});
 
 /** ดูภาพเต็มจอ ไอคอนลูกศรขยาย ไม่ใช่ดวงตา (BUGS ข้อ 203.59 "เปลี่ยน icon เป้นอย่างอื่นที่ไม่ใช่ดวงตา" ชื่อเดียวกันทุกจุด) */
 export const openItem = (o: Base): CtxItem => item("open", L("open4"), <IcExpand size={15} />, o);
@@ -18,6 +25,11 @@ export const copyItem = (o: Base): CtxItem => item("copy", L("copy2"), <IcCopy s
 export const coverItem = (o: Base): CtxItem => item("cover", L("cover2"), <IcPoster size={15} />, o);
 /** กดหัวใจ หรือเลิกหัวใจ หัวใจที่กดแล้วสีชมพู (LIKE_PINK BUGS ข้อ 188.1) */
 export const likeItem = (o: Base & { liked: boolean }): CtxItem =>
-  item("like", o.liked ? L("unlike2") : L("like5"), <IcLike size={15} fill={o.liked} stroke={o.liked ? LIKE_PINK : undefined} />, o);
+  item(
+    "like",
+    o.liked ? L("unlike2") : L("like5"),
+    <IcLike size={15} fill={o.liked} stroke={o.liked ? LIKE_PINK : undefined} />,
+    o,
+  );
 /** เปิดโฟลเดอร์ · ค่าตั้งต้นของภาพ เปิดโฟลเดอร์ที่เก็บภาพ */
 export const revealItem = (o: Base): CtxItem => item("reveal", L("reveal3"), <IcFolder size={15} />, o);

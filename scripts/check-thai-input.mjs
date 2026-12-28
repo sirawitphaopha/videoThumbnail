@@ -52,9 +52,9 @@ check("ยังนับช่องตัวเลขเจอ ตัวอ่
 const MUST = [
   "src/components/subviewer/TextView.tsx",
   "src/components/subedit/PgsPreview.tsx",
-  "src/components/subedit/SubEditBox.tsx",
+  "src/components/subedit/SubEditFields.tsx",
   "src/components/subedit/FontDialog.tsx",
-  "src/components/subedit/StyleDialogs.tsx",
+  "src/components/subedit/StyleEditor.tsx",
   "src/components/subedit/cmd/SelectDialog.tsx",
   "src/components/subedit/cmd/FindDialog.tsx",
   "src/components/subedit/PropsDialog.tsx",

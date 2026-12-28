@@ -4,7 +4,7 @@ import { LANG_ALL } from "../../lib/langs";
 import Dropdown from "../Dropdown";
 import InfoTip from "../InfoTip";
 import { Range, Seg } from "../ui";
-import { NumBox } from "../subedit/StyleDialogs";
+import { NumBox } from "../subedit/NumBox";
 import { FORCED_TIP, FORCEALL_TIP, LANG_TIP, ALPHA_TIP, LUM_TIP } from "./icvData";
 import { row } from "./icvRow";
 import type { IcvCtx } from "./icvCtx";

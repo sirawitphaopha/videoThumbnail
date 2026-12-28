@@ -9,9 +9,23 @@ export function seVals(pg: SeCtx) {
   const { ask, aud, dl, ev, onCloseVideo, p, sameKind, save, setVdlg, sideKey, st } = pg;
   const doc = pg.doc!;
   const n = editedCount();
-  const videoEl = <SubVideo delayMs={dl} doc={doc} ev={ev} audio={aud} name={nameOf(p.video)} onAddMovie={p.onAddMovie} onKey={sideKey}
-    onDummy={() => setVdlg("dummy")} onDetails={() => setVdlg("details")} onJump={() => setVdlg("jump")} onClose={onCloseVideo} />;
-  const undoTop = st.undo.at(-1), redoTop = st.redo.at(-1);
+  const videoEl = (
+    <SubVideo
+      delayMs={dl}
+      doc={doc}
+      ev={ev}
+      audio={aud}
+      name={nameOf(p.video)}
+      onAddMovie={p.onAddMovie}
+      onKey={sideKey}
+      onDummy={() => setVdlg("dummy")}
+      onDetails={() => setVdlg("details")}
+      onJump={() => setVdlg("jump")}
+      onClose={onCloseVideo}
+    />
+  );
+  const undoTop = st.undo.at(-1),
+    redoTop = st.redo.at(-1);
   const saving = save.s === "saving";
   const saveWhy = !st.dirty && sameKind(doc) ? "ยังไม่ได้แก้อะไร" : undefined;
   const lostOf = ask?.k === "saveas" ? ask.lost : null;

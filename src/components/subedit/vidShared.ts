@@ -8,10 +8,16 @@ import { tip } from "../../lib/tips";
 
 /** ข้อความที่ตาเห็นบนภาพ ไม่มีแท็ก ขึ้นบรรทัดจริง */
 export function shownText(e: SubEvent, d: SubDoc) {
-  return isAss(d) ? e.text.replace(/\{[^}]*\}/g, "").replace(/\\[Nn]/g, "\n").replace(/\\h/g, " ") : e.text.replace(/<[^>]*>/g, "");
+  return isAss(d)
+    ? e.text
+        .replace(/\{[^}]*\}/g, "")
+        .replace(/\\[Nn]/g, "\n")
+        .replace(/\\h/g, " ")
+    : e.text.replace(/<[^>]*>/g, "");
 }
 
-export const FIT_W = 288, FIT_H = 162;
+export const FIT_W = 288,
+  FIT_H = 162;
 /** แถบเลือกเครื่องมือซ้ายของภาพ กว้างรวมช่องห่าง */
 export const TOOLBAR_W = 34;
 /** แถบใต้ภาพกว้างอย่างน้อยเท่านี้ ปุ่มห้าปุ่ม ช่องเวลากับเลขเฟรม AUTO และเมนูวางได้ในแถวเดียว (BUGS ข้อ 113)

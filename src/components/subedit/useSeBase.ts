@@ -22,23 +22,67 @@ export function useSeBase(p: SubEditorProps) {
   /** หน้าต่างส่งออกเป็น PGS (BUGS ข้อ 118) เปิดจากชนิดไฟล์ PGS ในหน้าต่างบันทึกเป็นไฟล์ใหม่ */
   const [pgs, setPgs] = useState(false);
   const [tags, setTags] = useState<TagMode>("full");
-  const [font, setFont] = useState<{ apply: (tag: string, reset: string) => void; current: { name: string; size: string } } | null>(null);
+  const [font, setFont] = useState<{
+    apply: (tag: string, reset: string) => void;
+    current: { name: string; size: string };
+  } | null>(null);
   const [gridH, setGridH] = useState(240);
   const [unit, setUnit] = useState<"time" | "frame">("time");
   const [vdlg, setVdlg] = useState<"jump" | "details" | "dummy" | null>(null);
   const vst = useVid();
   const fr = vidRate(vst);
   /** เลือกบรรทัดจากคำสั่งไปขอบบรรทัด ไม่ให้ AUTO พาภาพกลับไปเวลาเริ่มทับ */
-  const skipAuto = useRef(false);
-  const root = useRef<HTMLElement>(null);
-  const gridAt = useRef<HTMLDivElement>(null);
+  const skipAutoRef = useRef(false);
+  const rootRef = useRef<HTMLElement>(null);
+  const gridAtRef = useRef<HTMLDivElement>(null);
   /** แถวเหนือตาราง · แคบไม่พอให้แถบปุ่มย่อเห็นสองกลุ่มแรก ปุ่มคำสั่งกับเมนูเหลือไอคอน (BUGS ข้อ 113) */
-  const gbar = useRef<HTMLDivElement>(null);
+  const gbarRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
-  const labelW = useRef(0);
+  const labelWRef = useRef(0);
   const pageOn = usePageActiveRef();
   const path = p.track.inMovie ? p.moviePath : p.track.src;
-  const base = (p.track.inMovie ? p.moviePath : p.track.src).replace(/\.[^.\\/]+$/, "") + (p.track.inMovie && p.track.lang ? `.${p.track.lang}` : "");
+  const base =
+    (p.track.inMovie ? p.moviePath : p.track.src).replace(/\.[^.\\/]+$/, "") +
+    (p.track.inMovie && p.track.lang ? `.${p.track.lang}` : "");
 
-  return { st, doc, key, load, setLoad, save, setSave, ask, setAsk, autoList, setAutoList, remux, setRemux, pgs, setPgs, tags, setTags, font, setFont, gridH, setGridH, unit, setUnit, vdlg, setVdlg, vst, fr, skipAuto, root, gridAt, gbar, compact, setCompact, labelW, pageOn, path, base, p };
+  return {
+    st,
+    doc,
+    key,
+    load,
+    setLoad,
+    save,
+    setSave,
+    ask,
+    setAsk,
+    autoList,
+    setAutoList,
+    remux,
+    setRemux,
+    pgs,
+    setPgs,
+    tags,
+    setTags,
+    font,
+    setFont,
+    gridH,
+    setGridH,
+    unit,
+    setUnit,
+    vdlg,
+    setVdlg,
+    vst,
+    fr,
+    skipAutoRef,
+    rootRef,
+    gridAtRef,
+    gbarRef,
+    compact,
+    setCompact,
+    labelWRef,
+    pageOn,
+    path,
+    base,
+    p,
+  };
 }

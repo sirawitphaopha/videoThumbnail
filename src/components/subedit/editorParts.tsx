@@ -9,12 +9,20 @@ export const dirOf = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
 export const extOf = (p: string) => (p.match(/\.([^.\\/]+)$/)?.[1] ?? "").toLowerCase();
 export const KIND_EXT: Record<SubDoc["kind"], string> = { ass: "ass", ssa: "ssa", srt: "srt", vtt: "vtt" };
 /** เผื่อหน้า เผื่อท้าย ms (Audio/Lead/IN OUT ของ Aegisub) */
-export const LEAD_IN = 100, LEAD_OUT = 350;
+export const LEAD_IN = 100,
+  LEAD_OUT = 350;
 export const CHARSETS = ["UTF-8", "TIS-620", "Windows-1252", "UTF-16LE", "UTF-16BE"] as const;
 /** สิ่งที่หายตอนบันทึกเป็น SRT เป็นประโยค (subdoc.rs to_srt ส่งคีย์มา) */
 export const LOST: Record<string, string> = {
-  comment: "บรรทัดความคิดเห็น", actor: "ชื่อตัวละคร", layer: "ลำดับชั้น (เลเยอร์)", style: "สไตล์ของแต่ละบรรทัด ซับ SRT ทุกบรรทัดใช้หน้าตาตั้งต้นของโปรแกรมเล่น",
-  effect: "เอฟเฟกต์", margin: "ระยะขอบของแต่ละบรรทัด", tags: "แท็กฟอนต์ ขนาด สี ตำแหน่ง และแท็กอื่นที่ไม่ใช่ตัวหนา ตัวเอียง ขีดเส้นใต้ ขีดฆ่า", fonts: "ฟอนต์หรือรูปที่ฝังไว้ในไฟล์ ASS", settings: "ค่าตั้งตำแหน่งของ VTT",
+  comment: "บรรทัดความคิดเห็น",
+  actor: "ชื่อตัวละคร",
+  layer: "ลำดับชั้น (เลเยอร์)",
+  style: "สไตล์ของแต่ละบรรทัด ซับ SRT ทุกบรรทัดใช้หน้าตาตั้งต้นของโปรแกรมเล่น",
+  effect: "เอฟเฟกต์",
+  margin: "ระยะขอบของแต่ละบรรทัด",
+  tags: "แท็กฟอนต์ ขนาด สี ตำแหน่ง และแท็กอื่นที่ไม่ใช่ตัวหนา ตัวเอียง ขีดเส้นใต้ ขีดฆ่า",
+  fonts: "ฟอนต์หรือรูปที่ฝังไว้ในไฟล์ ASS",
+  settings: "ค่าตั้งตำแหน่งของ VTT",
 };
 export const ENC_TIP = tip("editorParts.ENC_TIP");
 

@@ -62,6 +62,35 @@ T[93] = async (p, check) => {
   await p.waitForSelector("[data-sub-table] tbody tr", { timeout: 6000 });
   const rows = await p.evaluate(() => document.querySelectorAll("[data-sub-table] tbody tr").length);
   check("93 ตัวดูซับตัวหนังสือเปิดจากหน้าเสียงและซับได้ ตารางมีบรรทัด", rows > 0, rows);
+  // กดไปที่เจออันถัดไปแล้วพิมพ์คำใหม่ ต้องเริ่มนับและเลือกบรรทัดจากอันแรก (BUGS ข้อ 1295)
+  const seen = await p.evaluate(() =>
+    [...document.querySelectorAll("[data-sub-table] tbody tr")].map((x) =>
+      x.lastElementChild.textContent.toLowerCase(),
+    ),
+  );
+  const rowsOf = (q) => seen.flatMap((x, i) => (x.includes(q) ? [i] : []));
+  const [q1, q2] = [...new Set(seen.join("").replace(/\s/g, ""))]
+    .filter((x) => /[ก-ฮa-z]/.test(x) && rowsOf(x).length >= 3)
+    .sort((a, b) => rowsOf(b)[0] - rowsOf(a)[0]);
+  const type = async (q) => {
+    await p.click("[data-sub-q]");
+    await p.keyboard.press("Control+A");
+    await p.keyboard.type(q);
+    await wait(p, 250);
+  };
+  await type(q1);
+  await p.keyboard.press("Enter");
+  await p.keyboard.press("Enter");
+  await wait(p, 150);
+  const third = await text(p, "[data-sub-hits]");
+  await type(q2);
+  const now = await text(p, "[data-sub-hits]"),
+    on = await p.evaluate(() => Number(document.querySelector("[data-sub-table] tr.on")?.dataset.i ?? -1));
+  check(
+    "93 พิมพ์คำค้นใหม่หลังกดถัดไป นับจากอันแรกและเลือกบรรทัดแรกที่เจอ",
+    third.includes("อยู่ที่ 3 ") && now.includes("อยู่ที่ 1 ") && on === rowsOf(q2)[0],
+    JSON.stringify({ q1, third, q2, now, on, want: rowsOf(q2)[0] }),
+  );
 };
 T[94] = async (p, check) => {
   const r = await mod(
@@ -101,7 +130,7 @@ T[96] = async (p, check) => {
     mkv === null && !!w && w.includes("ไฟล์แนบ 1 ไฟล์"),
     w,
   );
-  const src = (await SRC("src/pages/av/TrackTable.tsx")) + (await SRC("src/pages/av/PosterCard.tsx"));
+  const src = (await SRC("src/pages/av/OtherRows.tsx")) + (await SRC("src/pages/av/PosterCard.tsx"));
   check(
     "96 แถวไฟล์แนบกับคำใต้การ์ดโปสเตอร์ตอน MP4 บอกว่าไม่ติดไป",
     src.includes("MP4 เก็บไฟล์แนบไม่ได้ ไฟล์นี้จะไม่ติดไป") && src.includes("จะไม่ติดไป เพราะ MP4 เก็บไฟล์แนบไม่ได้"),

@@ -6,7 +6,7 @@
     "w": "แท็กคือข้อมูลที่ฝังไว้ในไฟล์ MKV เช่นชื่อเรื่อง ปี ผู้กำกับ หรือข้อมูลของแต่ละแทร็ก\nโดยไฟล์ XML ที่ได้เปิดดูด้วยโปรแกรมแก้ข้อความได้ และใส่กลับเข้าหนังด้วย MKVToolNix ได้",
     "src": "src/pages/av/parts.tsx",
     "uses": [
-      "src/pages/av/TrackTable.tsx"
+      "src/pages/av/OtherRows.tsx"
     ]
   },
   "parts.OGM_TIP": {
@@ -16,7 +16,7 @@
     "w": "Chapter แบบ OGM เป็นข้อความธรรมดาบรรทัดละสองแถว คือ CHAPTER01=เวลา กับ CHAPTER01NAME=ชื่อ\nซึ่งโปรแกรมรุ่นเก่าและโปรแกรมทำแผ่นอ่านได้ ส่วนแบบ XML เก็บภาษาและ Chapter ซ้อนกันได้ครบกว่า",
     "src": "src/pages/av/parts.tsx",
     "uses": [
-      "src/pages/av/TrackTable.tsx"
+      "src/pages/av/OtherRows.tsx"
     ]
   },
   "parts.CUE_TIP": {
@@ -26,7 +26,7 @@
     "w": "CUE sheet เป็นรายการเพลงตาม Chapter ใช้กับไฟล์เพลงทั้งอัลบั้มที่เป็นไฟล์เดียว\nโดยไฟล์ที่รวมมาจาก CUE sheet เดิมได้เวลาครบ ส่วนไฟล์อื่นอาจได้แค่รายชื่อเพลงไม่มีเวลา",
     "src": "src/pages/av/parts.tsx",
     "uses": [
-      "src/pages/av/TrackTable.tsx"
+      "src/pages/av/OtherRows.tsx"
     ]
   },
   "parts.TS_TIP": {
@@ -36,7 +36,7 @@
     "w": "ไฟล์ข้อความบอกเวลาของทุกเฟรมในแทร็ก หน่วยมิลลิวินาที แบบ timestamps v2\nใช้ตอนรวมไฟล์ใหม่ให้เวลาตรงเดิม เช่นหนังที่อัตราเฟรมไม่คงที่ หรือใช้หา keyframe",
     "src": "src/pages/av/parts.tsx",
     "uses": [
-      "src/pages/av/TrackTable.tsx"
+      "src/pages/av/OtherRows.tsx"
     ]
   },
   "ExtractCard.BATCH_TIP": {
@@ -102,9 +102,9 @@
     "vars": [
       "raw"
     ],
-    "src": "src/pages/av/TrackTable.tsx",
+    "src": "src/pages/av/TrackRow.tsx",
     "uses": [
-      "src/pages/av/TrackTable.tsx"
+      "src/pages/av/TrackRow.tsx"
     ]
   },
   "AvDock.inline": {

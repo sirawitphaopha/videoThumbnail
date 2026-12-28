@@ -35,6 +35,7 @@
    Aegisub Project http://www.aegisub.org/ */
 import { useEffect, useRef, useState } from "react";
 import { jumpKeyframe, seek } from "../../lib/vidFrames";
+import { useLatestRef } from "../../lib/useLatestRef";
 
 /** เฟรมที่ใกล้ที่สุดในรายการ keyframe (lower_bound แล้วเทียบตัวถัดไป แบบ VideoSlider::OnMouse) */
 /** keyframe ที่ใกล้เฟรม f ที่สุด ห่างเท่ากันเลือกตัวหลัง
@@ -47,12 +48,20 @@ export function nearestKey(keys: number[], f: number) {
   else if (i > 0 && f - keys[i - 1] < keys[i] - f) i--;
   return keys[i];
 }
-export const valueAtX = (x: number, w: number, max: number) => (w <= 10 ? 0 : Math.max(0, Math.min(max, Math.floor(((x - 5) * max) / (w - 10)))));
+export const valueAtX = (x: number, w: number, max: number) =>
+  w <= 10 ? 0 : Math.max(0, Math.min(max, Math.floor(((x - 5) * max) / (w - 10))));
 export const xAtValue = (v: number, w: number, max: number) => (max <= 0 ? 0 : (v * (w - 10)) / max + 5);
 // ทางลัดให้ตัวตรวจ เฉพาะรุ่นทดสอบ (check-q113.mjs)
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__vsLib = { nearestKey, valueAtX, xAtValue };
 
-export default function VideoSlider(p: { pos: number | null; max: number; keys: number[]; why?: string; onKey: (e: React.KeyboardEvent) => void; onBeforeSeek?: () => void }) {
+export default function VideoSlider(p: {
+  pos: number | null;
+  max: number;
+  keys: number[];
+  why?: string;
+  onKey: (e: React.KeyboardEvent) => void;
+  onBeforeSeek?: () => void;
+}) {
   const el = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   const drag = useRef(false);
@@ -90,10 +99,11 @@ export default function VideoSlider(p: { pos: number | null; max: number; keys: 
     if (!drag.current || off) return;
     go(e.clientX - e.currentTarget.getBoundingClientRect().left, e.shiftKey);
   };
-  const up = () => { drag.current = false; };
+  const up = () => {
+    drag.current = false;
+  };
   // ล้อเมาส์ ตัวดักไม่ passive ถึงกันหน้าเลื่อนได้ · นับเป็นรอบล้อ ทัชแพดสะสมจนครบรอบ
-  const wheelNow = useRef<(e: WheelEvent) => void>(() => {});
-  wheelNow.current = (e: WheelEvent) => {
+  const wheelNow = useLatestRef((e: WheelEvent) => {
     if (off) return;
     e.preventDefault();
     const dy = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1);
@@ -102,26 +112,52 @@ export default function VideoSlider(p: { pos: number | null; max: number; keys: 
     if (!steps) return;
     wheelAcc.current -= steps * 100;
     p.onBeforeSeek?.();
-    if (e.shiftKey) { jumpKeyframe(steps > 0 ? 1 : -1); return; }
+    if (e.shiftKey) {
+      jumpKeyframe(steps > 0 ? 1 : -1);
+      return;
+    }
     seek(Math.max(0, Math.min(p.max, val + steps)));
-  };
+  });
   useEffect(() => {
     const e = el.current;
     if (!e) return;
     const f = (ev: WheelEvent) => wheelNow.current(ev);
     e.addEventListener("wheel", f, { passive: false });
     return () => e.removeEventListener("wheel", f);
-  }, []);
+  }, [wheelNow]);
   const cx = xAtValue(val, w, p.max);
   return (
-    <div ref={el} className={"se-vslider" + (off ? " off" : "")} role="slider" tabIndex={off ? -1 : 0} aria-label="แถบเลื่อนเวลาของหนัง" aria-valuemin={0} aria-valuemax={Math.max(0, p.max)} aria-valuenow={val}
-      aria-disabled={off || undefined} title={p.why ?? "ลากดูทั้งเรื่อง  Shift ดูดไป keyframe  หมุนล้อทีละเฟรม"}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={(e) => { if (!off) p.onKey(e); }} data-vslider data-vsval={val}>
-      {w > 10 && p.max > 0 && <>
-        <span className="se-vstrack" />
-        {p.keys.length <= 4000 && p.keys.map((k) => <span key={k} className="se-vskey" style={{ left: Math.round(xAtValue(k, w, p.max)) }} />)}
-        {!off && <span className="se-vsthumb" style={{ left: Math.round(cx) }} data-vsthumb />}
-      </>}
+    <div
+      ref={el}
+      className={"se-vslider" + (off ? " off" : "")}
+      role="slider"
+      tabIndex={off ? -1 : 0}
+      aria-label="แถบเลื่อนเวลาของหนัง"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(0, p.max)}
+      aria-valuenow={val}
+      aria-disabled={off || undefined}
+      title={p.why ?? "ลากดูทั้งเรื่อง  Shift ดูดไป keyframe  หมุนล้อทีละเฟรม"}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onKeyDown={(e) => {
+        if (!off) p.onKey(e);
+      }}
+      data-vslider
+      data-vsval={val}
+    >
+      {w > 10 && p.max > 0 && (
+        <>
+          <span className="se-vstrack" />
+          {p.keys.length <= 4000 &&
+            p.keys.map((k) => (
+              <span key={k} className="se-vskey" style={{ left: Math.round(xAtValue(k, w, p.max)) }} />
+            ))}
+          {!off && <span className="se-vsthumb" style={{ left: Math.round(cx) }} data-vsthumb />}
+        </>
+      )}
     </div>
   );
 }

@@ -7,7 +7,20 @@ import { tip } from "../../lib/tips";
 
 /** สีภาพความถี่ เงียบเข้ม ดังสว่าง (โทนเดียวกับหน้ากราฟเสียง) · เป็นเนื้อหาของกราฟ ไม่เปลี่ยนตามโทนสี */
 export const RAMP = ["#160c22", "#4a1d5c", "#a8327a", "#ef6f6c", "#fde3a7"];
-export const LUT = (() => { const o = new Uint8ClampedArray(256 * 3); for (let i = 0; i < 256; i++) { const q = (i / 255) * (RAMP.length - 1), k = Math.min(RAMP.length - 2, Math.floor(q)), f = q - k; for (let j = 0; j < 3; j++) { const a = parseInt(RAMP[k].slice(1 + j * 2, 3 + j * 2), 16), b = parseInt(RAMP[k + 1].slice(1 + j * 2, 3 + j * 2), 16); o[i * 3 + j] = a * (1 - f) + b * f; } } return o; })();
+export const LUT = (() => {
+  const o = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const q = (i / 255) * (RAMP.length - 1),
+      k = Math.min(RAMP.length - 2, Math.floor(q)),
+      f = q - k;
+    for (let j = 0; j < 3; j++) {
+      const a = parseInt(RAMP[k].slice(1 + j * 2, 3 + j * 2), 16),
+        b = parseInt(RAMP[k + 1].slice(1 + j * 2, 3 + j * 2), 16);
+      o[i * 3 + j] = a * (1 - f) + b * f;
+    }
+  }
+  return o;
+})();
 export const WAVE_TIP: Tip = tip("audShared.WAVE_TIP");
 export const SLIDER_TIP: Tip = tip("audShared.SLIDER_TIP");
 
@@ -15,10 +28,16 @@ export const TILE = 512;
 /** แผ่นรูปคลื่นที่ขอแล้ว เก็บตามลำดับใช้ล่าสุด ไม่เกิน 300 แผ่น */
 export const tiles = new Map<string, number[]>();
 export const inflight = new Set<string>();
-export const putTile = (k: string, v: number[]) => { tiles.delete(k); tiles.set(k, v); while (tiles.size > 300) tiles.delete(tiles.keys().next().value!); };
+export const putTile = (k: string, v: number[]) => {
+  tiles.delete(k);
+  tiles.set(k, v);
+  while (tiles.size > 300) tiles.delete(tiles.keys().next().value!);
+};
 
 export const fmtRuler = (ms: number, step: number) => {
-  const s = Math.max(0, ms / 1000), m = Math.floor(s / 60), sec = s - m * 60;
+  const s = Math.max(0, ms / 1000),
+    m = Math.floor(s / 60),
+    sec = s - m * 60;
   return step >= 1000 ? `${m}:${String(Math.round(sec)).padStart(2, "0")}` : `${m}:${sec.toFixed(1).padStart(4, "0")}`;
 };
 
