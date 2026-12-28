@@ -257,6 +257,8 @@ mod picture_run_tests;
 #[cfg(test)]
 mod preview_run_tests;
 #[cfg(test)]
+mod rows_tests;
+#[cfg(test)]
 #[path = "testkit_tests.rs"]
 pub(crate) mod testkit;
 #[cfg(test)]

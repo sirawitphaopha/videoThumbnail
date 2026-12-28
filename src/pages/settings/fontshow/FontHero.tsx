@@ -26,7 +26,6 @@ export default function FontHero({ item, f, onLink }: { item: FontItem; f: FontF
         <div>
           ออกแบบโดย {item.by} {item.kind}
         </div>
-        <div className="small">{item.use}</div>
         <dl className="fs-stats">
           {stats.map(([k, v]) => (
             <div key={k}>
@@ -39,6 +38,14 @@ export default function FontHero({ item, f, onLink }: { item: FontItem; f: FontF
           <IcExternal size={14} />
           เปิดหน้าเว็บของฟอนต์
         </button>
+      </div>
+      <div className="fs-use" data-fs-use>
+        <b>ใช้กับ</b>
+        <ul>
+          {item.use.map((u) => (
+            <li key={u}>{u}</li>
+          ))}
+        </ul>
       </div>
     </section>
   );

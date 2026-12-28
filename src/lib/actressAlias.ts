@@ -15,7 +15,16 @@ let metaMap: Record<string, JavMeta> = {};
 let profiles: Record<string, ActressProfile> = {};
 /** คนละคนที่ชื่อโรมันตรงกัน ชื่อที่ต่อคันจิแล้ว (actressPeople.ts) */
 let apart = new Map<string, string>();
-let idx: { root: Map<string, string>; canon: Map<string, Actress>; members: Map<string, string[]> } | null = null;
+type OtherName = { name: string; manual: boolean };
+let idx: {
+  root: Map<string, string>;
+  canon: Map<string, Actress>;
+  members: Map<string, string[]>;
+  /** ชื่ออื่นที่เคยหาแล้ว · การ์ดนักแสดงทุกใบถาม เดิมไล่ข้อมูลเรื่องทั้งคลังใหม่ทุกครั้ง (BUGS ข้อ 1329) */
+  others: Map<string, readonly OtherName[]>;
+  /** กุญแจทุกชื่อของนักแสดงในเรื่อง ถามซ้ำหลายแสนครั้งต่อหนึ่งหน้า (BUGS ข้อ 1329) */
+  keys: WeakMap<Actress, ReadonlySet<string>>;
+} | null = null;
 
 // ตัวสะกดอักษรโรมันบนจอ เฮปเบิร์นตั้งต้น · คุนเรใช้ช่อง kunrei ที่ Rust เติมให้ (BUGS ข้อ 520)
 let romajiStyle: "hepburn" | "kunrei" = "hepburn";
@@ -241,7 +250,7 @@ function build() {
     }
     seen.set(r, n);
   }
-  idx = { root, canon, members };
+  idx = { root, canon, members, others: new Map(), keys: new WeakMap() };
   return idx;
 }
 
@@ -280,15 +289,53 @@ export function canonName(name: string): string {
   return c ? romajiOf(c) || c.name || c.kanji : name;
 }
 
+/** ตารางกลุ่มชื่อชุดที่ใช้อยู่ เปลี่ยนชิ้นเมื่อข้อมูลเรื่อง ประวัติ หรือชื่อที่ตั้งเองเปลี่ยน ใช้ผูกอายุของที่จำไว้ */
+export const aliasTable = (): object => ix();
+
+function keysOf(a: Actress): ReadonlySet<string> {
+  const { keys } = ix();
+  let known = keys.get(a);
+  if (!known) {
+    known = new Set(namesOf(distinct(a)).map(aliasKey));
+    keys.set(a, known);
+  }
+  return known;
+}
+
+/** นักแสดงแต่ละคน (aliasKey) เล่นเรื่องไหนบ้าง · ถามหลายคนใช้ตัวนี้ ไล่เรื่องรอบเดียว
+    เดิมถามทีละคนด้วย actressIs ไล่ทั้งคลังทุกคน เปิดหน้านักแสดงค้างหลายวินาที (BUGS ข้อ 1329) */
+export function filmsByPerson<T>(
+  films: readonly T[],
+  castOf: (film: T) => readonly Actress[] | undefined,
+): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const film of films) {
+    const keys = new Set((castOf(film) ?? []).flatMap((a) => [...keysOf(a)]));
+    for (const k of keys) {
+      const list = out.get(k);
+      if (list) list.push(film);
+      else out.set(k, [film]);
+    }
+  }
+  return out;
+}
+
 /** นักแสดงในเรื่องตรงกับชื่อนี้ไหม เทียบทั้งกลุ่ม */
 export function actressIs(a: Actress, name: string): boolean {
   const k = aliasKey(name);
-  return !!k && namesOf(distinct(a)).some((n) => aliasKey(n) === k);
+  return !!k && keysOf(a).has(k);
 }
 
 /** ชื่ออื่นทั้งหมดในกลุ่มของชื่อนี้ แยกที่มา ตั้งเองกับเว็บบอก (ไม่รวมชื่อหลักกับชื่อญี่ปุ่นของคนเดียวกัน) */
-export function aliasesOf(name: string): { name: string; manual: boolean }[] {
-  const i = ix();
+export function aliasesOf(name: string): readonly OtherName[] {
+  const i = ix(),
+    known = i.others.get(name);
+  if (known) return known;
+  const found = findAliases(i, name);
+  i.others.set(name, found);
+  return found;
+}
+function findAliases(i: ReturnType<typeof ix>, name: string): OtherName[] {
   const r = i.root.get(norm(name));
   if (!r) return [];
   const c = i.canon.get(r);
@@ -312,7 +359,7 @@ export function aliasesOf(name: string): { name: string; manual: boolean }[] {
       const ks = [a.romaji, a.kunrei ?? "", a.name, a.kanji].filter(Boolean).map(norm);
       if (ks.some((k) => self.has(k))) ks.forEach((k) => self.add(k));
     }
-  const out: { name: string; manual: boolean }[] = [];
+  const out: OtherName[] = [];
   for (const k of i.members.get(r) ?? []) {
     if (self.has(k)) continue;
     // ต่างแค่เสียงสั้นเสียงยาวคือชื่อเดียวกัน ไม่ใช่ชื่ออื่น (BUGS ข้อ 916)

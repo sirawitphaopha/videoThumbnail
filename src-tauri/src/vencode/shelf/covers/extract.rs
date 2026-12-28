@@ -30,7 +30,8 @@ fn ask(cx: &Ctx, tool: &str, args: &[OsString]) -> Result<Option<String>, String
         text.push('\n');
     })?;
     match end {
-        End::Done(_) => Ok(Some(text)),
+        // หนังมีจุดเสียไม่เกี่ยวกับปก ปกที่ดึงไม่ได้ไม่มีไฟล์ให้เก็บ
+        End::Clean(_) | End::Flawed(_) => Ok(Some(text)),
         End::Failed(why) => Err(why.line()),
         End::Cancelled => Ok(None),
     }

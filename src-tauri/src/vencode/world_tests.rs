@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use super::testkit::{job, run, try_all};
 use crate::app::testkit::TempDir;
 
-fn films() -> Vec<PathBuf> {
+pub(super) fn films() -> Vec<PathBuf> {
     let place = concat!(env!("CARGO_MANIFEST_DIR"), "/../test-media/สร้าง/encode");
     let all = std::fs::read_dir(place).into_iter().flatten().flatten();
     let named = |p: &PathBuf| {

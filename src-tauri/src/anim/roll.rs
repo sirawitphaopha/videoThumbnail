@@ -58,7 +58,8 @@ pub fn shoot(plan: &Plan, cx: &Ctx, beside: &Path, done: &dyn Fn(f64)) -> Result
         }
     })?;
     let log = match end {
-        End::Done(log) => log,
+        // หนังเสียตรงช่วงนี้ เฟรมหายนับข้างล่าง ภาพแตกเห็นในตัวอย่างก่อนบันทึก
+        End::Clean(log) | End::Flawed(log) => log,
         End::Cancelled => return Err(Miss::Stopped),
         End::Failed(why) => return Err(Miss::Broken(why.line())),
     };

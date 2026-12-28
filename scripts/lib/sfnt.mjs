@@ -1,6 +1,6 @@
-// อ่านตารางในไฟล์ฟอนต์ woff2 ttf ttc (BUGS ข้อ 1036) ใช้กับ scripts/font-facts.mjs
+// อ่านตารางในไฟล์ฟอนต์ woff2 woff ttf ttc (BUGS ข้อ 1036) ใช้กับ scripts/font-facts.mjs
 // อ่านเฉพาะตารางข้อมูล (cmap name OS/2 head hhea maxp post fvar GSUB GPOS) ไม่แกะเส้นตัวอักษร · รูปแบบไฟล์ตาม W3C WOFF2 กับ OpenType 1.9
-import { brotliDecompressSync } from "node:zlib";
+import { brotliDecompressSync, inflateSync } from "node:zlib";
 
 const KNOWN =
   "cmap head hhea hmtx maxp name OS/2 post cvt  fpgm glyf loca prep CFF  VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG  sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill";
@@ -43,6 +43,18 @@ function woff2Tables(b) {
   }
   return out;
 }
+/** WOFF รุ่นแรก บีบทีละตาราง ตารางที่บีบแล้วไม่เล็กลงเก็บดิบ */
+function woffTables(b) {
+  const out = new Map();
+  for (let i = 0, n = b.readUInt16BE(12); i < n; i++) {
+    const r = 44 + i * 20,
+      off = b.readUInt32BE(r + 4),
+      packed = b.readUInt32BE(r + 8),
+      raw = b.subarray(off, off + packed);
+    out.set(b.toString("latin1", r, r + 4), packed < b.readUInt32BE(r + 12) ? inflateSync(raw) : raw);
+  }
+  return out;
+}
 function sfntTables(b, at = 0) {
   const out = new Map();
   for (let i = 0, n = b.readUInt16BE(at + 4); i < n; i++) {
@@ -56,6 +68,7 @@ function sfntTables(b, at = 0) {
 export function tablesOf(b) {
   const sig = b.toString("latin1", 0, 4);
   if (sig === "wOF2") return [woff2Tables(b)];
+  if (sig === "wOFF") return [woffTables(b)];
   if (sig === "ttcf")
     return Array.from({ length: b.readUInt32BE(8) }, (_, i) => sfntTables(b, b.readUInt32BE(12 + i * 4)));
   return [sfntTables(b)];

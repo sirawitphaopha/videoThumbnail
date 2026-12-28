@@ -163,6 +163,9 @@ async function facts(f) {
   check(`${f.side} บรรทัดภาพบอกชนิดตรงกับไฟล์ใหม่`, (await line("codec")).includes(codec), await line("codec"));
   const sizes = await line("size");
   check(`${f.side} บรรทัดขนาดตรงกับไฟล์จริงทั้งสองฝั่ง`, sizes.includes(want[0]) && sizes.includes(want[1]), sizes);
+  const { ram } = (await t.queue()).items.find((i) => i.job.src === f.src).result,
+    ramSaid = flat(await t.text(`${panel(item)} [data-es-out="ram"] dd`));
+  check(`${f.side} บอกแรมสูงสุดที่วัดจากงานจริง`, ram > 50e6 && ramSaid === fmtSize(ram), { ram, ramSaid });
   const commands = (await t.queue()).items.find((i) => i.job.src === f.src).result.commands,
     shown = await c.evaluate(
       `document.querySelector(${JSON.stringify(ES.cmd.replace(ES.detail, panel(item)))}).textContent`,
@@ -173,6 +176,9 @@ async function facts(f) {
     shown.slice(0, 300),
   );
   await c.shot(`${SHOTS}/จริง-แผง-${f.side}.png`, panel(item));
+  const outcome = `${panel(item)} .es-out`;
+  await c.evaluate(`document.querySelector(${JSON.stringify(outcome)}).scrollIntoView({ block: "center" })`);
+  await c.shot(`${SHOTS}/จริง-ผลการแปลง-${f.side}.png`, outcome);
   return item;
 }
 

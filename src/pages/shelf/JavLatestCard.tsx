@@ -1,5 +1,5 @@
 /* การ์ดเรื่องออกใหม่หนึ่งเรื่องในหน้าดึงล่าสุด · แยกจาก JavLatest.tsx */
-import JavCode from "../../components/JavCode";
+import JavCode, { CodeText } from "../../components/JavCode";
 import { useEffect, useState } from "react";
 import { javApi, thumbUrl, type JavMeta, type LatestItem } from "../../lib/api";
 import { actressLabel } from "../../lib/javMeta";
@@ -80,7 +80,9 @@ export default function JavLatestCard(p: {
       </div>
       <CardMeta d={p.detail} mode={p.mode} />
       <div className="small jl-date">{it.date}</div>
-      <div className="small jl-title">{it.title}</div>
+      <div className="small jl-title">
+        <CodeText text={it.title} />
+      </div>
     </button>
   );
 }

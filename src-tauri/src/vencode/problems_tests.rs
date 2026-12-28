@@ -457,3 +457,17 @@ fn a_light_label_that_does_not_match_the_picture_is_told() {
         "ไฟล์ที่ไม่ได้บอกไว้ คนตั้งกำลังแก้ให้ถูก"
     );
 }
+
+/// ตัวเข้ารหัสที่ทิ้งเฟรมนิ่งต้องบอกตั้งแต่ก่อนเริ่ม ไม่ใช่หลังแปลงทั้งเรื่อง (BUGS ข้อ 1290)
+#[test]
+fn an_encoder_that_drops_still_frames_is_told() {
+    expect(
+        &job("theora", "mkv"),
+        &paper(),
+        "video.encoder",
+        false,
+        "ภาพนิ่ง",
+    );
+    let other = problems(&job("x264", "mkv"), &paper());
+    assert!(!has(&other, "video.encoder", false, "ภาพนิ่ง"), "{other:?}");
+}

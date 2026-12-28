@@ -214,7 +214,8 @@ for (const size of [
     const k = document.querySelector("[data-wtlpeek]")?.getBoundingClientRect();
     return { top: k?.top, n: window.__holes.length };
   });
-  check(`701 ภาพตอนชี้เส้นเวลาอยู่เหนือแถบ เจาะช่องให้ด้วย ${at}`, peek.top < on.barTop && peek.n >= 2, peek);
+  // ภาพตัวอย่างอยู่หน้าต่างลอยของตัวเองแล้ว (mpvHoles.ts BUGS ข้อ 1260) เจาะช่องให้ด้วยช่องจะวิ่งตามเมาส์ไม่ทัน เห็นเป็นกรอบดำ
+  check(`701 ภาพตอนชี้เส้นเวลาอยู่เหนือแถบ ไม่เจาะช่องให้ ${at}`, peek.top < on.barTop && peek.n === holes.length, peek);
   await p.mouse.move(tl[0], on.barTop - 30);
   await p.waitForTimeout(60);
   const off = await st(),

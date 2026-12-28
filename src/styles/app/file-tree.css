@@ -10,11 +10,15 @@
   border-radius: 10px;
   background: var(--ft-bg);
   color: var(--ft-ink);
-  font-size: 13.5px;
+  font-family: var(--ft-font);
+  font-size: var(--ft-size);
 }
-.ftree.mono {
-  font-family: var(--mono);
-  font-size: 13px;
+.ftree.flat {
+  font-synthesis: none;
+}
+/* ฟอนต์ที่ไม่มีอักษรวาดเส้น ช่องว่างกับเส้นต้องมาจากฟอนต์เดียวกัน กิ่งจึงตรง */
+.ftree.bare .ft-text {
+  font-family: Consolas, monospace;
 }
 .ftree.sharp {
   border-radius: 0;
@@ -33,7 +37,7 @@
 }
 .ft-row {
   display: grid;
-  grid-template-columns: minmax(230px, 36%) minmax(0, 1fr) 70px 62px 62px;
+  grid-template-columns: minmax(230px, 36%) minmax(0, 1fr) 5.4em 4.8em 4.8em;
   align-items: center;
   column-gap: 10px;
   height: 25px;
@@ -273,4 +277,9 @@
   background: var(--ft-rail);
   color: black;
   font-weight: 400;
+}
+/* ตัวอักษรจอ DOS ของ IBM จาก The Ultimate Oldschool PC Font Pack ของ VileR (CC BY-SA 4.0) */
+@font-face {
+  font-family: "Web IBM VGA 8x16";
+  src: url("../../assets/fonts/web_ibm_vga_8x16.woff") format("woff");
 }

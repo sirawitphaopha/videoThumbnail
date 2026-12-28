@@ -20,8 +20,10 @@
   border-top: 1px solid var(--line);
   color: var(--accent-ink);
 }
+/* หมวดแรกของคอลัมน์ขวาอยู่แนวเดียวกับหมวดแรกของคอลัมน์ซ้าย เส้น 1 รวมกับ 7 เท่ากับ 8 (BUGS ข้อ 1312) */
 .mi > div[data-colstart] > .mih {
   border-top-color: transparent;
+  padding-top: 7px;
 }
 .mi > div[data-flash] {
   animation: mi-flash 1.2s ease-out;

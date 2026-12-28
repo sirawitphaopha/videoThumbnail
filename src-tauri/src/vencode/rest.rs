@@ -142,7 +142,8 @@ impl Rest {
         })
         .map_err(bad)?;
         match end {
-            End::Done(log) => w.note_errors("แยกเสียงกับซับ", &log),
+            End::Clean(_) => {}
+            End::Flawed(log) => w.note_errors("แยกเสียงกับซับ", &log),
             End::Cancelled => return Err(w.stopped()),
             End::Failed(why) => return Err(bad(why.line())),
         }

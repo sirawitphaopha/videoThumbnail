@@ -32,7 +32,7 @@ fn made_without(
         let ran = order.run(cx, &scratch, &mut |_| {})?;
         match ran.end {
             End::Failed(f) => Err(f.line()),
-            End::Done(_) | End::Cancelled => source::read(&tools(), &out),
+            End::Clean(_) | End::Flawed(_) | End::Cancelled => source::read(&tools(), &out),
         }
     }))
 }

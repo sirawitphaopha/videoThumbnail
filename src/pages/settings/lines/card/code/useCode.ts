@@ -45,7 +45,7 @@ async function read(p: string, pack: number): Promise<string> {
 }
 
 export type Got = { p: string; text: string; err?: string };
-/** null คือกำลังเปิด */
+/** อ่านครั้งเดียวต่อไฟล์ ช่องโค้ดกับบันทึกในหัวไฟล์ใช้ร่วมกัน สลับแท็บจึงไม่อ่านซ้ำ (BUGS ข้อ 1300) · null คือกำลังเปิด */
 export function useCode(c: Card): Got | null {
   const [got, setGot] = useState<Got | null>(null);
   const skip = isImage(c) || !!closedWhy(c);

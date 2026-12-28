@@ -175,6 +175,7 @@
   display: grid;
   gap: 2px;
   width: 460px;
+  max-width: calc(100vw - 16px);
   padding: 10px 14px 10px 10px;
 }
 .fc-jumphead {

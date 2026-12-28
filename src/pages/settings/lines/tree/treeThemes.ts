@@ -4,6 +4,7 @@
 import { BASICS } from "./themes/basics";
 import { EDITORS } from "./themes/editors";
 import { WINDOWS } from "./themes/windows";
+import type { TreeFontId } from "./treeFonts";
 
 /** ชนิดไฟล์ที่ธีมแยกสีให้ */
 export type Slot = "tsx" | "css" | "rs" | "ts" | "script" | "data" | "doc" | "img";
@@ -17,7 +18,7 @@ export type Theme = {
   /** เครื่องหมายพับ · none กดที่ชื่อโฟลเดอร์เอา */
   fold: "chevron" | "box" | "none";
   icon: "line" | "solid" | "none";
-  font: "font" | "mono";
+  font: TreeFontId;
   /** หัวกับท้ายของกรอบ */
   bar?: "mac" | "finder" | "cmd" | "win" | "xp" | "github" | "explorer" | "project" | "commander";
   foot?: "vim" | "keys";

@@ -109,15 +109,33 @@
 }
 
 /* แผงขวา */
+/* ส่วนบนอยู่กับที่ เลื่อนเฉพาะรายชื่อเรื่อง จอเตี้ยส่วนบนย่อแล้วเลื่อนในช่องของตัวเอง (BUGS ข้อ 1326) */
 .kj-card {
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
   font-size: 13.5px;
 }
+.kj-card > h5 {
+  flex: none;
+}
+.kj-top {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+/* แถบเลื่อนอยู่ในขอบการ์ด ไม่ทับข้อความ */
+.kj-top,
+.kj-card > .kj-titles {
+  margin-right: -14px;
+  padding-right: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .kj-big {
-  font-size: 118px;
+  font-size: clamp(64px, 9vh, 118px);
   line-height: 1.2;
   text-align: center;
 }
@@ -224,6 +242,10 @@
   padding: 2px 9px;
   border: 1px solid var(--line);
   border-radius: 999px;
+}
+.kj-card > .kj-titles {
+  flex: 1 1 0;
+  min-height: 170px;
 }
 .kj-titles {
   margin: 0;

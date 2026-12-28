@@ -2,7 +2,7 @@
 import Dialog from "../../../components/Dialog";
 import { IbCross, IbTrash } from "../../../components/icons";
 import type { EncodeItem } from "../../../lib/api";
-import { keptOf } from "../../../lib/encode/segments";
+import { heldBytes, keptOf } from "../../../lib/encode/segments";
 import { fmtSize } from "../../../lib/format";
 import { titled } from "../marks";
 import type { EncodePg } from "../useEncodePage";
@@ -46,7 +46,7 @@ export default function DropAsk({ pg: { acts, setDlg }, item }: { pg: EncodePg; 
       <div className="enc-dlg" data-enc-dlg="segdrop">
         <b className="brk">{item.title}</b>
         <p>
-          ลบ {kept?.done ?? 0} ท่อนที่เสร็จแล้ว ได้ที่คืน {fmtSize(kept?.bytes ?? 0)}
+          ลบ {kept?.done ?? 0} ท่อนที่เสร็จแล้ว ได้ที่คืน {fmtSize(kept ? heldBytes(kept) : 0)}
         </p>
         <p className="small">ครั้งหน้าต้องเข้ารหัสใหม่ตั้งแต่ต้น เอาคืนไม่ได้ ต้นฉบับไม่ถูกแตะ</p>
       </div>

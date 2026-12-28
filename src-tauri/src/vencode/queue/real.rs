@@ -104,7 +104,7 @@ impl Host for Real {
         };
         let work = |job: &EncodeJob, cx: &Ctx| {
             // มีท่อนที่ทำเสร็จแล้ว ค่าชุดนี้เดินผ่านมาแล้ว
-            let proven = segment::kept(Path::new(&job.out_dir), id).is_some();
+            let proven = segment::kept(Path::new(&job.out_dir), id).is_some_and(|k| k.goes_on());
             if set.rehearse && !proven {
                 rehearsal::pass(job, cx)?;
             }

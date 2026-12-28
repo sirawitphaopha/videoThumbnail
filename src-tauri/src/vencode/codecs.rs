@@ -56,14 +56,14 @@ pub struct Ways {
     pub stats: &'static str,
     /// ffmpeg พยายามเก็บ Dolby Vision ให้เอง ต้องสั่งไม่ให้ทำ
     pub keeps_dolby: bool,
+    /// เฟรมที่เหมือนเฟรมก่อนทุกจุดไม่ออกมาในไฟล์ ภาพนิ่งแล้วจำนวนเฟรมไม่ครบ (BUGS ข้อ 1290)
+    pub drops_still: bool,
     /// ช่วงเวลานับ QP ของภาพเกิน 8 บิตสูงขึ้นบิตละ 6
     pub deep_qp: bool,
     /// ลองแบ่งท่อนแล้วต่อกลับ เฟรมครบทุกเลข (segment/tests.rs)
     pub divides: bool,
     /// แบ่งท่อนแล้วหนึ่งช่องใช้กี่เธรดจึงคุ้ม · 0 คือทำทีละท่อน (segment/able.rs)
     pub lane_threads: usize,
-    /// แรมต่อหนึ่งจุดภาพของหนึ่งท่อน ไบต์ (segment/room.rs)
-    pub pixel_bytes: u64,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]

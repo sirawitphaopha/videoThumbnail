@@ -18,19 +18,20 @@ $fl  = @{ path = 'vendor\flac\flac-1.5.0-win.zip';                      sha = '5
 $op  = @{ path = 'vendor\opus-tools\opus-tools-0.2-52-g5f894e9(using libopus 1.6.1-11-g788cc89)-x64.zip'; sha = 'e6ed867d539f609da32f4780af70fffe2ed75a2a7a9751d42537341ca7995a09' }
 $lm  = @{ path = 'vendor\lame\lame-4.1-x64.zip';                        sha = '4886be3ead4f5532d7dfaf221ef25c21056957a73750a782f88bece776bcff19' }
 $wv  = @{ path = 'vendor\wavpack\wavpack-5.9.0-x64.zip';                sha = 'ad5e94bcde6f4edfc859210d98f144f225805a391c633c68f6dbb15a9e52570e' }
-# Monkey's Audio 13.72 · ตัวติดตั้งให้ MACDll64.dll รุ่นจริง
+# Monkey's Audio 13.73 · ตัวติดตั้งให้ MACDll64.dll รุ่นจริง
 # MACDll64.dll ในชุด SDK 13.45 และ 13.46 เป็นไฟล์เก่ารุ่น 12.36 ที่ผู้ทำไม่ได้สร้างใหม่ (vendor\README.md) จึงถอดจากตัวติดตั้งตลอด
 # พี่กันอนุญาตโหลดตัวติดตั้ง 8 พ.ย. 2569 "จัดเลย / ลิง เอาไงงง ไปหามา" · อัปเดตเป็น 13.50 พี่กันสั่ง 24 พ.ย. 2569 "อัปเดต เเละแก้ 156 เลย" (BUGS ข้อ 158)
 # อัปเดตเป็น 13.61 วันที่ 13 ธ.ค. 2569 พี่กันโหลดตัวติดตั้งเอง สั่ง "มันอัปเดตสินะ งั้นแก้รายละเอียดรุ่นในหน้าโปรแกรมด้วย"
 # อัปเดตเป็น 13.72 วันที่ 19 ธ.ค. 2569 (BUGS ข้อ 737) โหลดด้วย curl ได้แล้วเมื่อส่งชื่อเบราว์เซอร์กับหน้าที่มา
+# อัปเดตเป็น 13.73 วันที่ 28 ธ.ค. 2569 (BUGS ข้อ 1298.8) พี่กันสั่ง "เราให้เธอแก้เลย"
 # ไม่ใช้ชุด SDK แล้ว (เว็บผู้ทำตอบ 406 กับตัวโหลดของแคลร์) · ข้อความสัญญา BSD 3 ข้อใช้ไฟล์ src-tauri\tools\licenses\MonkeysAudio-BSD-3.txt ที่อยู่ใน git (จากชุด SDK 13.50 ลิขสิทธิ์ 2000-2027)
-$mai = @{ path = 'vendor\monkeys-audio\MAC_1372_x64.exe';               sha = '5560c9114fabb55f0c73bfbca27e2770d13fe049db86b963c22b2d06a8310ff1' }
-$macDllSha = 'f76149a5ed7673977cf69ea2f286b28506542d4cb045026f8caab7084cbd0c17'
+$mai = @{ path = 'vendor\monkeys-audio\MAC_1373_x64.exe';               sha = '48e550ab7cf5c0b6b693a67515e725f819bed68ff6f1d4c7e078893925b20ee0' }
+$macDllSha = '3622899cc25d794c09183503347e0aa35c0534586455da3ee9992f80731b9c41'
 # TAK 2.3.3 ฟรีสำหรับใช้ส่วนตัว แจกต่อได้เฉพาะไฟล์ zip เดิมทั้งไฟล์ไม่ดัดแปลง · แนบ zip ทั้งไฟล์ โปรแกรมแตก Takc.exe เอง (encode.rs ensure_tak)
 # พี่กันสั่ง 7 พ.ย. 2569 "ลิง และ TAK เอามาด้วยนะ" · เว็บผู้ทำมีแต่ http · Takc.exe ในนี้ตรงทุกไบต์กับตัวที่ตัวติดตั้ง Monkey's Audio ที่มีลายเซ็นแนบมา
-# qaac 3.07 (qaac64 refalac64 libsoxr64) Public Domain · ALAC ข้างในเป็น Apache 2.0 · แนบแบบ foobar2000 encoder pack · ไฟล์ของ Apple ไม่แนบ ผู้ใช้ติดตั้ง iTunes เอง
+# qaac 3.09 (qaac64 refalac64 libsoxr64) Public Domain · ALAC ข้างในเป็น Apache 2.0 · แนบแบบ foobar2000 encoder pack · ไฟล์ของ Apple ไม่แนบ ผู้ใช้ติดตั้ง iTunes เอง
 # พี่กันสั่ง 10 พ.ย. 2569 "อันไหนฟรี ทำได้ เอาเข้าหมด โดยไม่ต้องถาม ส่วน qaac เอาเข้าได้ แต่ต้องบอกผู้ใช้ให้โหลด itune เอง"
-$qa  = @{ path = 'vendor\qaac\qaac_3.07.zip';                          sha = '1fb3ab4aa81725e2607ac1b31afa0e13d2617ee6eb5900f5070c092f5271cbb3' }
+$qa  = @{ path = 'vendor\qaac\qaac_3.09.zip';                          sha = '54f6ce51d41e212fb6c70d94d507d2029082f6423a3f8f9b7b4873dca7d871f1' }
 # libmpv ตัวเล่นหนังในหน้าแก้ซับแบบ Subtitle Edit (BUGS ข้อ 111 พี่กันสั่ง 14 พ.ย. 2569 "ทำตอนนี้เลย") ชุดของ shinchiro ที่หน้าเว็บ mpv แนะนำสำหรับ Windows
 # ค่า SHA-256 ตรงกับที่หน้ารุ่นบน GitHub ให้มา · แบบธรรมดา x86_64 ไม่ใช่แบบ v3 ที่ต้องใช้ซีพียูรุ่นใหม่
 $mpv = @{ path = 'vendor\mpv\mpv-dev-x86_64-20261111-git-bcde6b93cc.7z'; sha = '273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452' }
@@ -87,7 +88,7 @@ if ($LASTEXITCODE -ne 0) { throw 'แตก LAME ไม่สำเร็จ' }
 & $tar -xf (Join-Path $root $wv.path) -C (Join-Path $work 'wavpack') 'wavpack.exe' 'wvunpack.exe' 'license.txt'
 if ($LASTEXITCODE -ne 0) { throw 'แตก WavPack ไม่สำเร็จ' }
 
-& $tar -xf (Join-Path $root $qa.path) -C $work 'qaac_3.07/x64/qaac64.exe' 'qaac_3.07/x64/refalac64.exe' 'qaac_3.07/x64/libsoxr64.dll'
+& $tar -xf (Join-Path $root $qa.path) -C $work 'qaac_3.09/x64/qaac64.exe' 'qaac_3.09/x64/refalac64.exe' 'qaac_3.09/x64/libsoxr64.dll'
 if ($LASTEXITCODE -ne 0) { throw 'แตก qaac ไม่สำเร็จ' }
 
 & $tar -xf (Join-Path $root $gif.path) -C (Join-Path $work 'gifski') 'win/gifski.exe' 'LICENSE'
@@ -134,9 +135,9 @@ $copies = @(
   @('wavpack\wavpack.exe',                         'wavpack.exe'),
   @('wavpack\wvunpack.exe',                        'wvunpack.exe'),
   @('Shared\64\MACDll64.dll',                      'MACDll64.dll'),
-  @('qaac_3.07\x64\qaac64.exe',                   'qaac64.exe'),
-  @('qaac_3.07\x64\refalac64.exe',                'refalac64.exe'),
-  @('qaac_3.07\x64\libsoxr64.dll',                'libsoxr64.dll'),
+  @('qaac_3.09\x64\qaac64.exe',                   'qaac64.exe'),
+  @('qaac_3.09\x64\refalac64.exe',                'refalac64.exe'),
+  @('qaac_3.09\x64\libsoxr64.dll',                'libsoxr64.dll'),
   @('flac-1.5.0-win\COPYING.GPL',                  'licenses\FLAC-tool-GPL-2.0.txt'),
   @('flac-1.5.0-win\COPYING.Xiph',                 'licenses\FLAC-libFLAC-Xiph-BSD.txt'),
   @('flac-1.5.0-win\COPYING.LGPL',                 'licenses\LAME-libmpg123-LGPL-2.1.txt'),
@@ -206,8 +207,8 @@ $sources = @"
 - opusenc จาก opus-tools 0.2-52-g5f894e9 ทำด้วย libopus 1.6.1 · ชุดที่ทำโดย RareWares https://www.rarewares.org/files/opus/ · สัญญา BSD 2 ข้อ (Xiph) ไฟล์บีบอัดไม่มีข้อความสัญญาแนบ ข้อความเต็มอยู่ https://github.com/xiph/opus-tools/blob/master/COPYING และ https://opus-codec.org/license/
 - LAME 4.1 (lame.exe libmpg123-0.dll) · ชุดที่ทำโดย RareWares https://www.rarewares.org/files/mp3/ · LAME สัญญา LGPL รุ่น 2 หรือใหม่กว่า libmpg123 สัญญา LGPL 2.1 (ใช้ข้อความ LGPL 2.1 จากชุด FLAC เพราะไฟล์บีบอัดไม่มีข้อความสัญญาแนบ) · ซอร์สโค้ด https://lame.sourceforge.io/ และ https://www.mpg123.de/
 - WavPack 5.9.0 (wavpack.exe) จาก https://github.com/dbry/WavPack/releases · สัญญา BSD 3 ข้อ
-- Monkey's Audio 13.72 (MACDll64.dll จากตัวติดตั้ง MAC_1372_x64.exe มีลายเซ็นของผู้ทำ ข้อความสัญญาจากชุด SDK 13.50) จาก https://www.monkeysaudio.com/ · สัญญา BSD 3 ข้อ
-- qaac 3.07 (qaac64.exe refalac64.exe libsoxr64.dll) จาก https://github.com/nu774/qaac/releases · ตัว qaac เป็น Public Domain · ตัวเข้ารหัส ALAC ของ Apple ข้างในสัญญา Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0) · ส่วนอื่นข้างใน (TagLib libsoxr FDK mmtisobmff และอื่น ๆ) ดู licenses\qaac-COPYING.txt · ซอร์สโค้ด https://github.com/nu774/qaac · qaac ใช้ตัวเข้ารหัส AAC ของ Apple ที่มากับ iTunes ไฟล์ของ Apple ไม่ได้แนบ ผู้ใช้ติดตั้ง iTunes เอง
+- Monkey's Audio 13.73 (MACDll64.dll จากตัวติดตั้ง MAC_1373_x64.exe มีลายเซ็นของผู้ทำ ข้อความสัญญาจากชุด SDK 13.50) จาก https://www.monkeysaudio.com/ · สัญญา BSD 3 ข้อ
+- qaac 3.09 (qaac64.exe refalac64.exe libsoxr64.dll) จาก https://github.com/nu774/qaac/releases · ตัว qaac เป็น Public Domain · ตัวเข้ารหัส ALAC ของ Apple ข้างในสัญญา Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0) · ส่วนอื่นข้างใน (TagLib libsoxr FDK mmtisobmff และอื่น ๆ) ดู licenses\qaac-COPYING.txt · ซอร์สโค้ด https://github.com/nu774/qaac · qaac ใช้ตัวเข้ารหัส AAC ของ Apple ที่มากับ iTunes ไฟล์ของ Apple ไม่ได้แนบ ผู้ใช้ติดตั้ง iTunes เอง
 - TAK 2.3.3 (TAK_2.3.3.zip ไฟล์เดิมทั้งไฟล์ โปรแกรมแตก Takc.exe ไปใช้เอง) จาก http://www.thbeck.de/Tak/Tak.html · ฟรีสำหรับใช้ส่วนตัวที่ไม่ใช่การค้า แจกต่อได้เฉพาะไฟล์ zip เดิมทั้งไฟล์ ไม่คิดเงิน
 - libheif 1.23.7 (heif.dll ใช้บันทึกรูปกราฟเป็น HEIC) พร้อม libx265 3.5 libde265 1.1.3 aom 3.15.3 dav1d 1.5.4 libsharpyuv จาก libwebp 1.6.0 · ตัวที่ conda-forge สร้าง https://conda-forge.org/ · libheif กับ libde265 สัญญา LGPL รุ่น 3 หรือใหม่กว่า · x265 สัญญา GPL รุ่น 2 หรือใหม่กว่า · aom dav1d libsharpyuv สัญญา BSD · ซอร์สโค้ด https://github.com/strukturag/libheif https://bitbucket.org/multicoreware/x265_git https://github.com/strukturag/libde265 https://aomedia.googlesource.com/aom https://code.videolan.org/videolan/dav1d https://chromium.googlesource.com/webm/libwebp และสูตรสร้าง https://github.com/conda-forge
 - libmpv 2 (libmpv-2.dll ตัวเล่นหนังในหน้าแก้ซับ) ชุด mpv-dev-x86_64-20261111-git-bcde6b93cc จาก https://github.com/shinchiro/mpv-winbuild-cmake/releases · สัญญา GPL รุ่น 2 หรือใหม่กว่า · ซอร์สโค้ด https://github.com/mpv-player/mpv และสูตรสร้าง https://github.com/shinchiro/mpv-winbuild-cmake
@@ -218,6 +219,13 @@ $sources = @"
 - ระบบ OCR ซับรูป (โฟลเดอร์ ocr) · ONNX Runtime 1.32.0 CPU (onnxruntime.dll) จาก https://github.com/microsoft/onnxruntime/releases สัญญา MIT (licenses\onnxruntime-MIT.txt) · โมเดล PaddleOCR แบบ ONNX ของ PaddlePaddle บน https://huggingface.co/PaddlePaddle (แนบ PP-OCRv6 tiny small medium rec det · PP-OCRv5 mobile rec ของ th en · PP-LCNet textline_ori · ภาษาอื่นของ PP-OCRv5 ผู้ใช้โหลดในโปรแกรมจากที่เดียวกัน) สัญญา Apache 2.0 · Tesseract 5.5.3 แบบไม่ต้องติดตั้งจาก https://github.com/SubtitleEdit/support-files/releases (tesseract553) สัญญา Apache 2.0 ซอร์สโค้ด https://github.com/tesseract-ocr/tesseract · ข้างใน Tesseract มีห้องสมุดของ MSYS2 (Leptonica BSD 2 ข้อ libpng libjpeg libtiff libwebp zlib libcurl libarchive และอื่น ๆ สัญญาแบบเปิด) · ชุดภาษา eng tha jpn jpn_vert osd จาก https://github.com/tesseract-ocr/tessdata_best สัญญา Apache 2.0 · พจนานุกรม Hunspell en_US en_GB th_TH จาก https://github.com/LibreOffice/dictionaries สัญญาตามไฟล์ licenses\Hunspell-README_*.txt · ฐาน nOCR Binary OCR รายการแก้คำ OCR ชื่อเฉพาะ รายการแยกคำ จาก https://github.com/SubtitleEdit/subtitleedit (commit 0a323e27) สัญญา MIT (licenses\SubtitleEdit-OCR-MIT.txt) · ค่า SHA-256 ทุกไฟล์อยู่ใน vendor\ocr\manifest.json
 - JoyTag (โฟลเดอร์ joytag โมเดลดูภาพของ AI แนะนำช่วง) จาก https://huggingface.co/fancyfeast/joytag commit 6b7f1633 · สัญญา Apache 2.0 (licenses\JoyTag-Apache-2.0.txt)
 - Microsoft Visual C++ runtime 14.51 (msvcp140.dll vcruntime140.dll vcruntime140_1.dll มีลายเซ็น Microsoft) แนบให้ heif.dll เปิดได้บนเครื่องที่ไม่มี Visual C++ Redistributable · เงื่อนไขอยู่ใน licenses\MSVC-Runtime-LICENSE.txt
+- THIRD-PARTY-Rust.txt กับ THIRD-PARTY-npm.txt ข้อความลิขสิทธิ์และสัญญาอนุญาตของห้องสมุด Rust 264 ตัวกับ JavaScript 6 ตัวที่คอมไพล์รวมในตัวโปรแกรม สร้างด้วย scripts/third-party.mjs (BUGS ข้อ 236.1)
+- ฟอนต์ IBM VGA 8x16 (web_ibm_vga_8x16.woff ในหน้าโปรแกรม) จาก The Ultimate Oldschool PC Font Pack 2.2 ของ VileR https://int10h.org/oldschool-pc-fonts/ · สัญญา CC BY-SA 4.0 (licenses\IBM-VGA-font-CC-BY-SA-4.0.txt) ไม่ได้แก้ไฟล์
+- โมเดลผู้หญิงของหน้าแดชบอร์ดนักแสดง (public\models\woman) มาจาก Woman Dress 2 โดย Ali Şahan Yalçın https://sketchfab.com/3d-models/woman-dress-2-750b068dfbcf4a27932ea3d3f742ab9b · สัญญา CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · แก้ไขท่าแขน ตัดผิวที่เสื้อผ้าบัง ลดขนาดภาพผิว เปลี่ยนกระโปรงกับสีเสื้อ และยืดหดตามสัดส่วน
+- หุ่นรุ่นแรกของหน้าแดชบอร์ดนักแสดง (public\models\dash-avg) ปั้นด้วย MakeHuman 1.3.0 จาก https://static.makehumancommunity.org/makehuman/releases/releases_130.html · โมเดลกับวัสดุ ผิว ชุด ผม ที่ส่งออกจากโปรแกรมรุ่นทางการเป็น CC0 1.0 (licenses\MakeHuman-LICENSE.txt หัวข้อ assets) · ตัวโปรแกรม MakeHuman สัญญา AGPL ไม่ได้แนบมากับ Medikammer
+- เส้นแบ่ง 47 จังหวัดของแผนที่บ้านเกิด (src\pages\adultdash\japanPrefs.json) แปลงจาก jpn-atlas 1.0.2 https://github.com/sugi2000/jpn-atlas · สัญญา BSD 3 ข้อ (licenses\jpn-atlas-BSD-3.txt) · ข้อมูลต้นทาง Global Map Japan ของสำนักแผนที่ญี่ปุ่น (GSI)
+- เสียงอ่านของคันจิ (src\lib\kanjiReadings.json) แปลงจาก KANJIDIC2 รุ่น 2026-356 ของ EDRDG https://www.edrdg.org/kanjidic/kanjidic2.xml.gz ด้วย scripts/make-kanji-readings.mjs เก็บเฉพาะเสียงอ่าน 3,231 คันจิ · พจนานุกรมเต็ม 13,108 ตัว (src\lib\kanjidic.tsv) มาจากไฟล์เดียวกัน · ความหมายไทย (src\lib\kanji-thai.tsv) 12,539 ตัว แปลเองจากความหมายญี่ปุ่นของวิกิพจนานุกรมภาษาญี่ปุ่น https://ja.wiktionary.org/ 6,202 ตัว สัญญา CC BY-SA 4.0 (licenses\Wiktionary-CC-BY-SA-4.0.txt) จากความหมายอังกฤษ 5,429 ตัว จากเสียงญี่ปุ่น 908 ตัว · สัญญา CC BY-SA 4.0 (licenses\KANJIDIC2-CC-BY-SA-4.0.txt)
+- ความหมายของคันจิหายากที่ KANJIDIC2 ไม่ได้ให้ไว้ (src\lib\kanji-more.tsv) 921 ตัว · Unihan ของ Unicode 18.0 https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip 563 ตัว สัญญา Unicode License V3 (licenses\Unicode-3.0.txt) · CC-CEDICT https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz 317 ตัว สัญญา CC BY-SA 4.0 (licenses\CC-CEDICT-CC-BY-SA-4.0.txt) · ใช้ความหมายของคันจิตัวเดียวกันที่เขียนอีกแบบ 41 ตัว
 "@
 Set-Content -LiteralPath (Join-Path $lic 'SOURCES.txt') -Value $sources -Encoding UTF8
 

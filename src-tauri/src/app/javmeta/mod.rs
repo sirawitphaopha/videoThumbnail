@@ -25,6 +25,7 @@ mod covers_same;
 pub mod covers_spine;
 mod covers_store;
 pub mod covers_url;
+mod entity;
 pub mod face;
 pub mod fetch;
 pub mod fetch_avwiki;
@@ -193,6 +194,8 @@ impl JavMetaStore {
         // ชื่อค่ายสองภาษาที่ดึงไว้ก่อนมีตัวล้าง เช่น PRESTIGE,プレステージ เหลือชื่อแรก (BUGS ข้อ 394.1 ข้อ 399)
         let mut map = map;
         for m in map.values_mut() {
+            // เรื่องที่เก็บไว้ก่อนมีตัวถอดรหัส HTML (BUGS ข้อ 1327)
+            entity::fix(m);
             m.studio = names::clean_studio(&m.studio);
             m.label = names::clean_studio(&m.label);
             // เรื่องที่ดึงไว้ก่อนมีช่องคุนเร เติมให้ตอนเปิด (BUGS ข้อ 520)
@@ -248,6 +251,7 @@ impl JavMetaStore {
             return Err("ไม่มีรหัสอ้างอิงเรื่อง (movieId)".into());
         }
         meta.code = meta.code.trim().to_ascii_uppercase();
+        entity::fix(&mut meta);
         meta.studio = names::clean_studio(&meta.studio);
         meta.label = names::clean_studio(&meta.label);
         // ชื่อแบบคุนเรตามชื่อโรมันทุกครั้งที่บันทึก แก้ชื่อเองในหน้าจอแล้วคุนเรไม่ค้างชื่อเก่า (Gemini รอบสอง BUGS ข้อ 584.239)
@@ -285,7 +289,13 @@ impl JavMetaStore {
     pub fn edit_all(&self, mut f: impl FnMut(&mut JavMeta) -> bool) -> Result<usize, String> {
         let mut g = self.items.lock_or_recover();
         let before = g.map.clone();
-        let n = g.map.values_mut().map(&mut f).filter(|c| *c).count();
+        let mut n = 0;
+        for m in g.map.values_mut() {
+            if f(m) {
+                entity::fix(m);
+                n += 1;
+            }
+        }
         if n == 0 {
             return Ok(0);
         }

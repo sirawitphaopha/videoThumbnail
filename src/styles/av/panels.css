@@ -284,7 +284,9 @@
 .infotip {
   position: fixed;
   z-index: var(--z-pop);
-  width: min(380px, calc(100vw - 16px));
+  /* กว้างเท่าบรรทัดที่ยาวสุด ข้อความสั้นกล่องแคบตาม ยาวเกิน 380 จึงตัดบรรทัด (BUGS ข้อ 1318) */
+  width: max-content;
+  max-width: min(380px, calc(100vw - 16px));
   background: #fff;
   border: 1px solid #e8cdd6;
   border-radius: 12px;

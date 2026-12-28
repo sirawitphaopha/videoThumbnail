@@ -40,7 +40,7 @@ export const AI_ROWS: ThanksGroup["rows"] = [
     icon: <IbWand />,
     name: "AST",
     what: "โมเดลแยกชนิดเสียงของ AI แนะนำช่วง\nงานวิจัย Audio Spectrogram Transformer\nโดยใช้ชุด ONNX ของ Xenova",
-    tag: "BSD-3-Clause",
+    tag: "BSD-3",
     url: "github.com/YuanGongND/ast",
   },
   // Tesseract553.zip ชุดที่ Subtitle Edit ใช้ กับชุดภาษา tessdata_best · สัญญา tools\licenses\Tesseract-Apache-2.0.txt กับ tessdata_best-Apache-2.0.txt

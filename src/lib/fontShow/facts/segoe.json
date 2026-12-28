@@ -1,0 +1,156 @@
+{
+ "id": "segoe",
+ "pkg": "",
+ "pkgVersion": "",
+ "container": "TrueType",
+ "subsets": {},
+ "styles": [
+  {
+   "w": 300,
+   "italic": false,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "segoeuil.ttf",
+     "size": 925552,
+     "glyphs": 5328
+    }
+   ]
+  },
+  {
+   "w": 400,
+   "italic": false,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "segoeui.ttf",
+     "size": 975088,
+     "glyphs": 5390
+    }
+   ]
+  },
+  {
+   "w": 600,
+   "italic": false,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "seguisb.ttf",
+     "size": 991152,
+     "glyphs": 5317
+    }
+   ]
+  },
+  {
+   "w": 700,
+   "italic": false,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "segoeuib.ttf",
+     "size": 964768,
+     "glyphs": 5316
+    }
+   ]
+  },
+  {
+   "w": 400,
+   "italic": true,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "segoeuii.ttf",
+     "size": 532220,
+     "glyphs": 3471
+    }
+   ]
+  },
+  {
+   "w": 700,
+   "italic": true,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "segoeuiz.ttf",
+     "size": 544004,
+     "glyphs": 3471
+    }
+   ]
+  }
+ ],
+ "file": "segoeui.ttf",
+ "name": {
+  "family": "Segoe UI",
+  "full": "Segoe UI",
+  "ps": "SegoeUI",
+  "version": "5.65",
+  "unique": "Segoe UI Regular",
+  "copyright": "© 2022 Microsoft Corporation. All Rights Reserved. \r\n\r\nHebrew OpenType Layout logic copyright © 2003 & 2007, Ralph Hancock & John Hudson. This layout logic for Biblical Hebrew is open source software under the MIT License; see embedded license description for details.",
+  "trademark": "Segoe is a trademark of the Microsoft group of companies.",
+  "maker": "Microsoft Corporation",
+  "license": "Microsoft supplied font. You may use this font to create, display, and print content as permitted by the license terms or terms of use, of the Microsoft product, service, or content in which this font was included. You may only (i) embed this font in content as permitted by the embedding restrictions included in this font; and (ii) temporarily download this font to a printer or other output device to help print content. Any other use is prohibited.\r\n\r\nThe following license, based on the MIT license (http://en.wikipedia.org/wiki/MIT_License), applies to the OpenType Layout logic for Biblical Hebrew “Layout Logic” as jointly developed by Ralph Hancock and John Hudson. \r\n\r\nPermission is hereby granted, free of charge, to any person obtaining a copy of the OpenType Layout logic for Biblical Hebrew and associated documentation files (the “Layout Logic Software”), to deal in the Layout Logic Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Layout Logic Software, and to permit persons to whom the Layout Logic Software is furnished to do so, subject to the following conditions:\r\n\r\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Layout Logic Software.\r\n\r\nTHE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+  "licenseUrl": "https://docs.microsoft.com/typography"
+ },
+ "upm": 2048,
+ "revision": 5.65,
+ "created": "1997-07-18",
+ "modified": "2022-02-03",
+ "ascent": 2210,
+ "descent": -514,
+ "gap": 0,
+ "cap": 1434,
+ "x": 1024,
+ "avg": 1103,
+ "fsType": 8,
+ "panose": "2 11 5 2 4 2 4 2 2 3",
+ "vendor": "MS",
+ "angle": 0,
+ "mono": false,
+ "glyphs": 5390,
+ "outline": "TrueType",
+ "hinted": true,
+ "vertical": false,
+ "kern": true,
+ "weight": 400,
+ "gsub": [
+  "c2sc",
+  "calt",
+  "ccmp",
+  "dlig",
+  "fina",
+  "frac",
+  "init",
+  "isol",
+  "liga",
+  "lnum",
+  "locl",
+  "medi",
+  "onum",
+  "pnum",
+  "rclt",
+  "rlig",
+  "salt",
+  "smcp",
+  "ss01",
+  "ss18",
+  "ss19",
+  "ss20",
+  "subs",
+  "sups",
+  "tnum",
+  "z064",
+  "z065",
+  "z066",
+  "z067"
+ ],
+ "gpos": [
+  "case",
+  "cpsp",
+  "kern",
+  "mark",
+  "mkmk"
+ ],
+ "axes": [],
+ "count": 3994,
+ "codes": "d j.2m y.k7 3.5 5.6 2 2.j 2.b0 2.11 3.1d 3.2 2.1i 9.q 5.5 c.s 2.69 29.1b 1t.9 5z.k 2.7 n.17 2v.9 3b.9 3.1 37.9 3b.9 2 39.9 3b.9 a 31.9 3b.9 3b.9 5s h.9 3b.9 1z.9 7r.9 2f.11 2 6 3.1b 1cs 5.9 13.9 c7.a ja.1b 1t.5m 1g.7r 3.5 3.11 3.5 3.7 2 2 2 2.u 3.1g 2.e 2.d 3.5 2.i 3.2 2.8 2.y 4 2.8 2.2 5.1 2.2 6 q.1 h.1 3.q 2.c 4.w z d l e 3.1 b 4 8 5 q.1 2.f d.3 b.f 7.4 3 2 2x 4 9 2.1 3 4.1 4.1 a 2 9 2 i o.1 3.1 3x el 4h.1 9.2 6 8 2 8 6.2 3 9.1 d 3e.1 2 2.1 9 6h u.9 yp.v 3l.11 2 6 4z.v o r.9 nf9.1b 81.9 n.2n 2p.5m 6.1 4.4 p.d mp.1n fpx.6 d.4 6.p 2.4 2 2.1 2.1 2.3f i.18 2n.5 3z.2 20.3 4z 2 6.3 z.3 1h o.4 2.3q 3 71.1"
+}

@@ -1482,6 +1482,31 @@
       "src/pages/settings/lines/files/KindPanel.tsx"
     ]
   },
+  "files.ext.manifest": {
+    "page": "ตั้งค่า",
+    "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .manifest (application manifest)",
+    "title": ".manifest (application manifest)",
+    "noAbbr": true,
+    "w": "ใบบอก Windows ว่าโปรแกรมทำมาสำหรับ Windows รุ่นไหน และใช้ชิ้นส่วนของ Windows รุ่นใด",
+    "o": [
+      [
+        "ใช้กับ",
+        "โปรแกรมบน Windows ฝังไว้ในไฟล์ .exe",
+        "",
+        ""
+      ],
+      [
+        "ในโปรแกรมนี้",
+        "บอกว่ารองรับ Windows 10 ขึ้นไป หน้าต่างลอยของภาพตัวอย่างบนแถบเวลาจึงโปร่งได้",
+        "",
+        ""
+      ]
+    ],
+    "src": "src/pages/settings/lines/files/KindPanel.tsx",
+    "uses": [
+      "src/pages/settings/lines/files/KindPanel.tsx"
+    ]
+  },
   "files.ext.ass": {
     "page": "ตั้งค่า",
     "where": "บรรทัดโค้ด หน้าไฟล์ รายการนามสกุล แถว .ass (Advanced SubStation Alpha)",

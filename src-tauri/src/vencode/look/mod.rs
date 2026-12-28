@@ -101,7 +101,8 @@ impl Hand<'_> {
     /// เรียก ffmpeg on_line ได้ทุกบรรทัดของช่องผลปกติ
     fn ffmpeg(&self, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<(), Stop> {
         match proc::run(self.cx, self.cwd, "ffmpeg", args, on_line)? {
-            End::Done(_) => Ok(()),
+            // ดูแค่ขอบดำกับจอดำ เฟรมที่ถอดไม่ได้ไม่มีผล
+            End::Clean(_) | End::Flawed(_) => Ok(()),
             End::Cancelled => Err(Stop::Asked),
             End::Failed(why) => Err(Stop::Why(why.line())),
         }

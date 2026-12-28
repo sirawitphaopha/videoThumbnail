@@ -19,14 +19,14 @@ export const THEMES: ThanksGroup[] = [
         icon: <IcLines />,
         name: "Neovim กับ nvim-tree",
         what: "หน้าตาของธีม Neovim สองแบบ\nกับธีม nvim-tree ดำ",
-        tag: "ไอเดีย, Apache 2.0, GPLv3",
+        tag: "ไอเดีย, Apache-2.0, GPLv3",
         url: "neovim.io, github.com/nvim-tree/nvim-tree.lua",
       },
       {
         icon: <IcPalette />,
         name: "Tokyo Night",
         what: "ชุดสีของธีม Neovim น้ำเงิน",
-        tag: "ชุดสี, Apache 2.0",
+        tag: "ชุดสี, Apache-2.0",
         url: "github.com/folke/tokyonight.nvim",
       },
       {

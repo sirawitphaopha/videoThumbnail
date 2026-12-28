@@ -4,7 +4,7 @@ import { useTipBox } from "../../../../components/infotip/useTipBox";
 import { fmt } from "../lineCalc";
 import { dayText } from "../tree/treeData";
 import { FileLink } from "./Kin";
-import { EDGE, type Card, type Cards, type Step } from "./cardData";
+import { type Card, type Cards, type Step } from "./cardData";
 import { ic } from "./cardIcons";
 
 /** ไฟล์ที่เกิดใน commit นั้นและรู้แน่ว่ามาจากไฟล์นี้ คือหัวไฟล์บอกไว้ เป็นไฟล์เทสคู่กัน หรืออยู่ในโฟลเดอร์ชื่อเดียวกับไฟล์นี้ */
@@ -45,9 +45,7 @@ export function SplitJump({ to, at, go }: { to: Card[]; at: string; go: (i: numb
             role="dialog"
             aria-label={say}
             style={
-              pos
-                ? { top: pos.top, left: pos.left, maxHeight: pos.max + EDGE }
-                : { top: 0, left: 0, visibility: "hidden" }
+              pos ? { top: pos.top, left: pos.left, maxHeight: pos.max } : { top: 0, left: 0, visibility: "hidden" }
             }
           >
             <div className="fc-jumphead">

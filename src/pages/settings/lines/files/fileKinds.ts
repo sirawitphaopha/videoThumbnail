@@ -118,6 +118,7 @@ export const EXT_TIPS = [
   "py",
   "toml",
   "lock",
+  "manifest",
   "ass",
   "srt",
   "obj",

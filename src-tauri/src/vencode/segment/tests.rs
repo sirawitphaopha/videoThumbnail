@@ -173,6 +173,55 @@ fn stopping_mid_piece_goes_on_from_the_finished_ones() {
     assert!(whole.commands.iter().all(|c| !c.contains("-frames:v")));
 }
 
+/// เปลี่ยนค่าแล้วเริ่มใหม่ ท่อนเดิมยังอยู่ครบทุกไบต์ · เปลี่ยนค่ากลับแล้วทำต่อจากท่อนเดิม (AUDIT encode ข้อ 106)
+#[test]
+fn changing_the_values_back_goes_on_from_the_old_pieces() {
+    let dir = TempDir::new("venc-seg-back");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "1280x720");
+    let j = slow(&src, dir.path());
+    stop_in_the_second(&j);
+    let first = std::fs::read(folder_of(dir.path()).join("0001.mkv")).unwrap();
+    let mut other = j.clone();
+    other.spec.video.rate.crf = 30.0;
+    stop_in_the_second(&other);
+    let beside = dir
+        .path()
+        .join(".encode.partial-1766570000000001-1/0001.mkv");
+    assert_eq!(std::fs::read(&beside).unwrap(), first, "ท่อนเก่าต้องอยู่ครบ");
+
+    let (back, from) = went_on(&j);
+    assert_eq!(from, Some(2), "ท่อนแรกของค่าเดิมไม่ถูกทำซ้ำ");
+    assert!(odd(&back).is_empty(), "{:?}", back.notes);
+    assert_every_number(Path::new(&back.path), 240, "เปลี่ยนค่ากลับ");
+    let kept = kept(dir.path(), ID).unwrap();
+    assert!(kept.goes_on() && kept.old > 0, "{kept:?}");
+    discard(dir.path(), ID).unwrap();
+    assert_eq!(listing(dir.path()).len(), 2, "เหลือต้นฉบับกับไฟล์ใหม่");
+}
+
+/// ที่ว่างไม่พอเพราะท่อนเก่ายังเก็บไว้ หยุดแล้วบอกให้ผู้ใช้เลือก ไม่ลบเองและไม่กลับไปทำรวดเดียวเงียบ ๆ
+#[test]
+fn no_room_because_of_old_pieces_asks_first() {
+    let dir = TempDir::new("venc-seg-held");
+    let src = numbered(dir.path(), "ต้น.mkv", 240, "384x64");
+    let j = split_job(&src, dir.path(), "x264", "mkv");
+    made(&j, &two_seconds());
+    // ท่อนเก่าใหญ่พอให้เห็นผล จดในสมุดอย่างเดียว ไม่ต้องเขียนไฟล์หลาย GB
+    let book = folder_of(dir.path()).join("segments.json");
+    let mut page: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&book).unwrap()).unwrap();
+    let free = free_space(dir.path());
+    page["pieces"][0]["bytes"] = free.into();
+    std::fs::write(&book, page.to_string()).unwrap();
+    let mut other = j;
+    other.spec.video.rate.crf = 30.0;
+    let expect = free / 100 * 45;
+    let p = run_expecting(&other, &two_seconds(), Some(expect)).unwrap_err();
+    assert_eq!(p.kind, "space", "{p:?}");
+    assert!(p.detail[1].contains("กดลบท่อน"), "{p:?}");
+    assert_eq!(kept(dir.path(), ID).unwrap().done, 5);
+}
+
 /// ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยน เริ่มใหม่และบอกว่าเพราะอะไร ไม่เอาท่อนเก่ามาปน
 #[test]
 fn anything_changed_starts_over_with_the_reason() {

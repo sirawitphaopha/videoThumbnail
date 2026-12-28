@@ -137,7 +137,7 @@ const BESIDE: ThanksGroup = {
       name: "AviSynth+",
       ver: "3.7.6",
       what: "เปิดสคริปต์ .avs เป็นหนังในหน้า encode\nต้องลงในเครื่องเอง",
-      tag: "ใช้ร่วม, GPLv2+",
+      tag: "ใช้ร่วม, GPLv2 ขึ้นไป",
       url: "github.com/AviSynth/AviSynthPlus",
     },
     {
@@ -145,7 +145,7 @@ const BESIDE: ThanksGroup = {
       name: "VapourSynth",
       ver: "82",
       what: "เปิดสคริปต์ .vpy เป็นหนังในหน้า encode\nต้องลงในเครื่องเอง",
-      tag: "ใช้ร่วม, LGPLv2.1+",
+      tag: "ใช้ร่วม, LGPLv2.1 ขึ้นไป",
       url: "github.com/vapoursynth/vapoursynth",
     },
     {

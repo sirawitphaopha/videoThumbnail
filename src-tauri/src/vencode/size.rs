@@ -148,7 +148,8 @@ pub fn copied_bytes(w: &Work, rest: &Rest) -> Result<u64, ApplyProblem> {
     }
     args.extend(super::args::words("-c copy -f null -"));
     match proc::run(w.cx, w.scratch.cwd(), "ffmpeg", &args, &mut |_| {}).map_err(bad)? {
-        End::Done(log) => Ok(log
+        // ถามแค่ขนาด ขั้นรวมไฟล์อ่านก้อนชุดเดียวกันและบอกจุดเสียเอง
+        End::Clean(log) | End::Flawed(log) => Ok(log
             .lines()
             .find(|l| l.contains("subtitle:") && l.contains("audio:"))
             .map_or(0, |l| streams_total(l))),

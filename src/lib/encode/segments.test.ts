@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { EncodeItem } from "../api";
 import type { SegmentMode, SegmentPlan, SegmentsKept } from "../api/segments";
-import { cellTitle, cellsFit, keptOf, keptText, segmentView, type Tell } from "./segments";
+import { cellTitle, cellsFit, goesOn, heldBytes, keptOf, keptText, segmentView, type Tell } from "./segments";
 
 const item = (id: string, segments?: SegmentMode, more: Partial<EncodeItem> = {}) =>
   ({ id, state: "wait", job: { segments }, ...more }) as EncodeItem;
@@ -60,6 +60,13 @@ describe("ท่อนที่เก็บไว้", () => {
     expect(keptText(kept({ next: 2 }))).toBe("เสร็จแล้ว 3 จาก 12 ท่อน ทำต่อจากท่อนที่ 2"));
   it("ไม่รู้ ไม่เดาเลขท่อน", () => expect(keptText(kept({}))).toBe("เสร็จแล้ว 3 จาก 12 ท่อน ทำต่ออีก 9 ท่อน"));
   it("ครบทุกท่อนแล้วเหลือรวมไฟล์", () => expect(keptText(kept({ done: 12 }))).toContain("เหลือรวม"));
+  it("ทำต่อไม่ได้ บอกเหตุ ไม่บอกว่าทำต่อจากท่อนไหน ท่อนยังนับที่ที่ใช้อยู่ (AUDIT encode ข้อ 106)", () => {
+    const old = kept({ next: 2, stale: "แก้ค่าของภาพหลังทำค้างไว้", old: 5 });
+    expect(keptText(old)).toBe("ทำต่อไม่ได้ เพราะแก้ค่าของภาพหลังทำค้างไว้");
+    expect(heldBytes(old)).toBe(14);
+    const it = item("a", "on", { state: "stop", segments: old });
+    expect([!!keptOf(it), goesOn(it), goesOn({ ...it, segments: kept({}) })]).toEqual([true, false, true]);
+  });
   it("มีเฉพาะเรื่องที่ยังไม่เสร็จและไม่ได้ทำอยู่", () => {
     const has = (state: EncodeItem["state"], segments?: SegmentsKept) => !!keptOf(item("a", "on", { state, segments }));
     expect(["wait", "stop", "fail", "work", "done"].map((s) => has(s as EncodeItem["state"], kept({})))).toEqual([

@@ -15,6 +15,7 @@ fn made(bytes: u64) -> Made {
     Made {
         bytes,
         flaws: 0,
+        ram: 0,
         encoder: "x264 core 165".into(),
     }
 }
@@ -174,16 +175,82 @@ fn each_change_has_its_own_reason() {
     );
 }
 
-/// แบ่งไม่ได้แล้ว ท่อนที่ทำไปถูกลบ เหลือแค่สมุดที่จำเหตุผล
+/// แบ่งไม่ได้แล้ว ท่อนที่ทำไปยังอยู่ และบอกว่าทำต่อไม่ได้เพราะอะไร (AUDIT encode ข้อ 106)
 #[test]
-fn a_barred_film_keeps_only_the_reason() {
+fn a_barred_film_keeps_its_pieces_and_the_reason() {
     let dir = TempDir::new("venc-keep-bar");
     let mut parts = started(dir.path());
     parts.bar("ต้นฉบับมีจุดเสีย");
-    assert_eq!(listing(&parts.dir), ["segments.json"]);
-    assert_eq!(kept(dir.path(), ID), None);
+    assert_eq!(listing(&parts.dir), ["0001.mkv", "segments.json"]);
+    let kept = kept(dir.path(), ID).unwrap();
+    assert_eq!((kept.done, kept.goes_on()), (1, false));
+    assert!(kept.stale.unwrap().contains("ต้นฉบับมีจุดเสีย"));
+    assert_eq!(open(dir.path()).barred(), Some("ต้นฉบับมีจุดเสีย"));
+}
+
+/// ชุดเก่าอยู่ข้าง ๆ ครบทุกไบต์ เอากลับมาทำต่อได้ และหายไปพร้อมกันเมื่อสั่งลบครั้งเดียว (AUDIT encode ข้อ 106)
+#[test]
+fn an_older_set_waits_beside_the_new_one() {
+    let dir = TempDir::new("venc-keep-aside");
+    let out = dir.path();
+    started(out).put_aside(out, "เหตุแรก").unwrap();
+    assert_eq!(listing(out), [".encode.partial-42-1"]);
+    let alone = kept(out, ID).unwrap();
+    assert_eq!((alone.done, alone.bytes, alone.old), (1, 9, 0));
+    assert_eq!(alone.stale.as_deref(), Some("เหตุแรก"));
+    let mut again = started(out);
+    let both = kept(out, ID).unwrap();
+    assert!(both.goes_on());
+    assert_eq!((both.old, held(out, ID)), (9, 18));
+    again.stumble();
+    again.put_aside(out, "เหตุสอง").unwrap();
+    assert_eq!(
+        kept(out, ID).unwrap().stale.as_deref(),
+        Some("เหตุสอง"),
+        "ชุดล่าสุดก่อน"
+    );
+
+    let sets = set_aside(out, ID);
+    assert_eq!(sets.len(), 2);
+    let back = sets.into_iter().next().unwrap().bring_back(out).unwrap();
+    assert_eq!(std::fs::read_to_string(back.file(0)).unwrap(), "ภาพ");
+    let now = open(out);
+    assert!(now.stumbled() && now.kept().goes_on());
+    std::fs::create_dir(out.join(".encode.partial-42-ของคนอื่น")).unwrap();
+    discard(out, ID).unwrap();
+    assert_eq!(listing(out), [".encode.partial-42-ของคนอื่น"]);
+}
+
+/// สมุดเสีย ท่อนที่เห็นยังถูกนับและไม่ถูกเขียนทับ · ไฟล์ของคนอื่นที่ชื่อเป็นเลขไม่นับเป็นของเรา
+#[test]
+fn a_ruined_book_still_knows_which_files_are_ours() {
+    let dir = TempDir::new("venc-keep-ruined");
+    let parts = started(dir.path());
+    std::fs::write(parts.file(2), "ท่อนสาม").unwrap();
+    std::fs::write(parts.dir.join("2024.mkv"), "ของคนอื่น").unwrap();
+    std::fs::write(parts.dir.join(BOOK), "{ \"version\": 1, \"id").unwrap();
     let read = open(dir.path());
-    assert_eq!(read.barred(), Some("ต้นฉบับมีจุดเสีย"));
+    assert!(read.differs(&Basis::default()).unwrap().contains("สมุด"));
+    let seen = read.kept();
+    assert_eq!((seen.done, seen.total, seen.goes_on()), (2, 3, false));
+    discard(dir.path(), ID).unwrap();
+    assert_eq!(listing(&parts.dir), ["2024.mkv"]);
+}
+
+/// โปรแกรมรุ่นใหม่แบ่งไม่เหมือนเดิม ท่อนของรุ่นเก่ายังอยู่ให้เห็น
+#[test]
+fn pieces_of_another_version_are_seen_but_not_used() {
+    let dir = TempDir::new("venc-keep-version");
+    let mut parts = started(dir.path());
+    parts.book.version = VERSION + 1;
+    parts.save().unwrap();
+    let read = open(dir.path());
+    assert!(
+        read.differs(&Basis::default())
+            .unwrap()
+            .contains("รุ่นนี้แบ่งท่อน")
+    );
+    assert_eq!(kept(dir.path(), ID).unwrap().done, 1);
 }
 
 /// หยุดก่อนถอดดูจบ ท่อนยังอยู่ และครั้งหน้ายังต้องถอดดู
@@ -238,7 +305,7 @@ fn a_book_that_cannot_be_read_is_not_a_missing_one() {
 }
 
 #[test]
-fn flaws_of_every_piece_are_added_up() {
+fn flaws_are_added_up_and_memory_is_the_largest() {
     let dir = TempDir::new("venc-keep-flaws");
     let mut parts = started(dir.path());
     for n in 1..3 {
@@ -247,12 +314,14 @@ fn flaws_of_every_piece_are_added_up() {
                 n,
                 Made {
                     flaws: 2,
+                    ram: 10 - n as u64,
                     ..made(5)
                 },
             )
             .unwrap();
     }
-    assert_eq!(open(dir.path()).flaws(), 4);
+    let parts = open(dir.path());
+    assert_eq!((parts.flaws(), parts.ram()), (4, 9));
 }
 
 /// เวลาของทุกรอบรวมกัน ไม่นับช่วงที่ปิดโปรแกรมอยู่ (AUDIT encode ข้อ 40)

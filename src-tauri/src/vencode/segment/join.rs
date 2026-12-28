@@ -46,7 +46,7 @@ fn decodes(w: &Work, file: &Path, frames: u64) -> Option<bool> {
     args.extend(["-i".into(), file.to_string_lossy().to_string()]);
     args.extend(words("-map 0:V:0 -fps_mode passthrough -f null -"));
     match proc::decoded(w.cx, w.scratch.cwd(), &args) {
-        Ok((got, End::Done(log))) => Some(log.error_count == 0 && got == frames),
+        Ok((got, End::Clean(_))) => Some(got == frames),
         Ok((_, End::Cancelled)) => None,
         _ => Some(false),
     }
@@ -118,7 +118,8 @@ pub(super) fn join(
         }
     });
     match end.map_err(|e| bad(w, e))? {
-        End::Done(_) => {}
+        // นับเฟรมกับเวลาทั้งไฟล์ต่อจากนี้ และตัวตรวจถอดทุกเฟรม
+        End::Clean(_) | End::Flawed(_) => {}
         End::Cancelled => return Err(w.stopped().into()),
         End::Failed(why) => return Err(failed(w, parts, &out, bad(w, why.line()))),
     }

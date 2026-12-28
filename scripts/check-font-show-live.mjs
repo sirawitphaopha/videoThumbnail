@@ -16,6 +16,8 @@ const js = async (code) =>
   );
 await c.send("DOM.enable");
 await c.send("CSS.enable");
+// หน้าต่างไม่ได้อยู่หน้าสุดก็ให้เข้าออกช่องพิมพ์ได้เหมือนคนใช้
+await c.send("Emulation.setFocusEmulationEnabled", { enabled: true });
 /** ฟอนต์ที่วาดจริงของกล่องที่เลือก */
 async function drawn(sel) {
   const { root } = await c.send("DOM.getDocument", { depth: 0 }),
@@ -49,7 +51,22 @@ const lookAt = () =>
     `const b = A('[data-fs-open]'); return { ปุ่ม: b.length, ทับชื่อ: b.filter((x) => { const n = x.parentElement.querySelector('.jfsample > *').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(x.parentElement.querySelector('.jfsample > *')); return r.getBoundingClientRect().right > x.getBoundingClientRect().left && n.bottom > x.getBoundingClientRect().top; }).length };`,
   );
 const look = await lookAt();
-check("ทุกการ์ดมีปุ่มดูฟอนต์ ไม่ทับชื่อตัวอย่าง", look.ปุ่ม === 12 && !look.ทับชื่อ, look);
+check("ทุกการ์ดมีปุ่มดูฟอนต์ ไม่ทับชื่อตัวอย่าง", look.ปุ่ม === 22 && !look.ทับชื่อ, look);
+const tree = await js(
+  `await document.fonts.ready; return { หัวข้อ: $('[data-treefont] .imghead').innerText, การ์ด: A('[data-treefont-card]').map((x) => { const e = x.querySelector('.nfcard'); return [x.dataset.treefontCard, [...e.querySelectorAll('.jfsample > *, .small')].some((t) => t.scrollWidth > t.clientWidth + 1 && t.clientWidth > 0)]; }) };`,
+);
+const cardFonts = [];
+for (let i = 0; i < tree.การ์ด.length; i++)
+  cardFonts.push((await drawn(`[data-treefont-card="${tree.การ์ด[i][0]}"] .jfkana`)).flat().join());
+check(
+  "หัวข้อฟอนต์หน้าผังไฟล์มีครบสิบตัว วาดด้วยฟอนต์นั้นจริง ข้อความไม่ล้น (BUGS 1309)",
+  tree.หัวข้อ === "ฟอนต์หน้าผังไฟล์" &&
+    tree.การ์ด.length === 10 &&
+    !tree.การ์ด.some((x) => x[1]) &&
+    cardFonts.join("|").replace(/\*/g, "") ===
+      "Roboto Mono|Segoe UI|Consolas|Tahoma|Microsoft Sans Serif|Inter|DejaVu Sans Mono|Cascadia Mono|WebPlus IBM VGA 8x16|VT323",
+  { ...tree, cardFonts },
+);
 const opened = await js(
   `A('[data-jafont] [data-fs-open]')[3].click(); await until(() => $('[data-fontshow="shippori"]')); return { ฟอนต์: $('[data-fontshow]')?.dataset.fontshow, บนสุด: $('[data-settingsscroll]').scrollTop };`,
 );
@@ -60,10 +77,11 @@ const lang = await js(
 );
 check(
   "แถวเลือกฟอนต์แบ่ง ไทย อังกฤษ ญี่ปุ่น คำนำหน้าไม่มีกรอบ อยู่หน้าปุ่ม (BUGS 1036.3)",
-  lang.map((x) => x[0]).join() === "ไทย,อังกฤษ,ญี่ปุ่น" &&
+  lang.map((x) => x[0]).join() === "ไทย,อังกฤษ,ญี่ปุ่น,ผังไฟล์" &&
     lang[0][1] === "sarabun" &&
     lang[1][1] === "roboto fraunces gloock dmserif" &&
     lang[2][1] === "yugothic zenkaku plex shippori zenold" &&
+    lang[3][1] === "robotomono segoe consolas tahoma sans98 inter dejavu cascadia vga vt323" &&
     lang.every((x) => x[2] === "0px" && x[3]),
   lang,
 );
@@ -79,13 +97,30 @@ check(
   lines,
 );
 const jump = await js(
-  `const sc = $('[data-settingsscroll]'), out = []; for (const id of ['try', 'styles', 'glyphs']) { sc.scrollTop = 0; await W(150); $('[data-fs-go="' + id + '"]').click(); await W(500); out.push(Math.round($('[data-fs-part="' + id + '"]').getBoundingClientRect().top - $('.fs-jump').getBoundingClientRect().bottom)); } sc.scrollTop = 0; await W(200); return out;`,
+  `const sc = $('[data-settingsscroll]'), out = [], steps = []; for (const id of ['try', 'styles', 'glyphs']) { sc.scrollTop = 0; await W(150); $('[data-fs-go="' + id + '"]').click(); const seen = new Set(); for (let i = 0; i < 45; i++) { await W(16); seen.add(Math.round(sc.scrollTop)); } await W(400); steps.push(seen.size); out.push(Math.round($('[data-fs-part="' + id + '"]').getBoundingClientRect().top - $('.fs-jump').getBoundingClientRect().bottom)); } sc.scrollTop = 0; await W(200); return { out, steps };`,
 );
 check(
   "กดไปที่ส่วนจากบนสุดแล้วหัวส่วนอยู่ใต้แถบพอดี (BUGS 1036.5)",
-  jump.every((v) => Math.abs(v) <= 2),
+  jump.out.every((v) => Math.abs(v) <= 2),
   jump,
 );
+check(
+  "กดแล้วค่อย ๆ เลื่อนไปทีละเฟรม ไม่กระโดด (BUGS 1316)",
+  jump.steps.every((n) => n >= 8),
+  jump.steps,
+);
+const spy = await js(
+  `const sc = $('[data-settingsscroll]'), on = () => A('.fs-jump .btn.on').map((b) => b.dataset.fsGo).join(), off = () => Math.round($('[data-fs-part="glyphs"]').getBoundingClientRect().top - $('.fs-jump').getBoundingClientRect().bottom), out = {}; sc.scrollTop = 0; await W(200); out.บนสุด = on(); for (const id of ['try', 'styles', 'glyphs', 'info']) { $('[data-fs-go="' + id + '"]').click(); const way = new Set(); for (let i = 0; i < 40; i++) { await W(20); way.add(on()); } out[id] = [on(), way.size]; } $('[data-fs-go="styles"]').click(); await W(900); sc.scrollTop += $('[data-fs-part="glyphs"]').getBoundingClientRect().top - $('.fs-jump').getBoundingClientRect().bottom; await W(200); out.เลื่อนเอง = on(); const was = off(); out.ขยับ = []; for (const g of A('[data-fs-group]')) { g.click(); await W(120); out.ขยับ.push(off() - was); } $('[data-fs-group="all"]').click(); sc.scrollTop = 0; await W(200); return out;`,
+);
+check(
+  "ปุ่มแถบบนเปลี่ยนสีตามส่วนที่ดู กดแล้วเปลี่ยนทันทีไม่ไล่สีผ่านส่วนอื่น (BUGS 1324)",
+  spy.บนสุด === "" &&
+    ["try", "styles", "glyphs", "info"].every((id) => spy[id][0] === id && spy[id][1] === 1) &&
+    spy.เลื่อนเอง === "glyphs",
+  spy,
+);
+check("เปลี่ยนชนิดอักษรแล้วหน้าไม่ขยับ (BUGS 1323)", spy.ขยับ.length > 1 && spy.ขยับ.every((d) => d === 0), spy.ขยับ);
+
 const space = await js(
   `const y = (e) => e.getBoundingClientRect(); return [$('.fs-hero'), ...A('.fs-part')].slice(0, 4).map((e, i) => Math.round(y(A('.fs-part')[i].querySelector('.imghead')).top - y(e).bottom));`,
 );
@@ -103,6 +138,7 @@ check(
   cols,
 );
 const ids = await js(`return A('[data-fs-pick]').map((b) => b.dataset.fsPick);`);
+const tops = [];
 for (const id of ids) {
   await show(id);
   const r =
@@ -111,12 +147,18 @@ for (const id of ids) {
     return { หัว: num(A('.fs-stats dd')[0].innerText), แบบ: [num(A('.fs-stats dd')[1].innerText), n], ตาราง: num($('[data-fs-grid]').dataset.fsGrid), กลุ่มรวม: A('[data-fs-group]').slice(1).reduce((a, b) => a + num(b.querySelector('small').innerText), 0), รายละเอียด: num(A('[data-fs-info] .mir').find((x) => x.children[0].innerText === 'Count').children[2].innerText), หนาขึ้น: ink.every((v, i) => !i || v > ink[i - 1]), หมึก: ink, หมวด: A('[data-fs-info] .mih').length };`);
   const count = new Set([r.หัว, r.ตาราง, r.กลุ่มรวม, r.รายละเอียด]).size === 1;
   check(`${id} จำนวนอักษรตรงกันทั้งสี่ที่ จำนวนแบบตรง หนาขึ้นทุกขั้น`, count && r.แบบ[0] === r.แบบ[1] && r.หนาขึ้น && r.หมวด === 7, r);
+  tops.push(
+    await js(
+      `const h = $('.fs-hero').getBoundingClientRect(), k = ['.fs-who', '.fs-use ul'].map((x) => $(x).getBoundingClientRect()); return [Math.round(h.height), Math.round($('.fs-use b').getBoundingClientRect().top - h.top), k.every((x) => x.top >= h.top + 8 && x.bottom <= h.bottom - 8)];`,
+    ),
+  );
   // เปิดกล่อง ⓘ ครบเจ็ดหมวด ทุกบรรทัดบนจอกับทุกรหัส OpenType ต้องมีคำอธิบาย
   const tips =
-    await js(`const miss = [], sec = [...$('[data-fs-info]').children]; let n = 0; for (const e of sec) { const b = e.querySelector('.mih button'), title = e.querySelector('.mih').innerText.trim(); if (!b) { miss.push(title); continue; } b.click(); await until(() => $('.infotip')); const t = $('.infotip').innerText; n++;
+    await js(`const wide = []; const miss = [], sec = [...$('[data-fs-info]').children]; let n = 0; for (const e of sec) { const b = e.querySelector('.mih button'), title = e.querySelector('.mih').innerText.trim(); if (!b) { miss.push(title); continue; } b.click(); await until(() => $('.infotip')); const t = $('.infotip').innerText; n++; { const k = $('.infotip'), g = document.createRange(); let r = 0; for (const x of k.querySelectorAll('.tw,.to')) { g.selectNodeContents(x); for (const y of g.getClientRects()) r = Math.max(r, y.right); } const gap = Math.round(k.getBoundingClientRect().right - r); if (gap > 40 || k.offsetWidth > 620) wide.push([title, k.offsetWidth, gap]); }
       for (const r of e.querySelectorAll('.mir')) { const k = r.children[0].innerText, want = title === 'Styles' ? k.split(' ').filter((w) => !/^\\d+$/.test(w)) : title === 'OpenType layout' ? [k, ...r.children[2].innerText.split('), ').map((x) => x.split(' (')[0]).filter((x) => x !== 'None')] : [k]; for (const w of want) if (!t.includes(w)) miss.push(title + ' ' + w); }
-      b.click(); await W(20); } return { กล่อง: n, ขาด: miss };`);
+      b.click(); await W(20); } return { กล่อง: n, ขาด: miss, กว้างเกิน: wide };`);
   check(`${id} กล่องอธิบายครบเจ็ดหมวด ไม่มีบรรทัดไหนขาดคำแปล (BUGS 1036.7)`, tips.กล่อง === 7 && !tips.ขาด.length, tips);
+  check(`${id} กล่องหมายเหตุกว้างพอดีข้อความ (BUGS 1313)`, !tips.กว้างเกิน.length, tips.กว้างเกิน);
   // หลังโหลดครบ ตัวอย่างทุกน้ำหนักและอักษรที่เห็นในตารางวาดด้วยฟอนต์เดียว
   const fam = [...(await drawn(".fs-row .fs-line")), ...(await drawn(".fs-grow > button:not(:has(small))"))].map(
     (l) => [
@@ -136,6 +178,30 @@ for (const id of ids) {
   );
 }
 
+check(
+  "กรอบหัวสูงเท่ากันทุกฟอนต์ หัว ใช้กับ อยู่ที่เดิม ข้อความอยู่ในกรอบ (BUGS 1320)",
+  tops.every((x) => x[0] === tops[0][0] && x[1] === tops[0][1] && x[2]),
+  tops,
+);
+
+const bigs = [];
+for (const [width, height] of [
+  [1280, 800],
+  [1600, 900],
+  [1920, 1032],
+]) {
+  await c.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  for (const id of ids) {
+    await show(id);
+    const room = await js(
+      `const g = document.createRange(), h = $('.fs-hero').getBoundingClientRect(); g.selectNodeContents($('.fs-big')); const b = g.getBoundingClientRect(), out = ['.fs-who', '.fs-use ul'].map((x) => $(x).getBoundingClientRect()).some((x) => x.top < h.top + 6 || x.bottom > h.bottom - 6 || x.right > h.right); return [Math.round($('.fs-who').getBoundingClientRect().left - b.right), Math.round(b.left - h.left), out];`,
+    );
+    if (room[0] < 8 || room[1] < 8 || room[2]) bigs.push([width, id, ...room]);
+  }
+}
+await c.send("Emulation.clearDeviceMetricsOverride");
+check("ตัวอักษรใหญ่ไม่ทับชื่อ ข้อความอยู่ในกรอบ ครบทุกฟอนต์ที่จอ 1280 1600 1920 (BUGS 1322)", !bigs.length, bigs);
+
 await show("sarabun");
 const type =
   await js(`const p = $('[data-fs-pad]'), set = async (t) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(p, t); p.dispatchEvent(new Event('input', { bubbles: true })); await W(80); }; const h = p.getBoundingClientRect().height, below = $('[data-fs-part="styles"]').getBoundingClientRect().top;
@@ -150,6 +216,63 @@ check(
     !type.ของข้างล่างขยับ &&
     type.สูงเดิม,
   type,
+);
+
+// แถบเลื่อน ขีด ตัวเลข ช่องพิมพ์ และปุ่มคัดลอกกลางแถว
+await show("segoe");
+const bars = await js(
+  `const s = $('[data-fs-slide="size"]'), i = s.querySelector('input'), r = s.querySelector('.range'), pad = $('[data-fs-pad]'), px = () => getComputedStyle(pad).fontSize; const put = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const type = async (v) => { i.focus(); put.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); await W(60); }; const o = {}; await type('63'); o.พิมพ์ = px(); await type('999'); i.blur(); await W(60); o.เกิน = [px(), i.value]; s.querySelector('[data-fs-mark="72"]').click(); await W(60); o.กดเลข = px(); r.focus(); r.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await W(60); o.ลูกศร = px(); s.querySelector('[data-fs-mark="48"]').click(); const h = [...s.querySelectorAll('[data-fs-mark]')].map((x) => x.getBoundingClientRect()); o.เลขทับกัน = h.some((x, n) => n && x.left < h[n - 1].right); const c = r.getBoundingClientRect(); s.scrollIntoView({ block: 'center' }); await W(100); const q = r.getBoundingClientRect(); return { ...o, แถบ: [q.left, q.top + 3, q.width], เต็มแถว: Math.round(A('.fs-slide').at(-1).getBoundingClientRect().right - $('.fs-slides').getBoundingClientRect().right) };`,
+);
+const [bx, by, bw] = bars.แถบ,
+  mouse = (type, x) =>
+    c.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y: by,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+    });
+await mouse("mousePressed", bx + bw * 0.2);
+await mouse("mouseMoved", bx + (bw * (97.5 - 10)) / 190);
+await mouse("mouseReleased", bx + (bw * (97.5 - 10)) / 190);
+bars.ลากใกล้ขีด = await js(
+  `await W(80); const v = getComputedStyle($('[data-fs-pad]')).fontSize; $('[data-fs-slide="size"] [data-fs-mark="48"]').click(); return v;`,
+);
+check(
+  "แถบเลื่อนพิมพ์ค่าเองได้ เกินช่วงใช้ค่าสุดทาง กดเลขได้ ลากใกล้ขีดหยุดที่ขีด เลขไม่ทับกัน ยืดเต็มแถว (BUGS 1314)",
+  bars.พิมพ์ === "63px" &&
+    bars.เกิน.join() === "200px,200" &&
+    bars.กดเลข === "72px" &&
+    bars.ลูกศร === "73px" &&
+    bars.ลากใกล้ขีด === "96px" &&
+    !bars.เลขทับกัน &&
+    Math.abs(bars.เต็มแถว) <= 1,
+  bars,
+);
+const card = await js(
+  `const k = $('.fs-card'), r = k.getBoundingClientRect(), b = $('[data-fs-copy]').getBoundingClientRect(), g = k.querySelector(':scope > svg').getBoundingClientRect(), row = [...k.querySelectorAll('dd button')], out = []; for (const x of row) { window.__shelfClipOut = []; x.click(); await W(60); out.push(window.__shelfClipOut.at(-1) === x.innerText.trim()); } return { ขวา: Math.round(r.right - b.right), บน: Math.round(b.top - r.top), เหนือรูป: b.bottom <= g.top, ไอคอน: row.filter((x) => x.querySelector('svg')?.getBoundingClientRect().width === 13).length, ล้น: row.some((x) => x.scrollWidth > x.clientWidth), คัดลอก: out };`,
+);
+check(
+  "ปุ่มคัดลอกตัวอักษรอยู่มุมขวาบน รหัสทุกบรรทัดมีไอคอนและคัดลอกได้ตรง (BUGS 1325)",
+  card.ขวา <= 14 && card.บน <= 14 && card.เหนือรูป && card.ไอคอน === 5 && !card.ล้น && card.คัดลอก.every(Boolean),
+  card,
+);
+
+const mid = await js(
+  `const s = $('[data-fs-part="info"]').getBoundingClientRect(), b = $('[data-fs-copyall]').getBoundingClientRect(), n = $('[data-fs-part="info"] > .imghead').nextElementSibling.getBoundingClientRect(), t = (q) => $(q).getBoundingClientRect().top; return { บน: b.top - s.top, ล่าง: n.top - b.bottom, หัวเหลื่อม: t('[data-fs-info] > div:first-child > .mih > span') - t('[data-fs-info] > div[data-colstart] > .mih > span') };`,
+);
+check(
+  "ปุ่มคัดลอกทั้งหมดอยู่กลางแถว หัวหมวดสองคอลัมน์ตรงกัน (BUGS 1312)",
+  Math.abs(mid.บน - mid.ล่าง) <= 1 && Math.abs(mid.หัวเหลื่อม) < 1,
+  mid,
+);
+const tabs = await js(`return A('[data-fs-group]').map((x) => x.dataset.fsGroup).join(' ');`);
+check(
+  "Segoe UI แท็บแยกครบทุกภาษา (BUGS 1311)",
+  tabs ===
+    "all thai latin num greek cyr armn geor hebr arab deva beng guru gujr orya taml telu knda mlym laoo mymr khmr talu lisu tibt mong nkoo vaii sym",
+  tabs,
 );
 
 await show("yugothic");
@@ -179,7 +302,7 @@ try {
   await sleep(500);
   await js(`A('[data-font-tabs] button')[0].click(); await W(300); return 0;`);
   const small = await lookAt();
-  check("การ์ดเลือกฟอนต์ที่ 1280 × 800 ปุ่มดูฟอนต์ไม่ทับชื่อตัวอย่าง", small.ปุ่ม === 12 && !small.ทับชื่อ, small);
+  check("การ์ดเลือกฟอนต์ที่ 1280 × 800 ปุ่มดูฟอนต์ไม่ทับชื่อตัวอย่าง", small.ปุ่ม === 22 && !small.ทับชื่อ, small);
   await shot("cards");
   await js(`A('[data-font-tabs] button')[1].click(); await until(() => $('[data-fs-pick]')); return 0;`);
   for (const id of ["sarabun", "roboto", "fraunces", "plex"]) {

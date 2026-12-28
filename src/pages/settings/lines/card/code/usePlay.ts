@@ -8,13 +8,14 @@ const TICK = 30;
 const rate = (size: number) => Math.max(4, Math.round(size / (30_000 / TICK)));
 const OFF = { p: "", at: -1, run: false };
 
-export function usePlay(p: string, lines: Line[]) {
+/** shown แท็บโค้ดเปิดอยู่ไหม สลับไปแท็บอื่นแล้วพักไว้ กลับมาพิมพ์ต่อ */
+export function usePlay(p: string, lines: Line[], shown: boolean) {
   /** at พิมพ์ไปถึงตัวที่เท่าไหร่ */
   const [play, setPlay] = useState(OFF);
   const on = play.p === p && play.at >= 0,
-    run = on && play.run,
+    run = on && play.run && shown,
     size = useMemo(() => sizeOf(lines), [lines]);
-  const shown = useMemo(() => (on ? typedTo(lines, play.at) : lines), [lines, on, play.at]);
+  const typed = useMemo(() => (on ? typedTo(lines, play.at) : lines), [lines, on, play.at]);
   useEffect(() => {
     if (!run) return;
     const t = setInterval(() => setPlay((x) => (x.at >= size ? OFF : { ...x, at: x.at + rate(size) })), TICK);
@@ -24,7 +25,7 @@ export function usePlay(p: string, lines: Line[]) {
     on,
     run,
     at: play.at,
-    shown,
+    shown: typed,
     toggle: () => setPlay(on ? { ...play, run: !play.run } : { p, at: 0, run: true }),
     stop: () => setPlay(OFF),
   };

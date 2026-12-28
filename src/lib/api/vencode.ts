@@ -182,6 +182,8 @@ export type EncodeResult = {
   /** ต้นฉบับมีจุดเสีย ภาพหรือเสียงในไฟล์ใหม่เสียตรงนั้น */
   damaged: boolean;
   took: number;
+  /** แรมสูงสุดของตัวเข้ารหัส ไบต์ · ศูนย์คือไม่รู้ */
+  ram: number;
   commands: string[];
   encoder: string;
   notes: string[];

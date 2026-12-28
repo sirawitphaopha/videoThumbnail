@@ -119,7 +119,11 @@ fn encode_as(
     let tracks = tracks::resolve(job, &src, video.container);
     let (dir, stem) = place(job, &src).map_err(other)?;
     let need = size::need_bytes(&video, job, &tracks, cx.expect);
-    check_space(need, &dir, &untouched)?;
+    check_space(need, &dir, &untouched).map_err(|mut p| {
+        p.detail
+            .extend(split.and_then(|s| segment::holding(&dir, s.id)));
+        p
+    })?;
     let scratch = Scratch::new(&dir, &stem, cx.work).map_err(other)?;
     setup::ready(&mut video, job, cx, &scratch, job.cut)?;
     let video = video;
@@ -189,6 +193,7 @@ fn deliver(
         duration: done.checked.duration,
         frames: done.checked.frames,
         damaged: done.damaged,
+        ram: done.ram,
         took: took(w),
         commands,
         encoder: done.encoder,
@@ -262,6 +267,7 @@ struct Made {
     checked: verify::Checked,
     encoder: String,
     damaged: bool,
+    ram: u64,
 }
 
 fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made, ApplyProblem> {
@@ -305,6 +311,7 @@ fn stages(w: &Work, job: &EncodeJob, commands: &mut Vec<String>) -> Result<Made,
         path,
         checked,
         encoder: picture.encoder,
+        ram: picture.ram,
         damaged: picture.damaged || sounds.iter().any(|s| s.damaged),
     })
 }

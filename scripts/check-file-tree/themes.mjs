@@ -45,11 +45,44 @@ function readable() {
   });
 }
 
+/** ฟอนต์ที่จอวาดจริงของชื่อไฟล์ ต่อธีม (BUGS ข้อ 1305) · ธีมตามโปรแกรมใช้ Sarabun หน้านี้ไม่ได้โหลดฟอนต์นั้น */
+const FONTS = {
+  "Segoe UI": "vscode monokai",
+  Inter: "darcula finder",
+  Tahoma: "folders",
+  "Microsoft Sans Serif": "win",
+  Consolas: "md mdk github dracula nord catppuccin gruvbox solarized cmd",
+  "DejaVu Sans Mono": "terminal",
+  "Cascadia Mono": "nvim nvimgreen nvimtree",
+  "WebPlus IBM VGA 8x16": "commander",
+  VT323: "crt",
+};
+async function drawnFonts(p) {
+  const c = await p.context().newCDPSession(p),
+    out = {};
+  await c.send("DOM.enable");
+  await c.send("CSS.enable");
+  const { root } = await c.send("DOM.getDocument");
+  for (const id of Object.values(FONTS).flatMap((x) => x.split(" "))) {
+    const { nodeId } = await c.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: `[data-mock-theme=${id}] .ft-file`,
+    });
+    out[id] = (await c.send("CSS.getPlatformFontsForNode", { nodeId })).fonts.map((x) => x.familyName).join();
+  }
+  return out;
+}
+
 export async function themeChecks({ browser, BASE, open, check, shot }) {
   const p = await browser.newPage({ viewport: { width: 1880, height: 1000 } });
   await p.goto(`${BASE}file-tree-themes.html`);
   await p.waitForSelector("[data-mock-theme=crt] .ft-row", { timeout: 60000 });
   await p.evaluate(() => document.fonts.ready);
+  const drawn = await drawnFonts(p),
+    off = Object.entries(FONTS).flatMap(([name, ids]) =>
+      ids.split(" ").flatMap((id) => (drawn[id].startsWith(name) ? [] : [[id, name, drawn[id]]])),
+    );
+  check("ชื่อไฟล์ในทุกธีมวาดด้วยฟอนต์ของโปรแกรมต้นทาง", !off.length && Object.keys(drawn).length === 21, off);
   await p.mouse.move(1, 1);
   await p.waitForTimeout(500);
   const all = await p.evaluate(readable);

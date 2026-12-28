@@ -47,7 +47,10 @@
 .javact-grid.only.size-l {
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 }
+/* การ์ดที่อยู่นอกจอไม่จัดวางไม่วาด เปิดหน้าที่มีหลายร้อยคนไม่หน่วง ความสูงที่จองจำจากครั้งที่เห็นล่าสุด (BUGS ข้อ 1329) */
 .javact-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
   display: flex;
   flex-direction: column;
   border-radius: 12px;

@@ -339,7 +339,14 @@ const tabClick = async (v) => {
 const BOOK = (s) => `document.querySelector(${JSON.stringify(`[data-movie^="${s}"]`)})`;
 const pickBook = async (s) => {
   // สลับมุมมองแล้วปกยังวาดไม่เสร็จ รอให้ขึ้นจอก่อน (BUGS ข้อ 840.2)
-  await waitFor(`return !!${BOOK(s)}`);
+  await waitFor(`return !!document.querySelector('[data-movie]')`);
+  // ชั้นวางวาดเฉพาะแถวใกล้จอ ปกที่อยู่ไกลต้องเลื่อนไปหา ถึงท้ายแล้ววนขึ้นต้น (BUGS ข้อ 1288.1)
+  await waitFor(`const b = ${BOOK(s)};
+    if (b) { b.scrollIntoView({ block: "center" }); return true; }
+    let e = document.querySelector("[data-movie]");
+    while (e && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
+    if (e) e.scrollTop = e.scrollTop + e.clientHeight >= e.scrollHeight - 2 ? 0 : e.scrollTop + e.clientHeight * 0.8;
+    return false;`);
   // กดปกที่เลือกอยู่แล้วแผงจะปิด
   if (!(await q(`return ${BOOK(s)}.classList.contains('sel') && !!document.querySelector('[data-detail]')`)))
     await c.evaluate(`${BOOK(s)}.click()`);

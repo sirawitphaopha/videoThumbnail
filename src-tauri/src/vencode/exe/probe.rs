@@ -208,7 +208,8 @@ fn ask(path: &Path, option: &str, cx: &Ctx, patience: Duration) -> Result<Vec<St
                 patience.as_secs()
             )));
         }
-        End::Done(log) => log,
+        // ถามวิธีใช้ ตัวเข้ารหัสบางตัวตอบทางช่องข้อผิดพลาด
+        End::Clean(log) | End::Flawed(log) => log,
         End::Failed(f) => {
             if let Some(why) = f.code.and_then(|c| never_started(&name, c)) {
                 return Err(No::Why(why));

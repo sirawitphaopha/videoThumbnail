@@ -73,16 +73,20 @@ impl Round<'_> {
         if !matches!(end, End::Cancelled) && free_space(cwd) < FULL {
             return Err(full(cwd));
         }
-        let End::Done(log) = end else {
-            return Ok(Ran {
-                end,
-                progress,
-                after: vec![],
-            });
+        // จุดเสียของต้นฉบับอยู่ใน log ไปถึงคนเรียกพร้อมผล
+        let log = match end {
+            End::Clean(log) | End::Flawed(log) => log,
+            End::Failed(_) | End::Cancelled => {
+                return Ok(Ran {
+                    end,
+                    progress,
+                    after: vec![],
+                });
+            }
         };
         if !self.pass.writes_video() || progress.frame == 0 {
             return Ok(Ran {
-                end: End::Done(log),
+                end: End::finished(log),
                 progress,
                 after: vec![],
             });
@@ -165,19 +169,23 @@ impl Round<'_> {
             after.push(scratch.readable(&command_text(step.tool, &step.args)));
             let args: Vec<OsString> = step.args.into_iter().map(OsString::from).collect();
             let end = proc::run(cx, cwd, step.tool, &args, &mut heard)?;
-            if !matches!(end, End::Done(_)) {
-                return Ok(Ran {
-                    end,
-                    progress,
-                    after,
-                });
+            match end {
+                // ตัวตรวจถอดไฟล์ใหม่ทุกเฟรม ห่อแล้วเสียจับได้ที่นั่น
+                End::Clean(_) | End::Flawed(_) => {}
+                End::Failed(_) | End::Cancelled => {
+                    return Ok(Ran {
+                        end,
+                        progress,
+                        after,
+                    });
+                }
             }
             // ไฟล์ที่ใช้แล้วลบทันที ที่ว่างที่เผื่อไว้พอสำหรับสองชุดพร้อมกันเท่านั้น
             let used = if i == 0 { raw } else { HALFWAY };
             let _ = std::fs::remove_file(cwd.join(used));
         }
         Ok(Ran {
-            end: End::Done(log),
+            end: End::finished(log),
             progress,
             after,
         })

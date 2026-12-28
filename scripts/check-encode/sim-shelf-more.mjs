@@ -75,6 +75,8 @@ export function simShelfMore(S) {
         `mkvmerge -o "${item.path}" "${item.path}.partial.mkv" --no-video "${item.src}"`,
       ],
       encoder: `${codec.label} 4.1+1`,
+      // รายการเก่าแปลงก่อนมีการจดแรม
+      ram: old ? 0 : 1_321_205_760,
       started: item.at - item.took * 1000,
       finished: item.at,
       before: old

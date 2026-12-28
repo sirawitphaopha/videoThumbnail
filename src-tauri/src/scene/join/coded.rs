@@ -3,6 +3,7 @@
 //! ไม่ถอดทุกฉากมาพักเป็นไฟล์เดียวก่อน ภาพที่ไม่บีบของฉากรวมสิบนาทีใหญ่ราว 27 GB
 use crate::vencode::args::words;
 use crate::vencode::choice::SoundMode;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -10,7 +11,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 
 use super::super::cut::check::{times, wrong};
-use super::super::cut::copy::{attach, ffmpeg, text};
+use super::super::cut::copy::{Grumbles, attach, ffmpeg, text};
 use super::super::cut::film::parts_of;
 use super::super::cut::{source_of, told};
 use super::super::shots::Miss;
@@ -107,6 +108,7 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
         cx,
         scratch: &scratch,
         takes: &takes,
+        notes: RefCell::default(),
     };
     let mut made = desk.code_all(jobs)?;
     let pieces = desk.pieces(&made)?;
@@ -130,13 +132,19 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
         notes.append(&mut one.notes);
     }
     notes.append(&mut end.notes);
+    let mut sound = desk.notes.take();
+    let hurt = !sound.is_empty();
+    notes.append(&mut sound);
     let mut seen = std::collections::HashSet::new();
     notes.retain(|note| seen.insert(note.clone()));
+    // เสียงที่ถอดแล้วแปลงใหม่ จุดเสียหายไปจากไฟล์ ดูจากไฟล์ใหม่อย่างเดียวไม่มีทางรู้
+    let damaged = made.iter().any(|m| m.damaged) || hurt;
     let mut commands: Vec<String> = made.iter().flat_map(|m| m.commands.clone()).collect();
     commands.append(&mut end.commands);
     Ok(EncodeResult {
         src_size: first.size,
-        damaged: made.iter().any(|m| m.damaged),
+        damaged,
+        ram: made.iter().map(|m| m.ram).max().unwrap_or(0),
         took: started.elapsed().as_secs_f64(),
         encoder: made.first().map(|m| m.encoder.clone()).unwrap_or_default(),
         commands,
@@ -179,6 +187,8 @@ struct Desk<'a> {
     cx: &'a Ctx<'a>,
     scratch: &'a Scratch,
     takes: &'a [Take<'a>],
+    /// เรื่องที่ต้องบอกผู้ใช้ซึ่งเจอระหว่างต่อเสียง
+    notes: RefCell<Vec<String>>,
 }
 
 impl Desk<'_> {
@@ -265,11 +275,16 @@ impl Desk<'_> {
             for (n, (take, piece)) in self.takes.iter().zip(pieces).enumerate() {
                 self.stopped()?;
                 self.show("กำลังต่อเสียง", n as f64 / pieces.len() as f64 * 4.0);
-                sounds.push(Piece {
-                    file: sound::cut(voices, (n, take, piece.seconds), seams, at)
-                        .map_err(missed)?,
-                    seconds: piece.seconds,
-                });
+                let (file, Grumbles(flaws)) =
+                    sound::cut(voices, (n, take, piece.seconds), seams, at).map_err(missed)?;
+                if flaws > 0 {
+                    self.notes.borrow_mut().push(format!(
+                        "เสียงของฉากที่ {} มีจุดเสียตั้งแต่ต้นฉบับ {flaws} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน",
+                        n + 1
+                    ));
+                }
+                let seconds = piece.seconds;
+                sounds.push(Piece { file, seconds });
             }
         }
         self.show("กำลังต่อฉาก", 4.0);
@@ -307,7 +322,8 @@ impl Desk<'_> {
         a.extend(words("-f matroska"));
         a.push(text(&out));
         let seconds = pieces.iter().map(|p| p.seconds).sum();
-        ffmpeg(&a, seconds, at, &|_| {}).map_err(missed)?;
+        // จุดเสียของเสียงนับไปแล้วทีละฉาก ที่ต่อตรวจทุกรอยต่อในบรรทัดถัดไป
+        let Grumbles(_) = ffmpeg(&a, seconds, at, &|_| {}).map_err(missed)?;
         paste::check(self.cx.tools, pieces, &out).map_err(missed)?;
         Ok(out)
     }

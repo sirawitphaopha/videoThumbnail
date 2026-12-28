@@ -56,6 +56,14 @@ export async function typed({ t, check, add, spec, films }) {
   for (const extra of ["-crf:v 10", "-vframes 100", "-s 1280x720", "-maxrate 5M"])
     check(`ข้อ 34 ${extra} ไม่ให้เริ่ม และบอกเหตุ`, (await ask(extra)).length === 1, await ask(extra));
   check("ข้อ 34 -bf 3 ยังใช้ได้", !(await ask("-bf 3")).length, await ask("-bf 3"));
+  // ตัวเข้ารหัสที่ทิ้งเฟรมนิ่ง เตือนก่อนเริ่มแต่ยังเริ่มได้ (BUGS ข้อ 1290)
+  const theora = { ...job.spec.video, encoder: "theora", params: {} },
+    told = await t.invoke("venc_check", { job: { ...job, spec: { ...job.spec, video: theora } } });
+  check(
+    "เลือก Theora แล้วเตือนเรื่องภาพนิ่งก่อนเริ่ม",
+    told.some((p) => !p.block && p.text.includes("ภาพนิ่ง")),
+    told,
+  );
 }
 
 /** ข้อ 35 ไฟล์ทีวีที่เวลาเริ่มไกลจากศูนย์ และเฟรมเรตเปลี่ยนครึ่งหลัง ต้องรู้ตั้งแต่อ่านไฟล์ */

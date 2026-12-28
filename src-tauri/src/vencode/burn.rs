@@ -171,7 +171,10 @@ fn extract(
         ..Step::default()
     });
     match proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |_| {}).map_err(bad)? {
-        End::Done(_) => std::fs::read(&out).map_err(|e| bad(format!("อ่านซับที่ดึงออกมาไม่ได้ {e}"))),
+        // จุดเสียของต้นฉบับ ขั้นเข้ารหัสอ่านไฟล์เดียวกันแล้วนับและบอกเอง
+        End::Clean(_) | End::Flawed(_) => {
+            std::fs::read(&out).map_err(|e| bad(format!("อ่านซับที่ดึงออกมาไม่ได้ {e}")))
+        }
         End::Cancelled => Err(cancelled(UNTOUCHED, None)),
         End::Failed(why) => Err(bad(why.line())),
     }

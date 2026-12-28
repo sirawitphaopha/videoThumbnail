@@ -121,13 +121,13 @@ impl Film {
         args.extend(words("-an -sn -dn -fps_mode passthrough -f null -"));
         let (got, end) = proc::decoded(w.cx, w.scratch.cwd(), &args).map_err(Halt::Unfit)?;
         match end {
-            End::Done(_) => {}
+            // เฟรมครบแต่ถอดแล้วบ่น ท่อนสุดท้ายนับจุดเสียให้เอง
+            End::Clean(_) | End::Flawed(_) => {}
             End::Cancelled => return Err(Halt::Problem(w.stopped())),
             // ทำรวดเดียวจะบอกเหตุผลที่ตรงกว่า
             End::Failed(why) => return Err(Halt::Unfit(why.line())),
         }
         let want = (self.times.len() - from) as u64;
-        // เฟรมครบแต่ถอดแล้วบ่น ท่อนสุดท้ายนับจุดเสียให้เอง
         if got != want {
             return Err(Halt::Unfit("ต้นฉบับเสียหรือขาดตรงท้ายเรื่อง".into()));
         }
@@ -258,7 +258,8 @@ fn changes(cx: &Ctx, cwd: &Path, src: &SourceInfo, [from, to]: [f64; 2]) -> Vec<
     });
     // เวลาที่ ffmpeg บอกนับจากจุดที่เริ่มอ่าน
     match ran {
-        Ok(End::Done(_)) => found.into_iter().map(|t| from + t).collect(),
+        // หาจุดตัด ไม่เจอก็ใช้เฟรมหลักแทน
+        Ok(End::Clean(_) | End::Flawed(_)) => found.into_iter().map(|t| from + t).collect(),
         _ => vec![],
     }
 }

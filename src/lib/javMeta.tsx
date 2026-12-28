@@ -1,7 +1,7 @@
 /* สถานะกลางของข้อมูลหนังผู้ใหญ่ (AppData/jav_meta.json) ใช้ร่วมกันระหว่างชั้นวาง แผงรายละเอียด และหน้าต่างแก้ข้อมูล */
 import { useEffect, useState } from "react";
 import { javApi, pickSave, type Actress, type JavMeta } from "./api";
-import { aliasKey, canonActress, romajiOf, setAliasMeta, setAliasProfiles } from "./actressAlias";
+import { aliasTable, aliasKey, canonActress, romajiOf, setAliasMeta, setAliasProfiles } from "./actressAlias";
 import { PROFILES_CHANGED } from "./actressProfiles";
 // ส่งต่อให้ตัวตรวจตั้งตัวสะกดผ่านไฟล์เดียวกับที่ actressLabel ใช้ (ระบบจำลองโหลดไฟล์ที่เพิ่งแก้เป็นสองชุดได้)
 export { setRomajiStyle } from "./actressAlias";
@@ -78,14 +78,20 @@ export function toggleFavActress(favs: string[] | undefined, name: string): stri
   return cur.some((x) => normAct(x) === k) ? cur.filter((x) => normAct(x) !== k) : [...cur, clean];
 }
 
+/** รูปของแต่ละคนตามกลุ่มชื่อ จำต่อชุดค่าตั้ง การ์ดหลายร้อยใบถามพร้อมกันไม่ไล่ใหม่ทุกใบ (BUGS ข้อ 1329) */
+const photoIndex = new WeakMap<object, { table: object; byKey: Map<string, string> }>();
 export function getActressPhoto(photos: Record<string, string> | undefined, name: string): string | undefined {
   if (!photos) return undefined;
-  const k = normAct(name);
-  if (!k) return undefined;
-  for (const [key, val] of Object.entries(photos)) {
-    if (normAct(key) === k && val) return val;
+  const k = normAct(name),
+    table = aliasTable();
+  let kept = photoIndex.get(photos);
+  if (kept?.table !== table) {
+    const byKey = new Map<string, string>();
+    for (const [key, val] of Object.entries(photos)) if (val && !byKey.has(normAct(key))) byKey.set(normAct(key), val);
+    kept = { table, byKey };
+    photoIndex.set(photos, kept);
   }
-  return undefined;
+  return k ? kept.byKey.get(k) : undefined;
 }
 
 export function withActressPhoto(

@@ -34,6 +34,25 @@ pub struct Log {
     pub lost_refs: u64,
     /// ข้อผิดพลาดของตัวถอดเสียง นับอยู่ใน error_count ด้วย
     pub of_sound: u64,
+    /// แรมสูงสุดที่ ffmpeg จองไว้ตลอดงาน ไบต์ · ศูนย์คือไม่ได้บอก
+    pub ram: u64,
+}
+
+/// ให้ ffmpeg บอกแรมสูงสุดของตัวเองตอนจบ ถาม Windows เองต้องใช้โค้ด unsafe (AUDIT encode ข้อ 107)
+/// ไม่มีผลกับไฟล์ จึงไม่อยู่ในคำสั่งที่บอกผู้ใช้
+const TELL_RAM: &str = "-benchmark";
+
+/// บรรทัดที่ได้จาก TELL_RAM · ไม่ใช่เรื่องของงาน ไม่เก็บในบันทึก
+fn bench(line: &str) -> Option<&str> {
+    line.strip_prefix("[info] ")
+        .unwrap_or(line)
+        .strip_prefix("bench: ")
+}
+
+/// ไบต์จาก maxrss=311364KiB
+fn most_ram(said: &str) -> Option<u64> {
+    let kib = said.trim().strip_prefix("maxrss=")?.strip_suffix("KiB")?;
+    kib.parse::<u64>().ok()?.checked_mul(1024)
 }
 
 /// หนังจากแผ่นเข้ารหัสแบบ open GOP เริ่มถอดกลางเรื่องแล้วภาพก่อนจุดเริ่มอ้างถึงภาพที่ไม่ได้อ่าน ภาพพวกนั้นถูกทิ้งอยู่แล้ว
@@ -66,6 +85,10 @@ pub(super) fn is_sound(line: &str) -> bool {
 
 impl Log {
     pub(super) fn add(&mut self, line: String) {
+        if let Some(said) = bench(&line) {
+            self.ram = self.ram.max(most_ram(said).unwrap_or(0));
+            return;
+        }
         let bad = line.contains("[error]") || line.contains("[fatal]");
         if bad && !is_time_note(&line) {
             self.error_count += 1;
@@ -150,10 +173,25 @@ fn without_level(line: &str) -> String {
         .to_string()
 }
 
+/// 🔴 สำเร็จแยกเป็นสองแบบ เครื่องมือจบรหัสสำเร็จทั้งที่บ่นไว้ได้ ลืมตัดสินแบบที่สองคอมไพเลอร์ไม่ให้ผ่าน (AUDIT encode ข้อ 109)
+/// ข้ามได้ แต่ต้องเขียนให้เห็นว่าตั้งใจและเพราะอะไร
 pub enum End {
-    Done(Log),
+    Clean(Log),
+    /// จบสำเร็จแต่มีข้อผิดพลาดระหว่างทาง ดู error_count กับ errors
+    Flawed(Log),
     Failed(Failure),
     Cancelled,
+}
+
+impl End {
+    /// จบรหัสสำเร็จ
+    pub(super) fn finished(log: Log) -> Self {
+        if log.error_count == 0 {
+            Self::Clean(log)
+        } else {
+            Self::Flawed(log)
+        }
+    }
 }
 
 /// สูงสุดเท่าเครื่องมืออื่นของโปรแกรม ห้ามสูงกว่า · ตัวเข้ารหัสกินทุกคอร์ ถ้าสูงกว่าแล้วตัวอื่นไม่ได้คิวซีพียูเลย
@@ -190,9 +228,6 @@ fn pump(
     })
 }
 
-/// วัดกับงานสั้น 48 เฟรมตอนเครื่องเต็ม ว่างราวหนึ่งในห้าครั้ง หกครั้งติดกันแทบไม่เกิด
-const EMPTY_TRIES: usize = 6;
-
 /// รันจนจบ on_line ได้ทุกบรรทัดของช่องผลปกติ · กดหยุดแล้วฆ่าเครื่องมือภายในหนึ่งในสิบวินาที
 pub fn run(
     cx: &Ctx,
@@ -201,21 +236,31 @@ pub fn run(
     args: &[impl AsRef<OsStr>],
     on_line: &mut dyn FnMut(&str),
 ) -> Result<End, String> {
-    for _ in 1..EMPTY_TRIES {
-        let end = once(cx, cwd, tool, args, on_line)?;
-        match &end {
-            End::Done(log) if came_out_empty(args, log) => clear_empty(cwd, args),
-            _ => return Ok(end),
+    let args: Vec<&OsStr> = args.iter().map(AsRef::as_ref).collect();
+    let end = once(cx, cwd, tool, &args, on_line)?;
+    match &end {
+        End::Clean(log) | End::Flawed(log) if came_out_empty(&args, log) => {
+            clear_empty(cwd, &args);
+            once(cx, cwd, tool, &one_thread(&args), on_line)
         }
+        _ => Ok(end),
     }
-    once(cx, cwd, tool, args, on_line)
 }
 
-/// vvenc ใน ffmpeg 9.1 เครื่องเต็มแล้วงานที่สั้นกว่าราว 80 เฟรมบางครั้งไม่คืนเฟรมออกมาเลย ทั้งที่รับไปครบและจบรหัสสำเร็จ
-/// ทำใหม่แล้วได้ ลดเธรดไม่ช่วย (BUGS ข้อ 1164 · 24 ธ.ค. 2569)
+/// vvenc ใน ffmpeg 9.1 เครื่องเต็มแล้วงานที่สั้นกว่าราว 80 เฟรมไม่คืนเฟรมออกมาเลย ทั้งที่รับไปครบและจบรหัสสำเร็จ (BUGS ข้อ 1164)
+/// 48 เฟรม ทำพร้อมกันสามงาน ว่าง 7 ใน 9 ครั้ง ทำซ้ำแบบเดิมจึงว่างซ้ำได้ · เธรดเดียว ทำพร้อมกันหกงาน ว่าง 0 ใน 30 ครั้ง (BUGS ข้อ 1291 · 28 ธ.ค. 2569)
 fn came_out_empty(args: &[impl AsRef<OsStr>], log: &Log) -> bool {
     args.iter().any(|a| a.as_ref() == "libvvenc")
         && log.lines().any(|l| l.contains("nothing was encoded"))
+}
+
+/// งานที่ว่างได้สั้นมาก เธรดเดียวจึงไม่ช้า · ไฟล์ปลายทางเป็นคำสุดท้ายเสมอ ตัวเลือกต้องอยู่ก่อน
+fn one_thread<'a>(args: &[&'a OsStr]) -> Vec<&'a OsStr> {
+    let (out, rest) = args
+        .split_last()
+        .map_or((None, args), |(o, r)| (Some(*o), r));
+    let one = ["-threads", "1"].map(OsStr::new);
+    rest.iter().copied().chain(one).chain(out).collect()
 }
 
 /// คำสั่งไม่เขียนทับไฟล์ใด ไฟล์ที่มีแต่หัวต้องเอาออกก่อนทำใหม่ · ffmpeg เพิ่งสร้างเองรอบนี้ ถ้ามีอยู่ก่อนมันไม่เริ่ม
@@ -235,6 +280,8 @@ fn once(
     args: &[impl AsRef<OsStr>],
     on_line: &mut dyn FnMut(&str),
 ) -> Result<End, String> {
+    let own = (tool == "ffmpeg").then_some(OsStr::new(TELL_RAM));
+    let args = own.into_iter().chain(args.iter().map(AsRef::as_ref));
     let mut child = tool_command(cx.tools, tool, args)
         .current_dir(cwd)
         .creation_flags(CREATE_NO_WINDOW | priority_class(cx.priority))
@@ -286,7 +333,7 @@ fn once(
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     Ok(if tool_succeeded(tool, &status) {
-        End::Done(log)
+        End::finished(log)
     } else {
         End::Failed(Failure::of(tool, &log, &status))
     })

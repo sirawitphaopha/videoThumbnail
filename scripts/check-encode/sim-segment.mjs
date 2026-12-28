@@ -68,9 +68,19 @@ export function simSegment(S) {
   /** ช่องของงานที่เปลี่ยนแล้วท่อนเดิมใช้ไม่ได้ เสียงกับซับไม่เกี่ยว */
   const keyOf = ({ src, spec, cut, crop, burn, zones }) =>
     JSON.stringify([src, spec.video, spec.picture, cut, crop, burn, zones]);
-  const summary = ({ total, done, bytes }) => {
+  /** ประโยคเดียวกับ EDITED ใน vencode/queue/parts.rs */
+  const EDITED = "แก้ค่าของภาพหลังทำค้างไว้";
+  /** aside คือชุดก่อนหน้าที่ยังเก็บไว้จนไฟล์ใหม่ผ่าน */
+  const summary = ({ key, total, done, bytes, aside = 0 }, item) => {
     const next = Array.from({ length: total }, (_, i) => i).find((i) => !done.includes(i));
-    return { done: done.length, total, bytes, ...(S.segNext && next !== undefined ? { next: next + 1 } : {}) };
+    return {
+      done: done.length,
+      total,
+      bytes,
+      stale: item && key !== keyOf(item.job) ? EDITED : null,
+      old: aside,
+      ...(S.segNext && next !== undefined ? { next: next + 1 } : {}),
+    };
   };
 
   // ---------- เดินงาน (sim-queue.mjs เรียก)
@@ -111,12 +121,17 @@ export function simSegment(S) {
     if (item.bad || !S.segmentPlan(item.job).on) return S.dropParts(item.id);
     if (old && !fits) {
       notes.set(item.id, "เริ่มทำใหม่ทั้งเรื่อง เพราะไฟล์ต้นฉบับเปลี่ยนไปจากตอนที่ทำค้าง");
-      S.dropParts(item.id);
     }
     const sizes = sizesOf(item),
       kept = fits ? old.done : [];
     live.set(item.id, { sizes, kept, rows: [] });
-    S.parts[item.id] = { key: keyOf(item.job), total: sizes.length, done: kept, bytes: fits ? old.bytes : 0 };
+    S.parts[item.id] = {
+      key: keyOf(item.job),
+      total: sizes.length,
+      done: kept,
+      bytes: fits ? old.bytes : 0,
+      aside: fits ? old.aside : (old?.bytes ?? 0) + (old?.aside ?? 0),
+    };
     save();
     if (kept.length) S.pct.set(item.id, FROM + ((TO - FROM) * sum(kept.map((i) => sizes[i]))) / sum(sizes));
   };
@@ -148,8 +163,8 @@ export function simSegment(S) {
       if (notes.has(item.id)) item.result.notes.push(notes.get(item.id));
       return S.dropParts(item.id);
     }
-    if (!mine.done.length) return S.dropParts(item.id);
-    item.segments = summary(mine);
+    if (!mine.done.length && !mine.aside) return S.dropParts(item.id);
+    item.segments = summary(mine, item);
     if (item.state === "stop") item.problem.detail[0] = `เก็บท่อนที่เสร็จแล้วไว้ ${mine.done.length} จาก ${mine.total} ท่อน`;
   };
   S.dropParts = (id) => {
@@ -167,7 +182,7 @@ export function simSegment(S) {
   S.open = () => {
     open();
     for (const i of S.queue.items)
-      if (S.parts[i.id]?.done.length && i.state !== "done") i.segments = summary(S.parts[i.id]);
+      if (S.parts[i.id]?.done.length && i.state !== "done") i.segments = summary(S.parts[i.id], i);
     seedParts();
   };
   S.load = (seed) => {
@@ -216,10 +231,8 @@ export function simSegment(S) {
       const picture = ["spec", "crop", "burn", "zones"].some((k) => a[k] !== undefined);
       for (const item of a.ids.map(byId).filter(Boolean)) {
         if (a.segments) item.job.segments = a.segments;
-        if (picture && S.parts[item.id]?.key !== keyOf(item.job)) {
-          S.dropParts(item.id);
-          delete item.segments;
-        }
+        // ท่อนอยู่ต่อจนไฟล์ใหม่ผ่าน แก้ค่ากลับแล้วทำต่อได้อีก
+        if (picture && item.segments && S.parts[item.id]) item.segments = summary(S.parts[item.id], item);
       }
       S.changed();
     },

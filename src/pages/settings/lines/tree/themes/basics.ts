@@ -24,7 +24,7 @@ export const BASICS: Theme[] = [
     guide: "line",
     fold: "chevron",
     icon: "line",
-    font: "font",
+    font: "app",
     byRole: true,
     stripe: "color-mix(in srgb, var(--accent-soft) 38%, var(--win))",
     c: {
@@ -48,7 +48,7 @@ export const BASICS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "none",
-    font: "mono",
+    font: "consolas",
     slash: true,
     hash: true,
     c: {
@@ -69,7 +69,7 @@ export const BASICS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "none",
-    font: "mono",
+    font: "consolas",
     slash: true,
     hash: true,
     c: {
@@ -90,7 +90,7 @@ export const BASICS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "solid",
-    font: "mono",
+    font: "consolas",
     bar: "github",
     slash: true,
     c: {
@@ -112,7 +112,7 @@ export const BASICS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "none",
-    font: "mono",
+    font: "menlo",
     bar: "mac",
     slash: true,
     hash: true,
@@ -134,7 +134,7 @@ export const BASICS: Theme[] = [
     guide: "none",
     fold: "chevron",
     icon: "line",
-    font: "mono",
+    font: "cascadia",
     lineNo: "abs",
     c: {
       bg: "#222436",
@@ -155,7 +155,7 @@ export const BASICS: Theme[] = [
     guide: "none",
     fold: "none",
     icon: "solid",
-    font: "mono",
+    font: "cascadia",
     lineNo: "rel",
     foot: "vim",
     c: {
@@ -178,7 +178,7 @@ export const BASICS: Theme[] = [
     guide: "none",
     fold: "chevron",
     icon: "solid",
-    font: "mono",
+    font: "cascadia",
     sharp: true,
     c: {
       bg: "#000000",

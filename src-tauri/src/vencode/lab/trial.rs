@@ -112,10 +112,11 @@ pub fn encode(
         };
         let ran = order.run(cx, &scratch, &mut heard).map_err(bad)?;
         match ran.end {
-            End::Done(_) if ran.progress.frame == 0 && pass.writes_video() => {
+            End::Clean(_) | End::Flawed(_) if ran.progress.frame == 0 && pass.writes_video() => {
                 return Err(bad(format!("ลองที่ {:.0} วินาทีแล้วไม่ได้ภาพ", spot[0])));
             }
-            End::Done(_) => {}
+            // ต้นฉบับเสียตรงช่วงที่ลอง คะแนนเทียบกับภาพที่ถอดได้แบบเดียวกัน
+            End::Clean(_) | End::Flawed(_) => {}
             End::Cancelled => return Err(cancelled(UNTOUCHED, None)),
             End::Failed(failure) => return Err(bad(order.why(failure).line())),
         }

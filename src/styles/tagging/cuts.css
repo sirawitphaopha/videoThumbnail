@@ -1,4 +1,4 @@
-/* เส้นแบ่งซีน บนแถวเหนือแถบภาพและบนแผนที่ (pages/tagging/CutLines.tsx MapRow.tsx BUGS ข้อ 1231) */
+/* เส้นแบ่งซีน บนแถวเหนือแถบภาพและบนแผนที่ (pages/tagging/Dock.tsx MapRow.tsx BUGS ข้อ 1231) */
 .tg-cut {
   position: absolute;
   z-index: 2;

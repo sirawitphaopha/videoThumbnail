@@ -604,7 +604,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       <div class="enc"><b>opusenc</b><span>Opus</span><span>libopus 1.6.1 · แนบมากับโปรแกรม</span><span class="pill ok">พร้อมใช้งาน</span></div>
       <div class="enc"><b>lame</b><span>MP3</span><span>3.100 · แนบมากับโปรแกรม</span><span class="pill ok">พร้อมใช้งาน</span></div>
       <div class="enc"><b>wavpack</b><span>WavPack</span><span>5.9.0 · แนบมากับโปรแกรม</span><span class="pill ok">พร้อมใช้งาน</span></div>
-      <div class="enc"><b>qaac</b><span>AAC · ALAC</span><span>3.07 · โฟลเดอร์ตัวแปลง</span><span class="pill ok">พร้อมใช้งาน</span></div>
+      <div class="enc"><b>qaac</b><span>AAC · ALAC</span><span>3.09 · โฟลเดอร์ตัวแปลง</span><span class="pill ok">พร้อมใช้งาน</span></div>
       <div class="enc"><b>fdkaac</b><span>AAC · HE-AAC</span><span>ไม่เจอในโฟลเดอร์</span><span class="pill in">ยังไม่ได้ใส่</span></div>
       <div class="enc"><b>MAC (Monkey's Audio)</b><span>APE</span><span>13.45 · โฟลเดอร์ตัวแปลง</span><span class="pill ok">พร้อมใช้งาน</span></div>
       <div class="enc"><b>Takc (TAK)</b><span>TAK</span><span>2.3.2 · โฟลเดอร์ตัวแปลง</span><span class="pill warn">ขาดไฟล์ประกอบ</span></div>
@@ -891,7 +891,7 @@ const CODECS = {
          ["Tuning","seg",["Auto","Music","Speech"],"บอกตัวแปลงว่าเสียงเป็นเพลงหรือเสียงพูด",
            { w:"บอกตัวแปลงว่าเสียงเป็นเพลงหรือเสียงพูด ตัวแปลงเลือกวิธีบีบให้เหมาะ", o:[["Auto","ตัวแปลงฟังแล้วเลือกเองทีละช่วง","หนังที่มีทั้งพูดและเพลงได้ผลดีทั้งคู่",""],["Music","เน้นความเที่ยงของเครื่องดนตรี","เพลงล้วนได้เสียงเต็มขึ้น","ช่วงพูดอาจไม่ชัดเท่า Speech ที่บิตเรตต่ำ"],["Speech","เน้นความชัดของเสียงพูด","เสียงบรรยาย พอดแคสต์ บิตเรตต่ำยังฟังรู้เรื่อง","ดนตรีประกอบแบนลง"]], r:"Auto · ที่บิตเรตสูงทั้งสามแบบแทบไม่ต่าง" }],
          ["Channels","dd","ตามต้นฉบับ (5.1)","จำนวนช่อง ลดเป็น 2.0 หรือช่องเดียวได้", TIP_CH, "บิตเรตรวมทุกช่องคงเดิม ขนาดไม่เปลี่ยน"]] },
-  aac: { name:"AAC", group:"เสียคุณภาพ", engines:[["qaac","ตัวของ Apple ผ่าน qaac 3.07 (โฟลเดอร์ตัวแปลง)"],["fdkaac","fdkaac (ยังไม่ได้ใส่)"],["ffmpeg","ffmpeg 9.1 (AAC-LC ของ ffmpeg)"]], mkv:true, mp4:true, ch:"7.1 ได้",
+  aac: { name:"AAC", group:"เสียคุณภาพ", engines:[["qaac","ตัวของ Apple ผ่าน qaac 3.09 (โฟลเดอร์ตัวแปลง)"],["fdkaac","fdkaac (ยังไม่ได้ใส่)"],["ffmpeg","ffmpeg 9.1 (AAC-LC ของ ffmpeg)"]], mkv:true, mp4:true, ch:"7.1 ได้",
     tip:{ w:"codec มาตรฐานของ MP4 ใช้กับ iPhone YouTube และทีวีแทบทุกรุ่น", p:"เล่นได้แทบทุกเครื่อง · ตัวของ Apple (qaac) เสียงดีมาก", c:"ตัวที่ดีต้องวางเองในโฟลเดอร์ตัวแปลง · ตัวของ ffmpeg ด้อยกว่าที่บิตเรตต่ำ", r:"ไฟล์ที่ต้องเล่นบนทีวี มือถือ หรือส่งต่อให้คนอื่น" },
     presets:[["เสียงพูด","HE-AAC CVBR 48 kbps · 2.0","ราว 22 MB ต่อชั่วโมง"],["เพลงคุณภาพดี","TVBR 91 · 2.0","ราว 85 MB ต่อชั่วโมง"],["หนัง 5.1 ดี","TVBR 91 · 5.1","ราว 160 MB ต่อชั่วโมง"],["หนัง 5.1 ดีมาก","TVBR 109 · 5.1","ราว 210 MB ต่อชั่วโมง"]], preset:2,
     adv:[["Mode","seg",["TVBR","CVBR","ABR","CBR"],"TVBR คุณภาพแปรผัน โหมดที่ Apple แนะนำ · CVBR ABR CBR ตั้งเป็นบิตเรต",

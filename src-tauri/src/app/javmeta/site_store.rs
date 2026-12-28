@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager};
 
 use super::fetch::safe_key;
 use super::page_tap::Page;
-use super::{AskedSite, JavMeta, jsonfile, names, uncensor};
+use super::{AskedSite, JavMeta, entity, jsonfile, names, uncensor};
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
@@ -112,6 +112,7 @@ fn has_japanese(s: &str) -> bool {
 /// จัดค่าให้เทียบกับคลังหลักได้ ล้างชื่อค่ายกับคำเซ็นเซอร์แบบเดียวกัน · ชื่อเรื่องอังกฤษที่ JavLibrary วางไว้ช่องชื่อต้นฉบับ ย้ายไปช่องชื่ออังกฤษ
 /// ชื่อนักแสดงเก็บตามที่เว็บเขียน ไม่ผ่านตัวแปลงชื่อ
 fn tidy(m: &mut JavMeta) {
+    entity::fix(m);
     m.studio = names::clean_studio(&m.studio);
     m.label = names::clean_studio(&m.label);
     if m.title_en.trim().is_empty()

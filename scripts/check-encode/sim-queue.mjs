@@ -75,6 +75,7 @@ export function simQueue(S) {
       duration: item.source.duration,
       frames: S.outFrames(item.job, item.source),
       took: 93.4,
+      ram: 1_321_205_760,
       commands: [`ffmpeg -i "${item.job.src}" -c:v ${codec.lib} "${path}"`],
       encoder: codec.label,
       damaged: !!S.fileOf(item.job.src).hurt,

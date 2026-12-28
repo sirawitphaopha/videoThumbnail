@@ -5,7 +5,7 @@ import { IbBack, IbNext } from "../../../../components/icons";
 import { useTipBox } from "../../../../components/infotip/useTipBox";
 import { fmt } from "../lineCalc";
 import { Icon } from "./Kin";
-import { EDGE, type Card, type Cards } from "./cardData";
+import { type Card, type Cards } from "./cardData";
 import { ic } from "./cardIcons";
 
 type Props = { c: Card; all: Cards; go: (i: number) => void };
@@ -98,9 +98,7 @@ function Folder({ dir, ...p }: Props & { dir: string }) {
             role="dialog"
             aria-label={`ไฟล์ใน ${nameOf(dir)}`}
             style={
-              pos
-                ? { top: pos.top, left: pos.left, maxHeight: pos.max + EDGE }
-                : { top: 0, left: 0, visibility: "hidden" }
+              pos ? { top: pos.top, left: pos.left, maxHeight: pos.max } : { top: 0, left: 0, visibility: "hidden" }
             }
           >
             <List

@@ -1,5 +1,5 @@
 /* หุ่นสามมิติของหน้าแดชบอร์ดนักแสดง (BUGS ข้อ 944 944.4 944.10 · three.js)
-   หุ่นลองเสื้อจาก dressForm.ts ยืดหดตามส่วนสูง อก เอว สะโพก แสงสตูดิโอ สะท้อนห้องจำลอง เงาสัมผัสพื้น
+   หุ่นจาก dressForm.ts ยืดหดตามส่วนสูง อก เอว สะโพก แสงสตูดิโอ สะท้อนห้องจำลอง เงาสัมผัสพื้น
    วงวัดรอบอก เอว สะโพก วัดจากผิวจริงของหุ่น ลอยรอบตัวพร้อมป้ายตัวเลข
    หุ่นแรกคือค่าเฉลี่ย หุ่นที่สองคือนักแสดงที่เลือก ยืนข้างกัน · ลากหมุนได้ ปล่อยแล้วหมุนช้า ๆ เอง */
 import { useEffect, useRef } from "react";
@@ -7,14 +7,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { DashActress } from "../../lib/actressStats";
-import { formFor, LEVELS, loadForm, ringAt } from "./dressForm";
+import { formFor, loadForm, type Meta, ringAt } from "./dressForm";
 
 function cssColor(el: Element, name: string, fallback: string) {
   return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 }
 
 /** วงวัดรอบตัวกับจุดปลายที่ใช้วางป้าย วัดขนาดจากผิวหุ่น */
-function rings(fig: THREE.Group, a: DashActress, H: number, color: THREE.Color) {
+function rings(fig: THREE.Group, a: DashActress, H: number, levels: Meta["levels"], color: THREE.Color) {
   const g = new THREE.Group();
   const anchors: { key: string; text: string; at: THREE.Vector3 }[] = [];
   const rows = [
@@ -24,7 +24,7 @@ function rings(fig: THREE.Group, a: DashActress, H: number, color: THREE.Color) 
   ] as const;
   for (const [key, label, cm] of rows) {
     if (!cm) continue;
-    const y = LEVELS[key] * H;
+    const y = levels[key] * H;
     const r = ringAt(fig, y, cm);
     const m = new THREE.Mesh(
       new THREE.TorusGeometry(1, 0.022, 8, 120),
@@ -99,17 +99,17 @@ export default function Mannequin3D({
     rim.position.set(160, 160, -220);
     scene.add(key, rim, new THREE.HemisphereLight(0xffffff, 0x2a1420, 0.5));
     const people = [avg, ...(pick ? [pick] : [])];
-    // หุ่นสีงาช้างแบบหุ่นร้านเสื้อผ้า หุ่นของนักแสดงที่เลือกเป็นผ้าสีธีมอ่อน แยกจากหุ่นค่าเฉลี่ยได้ด้วยตา
-    const fabric = [new THREE.Color("#ebe4da"), accent.clone().lerp(new THREE.Color("#ffffff"), 0.55)];
-    const gap = 62;
+    // หุ่นค่าเฉลี่ยสวมเสื้อสีธีม หุ่นของนักแสดงที่เลือกสวมเสื้อสีงาช้าง แยกจากหุ่นค่าเฉลี่ยได้ด้วยตา
+    const fabric = [accent.clone(), new THREE.Color("#cdbfae")];
+    const gap = 74;
     const top = Math.max(...people.map((a) => a.height || 158));
     const fov = 26;
     const camera = new THREE.PerspectiveCamera(fov, w / h, 1, 4000);
     // ระยะกล้องให้หุ่นสูงราว 80% ของกล่อง เหลือที่ด้านบนให้หัวการ์ด กล่องแคบถอยกล้องตามความกว้าง
     const fit = () => {
-      // หุ่นไม่มีหัวสูงถึงคอราว 0.88 ของส่วนสูง เผื่อที่ด้านบนให้หัวการ์ด
-      const fitH = (top * 1.16) / 2 / Math.tan((fov * Math.PI) / 360);
-      const fitW = ((people.length - 1) * gap + 70) / 2 / Math.tan((fov * Math.PI) / 360) / (w / h);
+      // หุ่นมีหัว เผื่อที่ด้านบนให้หัวการ์ด
+      const fitH = (top * 1.24) / 2 / Math.tan((fov * Math.PI) / 360);
+      const fitW = ((people.length - 1) * gap + 105) / 2 / Math.tan((fov * Math.PI) / 360) / (w / h);
       const dir = camera.position
         .clone()
         .sub(new THREE.Vector3(0, top * 0.5, 0))
@@ -141,7 +141,7 @@ export default function Mannequin3D({
         fig.add(contactShadow());
         // วงวัดของหุ่นตัวท้ายสุด คือค่าเฉลี่ยในหน้าแรก หรือคนที่เลือกในหน้าต่างนักแสดง
         if (i === people.length - 1) {
-          const r = rings(fig, a, H, accent.clone().lerp(new THREE.Color("#ffffff"), 0.35));
+          const r = rings(fig, a, H, src.meta.levels, accent.clone().lerp(new THREE.Color("#ffffff"), 0.35));
           fig.add(r.g);
           for (const t of r.anchors) {
             const node = document.createElement("span");
@@ -187,7 +187,9 @@ export default function Mannequin3D({
       if (fig) {
         for (const l of labels) {
           v.copy(l.at).applyMatrix4(fig.matrixWorld).project(camera);
-          l.node.style.transform = `translate(${((v.x + 1) / 2) * w + 6}px, ${((1 - v.y) / 2) * h - 10}px)`;
+          // ป้ายไม่ล้นขอบขวาของกล่อง
+          const x = Math.min(((v.x + 1) / 2) * w + 6, w - l.node.offsetWidth - 8);
+          l.node.style.transform = `translate(${x}px, ${((1 - v.y) / 2) * h - 10}px)`;
         }
       }
       raf = requestAnimationFrame(tick);

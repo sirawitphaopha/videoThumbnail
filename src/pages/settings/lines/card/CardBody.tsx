@@ -1,7 +1,11 @@
 /* เนื้อของกล่องรายละเอียดไฟล์ ข้อมูลอยู่ฝั่งซ้ายตลอด หัวข้อที่เลือกอยู่ฝั่งขวา (BUGS ข้อ 1225.7) */
+import { startTransition, useEffect, useState } from "react";
+import { whenHandsOff } from "../../../../lib/handsOff";
+import { useOnChange } from "../../../../lib/useOnChange";
 import type { Card, Cards, Only } from "./cardData";
 import type { Tab } from "./CardHead";
 import CodeView from "./code/CodeView";
+import { useCode, type Got } from "./code/useCode";
 import Notes from "./code/Notes";
 import Facts, { Trivia } from "./Facts";
 import Growth from "./Growth";
@@ -49,7 +53,7 @@ function Left({ c, all, onTab, onOnly }: Props) {
   );
 }
 
-function Home({ c, all, go, onDict }: Props) {
+function Home({ c, all, go, onDict, got }: Props & { got: Got | null }) {
   const near = { c, all, go, take: TASTE };
   return (
     <>
@@ -60,7 +64,7 @@ function Home({ c, all, go, onDict }: Props) {
         <Names c={c} onDict={onDict} />
       </Sec>
       <Sec icon="notes" title="บันทึกในหัวไฟล์">
-        <Notes c={c} />
+        <Notes c={c} got={got} />
       </Sec>
       <div className="fc-cols fc-wide">
         <div>
@@ -74,35 +78,63 @@ function Home({ c, all, go, onDict }: Props) {
   );
 }
 
+/** ไฟล์ที่วาดโค้ดค้างไว้หลังแท็บอื่น สลับกลับมาโค้ดจึงขึ้นทันที · เปิดกล่องแล้วดึงโค้ดมารอตอนมือว่าง ไล่ดูทีละไฟล์จึงไม่สะดุด (BUGS ข้อ 1300) */
+function useCodeReady(c: Card, open: boolean): Card | null {
+  const [ready, setReady] = useState<Card | null>(null);
+  useOnChange([c, open], () => {
+    if (open) setReady(c);
+  });
+  useEffect(() => {
+    if (open || ready === c) return;
+    return whenHandsOff(0, () => startTransition(() => setReady(c)));
+  }, [c, open, ready]);
+  return open ? c : ready;
+}
+
 export default function CardBody(p: Props) {
   const { c, all, go, tab } = p,
-    kin = { c, all, go };
+    kin = { c, all, go },
+    coding = tab === "code",
+    got = useCode(c),
+    ready = useCodeReady(c, coding);
   return (
     <div className={"fc-two" + (p.full ? " full" : "")}>
       <Left {...p} />
       <div className="fc-right">
-        {/* เปลี่ยนไฟล์แล้วเริ่มอ่านจากบน ยกเว้นช่องโค้ดที่จำคำค้นกับการพับไว้ */}
-        <div
-          className={"fc-tab" + (tab === "code" ? " code" : "")}
-          data-fc-tab={tab}
-          key={tab + (tab === "code" ? "" : c.p)}
-        >
-          {tab === "home" && <Home {...p} />}
-          {tab === "log" && <Steps {...kin} />}
-          {tab === "kin" && (
-            <div className="fc-cols">
-              <div>
-                <Kin {...kin} />
+        {/* ช่องโค้ดอยู่ค้าง จำที่เลื่อน คำค้น กับการพับไว้ */}
+        {ready && (
+          <div className={coding ? "fc-tab code" : ""} data-fc-tab={coding ? tab : undefined} hidden={!coding}>
+            <CodeView
+              c={ready}
+              got={ready === c ? got : null}
+              all={all}
+              go={go}
+              shown={coding}
+              full={p.full}
+              onFull={p.onFull}
+              only={p.only}
+              onOnly={p.onOnly}
+              slot={p.slot}
+            />
+          </div>
+        )}
+        {/* เปลี่ยนไฟล์แล้วเริ่มอ่านจากบน */}
+        {!coding && (
+          <div className="fc-tab" data-fc-tab={tab} key={tab + c.p}>
+            {tab === "home" && <Home {...p} got={got} />}
+            {tab === "log" && <Steps {...kin} />}
+            {tab === "kin" && (
+              <div className="fc-cols">
+                <div>
+                  <Kin {...kin} />
+                </div>
+                <div>
+                  <Uses {...kin} />
+                </div>
               </div>
-              <div>
-                <Uses {...kin} />
-              </div>
-            </div>
-          )}
-          {tab === "code" && (
-            <CodeView {...kin} full={p.full} onFull={p.onFull} only={p.only} onOnly={p.onOnly} slot={p.slot} />
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

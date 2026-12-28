@@ -1,8 +1,8 @@
 /* หน้าแดชบอร์ดนักแสดงในโปรแกรมจริง เมนูแดชบอร์ดในคลังหนังผู้ใหญ่ (BUGS ข้อ 944.9)
    ต่อข้อมูลจริงเข้า AdultDashboard.tsx ตัวเดียวกับหน้ามอคอัป ประวัติจาก useActressProfiles (minnano-av ที่ดึงไว้)
-   จำนวนเรื่องนับจากคลังหนังผู้ใหญ่ เทียบทุกชื่อของคนเดียวกัน (actressIs) · นักแสดงที่ชอบจากค่าตั้ง */
+   จำนวนเรื่องนับจากคลังหนังผู้ใหญ่ เทียบทุกชื่อของคนเดียวกัน (filmsByPerson) · นักแสดงที่ชอบจากค่าตั้ง */
 import { useEffect, useMemo, useState } from "react";
-import { actressIs } from "../../lib/actressAlias";
+import { aliasKey, filmsByPerson } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import type { DashActress } from "../../lib/actressStats";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
@@ -34,7 +34,7 @@ export default function AdultDashPage(go: DashGo) {
   }, [movies, settings?.folders, settings?.adultFolders, settings?.javScopeOverride]); // eslint-disable-line react-hooks/exhaustive-deps
   const dm = useDashMenu(adultMovies, go);
   const list = useMemo<DashActress[]>(() => {
-    const casts = adultMovies.map((m) => jav.map[m.id]?.actresses ?? []);
+    const films = filmsByPerson(adultMovies, (m) => jav.map[m.id]?.actresses);
     return Object.entries(profiles).map(([name, p]) => ({
       kanji: p.kanji || name,
       kana: p.kana,
@@ -50,7 +50,7 @@ export default function AdultDashPage(go: DashGo) {
       debutDate: p.debutDate,
       zodiac: p.zodiac,
       photo: p.photo,
-      movies: casts.filter((c) => c.some((a) => actressIs(a, name))).length,
+      movies: films.get(aliasKey(name))?.length ?? 0,
     }));
   }, [profiles, adultMovies, jav.map]);
   // โหมดพัฒนาแสดงข้อมูลตัวอย่างราว 400 คนแทน ไม่เขียนลงคลัง ตัวติดตั้งใช้ข้อมูลจริงเสมอ (BUGS ข้อ 946)

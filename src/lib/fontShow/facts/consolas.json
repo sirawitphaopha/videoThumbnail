@@ -1,0 +1,122 @@
+{
+ "id": "consolas",
+ "pkg": "",
+ "pkgVersion": "",
+ "container": "TrueType",
+ "subsets": {},
+ "styles": [
+  {
+   "w": 400,
+   "italic": false,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "consola.ttf",
+     "size": 459180,
+     "glyphs": 3030
+    }
+   ]
+  },
+  {
+   "w": 700,
+   "italic": false,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "consolab.ttf",
+     "size": 397896,
+     "glyphs": 2942
+    }
+   ]
+  },
+  {
+   "w": 400,
+   "italic": true,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "consolai.ttf",
+     "size": 467584,
+     "glyphs": 3039
+    }
+   ]
+  },
+  {
+   "w": 700,
+   "italic": true,
+   "files": [
+    {
+     "sub": "windows",
+     "file": "consolaz.ttf",
+     "size": 407956,
+     "glyphs": 2951
+    }
+   ]
+  }
+ ],
+ "file": "consola.ttf",
+ "name": {
+  "family": "Consolas",
+  "full": "Consolas",
+  "ps": "Consolas",
+  "version": "7.00",
+  "unique": "Microsoft: Consolas",
+  "copyright": "© 2018 Microsoft Corporation. All rights reserved.",
+  "trademark": "Consolas is a trademark of the Microsoft group of companies.",
+  "maker": "Microsoft Corporation",
+  "license": "Microsoft supplied font. You may use this font to create, display, and print content as permitted by the license terms or terms of use, of the Microsoft product, service, or content in which this font was included. You may only (i) embed this font in content as permitted by the embedding restrictions included in this font; and (ii) temporarily download this font to a printer or other output device to help print content. Any other use is prohibited.",
+  "licenseUrl": "http://www.microsoft.com/typography/fonts/default.aspx"
+ },
+ "upm": 2048,
+ "revision": 7,
+ "created": "2003-11-21",
+ "modified": "2018-01-26",
+ "ascent": 1521,
+ "descent": -527,
+ "gap": 350,
+ "cap": 1307,
+ "x": 1004,
+ "avg": 1126,
+ "fsType": 8,
+ "panose": "2 11 6 9 2 2 4 3 2 4",
+ "vendor": "MS",
+ "angle": 0,
+ "mono": true,
+ "glyphs": 3030,
+ "outline": "TrueType",
+ "hinted": true,
+ "vertical": false,
+ "kern": false,
+ "weight": 400,
+ "gsub": [
+  "calt",
+  "case",
+  "ccmp",
+  "dlig",
+  "dnom",
+  "frac",
+  "locl",
+  "numr",
+  "onum",
+  "ordn",
+  "salt",
+  "sinf",
+  "ss01",
+  "ss02",
+  "ss03",
+  "ss04",
+  "ss05",
+  "ss06",
+  "ss07",
+  "ss08",
+  "subs",
+  "sups"
+ ],
+ "gpos": [
+  "mark",
+  "mkmk"
+ ],
+ "axes": [],
+ "count": 2488,
+ "codes": "0 d j.2m y.k7 3.5 5.6 2 2.j 2.b0 2.11 3.6 2.12 2.1 3.2 1ps 2wx.5m 1g.7r 3.5 3.11 3.5 3.7 2 2 2 2.u 3.1g 2.e 2.d 3.5 2.i 3.2 2.8 2.g 2.g 2 2 9.1 2.2 5.1 2.2 5.1 q.1 h.1 3.q 2.4 c.v u j l e 3.1 b 4 8 4 r.1 5.b 11.1 c.5 j 2i 4 9 2.1 3 4.1 4.1 a 2 t o.1 3.1 4d e g.1 8v.j 3b.a b.3l 4 4 4 4.3 d.1 9.2 6 2 4 2 2 2 4 2 6.2 3 9.1 d 2c.2 4 2 u 3 2.1 4.1 4 5j 1s.9 yp.v bc nwg.a 2v.4 ghg.6 d.4 ll.3 64 71"
+}

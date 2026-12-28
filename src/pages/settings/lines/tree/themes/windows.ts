@@ -11,7 +11,7 @@ export const WINDOWS: Theme[] = [
     guide: "none",
     fold: "chevron",
     icon: "solid",
-    font: "font",
+    font: "sf",
     bar: "finder",
     stripe: "#f4f5f7",
     c: {
@@ -35,7 +35,7 @@ export const WINDOWS: Theme[] = [
     guide: "dot",
     fold: "box",
     icon: "solid",
-    font: "font",
+    font: "tahoma",
     bar: "xp",
     sharp: true,
     c: {
@@ -59,7 +59,7 @@ export const WINDOWS: Theme[] = [
     guide: "dot",
     fold: "box",
     icon: "line",
-    font: "font",
+    font: "sans98",
     bar: "win",
     sharp: true,
     c: {
@@ -83,7 +83,7 @@ export const WINDOWS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "none",
-    font: "mono",
+    font: "consolas",
     bar: "cmd",
     sharp: true,
     c: {
@@ -105,7 +105,7 @@ export const WINDOWS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "none",
-    font: "mono",
+    font: "vga",
     bar: "commander",
     foot: "keys",
     sharp: true,
@@ -128,7 +128,7 @@ export const WINDOWS: Theme[] = [
     guide: "text",
     fold: "none",
     icon: "none",
-    font: "mono",
+    font: "vt",
     glow: true,
     c: {
       bg: "#031206",

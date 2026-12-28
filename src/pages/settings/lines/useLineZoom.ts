@@ -51,11 +51,18 @@ export function useLineZoom(N: number) {
     [full],
   );
   // ยืดแนวตั้ง 1 เท่าคือยอดสูงสุดชนขอบพอดี (BUGS ข้อ 214.4) อยู่ที่นี่ให้ปุ่มล้างการซูมคืนได้ทั้งสองแนว (BUGS ข้อ 226)
-  const [vz, setVz] = useState(1);
+  const [vz, stretch] = useState(1);
+  /** เลื่อนขึ้นไปดูจากค่าเท่าไหร่ คิดเป็นสัดส่วนของยอดสูงสุด 0 คือเห็นฐาน (BUGS ข้อ 1308) */
+  const [vy, setVy] = useState(0);
+  const setVz = useCallback((v: number) => {
+    stretch(v);
+    // ไม่ได้ยืดแล้วเห็นครบทั้งความสูง ไม่มีที่ให้เลื่อน
+    if (v <= 1) setVy(0);
+  }, []);
   const reset = useCallback(() => {
     setView([0, full]);
     setVz(1);
-  }, [full]);
+  }, [full, setVz]);
   /** ดูช่วง commit lo ถึง hi ตรง ๆ (ตัวกรองเดือน BUGS ข้อ 232) สั้นกว่า MIN_SPAN ขยายรอบกลาง */
   const showRange = useCallback(
     (lo: number, hi: number) => {
@@ -66,6 +73,6 @@ export function useLineZoom(N: number) {
     },
     [full],
   );
-  return { a, b, span, full, zoomed, setSpan, zoomBy, panTo, vz, setVz, reset, showRange };
+  return { a, b, span, full, zoomed, setSpan, zoomBy, panTo, vz, setVz, vy, setVy, reset, showRange };
 }
 export type LineZoom = ReturnType<typeof useLineZoom>;

@@ -1,5 +1,5 @@
 /* กล่องรายละเอียดไฟล์ในผังไฟล์ บอกว่าไฟล์ทำอะไร เกิดเมื่อไหร่ เกี่ยวกับใคร และเปิดอ่านโค้ดได้ (BUGS ข้อ 1225.7 · docs/wiki/กล่องรายละเอียดไฟล์.md)
-   บาร์บน CardHead เนื้อ CardBody ข้อมูล cardData ช่องโค้ด code/CodeView · หัวข้อที่เปิดค้างกับตัวกรองโค้ดจำไว้ข้ามไฟล์ */
+   บาร์บน CardHead เนื้อ CardBody ข้อมูล cardData ช่องโค้ด code/CodeView · หัวข้อที่เปิดค้างจำไว้ตอนไปไฟล์อื่นในกล่อง เปิดกล่องใหม่เริ่มที่ภาพรวมเสมอ (BUGS ข้อ 1302) */
 import { useState, useSyncExternalStore } from "react";
 import "../../../../styles/file-card.css";
 import Dialog from "../../../../components/Dialog";
@@ -35,6 +35,10 @@ export default function FileCard({ all, path, onClose }: Props) {
     if (path == null) return;
     setI(all.at.get(path) ?? 0);
     setBack([]);
+  });
+  // แยกจากข้างบน ข้อมูลผังนับใหม่ระหว่างอ่านอยู่ ห้ามเด้งออกจากแท็บที่อ่าน
+  useOnChange([path], () => {
+    if (path != null) setTab("home");
   });
   const c = all.cards[i];
   if (!c) return null;

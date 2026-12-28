@@ -141,6 +141,25 @@ export async function rowsAndKinds(ctx) {
     areasK === "k0,k1,k2" && tip && tip.head.startsWith("ตอนนี้") && n(tip.sum) === n(tip.total) && tip.inside,
     JSON.stringify({ areasK, tip }),
   );
+  // ซูมกับยืดแล้วลากได้ทุกทิศ (BUGS ข้อ 1308)
+  const base = () => p.locator("[data-lines-chart]:visible .lst-axis").first().textContent();
+  for (let i = 0; i < 2; i++) await p.click("[data-lines-zoomin]:visible");
+  await p.locator("[data-lines-vzoom]:visible").hover();
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -100);
+  await p.waitForTimeout(200);
+  const at = { x: r.x + r.width / 2, y: r.y + r.height * 0.3 },
+    low0 = await base();
+  await p.mouse.move(at.x, at.y);
+  await p.mouse.down();
+  await p.mouse.move(at.x + 60, at.y + r.height * 0.6, { steps: 8 });
+  await p.mouse.up();
+  const low1 = await base();
+  await p.click("[data-lines-zoomreset]:visible");
+  await p.waitForTimeout(150);
+  check(`${tag} ยืดกราฟแล้วลากลงเห็นส่วนที่สูงขึ้น ล้างการซูมกลับมาเห็นฐาน`, low0 === "0" && n(low1) > 0 && (await base()) === "0", [
+    low0,
+    low1,
+  ]);
   // ชี้ commit ที่ข้อความมีจุดกลาง (หาจากไฟล์ข้อมูล) กล่องต้องไม่มีจุดกลาง จุดกลางกลายเป็นจุลภาค
   const pts = JSON.parse(
     readFileSync(join(ROOT, "src/generated/lineStats.json"), "utf8").replace(/\r\n/g, "\n"),

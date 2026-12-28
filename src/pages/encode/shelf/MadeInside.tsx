@@ -11,7 +11,7 @@ import {
   IcFolder,
   IcRefresh,
 } from "../../../components/icons";
-import { IcDouble, IcDrive, IcOut, IcSun } from "../../../components/icons/encode";
+import { IcDouble, IcDrive, IcOut, IcRam, IcSun } from "../../../components/icons/encode";
 import { IcCodec } from "../../../components/icons/guide";
 import InfoTip from "../../../components/InfoTip";
 import { CardIcon, Phr, Skel } from "../../../components/ui";
@@ -19,7 +19,7 @@ import type { EncodedItem, EncodedMore } from "../../../lib/api";
 import { longText } from "../../../lib/encode/describe";
 import { FACT_NAMES, factRows, type FactField } from "../../../lib/encode/shelfFacts";
 import { awayWhy, fileAway, sourceAway } from "../../../lib/encode/shelf";
-import { fmtDateTime } from "../../../lib/format";
+import { fmtDateTime, fmtSize } from "../../../lib/format";
 import { tip } from "../../../lib/tips";
 import MadeScore from "../lab/MadeScore";
 import { MadeAimed } from "../score/Aimed";
@@ -109,7 +109,7 @@ function Facts({ more }: { more: EncodedMore | null }) {
 }
 
 function Outcome({ it, more }: { it: EncodedItem; more: EncodedMore | null }) {
-  const line = (mark: string, icon: React.ReactNode, name: string, value: React.ReactNode) => (
+  const line = (mark: string, icon: React.ReactNode, name: React.ReactNode, value: React.ReactNode) => (
     <div className="enc-outrow" data-es-out={mark}>
       <dt>
         {icon}
@@ -130,6 +130,16 @@ function Outcome({ it, more }: { it: EncodedItem; more: EncodedMore | null }) {
           "ตัวเข้ารหัส",
           more ? <span className="brk">{more.encoder || "—"}</span> : <Skel w={110} h={11} />,
         )}
+        {(!more || more.ram > 0) &&
+          line(
+            "ram",
+            <IcRam size={14} />,
+            <>
+              แรมสูงสุด
+              <InfoTip title="แรมสูงสุด" tip={tip("encode.shelf.ram")} />
+            </>,
+            more ? fmtSize(more.ram) : <Skel w={64} h={11} />,
+          )}
         {line(
           "check",
           <IcCheck size={14} />,

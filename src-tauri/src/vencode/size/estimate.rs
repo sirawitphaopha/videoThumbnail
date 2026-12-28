@@ -297,7 +297,8 @@ fn try_spot(
         End::Failed(f) => {
             return Err(tool(order.why(f).line()));
         }
-        End::Done(_) => {}
+        // ลองเพื่อคาดขนาด ไม่ได้เก็บไฟล์
+        End::Clean(_) | End::Flawed(_) => {}
     }
     let bytes = size_of(&out);
     if p.frame == 0 {

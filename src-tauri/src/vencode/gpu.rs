@@ -201,7 +201,8 @@ fn attempt(
         .chain(words.iter().map(OsString::from))
         .collect();
     match proc::run(&cx, tools, "ffmpeg", &args, &mut |_| {}) {
-        Ok(End::Done(log)) => Ok(log.lines().cloned().collect()),
+        // คนเรียกอ่านทุกบรรทัดเองว่าการ์ดทำได้ไหม
+        Ok(End::Clean(log) | End::Flawed(log)) => Ok(log.lines().cloned().collect()),
         Ok(End::Failed(f)) => Err(Trouble::Failed(f)),
         Ok(End::Cancelled) => Err(Trouble::Slow),
         Err(e) => Err(Trouble::Other(e)),

@@ -64,7 +64,7 @@ impl Copy {
 fn why(end: End) -> String {
     match end {
         End::Failed(f) => f.line(),
-        End::Done(_) => panic!("ต้องล้ม แต่จบเหมือนสำเร็จ"),
+        End::Clean(_) | End::Flawed(_) => panic!("ต้องล้ม แต่จบเหมือนสำเร็จ"),
         End::Cancelled => panic!("ไม่ได้สั่งหยุด"),
     }
 }
@@ -86,7 +86,7 @@ fn both_programs_finish_together() {
             },
         )
         .unwrap();
-    assert!(matches!(end, End::Done(_)));
+    assert!(matches!(end, End::Clean(_)));
     assert_eq!((p.frame, p.dropped), (96, 0));
     assert!(seen.windows(2).all(|w| w[0].secs <= w[1].secs), "{seen:?}");
     assert!(c.dir.path().join("a.hevc").is_file() && c.is_gone());

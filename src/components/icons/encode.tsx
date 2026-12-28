@@ -36,6 +36,7 @@ import {
   HardDrive,
   ImageUpscale,
   Lightbulb,
+  MemoryStick,
   MessageSquareText,
   Minus,
   MonitorSmartphone,
@@ -123,6 +124,8 @@ export const IcMine = make("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-7
 /* ---------- เดินคิว ---------- */
 export const IcWarn = make("M12 3.5L2.5 20h19zM12 10v4.5M12 17.3h.01", TriangleAlert);
 export const IcDrive = make("M4 13h16v6H4zM4 13l3-8h10l3 8M7.5 16h.01M11 16h.01", HardDrive);
+/** แรมของเครื่อง */
+export const IcRam = make("M4 7h16v9H4zM8 10v3M12 10v3M16 10v3M7 16v3M12 16v3M17 16v3", MemoryStick);
 export const IcUpload = make("M12 16V4M7 9l5-5 5 5M4 17v3h16v-3", Upload);
 export const IcMinus = make("M5 12h14", Minus);
 /** ซ้อมช่วงสั้นก่อนแปลงทั้งเรื่อง */

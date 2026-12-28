@@ -128,40 +128,80 @@
   margin-right: 8px;
   color: var(--accent-ink);
 }
+/* ส่วนที่กำลังดูอยู่ สีเดียวกับปุ่มเลือกฟอนต์ (BUGS ข้อ 1324) */
+.fs-jump .btn.on {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.fs-jump .btn.on:hover {
+  background-color: var(--accent-d);
+}
+/* เผื่อท้ายหน้าให้ทุกส่วนเลื่อนถึงขอบบน (BUGS ข้อ 1323) */
+.fs-part[data-fs-part="info"] {
+  min-height: var(--fs-room);
+}
 .fs-body {
   display: grid;
   gap: 12px;
   padding-top: 12px;
 }
+/* สูงเท่ากันทุกฟอนต์ เปลี่ยนฟอนต์แล้วของข้างล่างไม่ขยับ ที่ใช้อยู่คอลัมน์ของตัวเอง (BUGS ข้อ 1320) */
 .fs-hero {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 3.6fr) minmax(0, 4.8fr) minmax(0, 6fr);
   align-items: center;
   gap: 28px;
+  height: 311px;
   padding: 18px 28px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: linear-gradient(120deg, var(--accent-soft), var(--win) 70%);
 }
 .fs-big {
-  font-size: clamp(110px, 13vw, 210px);
+  font-size: clamp(110px, 11vw, 200px);
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
   color: var(--accent-ink);
 }
+/* คานะกับคันจิกว้างเต็มช่อง ตัวอย่างไทยมีสามตัว ย่อลงบนจอเล็กไม่ให้ทับชื่อ (BUGS ข้อ 1322) */
+.fs-big:is([lang="ja"], [lang="th"]) {
+  font-size: clamp(90px, 7.4vw, 180px);
+}
 .fs-name {
   margin: 0;
-  font-size: 38px;
+  font-size: clamp(28px, 2.4vw, 38px);
   font-weight: 400;
   line-height: 1.35;
   color: var(--txt);
 }
+/* ที่ใช้ในโปรแกรม ข้อละบรรทัด (BUGS ข้อ 1317) */
+.fs-use {
+  align-self: stretch;
+  padding-left: 28px;
+  border-left: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--txt2);
+}
+.fs-use b {
+  color: var(--accent-ink);
+}
+.fs-use ul {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+.fs-use li {
+  text-align: left;
+}
 .fs-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 26px;
-  margin: 14px 0;
+  gap: 5px 26px;
+  margin: 10px 0;
 }
 .fs-stats dt {
   font-size: 12.5px;
@@ -186,6 +226,10 @@
   align-items: center;
   gap: 6px;
 }
+/* ปุ่มคัดลอกสูงกว่าตัวหนังสือ เว้นใต้แถวเท่าข้างบน ปุ่มจะอยู่กลางระหว่างเส้นกับกรอบ (BUGS ข้อ 1312) */
+.fs-part[data-fs-part="info"] > .imghead {
+  margin-bottom: 8px;
+}
 .fs-copyall {
   margin-left: auto;
 }
@@ -208,26 +252,58 @@
   align-items: center;
   gap: 6px;
 }
+/* แถบเลื่อนยืดเต็มความกว้างของจอ แถวละไม่เกินสามแถบ (BUGS ข้อ 1314) */
 .fs-slides {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 4px 26px;
-  margin: 10px 0;
+  grid-template-columns: repeat(auto-fit, minmax(max(280px, 30%), 1fr));
+  gap: 10px 32px;
+  margin: 12px 0 10px;
 }
 .fs-slide {
   display: grid;
-  grid-template-columns: 92px 1fr 62px;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   font-size: 13px;
 }
-.fs-slide input {
-  width: 100%;
-  accent-color: var(--accent);
-}
-.fs-slide b {
-  text-align: right;
+.fs-slide .qnum input {
+  width: 58px;
   font-variant-numeric: tabular-nums;
+}
+.fs-unit {
+  min-width: 20px;
+}
+/* เว้นข้างเท่าครึ่งปุ่มเลื่อนกับครึ่งตัวเลข ปลายสองข้างไม่ล้นช่อง */
+.fs-bar {
+  grid-column: 1 / -1;
+  padding: 6px 12px 0;
+}
+.fs-marks {
+  position: relative;
+  height: 24px;
+}
+.fs-marks button {
+  position: absolute;
+  top: 9px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--txt3);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  translate: -50% 0;
+  cursor: pointer;
+}
+.fs-marks button:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.fs-marks button.on {
+  color: var(--accent-ink);
+  font-weight: 700;
 }
 .fs-pad {
   display: block;
@@ -360,15 +436,23 @@
   border-radius: 12px;
   background-color: var(--win);
 }
-.fs-card svg {
+/* ปุ่มคัดลอกมุมขวาบน ชื่อกลุ่มอยู่แถวเดียวกัน (BUGS ข้อ 1325) */
+.fs-cardhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.fs-card > svg {
   display: block;
   width: 100%;
   height: auto;
 }
-.fs-card line {
+.fs-card > svg line {
   stroke: var(--line);
 }
-.fs-card line.base {
+.fs-card > svg line.base {
   stroke: var(--accent);
 }
 .fs-card text {
@@ -380,7 +464,7 @@
   fill: var(--txt);
 }
 .fs-card dl {
-  margin: 8px 0 12px;
+  margin: 8px 0 0;
 }
 .fs-card dl > div {
   display: grid;
@@ -395,6 +479,12 @@
   margin: 0;
 }
 .fs-card dd button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
   border: 0;
   border-radius: 6px;
   padding: 2px 6px;
@@ -403,6 +493,13 @@
   font-family: var(--mono);
   font-size: 13px;
   cursor: pointer;
+}
+.fs-card dd svg {
+  flex: none;
+  color: var(--txt3);
+}
+.fs-card dd button:hover svg {
+  color: inherit;
 }
 .fs-card dd button:hover {
   background-color: var(--accent-soft);

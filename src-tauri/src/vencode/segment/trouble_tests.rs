@@ -101,7 +101,8 @@ fn pieces_that_never_join_end_in_one_go() {
         assert_eq!((piece_count(&made), made.frames), (0, 240), "รอบ {round}");
         let told = "ต่อท่อนแล้วได้ 240 เฟรม ต้นฉบับมี 239 เฟรม จึงทำรวดเดียวโดยไม่แบ่งท่อน";
         assert_eq!(made.notes[0], told, "รอบ {round}");
-        assert_eq!(kept(dir.path(), ID), None, "ไม่มีท่อนให้ทำต่อ");
+        let left = kept(dir.path(), ID).unwrap();
+        assert!(!left.goes_on() && left.done == 5, "{left:?}");
     }
 }
 

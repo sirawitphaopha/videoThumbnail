@@ -1,5 +1,6 @@
 /* กรอบของผังไฟล์ตามธีม แถบหัวกับแถบล่างเลียนแบบหน้าต่างของโปรแกรมต้นทาง (BUGS ข้อ 1181) */
 import type { CSSProperties, ReactNode } from "react";
+import { treeFont } from "./treeFonts";
 import type { Theme } from "./treeThemes";
 import Swatch from "../Swatch";
 
@@ -80,7 +81,10 @@ function Foot({ t, name }: { t: Theme; name: string }) {
 
 /** name ชื่อของแถวที่เลือกอยู่ ขึ้นในแถบล่างแบบ Neovim */
 export default function TreeFrame({ t, name, children }: { t: Theme; name: string; children: ReactNode }) {
+  const font = treeFont(t.font);
   const v = {
+    "--ft-font": font.family,
+    "--ft-size": `${font.size}px`,
     "--ft-bg": t.c.bg,
     "--ft-ink": t.c.ink,
     "--ft-dir": t.c.dir,
@@ -93,7 +97,7 @@ export default function TreeFrame({ t, name, children }: { t: Theme; name: strin
   } as CSSProperties;
   return (
     <div
-      className={`ftree ${t.font}${t.sharp ? " sharp" : ""}${t.glow ? " glow" : ""}${t.c.curInk ? " inv" : ""}`}
+      className={`ftree${font.flat ? " flat" : ""}${font.bare ? " bare" : ""}${t.sharp ? " sharp" : ""}${t.glow ? " glow" : ""}${t.c.curInk ? " inv" : ""}`}
       style={v}
       data-tree-theme={t.id}
     >

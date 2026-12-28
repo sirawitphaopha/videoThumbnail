@@ -229,7 +229,8 @@ impl One<'_> {
                 )
                 .map_err(|e| self.bad(e))?
                 {
-                    End::Done(log) => self.w.note_errors("ห่อเสียงที่แปลง", &log),
+                    End::Clean(_) => {}
+                    End::Flawed(log) => self.w.note_errors("ห่อเสียงที่แปลง", &log),
                     End::Cancelled => return Err(self.w.stopped()),
                     End::Failed(why) => return Err(self.bad(why.line())),
                 }

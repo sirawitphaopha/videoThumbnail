@@ -6,6 +6,12 @@
     ],
     "words": 418
   },
+  "src-tauri/src/compare/score/meters.rs": {
+    "say": [
+      "สั่ง ffmpeg วัดคะแนนคุณภาพภาพ VMAF กับ XPSNR แล้วอ่านคะแนนของแต่ละเฟรม"
+    ],
+    "words": 907
+  },
   "src-tauri/src/compare/score/mod.rs": {
     "say": [
       "ให้คะแนนว่าไฟล์ที่แปลงแล้วเหมือนต้นฉบับแค่ไหน มีสี่แบบวัด",

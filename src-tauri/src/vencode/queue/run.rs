@@ -261,6 +261,7 @@ impl Queue {
                 id: pick.id.clone(),
                 dir: pick.folder.clone(),
                 asked: pick.asked.clone(),
+                job: Some(item.job.clone()),
             });
             Some(Picked { item, stop })
         })

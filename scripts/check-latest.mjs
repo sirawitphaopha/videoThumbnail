@@ -143,13 +143,13 @@ const sample = [
   { name: "wavpack", installed: "5.9.0", latest: "5.8.1", state: "ahead", from: "WavPack (GitHub)", error: null },
   {
     name: "MACDll64",
-    installed: "13.72",
+    installed: "13.73",
     latest: null,
     state: "error",
     from: "Monkey's Audio",
     error: "ต่อเว็บไม่ได้หรือรอนานเกิน",
   },
-  { name: "qaac64", installed: null, latest: "3.07", state: "missing", from: "qaac (GitHub)", error: null },
+  { name: "qaac64", installed: null, latest: "3.09", state: "missing", from: "qaac (GitHub)", error: null },
   { name: "fdkaac", installed: null, latest: "1.0.9", state: "missing", from: "fdkaac (GitHub)", error: null },
   { name: "Takc", installed: "2.3.3", latest: "2.3.3", state: "ok", from: "TAK (Thomas Becker)", error: null },
   {

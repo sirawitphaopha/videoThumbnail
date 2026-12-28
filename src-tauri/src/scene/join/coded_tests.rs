@@ -250,3 +250,51 @@ fn scene_light_follows_the_joined_scenes() {
     assert_eq!(got.plus, want(light::PLUS_FROM));
     assert_eq!(light::header(file).0, "8.1");
 }
+
+/// เสียงของฉากเสียแล้วถูกแปลงใหม่จนฟังดูสะอาด ต้องบอกว่าฉากไหนเสีย และไม่ชวนทิ้งต้นฉบับ (AUDIT encode ข้อ 109)
+#[test]
+fn hurt_sound_in_a_joined_scene_is_told() {
+    let room = TempDir::new("scene-coded-hurt");
+    let dir = room.path();
+    let silent = numbered(dir, "เงียบ.mkv", "", WITH_B);
+    let one = dir.join("a.mkv");
+    ffmpeg(
+        &format!(
+            "-i {} -f lavfi -i sine=f=440:r=48000:d=3 -map 0:v -map 1:a -c:v copy -c:a flac",
+            text(&silent)
+        ),
+        &one,
+    );
+    let bad = dir.join("b.mkv");
+    // bsf ของ ffmpeg เขี่ยไบต์ในก้อนเสียงบางก้อน กล่องไฟล์กับภาพยังดี
+    ffmpeg(
+        &format!(
+            "-i {} -map 0 -c copy -bsf:a noise=amount=200:drop=0",
+            text(&one)
+        ),
+        &bad,
+    );
+    let join = JoinJob {
+        parts: vec![part(&one, 0.0, 1.0), part(&bad, 0.5, 2.5)],
+        joins: vec![Seam {
+            fade: 0.0,
+            curve: "tri".into(),
+        }],
+        cover: None,
+    };
+    let tools = tools();
+    let made = encode(
+        &job(&one, &dir.join("ออก"), "mkv"),
+        &join,
+        &ctx(&tools, dir),
+    )
+    .unwrap();
+    let told: Vec<_> = made
+        .notes
+        .iter()
+        .filter(|n| n.starts_with("เสียงของฉากที่"))
+        .collect();
+    assert_eq!(told.len(), 1, "{:?}", made.notes);
+    assert!(told[0].starts_with("เสียงของฉากที่ 2 มีจุดเสีย"), "{told:?}");
+    assert!(made.damaged);
+}

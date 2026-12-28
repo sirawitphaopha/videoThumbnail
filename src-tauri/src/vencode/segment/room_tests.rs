@@ -23,14 +23,10 @@ fn a_bigger_picture_takes_more_memory() {
         job.spec.video.bits = bits;
         each(&VideoJob::new(&job, &src).unwrap()) >> 20
     };
-    assert_eq!(ask("x265", 1920, 1080, 8), 820);
-    assert_eq!(ask("x264", 1920, 1080, 8), 1081);
-    assert_eq!(ask("svt-av1", 1920, 1080, 8), 1890);
-    assert_eq!(
-        ask("x265", 3840, 2160, 10),
-        820 * 8 + 5,
-        "4K 10 บิตท่อนเดียวหลาย GB"
-    );
+    assert_eq!(ask("x265", 1920, 1080, 8), 849);
+    assert_eq!(ask("x264", 1920, 1080, 8), 1224);
+    assert_eq!(ask("svt-av1", 1920, 1080, 8), 1838);
+    assert_eq!(ask("x265", 3840, 2160, 10), 4290, "4K 10 บิตท่อนเดียวหลาย GB");
 }
 
 /// ถาม Windows จริง · เครื่องที่เปิดโปรแกรมนี้ได้มีแรมว่างไม่ถึงศูนย์และไม่เกินหนึ่งเทระไบต์

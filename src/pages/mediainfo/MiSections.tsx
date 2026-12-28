@@ -37,8 +37,7 @@ const valueLane = (btn: HTMLElement) => {
   return { top, left: (name ?? btn).getBoundingClientRect().right + 6, right: sec.getBoundingClientRect().right };
 };
 
-const tipFor = (s: MiSection, tip?: Tip) =>
-  tip && <InfoTip title={s.title} tip={tip} noAbbr wide="fit" lane={valueLane} />;
+const tipFor = (s: MiSection, tip?: Tip) => tip && <InfoTip title={s.title} tip={tip} noAbbr wide lane={valueLane} />;
 
 export default function MiSections({
   sections,

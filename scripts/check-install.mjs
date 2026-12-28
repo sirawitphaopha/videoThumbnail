@@ -73,9 +73,9 @@ if (c) {
   const ver = (n) => encs.find((e) => e.name === n)?.version;
   const takcSha = existsSync(join(TAK_DIR, "Takc.exe")) ? fileSha(join(TAK_DIR, "Takc.exe")) : "ไม่มีไฟล์";
   check(
-    "ตัวที่ติดตั้งเรียกตัวแปลงเสียงที่แนบมาได้ครบ flac opusenc lame wavpack Monkey's Audio 13.72 TAK 2.3.3 ffmpeg พร้อมเลขรุ่น · Takc.exe แตกจาก zip ที่แนบมาใหม่ hash ตรง พร้อมสัญญาอนุญาต",
+    "ตัวที่ติดตั้งเรียกตัวแปลงเสียงที่แนบมาได้ครบ flac opusenc lame wavpack Monkey's Audio 13.73 TAK 2.3.3 ffmpeg พร้อมเลขรุ่น · Takc.exe แตกจาก zip ที่แนบมาใหม่ hash ตรง พร้อมสัญญาอนุญาต",
     encOk &&
-      ver("MACDll64") === "13.72" &&
+      ver("MACDll64") === "13.73" &&
       ver("Takc") === "2.3.3" &&
       encs.find((e) => e.name === "Takc")?.source === "bundled" &&
       takcSha === TAKC_SHA &&

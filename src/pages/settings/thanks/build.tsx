@@ -122,9 +122,16 @@ export const BUILD: ThanksGroup[] = [
       },
       {
         icon: <IcDash />,
+        name: "Woman Dress 2",
+        what: "โมเดลผู้หญิงในหน้าแดชบอร์ดนักแสดง\nผลงานของ Ali Şahan Yalçın\nเราแก้ท่าแขน เสื้อผ้า และสัดส่วน",
+        tag: "CC BY 4.0",
+        url: "sketchfab.com/woman-dress-2, creativecommons.org/licenses/by/4.0",
+      },
+      {
+        icon: <IcDash />,
         name: "MakeHuman",
         ver: "1.3.0",
-        what: "หุ่นผู้หญิงในหน้าแดชบอร์ดปั้นจาก MakeHuman\nโมเดลที่ส่งออกจากโปรแกรมเป็นสาธารณสมบัติ",
+        what: "ใช้ปั้นหุ่นรุ่นแรกของหน้าแดชบอร์ด\nโมเดลที่ส่งออกจากโปรแกรมเป็นสาธารณสมบัติ",
         tag: "CC0",
         url: "makehumancommunity.org",
       },
@@ -133,7 +140,7 @@ export const BUILD: ThanksGroup[] = [
         name: "jpn-atlas",
         ver: "1.0.2",
         what: "เส้นแบ่ง 47 จังหวัดของแผนที่บ้านเกิด\nทำจากข้อมูล Global Map Japan",
-        tag: "BSD-3-Clause",
+        tag: "BSD-3",
         url: "github.com/sugi2000/jpn-atlas",
       },
       {
@@ -173,11 +180,15 @@ export const TECH_STACK: [string, string[], string][] = [
     ["PaddleOCR", "ONNX Runtime", "Subtitle Edit", "BDSup2Sub++"],
     "PaddleOCR บน ONNX Runtime 1.32.0 · Tesseract 5.5.3 · Hunspell ตรวจคำ · SUPer กับ BDSup2Sub++ สร้างซับ PGS",
   ],
-  ["ฟอนต์", [], "Sarabun ออกแบบโดย Cadson Demak ชื่อโปรแกรมใช้ Fraunces Gloock DM Serif Display รหัสเรื่องใช้ Roboto"],
+  [
+    "ฟอนต์",
+    [],
+    "Sarabun ออกแบบโดย Cadson Demak ชื่อโปรแกรมใช้ Fraunces Gloock DM Serif Display รหัสเรื่องใช้ Roboto ผังไฟล์ใช้ Inter DejaVu Sans Mono Cascadia Mono VT323 และ IBM VGA ของ VileR",
+  ],
   [
     "แดชบอร์ดนักแสดง",
-    ["Chart.js", "three.js", "MakeHuman", "jpn-atlas"],
-    "Chart.js 4.6.3 วาดกราฟ three.js 0.188.0 วาดหุ่นที่ปั้นจาก MakeHuman 1.3.0 แผนที่จังหวัดจาก jpn-atlas 1.0.2",
+    ["Chart.js", "three.js", "Woman Dress 2", "jpn-atlas"],
+    "Chart.js 4.6.3 วาดกราฟ three.js 0.188.0 วาดโมเดล Woman Dress 2 ของ Ali Şahan Yalçın แผนที่จังหวัดจาก jpn-atlas 1.0.2",
   ],
   ["ตัวช่วยเขียนโปรแกรม", ["Claude"], "Claude Code กับโมเดล Claude Opus 5.5 ของ Anthropic"],
 ];

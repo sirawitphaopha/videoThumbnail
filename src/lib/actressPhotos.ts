@@ -2,7 +2,7 @@
    (BUGS ข้อ 584.50 พี่กันสั่ง "ให้หน้านักแสดง มีปุ่มดึงรูปนักแสดงเหมือนดึงข้อมูล" · "รูปนั้นจะไม่โดนดึงรูปมาทับ")
    รูปที่ดึงมาเก็บเพิ่มเป็นรูปหนึ่งของคนนั้น เลือกใช้ให้เฉพาะคนที่ยังไม่มีรูป รูปที่ผู้ใช้เลือกไว้ไม่เปลี่ยน */
 import { javApi, type JavMeta } from "./api";
-import { actressIs } from "./actressAlias";
+import { aliasKey, aliasTable, filmsByPerson } from "./actressAlias";
 import { getActressPhoto, withActressPhoto } from "./javMeta";
 
 /** รูปนี้ดึงจากเว็บไหม · ชื่อไฟล์รูปจากเว็บมี --web- (actress_photos.rs web_file_name) รูปครอปหรือใส่เองไม่มี (BUGS ข้อ 584.71) */
@@ -42,16 +42,21 @@ export function siteOfPhoto(path: string, urls: string[]): string {
   return u ? siteOfUrl(u) : "";
 }
 
+/** ลิงก์รูปของทุกคนในข้อมูลเรื่องชุดหนึ่ง จำไว้จนกว่าข้อมูลหรือกลุ่มชื่อเปลี่ยน · หน้านักแสดงถามทุกคน เดิมไล่ทั้งคลังทีละคน (BUGS ข้อ 1329) */
+const urlIndex = new WeakMap<object, { table: object; byKey: Map<string, string[]> }>();
 /** ลิงก์รูปทุกลิงก์ของคนนี้จากทุกเรื่อง ทั้งกลุ่มชื่อ (คนเดียวหลายชื่อ) ไม่ซ้ำ */
 export function photoUrlsOf(name: string, javMap: Record<string, JavMeta>): string[] {
-  const out: string[] = [];
-  for (const m of Object.values(javMap)) {
-    for (const a of m.actresses ?? []) {
-      const u = (a.thumb ?? "").trim();
-      if (u && !out.includes(u) && actressIs(a, name)) out.push(u);
-    }
+  const table = aliasTable();
+  let kept = urlIndex.get(javMap);
+  if (kept?.table !== table) {
+    const casts = Object.values(javMap).flatMap((m) => (m.actresses ?? []).filter((a) => a.thumb?.trim()));
+    const byKey = new Map<string, string[]>();
+    for (const [key, list] of filmsByPerson(casts, (a) => [a]))
+      byKey.set(key, [...new Set(list.map((a) => (a.thumb ?? "").trim()))]);
+    kept = { table, byKey };
+    urlIndex.set(javMap, kept);
   }
-  return out;
+  return [...(kept.byKey.get(aliasKey(name)) ?? [])];
 }
 
 /** ดึงรูปของคนนี้ คืนรูปทั้งหมดหลังดึง และค่าตั้งรูปที่เลือกใช้ชุดใหม่ (null = ไม่ต้องเปลี่ยน คนนี้มีรูปที่เลือกแล้ว) */

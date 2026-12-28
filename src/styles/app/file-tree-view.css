@@ -28,6 +28,10 @@
   flex: 1 1 150px;
   max-width: 260px;
 }
+/* ปุ่มกลุ่มสูงเท่าช่องค้นหากับช่องเลือกธีมในแถวเดียวกัน (BUGS ข้อ 1307) */
+.tree-bar .seg.sm button {
+  height: 36px;
+}
 .tree-pick {
   display: inline-flex;
   align-items: center;

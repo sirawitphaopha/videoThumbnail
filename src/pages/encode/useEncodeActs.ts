@@ -14,6 +14,7 @@ import {
 import { segmentApi } from "../../lib/api/segments";
 import { refreshExes } from "../../lib/encode/exes";
 import { flushEdits } from "../../lib/encode/queue";
+import { heldBytes } from "../../lib/encode/segments";
 import { encodeDrives } from "../../lib/encode/shared";
 import { fmtSize } from "../../lib/format";
 import type { EncodeFile } from "../../lib/encodeBus";
@@ -103,7 +104,7 @@ export function useEncodeActs({ dir, forNew }: { dir: string; forNew: () => Chos
         kind: "ok",
         ms: 3000,
         title: "ลบท่อนที่เก็บไว้แล้ว",
-        detail: it.segments ? `ได้ที่คืน ${fmtSize(it.segments.bytes)}` : undefined,
+        detail: it.segments ? `ได้ที่คืน ${fmtSize(heldBytes(it.segments))}` : undefined,
       });
     });
 

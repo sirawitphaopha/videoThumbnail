@@ -1,20 +1,19 @@
 /* แท็บ "นักแสดงที่ชอบ" ในคลังหนังผู้ใหญ่ — รวมนักแสดงที่กดหัวใจไว้ พร้อมใส่/เปลี่ยนรูปนักแสดงและกดกรองดูหนังได้ทันที */
-import { Swap } from "../../components/icons";
-import { User as LuUser } from "lucide-react";
 import { matchEra, matchZodiac } from "../../lib/zodiac";
 import { useMemo, useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
-import CupBadge from "../../components/CupBadge";
 import InfoTip from "../../components/InfoTip";
 import { tip } from "../../lib/tips";
 import { IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
-import { pickFile, thumbUrl, type ActressProfile, type JavMeta, type Movie } from "../../lib/api";
+import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
-import { actressIs, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
+import { actressIs, filmsByPerson, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
+import { useLatestRef } from "../../lib/useLatestRef";
+import JavActressCard, { type CardActs, type CardItem } from "./JavActressCard";
 import JavActressCrop from "./JavActressCrop";
 import type { ActFilter } from "./JavActressBar";
 import { isWebPhoto } from "../../lib/actressPhotos";
-import { ageOf, matchProfile, useActressProfiles } from "../../lib/actressProfiles";
+import { matchProfile, useActressProfiles } from "../../lib/actressProfiles";
 import { japaneseName } from "../../lib/japaneseName";
 import { useSettings } from "../../lib/settings";
 import { webReading } from "../../lib/webReading";
@@ -22,34 +21,6 @@ import { soundMatch } from "../../lib/phonetic";
 import { L } from "../../lib/ctxLabels";
 
 const CARD_TIP = tip("JavActressesView.CARD_TIP");
-
-/** อายุ สัดส่วน คัพ ส่วนสูง แถวเดียวท้ายการ์ด แทนปุ่มดูหนังกับใส่รูปเองที่มีในแผงอยู่แล้ว (BUGS ข้อ 917) */
-function CardFacts({ prof }: { prof?: ActressProfile }) {
-  const age = prof ? ageOf(prof.birth) : null;
-  const size =
-    prof && (prof.bust || prof.waist || prof.hip) ? [prof.bust, prof.waist, prof.hip].map((n) => n || "?") : null;
-  // ช่องที่เว็บไม่มีใส่ขีด ทุกใบมีสี่ช่องตำแหน่งเดิม (BUGS ข้อ 919)
-  const facts = [
-    { k: "อายุ", v: age != null ? `${age} ปี` : "" },
-    { k: "อก เอว สะโพก", v: size?.join("-") },
-    { k: "คัพ", v: prof?.cup },
-    { k: "ส่วนสูง", v: prof?.height ? `${prof.height} cm` : "" },
-  ];
-  if (!facts.some((f) => f.v)) {
-    return (
-      <div className="javact-facts none" data-jav-act-facts>
-        {prof ? "เว็บไม่มีอายุและสัดส่วน" : "ยังไม่ได้ดึงประวัติ"}
-      </div>
-    );
-  }
-  return (
-    <div className="javact-facts" title={facts.map((f) => `${f.k} ${f.v || "ไม่มีข้อมูล"}`).join("\n")} data-jav-act-facts>
-      {facts.map((f) => (
-        <span key={f.k}>{f.k === "คัพ" ? <CupBadge cup={f.v} /> : f.v || "-"}</span>
-      ))}
-    </div>
-  );
-}
 
 /** ค่าว่างชิ้นเดิมทุกครั้ง รายการการ์ดที่จำไว้จะไม่ถูกคิดใหม่เพราะได้ชิ้นใหม่ (BUGS ข้อ 971) */
 const NO_FAVS: string[] = [];
@@ -95,6 +66,7 @@ export default function JavActressesView(p: {
       const jp = japaneseName({ name, romaji: name, kanji: "", aliases: [] }, profiles);
       return jp === name ? "" : jp;
     };
+    const films = filmsByPerson(p.movies, (m) => p.javMap[m.id]?.actresses);
     const rank = (names: string[]) => {
       const seen = new Set<string>();
       return (
@@ -121,7 +93,7 @@ export default function JavActressesView(p: {
           .filter((x) => x.score > 0)
           .sort((a, b) => b.score - a.score)
           .map(({ name }) => {
-            const matched = p.movies.filter((m) => (p.javMap[m.id]?.actresses ?? []).some((a) => actressIs(a, name)));
+            const matched = films.get(aliasKey(name)) ?? [];
             const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
             const photoPath = getActressPhoto(photos, name) ?? null;
             // ชื่อญี่ปุ่นของคนนี้จากข้อมูลเรื่อง ขึ้นใต้ชื่อโรมันในการ์ด (BUGS ข้อ 584.54 พี่กัน "เอาชื่อญี่ปุ่นด้วย")
@@ -171,6 +143,13 @@ export default function JavActressesView(p: {
     await update({ javActressPhotos: withActressPhoto(photos, name, null) });
   };
 
+  const acts = useLatestRef<CardActs>({
+    open: p.onSelActress,
+    menu: setCtx,
+    fav: (name) => void update({ javFavActresses: toggleFavActress(favs, name) }),
+    studio: p.onFilterStudio,
+  });
+
   if (favs.length === 0 && libNames.length === 0) {
     return (
       <div className="empty-search" data-jav-actresses-empty>
@@ -188,120 +167,19 @@ export default function JavActressesView(p: {
     );
   }
 
-  const card = (it: (typeof items)[number], fav: boolean) => {
-    const isSel = !!p.selActress && aliasKey(p.selActress) === aliasKey(it.name);
-    return (
-      <div
-        key={it.name}
-        className={"javact-card" + (isSel ? " sel" : "")}
-        onClick={() => p.onSelActress(it.name)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setCtx({ name: it.name, count: it.count, hasPhoto: it.hasPhoto, x: e.clientX, y: e.clientY });
-        }}
-      >
-        <div className="javact-photo" title={p.onlyImages ? it.name : "กดเพื่อดูรูปและรายการหนังฝั่งขวา"}>
-          {it.photoUrl ? (
-            <img src={it.photoUrl} alt={it.name} loading="lazy" draggable={false} />
-          ) : (
-            <div className="javact-none">
-              <Swap
-                L={LuUser}
-                c={
-                  <svg
-                    width="34"
-                    height="34"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
-                  </svg>
-                }
-              />
-              <span>ยังไม่มีรูป</span>
-            </div>
-          )}
-          {/* หัวใจลอยบนรูปเฉพาะแบบดูแค่รูป แบบปกติย้ายลงแถวปุ่มข้างล่าง (BUGS ข้อ 584.54 พี่กัน "เอาปุ่มหัวใจไปไว้ใต้") */}
-          {p.onlyImages && (
-            <button
-              type="button"
-              className={"javact-heart" + (fav ? "" : " off")}
-              title={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"}
-              aria-label={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"}
-              aria-pressed={fav}
-              onClick={(e) => {
-                e.stopPropagation();
-                void update({ javFavActresses: toggleFavActress(favs, it.name) });
-              }}
-              data-jav-act-heart={fav ? "on" : "off"}
-            >
-              <IcLike size={14} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
-            </button>
-          )}
-        </div>
-        {!p.onlyImages && (
-          <div className="javact-info">
-            {/* หัวใจท้ายแถวชื่อ ใต้รูป แถวปุ่มไม่เบียด (BUGS ข้อ 584.54 584.58 · รอบแรกใส่ในแถวปุ่ม ปุ่มดูหนังโดนบีบ) */}
-            <div className="javact-namerow">
-              <div>
-                <div className="javact-name" title={it.name}>
-                  {it.name}
-                </div>
-                {it.kanji && (
-                  <div className="javact-kanji" lang="ja" title={it.kanji} data-jav-act-kanji>
-                    {it.kanji}
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                className={"btn btn-sm javact-heart2" + (fav ? " on" : "")}
-                title={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"}
-                aria-label={fav ? "นำออกจากนักแสดงที่ชอบ" : "เพิ่มเป็นนักแสดงที่ชอบ"}
-                aria-pressed={fav}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void update({ javFavActresses: toggleFavActress(favs, it.name) });
-                }}
-                data-jav-act-heart={fav ? "on" : "off"}
-              >
-                <IcLike size={14} fill={fav} stroke={fav ? LIKE_PINK : "currentColor"} />
-              </button>
-            </div>
-            <div className="small javact-studios">
-              {/* จำนวนเรื่องเป็นป้ายเล็ก แยกจากชื่อค่าย (BUGS ข้อ 584.95 พี่กัน "จำนวนเรื่อง ใส่การ์ดเล็กๆ") */}
-              <span className="javact-count" data-jav-act-count>
-                {it.count} เรื่อง
-              </span>
-              {/* ค่ายเป็นป้ายสีฟ้ากดกรองได้ แบบเดียวกับในแผง (BUGS ข้อ 924) */}
-              {it.studios.slice(0, 2).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={"javchip studio" + (p.filter.studio === s ? " on" : "")}
-                  aria-pressed={p.filter.studio === s}
-                  title={p.filter.studio === s ? "กดอีกครั้งเพื่อเลิกกรอง" : `กดเพื่อดูเฉพาะนักแสดงของค่าย ${s}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    p.onFilterStudio(s);
-                  }}
-                  data-jav-card-studio={s}
-                >
-                  <span className="javchip-k">ค่าย</span>
-                  {s}
-                </button>
-              ))}
-            </div>
-            <CardFacts prof={profiles[it.name.trim()]} />
-          </div>
-        )}
-      </div>
-    );
-  };
+  const selKey = p.selActress && aliasKey(p.selActress);
+  const card = (it: CardItem, fav: boolean) => (
+    <JavActressCard
+      key={it.name}
+      it={it}
+      fav={fav}
+      sel={!!selKey && selKey === aliasKey(it.name)}
+      onlyImages={p.onlyImages}
+      studio={p.filter.studio}
+      prof={profiles[it.name.trim()]}
+      acts={acts}
+    />
+  );
 
   // ปุ่มหมายเหตุแถวตัวเลขบนการ์ด อยู่หัวกลุ่มแรกที่เดียว ดูแค่รูปไม่มีแถวนี้ (BUGS ข้อ 920)
   const tipBtn = !p.onlyImages && <InfoTip title="ตัวเลขบนการ์ด" tip={CARD_TIP} noAbbr />;

@@ -198,7 +198,8 @@ pub(super) fn each(
         }
     })?;
     match end {
-        End::Done(_) => {}
+        // เฟรมที่ถอดไม่ได้ไม่มีข้อมูลรายฉากให้ dynamic::check เทียบทีละเฟรมหลังรวมไฟล์
+        End::Clean(_) | End::Flawed(_) => {}
         End::Cancelled => return Ok(false),
         End::Failed(why) => return Err(why.line()),
     }

@@ -42,6 +42,7 @@ fn home(dir: &str) -> Home {
         id: "enc-1".into(),
         dir: dir.into(),
         asked: dir.into(),
+        job: None,
     }
 }
 
@@ -116,7 +117,7 @@ fn clearing_old_pieces_never_meets_a_running_film() {
 fn a_stopped_film_shows_its_pieces_and_goes_on() {
     let (b, id) = ready("venc-q-seg", "crf");
     let item = stopped(&b, &id);
-    let kept = item.segments.unwrap();
+    let kept = item.segments.clone().unwrap();
     assert_eq!((item.state, kept.total), (EncodeState::Stop, 5));
     assert!((1..5).contains(&kept.done) && kept.bytes > 0, "{kept:?}");
     let seen = b.saved()["items"][0]["segments"].clone();
@@ -186,9 +187,10 @@ fn closing_the_program_keeps_the_pieces() {
     assert_eq!(folders(&b), 0);
 }
 
-/// แก้ค่าที่เปลี่ยนภาพหรือเอาเรื่องออก ลบท่อนให้ · แก้เสียง ชื่อ หรือกฎแบ่งท่อน ท่อนยังใช้ได้ · ลบเองเพื่อเอาที่คืนได้
+/// แก้เสียง ชื่อ หรือกฎแบ่งท่อน ท่อนยังใช้ได้ · แก้ค่าของภาพ ท่อนยังอยู่แต่บอกว่าทำต่อไม่ได้ แก้กลับแล้วใช้ได้อีก (AUDIT encode ข้อ 106)
+/// ลบเองเพื่อเอาที่คืนได้ เอาเรื่องออกแล้วลบให้
 #[test]
-fn pieces_go_when_they_are_no_longer_useful() {
+fn pieces_stay_until_nobody_can_need_them() {
     let (b, id) = ready("venc-q-seg-drop", "crf");
     let kept = stopped(&b, &id).segments;
     set(
@@ -196,7 +198,7 @@ fn pieces_go_when_they_are_no_longer_useful() {
         &id,
         r#"{ "name": "ชื่อใหม่", "tracks": [{ "stream": 1, "keep": false }], "segments": "auto" }"#,
     );
-    assert_eq!((b.item(&id).segments, folders(&b)), (kept, 1));
+    assert_eq!((b.item(&id).segments, folders(&b)), (kept.clone(), 1));
     let picked = b.item(&id).job.tracks;
     assert_eq!(
         picked,
@@ -210,12 +212,31 @@ fn pieces_go_when_they_are_no_longer_useful() {
 
     b.queue.retry(std::slice::from_ref(&id)).unwrap();
     set(&b, &id, r#"{ "segments": "on" }"#);
-    stopped(&b, &id);
-    let mut spec: EncodeSpec = b.item(&id).job.spec;
-    spec.video.rate.crf = 31.0;
-    let change = serde_json::json!({ "spec": spec }).to_string();
-    set(&b, &id, &change);
-    assert_eq!((b.item(&id).segments, folders(&b)), (None, 0), "แก้ค่าของภาพ");
+    let kept = stopped(&b, &id).segments;
+    let was: EncodeSpec = b.item(&id).job.spec;
+    let spec = |crf: f64| {
+        let mut spec = was.clone();
+        spec.video.rate.crf = crf;
+        serde_json::json!({ "spec": spec }).to_string()
+    };
+    set(&b, &id, &spec(31.0));
+    let edited = b.item(&id).segments.unwrap();
+    assert_eq!(edited.stale.as_deref(), Some(EDITED));
+    assert_eq!((edited.done, folders(&b)), (kept.clone().unwrap().done, 1));
+    let known = b.queue.known_of(&b.item(&id).job);
+    assert!(!known.kept, "ไม่ใช่เหตุให้แบ่งท่อนอีก");
+    set(&b, &id, &spec(was.video.rate.crf));
+    assert_eq!(b.item(&id).segments, kept, "แก้กลับเป็นค่าเดิม");
+
+    // เริ่มด้วยค่าใหม่ ท่อนเก่าอยู่ข้าง ๆ จนไฟล์ใหม่ผ่าน แล้วหายไปพร้อมกัน
+    set(&b, &id, &spec(31.0));
+    b.queue.retry(std::slice::from_ref(&id)).unwrap();
+    b.queue.start(None).unwrap();
+    b.until("เริ่มชุดใหม่", |_| folders(&b) == 2);
+    b.until_idle();
+    let made = b.item(&id).result.unwrap();
+    assert!(made.notes[0].contains("เริ่มทำใหม่ทั้งเรื่อง"), "{:?}", made.notes);
+    assert_eq!((b.item(&id).segments, folders(&b)), (None, 0));
 
     b.queue.retry(std::slice::from_ref(&id)).unwrap();
     run_until_one_piece(&b, &id);
@@ -329,7 +350,7 @@ fn yesterdays_folder_is_gone_back_to() {
     b.queue.stop(Some(&id)).unwrap();
     b.until_idle();
     let (today, kept) = b.queue.unfinished(&id, &asked).unwrap();
-    assert_eq!(b.item(&id).segments, Some(kept));
+    assert_eq!(b.item(&id).segments.as_ref(), Some(&kept));
     let before = all.join("2026-01-02");
     std::fs::rename(&today, &before).unwrap();
     let old = before.to_string_lossy().to_string();
@@ -339,7 +360,10 @@ fn yesterdays_folder_is_gone_back_to() {
     });
 
     let b = b.reopen();
-    b.until("เจอท่อนในโฟลเดอร์ย่อย", |q| q.items[0].segments == Some(kept));
+    b.until(
+        "เจอท่อนในโฟลเดอร์ย่อย",
+        |q| q.items[0].segments.as_ref() == Some(&kept),
+    );
     b.world.engine.store(true, Ordering::SeqCst);
     b.world.long.store(2, Ordering::SeqCst);
     b.queue.retry(std::slice::from_ref(&id)).unwrap();

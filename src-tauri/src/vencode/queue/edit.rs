@@ -145,19 +145,16 @@ fn reusable<'a>(
 
 impl Queue {
     pub fn set(&self, ids: &[String], change: &Change) -> Result<(), QueueProblem> {
-        let stale = self.edit(|items| {
-            let mut stale = vec![];
+        self.edit(|items| {
             for item in reusable(items, ids)? {
-                let before = item.job.clone();
                 change.apply(item);
-                if !item.job.same_picture(&before) {
-                    item.segments = None;
-                    stale.push(item.id.clone());
-                }
             }
-            Ok(stale)
+            Ok(())
         })?;
-        self.clear_parts(&stale);
+        let held = |i: &EncodeItem| ids.contains(&i.id) && i.segments.is_some();
+        if self.look(|g| g.items.iter().any(held))? {
+            self.record(|g| ids.iter().for_each(|id| g.compare_parts(id)))?;
+        }
         Ok(())
     }
 

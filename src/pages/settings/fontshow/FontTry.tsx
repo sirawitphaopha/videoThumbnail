@@ -4,41 +4,14 @@ import InfoTip from "../../../components/InfoTip";
 import { unpackCodes, weightsOf, type FontFacts } from "../../../lib/fontShow/facts";
 import { SAMPLES, type FontItem } from "../../../lib/fontShow/list";
 import { tip } from "../../../lib/tips";
+import FontSlide from "./FontSlide";
 import TryTools, { type TryLook } from "./TryTools";
 
-const AXIS: Record<string, { label: string; step: number }> = {
-  opsz: { label: "Optical Size", step: 1 },
-  SOFT: { label: "Softness", step: 1 },
-  WONK: { label: "Wonky", step: 1 },
+const AXIS: Record<string, { label: string; ticks: number[] }> = {
+  opsz: { label: "Optical Size", ticks: [9, 24, 48, 72, 96, 120, 144] },
+  SOFT: { label: "Softness", ticks: [0, 25, 50, 75, 100] },
+  WONK: { label: "Wonky", ticks: [0, 1] },
 };
-
-function Slide(p: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  show: string;
-  id: string;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <label className="fs-slide">
-      <span>{p.label}</span>
-      <input
-        type="range"
-        min={p.min}
-        max={p.max}
-        step={p.step}
-        value={p.value}
-        aria-label={p.label}
-        data-fs-slide={p.id}
-        onChange={(e) => p.onChange(Number(e.target.value))}
-      />
-      <b>{p.show}</b>
-    </label>
-  );
-}
 
 export default function FontTry({ item, f }: { item: FontItem; f: FontFacts }) {
   const samples = SAMPLES[item.lang],
@@ -72,25 +45,38 @@ export default function FontTry({ item, f }: { item: FontItem; f: FontFacts }) {
       </h4>
       <TryTools f={f} look={look} set={(p) => setLook((o) => ({ ...o, ...p }))} />
       <div className="fs-slides">
-        <Slide id="size" label="ขนาด" value={size} min={10} max={200} step={1} show={`${size} px`} onChange={setSize} />
-        <Slide
+        <FontSlide
+          id="size"
+          label="ขนาด"
+          value={size}
+          min={10}
+          max={200}
+          step={1}
+          ticks={[10, 24, 48, 72, 96, 120, 144, 200]}
+          unit="px"
+          onChange={setSize}
+        />
+        <FontSlide
           id="gap"
           label="ระยะตัวอักษร"
           value={gap}
           min={-0.1}
           max={0.5}
           step={0.01}
-          show={`${gap.toFixed(2)} em`}
+          ticks={[-0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5]}
+          digits={2}
+          unit="em"
           onChange={setGap}
         />
-        <Slide
+        <FontSlide
           id="line"
           label="ระยะบรรทัด"
           value={line}
           min={0.8}
           max={3}
           step={0.05}
-          show={line.toFixed(2)}
+          ticks={[0.8, 1, 1.5, 2, 2.5, 3]}
+          digits={2}
           onChange={setLine}
         />
         {f.axes.flatMap((a) => {
@@ -98,15 +84,15 @@ export default function FontTry({ item, f }: { item: FontItem; f: FontFacts }) {
             v = ax[a.tag] ?? a.def;
           if (!kind) return [];
           return [
-            <Slide
+            <FontSlide
               key={a.tag}
               id={a.tag}
               label={kind.label}
               value={v}
               min={a.min}
               max={a.max}
-              step={kind.step}
-              show={String(v)}
+              step={1}
+              ticks={kind.ticks}
               onChange={(n) => setAx((o) => ({ ...o, [a.tag]: n }))}
             />,
           ];

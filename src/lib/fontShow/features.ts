@@ -3,18 +3,22 @@ const NAMES: Record<string, string> = {
   aalt: "Access All Alternates",
   afrc: "Alternative Fractions",
   c2sc: "Small Capitals From Capitals",
+  calt: "Contextual Alternates",
   case: "Case Sensitive Forms",
   ccmp: "Glyph Composition / Decomposition",
   cpsp: "Capital Spacing",
   dlig: "Discretionary Ligatures",
   dnom: "Denominators",
   expt: "Expert Forms",
+  fina: "Terminal Forms",
   frac: "Fractions",
   fwid: "Full Widths",
   halt: "Alternate Half Widths",
   hkna: "Horizontal Kana Alternates",
   hojo: "Hojo Kanji Forms",
   hwid: "Half Widths",
+  init: "Initial Forms",
+  isol: "Isolated Forms",
   ital: "Italics",
   jp78: "JIS78 Forms",
   jp83: "JIS83 Forms",
@@ -24,6 +28,7 @@ const NAMES: Record<string, string> = {
   lnum: "Lining Figures",
   locl: "Localized Forms",
   mark: "Mark Positioning",
+  medi: "Medial Forms",
   mkmk: "Mark to Mark Positioning",
   nalt: "Alternate Annotation Forms",
   nlck: "NLC Kanji Forms",
@@ -35,6 +40,8 @@ const NAMES: Record<string, string> = {
   pnum: "Proportional Figures",
   pwid: "Proportional Widths",
   qwid: "Quarter Widths",
+  rclt: "Required Contextual Alternates",
+  rlig: "Required Ligatures",
   ruby: "Ruby Notation Forms",
   rvrn: "Required Variation Alternates",
   salt: "Stylistic Alternates",
@@ -54,4 +61,5 @@ const NAMES: Record<string, string> = {
   zero: "Slashed Zero",
 };
 export const featureName = (tag: string) =>
-  NAMES[tag] ?? (/^ss\d\d$/.test(tag) ? `Stylistic Set ${Number(tag.slice(2))}` : "");
+  NAMES[tag] ??
+  (/^ss\d\d$/.test(tag) ? `Stylistic Set ${Number(tag.slice(2))}` : /^z\d{3}$/.test(tag) ? "Private Feature" : "");

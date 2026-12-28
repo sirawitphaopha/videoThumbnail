@@ -68,6 +68,15 @@ pub fn problems(job: &EncodeJob, src: &SourceInfo) -> Vec<Problem> {
         check_rate(&mut f, job, codec);
         check_aim(&mut f, job, src);
         check_params(&mut f, job, codec);
+        if codec.ways.drops_still {
+            f.tell(
+                "video.encoder",
+                format!(
+                    "{} ทิ้งเฟรมที่ภาพนิ่งสนิท หนังที่มีภาพนิ่งจะได้เฟรมไม่ครบแล้วแปลงไม่ผ่านตอนจบ เลือกตัวเข้ารหัสอื่นจะแน่กว่า",
+                    codec.label
+                ),
+            );
+        }
     }
     let video = VideoJob::new(job, src);
     match &video {

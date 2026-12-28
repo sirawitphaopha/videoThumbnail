@@ -218,6 +218,57 @@ async function longest({ ROOT, open, check, cards }) {
   await p.context().close();
 }
 
+/** เปิดกล่องแล้วดึงโค้ดมารอเอง สลับแท็บไปกลับไม่โหลดซ้ำ อยู่ที่เดิม (BUGS ข้อ 1300) */
+async function kept({ open, check }) {
+  const p = await open(1600, 900),
+    long = "src/lib/langs.ts",
+    asked = [];
+  p.on("request", (r) => asked.push(decodeURIComponent(r.url())));
+  await openCard(p, long);
+  const early = await p
+    .waitForSelector(`[data-fc-code='${long}'] .fc-line`, { state: "attached", timeout: 20000 })
+    .catch(() => null);
+  check("เปิดกล่องอยู่หน้าภาพรวม โค้ดวาดรอไว้แล้ว ไม่โผล่ให้เห็น", early && !(await early.isVisible()));
+  // จดทุกครั้งที่โครงจางของการโหลดโผล่
+  await p.evaluate(() => {
+    window.__wait = 0;
+    new MutationObserver(() => document.querySelector(".fc-load") && window.__wait++).observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+  });
+  const reads = () => asked.filter((u) => u.includes("langs.ts.txt")).length,
+    before = reads();
+  await tabTo(p, "โค้ด");
+  const top = () => p.evaluate(() => Math.round(document.querySelector(".fc-codescroll").scrollTop));
+  await p.evaluate(() => document.querySelector(".fc-codescroll").scrollTo({ top: 9000 }));
+  await settled(p);
+  const at = await top();
+  for (const t of ["ครอบครัว", "โค้ด", "ภาพรวม", "โค้ด"]) await tabTo(p, t);
+  await settled(p);
+  const waits = await p.evaluate(() => window.__wait),
+    loads = reads() - before;
+  check("สลับแท็บไปกลับสองรอบ ไม่ขึ้นโหลด ไม่ขอไฟล์ซ้ำ อยู่บรรทัดเดิม", !waits && loads === 0 && at > 8000 && (await top()) === at, [
+    waits,
+    loads,
+    at,
+    await top(),
+  ]);
+  await tabTo(p, "ภาพรวม");
+  await p.click("[data-fc-next]");
+  await p.waitForTimeout(300);
+  await tabTo(p, "โค้ด");
+  await p.waitForSelector(`[data-fc-code='${await nowAt(p)}']`, { timeout: 20000 });
+  check("ไปไฟล์ถัดไปแล้วเปิดโค้ด เริ่มจากบรรทัดบนสุด", (await nowAt(p)) !== long && (await top()) === 0, await top());
+  // ปิดตอนอยู่แท็บโค้ด เปิดไฟล์ใหม่ต้องเริ่มที่ภาพรวม (BUGS ข้อ 1302)
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(200);
+  await openCard(p, "src/lib/popup.ts");
+  const start = await p.locator(".fc-tab").getAttribute("data-fc-tab");
+  check("ปิดกล่องตอนอยู่แท็บโค้ด เปิดไฟล์ใหม่เริ่มที่ภาพรวม", start === "home", start);
+  await p.context().close();
+}
+
 /** จากแถบข้างในมีอะไร กับทางอ่านไฟล์ที่ต้องปิดไว้ */
 async function doors({ open, check, ROOT, BASE }) {
   const p = await open(1280, 800);
@@ -251,5 +302,5 @@ async function doors({ open, check, ROOT, BASE }) {
 }
 
 export async function codeChecks(ctx) {
-  await Promise.all([buttons(ctx), longest(ctx), doors(ctx)]);
+  await Promise.all([buttons(ctx), longest(ctx), doors(ctx), kept(ctx)]);
 }

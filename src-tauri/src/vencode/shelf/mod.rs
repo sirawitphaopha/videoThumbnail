@@ -88,6 +88,8 @@ pub struct EncodedMore {
     pub changed: Vec<Change>,
     pub commands: Vec<String>,
     pub encoder: String,
+    /// แรมสูงสุดของตัวเข้ารหัส ไบต์ ศูนย์คือไม่รู้
+    pub ram: u64,
     pub started: i64,
     pub finished: i64,
     pub before: Facts,
@@ -120,6 +122,7 @@ impl EncodedMore {
             zones: e.zones,
             commands: e.result.commands,
             encoder: e.result.encoder,
+            ram: e.result.ram,
             notes: e.result.notes,
             found: e.result.found,
             proof: e.result.proof,

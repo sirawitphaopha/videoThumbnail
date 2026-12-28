@@ -79,12 +79,20 @@ export function layoutChart({ pts, series, total, shape, z, w, H }: Frame) {
   const pw = w - ML - MR;
   const ph = H - MT - MB;
   // ยืดแนวตั้ง 1 เท่าคือยอดสูงสุดชนขอบพอดี ยืดแล้วส่วนที่สูงเกินถูกตัด (BUGS ข้อ 214.4) ค่าอยู่ใน useLineZoom
-  const { vz, a, b, span } = z;
+  const { vz, vy, a, b, span } = z;
   const tops = (shape === "line" ? [total, ...series.map((s) => s.vals)] : [total]).flat();
-  const ticks = niceTicks(tops.reduce<number>((m, v) => Math.max(m, v ?? 0), 1) / vz);
-  const top = ticks[ticks.length - 1] || 1;
+  const peak = tops.reduce<number>((m, v) => Math.max(m, v ?? 0), 1),
+    marksUp = niceTicks(peak / vz),
+    top = marksUp.at(-1) || 1,
+    step = marksUp[1] ?? top;
+  // ยืดแล้วเลื่อนขึ้นลงได้ ตั้งแต่ฐานจนถึงขอบบนของกราฟตอนไม่ยืด (BUGS ข้อ 1308)
+  const low = Math.max(0, Math.min(vy * peak, (niceTicks(peak).at(-1) || 1) - top));
+  const ticks: number[] = [];
+  // ปัดขึ้นแล้วได้ลบศูนย์ ป้ายแกนจะขึ้นว่า -0
+  for (let k = Math.max(0, Math.ceil(low / step - 1e-9)); k * step <= low + top * 1.000001; k++) ticks.push(k * step);
   const X = (i: number) => ML + (N <= 1 ? pw / 2 : ((i - a) / (span || 1)) * pw);
-  const Y = (v: number) => MT + ph - (v / top) * ph;
+  const Y = (v: number) => MT + ph - ((v - low) / top) * ph;
+  const seen = (v: number) => v >= low && v <= low + top;
   const inView = (i: number) => i >= a - 0.001 && i <= b + 0.001;
   // เส้น commit ย่อยขึ้นเมื่อซูมจน commit ห่างกันอย่างน้อย COMMIT_GAP_PX จุด (BUGS ข้อ 214)
   const showCommits = N > 1 && pw / (span || 1) >= COMMIT_GAP_PX;
@@ -176,6 +184,6 @@ export function layoutChart({ pts, series, total, shape, z, w, H }: Frame) {
     return { i, text, x: X(i), anchor };
   });
   const totalLine = shape === "line" ? linePath(total, X, Y) : "";
-  return { N, pw, ph, ticks, X, Y, inView, showCommits, areas, totalLine, marks, dates };
+  return { N, pw, ph, peak, top, low, ticks, X, Y, seen, inView, showCommits, areas, totalLine, marks, dates };
 }
 export type ChartLayout = ReturnType<typeof layoutChart>;

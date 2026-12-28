@@ -15,7 +15,7 @@ import JavBulkActions from "./JavBulkActions";
 import JavBulkAskClose from "./JavBulkAskClose";
 import JavBulkRow from "./JavBulkRow";
 import { EMPTY, canFetch, flip, type Row } from "./profileBulkRows";
-import { saveBulk } from "./profileBulkSave";
+import { saveBulk } from "./profileSave";
 import { namesOf, oldNamesOf, type Key } from "./profileFields";
 import { useBulkRun } from "./useBulkRun";
 

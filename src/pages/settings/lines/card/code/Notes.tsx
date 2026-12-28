@@ -5,12 +5,11 @@ import { codeTheme, paint } from "./codeLook";
 import { inkLines, type Bit } from "./ink";
 import { Bits } from "./Lines";
 import { headLines } from "./rows";
-import { closedWhy, extOf, isImage, useCode } from "./useCode";
+import { closedWhy, extOf, isImage, type Got } from "./useCode";
 
 const PAPER = paint(codeTheme("solarized"));
 /** ความเห็นไม่ได้อยู่บนสุด หรือเปิดไฟล์ไม่ได้ ใช้ข้อความที่ตัวนับเก็บมาแทน */
-export default function Notes({ c }: { c: Card }) {
-  const got = useCode(c);
+export default function Notes({ c, got }: { c: Card; /** เนื้อไฟล์ null คือกำลังเปิด */ got: Got | null }) {
   const lines = useMemo((): Bit[][] => {
     const head = got?.text ? headLines(inkLines(got.text, extOf(c))) : [];
     return head.length ? head : c.notes.map((s): Bit[] => [["c", s]]);

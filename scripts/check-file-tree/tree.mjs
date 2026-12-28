@@ -222,6 +222,12 @@ export async function treeChecks(ctx) {
   const { open, check, show, shot } = ctx;
   await screens(ctx);
   const p = await open(1920, 1032, { saved: { open: OPEN } });
+  const tall = await p.evaluate(() =>
+    [...document.querySelectorAll(".tree-bar .search, .tree-bar .seg, .tree-bar .dd")]
+      .filter((e) => e.offsetWidth)
+      .map((e) => Math.round(e.getBoundingClientRect().height)),
+  );
+  check("แถวปุ่มผังไฟล์สูงเท่ากันทุกชิ้น", tall.length >= 4 && new Set(tall).size === 1, tall);
   await folding(p, ctx);
   await finding(p, ctx);
   await sorting(p, ctx);

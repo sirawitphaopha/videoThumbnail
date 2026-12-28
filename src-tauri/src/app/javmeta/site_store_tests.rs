@@ -110,6 +110,15 @@ fn euc_jp_page_is_decoded() {
     assert_eq!(decode(bytes.into_owned()), "女将さんと一泊二日");
 }
 
+/// รหัส HTML ที่เว็บแปลงซ้ำ ไม่ค้างในตารางเทียบข้อมูล (BUGS ข้อ 1327)
+#[test]
+fn site_titles_are_plain_text() {
+    let t = Tmp::new("entity");
+    put(&t.0, "ABC-001", meta("FC2", "素人&amp;初撮り"), None).unwrap();
+    let b = load(&t.0, "ABC-001").unwrap();
+    assert_eq!(b.sites["FC2"].meta.title_orig, "素人&初撮り");
+}
+
 /// ลบหน้าเว็บแล้วข้อมูลที่แกะไว้ยังอยู่ และตารางรู้ว่าไม่มีหน้าแล้ว
 #[test]
 fn clearing_pages_keeps_data() {

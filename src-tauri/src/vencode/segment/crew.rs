@@ -212,6 +212,7 @@ impl<'a> Bench<'a> {
         Ok(Made {
             bytes,
             flaws: log.flaws(task.jumped),
+            ram: log.ram,
             encoder: encoder_name::of(self.codec, &log, &task.file),
         })
     }
@@ -228,7 +229,8 @@ impl<'a> Bench<'a> {
             }
         });
         let log = match end.map_err(Fault::Failed)? {
-            End::Done(log) => log,
+            // จุดเสียของต้นฉบับจดไว้กับท่อน (Made::flaws)
+            End::Clean(log) | End::Flawed(log) => log,
             End::Cancelled => return Err(Fault::Stopped),
             End::Failed(f) if short_of_memory(&f) => return Err(Fault::Crowded),
             End::Failed(f) => {

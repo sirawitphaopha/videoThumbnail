@@ -27,16 +27,15 @@ const ALL_CHROMA: &[&str] = &["420", "422", "444"];
 
 const IN_BOX: &str = "ชนิดภาพนี้ไม่มีไฟล์แบบวิดีโอล้วน ต้องอยู่ในกล่องไฟล์ เช่น MKV หรือ MOV";
 
-/// ตัวที่ยังไม่ได้วัดแรม คิดเท่าตัวที่ใช้มากสุด
 const PLAIN: Ways = Ways {
     lossless: Lossless::Silent,
     fine: "",
     stats: "",
     keeps_dolby: false,
+    drops_still: false,
     deep_qp: false,
     divides: false,
     lane_threads: 0,
-    pixel_bytes: 956,
 };
 /// ลองแบ่งท่อนแล้ว นอกนั้นเหมือนตัวทั่วไป
 const DIVIDES: Ways = Ways {
@@ -154,7 +153,6 @@ pub const CODECS: [Codec; 26] = [
             lossless: Lossless::Joined,
             stats: "-x265-stats",
             keeps_dolby: true,
-            pixel_bytes: 415,
             ..DIVIDES
         },
         ..H265
@@ -188,7 +186,6 @@ pub const CODECS: [Codec; 26] = [
             lossless: Lossless::Option("-qp 0"),
             deep_qp: true,
             lane_threads: 4,
-            pixel_bytes: 547,
             ..DIVIDES
         },
         ..H264
@@ -446,6 +443,10 @@ pub const CODECS: [Codec; 26] = [
         passes: 2,
         vfr: false,
         quality: Quality::QScale,
+        ways: Ways {
+            drops_still: true,
+            ..BASE.ways
+        },
         ..BASE
     },
     codec_gpu::HEVC_NVENC,

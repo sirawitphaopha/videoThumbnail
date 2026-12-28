@@ -7,8 +7,6 @@ import type { Tree, TreeFile } from "../tree/treeData";
 
 /** กรองให้เหลือเฉพาะโค้ดหรือเฉพาะความเห็น ว่างคือดูทั้งไฟล์ */
 export type Only = "" | "code" | "note";
-/** ตัววัดกล่องคืนความสูงของเนื้อหา ไม่รวมเส้นขอบบนล่าง ไม่บวกแล้วแถบเลื่อนโผล่ทั้งที่ของไม่ล้น */
-export const EDGE = 2;
 export type LogKind = "born" | "grow" | "edit" | "split" | "tidy" | "move";
 export const KIND: Record<LogKind, string> = {
   born: "เกิด",

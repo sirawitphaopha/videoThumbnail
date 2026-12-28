@@ -12,7 +12,15 @@ export type SegmentRow = { state: SegmentState; frames: number; at: number };
 /** ท่อนของเรื่องที่กำลังทำ มากับ venc-progress */
 export type SegmentRun = { together: number; rows: SegmentRow[] };
 /** ท่อนที่เสร็จแล้วเก็บไว้ทำต่อ · next ท่อนแรกที่ยังไม่เสร็จ นับจากหนึ่ง ทำพร้อมกันหลายท่อนแล้วไม่ใช่ done บวกหนึ่งเสมอ */
-export type SegmentsKept = { done: number; total: number; bytes: number; next?: number };
+/** stale ทำต่อไม่ได้เพราะอะไร ไม่มีคือทำต่อได้ · old ชุดก่อนหน้าที่ยังเก็บไว้อีกกี่ไบต์ · ทั้งหมดอยู่จนไฟล์ใหม่ผ่าน (AUDIT encode ข้อ 106) */
+export type SegmentsKept = {
+  done: number;
+  total: number;
+  bytes: number;
+  next?: number;
+  stale?: string | null;
+  old?: number;
+};
 
 export const segmentApi = {
   plan: (job: EncodeJob) => call<SegmentPlan>("venc_segments", { job }),

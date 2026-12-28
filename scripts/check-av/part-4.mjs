@@ -129,7 +129,7 @@ check(
     encRows.some((r) => r.includes("libopus 1.6.1")) &&
     encRows.some((r) => r.startsWith("lame") && r.includes("4.1")) &&
     encRows.some((r) => r.includes("wavpack") && r.includes("5.9.0")) &&
-    encRows.some((r) => r.includes("refalac64") && r.includes("3.07")) &&
+    encRows.some((r) => r.includes("refalac64") && r.includes("3.09")) &&
     encRows.some((r) => r.includes("fdkaac") && r.includes("ยังไม่ได้ใส่")) &&
     encText.includes(String.raw`Medikammer\ตัวแปลง`),
   encRows.join(" | "),

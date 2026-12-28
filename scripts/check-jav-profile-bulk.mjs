@@ -19,7 +19,7 @@ const ui = all(
     "JavBulkAskClose.tsx",
     "profileBulkRows.ts",
     "useBulkRun.ts",
-    "profileBulkSave.ts",
+    "profileSave.ts",
   ),
   bar = flat(rd("src/pages/shelf/JavActressBar.tsx")),
   rs = rd("src-tauri/src/app/javmeta/actress_profile_bulk.rs");
@@ -53,7 +53,7 @@ const checks = [
     "ไม่บันทึกเอง บันทึกเฉพาะคนที่ติ๊กตอนกดปุ่มบันทึก",
     /const picked = rows\.filter\(\(r\) => r\.pick && r\.profile\)/.test(ui) &&
       /for \(const r of picked\) \{\s*if \(!r\.profile\) continue;/.test(ui) &&
-      /await javApi\.actressProfileSave\(key, r\.keys \? mergePicked\(saved\[key\], r\.profile, new Set\(r\.keys\)\) : r\.profile\)/.test(
+      /if \(!on \|\| on\.size\) await javApi\.actressProfileSave\(key, on \? mergePicked\(saved\[who\] \?\? saved\[key\], got, on\) : got\)/.test(
         ui,
       ) &&
       (ui.match(/actressProfileSave/g) ?? []).length === 1,
@@ -67,7 +67,7 @@ const checks = [
   [
     "ลำดับชื่อสลับ บันทึกแล้วเรียงนามสกุลก่อนทั้งคลัง ไม่ใส่ชื่อเดิมเป็นชื่ออื่น (ข้อ 584.189)",
     /order: v === "swapped" \? s\.profile\.roman\.trim\(\) \|\| flip\(r\.name\)/.test(ui) &&
-      /fixOrderStep\(r\.name, key, r\.profile\.kanji, cur\)/.test(ui) &&
+      /savePerson\( ?\{ who: r\.name, key, got: r\.profile, on, photoOn: r\.photo !== false \}/.test(ui) &&
       !/withAlias/.test(ui) &&
       !/ใช้ลำดับของเว็บ/.test(ui) &&
       /fixOrderStep\(who, key, got\.kanji, cur\)/.test(rev) &&
@@ -230,8 +230,8 @@ const checks = [
     /if \(got && view\) onPick\.current\?\.\(\{ keys: \[\.\.\.on\], photo: photoOn \}\);\s*\}, \[on, photoOn, got, view\]\)/.test(
       rev,
     ) &&
-      /mergePicked\(saved\[key\], r\.profile, new Set\(r\.keys\)\)/.test(ui) &&
-      /r\.profile\.photo && r\.photo !== false/.test(ui) &&
+      /on = r\.keys && new Set\(r\.keys\)/.test(ui) &&
+      /if \(photoOn && got\.photo\)/.test(ui) &&
       /data-jav-prof-keys>บันทึก \{r\.keys\.length\} ช่อง/.test(ui) &&
       /EMPTY: Partial<Row> = \{ keys: undefined, photo: undefined/.test(ui) &&
       /\{ \.\.\.EMPTY, \.\.\.keep, state: "run" \}/.test(ui),
@@ -358,7 +358,7 @@ const checks = [
   ],
   [
     "บันทึกแล้วเก็บรูปจาก minnano-av คนที่ยังไม่มีรูปหลักตั้งให้ ค่าตั้งสะสมทีละคนบันทึกครั้งเดียว (ข้อ 584.212)",
-    /javApi\.actressPhotoFetch\(key, \[r\.profile\.photo\]\)/.test(ui) &&
+    /javApi\.actressPhotoFetch\(key, \[got\.photo\]\)/.test(ui) &&
       /!getActressPhoto\(cur\.photos, key\)/.test(ui) &&
       (ui.match(/await update\(/g) ?? []).length === 1 &&
       /await update\(\{ javActressPhotos: cur\.photos, javFavActresses: cur\.favs \}\)/.test(ui),

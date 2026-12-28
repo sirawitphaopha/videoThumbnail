@@ -118,7 +118,7 @@ impl Reached {
 /// บอกความคืบหน้าถี่สุดเท่านี้ บางตัวพิมพ์ทุกเฟรม
 const EVERY: Duration = Duration::from_millis(200);
 
-/// รันจนจบทั้งคู่ · Done คืนบันทึกของ ffmpeg ซึ่งมีจุดเสียของต้นฉบับ
+/// รันจนจบทั้งคู่ · จบสำเร็จคืนบันทึกของ ffmpeg ซึ่งมีจุดเสียของต้นฉบับ
 pub fn run(
     cx: &Ctx,
     cwd: &Path,
@@ -237,7 +237,7 @@ impl Both {
             return End::Cancelled;
         };
         if ffmpeg.success() && encoder.success() {
-            return End::Done(self.feed);
+            return End::finished(self.feed);
         }
         // ffmpeg ล้มเองไม่เกี่ยวกับท่อ เช่น ตัวกรองไม่รับค่า ตัวเข้ารหัสแค่ไม่ได้ภาพ
         let cut_off = self.feed.errors.iter().any(|l| l.contains("yuv4mpegpipe"));

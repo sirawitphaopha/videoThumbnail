@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::super::cut::SLACK;
 use super::super::cut::check::{prints, times, wrong};
-use super::super::cut::copy::{attach, clean_tags, ffmpeg, text};
+use super::super::cut::copy::{Grumbles, attach, clean_tags, ffmpeg, text};
 use super::super::cut::packets::PATIENCE;
 use super::super::shots::Miss;
 use crate::app::tools::run_tool_timeout;
@@ -74,7 +74,8 @@ pub fn run(
     a.extend(words("-f matroska"));
     a.push(text(&out));
     let seconds = pieces.iter().map(|p| p.seconds).sum();
-    ffmpeg(&a, seconds, (cx, scratch), done)?;
+    // ถอดภาพกับเสียงรอบทุกรอยต่อหลังจากนี้ (check)
+    let Grumbles(_) = ffmpeg(&a, seconds, (cx, scratch), done)?;
     Ok(out)
 }
 

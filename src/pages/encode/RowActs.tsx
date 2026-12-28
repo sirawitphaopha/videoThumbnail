@@ -4,7 +4,7 @@ import { IcHalt } from "../../components/icons/encode";
 import type { EncodeItem } from "../../lib/api";
 import { useSplitting } from "../../lib/encode/queue";
 import { proofWhy } from "../../lib/encode/proof";
-import { keptOf } from "../../lib/encode/segments";
+import { goesOn, keptOf } from "../../lib/encode/segments";
 
 export type RowDo = {
   start: (id: string) => void;
@@ -89,7 +89,7 @@ function actsOf(it: EncodeItem, d: RowDo, split: boolean): Act[] {
     return [
       {
         mark: "data-enc-retry",
-        label: kept ? "ให้กลับไปรอในคิว แล้วทำต่อจากท่อนที่เหลือ" : "ให้กลับไปรอในคิว",
+        label: goesOn(it) ? "ให้กลับไปรอในคิว แล้วทำต่อจากท่อนที่เหลือ" : "ให้กลับไปรอในคิว",
         icon: <IcRefresh size={14} />,
         run: () => d.retry(it.id),
       },

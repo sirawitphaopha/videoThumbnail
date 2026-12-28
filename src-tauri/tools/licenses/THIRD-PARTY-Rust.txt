@@ -38,7 +38,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 332 ตัว
 • bit-set 0.8.0 · Apache-2.0 OR MIT · https://github.com/contain-rs/bit-set
     ★★☆☆☆ ชุดบิต fancy-regex ใช้ · ใช้ตั้งแต่ 6 พ.ย. 2569
 • bitstream-io 4.10.0 · MIT/Apache-2.0 · https://github.com/tuffy/bitstream-io
-    ★★☆☆☆ อ่านเขียนข้อมูลทีละบิต ชิ้นย่อยของ bitvec_helpers · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★★☆☆☆ อ่านเขียนข้อมูลทีละบิต ชิ้นย่อยของ bitvec_helpers · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • bit-vec 0.10.2 · Apache-2.0 OR MIT · https://github.com/contain-rs/bit-vec
     ★★☆☆☆ รายการบิต fancy-regex ใช้ · ใช้ตั้งแต่ 6 พ.ย. 2569
 • bit-vec 0.8.0 · Apache-2.0 OR MIT · https://github.com/contain-rs/bit-vec
@@ -46,7 +46,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 332 ตัว
 • bitvec 1.1.1 · MIT · https://github.com/bitvecto-rs/bitvec
     ★★☆☆☆ เก็บข้อมูลทีละบิต oxipng เรียกใช้ · ใช้ตั้งแต่ 8 ธ.ค. 2569
 • bitvec_helpers 4.0.2 · MIT · https://github.com/quietvoid/bitvec_helpers
-    ★★☆☆☆ อ่านเขียนข้อมูลทีละบิต ชิ้นย่อยของ dolby_vision กับ hdr10plus · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★★☆☆☆ อ่านเขียนข้อมูลทีละบิต ชิ้นย่อยของ dolby_vision กับ hdr10plus · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • block-buffer 0.10.4 · MIT OR Apache-2.0 · https://github.com/RustCrypto/utils
     ★★☆☆☆ พักข้อมูลเป็นก้อนให้ตัวคิด hash · ใช้ตั้งแต่ 6 พ.ย. 2569
 • block-buffer 0.12.3 · MIT OR Apache-2.0 · https://github.com/RustCrypto/utils
@@ -96,11 +96,11 @@ crate (ห้องสมุด Rust) ทั้งหมด 332 ตัว
 • cpufeatures 0.3.2 · MIT OR Apache-2.0 · https://github.com/RustCrypto/utils
     ★★☆☆☆ เช็กว่าซีพียูมีคำสั่งเร่งความเร็วไหม ตัวคิด hash ใช้ · ใช้ตั้งแต่ 6 พ.ย. 2569
 • crc 3.4.0 · MIT OR Apache-2.0 · https://github.com/mrhooray/crc-rs.git
-    ★★★☆☆ ค่าตรวจท้ายข้อมูล Dolby Vision ของแต่ละเฟรม · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★★★☆☆ ค่าตรวจท้ายข้อมูล Dolby Vision ของแต่ละเฟรม · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • crc32fast 1.5.4 · MIT OR Apache-2.0 · https://github.com/srijs/rust-crc32fast
     ★★★★☆ คิดค่า CRC32 ในหน้าตรวจไฟล์และไฟล์ PNG · ใช้ตั้งแต่ 6 พ.ย. 2569
 • crc-catalog 2.5.0 · MIT OR Apache-2.0 · https://github.com/akhilles/crc-catalog.git · ไม่มีไฟล์สัญญาในแพ็กเกจ ใช้ข้อความมาตรฐานของสัญญาที่ระบุ
-    ★☆☆☆☆ รายชื่อสูตร CRC ที่ใช้กันทั่วไป ชิ้นย่อยของ crc · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★☆☆☆☆ รายชื่อสูตร CRC ที่ใช้กันทั่วไป ชิ้นย่อยของ crc · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • crossbeam-channel 0.5.17 · MIT OR Apache-2.0 · https://github.com/crossbeam-rs/crossbeam
     ★★☆☆☆ ส่งข้อความระหว่างเธรด · ใช้ตั้งแต่ 6 พ.ย. 2569
 • crossbeam-deque 0.8.8 · MIT OR Apache-2.0 · https://github.com/crossbeam-rs/crossbeam
@@ -156,7 +156,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 332 ตัว
 • document-features 0.2.12 · MIT OR Apache-2.0 · https://github.com/slint-ui/document-features
     ★☆☆☆☆ อ่านคำอธิบายตัวเลือกของ fast_image_resize ใช้ตอนคอมไพล์ · ใช้ตั้งแต่ 8 ธ.ค. 2569
 • dolby_vision 3.4.0 · MIT · https://github.com/quietvoid/dovi_tool/tree/main/dolby_vision
-    ★★★★★ อ่านและเขียนข้อมูล Dolby Vision ของแต่ละเฟรม แปลงโปรไฟล์ 7 จากแผ่นเป็น 8.1 ของคนเขียน dovi_tool (BUGS ข้อ 1169) · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★★★★★ อ่านและเขียนข้อมูล Dolby Vision ของแต่ละเฟรม แปลงโปรไฟล์ 7 จากแผ่นเป็น 8.1 ของคนเขียน dovi_tool (BUGS ข้อ 1169) · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • dom_query 0.30.0 · MIT · https://github.com/niklak/dom_query
     ★★☆☆☆ ค้นและแก้ HTML Tauri ใช้ · ใช้ตั้งแต่ 6 พ.ย. 2569
 • dpi 0.1.2 · Apache-2.0 AND MIT · https://github.com/rust-windowing/winit
@@ -216,7 +216,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 332 ตัว
 • hashbrown 0.17.1 · MIT OR Apache-2.0 · https://github.com/rust-lang/hashbrown
     ★★☆☆☆ ตารางค้นหาแบบเร็ว · ใช้ตั้งแต่ 6 พ.ย. 2569
 • hdr10plus 2.1.5 · MIT · https://github.com/quietvoid/hdr10plus_tool/tree/master/hdr10plus
-    ★★★★☆ อ่านความสว่างรายฉากของ HDR10+ ของคนเขียน hdr10plus_tool (BUGS ข้อ 1169) · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★★★★☆ อ่านความสว่างรายฉากของ HDR10+ ของคนเขียน hdr10plus_tool (BUGS ข้อ 1169) · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • heck 0.5.0 · MIT OR Apache-2.0 · https://github.com/withoutboats/heck
     ★★☆☆☆ เปลี่ยนรูปแบบชื่อ เช่น snake_case · ใช้ตั้งแต่ 6 พ.ย. 2569
 • how-far 0.1.0 · MIT OR Apache-2.0 · https://github.com/imazen/how-far
@@ -330,7 +330,7 @@ crate (ห้องสมุด Rust) ทั้งหมด 332 ตัว
 • nlpo3 1.4.0 · Apache-2.0 · https://github.com/PyThaiNLP/nlpo3/
     ★★★★☆ ตัดคำไทยของทีม PyThaiNLP เลือกแทน kham ได้ในตัวเลือกการอ่านของหน้า OCR · ใช้ตั้งแต่ 7 ธ.ค. 2569
 • no_std_io2 0.9.4 · Apache-2.0 OR MIT · https://github.com/wcampbell0x2a/no-std-io2
-    ★☆☆☆☆ ชนิดอ่านเขียนข้อมูลพื้นฐาน ชิ้นย่อยของ bitstream-io · ใช้ตั้งแต่ 24 ธ.ค. 2569
+    ★☆☆☆☆ ชนิดอ่านเขียนข้อมูลพื้นฐาน ชิ้นย่อยของ bitstream-io · ใช้ตั้งแต่ 25 ธ.ค. 2569
 • notify 9.0.0 · CC0-1.0 · https://github.com/notify-rs/notify.git
     ★★★★☆ เฝ้าโฟลเดอร์หนัง มีหนังใหม่ ย้าย หรือลบ ชั้นวางอัปเดตเอง เมื่อเปิดสวิตช์เฝ้าโฟลเดอร์หนัง · ใช้ตั้งแต่ 8 ธ.ค. 2569
 • notify-rust 4.19.1 · MIT OR Apache-2.0 · https://github.com/hoodie/notify-rust

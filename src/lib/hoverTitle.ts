@@ -2,6 +2,8 @@
    กล่อง title ของ Windows ขึ้นแล้วหน้าโปรแกรมหยุดวาดภาพใหม่ ชื่อบนการ์ดที่กำลังวิ่งค้างที่ต้นชื่อ (เห็นในวิดีโอของพี่กัน)
    ใช้: ใส่ data-htitle="ข้อความ" แทน title · ขึ้นหลังชี้ 600 ms ใกล้เมาส์ วัดขอบจอก่อนวาง (สกิล popup-fit) ไม่รับเมาส์ ของข้างใต้ยังนับว่าถูกชี้
    ซ่อนเมื่อเมาส์ออก กดเมาส์ เลื่อนหน้า หรือกดแป้น */
+import { codeParts } from "./codeParts";
+
 const DELAY = 600;
 let tip: HTMLDivElement | null = null;
 let cur: HTMLElement | null = null;
@@ -28,6 +30,14 @@ function place() {
   tip.style.top = `${Math.round(y)}px`;
 }
 
+/** รหัสหนังในกล่องหน้าตาเดียวกับ JavCode ที่อื่น กล่องนี้ไม่ได้วาดด้วย React (BUGS ข้อ 1298.9) */
+function codeTag(code: string) {
+  const e = document.createElement("span");
+  e.className = "jcode";
+  e.textContent = code;
+  return e;
+}
+
 function show(el: HTMLElement) {
   const text = el.dataset.htitle;
   if (!text) return;
@@ -38,7 +48,7 @@ function show(el: HTMLElement) {
     tip.dataset.htip = "";
     document.body.appendChild(tip);
   }
-  tip.textContent = text;
+  tip.replaceChildren(...codeParts(text).map((x) => (x.code ? codeTag(x.text) : x.text)));
   tip.hidden = false;
   place();
 }

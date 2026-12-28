@@ -340,8 +340,8 @@ const enc = await q(
   "return [...document.querySelectorAll('[data-setcard=encoders] [data-enc]')].map(r => r.innerText.replace(/\\s+/g, ' ')).join(' | ')",
 );
 check(
-  "หน้าตั้งค่ามีการ์ด Monkey's Audio 13.72 (MACDll64 จากตัวติดตั้งของผู้ทำ) กับ TAK 2.3.3 แนบมากับโปรแกรม พร้อมใช้งาน",
-  /MACDll64[^|]*13\.72/.test(enc) && /Takc[^|]*2\.3\.3 แนบมากับโปรแกรม[^|]*พร้อมใช้งาน/.test(enc),
+  "หน้าตั้งค่ามีการ์ด Monkey's Audio 13.73 (MACDll64 จากตัวติดตั้งของผู้ทำ) กับ TAK 2.3.3 แนบมากับโปรแกรม พร้อมใช้งาน",
+  /MACDll64[^|]*13\.73/.test(enc) && /Takc[^|]*2\.3\.3 แนบมากับโปรแกรม[^|]*พร้อมใช้งาน/.test(enc),
   enc
     .split(" | ")
     .filter((x) => x.includes("MACDll64") || x.includes("Takc"))

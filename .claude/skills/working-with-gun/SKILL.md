@@ -82,6 +82,7 @@ description: คู่มือกฎการทำงานกับพี่�
 | เทส · จะบอกว่าเสร็จ | `testing-proof` 🔴 |
 | **เทสจอ** (ทั้งหน้าหรือทุกหน้า) | **`testing-proof` ไฟล์ `screen-test.md`** 🔴 ทำครบสี่อย่าง (ตัวบังคับกันถ้ายังไม่อ่าน) |
 | **โค้ด Rust** (อ่าน · ประเมิน · แก้ · เขียนเทส) | **`rust-guardrails`** (กับไฟล์ลูก `test-tools.md`) + **`rust-review`** + **`crate-repo`** 🔴 เปิดครบทุกตัวจนจบก่อนเริ่ม (ตัวบังคับกันถ้ายังไม่อ่าน) |
+| **ตรวจทานโค้ดทั้งระบบหาบั๊ก** (แคลร์ตรวจเอง หรือใช้ผู้ช่วย) | **[รายการที่ต้องตรวจ 10 เรื่อง](file:///D:/movie-shelf/docs/claude/code-review-checklist.md)** `D:\movie-shelf\docs\claude\code-review-checklist.md` ใช้ได้ทุกโปรเจกต์ + **`agents-and-reports.md`** ข้อ 4.2 กับ 4.3 ก่อนรันผู้ช่วย + **`audit-report`** ตอนเขียนรายงาน |
 | **git commit · เขียนข้อความ commit ใหม่** | **`commit-writing`** 🔴 (ตัวบังคับกันถ้ายังไม่อ่าน) |
 | เขียนเอกสาร · รายงานตรวจ | `making-documents` · `audit-report` |
 | ไฟล์รายงานตรวจ (`AUDIT-*.md`) | `audit-report` |

@@ -19,6 +19,15 @@ export type EncHistoryRow = { date: string; iso: string; changes: EncChange[] };
 
 export const ENC_HISTORY: EncHistoryRow[] = [
   {
+    date: "28 ธ.ค. 2569",
+    iso: "2026-12-28",
+    changes: [
+      { tool: "Monkey's Audio", from: "13.72", to: "13.73" },
+      { tool: "qaac", from: "3.07", to: "3.09", note: "เขียนค่าย่อช่วงเสียงดังเบาเป็นข้อมูลแนบได้ และอ่านแท็กเพลงได้ครบขึ้น" },
+      { tool: "refalac", from: "3.07", to: "3.09" },
+    ],
+  },
+  {
     date: "19 ธ.ค. 2569",
     iso: "2026-12-19",
     changes: [

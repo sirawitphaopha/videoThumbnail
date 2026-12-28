@@ -20,12 +20,97 @@
     ],
     "words": 306
   },
+  "src/pages/settings/SetFonts.tsx": {
+    "say": [
+      "หน้าฟอนต์ในหน้าตั้งค่า เลือกฟอนต์ญี่ปุ่นกับฟอนต์ชื่อโปรแกรม และสลับไปหน้าโชว์ฟอนต์"
+    ],
+    "words": 631
+  },
+  "src/pages/settings/TreeFontCards.tsx": {
+    "say": [
+      "การ์ดโชว์ฟอนต์ที่หน้าผังไฟล์ใช้ บอกว่าธีมไหนใช้ฟอนต์ตัวไหน"
+    ],
+    "words": 157
+  },
+  "src/pages/settings/encHistoryData.ts": {
+    "say": [
+      "ประวัติว่าเครื่องมือแปลงเสียงที่แนบมาอัปเดตรุ่นวันไหน"
+    ],
+    "words": 309
+  },
+  "src/pages/settings/fontshow/FontHero.tsx": {
+    "say": [
+      "ส่วนหัวของหน้าโชว์ฟอนต์ ชื่อ คนออกแบบ และบอกว่าใช้กับอะไรในโปรแกรม"
+    ],
+    "words": 214
+  },
+  "src/pages/settings/fontshow/FontInfo.tsx": {
+    "say": [
+      "ตารางรายละเอียดของฟอนต์ในหน้าโชว์ฟอนต์ แบบเดียวกับหน้า MediaInfo"
+    ],
+    "words": 752
+  },
+  "src/pages/settings/fontshow/FontShow.tsx": {
+    "say": [
+      "หน้าโชว์ฟอนต์ เลือกฟอนต์แล้วลองพิมพ์ ดูทุกน้ำหนักและทุกตัวอักษรได้"
+    ],
+    "words": 505
+  },
+  "src/pages/settings/fontshow/FontSlide.tsx": {
+    "say": [
+      "แถบเลื่อนในช่องลองพิมพ์ของหน้าโชว์ฟอนต์ มีขีด ตัวเลข และช่องพิมพ์ค่าเอง"
+    ],
+    "words": 365
+  },
+  "src/pages/settings/fontshow/FontTry.tsx": {
+    "say": [
+      "ช่องลองพิมพ์ด้วยฟอนต์ที่เลือก ปรับขนาด น้ำหนัก และระยะได้"
+    ],
+    "words": 505
+  },
+  "src/pages/settings/fontshow/GlyphCard.tsx": {
+    "say": [
+      "การ์ดของตัวอักษรที่เลือกในหน้าโชว์ฟอนต์ เห็นตัวใหญ่บนเส้นวัด และคัดลอกรหัสได้"
+    ],
+    "words": 309
+  },
+  "src/pages/settings/fontshow/infoTips.ts": {
+    "say": [
+      "เลือกคำอธิบายในกล่องหมายเหตุให้ตรงกับบรรทัดที่ฟอนต์นั้นมี"
+    ],
+    "words": 165
+  },
+  "src/pages/settings/fontshow/usePartSpy.ts": {
+    "say": [
+      "บอกว่ากำลังดูส่วนไหนของหน้าโชว์ฟอนต์ ให้ปุ่มแถบบนเปลี่ยนสี และเลื่อนไปส่วนที่กด"
+    ],
+    "words": 280
+  },
   "src/pages/settings/imgFields.tsx": {
     "say": [
       "ช่องพิมพ์ตัวเลขกับแถบเลื่อนเป็นขั้นของแถวรูปกราฟที่บันทึก",
       "ลากแล้วเลขขยับตามทันที แต่บันทึกเมื่อหยุดลาก ติ๊กละเอียดแล้วเลื่อนได้ทีละหนึ่ง"
     ],
     "words": 576
+  },
+  "src/pages/settings/kanji/KanjiCard.tsx": {
+    "say": [
+      "การ์ดของตัวอักษรที่เลือกในพจนานุกรมคันจิ คำอ่าน นักแสดง และชื่อเรื่องที่ใช้ตัวนี้"
+    ],
+    "words": 286
+  },
+  "src/pages/settings/licenseTh.ts": {
+    "say": [
+      "คำแปลไทยของสัญญาอนุญาตแต่ละแบบ และตัวดูว่าข้อความเป็นสัญญาแบบไหน"
+    ],
+    "words": 957
+  },
+  "src/pages/settings/lines/LineChart.tsx": {
+    "say": [
+      "กราฟจำนวนบรรทัดโค้ดหรือจำนวนไฟล์ในทุก commit"
+    ],
+    "words": 1444,
+    "kids": 2
   },
   "src/pages/settings/lines/card/CardBody.tsx": {
     "say": [
@@ -227,12 +312,24 @@
     ],
     "words": 341
   },
+  "src/pages/settings/lines/files/fileKinds.ts": {
+    "say": [
+      "ชื่อ สี และลำดับของไฟล์แต่ละชนิดในหน้าจำนวนไฟล์"
+    ],
+    "words": 549
+  },
   "src/pages/settings/lines/lineCalc.ts": {
     "say": [
       "คิดตัวเลขให้หน้าบรรทัดโค้ด เช่นยอดรวม ยอดที่เพิ่มจากครั้งก่อน และตารางของแต่ละรุ่น",
       "เป็นส่วนคำนวณล้วน ไม่มีหน้าจออยู่ในไฟล์นี้"
     ],
     "words": 621
+  },
+  "src/pages/settings/lines/lineChartCalc.ts": {
+    "say": [
+      "คำนวณตำแหน่งทุกอย่างในกราฟบรรทัดโค้ดและจำนวนไฟล์ ตามช่วงที่ซูมและเลื่อนอยู่"
+    ],
+    "words": 1198
   },
   "src/pages/settings/lines/lineData.ts": {
     "say": [
@@ -254,6 +351,12 @@
     ],
     "words": 301
   },
+  "src/pages/settings/lines/tree/TreeFrame.tsx": {
+    "say": [
+      "กรอบรอบผังไฟล์ มีแถบหัวและแถบล่างเหมือนหน้าต่างของโปรแกรมที่ธีมเลียนแบบ"
+    ],
+    "words": 362
+  },
   "src/pages/settings/lines/tree/TreeView.tsx": {
     "say": [
       "หน้าผังไฟล์ทั้งหน้า รวมแถบปุ่ม แถบเวลา และผังหนึ่งหรือสองฝั่ง",
@@ -262,10 +365,79 @@
     ],
     "words": 493
   },
+  "src/pages/settings/lines/tree/themes/basics.ts": {
+    "say": [
+      "ธีมผังไฟล์แบบตามโปรแกรม Markdown GitHub Terminal และ Neovim"
+    ],
+    "words": 438
+  },
+  "src/pages/settings/lines/tree/themes/editors.ts": {
+    "say": [
+      "ธีมผังไฟล์ที่เลียนแบบตัวเขียนโค้ด เช่น VS Code JetBrains และชุดสีดัง ๆ"
+    ],
+    "words": 388
+  },
+  "src/pages/settings/lines/tree/themes/windows.ts": {
+    "say": [
+      "ธีมผังไฟล์ที่เลียนแบบหน้าต่างไฟล์และจอรุ่นเก่า เช่น Windows 98 กับ Norton Commander"
+    ],
+    "words": 303
+  },
+  "src/pages/settings/lines/tree/treeFonts.ts": {
+    "say": [
+      "ฟอนต์ของแต่ละธีมในผังไฟล์ เลือกตามที่โปรแกรมต้นแบบใช้จริง เช่น Segoe UI ของ VS Code",
+      "ฟอนต์ที่แจกต่อไม่ได้ใช้ตัวในเครื่อง หรือตัวที่ใกล้ที่สุดแทน"
+    ],
+    "words": 262
+  },
+  "src/pages/settings/lines/tree/treeThemes.ts": {
+    "say": [
+      "รายชื่อธีมทั้งหมดของผังไฟล์ และบอกว่าธีมหนึ่งธีมต้องมีอะไรบ้าง"
+    ],
+    "words": 184,
+    "kids": 1
+  },
+  "src/pages/settings/lines/useLineZoom.ts": {
+    "say": [
+      "จำว่ากราฟบรรทัดโค้ดซูมและเลื่อนอยู่ตรงไหน"
+    ],
+    "words": 367
+  },
   "src/pages/settings/setCtx.ts": {
     "say": [
       "บอกรูปร่างของค่าที่ส่งต่อกันระหว่างหัวข้อต่าง ๆ ในหน้าตั้งค่า"
     ],
     "words": 43
+  },
+  "src/pages/settings/thanks/build.tsx": {
+    "say": [
+      "รายชื่อในหน้าขอบคุณ ส่วนห้องสมุดที่ใช้สร้างโปรแกรม ฟอนต์ และไอคอน"
+    ],
+    "words": 694
+  },
+  "src/pages/settings/thanks/ideas.tsx": {
+    "say": [
+      "รายชื่อในหน้าขอบคุณ ส่วนที่มาของไอเดียและแหล่งข้อมูล"
+    ],
+    "words": 880
+  },
+  "src/pages/settings/thanks/themes.tsx": {
+    "say": [
+      "รายชื่อในหน้าขอบคุณ ส่วนที่มาของธีมในผังไฟล์"
+    ],
+    "words": 265
+  },
+  "src/pages/settings/thanks/tools.tsx": {
+    "say": [
+      "รายชื่อในหน้าขอบคุณ ส่วนเครื่องมือที่แนบมากับโปรแกรม"
+    ],
+    "words": 735,
+    "kids": 1
+  },
+  "src/pages/settings/thanks/toolsAi.tsx": {
+    "say": [
+      "รายชื่อในหน้าขอบคุณ ส่วนตัวอ่านซับรูปและ AI ที่ทำงานในเครื่อง"
+    ],
+    "words": 317
   }
 }

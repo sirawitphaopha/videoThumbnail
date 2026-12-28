@@ -197,7 +197,8 @@ fn count(
         }
     });
     match end {
-        Ok(End::Done(_)) => Ok(counter.done()),
+        // อ่านไม่จบได้ก้อนน้อยกว่า การเทียบสองไฟล์จับได้เอง
+        Ok(End::Clean(_) | End::Flawed(_)) => Ok(counter.done()),
         Ok(End::Cancelled) => Err(Stop::Cancelled),
         Ok(End::Failed(why)) => Err(Stop::Failed(why.line())),
         Err(why) => Err(Stop::Failed(why)),

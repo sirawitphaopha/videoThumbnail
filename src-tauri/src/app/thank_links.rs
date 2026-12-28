@@ -146,6 +146,14 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
         "https://static.makehumancommunity.org/",
     ),
     (
+        "sketchfab.com/woman-dress-2",
+        "https://sketchfab.com/3d-models/woman-dress-2-750b068dfbcf4a27932ea3d3f742ab9b",
+    ),
+    (
+        "creativecommons.org/licenses/by/4.0",
+        "https://creativecommons.org/licenses/by/4.0/",
+    ),
+    (
         "github.com/sugi2000/jpn-atlas",
         "https://github.com/sugi2000/jpn-atlas",
     ),
@@ -268,6 +276,40 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     (
         "fonts.google.com/specimen/Zen+Old+Mincho",
         "https://fonts.google.com/specimen/Zen+Old+Mincho",
+    ),
+    // ฟอนต์ของธีมผังไฟล์ (BUGS ข้อ 1305)
+    (
+        "learn.microsoft.com/typography/font-list/segoe-ui",
+        "https://learn.microsoft.com/typography/font-list/segoe-ui",
+    ),
+    (
+        "learn.microsoft.com/typography/font-list/consolas",
+        "https://learn.microsoft.com/typography/font-list/consolas",
+    ),
+    (
+        "learn.microsoft.com/typography/font-list/tahoma",
+        "https://learn.microsoft.com/typography/font-list/tahoma",
+    ),
+    (
+        "learn.microsoft.com/typography/font-list/microsoft-sans-serif",
+        "https://learn.microsoft.com/typography/font-list/microsoft-sans-serif",
+    ),
+    (
+        "fonts.google.com/specimen/Inter",
+        "https://fonts.google.com/specimen/Inter",
+    ),
+    (
+        "fonts.google.com/specimen/Cascadia+Mono",
+        "https://fonts.google.com/specimen/Cascadia+Mono",
+    ),
+    (
+        "fonts.google.com/specimen/VT323",
+        "https://fonts.google.com/specimen/VT323",
+    ),
+    ("dejavu-fonts.github.io", "https://dejavu-fonts.github.io/"),
+    (
+        "int10h.org/oldschool-pc-fonts",
+        "https://int10h.org/oldschool-pc-fonts/",
     ),
     // ตัวเทสและตัวดูแลโค้ด (BUGS ข้อ 732.1)
     (

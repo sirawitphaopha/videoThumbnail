@@ -68,9 +68,14 @@ pub fn run(
     };
     let ahead = runway(cx.tools, film.path(), slice.start);
     let args = args(film, slice, (&extras, ahead), &out);
-    ffmpeg(&args, slice.seconds(), (cx, scratch), done)?;
+    // คัดลอกก้อนเดิมมาทั้งก้อน เสียตรงไหนก็เสียเหมือนต้นฉบับ จำนวนเฟรมนับหลังจากนี้
+    let Grumbles(_) = ffmpeg(&args, slice.seconds(), (cx, scratch), done)?;
     Ok(out)
 }
+
+/// จุดที่ ffmpeg บ่นทั้งที่ทำจนจบ · ต้องแกะดูว่าจะบอกผู้ใช้หรือตั้งใจข้าม (AUDIT encode ข้อ 109)
+#[must_use = "ffmpeg จบสำเร็จแต่บ่นไว้ได้ บอกผู้ใช้ หรือแกะทิ้งพร้อมเขียนว่าทำไมข้ามได้"]
+pub struct Grumbles(pub u64);
 
 /// รัน ffmpeg จนจบ · seconds คือความยาวของงาน ใช้บอกความคืบหน้า
 pub fn ffmpeg(
@@ -78,7 +83,7 @@ pub fn ffmpeg(
     seconds: f64,
     (cx, scratch): (&Ctx, &Scratch),
     done: &dyn Fn(f64),
-) -> Result<(), Miss> {
+) -> Result<Grumbles, Miss> {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let mut progress = Progress::default();
     let end = proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |line| {
@@ -87,7 +92,8 @@ pub fn ffmpeg(
         }
     });
     match end.map_err(Miss::Broken)? {
-        End::Done(_) => Ok(()),
+        End::Clean(_) => Ok(Grumbles(0)),
+        End::Flawed(log) => Ok(Grumbles(log.error_count)),
         End::Cancelled => Err(Miss::Stopped),
         End::Failed(why) => Err(Miss::Broken(why.line())),
     }
@@ -143,7 +149,9 @@ fn pictures(
     match ffmpeg(&args, 0.0, at, &|_| {}) {
         Err(Miss::Stopped) => return Err(Miss::Stopped),
         // รูปที่ดึงไม่ได้ไม่ใช่เหตุให้ไม่ได้ฉาก
-        Err(_) | Ok(()) => found.retain(|(file, ..)| file.metadata().is_ok_and(|m| m.len() > 0)),
+        Err(_) | Ok(Grumbles(_)) => {
+            found.retain(|(file, ..)| file.metadata().is_ok_and(|m| m.len() > 0))
+        }
     }
     Ok(found)
 }

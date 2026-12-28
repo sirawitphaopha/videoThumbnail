@@ -174,8 +174,8 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | LAME กับ libmpg123 | 4.1 | แปลงเสียง MP3 · ชุดจาก RareWares | LGPL | [lame.sourceforge.io](https://lame.sourceforge.io) |
 | opus-tools | 0.2 · libopus 1.6.1 | แปลงเสียง Opus · ชุดจาก RareWares | BSD-2 | [opus-codec.org](https://opus-codec.org) |
 | WavPack | 5.9.0 | แปลงเสียง WavPack | BSD-3 | [wavpack.com](https://wavpack.com) |
-| qaac กับ refalac | 3.07 | แปลงเสียง AAC ด้วยตัวของ Apple (ต้องติดตั้ง iTunes เอง) กับ ALAC · แนบมากับโปรแกรม | Public Domain · ALAC Apache 2.0 | [github.com/nu774/qaac](https://github.com/nu774/qaac) |
-| Monkey's Audio | 13.72 | แปลงเสียง APE | BSD-3 | [monkeysaudio.com](https://monkeysaudio.com) |
+| qaac กับ refalac | 3.09 | แปลงเสียง AAC ด้วยตัวของ Apple (ต้องติดตั้ง iTunes เอง) กับ ALAC · แนบมากับโปรแกรม | Public Domain · ALAC Apache 2.0 | [github.com/nu774/qaac](https://github.com/nu774/qaac) |
+| Monkey's Audio | 13.73 | แปลงเสียง APE | BSD-3 | [monkeysaudio.com](https://monkeysaudio.com) |
 | TAK | 2.3.3 | แปลงเสียง TAK · แนบไฟล์เดิมทั้งชุด | ฟรีใช้ส่วนตัว | [thbeck.de/Tak](https://thbeck.de/Tak) |
 | libheif กับ libde265 | 1.23.7 · 1.1.3 | บันทึกรูปกราฟเป็น HEIC · ชุดจาก conda-forge | LGPLv3 | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) |
 | x265 | 3.5 | เข้ารหัสภาพใน HEIC | GPLv2 | [bitbucket.org/multicoreware/x265_git](https://bitbucket.org/multicoreware/x265_git) |
@@ -213,7 +213,8 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | Lucide | 1.94.0 | ไอคอนทุกปุ่มทั้งโปรแกรม (ตั้งต้น) | ISC | [lucide.dev](https://lucide.dev) |
 | Chart.js | 4.6.3 | กราฟในหน้าแดชบอร์ดนักแสดง | MIT | [chartjs.org](https://www.chartjs.org) |
 | three.js | 0.188.0 | หุ่นสามมิติในหน้าแดชบอร์ดนักแสดง | MIT | [threejs.org](https://threejs.org) |
-| MakeHuman | 1.3.0 | ปั้นหุ่นผู้หญิงของหน้าแดชบอร์ด (โมเดลที่ส่งออกเป็นสาธารณสมบัติ) | CC0 | [makehumancommunity.org](https://static.makehumancommunity.org) |
+| Woman Dress 2 | - | ผู้หญิงในหน้าแดชบอร์ดนักแสดง โดย Ali Şahan Yalçın ปรับท่าแขน กระโปรง สีเสื้อ และยืดหดตามสัดส่วน | CC BY 4.0 | [sketchfab.com](https://sketchfab.com/3d-models/woman-dress-2-750b068dfbcf4a27932ea3d3f742ab9b) |
+| MakeHuman | 1.3.0 | ปั้นหุ่นรุ่นแรกของหน้าแดชบอร์ด (โมเดลที่ส่งออกเป็นสาธารณสมบัติ) | CC0 | [makehumancommunity.org](https://static.makehumancommunity.org) |
 | jpn-atlas | 1.0.2 | เส้นแบ่ง 47 จังหวัดของแผนที่บ้านเกิด | BSD-3-Clause | [github.com/sugi2000/jpn-atlas](https://github.com/sugi2000/jpn-atlas) |
 | crate (ห้องสมุด Rust) อื่น ๆ | – | serde อ่านเขียนข้อมูล · qcms แปลงสีรูป · jpeg-encoder · sha2 md-5 sha1 crc32fast คิดค่า hash · windows-sys · ort 2.0.0-rc.13 เรียก ONNX Runtime · spellbook 0.3.5 อ่านพจนานุกรม Hunspell (MPL-2.0 ซอร์สที่ [github.com/helix-editor/spellbook](https://github.com/helix-editor/spellbook)) · fancy-regex 0.20.2 นิพจน์ของรายการแก้คำ OCR | MIT · Apache-2.0 · MPL-2.0 | [crates.io](https://crates.io) |
 | ฟอนต์ Sarabun | – | ตัวหนังสือทั้งโปรแกรม · Cadson Demak · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Sarabun](https://fonts.google.com/specimen/Sarabun) |
@@ -222,6 +223,12 @@ Medikammer พัฒนาขึ้นได้ด้วยผลงานขอ
 | ฟอนต์ DM Serif Display | – | ฟอนต์ชื่อโปรแกรมที่เลือกได้ · Colophon Foundry · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/DM+Serif+Display](https://fonts.google.com/specimen/DM+Serif+Display) |
 | ฟอนต์ Roboto | – | รหัสเรื่องในหน้าตรวจทานปก · Christian Robertson · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Roboto](https://fonts.google.com/specimen/Roboto) |
 | ฟอนต์ Roboto Mono | – | ชื่อไฟล์ในกล่องรายละเอียดของผังไฟล์ · Christian Robertson · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Roboto+Mono](https://fonts.google.com/specimen/Roboto+Mono) |
+| ฟอนต์ Inter | – | ผังไฟล์ธีม JetBrains Darcula กับ Finder · Rasmus Andersson · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Inter](https://fonts.google.com/specimen/Inter) |
+| ฟอนต์ DejaVu Sans Mono | – | ผังไฟล์ธีม Terminal · ทีม DejaVu ดัดแปลงจาก Bitstream Vera · ชุดจาก Fontsource | Bitstream Vera | [dejavu-fonts.github.io](https://dejavu-fonts.github.io/) |
+| ฟอนต์ Cascadia Mono | – | ผังไฟล์ธีม Neovim · Aaron Bell · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Cascadia+Mono](https://fonts.google.com/specimen/Cascadia+Mono) |
+| ฟอนต์ VT323 | – | ผังไฟล์ธีมจอเขียว · Peter Hull · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/VT323](https://fonts.google.com/specimen/VT323) |
+| ฟอนต์ IBM VGA 8x16 | 2.2 | ผังไฟล์ธีม Norton Commander · VileR จาก The Ultimate Oldschool PC Font Pack | CC BY-SA 4.0 | [int10h.org/oldschool-pc-fonts](https://int10h.org/oldschool-pc-fonts/) |
+| ฟอนต์ Segoe UI Consolas Tahoma Microsoft Sans Serif | – | ผังไฟล์ธีม VS Code CMD และ Windows · ใช้ตัวที่มากับ Windows ไม่ได้แนบไฟล์ | ข้อตกลง MS | [learn.microsoft.com/typography/font-list](https://learn.microsoft.com/typography/font-list/segoe-ui) |
 | ฟอนต์ Yu Gothic | – | อักษรญี่ปุ่นทั้งโปรแกรมตั้งต้น · JIYUKOBO · ใช้ตัวที่มากับ Windows ไม่ได้แนบไฟล์ | ข้อตกลง MS | [learn.microsoft.com](https://learn.microsoft.com/typography/font-list/yu-gothic) |
 | ฟอนต์ Zen Kaku Gothic New | – | ฟอนต์อักษรญี่ปุ่นที่เลือกได้ · Yoshimichi Ohira · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/Zen+Kaku+Gothic+New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New) |
 | ฟอนต์ IBM Plex Sans JP | – | ฟอนต์อักษรญี่ปุ่นที่เลือกได้ · IBM · ชุดจาก Fontsource | OFL | [fonts.google.com/specimen/IBM+Plex+Sans+JP](https://fonts.google.com/specimen/IBM+Plex+Sans+JP) |

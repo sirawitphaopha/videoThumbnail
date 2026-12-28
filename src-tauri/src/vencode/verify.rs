@@ -237,11 +237,14 @@ fn decode(w: &Work, file: &Path, want: &Expected) -> Result<(u64, bool), ApplyPr
         }
     }
     if frames != want.frames {
-        return Err(bad(
-            w,
-            "จำนวนเฟรมไม่ครบ",
-            vec![format!("ถอดได้ {frames} เฟรม ควรได้ {} เฟรม", want.frames)],
-        ));
+        let mut why = vec![format!("ถอดได้ {frames} เฟรม ควรได้ {} เฟรม", want.frames)];
+        if w.video.codec.ways.drops_still && frames < want.frames {
+            why.push(format!(
+                "{} ไม่เก็บเฟรมที่เหมือนเฟรมก่อน หนังเรื่องนี้น่าจะมีภาพนิ่ง ใช้ตัวเข้ารหัสอื่น",
+                w.video.codec.label
+            ));
+        }
+        return Err(bad(w, "จำนวนเฟรมไม่ครบ", why));
     }
     if let Some(range) = want.range.as_ref().filter(|r| !r.contains(&frames)) {
         return Err(bad(
@@ -293,7 +296,8 @@ fn finish(w: &Work, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Lo
     let end = proc::run(w.cx, w.scratch.cwd(), "ffmpeg", args, on_line)
         .map_err(|e| bad(w, "ตรวจไฟล์ใหม่ไม่ได้", vec![e]))?;
     match end {
-        End::Done(log) => Ok(log),
+        // คนเรียกตัดสินเอง ภาพที่เราทำเสียไม่ได้ เสียงที่คัดลอกมาเสียแต่ต้นฉบับได้
+        End::Clean(log) | End::Flawed(log) => Ok(log),
         End::Cancelled => Err(w.stopped()),
         End::Failed(why) => Err(bad(w, "ตรวจไฟล์ใหม่ไม่ผ่าน", vec![why.line()])),
     }

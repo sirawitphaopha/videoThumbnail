@@ -1,14 +1,19 @@
 /* จอเล่นที่กางใต้แผนที่ภาพ (BUGS ข้อ 1229 · แผนใหญ่ข้อ 1.40 1.43) · tall คือมุมมองแถบยาว จอเล่นใช้ที่ทั้งหน้าแทนแผนที่
-   ภาพใหญ่ เส้นเวลา แถวซูม เป็นชิ้นเดียวกับหน้าฉาก · แผงท่าอยู่ขวาจอเล่น แถวท่ากับการกระทำอยู่เหนือแถบภาพ (BUGS ข้อ 1230) */
+   ภาพใหญ่ เส้นเวลา แถวซูม เป็นชิ้นเดียวกับหน้าฉาก · แผงท่าอยู่ขวาจอเล่น แถวท่ากับการกระทำอยู่เหนือแถบภาพ (BUGS ข้อ 1230)
+   ปุ่มกับเส้นแบ่งซีนอยู่ท้ายไฟล์ (รวมกลับจากสองไฟล์ BUGS ข้อ 1288.1) */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { IcScene as IcCut } from "../../components/icons/encode";
 import { IcAct } from "../../components/icons/scene";
+import { IcJoinUp } from "../../components/icons/tagging";
 import InfoTip from "../../components/InfoTip";
+import { Keep } from "../../components/ui";
 import { useHotkeys } from "../../lib/hotkeys";
 import { hk } from "../../lib/keymap";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { sceneStep } from "../../lib/sceneJob";
 import type { FilmTags } from "../../lib/api";
+import { cutAt } from "../../lib/tagging/cuts";
+import { stamp } from "../../lib/tagging/mapCalc";
 import type { Spot } from "../../lib/tagging/spot";
 import { tip } from "../../lib/tips";
 import { useWatchSt } from "../../lib/watchJob";
@@ -23,8 +28,6 @@ import { ratioOf } from "../scene/sceneCalc";
 import { useNudge } from "../scene/useNudge";
 import { useSame } from "../scene/useSame";
 import { ZoomLine } from "../scene/ZoomRow";
-import CutBtn from "./CutBtn";
-import CutLines from "./CutLines";
 import DockRow from "./DockRow";
 import HintLane, { TakeAll } from "./HintLane";
 import HintMarks from "./HintMarks";
@@ -209,5 +212,85 @@ function Player(p: DockProps & { active: boolean }) {
         </ZoomLine>
       </div>
     </div>
+  );
+}
+
+const WORDS = ["แบ่งซีนตรงนี้", "เอาเส้นแบ่งออก"];
+/** ปุ่มแบ่งซีนตรงภาพที่เห็น ภาพอยู่ตรงเส้นแบ่งพอดีเป็นปุ่มเอาเส้นออก (BUGS ข้อ 1231) */
+function CutBtn({ cuts, at }: { cuts: Cuts; at: number }) {
+  const line = cutAt(cuts.list, at),
+    on = line !== null;
+  return (
+    <button
+      type="button"
+      className={"btn btn-ghost btn-sm" + (cuts.why ? " sp-off" : "")}
+      aria-disabled={!!cuts.why || undefined}
+      title={cuts.why ?? (on ? "เอาเส้นแบ่งซีนตรงภาพนี้ออก สองซีนต่อกัน" : "เริ่มซีนใหม่ที่ภาพที่เห็นอยู่")}
+      onClick={() => (on ? cuts.drop(line) : cuts.add(at))}
+      data-tg-cutbtn={on ? "drop" : "add"}
+    >
+      <Keep all={WORDS} icon={on ? <IcJoinUp size={14} /> : <IcCut size={14} />}>
+        {WORDS[on ? 1 : 0]}
+      </Keep>
+    </button>
+  );
+}
+
+type LinesProps = {
+  cuts: Cuts;
+  x: (frame: number) => number;
+  width: number;
+  clock: (frame: number) => number;
+  frameAt: (sec: number) => number;
+};
+/** เส้นแบ่งซีนบนแถวเหนือแถบภาพ ลากที่หัวเส้นแล้วเลื่อนถึงเฟรม (BUGS ข้อ 1231) · เส้นประคือจุดที่น่าจะเปลี่ยนซีน ยังไม่นับ */
+function CutLines({ cuts, x, width, clock, frameAt }: LinesProps) {
+  const [held, setHeld] = useState<{ t: number; left: number } | null>(null),
+    zero = x(0),
+    per = x(1) - zero,
+    timeAt = (left: number) => clock(Math.max(0, Math.round((left - zero) / per)));
+  const seen = (t: number) => {
+    const left = held?.t === t ? held.left : x(frameAt(t));
+    return left > -8 && left < width + 8 ? left : null;
+  };
+  return (
+    <>
+      {cuts.maybe.map((t) => {
+        const left = seen(t);
+        return left !== null && <i key={t} className="tg-cut maybe" style={{ left }} data-tg-cutmaybe={t} />;
+      })}
+      {cuts.list.map((t) => {
+        const left = seen(t);
+        if (left === null) return null;
+        return (
+          <span
+            key={t}
+            className={"tg-cut" + (cuts.why ? "" : " grab") + (held?.t === t ? " held" : "")}
+            style={{ left }}
+            title={cuts.why ?? `เส้นแบ่งซีน ${stamp(t)} ลากเพื่อเลื่อน`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (cuts.why || e.button) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setHeld({ t, left });
+            }}
+            onPointerMove={(e) => {
+              if (held?.t !== t) return;
+              const box = e.currentTarget.parentElement!.getBoundingClientRect();
+              setHeld({ t, left: Math.min(width, Math.max(0, e.clientX - box.left)) });
+            }}
+            onPointerUp={() => {
+              if (held?.t !== t) return;
+              setHeld(null);
+              if (Math.abs(held.left - x(frameAt(t))) > 2) cuts.move(t, timeAt(held.left));
+            }}
+            onPointerCancel={() => setHeld(null)}
+            data-tg-cut={t}
+          >
+            {held?.t === t && <em>{stamp(timeAt(held.left))}</em>}
+          </span>
+        );
+      })}
+    </>
   );
 }

@@ -1,7 +1,7 @@
 // ข้อมูลของฟอนต์ทุกตัวในโปรแกรม อ่านจากไฟล์ฟอนต์จริง ใช้ในหน้าอวดฟอนต์ของหน้าตั้งค่า (BUGS ข้อ 1036)
 // ใช้: node scripts/font-facts.mjs · รันใหม่ทุกครั้งที่อัปเดตแพ็กเกจ @fontsource · ได้ src/lib/fontShow/facts/<ฟอนต์>.json
 //      node scripts/font-facts.mjs --check ไม่เขียนไฟล์ บอกว่าข้อมูลตรงกับไฟล์ฟอนต์ที่ใช้อยู่ไหม
-// Yu Gothic เป็นฟอนต์ของ Windows อ่านจากเครื่องที่รันสคริปต์ ไม่ได้แนบไปกับโปรแกรม
+// ฟอนต์ของ Windows (Yu Gothic Segoe UI Consolas Tahoma Microsoft Sans Serif) อ่านจากเครื่องที่รันสคริปต์ ไม่ได้แนบไปกับโปรแกรม
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { axes, codes, features, metrics, names, tablesOf } from "./lib/sfnt.mjs";
 
@@ -18,13 +18,39 @@ const PACKS = [
   { id: "plex", pkg: "@fontsource/ibm-plex-sans-jp", main: "japanese" },
   { id: "shippori", pkg: "@fontsource/shippori-mincho", main: "japanese" },
   { id: "zenold", pkg: "@fontsource/zen-old-mincho", main: "japanese" },
+  { id: "robotomono", pkg: "@fontsource/roboto-mono", main: "latin" },
+  { id: "inter", pkg: "@fontsource/inter", main: "latin" },
+  { id: "dejavu", pkg: "@fontsource/dejavu-mono", main: "latin" },
+  { id: "cascadia", pkg: "@fontsource/cascadia-mono", main: "latin" },
+  { id: "vt323", pkg: "@fontsource/vt323", main: "latin" },
 ];
-const YU = [
-  ["YuGothL.ttc", 300],
-  ["YuGothR.ttc", 400],
-  ["YuGothM.ttc", 500],
-  ["YuGothB.ttc", 700],
+/** ฟอนต์ของ Windows · ท้ายด้วย i คือตัวเอียง */
+const WINDOWS = [
+  {
+    id: "yugothic",
+    family: "Yu Gothic",
+    files: { "YuGothL.ttc": "300", "YuGothR.ttc": "400", "YuGothM.ttc": "500", "YuGothB.ttc": "700" },
+  },
+  {
+    id: "segoe",
+    files: {
+      "segoeuil.ttf": "300",
+      "segoeui.ttf": "400",
+      "seguisb.ttf": "600",
+      "segoeuib.ttf": "700",
+      "segoeuii.ttf": "400i",
+      "segoeuiz.ttf": "700i",
+    },
+  },
+  {
+    id: "consolas",
+    files: { "consola.ttf": "400", "consolab.ttf": "700", "consolai.ttf": "400i", "consolaz.ttf": "700i" },
+  },
+  { id: "tahoma", files: { "tahoma.ttf": "400", "tahomabd.ttf": "700" } },
+  { id: "sans98", files: { "micross.ttf": "400" } },
 ];
+/** ไฟล์ที่โหลดมาเก็บในโปรเจกต์ */
+const OWN = [{ id: "vga", file: "web_ibm_vga_8x16.woff", from: "int10h.org Oldschool PC Font Pack", version: "2.2" }];
 
 /** ช่วงอักษรแบบ U+0E01-0E5B,U+25CC */
 const inRange = (text) => {
@@ -72,16 +98,29 @@ const facts = (t) => {
   };
 };
 
+/** ช่วงอักษรของแต่ละชุด · แพ็กเกจรุ่น 6 ไม่มี unicode.json แล้ว อ่านจากไฟล์สไตล์แทน */
+function rangesOf(dir, base) {
+  if (existsSync(dir + "unicode.json")) return JSON.parse(readFileSync(dir + "unicode.json", "utf8"));
+  const css = readFileSync(dir + "400.css", "utf8");
+  return Object.fromEntries(
+    [
+      ...css.matchAll(
+        new RegExp(`files/${base}-([a-z0-9-]+)-400-normal\\.woff2[\\s\\S]*?unicode-range:\\s*([^;]+);`, "g"),
+      ),
+    ].map(([, sub, text]) => [sub, text.replace(/\s/g, "")]),
+  );
+}
+
 function fromPack({ id, pkg, main, axis }) {
   const dir = `node_modules/${pkg}/`,
-    uni = JSON.parse(readFileSync(dir + "unicode.json", "utf8")),
     base = pkg.split("/")[1],
+    uni = rangesOf(dir, base),
     set = new Set(),
     styles = new Map(),
     subsets = {};
   let head;
   // ฟอนต์ญี่ปุ่นมีไฟล์ย่อยหมายเลขอีกร้อยกว่าไฟล์ เนื้อหาซ้ำกับไฟล์ japanese ที่ใช้อยู่
-  const re = new RegExp(`^${base}-([a-z-]+?)-(${axis ?? "[1-9]00"})-(normal|italic)\\.woff2$`);
+  const re = new RegExp(`^${base}-([a-z][a-z0-9-]*?)-(${axis ?? "[1-9]00"})-(normal|italic)\\.woff2$`);
   for (const f of readdirSync(dir + "files")) {
     const m = f.match(re);
     if (!m) continue;
@@ -115,29 +154,49 @@ function fromPack({ id, pkg, main, axis }) {
   };
 }
 
-function yuGothic() {
+const WIN_DIR = "C:/Windows/Fonts/";
+/** family ชื่อตระกูลที่ต้องการในไฟล์ที่รวมหลายฟอนต์ */
+function fromWindows({ id, family, files }) {
   const set = new Set(),
     styles = [];
   let head;
-  for (const [file, w] of YU) {
-    const b = readFileSync("C:/Windows/Fonts/" + file),
-      t = tablesOf(b).find((x) => {
-        const n = names(x);
-        return (n[16] ?? n[1]) === "Yu Gothic";
-      });
-    styles.push({ w, italic: false, files: [{ sub: "windows", file, size: b.length, glyphs: metrics(t).glyphs }] });
+  for (const [file, kind] of Object.entries(files)) {
+    const b = readFileSync(WIN_DIR + file),
+      all = tablesOf(b),
+      t = family ? all.find((x) => (names(x)[16] ?? names(x)[1]) === family) : all[0];
+    const w = parseInt(kind, 10),
+      italic = kind.endsWith("i");
+    styles.push({ w, italic, files: [{ sub: "windows", file, size: b.length, glyphs: metrics(t).glyphs }] });
     codes(t).forEach((c) => set.add(c));
-    if (w === 400) head = { file, ...facts(t) };
+    if (kind === "400") head = { file, ...facts(t) };
   }
   return {
-    id: "yugothic",
+    id,
     pkg: "",
     pkgVersion: "",
-    container: "TrueType Collection",
+    container: family ? "TrueType Collection" : "TrueType",
     subsets: {},
     styles,
     ...head,
     count: set.size,
+    codes: packCodes(set),
+  };
+}
+
+function fromOwn({ id, file, from, version }) {
+  const b = readFileSync("src/assets/fonts/" + file),
+    [t] = tablesOf(b),
+    set = codes(t);
+  return {
+    id,
+    pkg: from,
+    pkgVersion: version,
+    container: "WOFF",
+    subsets: {},
+    styles: [{ w: 400, italic: false, files: [{ sub: "all", file, size: b.length, glyphs: metrics(t).glyphs }] }],
+    file,
+    ...facts(t),
+    count: new Set(set).size,
     codes: packCodes(set),
   };
 }
@@ -166,6 +225,8 @@ const put = (f) => {
   );
 };
 PACKS.map(fromPack).forEach(put);
-if (existsSync("C:/Windows/Fonts/YuGothR.ttc")) put(yuGothic());
-else console.log("➖ เครื่องนี้ไม่มี Yu Gothic ใช้ข้อมูลเดิม");
+OWN.map(fromOwn).forEach(put);
+for (const w of WINDOWS)
+  if (Object.keys(w.files).every((x) => existsSync(WIN_DIR + x))) put(fromWindows(w));
+  else console.log(`➖ เครื่องนี้ไม่มี ${w.id} ครบทุกไฟล์ ใช้ข้อมูลเดิม`);
 process.exit(bad ? 1 : 0);

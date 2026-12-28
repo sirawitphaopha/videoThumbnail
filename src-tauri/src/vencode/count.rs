@@ -28,7 +28,8 @@ fn ask(
         }
     });
     match end.map_err(Miss::Failed)? {
-        End::Done(_) => strange.map_err(Miss::Failed),
+        // คนเรียกเทียบจำนวนกับที่ควรได้อยู่แล้ว
+        End::Clean(_) | End::Flawed(_) => strange.map_err(Miss::Failed),
         End::Cancelled => Err(Miss::Stopped),
         End::Failed(why) => Err(Miss::Failed(why.line())),
     }

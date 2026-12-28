@@ -66,15 +66,15 @@ export const TOOLS: ThanksGroup[] = [
       {
         icon: <IcMix />,
         name: "qaac กับ refalac",
-        ver: "3.07",
+        ver: "3.09",
         what: "แปลงเสียง AAC ด้วยตัวของ Apple (ต้องติดตั้ง iTunes เอง) และ ALAC แนบมากับโปรแกรม",
-        tag: "Public Domain, ALAC Apache 2.0",
+        tag: "Public Domain, ALAC Apache-2.0",
         url: "github.com/nu774/qaac",
       },
       {
         icon: <IcMix />,
         name: "Monkey's Audio",
-        ver: "13.72",
+        ver: "13.73",
         what: "แปลงเสียง APE",
         tag: "BSD-3",
         url: "monkeysaudio.com",
@@ -143,7 +143,7 @@ export const TOOLS: ThanksGroup[] = [
         name: "gifski",
         ver: "1.34.0",
         what: "ทำภาพเคลื่อนไหว GIF จากฉากในหนัง\nไล่สีเนียนกว่า GIF ทั่วไป\nแม้มีได้ภาพละ 256 สี",
-        tag: "AGPLv3",
+        tag: "AGPL-3.0",
         url: "github.com/ImageOptim/gifski",
       },
       // แปลงซับภาพเป็นซับภาพ (BUGS ข้อ 125 พี่กันสั่ง 15 พ.ย. 2569 "เอามาก็ดีนะ ตอนระบบแปลงจากซับภาพเป็นซับภาพ") · รุ่น 1.0.5 ชุด mingw 64 บิตของ TheGreatMcPain

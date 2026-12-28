@@ -112,7 +112,8 @@ fn cut_at(w: &Work, whole: &Path, ask: u64) -> Result<(Vec<PathBuf>, String), Ap
         }
     });
     match end.map_err(|e| bad(w, e))? {
-        End::Done(_) => {}
+        End::Clean(_) => {}
+        End::Flawed(log) => w.note_errors("แบ่งไฟล์", &log),
         End::Cancelled => return Err(w.stopped()),
         End::Failed(why) => return Err(bad(w, why.line())),
     }

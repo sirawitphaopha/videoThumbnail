@@ -1,7 +1,7 @@
 // แบบที่ทำพังเพื่อพิสูจน์ว่า check-scene-page.mjs แดงจริง · file from to แก้จุดเดียวในชุดที่รวม css กับ script ใส่หลังเปิดหน้า
 const STRIP = "src/lib/scene/strip.ts",
   CALC = "src/pages/scene/sceneCalc.ts",
-  RANGE = "src/pages/scene/rangeActs.ts",
+  RANGE = "src/pages/scene/useScenePage.ts",
   DRAG = "src/pages/scene/useStripDrag.ts",
   LIST = "src/pages/scene/useScenes.ts",
   WAVE = "src/pages/scene/StripWave.tsx";
@@ -17,8 +17,8 @@ export const pageCases = [
   {
     name: "กด Alt แล้วยังดูด",
     file: DRAG,
-    from: "const near = h.free ? []",
-    to: "const near = h.free && h.x < 0 ? []",
+    from: "(h.free ? [] :",
+    to: "(h.free && h.frame < 0 ? [] :",
     scene: "ดูดและ Alt",
     want: "กด Alt แล้วไม่ดูด",
   },

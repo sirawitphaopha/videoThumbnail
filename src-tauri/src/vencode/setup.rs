@@ -60,7 +60,8 @@ fn count_frames(v: &VideoJob, cx: &Ctx, scratch: &Scratch) -> Result<Vec<f64>, A
         times.extend(line.trim_end_matches(',').parse::<f64>().ok());
     });
     match end.map_err(bad)? {
-        End::Done(_) => {}
+        // อ่านแค่เวลาของเฟรม จุดเสียของภาพขั้นเข้ารหัสบอกเอง
+        End::Clean(_) | End::Flawed(_) => {}
         End::Cancelled => return Err(cancelled(UNTOUCHED, None)),
         End::Failed(why) => return Err(bad(why.line())),
     }

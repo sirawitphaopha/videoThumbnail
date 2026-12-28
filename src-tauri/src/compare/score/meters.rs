@@ -45,7 +45,8 @@ pub fn measure(
         }
     };
     match proc::run(cx, bout.cwd, "ffmpeg", &args, &mut listen)? {
-        End::Done(_) => {}
+        // เฟรมที่ถอดไม่ได้ไม่มีคู่ให้วัด (paired)
+        End::Clean(_) | End::Flawed(_) => {}
         End::Cancelled => return Err(Miss::Stopped),
         End::Failed(why) => {
             return Err(Miss::Broken(format!(

@@ -69,6 +69,8 @@ export type EncodedMore = {
   changed: EncodedChange[];
   commands: string[];
   encoder: string;
+  /** แรมสูงสุดของตัวเข้ารหัส ไบต์ · ศูนย์คือไม่รู้ */
+  ram: number;
   started: number;
   finished: number;
   before: EncodedFacts;

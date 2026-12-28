@@ -1,5 +1,5 @@
 //! ท่อนที่เก็บไว้ทำต่อของแต่ละเรื่อง (BUGS ข้อ 1164) · ตัวแบ่งท่อนอยู่ segment/ ที่นี่จำว่าโฟลเดอร์ไหนอาจมีท่อนค้างอยู่
-//! จดลงไฟล์คิวก่อนเริ่มทุกเรื่อง ไฟดับกลางทางก็ยังรู้ · เรื่องที่แปลงเสร็จ แก้ภาพ หรือเอาออกจากคิว ลบให้
+//! จดลงไฟล์คิวก่อนเริ่มทุกเรื่อง ไฟดับกลางทางก็ยังรู้ · เรื่องที่แปลงเสร็จหรือเอาออกจากคิว ลบให้ · แก้ค่าของภาพยังเก็บไว้จนไฟล์ใหม่ผ่าน (AUDIT encode ข้อ 106)
 //! 🔴 ลบไม่ได้เพราะไดรฟ์ถอดออกอยู่ ยังจำไว้ ลองใหม่ทุกครั้งที่เปิดโปรแกรม ไม่ถือว่าท่อนหายและไม่ปล่อยให้ค้างโดยไม่มีใครรู้
 use std::path::Path;
 use std::sync::Arc;
@@ -13,6 +13,9 @@ use crate::app::outfile::is_away;
 use crate::vencode::segment::{self, Known, SegmentsKept};
 use crate::vencode::spec::EncodeJob;
 
+/// คิวเป็นคนบอกเอง ไม่ได้จดไว้กับท่อน แก้ค่ากลับแล้วหายไป
+const EDITED: &str = "แก้ค่าของภาพหลังทำค้างไว้";
+
 /// โฟลเดอร์ปลายทางที่เรื่องนี้เคยเริ่มทำ
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -21,6 +24,8 @@ pub struct Home {
     pub dir: String,
     /// ที่ตั้งไว้ตอนเริ่ม แม่แบบยังไม่เติม (space.rs asked) · ไฟล์คิวรุ่นก่อนไม่มี
     pub asked: String,
+    /// งานตอนที่เริ่มทำ ผู้ใช้แก้ค่าแล้วบอกได้ว่าท่อนยังใช้ต่อได้ไหม และแก้กลับแล้วใช้ได้อีก · ไฟล์คิวรุ่นก่อนไม่มี
+    pub job: Option<EncodeJob>,
 }
 
 /// ทำยังไงกับท่อนในโฟลเดอร์หนึ่งตอนเปิดโปรแกรม
@@ -39,6 +44,23 @@ impl Inner {
             .retain(|h| (&h.id, &h.dir) != (&home.id, &home.dir));
         self.parts.push(home);
     }
+
+    /// แก้ค่าหลังทำค้างไว้ ท่อนอยู่ต่อแต่ต้องบอกว่าทำต่อไม่ได้ · แก้กลับเป็นค่าเดิมแล้วทำต่อได้อีก (AUDIT encode ข้อ 106)
+    pub fn compare_parts(&mut self, id: &str) {
+        let made = self.parts.iter().rev().find(|h| h.id == id);
+        let Some(made) = made.and_then(|h| h.job.clone()) else {
+            return;
+        };
+        let Some(item) = self.item(id) else { return };
+        let same = item.job.same_picture(&made);
+        let Some(kept) = &mut item.segments else {
+            return;
+        };
+        // เหตุอื่นจดไว้กับท่อนเอง แก้ค่ากลับแล้วก็ยังทำต่อไม่ได้
+        if kept.stale.as_deref().is_none_or(|why| why == EDITED) {
+            kept.stale = (!same).then(|| EDITED.into());
+        }
+    }
 }
 
 impl Queue {
@@ -48,7 +70,7 @@ impl Queue {
             let item = g.items.iter().find(|i| i.job.same_work(job))?;
             Some(Known {
                 seconds: item.estimate.as_ref().map(|e| e.seconds),
-                kept: item.segments.is_some(),
+                kept: item.segments.as_ref().is_some_and(SegmentsKept::goes_on),
             })
         });
         known.ok().flatten().unwrap_or_default()
@@ -151,6 +173,7 @@ impl Queue {
                         if let Some(item) = g.item(&home.id).filter(idle) {
                             item.segments = kept;
                         }
+                        g.compare_parts(&home.id);
                     });
                 }
                 vec![]

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { visibleTop } from "../../lib/popupFit";
 
-export type TipWidth = boolean | "fit";
 export type TipLane = (btn: HTMLElement) => { left: number; right: number; top: number };
 type Pos = { top: number; left: number; max: number; up: boolean };
 
@@ -17,7 +16,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function useTipBox({ wide, lane }: { wide?: TipWidth; lane?: TipLane }) {
+export function useTipBox({ wide, lane }: { wide?: boolean; lane?: TipLane }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<Pos | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -34,15 +33,13 @@ export function useTipBox({ wide, lane }: { wide?: TipWidth; lane?: TipLane }) {
     const b = btn.current?.getBoundingClientRect(),
       el = box.current;
     if (!b || !el) return;
-    // กว้างจากปุ่มถึงขอบขวาหน้าต่าง ตั้งก่อนวัดความสูง เพราะกว้างขึ้นแล้วสูงลดลง
+    // wide กว้างได้ถึงขอบขวาหน้าต่าง ตั้งก่อนวัดความสูง เพราะกว้างขึ้นแล้วสูงลดลง
     const span = lane?.(btn.current!),
       x = span?.left ?? Math.max(b.left - 18, 8);
-    if (wide) {
-      const room = `${Math.max(380, (span ? Math.max(span.right, x + 480) : window.innerWidth - 8) - x)}px`;
-      el.style.width = wide === "fit" ? "max-content" : room;
-      if (wide === "fit") el.style.maxWidth = room;
-    }
-    const H = el.scrollHeight,
+    if (wide)
+      el.style.maxWidth = `${Math.max(380, (span ? Math.max(span.right, x + 480) : window.innerWidth - 8) - x)}px`;
+    // ความสูงของเนื้อรวมเส้นขอบบนล่าง ลืมนับแล้วกล่องเตี้ยไป 2 จุด เลื่อนได้ทั้งที่ข้อความพอดี (BUGS ข้อ 1313)
+    const H = el.scrollHeight + el.offsetHeight - el.clientHeight,
       W = el.offsetWidth;
     const top0 = visibleTop() + 8,
       bot0 = window.innerHeight - 8,

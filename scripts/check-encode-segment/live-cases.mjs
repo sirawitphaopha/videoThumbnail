@@ -2,6 +2,7 @@
 // 🔴 คำตอบที่ถูกคือไฟล์ที่ทำรวดเดียวกับเลขที่เผาในภาพ (live-media.mjs) และไฟล์ที่มีจริงบนดิสก์ ไม่เชื่อที่โปรแกรมบอก
 import { existsSync, linkSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { PRESET } from "../check-lab/live-media.mjs";
 import { pairWrong } from "./live-media.mjs";
 
@@ -183,18 +184,34 @@ async function cleanUp(w) {
   await w.stop(id);
   await invoke("venc_queue_set", { ids: [id], segments: "on" });
   check("ตั้งวิธีแบ่งซ้ำค่าเดิม ท่อนยังอยู่", !!(await w.item(id)).segments && !none(), (await w.item(id)).segments);
-  const { spec } = (await w.item(id)).job;
-  spec.video.rate.crf += 3;
-  await invoke("venc_queue_set", { ids: [id], spec });
+  // แก้ค่าแล้วท่อนเก่าอยู่ครบทุกไบต์ แก้กลับแล้วทำต่อได้ เริ่มใหม่ด้วยค่าใหม่แล้วชุดเก่ายังอยู่ข้าง ๆ จนไฟล์ใหม่ผ่าน (AUDIT encode ข้อ 106)
+  const { spec } = (await w.item(id)).job,
+    before = keptOnDisk(w.OUT)[0]?.files,
+    other = structuredClone(spec);
+  other.video.rate.crf += 3;
+  const set = async (s) => {
+    await invoke("venc_queue_set", { ids: [id], spec: s });
+    return (await w.item(id)).segments;
+  };
+  const stale = await set(other);
   check(
-    "แก้ค่าของภาพแล้วท่อนเดิมถูกลบ",
-    (await w.until(async () => none(), 5000)) && !(await w.item(id)).segments,
-    keptOnDisk(w.OUT),
+    "แก้ค่าของภาพแล้วบอกว่าทำต่อไม่ได้ ท่อนเดิมอยู่ครบ",
+    /แก้ค่าของภาพ/.test(stale?.stale) && isDeepStrictEqual(keptOnDisk(w.OUT)[0]?.files, before),
+    [stale, keptOnDisk(w.OUT)],
   );
-
+  await w.look("ทำต่อไม่ได้", id);
+  const back = await set(spec);
+  check("แก้กลับแล้วทำต่อได้", !!back && !back.stale, back);
+  await set(other);
   await invoke("venc_queue_retry", { ids: [id] });
   await w.middle(id);
   await w.stop(id);
+  const again = (await w.item(id)).segments;
+  check(
+    "เริ่มใหม่ด้วยค่าใหม่ ชุดเก่ายังอยู่ข้าง ๆ",
+    again?.old > 0 && keptOnDisk(w.OUT).some(({ files }) => isDeepStrictEqual(files, before)),
+    [again, keptOnDisk(w.OUT)],
+  );
   await invoke("venc_queue_remove", { ids: [id] });
   check("เอาออกจากคิวแล้วท่อนถูกลบ", await w.until(async () => none(), 5000), keptOnDisk(w.OUT));
 }

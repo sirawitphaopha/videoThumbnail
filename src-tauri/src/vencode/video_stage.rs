@@ -21,6 +21,8 @@ pub struct Picture {
     pub reframed: bool,
     pub encoder: String,
     pub damaged: bool,
+    /// แรมสูงสุดของตัวเข้ารหัส ไบต์ · แบ่งท่อนแล้วคือท่อนที่ใช้มากสุด · ศูนย์คือไม่รู้
+    pub ram: u64,
 }
 
 /// เฟรมหายเพราะเฟรมเรตไม่คงที่จริง ทำใหม่แบบคงเวลาเดิม · สุ่มดูแปดจุดก่อนเริ่มไม่ได้เห็นทั้งเรื่อง
@@ -116,6 +118,7 @@ fn picture(
             frames: p.frame,
             secs: p.secs,
             reframed: p.repeated + p.dropped > 0,
+            ram: if w.video.codec.is_copy() { 0 } else { log.ram },
         }));
     }
     Err(bad(format!(
@@ -124,7 +127,7 @@ fn picture(
     )))
 }
 
-/// ทำทุกรอบที่สั่ง คืนผลของรอบสุดท้าย
+/// ทำทุกรอบที่สั่ง คืนผลของรอบสุดท้าย เว้นแรมซึ่งเป็นของรอบที่ใช้มากสุด
 fn rounds(
     w: &Work,
     v: &VideoJob,
@@ -135,7 +138,9 @@ fn rounds(
 ) -> Result<(Progress, Log), ApplyProblem> {
     let mut last = (Progress::default(), Log::default());
     for (i, pass) in todo.iter().enumerate() {
+        let most = last.1.ram;
         last = one_pass(w, v, *pass, (i, todo.len()), kbps, (out, commands))?;
+        last.1.ram = last.1.ram.max(most);
     }
     Ok(last)
 }
@@ -180,12 +185,13 @@ fn one_pass(
         End::Cancelled => Err(w.stopped()),
         End::Failed(f) => Err(bad(vec![order.why(f).line(), w.untouched.into()])),
         // จบแบบไม่มีภาพสักเฟรม บอกตามที่ ffmpeg พูด ไม่พูดอะไรเลยจึงเหลือแค่ต้นฉบับ
-        End::Done(log) if p.frame == 0 && pass.writes_video() => {
+        End::Clean(log) | End::Flawed(log) if p.frame == 0 && pass.writes_video() => {
             let said = log.errors.into_iter().next();
             let why = said.unwrap_or_else(|| "ถอดภาพจากต้นฉบับไม่ได้เลย".into());
             Err(bad(vec![why, w.untouched.into()]))
         }
-        End::Done(log) => {
+        // source_notes บอกว่าต้นฉบับเสียกี่จุด
+        End::Clean(log) | End::Flawed(log) => {
             w.meter.finish(weight);
             Ok((p, log))
         }

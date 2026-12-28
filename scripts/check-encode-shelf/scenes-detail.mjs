@@ -39,6 +39,7 @@ async function facts(t) {
     t.check("แผงมีชื่อเรื่อง", text.includes(item.title), text.slice(0, 120));
     t.check(`แผงบอกว่าเล็กลง ${percent}%`, text.includes(`${percent}%`), text);
     t.check("บอกเวลาที่ใช้แปลง", spans(item.took).test(text), text);
+    t.check("บอกแรมสูงสุดของตัวเข้ารหัส", flat(await t.text('[data-es-out="ram"] dd')).includes("1.23 GB"), text);
     t.check("บอกความเร็วเป็นเฟรมต่อวินาที", text.includes(String(item.fps)), text);
     t.check("บอกคะแนนภาพ", /vmaf/i.test(text) && text.includes(String(score.value)), text);
     t.check("บอกว่าแก้จากชุดไหน", text.includes(item.presetName), text);

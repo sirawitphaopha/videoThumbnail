@@ -42,7 +42,7 @@ fn the_chosen_priority_reaches_the_process() {
             &ask,
             &mut |l| said.push(l.to_string()),
         );
-        assert!(matches!(end, Ok(End::Done(_))));
+        assert!(matches!(end, Ok(End::Clean(_))));
         assert_eq!(said[0], want, "{name}");
         assert!(
             Path::new(&said[1]).ends_with(dir.path().file_name().unwrap()),
@@ -132,7 +132,7 @@ fn progress_is_read_one_block_at_a_time() {
 #[test]
 fn an_empty_h266_is_made_again_and_others_are_not() {
     let dir = TempDir::new("venc-empty");
-    for (encoder, want) in [("libvvenc", EMPTY_TRIES), ("libx264", 1)] {
+    for (encoder, want) in [("libvvenc", 2), ("libx264", 1)] {
         let out = format!("{encoder}.mp4");
         let line = format!(
             "-hide_banner -nostdin -nostats -loglevel level+info -progress pipe:1 -n -f lavfi -i testsrc2=s=128x64:r=24:d=1 \
@@ -147,7 +147,7 @@ fn an_empty_h266_is_made_again_and_others_are_not() {
             &args,
             &mut |l| rounds += usize::from(l == "progress=end"),
         );
-        let Ok(End::Done(log)) = end else {
+        let Ok(End::Clean(log) | End::Flawed(log)) = end else {
             panic!("{encoder} ต้องจบสำเร็จ");
         };
         assert!(log.lines().any(|l| l.contains("nothing was encoded")));
@@ -172,4 +172,84 @@ fn complaints_about_lost_references_are_not_damage_after_a_jump() {
     assert_eq!((log.flaws(true), log.flaws(false)), (0, 3));
     log.add("[h264 @ 0000] [error] error while decoding MB 12 4, bytestream -7".into());
     assert_eq!((log.flaws(true), log.flaws(false)), (1, 4));
+}
+
+/// จบรหัสสำเร็จทั้งที่ถอดบางเฟรมไม่ได้ ต้องไม่ใช่แบบเดียวกับจบสะอาด (AUDIT encode ข้อ 109)
+#[test]
+fn finishing_with_complaints_is_its_own_ending() {
+    let dir = TempDir::new("venc-proc-flawed");
+    let film = crate::vencode::segment::testkit::numbered(dir.path(), "ก.mkv", 48, "384x64");
+    let tools = tools();
+    let read = || {
+        let line = format!(
+            "-hide_banner -nostdin -loglevel level+error -i {} -map 0:V:0 -f null -",
+            film.display()
+        );
+        let args: Vec<String> = line.split(' ').map(String::from).collect();
+        let cx = ctx(&tools, "normal", &|| false);
+        run(&cx, dir.path(), "ffmpeg", &args, &mut |_| {}).unwrap()
+    };
+    assert!(matches!(read(), End::Clean(log) if log.error_count == 0));
+    crate::vencode::segment::testkit::spoil(&film);
+    assert!(matches!(read(), End::Flawed(log) if log.error_count > 0));
+}
+
+/// ffmpeg บอกแรมสูงสุดของตัวเอง ภาพใหญ่ขึ้นต้องได้เลขมากขึ้น และบรรทัดนั้นไม่ปนในบันทึก (AUDIT encode ข้อ 107)
+#[test]
+fn the_most_memory_used_is_heard() {
+    let dir = TempDir::new("venc-proc-ram");
+    let tools = tools();
+    let ram = |size: &str| {
+        let line = format!(
+            "-hide_banner -nostdin -nostats -loglevel level+info -f lavfi -i testsrc2=s={size}:r=24:d=1 -c:v libx264 -f null -"
+        );
+        let args: Vec<String> = line.split(' ').map(String::from).collect();
+        let cx = ctx(&tools, "normal", &|| false);
+        let end = run(&cx, dir.path(), "ffmpeg", &args, &mut |_| {}).unwrap();
+        let End::Clean(log) = end else {
+            panic!("{size} ต้องจบสะอาด");
+        };
+        assert!(log.lines().all(|l| !l.contains("bench:")));
+        log.ram
+    };
+    let (small, large) = (ram("320x180"), ram("1920x1080"));
+    assert!(small > 10 << 20, "{small}");
+    assert!(large > small * 2, "{large} {small}");
+    assert_eq!(most_ram("maxrss=311364KiB"), Some(311_364 * 1024));
+    assert_eq!(most_ram("utime=0.188s stime=0.016s"), None);
+}
+
+/// รอบที่ทำใหม่ใช้เธรดเดียว และชื่อไฟล์ยังเป็นคำสุดท้าย ใส่หลังชื่อไฟล์แล้ว ffmpeg ไม่ใช้
+#[test]
+fn the_second_try_uses_one_thread() {
+    let args = ["-i", "a.mkv", "-c:v", "libvvenc", "out.mp4"].map(OsStr::new);
+    let want = [
+        "-i", "a.mkv", "-c:v", "libvvenc", "-threads", "1", "out.mp4",
+    ];
+    assert_eq!(one_thread(&args), want.map(OsStr::new));
+}
+
+/// ช่วงสั้นตอนเครื่องเต็มต้องได้ภาพทุกครั้ง เดิมทำซ้ำแบบเดิมแล้วว่างซ้ำจนงานล้ม (BUGS ข้อ 1291)
+#[test]
+fn a_short_h266_always_comes_out() {
+    let dir = TempDir::new("venc-short-vvc");
+    let tools = tools();
+    let made = |n: usize| {
+        let out = format!("{n}.mp4");
+        let line = format!(
+            "-hide_banner -nostdin -nostats -loglevel level+info -n -f lavfi -i testsrc2=s=1280x720:r=24:d=2 \
+             -c:v libvvenc -preset faster -pix_fmt yuv420p10le -f mp4 {out}"
+        );
+        let args: Vec<String> = line.split_whitespace().map(String::from).collect();
+        let cx = ctx(&tools, "normal", &|| false);
+        let end = run(&cx, dir.path(), "ffmpeg", &args, &mut |_| {});
+        assert!(matches!(end, Ok(End::Clean(_))));
+        crate::vencode::testkit::frames_in(&dir.path().join(out)).unwrap()
+    };
+    let all: Vec<u64> = std::thread::scope(|s| {
+        let made = &made;
+        let jobs: Vec<_> = (0..6).map(|n| s.spawn(move || made(n))).collect();
+        jobs.into_iter().map(|j| j.join().unwrap()).collect()
+    });
+    assert_eq!(all, [48; 6]);
 }

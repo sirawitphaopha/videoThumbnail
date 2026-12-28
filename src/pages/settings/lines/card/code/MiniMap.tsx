@@ -52,7 +52,8 @@ const INKS: Ink[] = ["c", "s", "n", "k", "t", "f", ""];
 /** วาดทุกบรรทัดเป็นขีดสีเล็ก ๆ · tall สูงต่อบรรทัด wide กว้างต่อตัวอักษร */
 function draw(el: HTMLCanvasElement, lines: Line[], tall: number, wide: number) {
   const g = el.getContext("2d");
-  if (!g) return;
+  // ซ่อนอยู่ไม่มีขนาด คงภาพเดิมไว้
+  if (!g || !el.clientHeight) return;
   const w = el.clientWidth,
     h = el.clientHeight;
   el.width = w * devicePixelRatio;
@@ -96,7 +97,8 @@ export default function MiniMap({ lines, box, dress, width, onWidth }: Props) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const see = () => setView({ top: el.scrollTop / el.scrollHeight, h: el.clientHeight / el.scrollHeight });
+    const see = () =>
+      el.clientHeight && setView({ top: el.scrollTop / el.scrollHeight, h: el.clientHeight / el.scrollHeight });
     see();
     el.addEventListener("scroll", see, { passive: true });
     return () => el.removeEventListener("scroll", see);

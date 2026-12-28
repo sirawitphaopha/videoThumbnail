@@ -11,7 +11,7 @@ export const EDITORS: Theme[] = [
     guide: "guide",
     fold: "chevron",
     icon: "line",
-    font: "font",
+    font: "segoe",
     bar: "explorer",
     c: {
       bg: "#181818",
@@ -33,7 +33,7 @@ export const EDITORS: Theme[] = [
     guide: "none",
     fold: "chevron",
     icon: "solid",
-    font: "font",
+    font: "inter",
     bar: "project",
     c: {
       bg: "#3c3f41",
@@ -56,7 +56,7 @@ export const EDITORS: Theme[] = [
     guide: "guide",
     fold: "chevron",
     icon: "line",
-    font: "mono",
+    font: "segoe",
     c: {
       bg: "#272822",
       ink: "#f8f8f2",
@@ -77,7 +77,7 @@ export const EDITORS: Theme[] = [
     guide: "line",
     fold: "chevron",
     icon: "solid",
-    font: "mono",
+    font: "consolas",
     c: {
       bg: "#282a36",
       ink: "#f8f8f2",
@@ -99,7 +99,7 @@ export const EDITORS: Theme[] = [
     guide: "line",
     fold: "chevron",
     icon: "line",
-    font: "mono",
+    font: "consolas",
     c: {
       bg: "#2e3440",
       ink: "#d8dee9",
@@ -121,7 +121,7 @@ export const EDITORS: Theme[] = [
     guide: "line",
     fold: "chevron",
     icon: "solid",
-    font: "mono",
+    font: "consolas",
     c: {
       bg: "#1e1e2e",
       ink: "#cdd6f4",
@@ -142,7 +142,7 @@ export const EDITORS: Theme[] = [
     guide: "guide",
     fold: "chevron",
     icon: "solid",
-    font: "mono",
+    font: "consolas",
     c: {
       bg: "#282828",
       ink: "#ebdbb2",
@@ -163,7 +163,7 @@ export const EDITORS: Theme[] = [
     guide: "line",
     fold: "chevron",
     icon: "line",
-    font: "mono",
+    font: "consolas",
     c: {
       bg: "#fdf6e3",
       ink: "#475b62",

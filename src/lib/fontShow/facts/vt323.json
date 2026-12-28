@@ -1,0 +1,87 @@
+{
+ "id": "vt323",
+ "pkg": "@fontsource/vt323",
+ "pkgVersion": "6.0.1",
+ "container": "WOFF2",
+ "subsets": {
+  "extra": "U+2D8-2D9,U+2DB,U+307,U+30B-30C,U+30F,U+311-312,U+324,U+326-328,U+32E,U+331,U+394,U+3A9,U+3BC,U+3C0,U+2021,U+2030,U+2074,U+2116,U+2202,U+220F,U+2211,U+2219-221A,U+221E,U+222B,U+2248,U+2260,U+2264-2265,U+25CA,U+FB01-FB02",
+  "latin": "U+0,U+D,U+20-7E,U+A0-FF,U+131,U+152-153,U+1FA-1FB,U+22A-22D,U+2BC,U+2C6,U+2DA,U+2DC,U+300-304,U+308-30A,U+323,U+1EA0-1EA1,U+1EA4-1EAD,U+1EB8-1EB9,U+1EBE-1EC7,U+1ECC-1ECD,U+1ED0-1ED9,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2212,U+2215",
+  "latin-ext": "U+0,U+D,U+20,U+A0,U+100-130,U+132-151,U+154-17E,U+18F,U+192,U+1A0-1A1,U+1AF-1B0,U+1C4-1CC,U+1E6-1E7,U+1EA-1EB,U+1FA-21B,U+22A-22D,U+230-233,U+237,U+259,U+2BC,U+2C7,U+2C9,U+2DD,U+300-301,U+303-304,U+308-309,U+323,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+2020,U+20A1,U+20A3-20A4,U+20A6-20A7,U+20A9,U+20AB,U+20AD,U+20B1-20B2,U+20B5,U+20B9-20BA,U+20BC-20BD",
+  "vietnamese": "U+0,U+D,U+20,U+A0,U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9,U+20AB"
+ },
+ "styles": [
+  {
+   "w": 400,
+   "italic": false,
+   "files": [
+    {
+     "sub": "extra",
+     "file": "vt323-extra-400-normal.woff2",
+     "size": 4556,
+     "glyphs": 40
+    },
+    {
+     "sub": "latin",
+     "file": "vt323-latin-400-normal.woff2",
+     "size": 19580,
+     "glyphs": 281
+    },
+    {
+     "sub": "latin-ext",
+     "file": "vt323-latin-ext-400-normal.woff2",
+     "size": 15308,
+     "glyphs": 285
+    },
+    {
+     "sub": "vietnamese",
+     "file": "vt323-vietnamese-400-normal.woff2",
+     "size": 7628,
+     "glyphs": 137
+    }
+   ]
+  }
+ ],
+ "file": "vt323-latin-400-normal.woff2",
+ "name": {
+  "family": "VT323",
+  "full": "VT323 Regular",
+  "ps": "VT323-Regular",
+  "version": "2.000",
+  "unique": "2.000;UKWN;VT323-Regular",
+  "copyright": "Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)"
+ },
+ "upm": 1000,
+ "revision": 2,
+ "created": "2016-07-06",
+ "modified": "2016-10-11",
+ "ascent": 800,
+ "descent": -200,
+ "gap": 0,
+ "cap": 560,
+ "x": 400,
+ "avg": 400,
+ "fsType": 0,
+ "panose": "0 0 5 9 0 0 0 0 0 0",
+ "vendor": "UKWN",
+ "angle": 0,
+ "mono": true,
+ "glyphs": 281,
+ "outline": "TrueType",
+ "hinted": true,
+ "vertical": false,
+ "kern": false,
+ "weight": 400,
+ "gsub": [
+  "ccmp",
+  "frac",
+  "liga",
+  "locl"
+ ],
+ "gpos": [
+  "mark",
+  "mkmk"
+ ],
+ "axes": [],
+ "count": 568,
+ "codes": "0 d j.2m y.66 h 3 e.1 e.1 k.8 q.1 3.1 f.x f.3 3.3 4 y 2r a.1 2 f.5 z.4 2.6 3 2.1 9 8.1 2.2 6 3 2r l j 4 5a8.5 p 2.2h 7u.1 4.2 2.2 2.2 4 a 9.1 a 1c 19 2.1 2.1 2 2.2 4.1 3 4.1 2.1 2h c 68 d 2.1 3 4.1 4 d t o 4.1 o5 1647.1"
+}

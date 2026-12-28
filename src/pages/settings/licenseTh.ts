@@ -15,10 +15,11 @@ export type LicKind =
   | "CC0"
   | "OFL"
   | "SPDX"
-  | "DUAL";
+  | "DUAL"
+  | "NOTICE";
 
 export function licenseKind(b: string): LicKind | null {
-  if (/Apache License\s+Version 2\.0, January 2004/.test(b)) return "Apache-2.0";
+  if (/Apache License\s+Version 2\.0,? January 2004/.test(b)) return "Apache-2.0";
   if (/Mozilla Public License Version 2\.0/.test(b)) return "MPL-2.0";
   // notify 9 ใช้ข้อความ CC0 แบบแม่แบบ SPDX ขึ้นต้น Creative Commons CC0 1.0 Universal (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
   if (/Creative Commons (Legal Code\s+CC0|CC0 1\.0 Universal)/.test(b)) return "CC0";
@@ -32,6 +33,8 @@ export function licenseKind(b: string): LicKind | null {
     return /Neither the name|names of (its|the) contributors|name of the copyright holder/i.test(b) ? "BSD-3" : "BSD-2";
   if (/provided 'as-is', without any express or implied/.test(b)) return "Zlib";
   if (/(Apache License|Apache-2.0|MIT license|Unlicense)/i.test(b) && b.length < 3000) return "DUAL";
+  // บอกที่มาของโค้ดส่วนที่ยกมา ไม่ใช่ตัวสัญญา (linear-srgb BUGS ข้อ 1298.7)
+  if (/derived from[\s\S]*licensed under the/i.test(b) && b.length < 3000) return "NOTICE";
   return null;
 }
 
@@ -187,5 +190,9 @@ export const LICENSE_TH: Record<LicKind, { title: string; th: string }> = {
   DUAL: {
     title: "ข้อความบอกสัญญาแบบเลือกได้",
     th: "ข้อความนี้บอกว่าห้องสมุดใช้ได้ตามสัญญาที่ระบุตัวใดตัวหนึ่ง ผู้ใช้เลือกปฏิบัติตามสัญญาที่ต้องการ ข้อความเต็มของแต่ละสัญญาอยู่ในก้อนอื่นของไฟล์นี้",
+  },
+  NOTICE: {
+    title: "หมายเหตุที่มาของโค้ด",
+    th: "ข้อความนี้ไม่ใช่ตัวสัญญา แต่บอกว่าห้องสมุดยกโค้ดหรือค่าบางส่วนมาจากโครงการอื่น พร้อมชื่อเจ้าของลิขสิทธิ์และสัญญาของส่วนที่ยกมา ข้อความอังกฤษข้างซ้ายบอกว่ายกอะไรมาจากไหน",
   },
 };

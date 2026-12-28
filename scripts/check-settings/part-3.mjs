@@ -22,9 +22,9 @@ import { INSPIRED_CRATES, c, check, q, sleep, waitFor } from "./head.mjs";
     "BSD, BSD-2, BSD-3",
     "ISC",
     "MPL-2.0",
-    "LGPL, LGPLv3",
+    "LGPL, LGPLv2.1, LGPLv3",
     "GPLv2, GPLv3",
-    "GPLv2 ขึ้นไป",
+    "GPLv2 ขึ้นไป, LGPLv2.1 ขึ้นไป",
     "OFL",
     "Public Domain, CC0",
     "Unlicense",
@@ -36,9 +36,17 @@ import { INSPIRED_CRATES, c, check, q, sleep, waitFor } from "./head.mjs";
     "AGPL-3.0",
     "ข้อมูล",
     "แหล่งข้อมูล",
+    "MIT หรือ Apache-2.0",
+    "CC BY-SA 4.0",
+    "CC BY-NC 4.0",
+    "Unicode-3.0",
+    "ชุดสี",
+    "ใช้ร่วม",
+    "ใช้ทดสอบ",
+    "ใน ffmpeg",
   ]; // สองป้ายหลังมากับการ์ดคลังหนังผู้ใหญ่ (เทสเต็มเครื่องบ้าน BUGS ข้อ 500)
   check(
-    "ปุ่มหมายเหตุกางกล่องสัญญาอนุญาตแต่ละแบบ ครบ 19 ชื่อ อยู่ในจอ กว้างถึงขอบขวาโปรแกรม (BUGS 236.4 กับ 236.4.1)",
+    "ปุ่มหมายเหตุกางกล่องสัญญาอนุญาตแต่ละแบบ ครบ 27 ชื่อ อยู่ในจอ กว้างถึงขอบขวาโปรแกรม (BUGS 236.4 กับ 236.4.1)",
     tip &&
       tip.title === "สัญญาอนุญาตแต่ละแบบ" &&
       NEED.every((n) => tip.names.includes(n)) &&

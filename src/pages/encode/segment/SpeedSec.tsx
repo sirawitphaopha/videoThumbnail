@@ -4,7 +4,7 @@ import { IcDouble, IcGrew, IcNothing, IcSegments, IcWarn } from "../../../compon
 import InfoTip from "../../../components/InfoTip";
 import { Phr, Skel } from "../../../components/ui";
 import type { SegmentMode } from "../../../lib/api/segments";
-import { keptOf, segmentView, type SegmentLine } from "../../../lib/encode/segments";
+import { goesOn, segmentView, type SegmentLine } from "../../../lib/encode/segments";
 import { tip } from "../../../lib/tips";
 import Picks, { type PickOption } from "../score/Picks";
 import Sec from "../Sec";
@@ -21,7 +21,7 @@ export default function SpeedSec({ pg }: { pg: EncodePg }) {
   const { items } = pg.target,
     { mode, block, lines, grows } = segmentView(items, pg.segments),
     none = items.length ? null : "เพิ่มไฟล์เข้าคิวก่อน จึงเลือกได้ว่าจะแบ่งท่อนไหม",
-    kept = items.filter(keptOf).length;
+    kept = items.filter(goesOn).length;
   const ways: PickOption<SegmentMode | "">[] = [
     {
       value: "auto",
@@ -73,7 +73,7 @@ export default function SpeedSec({ pg }: { pg: EncodePg }) {
           <p className="seg-line cannot" data-seg-keepnote>
             <IcWarn size={14} />
             <span>
-              <Phr>{`${items.length > 1 ? `${kept} เรื่อง` : ""}มีท่อนที่เสร็จแล้วเก็บไว้  แก้ค่าของภาพแล้วท่อนนั้นใช้ต่อไม่ได้`}</Phr>
+              <Phr>{`${items.length > 1 ? `${kept} เรื่อง` : ""}มีท่อนที่เสร็จแล้วเก็บไว้  แก้ค่าของภาพแล้วต้องทำใหม่ทั้งเรื่อง แก้กลับแล้วทำต่อได้`}</Phr>
             </span>
           </p>
         )}

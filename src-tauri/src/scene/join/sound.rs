@@ -3,7 +3,7 @@
 //! เสียงเบาแล้วดังทำตรงนี้ · จำนวนแทร็กกับภาษาตามฉากแรก ฉากที่ไม่มีเสียงเงียบ ไม่ใช่ข้ามไป
 use std::path::PathBuf;
 
-use super::super::cut::copy::{ffmpeg, text};
+use super::super::cut::copy::{Grumbles, ffmpeg, text};
 use super::super::shots::Miss;
 use super::Seam;
 use super::even::Take;
@@ -78,13 +78,13 @@ fn layout(track: &AudioTrack) -> String {
     .into()
 }
 
-/// เสียงของฉากที่ nth ทุกแทร็ก ยาว seconds พอดี · รอยต่อข้างหน้ากับข้างหลังของฉากนี้อยู่ใน seams
+/// เสียงของฉากที่ nth ทุกแทร็ก กับจุดเสียที่เจอตอนถอด ยาว seconds พอดี · รอยต่อข้างหน้ากับข้างหลังของฉากนี้อยู่ใน seams
 pub fn cut(
     voices: &[Voice],
     (nth, take, seconds): (usize, &Take, f64),
     seams: &[Seam],
     (cx, scratch): (&Ctx, &Scratch),
-) -> Result<PathBuf, Miss> {
+) -> Result<(PathBuf, Grumbles), Miss> {
     let out = scratch
         .file(&format!("partial-sound{nth}.mkv"))
         .map_err(Miss::Broken)?;
@@ -106,8 +106,8 @@ pub fn cut(
     }
     a.extend(words("-map_metadata -1 -map_chapters -1 -f matroska"));
     a.push(text(&out));
-    ffmpeg(&a, seconds, (cx, scratch), &|_| {})?;
-    Ok(out)
+    let flaws = ffmpeg(&a, seconds, (cx, scratch), &|_| {})?;
+    Ok((out, flaws))
 }
 
 /// ตัดหรือเติมเงียบให้ยาวเท่าภาพ · ปล่อยสั้นกว่าแล้วทุกฉากหลังจากนั้นเสียงมาก่อนภาพ

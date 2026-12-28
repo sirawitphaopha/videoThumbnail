@@ -220,7 +220,31 @@ for (const [w, h] of [
   check(`จอ ${w} × ${h} ไม่ล้น`, out.length === 0, out);
   await shot(`ทั้งพจนานุกรม-${w}`);
 }
-await p.setViewportSize({ width: 1280, height: 800 });
+// มุมมองตัวที่คลังใช้ มีชื่อเรื่องให้เลื่อน
+await press("view", "mine");
+for (const [w, h] of [
+  [2560, 1400],
+  [1280, 800],
+]) {
+  await p.setViewportSize({ width: w, height: h });
+  await p.waitForTimeout(350);
+  const only = await E(async () => {
+    const bad = [];
+    let tried = 0;
+    for (const b of [...document.querySelectorAll(".kj-cell")].slice(0, 60)) {
+      b.click();
+      await new Promise((r) => setTimeout(r, 20));
+      const c = document.querySelector(".kj-card"),
+        u = c.querySelector(".kj-titles");
+      if (!u) continue;
+      tried++;
+      if (c.scrollHeight > c.clientHeight + 1 || getComputedStyle(u).overflowY !== "auto" || u.clientHeight < 60)
+        bad.push([c.dataset.kjCard, c.scrollHeight - c.clientHeight, u.clientHeight]);
+    }
+    return { tried, bad };
+  });
+  check(`จอ ${w} × ${h} การ์ดเลื่อนเฉพาะรายชื่อเรื่อง (BUGS 1326)`, only.tried > 0 && !only.bad.length, only);
+}
 
 // ③ กดชื่อในหน้าต่างเทียบ
 await p.click('[data-setnav="sites"]');

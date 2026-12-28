@@ -169,6 +169,8 @@
 .fc-chunk {
   content-visibility: auto;
   contain-intrinsic-size: auto calc(var(--cd-size) * 1.6 * var(--n));
+  /* ท่อนที่เข้าจอก่อนวาดเสร็จต้องสูงเท่าเดิม ไม่งั้นสูงเป็นศูนย์แล้วช่องโค้ดไหลกลับขึ้นบน (BUGS ข้อ 1298.10) */
+  min-height: calc(var(--cd-size) * 1.6 * var(--n));
 }
 /* บรรทัดที่ยาวสุด มองไม่เห็นแต่กินความกว้าง */
 .fc-ruler {

@@ -3,7 +3,7 @@
 // เคยอัปเดต Vite แล้วหน้าขอบคุณยังเขียนรุ่นเก่า · อ่านจาก package-lock.json Cargo.lock และ rustc ไม่เปิดโปรแกรม ไม่ออกเน็ต
 // ใช้: node scripts/check-thanks-versions.mjs · อยู่ใน just deps แล้ว
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -199,6 +199,12 @@ const places = {
 };
 for (const [where, v] of Object.entries(places))
   ok(v === own, `เลขรุ่นโปรแกรมใน ${where} ${v} แต่ package.json เป็น ${own}`);
+// ลิงก์บนการ์ดกดได้ก็ต่อเมื่ออยู่ในรายชื่อฝั่ง Rust ไม่มีแล้วกดเงียบ (BUGS ข้อ 1328)
+const allowed = read("src-tauri/src/app/thank_links.rs");
+for (const name of readdirSync(join(root, "src/pages/settings/thanks")).filter((n) => n.endsWith(".tsx")))
+  for (const [, urls] of read(`src/pages/settings/thanks/${name}`).matchAll(/^\s*url: "([^"]+)"/gm))
+    for (const u of urls.split(", "))
+      ok(allowed.includes(`"${u}"`), `การ์ดใน ${name} มีลิงก์ ${u} แต่กดไม่ได้ เติมใน thank_links.rs`);
 for (const b of bad) console.log(`❌ ${b}`);
 console.log(`ผ่าน ${pass} ตก ${bad.length}`);
 process.exit(bad.length ? 1 : 0);

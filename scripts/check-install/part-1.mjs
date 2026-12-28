@@ -188,7 +188,7 @@ check(
   ins.status === 0 && exe,
   `ตัวติดตั้ง ${installer.split("\\").pop()} ${(size / 1048576).toFixed(0)} MB · ใช้ ${secs} วินาที · ได้ ${exe ?? "ไม่มีไฟล์โปรแกรม"} · รหัส ${ins.status}`,
 );
-// เครื่องมือแผนเดิม 7 ไฟล์ กับตัวแปลงเสียงของแผนเสียงและซับ 8 ไฟล์ (flac กับ DLL ประกอบ lame กับ DLL ประกอบ opusenc wavpack MACDll64 13.72 ชุด TAK ทั้ง zip) · รวมตอนนี้ 33 ไฟล์
+// เครื่องมือแผนเดิม 7 ไฟล์ กับตัวแปลงเสียงของแผนเสียงและซับ 8 ไฟล์ (flac กับ DLL ประกอบ lame กับ DLL ประกอบ opusenc wavpack MACDll64 13.73 ชุด TAK ทั้ง zip) · รวมตอนนี้ 33 ไฟล์
 const toolNames = [
   "mkvmerge.exe",
   "mkvextract.exe",

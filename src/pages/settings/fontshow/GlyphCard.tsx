@@ -34,6 +34,13 @@ export default function GlyphCard({ f, code, ring }: { f: FontFacts; code: numbe
     );
   return (
     <aside className="fs-card" data-fs-glyph={hex(code)}>
+      <div className="fs-cardhead">
+        <div className="small">{unseen(code) ? "อักษรที่มองไม่เห็น" : `กลุ่ม${groupOf(code).label}`}</div>
+        <button type="button" className="btn btn-ghost btn-sm" data-fs-copy onClick={() => void copy(ch, "ตัวอักษร")}>
+          <IcCopy size={14} />
+          คัดลอกตัวอักษร
+        </button>
+      </div>
       <svg viewBox={`0 0 ${W} ${H.toFixed(1)}`} role="img" aria-label={`อักษร ${ch}`}>
         {lines.map(([name, v]) => (
           <g key={name}>
@@ -47,7 +54,6 @@ export default function GlyphCard({ f, code, ring }: { f: FontFacts; code: numbe
           {unseen(code) ? "" : alone(code, ring)}
         </text>
       </svg>
-      <div className="small">{unseen(code) ? "อักษรที่มองไม่เห็น" : `กลุ่ม${groupOf(code).label}`}</div>
       <dl>
         {codes.map(([name, v]) => (
           <div key={name}>
@@ -55,15 +61,12 @@ export default function GlyphCard({ f, code, ring }: { f: FontFacts; code: numbe
             <dd>
               <button type="button" title={`คัดลอก ${v}`} onClick={() => void copy(v, "รหัส")}>
                 {v}
+                <IcCopy size={13} />
               </button>
             </dd>
           </div>
         ))}
       </dl>
-      <button type="button" className="btn btn-ghost btn-sm" data-fs-copy onClick={() => void copy(ch, "ตัวอักษร")}>
-        <IcCopy size={14} />
-        คัดลอกตัวอักษร
-      </button>
     </aside>
   );
 }

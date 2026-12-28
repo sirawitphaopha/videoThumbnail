@@ -223,7 +223,7 @@ async function stepProfiles() {
     const has = (await invoke("jav_actress_photo_list", { name })) ?? [];
     if (file && existsSync(file) && !has.length) {
       const path = await invoke("jav_save_actress_photo", { name, srcPath: file });
-      // ยังไม่มีรูปหลักตั้งให้ใช้รูปนี้ มีแล้วไม่เปลี่ยน แบบหน้าต่างดึงประวัติหลายคน (profileBulkSave.ts)
+      // ยังไม่มีรูปหลักตั้งให้ใช้รูปนี้ มีแล้วไม่เปลี่ยน แบบหน้าต่างดึงประวัติหลายคน (profileSave.ts)
       if (!photos[name]) photos = { ...photos, [name]: path };
       pics++;
     }

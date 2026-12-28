@@ -13,7 +13,7 @@ import CupBadge from "./CupBadge";
 import { keepNodes, thaiKeep } from "./ui";
 import { IcGuide } from "./icons/guide";
 import { TipGuideCtx } from "../lib/tipGuide";
-import { useTipBox, type TipLane, type TipWidth } from "./infotip/useTipBox";
+import { useTipBox, type TipLane } from "./infotip/useTipBox";
 import { liveTip, onTipsChange, tipsVersion } from "../lib/tips";
 
 /** ตัวขยายตัวย่อ · หนึ่งตัวต่อหนึ่งการ์ดหรือหนึ่งกล่อง ขยายครั้งแรกที่เจอ คำที่ขยายแล้วไม่ขยายซ้ำ (มอคอัป expander) */
@@ -142,9 +142,8 @@ const INFO = (
 );
 /** children กับ btnClass ใช้ของอื่นเป็นปุ่มเปิดแทนไอคอน ⓘ เช่นป้ายนามสกุลในหัวข้อชนิดไฟล์ · noAbbr ไม่ขยายตัวย่อ (BUGS ข้อ 127)
     plain จัดย่อหน้าชิดซ้ายแทนกระจายแบบไทย ใช้กับข้อความดิบของเครื่องมือที่มีชื่อไฟล์ยาว ไม่งั้นตัวอักษรถ่าง (BUGS ข้อ 150)
-    wide กล่องกว้างจากปุ่มไปจนชนขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1)
-    wide="fit" กว้างเท่าบรรทัดที่ยาวสุด ใช้กับรายการบรรทัดสั้น จอ 2K ไม่เหลือที่ว่างข้างขวา (BUGS ข้อ 1038)
-    lane ช่วงที่กล่องวางได้โดยไม่ทับอะไร ขอบบนคือท้ายแถบที่ตรึงไว้ กล่องยาวขยับขึ้นเองแทนการเลื่อนหน้า คิดจากปุ่มตอนกาง ใช้คู่กับ wide="fit" ไม่ให้กล่องทับหัวข้อที่กำลังอธิบาย (BUGS ข้อ 1038.6) */
+    ทุกกล่องกว้างเท่าบรรทัดที่ยาวสุด ปกติไม่เกิน 380 (BUGS ข้อ 1318) · wide ขยายได้ถึงขอบขวาของหน้าต่าง ใช้กับคำอธิบายยาวหลายหัวข้อ เลื่อนน้อยลง (BUGS ข้อ 236.4.1 1038)
+    lane ช่วงที่กล่องวางได้โดยไม่ทับอะไร ขอบบนคือท้ายแถบที่ตรึงไว้ กล่องยาวขยับขึ้นเองแทนการเลื่อนหน้า คิดจากปุ่มตอนกาง ใช้คู่กับ wide ไม่ให้กล่องทับหัวข้อที่กำลังอธิบาย (BUGS ข้อ 1038.6) */
 export default function InfoTip({
   title: title0,
   tip: tip0,
@@ -163,7 +162,7 @@ export default function InfoTip({
   btnClass?: string;
   noAbbr?: boolean;
   plain?: boolean;
-  wide?: TipWidth;
+  wide?: boolean;
   lane?: TipLane;
 }) {
   // หัวกล่องในทะเบียนหมายเหตุชนะหัวที่หน้าส่งมา แก้ที่หน้าตั้งค่าหมายเหตุแล้วกล่องจริงเปลี่ยนตาม (BUGS ข้อ 490)

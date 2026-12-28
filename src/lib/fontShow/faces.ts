@@ -6,13 +6,39 @@ import type { FontId } from "./list";
 const URLS = import.meta.glob<string>(
   [
     "/node_modules/@fontsource/{sarabun,roboto,gloock,dm-serif-display,zen-kaku-gothic-new,ibm-plex-sans-jp,shippori-mincho,zen-old-mincho}/files/*-{japanese,thai,vietnamese,latin,latin-ext,cyrillic,cyrillic-ext,greek,greek-ext,math,symbols}-[1-9]00-*.woff2",
+    "/node_modules/@fontsource/{inter,roboto-mono,dejavu-mono,cascadia-mono,vt323}/files/*.woff2",
     "/node_modules/@fontsource-variable/fraunces/files/*-full-*.woff2",
   ],
   { query: "?url", import: "default", eager: true },
 );
-const byName = new Map(Object.entries(URLS).map(([k, v]) => [k.slice(k.lastIndexOf("/") + 1), v]));
-/** ชื่อเต็มของ Yu Gothic แต่ละน้ำหนักในเครื่อง Windows */
-const LOCAL: Record<number, string> = { 300: "Light", 400: "Regular", 500: "Medium", 700: "Bold" };
+/** แยกจากข้างบน รวมในรายการเดียวแล้ว Vite ข้าม node_modules ทั้งหมด ฟอนต์อื่นหายหมด */
+const OWN = import.meta.glob<string>("/src/assets/fonts/*.woff", { query: "?url", import: "default", eager: true });
+const byName = new Map(Object.entries({ ...URLS, ...OWN }).map(([k, v]) => [k.slice(k.lastIndexOf("/") + 1), v]));
+/** ชื่อเต็มของฟอนต์ในเครื่อง Windows แต่ละน้ำหนัก i คือตัวเอียง · ไม่ได้แนบไปกับโปรแกรม */
+const LOCAL: Partial<Record<FontId, Record<string, string[]>>> = {
+  yugothic: {
+    300: ["Yu Gothic Light", "YuGothic-Light"],
+    400: ["Yu Gothic Regular", "YuGothic-Regular"],
+    500: ["Yu Gothic Medium", "YuGothic-Medium"],
+    700: ["Yu Gothic Bold", "YuGothic-Bold"],
+  },
+  segoe: {
+    300: ["Segoe UI Light", "SegoeUI-Light"],
+    400: ["Segoe UI", "SegoeUI"],
+    600: ["Segoe UI Semibold", "SegoeUI-Semibold"],
+    700: ["Segoe UI Bold", "SegoeUI-Bold"],
+    "400i": ["Segoe UI Italic", "SegoeUI-Italic"],
+    "700i": ["Segoe UI Bold Italic", "SegoeUI-BoldItalic"],
+  },
+  consolas: {
+    400: ["Consolas"],
+    700: ["Consolas Bold", "Consolas-Bold"],
+    "400i": ["Consolas Italic", "Consolas-Italic"],
+    "700i": ["Consolas Bold Italic", "Consolas-BoldItalic"],
+  },
+  tahoma: { 400: ["Tahoma"], 700: ["Tahoma Bold", "Tahoma-Bold"] },
+  sans98: { 400: ["Microsoft Sans Serif", "MicrosoftSansSerif"] },
+};
 
 const done = new Set<FontId>();
 export const showFamily = (id: FontId) => `FS ${id}`;
@@ -29,8 +55,8 @@ export function addFaces(f: FontFacts) {
     );
     for (const x of files) {
       const url = byName.get(x.file),
-        n = LOCAL[s.w];
-      const src = f.id === "yugothic" ? `local("Yu Gothic ${n}"), local("YuGothic-${n}")` : url && `url("${url}")`;
+        names = LOCAL[f.id]?.[s.w + (s.italic ? "i" : "")];
+      const src = names ? names.map((n) => `local("${n}")`).join(", ") : url && `url("${url}")`;
       if (!src) continue;
       document.fonts.add(
         new FontFace(showFamily(f.id), src, {

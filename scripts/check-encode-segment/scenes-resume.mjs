@@ -186,10 +186,24 @@ async function drop(t) {
   });
   await t.part("แก้ค่าของภาพ", async () => {
     await t.pick(1);
-    await t.page.locator("input[data-enc-crf-in], [data-enc-crf-in] input").first().fill("24");
-    await t.page.keyboard.press("Enter");
-    t.check("ท่อนที่ใช้ต่อไม่ได้หายจากแถว", await t.gone(SEG.resume(other)));
-    t.check("คำเตือนในแผงขวาหายตาม", await t.gone(SEG.keepNote));
+    const crf = t.page.locator("input[data-enc-crf-in], [data-enc-crf-in] input").first(),
+      had = await crf.inputValue(),
+      set = async (v) => {
+        await crf.fill(v);
+        await t.page.keyboard.press("Enter");
+      };
+    await set("24");
+    t.check(
+      "บอกว่าทำต่อไม่ได้เพราะแก้ค่า และยังเก็บท่อนเก่าไว้",
+      (await t.says(SEG.resume(other), "ทำต่อไม่ได้ เพราะแก้ค่าของภาพหลังทำค้างไว้")) &&
+        (await t.says(SEG.resume(other), "ยังเก็บไว้จนไฟล์ใหม่ผ่าน")),
+      await t.shown(SEG.resume(other)),
+    );
+    t.check("ท่อนยังอยู่บนดิสก์", !!(await t.parts())[other]);
+    await t.layout("แถวที่ทำต่อไม่ได้", SEG.resume(other));
+    await t.shot("แก้ค่า-ทำต่อไม่ได้");
+    await set(had);
+    t.check("แก้ค่ากลับแล้วทำต่อได้อีก", await t.says(SEG.resume(other), "ทำต่อจากท่อนที่ 3"), await t.shown(SEG.resume(other)));
   });
   await t.part("เอาออกจากคิว", async () => {
     await t.load([{ file: "main", state: "stop", segments: { done: 3, total: 12, bytes: 2e9, next: 4 } }]);

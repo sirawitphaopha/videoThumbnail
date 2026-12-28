@@ -197,6 +197,28 @@ try {
   await openSet("tips");
   const rows = await p.$$eval("[data-tips-row]", (a) => a.length);
   check("หน้าหมายเหตุขึ้นทุกกล่องในทะเบียน", rows === ids.length, `${rows} จาก ${ids.length}`);
+  // กล่องกว้างเท่าบรรทัดที่ยาวสุด ไล่ครบทุกกล่อง หัวกล่องยาวสุดเผื่อที่ของปุ่มปิด (BUGS ข้อ 1318)
+  const fit = await p.evaluate(async () => {
+    const bad = [],
+      g = document.createRange();
+    for (const row of document.querySelectorAll("[data-tips-row]")) {
+      row.click();
+      let t;
+      for (let i = 0; i < 40 && (t = document.querySelector(".tipprev"))?.dataset.tipprev !== row.dataset.tipsRow; i++)
+        await new Promise((r) => setTimeout(r, 4));
+      const box = t.getBoundingClientRect();
+      let end = 0;
+      for (const e of t.querySelectorAll(".tiph b, .tw, .to, .tp, .tc, .tr")) {
+        g.selectNodeContents(e);
+        for (const r of g.getClientRects()) end = Math.max(end, r.right);
+      }
+      const gap = Math.round(box.right - end);
+      if (box.width > 381 || gap > (box.width >= 379 ? 70 : 52) || t.scrollWidth > t.clientWidth)
+        bad.push([row.dataset.tipsRow, Math.round(box.width), gap]);
+    }
+    return bad;
+  });
+  check("ทุกกล่องกว้างพอดีข้อความ ไม่เหลือที่ว่างข้างขวา (BUGS 1318)", !fit.length, JSON.stringify(fit.slice(0, 5)));
   await p.fill("[data-setcard=tips] input", "PNG 16");
   await p.waitForTimeout(300);
   const found = await p.$$eval("[data-tips-row]", (a) => a.map((x) => x.getAttribute("data-tips-row")));

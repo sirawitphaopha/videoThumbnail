@@ -196,8 +196,9 @@ pub fn shoot(
     let after = shelf.fresh();
     let args = command(&v, &aim, &before, &after);
     let made = match proc::run(cx, scratch.cwd(), "ffmpeg", &args, &mut |_| {}) {
-        Ok(End::Done(_)) if after.is_file() && before.path.is_file() => Ok(()),
-        Ok(End::Done(_)) => Err(bad("ถอดภาพตรงเวลานี้ไม่ได้")),
+        // รูปขึ้นให้ดูด้วยตา ภาพแตกเห็นเอง
+        Ok(End::Clean(_) | End::Flawed(_)) if after.is_file() && before.path.is_file() => Ok(()),
+        Ok(End::Clean(_) | End::Flawed(_)) => Err(bad("ถอดภาพตรงเวลานี้ไม่ได้")),
         Ok(End::Cancelled) => Err(cancelled(UNTOUCHED, None)),
         Ok(End::Failed(why)) => Err(bad(why.line())),
         Err(why) => Err(bad(why)),

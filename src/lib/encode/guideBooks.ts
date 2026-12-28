@@ -48,7 +48,7 @@ export const BASICS: GuideBook = {
     partOf("เสียงที่แปลง", e("codec.eac3", "codec.pcm")),
     partOf("คิว", e("worth", "know", "segments", "rehearse", "jobs", "priority", "after", "watch")),
     partOf("ตัวเข้ารหัสต้นฉบับ", e("exe.list", "exe.pick")),
-    partOf("ชั้นไฟล์ที่แปลง", e("shelf.saved", "shelf.kbps", "shelf.proof", "shelf.covers")),
+    partOf("ชั้นไฟล์ที่แปลง", e("shelf.saved", "shelf.kbps", "shelf.ram", "shelf.proof", "shelf.covers")),
     ...(ADVANCED.length ? [partOf("หน้าตั้งค่าละเอียด", ADVANCED)] : []),
   ],
 };

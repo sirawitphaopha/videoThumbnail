@@ -55,7 +55,8 @@ fn one(exe: &EncoderExe, tongue: &Tongue, cx: &Ctx, scratch: &Scratch, bits: u8)
         End::Failed(f) => {
             return Err(No::Why(format!("เข้ารหัสภาพ {bits} บิตไม่ได้ {}", f.line())));
         }
-        End::Done(_) => {}
+        // นับเฟรมที่ได้ข้างล่าง ครบคือใช้ได้
+        End::Clean(_) | End::Flawed(_) => {}
     }
     let got = count(cx.tools, &file)?;
     if got == FRAMES {

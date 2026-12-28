@@ -90,13 +90,19 @@ export function segmentView(items: EncodeItem[], tell: Tell): SegmentView {
 }
 
 /* ---------- ท่อนที่เก็บไว้ทำต่อ ---------- */
-/** ท่อนที่ยังใช้ทำต่อได้ · กำลังทำอยู่ดูจากแถบ เสร็จแล้วไม่เหลือ */
+/** ท่อนที่เก็บไว้ ทำต่อได้หรือไม่ได้แล้ว · กำลังทำอยู่ดูจากแถบ เสร็จแล้วไม่เหลือ */
 export const keptOf = (it: EncodeItem): SegmentsKept | null =>
   it.segments && it.state !== "work" && it.state !== "done" && (it.segments.done || it.segments.bytes)
     ? it.segments
     : null;
 
-export function keptText({ done, total, next }: SegmentsKept): string {
+/** กดเริ่มแล้วทำต่อจากท่อนที่เหลือ */
+export const goesOn = (it: EncodeItem): boolean => !!keptOf(it) && !keptOf(it)?.stale;
+/** ที่ที่ท่อนทุกชุดของเรื่องนี้ใช้อยู่ */
+export const heldBytes = ({ bytes, old }: SegmentsKept): number => bytes + (old ?? 0);
+
+export function keptText({ done, total, next, stale }: SegmentsKept): string {
+  if (stale) return `ทำต่อไม่ได้ เพราะ${stale}`;
   if (done >= total) return `เสร็จครบ ${total} ท่อนแล้ว เหลือรวมเป็นไฟล์`;
   // ไม่รู้ว่าท่อนไหนยังไม่เสร็จ บอกจำนวนที่เหลือ ไม่เดาจากจำนวนที่เสร็จ ทำพร้อมกันแล้วท่อนหลังเสร็จก่อนได้
   return `เสร็จแล้ว ${done} จาก ${total} ท่อน ${next ? `ทำต่อจากท่อนที่ ${next}` : `ทำต่ออีก ${total - done} ท่อน`}`;

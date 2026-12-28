@@ -102,7 +102,7 @@ pub fn copy(cx: &Ctx, place: &Place, pick: &Pick) -> Result<Copied, ApplyProblem
     let (end, holes) = std::thread::scope(|s| {
         let scan = s.spawn(|| holes::scan(&clips, &halted));
         let end = proc::run(cx, scratch.cwd(), tool, &args, &mut heard);
-        if !matches!(end, Ok(End::Done(_))) {
+        if !matches!(end, Ok(End::Clean(_) | End::Flawed(_))) {
             over.store(true, Ordering::SeqCst);
         }
         (end, scan.join().unwrap_or_default())
@@ -112,10 +112,10 @@ pub fn copy(cx: &Ctx, place: &Place, pick: &Pick) -> Result<Copied, ApplyProblem
         scars.add(holes.count, &format!("ข้อมูลเสียราว {at} ของเรื่อง"));
     }
     match end.map_err(bad)? {
-        End::Done(log) => {
-            if let Some(first) = log.causes().first().filter(|_| log.error_count > 0) {
-                scars.add(log.error_count, first);
-            }
+        End::Clean(_) => {}
+        End::Flawed(log) => {
+            let causes = log.causes();
+            scars.add(log.error_count, causes.first().map_or("", String::as_str));
         }
         End::Cancelled => return Err(cancelled(UNTOUCHED, Some(scratch.dir()))),
         End::Failed(why) => return Err(bad(why.line())),

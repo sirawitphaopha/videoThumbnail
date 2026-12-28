@@ -11,6 +11,7 @@ import FontMark from "./FontMark";
 import { LookBtn, NameFontPick } from "./LookPicks";
 import SecCard from "./SecCard";
 import type { SetOpen } from "./setCtx";
+import TreeFontCards from "./TreeFontCards";
 
 const loadShow = () => import("./fontshow/FontShow");
 const FontShow = lazy(loadShow);
@@ -85,6 +86,7 @@ export default function SetFonts({ pg }: { pg: SetOpen }) {
             <MainFont onShow={show} />
             <JaFontPick onShow={show} />
             <NameFontPick onShow={show} />
+            <TreeFontCards onShow={show} />
           </>
         ) : (
           <Suspense fallback={<Skel w="100%" h={420} r={12} />}>
@@ -121,7 +123,7 @@ const MAIN: {
     id: "roboto",
     label: "Roboto",
     family: "Roboto",
-    note: "ไม่มีเชิง เรียบ ใช้กับรหัสหนังและชื่อนักแสดง",
+    note: "ไม่มีเชิง เรียบ ใช้กับรหัสหนัง ชื่อนักแสดง และป้ายชนิดเฟรม",
     mark: "R",
     name: "Sannomiya",
     lines: ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "AaBbCcDdEeFfGg 0123456789"],

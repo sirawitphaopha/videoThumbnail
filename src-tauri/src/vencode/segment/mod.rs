@@ -30,6 +30,7 @@ pub(super) mod room;
 
 pub use able::{Known, LONG};
 pub use keep::{discard, doubt, kept};
+use keep::{held, set_aside};
 
 /// ช่อง segments ของงาน แบ่งท่อนเมื่อไหร่
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,8 +83,8 @@ pub struct SegmentsNow {
     pub rows: Vec<SegmentRow>,
 }
 
-/// ท่อนที่เก็บไว้ทำต่อของเรื่องในคิว
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// ท่อนที่เก็บไว้ของเรื่องในคิว
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SegmentsKept {
     pub done: usize,
@@ -91,7 +92,19 @@ pub struct SegmentsKept {
     /// ท่อนแรกที่ยังไม่เสร็จ นับจากหนึ่ง · ทำพร้อมกันหลายท่อน ท่อนหลังเสร็จก่อนได้ จึงไม่ใช่จำนวนที่เสร็จบวกหนึ่ง
     pub next: Option<usize>,
     pub bytes: u64,
+    /// ทำต่อไม่ได้เพราะอะไร ไม่มีคือทำต่อได้ · เก็บไว้จนไฟล์ใหม่ผ่าน (AUDIT encode ข้อ 106)
+    pub stale: Option<String>,
+    /// ชุดก่อนหน้าที่ยังเก็บไว้อีก ไบต์
+    pub old: u64,
 }
+
+impl SegmentsKept {
+    pub fn goes_on(&self) -> bool {
+        self.stale.is_none()
+    }
+}
+
+const CHANGED: &str = "ค่าที่ตั้งไว้เปลี่ยนไปจากตอนที่ทำค้าง";
 
 /// แบ่งท่อนต่อไปไม่ได้
 enum Halt {
@@ -124,6 +137,7 @@ pub fn encode(
             w.note(format!("{why} จึงทำรวดเดียวโดยไม่แบ่งท่อน"));
             commands.truncate(before);
             w.meter.undivided(mark);
+            room_in_one_go(w, job, split.id)?;
             Ok(None)
         }
     }
@@ -157,6 +171,7 @@ fn divided(
         reframed: false,
         encoder: parts.encoder().into(),
         damaged: parts.flaws() > 0,
+        ram: parts.ram(),
     }))
 }
 
@@ -181,15 +196,13 @@ fn ready(w: &Work, job: &EncodeJob, split: &Split) -> Result<Option<Parts>, Halt
         let next = "ท่อนที่ทำไว้ยังอยู่ ลองใหม่อีกครั้งเมื่อโปรแกรมอื่นเลิกใช้ไฟล์นี้";
         fail("other", title, vec![why, next.into(), w.untouched.into()])
     })?;
-    if let Some(old) = old
-        && let Some(parts) = go_on(w, old, &basis, (job, out))?
-    {
-        return Ok(Some(parts));
+    if let Some(old) = usable(w, old, &basis, (split.id, out))? {
+        return go_on(w, job, old, out).map(Some);
     }
     if !asked && !worthwhile(w, job, split)? {
         return Ok(None);
     }
-    enough_room(w, job, out)?;
+    enough_room(w, job, split.id, out)?;
     let film = cuts::Film::read(w)?;
     let pieces = cuts::place(w, &film, split.long)?;
     let mut parts = Parts::new(out, split.id, w, basis, pieces);
@@ -202,30 +215,55 @@ fn uneven(v: &VideoJob) -> Option<String> {
     (v.timing != Timing::Grid).then(|| able::UNEVEN.into())
 }
 
-/// ท่อนเดิมใช้ต่อได้ไหม · ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยน ลบทิ้งแล้วบอกว่าเพราะอะไร
-fn go_on(
+/// ค่า ต้นฉบับ หรือตัวเข้ารหัสเปลี่ยนไปจากตอนที่ทำท่อนชุดนี้ไหม
+fn changed(w: &Work, old: &Parts, basis: &Basis) -> Option<&'static str> {
+    old.differs(basis).or_else(|| {
+        let same = (0..old.len()).all(|n| same_work(old.command(n), &command(w, old, n).0));
+        (!same).then_some(CHANGED)
+    })
+}
+
+/// ชุดที่ทำต่อได้ · ชุดล่าสุดใช้ไม่ได้ ดูชุดที่เก็บไว้ก่อนหน้า ผู้ใช้เปลี่ยนค่าแล้วเปลี่ยนกลับได้งานเดิมคืน
+/// ไม่มีเลย เก็บชุดล่าสุดไว้ข้าง ๆ แล้วบอกว่าเริ่มใหม่เพราะอะไร
+fn usable(
     w: &Work,
-    mut old: Parts,
+    main: Option<Parts>,
     basis: &Basis,
-    (job, out): (&EncodeJob, &Path),
+    (id, out): (&str, &Path),
 ) -> Result<Option<Parts>, Halt> {
-    let differs = old.differs(basis).or_else(|| {
-        let same = (0..old.len()).all(|n| same_work(old.command(n), &command(w, &old, n).0));
-        (!same).then_some("ค่าที่ตั้งไว้เปลี่ยนไปจากตอนที่ทำค้าง")
-    });
-    if let Some(what) = differs {
-        if old.kept().done > 0 {
-            w.note(format!("เริ่มทำใหม่ทั้งเรื่อง เพราะ{what}"));
+    let why = match &main {
+        Some(old) => match changed(w, old, basis) {
+            None => return Ok(main),
+            why => why,
+        },
+        None => None,
+    };
+    let earlier = set_aside(out, id)
+        .into_iter()
+        .find(|old| changed(w, old, basis).is_none());
+    if let Some((old, what)) = main.zip(why) {
+        if old.kept().done == 0 {
+            old.remove().map_err(Halt::Unfit)?;
+        } else {
+            if earlier.is_none() {
+                w.note(format!("เริ่มทำใหม่ทั้งเรื่อง เพราะ{what}"));
+            }
+            old.put_aside(out, what).map_err(Halt::Unfit)?;
         }
-        old.remove().map_err(Halt::Unfit)?;
-        return Ok(None);
     }
+    earlier
+        .map(|old| old.bring_back(out).map_err(Halt::Unfit))
+        .transpose()
+}
+
+fn go_on(w: &Work, job: &EncodeJob, mut old: Parts, out: &Path) -> Result<Parts, Halt> {
     if let Some(why) = old.barred() {
         return Err(Halt::Unfit(why.into()));
     }
+    old.take_up();
     join::recheck(w, &mut old)?;
     room_to_go_on(w, job, &old, out)?;
-    Ok(Some(old))
+    Ok(old)
 }
 
 /// ตั้งเป็นอัตโนมัติ แบ่งเฉพาะงานยาว · ยังไม่เคยคาดเวลา ลองเข้ารหัสสองวินาทีครึ่งกลางเรื่อง งานสั้นเสียเวลาไม่ถึงหนึ่งในร้อย
@@ -270,11 +308,46 @@ fn room_to_go_on(w: &Work, job: &EncodeJob, parts: &Parts, out: &Path) -> Result
     Err(fail("space", "ที่ว่างไม่พอสำหรับทำต่อ", why).into())
 }
 
-fn enough_room(w: &Work, job: &EncodeJob, out: &Path) -> Result<(), Halt> {
+/// ที่ไม่พอเพราะท่อนเก่ายังอยู่ ถามผู้ใช้ ไม่ลบเอง
+fn held_back(w: &Work, need: u64, free: u64, held: u64) -> ApplyProblem {
+    let why = vec![
+        format!("ต้องใช้ที่ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),
+        let_go(held),
+        w.untouched.into(),
+    ];
+    fail("space", "ที่ว่างไม่พอ ท่อนเก่าของเรื่องนี้ยังเก็บไว้", why)
+}
+
+fn let_go(held: u64) -> String {
+    format!("ท่อนเก่าของเรื่องนี้ใช้ที่อยู่ {} กดลบท่อนแล้วลองใหม่ได้", fmt_gb(held))
+}
+
+/// ข้อความต่อท้ายเมื่อที่ว่างไม่พอ มีเฉพาะเรื่องที่มีท่อนเก็บไว้
+pub fn holding(out: &Path, id: &str) -> Option<String> {
+    Some(held(out, id)).filter(|b| *b > 0).map(let_go)
+}
+
+/// แบ่งต่อไม่ได้แล้วทำรวดเดียว ท่อนที่ทำมายังอยู่ ที่ต้องพอสำหรับไฟล์ใหม่ทั้งสองขั้น
+fn room_in_one_go(w: &Work, job: &EncodeJob, id: &str) -> Result<(), ApplyProblem> {
+    let out = Path::new(job.out_dir.trim());
+    let held = held(out, id);
+    let one = w.cx.expect.unwrap_or_else(|| guessed(w, job));
+    let (need, free) = (one.saturating_mul(2), free_space(out));
+    if held == 0 || free >= need {
+        return Ok(());
+    }
+    Err(held_back(w, need, free, held))
+}
+
+fn enough_room(w: &Work, job: &EncodeJob, id: &str, out: &Path) -> Result<(), Halt> {
     let one = w.cx.expect.unwrap_or_else(|| guessed(w, job));
     let (need, free) = (room_for(one, 0), free_space(out));
     if free >= need {
         return Ok(());
+    }
+    let held = held(out, id);
+    if free.saturating_add(held) >= need {
+        return Err(held_back(w, need, free, held).into());
     }
     Err(Halt::Unfit(format!(
         "เก็บท่อนไว้ทำต่อต้องใช้ที่ราว {} มีว่าง {}",

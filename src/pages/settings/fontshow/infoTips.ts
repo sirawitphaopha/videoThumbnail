@@ -17,7 +17,8 @@ const TIPS: Record<string, Tip> = {
 /** กล่องของหมวด title · rows บรรทัดที่ขึ้นบนจอ · tags รหัสความสามารถ OpenType ที่ฟอนต์มี */
 export function sectionTip(title: string, rows: [string, string][], tags: string[]): Tip {
   const t = TIPS[title] ?? tip("fontshow.GENERAL"),
-    labels = new Set(rows.map(([k]) => k)),
+    // สิทธิ์ฝังมีสี่แบบ อธิบายเฉพาะแบบที่ฟอนต์นี้เป็น (BUGS ข้อ 1313)
+    labels = new Set(rows.flatMap(([k, v]) => (k === "Embedding" ? [k, v] : [k]))),
     // ชื่อแบบมีหลายคำ เช่น Bold 700 Italic
     words = new Set(title === "Styles" ? rows.flatMap(([k]) => k.split(" ")) : []);
   const o = t.o?.flatMap((r): [string, string, string, string][] => {

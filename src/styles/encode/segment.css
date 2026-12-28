@@ -63,6 +63,11 @@
   background: var(--info-soft);
   color: var(--info-ink);
 }
+/* ทำต่อไม่ได้ เป็นเรื่องที่ต้องรู้ ใช้สีเตือนเดียวกับแถบอื่นใต้แถว */
+.encrow-why.seg-kept[data-seg-resume="stale"] {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
 /* แถวที่เลือกพื้นชมพูเหมือนกัน ใช้พื้นหน้าต่างแทนแบบเดียวกับป้าย */
 .encrow.on .seg-kept {
   background: var(--win);

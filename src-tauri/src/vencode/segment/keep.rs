@@ -2,6 +2,7 @@
 //! ไม่ใช้ Scratch เพราะมันลบตัวเองเมื่องานจบ และไม่จดเป็นไฟล์ทำค้าง เพราะตัวกวาดตอนเปิดโปรแกรมจะลบให้
 //! ชื่อขึ้นต้นด้วยจุดและลงท้าย .partial-เลข ชั้นวางกับตัวรับไฟล์ของคิวข้ามอยู่แล้ว ท่อนจึงไม่ไปโผล่เป็นหนัง
 //! 🔴 ลบเฉพาะโฟลเดอร์ที่มีสมุดของเราและเลขเรื่องตรง ลบทีละไฟล์ตามรายการในสมุด มีไฟล์อื่นปนอยู่โฟลเดอร์กับไฟล์นั้นอยู่ต่อ
+//! 🔴 ท่อนที่ทำต่อไม่ได้แล้วไม่ถูกลบ ย้ายไปโฟลเดอร์ข้าง ๆ ท้ายชื่อมี -1 -2 จนไฟล์ใหม่ผ่าน ทางลบมีทางเดียวคือ discard (AUDIT encode ข้อ 106)
 //! 🔴 ท่อนเสร็จเมื่อเขียนจบ นับเฟรมครบ ลงดิสก์ เปลี่ยนชื่อ แล้วจึงจด ไฟดับก่อนจดคือยังไม่เสร็จ
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -74,12 +75,15 @@ pub(super) struct Piece {
     bytes: Option<u64>,
     /// จุดเสียของต้นฉบับที่เจอตอนถอดท่อนนี้
     flaws: u64,
+    /// แรมสูงสุดตอนเข้ารหัสท่อนนี้ ไบต์
+    ram: u64,
 }
 
 /// ท่อนที่เพิ่งเสร็จ
 pub(super) struct Made {
     pub bytes: u64,
     pub flaws: u64,
+    pub ram: u64,
     pub encoder: String,
 }
 
@@ -112,9 +116,55 @@ struct Book {
     stumbled: bool,
     /// เรื่องนี้แบ่งไม่ได้เพราะอะไร รู้หลังลงมือแล้ว
     barred: Option<String>,
+    /// ชุดนี้ถูกเก็บไว้ข้าง ๆ เพราะอะไร
+    aside: Option<String>,
+    /// สมุดจริงเสีย ก้อนนี้สร้างจากชื่อไฟล์ที่เห็น รู้แค่ว่ามีท่อนไหนบ้าง
+    #[serde(skip)]
+    lost: bool,
     /// เวลาที่ใช้จนถึงท่อนล่าสุดที่เสร็จ รวมทุกรอบที่ทำ วินาที
     spent: f64,
     pieces: Vec<Piece>,
+}
+
+/// ท่อนหายไปได้ไม่เกินเท่านี้ก่อนถือว่าหมดแล้ว ทำพร้อมกันหลายท่อนเลขจึงไม่ต่อกัน
+const MOST_GAP: usize = 16;
+
+impl Book {
+    /// สมุดเสีย ดูจากชื่อไฟล์ว่ามีท่อนไหน จะได้เก็บไว้และลบได้เมื่อไฟล์ใหม่ผ่าน ไม่เขียนทับเงียบ ๆ
+    /// เอาเฉพาะชื่อที่เราตั้ง นับต่อจากท่อนแรก ไฟล์ของคนอื่นที่ชื่อเป็นเลขไม่โดน
+    fn seen_in(dir: &Path, id: &str) -> Self {
+        let names = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        let names: Vec<_> = names
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        let first = |name: &&String| name.starts_with("0001.");
+        let ext = names.iter().find(first).and_then(|n| n.rsplit('.').next());
+        let mut pieces: Vec<Piece> = vec![];
+        let ext = ext.unwrap_or_default();
+        let mut last = 0;
+        for n in 1.. {
+            if ext.is_empty() || n > last + MOST_GAP {
+                break;
+            }
+            let bytes = std::fs::metadata(dir.join(format!("{n:04}.{ext}"))).map(|m| m.len());
+            if bytes.is_ok() || names.contains(&format!("{n:04}.partial.{ext}")) {
+                last = n;
+            }
+            pieces.push(Piece {
+                bytes: bytes.ok(),
+                ..Piece::default()
+            });
+        }
+        pieces.truncate(last);
+        Self {
+            version: VERSION,
+            id: id.into(),
+            ext: ext.into(),
+            lost: true,
+            pieces,
+            ..Self::default()
+        }
+    }
 }
 
 /// ท่อนทั้งหมดของเรื่องหนึ่ง
@@ -146,26 +196,67 @@ fn patiently<T>(act: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
     last
 }
 
-/// ท่อนที่เก็บไว้ทำต่อของเรื่องนี้ · ยังไม่มีท่อนไหนเสร็จ หรืออ่านสมุดไม่ได้ ได้ None ตอนเริ่มเรื่องจึงบอกเหตุ
-pub fn kept(out: &Path, id: &str) -> Option<SegmentsKept> {
-    let parts = Parts::open(out, id).ok()??;
-    Some(parts.kept()).filter(|k| k.done > 0)
+/// โฟลเดอร์ของชุดที่ทำต่อไม่ได้แล้ว เก่าก่อน
+fn asides(out: &Path, id: &str) -> Vec<PathBuf> {
+    let main = folder(out, id);
+    let stem = main.file_name().unwrap_or_default().to_string_lossy();
+    let number = |e: std::fs::DirEntry| {
+        let name = e.file_name().to_string_lossy().to_string();
+        let n: u32 = name.strip_prefix(&*stem)?.strip_prefix('-')?.parse().ok()?;
+        Some((n, e.path()))
+    };
+    let mut all: Vec<_> = std::fs::read_dir(out)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(number)
+        .collect();
+    all.sort();
+    all.into_iter().map(|(_, path)| path).collect()
 }
 
-/// ลบท่อนของเรื่องนี้ ไม่มีอยู่แล้วถือว่าสำเร็จ · ไดรฟ์ถอดออกอยู่หรือลบไม่ได้คืนเหตุผล ให้ลองใหม่วันหลัง
+/// ชุดเก่าที่เปิดสมุดได้ ใหม่สุดก่อน · เปิดไม่ได้ข้าม ยังอยู่ในโฟลเดอร์และ discard บอกเอง
+pub(super) fn set_aside(out: &Path, id: &str) -> Vec<Parts> {
+    let open = |dir| Parts::open_at(dir, id).ok().flatten();
+    asides(out, id).into_iter().rev().filter_map(open).collect()
+}
+
+/// ท่อนที่เก็บไว้ของเรื่องนี้ · ชุดที่ทำต่อได้ก่อน ไม่มีจึงเป็นชุดเก่าล่าสุดพร้อมเหตุที่ทำต่อไม่ได้
+/// ยังไม่มีท่อนไหนเสร็จ หรืออ่านสมุดไม่ได้ ได้ None ตอนเริ่มเรื่องจึงบอกเหตุ
+pub fn kept(out: &Path, id: &str) -> Option<SegmentsKept> {
+    let main = Parts::open(out, id).ok()?;
+    let sets = main.into_iter().chain(set_aside(out, id));
+    let mut sets = sets.map(|p| p.kept()).filter(|k| k.done > 0);
+    let mut first = sets.next()?;
+    first.old = sets.map(|k| k.bytes).sum();
+    Some(first)
+}
+
+/// ที่ที่ท่อนทุกชุดของเรื่องนี้กินอยู่ ไบต์
+pub(super) fn held(out: &Path, id: &str) -> u64 {
+    kept(out, id).map_or(0, |k| k.bytes + k.old)
+}
+
+/// ลบท่อนทุกชุดของเรื่องนี้ ไม่มีอยู่แล้วถือว่าสำเร็จ · ไดรฟ์ถอดออกอยู่หรือลบไม่ได้คืนเหตุผล ให้ลองใหม่วันหลัง
 pub fn discard(out: &Path, id: &str) -> Result<(), String> {
     let dir = folder(out, id);
-    if !dir.is_dir() {
-        return if is_away(out) {
-            Err(format!("ไดรฟ์ที่เก็บท่อนไว้ไม่ได้ต่ออยู่ {}", dir.display()))
-        } else {
-            Ok(())
-        };
+    if !dir.is_dir() && is_away(out) {
+        return Err(format!("ไดรฟ์ที่เก็บท่อนไว้ไม่ได้ต่ออยู่ {}", dir.display()));
     }
-    match Parts::open(out, id)? {
+    let all = asides(out, id).into_iter().chain([dir]);
+    let tried: Vec<_> = all
+        .filter(|dir| dir.is_dir())
+        .map(|dir| discard_one(&dir, id))
+        .collect();
+    // ชุดหนึ่งลบไม่ได้ ชุดอื่นยังได้ที่คืน
+    tried.into_iter().collect()
+}
+
+fn discard_one(dir: &Path, id: &str) -> Result<(), String> {
+    match Parts::open_at(dir.to_path_buf(), id)? {
         Some(parts) => parts.remove(),
         // ปิดเครื่องระหว่างสร้างโฟลเดอร์กับเขียนสมุด ลบได้เฉพาะโฟลเดอร์ว่าง
-        None => std::fs::remove_dir(&dir)
+        None => std::fs::remove_dir(dir)
             .map_err(|_| format!("ไม่พบสมุดจดท่อนของเรื่องนี้ จึงไม่ลบโฟลเดอร์ {}", dir.display())),
     }
 }
@@ -205,15 +296,50 @@ impl Parts {
     /// สมุดของเรื่องนี้ที่ทำค้างไว้ · ไม่มี หรือเป็นของเรื่องอื่นได้ None
     /// 🔴 มีแต่เปิดอ่านไม่ได้คืนเหตุผล ห้ามถือว่าไม่มี ไม่งั้นเริ่มใหม่ทับท่อนที่ทำไว้ทั้งหมด
     pub fn open(out: &Path, id: &str) -> Result<Option<Self>, String> {
-        let dir = folder(out, id);
+        Self::open_at(folder(out, id), id)
+    }
+
+    fn open_at(dir: PathBuf, id: &str) -> Result<Option<Self>, String> {
         let text = match patiently(|| std::fs::read(dir.join(BOOK))) {
             Ok(text) => text,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(format!("อ่านสมุดจดท่อนใน {} ไม่ได้ {e}", dir.display())),
         };
-        let ours = |b: &Book| b.id == id && b.version == VERSION && !b.pieces.is_empty();
-        let book = serde_json::from_slice(&text).ok().filter(ours);
-        Ok(book.map(|book| Self::of(dir, book)))
+        let book = serde_json::from_slice(&text).unwrap_or_else(|_| Book::seen_in(&dir, id));
+        let ours = book.id == id && !book.pieces.is_empty();
+        Ok(ours.then(|| Self::of(dir, book)))
+    }
+
+    /// ย้ายไปอยู่ข้าง ๆ ให้ชุดใหม่ใช้ชื่อเดิม · จดเหตุก่อนย้าย ไฟดับระหว่างสองขั้นท่อนยังอยู่ครบ
+    pub fn put_aside(mut self, out: &Path, why: &str) -> Result<(), String> {
+        self.book.aside = Some(why.into());
+        self.save()?;
+        let main = folder(out, &self.book.id).display().to_string();
+        let free = (1..1000_u32)
+            .map(|n| PathBuf::from(format!("{main}-{n}")))
+            .find(|to| !to.exists())
+            .ok_or("เก็บท่อนชุดเก่าไว้ข้าง ๆ ไม่ได้ มีชุดเก่าเต็มแล้ว")?;
+        self.rename(free)
+    }
+
+    /// กลับมาเป็นชุดที่ทำอยู่ ที่ชื่อเดิมต้องว่างแล้ว
+    pub fn bring_back(mut self, out: &Path) -> Result<Self, String> {
+        self.rename(folder(out, &self.book.id))?;
+        self.take_up();
+        self.save()?;
+        Ok(self)
+    }
+
+    /// ใช้ชุดนี้ต่อ · ไฟดับระหว่างกำลังย้ายไปเก็บ ชุดที่ทำอยู่ยังมีเหตุค้าง
+    pub fn take_up(&mut self) {
+        self.book.aside = None;
+    }
+
+    fn rename(&mut self, to: PathBuf) -> Result<(), String> {
+        patiently(|| std::fs::rename(&self.dir, &to))
+            .map_err(|e| format!("ย้ายท่อนที่เก็บไว้ไม่ได้ {} {e}", self.dir.display()))?;
+        self.dir = to;
+        Ok(())
     }
 
     /// สร้างโฟลเดอร์แล้วเขียนสมุดก่อนลงมือท่อนแรก ไฟดับตรงไหนก็ยังรู้ว่าโฟลเดอร์นี้เป็นของเรื่องไหน
@@ -277,6 +403,10 @@ impl Parts {
     pub fn flaws(&self) -> u64 {
         self.book.pieces.iter().map(|p| p.flaws).sum()
     }
+    /// แรมของท่อนที่ใช้มากสุด
+    pub fn ram(&self) -> u64 {
+        self.book.pieces.iter().map(|p| p.ram).max().unwrap_or(0)
+    }
     pub fn frames(&self) -> u64 {
         self.book.pieces.iter().map(|p| p.frames).sum()
     }
@@ -320,7 +450,11 @@ impl Parts {
     /// ของนอกคำสั่งที่เปลี่ยนไปจากตอนที่ทำค้าง
     pub fn differs(&self, now: &Basis) -> Option<&'static str> {
         let was = &self.book.basis;
-        if was.source != now.source {
+        if self.book.lost {
+            Some("สมุดจดท่อนเสีย อ่านไม่ออกว่าท่อนไหนใช้ได้")
+        } else if self.book.version != VERSION {
+            Some("โปรแกรมรุ่นนี้แบ่งท่อนไม่เหมือนรุ่นที่ทำค้าง")
+        } else if was.source != now.source {
             Some("ไฟล์ต้นฉบับเปลี่ยนไปจากตอนที่ทำค้าง")
         } else if was.tool != now.tool {
             Some("ตัวเข้ารหัสเป็นคนละรุ่นกับตอนที่ทำค้าง")
@@ -338,7 +472,17 @@ impl Parts {
             total: self.len(),
             next: self.next().map(|n| n + 1),
             bytes: done.sum(),
+            stale: self.stale(),
+            old: 0,
         }
+    }
+
+    /// ทำต่อไม่ได้เพราะอะไร เท่าที่จดไว้
+    fn stale(&self) -> Option<String> {
+        let lost = self.book.lost.then(|| "สมุดจดท่อนเสีย".to_string());
+        let barred = self.book.barred.as_ref();
+        lost.or_else(|| self.book.aside.clone())
+            .or_else(|| barred.map(|why| format!("เรื่องนี้แบ่งไม่ได้ {why}")))
     }
 
     /// ภาพทั้งเรื่องน่าจะกี่ไบต์ คิดจากท่อนที่เสร็จแล้ว
@@ -352,7 +496,7 @@ impl Parts {
     /// จดว่าท่อนนี้เสร็จ
     pub fn finish(&mut self, n: usize, made: Made) -> Result<(), String> {
         let piece = &mut self.book.pieces[n];
-        (piece.bytes, piece.flaws) = (Some(made.bytes), made.flaws);
+        (piece.bytes, piece.flaws, piece.ram) = (Some(made.bytes), made.flaws, made.ram);
         self.book.spent = self.before + self.begun.elapsed().as_secs_f64();
         if self.book.encoder.is_empty() {
             self.book.encoder = made.encoder;
@@ -393,38 +537,30 @@ impl Parts {
         let _ = self.save();
     }
 
-    /// จำว่าเรื่องนี้แบ่งไม่ได้ เหลือแค่สมุด ท่อนที่ทำไปแล้วไม่ได้ใช้อีก
+    /// จำว่าเรื่องนี้แบ่งไม่ได้ · ท่อนที่ทำไปแล้วอยู่ต่อจนไฟล์ที่ทำรวดเดียวผ่าน (AUDIT encode ข้อ 106)
     pub fn bar(&mut self, why: &str) {
         self.book.barred = Some(why.into());
-        for piece in &mut self.book.pieces {
-            piece.bytes = None;
-        }
-        // จดหรือลบไม่ได้ก็แค่เสียเวลาลองแบ่งใหม่ครั้งหน้า
-        if self.save().is_ok() {
-            let _ = self.clear(false);
-        }
+        // จดไม่ได้ก็แค่เสียเวลาลองแบ่งใหม่ครั้งหน้า
+        let _ = self.save();
     }
 
     pub fn remove(&self) -> Result<(), String> {
-        self.clear(true)
+        self.clear()
             .map_err(|e| format!("ลบท่อนที่เก็บไว้ไม่ได้ {} {e}", self.dir.display()))
     }
 
     /// ลบท่อนทุกไฟล์ก่อน สมุดหลังสุด หยุดกลางทางแล้วยังรู้ว่าโฟลเดอร์นี้เป็นของใคร
-    fn clear(&self, whole: bool) -> std::io::Result<()> {
+    fn clear(&self) -> std::io::Result<()> {
         let half = self.dir.join(BOOK).with_extension("json.tmp");
         let pieces = (0..self.len()).flat_map(|n| [self.file(n), self.draft(n)]);
         for file in pieces.chain([half]).filter(|f| f.exists()) {
             patiently(|| std::fs::remove_file(&file))?;
         }
-        if whole {
-            patiently(|| std::fs::remove_file(self.dir.join(BOOK)))?;
-            let gone = patiently(|| std::fs::remove_dir(&self.dir));
-            // เหลือไฟล์ที่ไม่ใช่ของเรา โฟลเดอร์อยู่ต่อ ของเราหมดแล้ว
-            let others = std::fs::read_dir(&self.dir).is_ok_and(|mut left| left.next().is_some());
-            return if others { Ok(()) } else { gone };
-        }
-        Ok(())
+        patiently(|| std::fs::remove_file(self.dir.join(BOOK)))?;
+        let gone = patiently(|| std::fs::remove_dir(&self.dir));
+        // เหลือไฟล์ที่ไม่ใช่ของเรา โฟลเดอร์อยู่ต่อ ของเราหมดแล้ว
+        let others = std::fs::read_dir(&self.dir).is_ok_and(|mut left| left.next().is_some());
+        if others { Ok(()) } else { gone }
     }
 }
 
