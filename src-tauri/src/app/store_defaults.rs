@@ -37,6 +37,7 @@ impl Default for Settings {
             jav_view: String::new(),
             spine_sort: "studio".into(),
             dvd_case: "black".into(),
+            dvd_shelf: "wood".into(),
             sort: "name-asc".into(),
             cover_orient: "tall".into(),
             link_store: "beside".into(),

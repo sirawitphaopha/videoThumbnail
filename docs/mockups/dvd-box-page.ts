@@ -25,13 +25,13 @@ import {
 } from "lucide-react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Color } from "three";
 import { drawJacket, FAKE_SPINE, FAKES } from "../../scripts/lib/fake-jacket.mjs";
-import { TONES } from "../../src/lib/tones/list";
 import { arrange, slotAt } from "../../src/pages/shelf/dvd/dvdLayout";
 import { CASES } from "../../src/pages/shelf/dvd/caseColors";
 import { CELL, SpineSheet } from "../../src/pages/shelf/dvd/dvdSheet";
-import { makeShelf, RENTAL, shelfHeight, type ShelfLook, type ShelfTone } from "../../src/pages/shelf/dvd/dvdShelf";
+import { makeShelf, shelfHeight, type ShelfLook } from "../../src/pages/shelf/dvd/dvdShelf";
+import type { ShelfTone } from "../../src/pages/shelf/dvd/dvdSign";
+import { shelfTone, toneOf } from "../../src/pages/shelf/dvd/shelfLooks";
 import { type Film, makeStage } from "../../src/pages/shelf/dvd/dvdStage";
 import { fakeSpine } from "../../src/pages/shelf/dvd/fakeSpine";
 
@@ -130,16 +130,13 @@ poses[2]!.lidAt(0.45);
 poses[3]!.open(true);
 
 /* ---------- ชั้น ---------- */
-const toneOf = (id: string): ShelfTone => {
-  const v = TONES.find((t) => t.id === id)!.v;
-  return { board: new Color(v.panel).lerp(new Color(v.accent), 0.16).getStyle(), divider: v.accent, paper: v.surface, ink: v.txt, font: "Sarabun, sans-serif" };
-};
-const rental: ShelfTone = { ...RENTAL, font: "Sarabun, sans-serif" };
+const FONT = "Sarabun, sans-serif",
+  dress = (look: ShelfLook, tone = "quartz") => shelfTone(look, toneOf(tone), FONT);
 const LIST: [string, string, ShelfLook, ShelfTone][] = [
-  ["แบบ 1 ไม้ร้านเช่า", "ไม้หนา ขอบมน รางป้ายสีครีม", "wood", rental],
-  ["แบบ 2 เรียบตามธีม", "แผ่นบาง สีตามโทนที่เลือกในโปรแกรม ภาพนี้คือโทนโรสควอตซ์", "plain", toneOf("quartz")],
-  ["แบบ 2 เรียบตามธีม โทนกลางคืน", "ชั้นเดียวกันตอนเปลี่ยนโทนโปรแกรม", "plain", toneOf("night")],
-  ["แบบ 3 เหล็กดำ", "เหล็กพ่นสี แผ่นหลังเจาะรู รางโครเมียม", "steel", { board: "#fff", divider: "#d8dade", paper: "#16171a", ink: "#f1f1f3", font: "Sarabun, sans-serif" }],
+  ["แบบ 1 ไม้ร้านเช่า", "ไม้หนา ขอบมน รางป้ายสีครีม", "wood", dress("wood")],
+  ["แบบ 2 เรียบตามธีม", "แผ่นบาง สีตามโทนที่เลือกในโปรแกรม ภาพนี้คือโทนโรสควอตซ์", "plain", dress("plain")],
+  ["แบบ 2 เรียบตามธีม โทนกลางคืน", "ชั้นเดียวกันตอนเปลี่ยนโทนโปรแกรม", "plain", dress("plain", "night")],
+  ["แบบ 3 เหล็กดำ", "เหล็กพ่นสี แผ่นหลังเจาะรู รางโครเมียม", "steel", dress("steel")],
 ];
 // สี่ค่าย เรื่องไม่เท่ากัน กล่องซ้ำได้เพราะปกปลอมมีสิบสองใบ
 const order = [...Array(118).keys()].map((n) => n % FAKES.length).sort((a, b) => a - b);

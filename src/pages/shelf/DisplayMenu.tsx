@@ -7,11 +7,12 @@ import { useClickOutside, useEscClose } from "../../lib/popup";
 import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../../lib/popupFit";
 import { useSettings } from "../../lib/settings";
 
-/** รายชื่อสีอยู่กับโค้ดสามมิติ โหลดเฉพาะตอนดูเป็นสันกล่อง */
-const CasePick = lazy(() => import("./dvd/CasePick"));
+/** รายชื่อสีกับหน้าตาชั้นอยู่กับโค้ดสามมิติ โหลดเฉพาะตอนดูเป็นสันกล่อง */
+const CasePick = lazy(() => import("./dvd/CasePick")),
+  LookPick = lazy(() => import("./dvd/LookPick"));
 
 /* ---------- กล่องการแสดงผล (ต้นแบบบรรทัด 497–508) · ค่าเดียวกับหน้าตั้งค่า ---------- */
-/** spine ดูเป็นสันกล่องอยู่ มีแถวเลือกสีกล่องเพิ่ม */
+/** spine ดูเป็นสันกล่องอยู่ มีแถวเลือกหน้าตาชั้นกับสีกล่องเพิ่ม */
 export default function DisplayMenu({ spine }: { spine?: boolean }) {
   const { settings, update } = useSettings();
   const [open, setOpen] = useState(false);
@@ -55,7 +56,7 @@ export default function DisplayMenu({ spine }: { spine?: boolean }) {
       {open && settings && (
         <div
           ref={panel}
-          className="menu pop-in"
+          className="menu pop-in display-menu"
           role="dialog"
           aria-label="การแสดงผล"
           style={{
@@ -67,13 +68,13 @@ export default function DisplayMenu({ spine }: { spine?: boolean }) {
             ...dropStyle(place),
           }}
         >
-          <div className="setrow" style={{ borderTop: 0 }}>
+          <div className="setrow">
             <div className="lbl">ชื่อไฟล์ใต้ปก</div>
             <Switch on={settings.showNames} onChange={(v) => update({ showNames: v })} label="ชื่อไฟล์ใต้ปก" />
           </div>
           <div className="setrow">
             <div className="lbl">ภาพจากหนังในเรื่องที่ยังไม่มีปก</div>
-            <span data-showframes style={{ display: "inline-flex" }}>
+            <span data-showframes>
               <Switch
                 on={settings.showFrames}
                 onChange={(v) => update({ showFrames: v })}
@@ -86,12 +87,16 @@ export default function DisplayMenu({ spine }: { spine?: boolean }) {
             <Switch on={settings.showDots} onChange={(v) => update({ showDots: v })} label="จุดสีบอกสภาพไฟล์" />
           </div>
           {spine && (
-            <div className="setrow dvd-caserow">
-              <div className="lbl">สีกล่อง</div>
-              <Suspense fallback={null}>
+            <Suspense fallback={null}>
+              <div className="setrow dvd-lookrow">
+                <div className="lbl">หน้าตาชั้น</div>
+                <LookPick />
+              </div>
+              <div className="setrow dvd-caserow">
+                <div className="lbl">สีกล่อง</div>
                 <CasePick />
-              </Suspense>
-            </div>
+              </div>
+            </Suspense>
           )}
         </div>
       )}

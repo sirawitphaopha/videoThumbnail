@@ -27,7 +27,8 @@ export function signFace(s: Sign, tone: ShelfTone): THREE.Mesh {
     c = cv.getContext("2d");
   if (!c) throw new Error("เปิดผืนวาดป้ายค่ายไม่ได้");
   const bold = (size: number) => `600 ${K * size}px ${tone.font}`,
-    small = `400 ${K * 0.92}px ${tone.font}`,
+    // เส้นบางกว่านี้ ตัวที่มีเส้นนอนเส้นเดียวอย่าง ー หายตอนย่อลงบนชั้น (BUGS ข้อ 1391.3)
+    small = `600 ${K * 0.92}px ${tone.font}`,
     room = (s.width - 0.15) * K - PAD * 2,
     wide = (font: string, text: string) => ((c.font = font), c.measureText(text).width);
   const long = wide(bold(1.12), s.label),

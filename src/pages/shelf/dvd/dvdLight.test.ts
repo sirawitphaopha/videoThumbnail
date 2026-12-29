@@ -1,6 +1,7 @@
 /* ตัวคุมเฟรมของกล่องกับชั้น จองเฟรมละครั้งและหยุดเองเมื่อนิ่ง (BUGS ข้อ 1385.2) */
 import { afterEach, expect, it, vi } from "vitest";
-import { frameLoop } from "./dvdLight";
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, Texture } from "three";
+import { forget, frameLoop } from "./dvdLight";
 
 afterEach(() => vi.unstubAllGlobals());
 /** จอปลอม เรียกหนึ่งครั้งคือหนึ่งเฟรม คืนจำนวนที่จองไว้ก่อนวาด */
@@ -45,4 +46,18 @@ it("ขอวาดหลายครั้งก่อนถึงเฟรม 
   expect(frame()).toBe(1);
   expect(frame()).toBe(0);
   expect(render).toHaveBeenCalledTimes(1);
+});
+
+it("ปิดผืนวาดแล้วโมเดลกับลายที่ใช้ร่วมกันลืมตัววาดนั้น (BUGS ข้อ 1390.3)", () => {
+  const shape = new PlaneGeometry(),
+    map = new Texture(),
+    paint = new MeshBasicMaterial({ map }),
+    second = new MeshBasicMaterial(),
+    told: string[] = [];
+  for (const [name, x] of Object.entries({ shape, map, paint, second }))
+    x.addEventListener("dispose", () => void told.push(name));
+  const scene = new Scene();
+  scene.add(new Group().add(new Mesh(shape, [paint, second])));
+  forget(scene);
+  expect(told.sort()).toEqual(["map", "paint", "second", "shape"]);
 });

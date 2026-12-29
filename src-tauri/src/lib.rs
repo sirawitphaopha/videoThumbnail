@@ -73,7 +73,9 @@ pub fn run() {
         handler(invoke)
     });
 
-    let app = match builder.build(tauri::generate_context!()) {
+    let mut context = tauri::generate_context!();
+    app::webview_args::apply(&mut context.config_mut().app.windows);
+    let app = match builder.build(context) {
         Ok(app) => app,
         // สร้างหน้าต่างไม่ได้ ไม่มีอะไรให้ทำต่อ จดสาเหตุลงบันทึกการใช้งานแล้วจบ
         Err(e) => {

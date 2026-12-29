@@ -17,6 +17,7 @@ use tauri::{
 };
 
 use crate::app::lock::LockExt;
+use crate::app::webview_args::WEBVIEW_ARGS;
 
 use super::browser_tab::add_tab;
 use super::webview::base_host;
@@ -318,7 +319,8 @@ pub(super) async fn open(app: &AppHandle, url: Url, title: &str, job: &str) -> R
     }
     let (width, _) = logical_size(&w);
     w.add_child(
-        WebviewBuilder::new(BAR_LABEL, WebviewUrl::App("browser.html".into())),
+        WebviewBuilder::new(BAR_LABEL, WebviewUrl::App("browser.html".into()))
+            .additional_browser_args(WEBVIEW_ARGS),
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(width, BAR_H),
     )

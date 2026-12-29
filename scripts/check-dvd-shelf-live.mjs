@@ -245,6 +245,21 @@ try {
   await shot("9-เก็บ");
   ok(await js((id) => document.activeElement?.dataset.mid === id, at.id), "ตัวชี้คีย์บอร์ดกลับมาที่กล่องเดิม");
 
+  /* ---------- กล่องชื่อเรื่องตอนเมาส์จอดนิ่ง ---------- */
+  const tip = await js(async () => {
+    const hit = [...document.querySelectorAll(".dvd-hit")].find((e) => e.getBoundingClientRect().top > 300),
+      r = hit.getBoundingClientRect(),
+      at = { clientX: r.left + 4, clientY: r.top + 30 };
+    // ของเลื่อนมาอยู่ใต้เมาส์ที่จอดนิ่ง เบราว์เซอร์ส่ง mouseover โดยไม่มี mousemove
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 0, clientY: 0, bubbles: true }));
+    hit.dispatchEvent(new MouseEvent("mouseover", { ...at, bubbles: true }));
+    await new Promise((f) => setTimeout(f, 750));
+    const t = document.querySelector("[data-htip]").getBoundingClientRect();
+    document.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    return { dx: Math.min(Math.abs(t.left - at.clientX), Math.abs(t.right - at.clientX)), dy: t.top - at.clientY };
+  });
+  ok(tip.dx < 40 && Math.abs(tip.dy) < 220, "กล่องชื่อเรื่องขึ้นข้างเมาส์แม้เมาส์จอดนิ่ง", JSON.stringify(tip));
+
   /* ---------- สีกล่องในแผงการแสดงผล ---------- */
   await js(() => {
     const b = [...document.querySelectorAll('button[aria-label="การแสดงผล"]')];
@@ -269,6 +284,90 @@ try {
   ok(
     (await js(() => window.__TAURI_INTERNALS__.invoke("get_settings").then((r) => r.settings.dvdCase))) === "blue",
     "เลือกสีจากแผงแล้วโปรแกรมจำ",
+  );
+
+  /* ---------- ป้ายค่ายภาษาญี่ปุ่น ---------- */
+  // ตัวที่มีเส้นนอนเส้นเดียวบางจนหายตอนย่อลงบนชั้น アタッカーズ ขึ้นเป็น アタッカ ズ (BUGS ข้อ 1391.3) · โปรแกรมที่สร้างจริงเรียกไฟล์โค้ดตรง ๆ ไม่ได้ จึงวัดเฉพาะโหมดพัฒนา
+  const thick = await js(async () => {
+    const m = await import("/src/pages/shelf/dvd/dvdSign.ts").catch(() => null);
+    if (!m) return null;
+    const font = getComputedStyle(document.documentElement).getPropertyValue("--font").trim(),
+      tone = { board: "#fff", divider: "#fff", paper: "#ffffff", ink: "#000000", font },
+      cv = m.signFace({ label: " ", sub: "ー", count: "", width: 20 }, tone).material.map.image,
+      d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    // เส้นนอนเส้นเดียว นับจุดเข้มจากบนลงล่างในคอลัมน์ที่หนาที่สุด รวมขอบที่จางเป็นเศษส่วน
+    let best = 0;
+    for (let x = 0; x < cv.width; x++) {
+      let ink = 0;
+      for (let y = 0; y < cv.height; y++) ink += (255 - d[(y * cv.width + x) * 4]) / 255;
+      best = Math.max(best, ink);
+    }
+    return +best.toFixed(1);
+  });
+  // ป้าย 48 จุดต่อเซนติเมตร ชั้นขนาดเล็กย่อเหลือ 8.5 เส้นบางกว่า 3 จุดเหลือราวครึ่งจุดบนจอแล้วจางหาย
+  if (thick !== null) ok(thick >= 3, "ป้ายค่าย เส้นของตัวญี่ปุ่นหนาพอเห็นบนชั้น", `${thick} จุด`);
+
+  /* ---------- หน้าตาชั้น ---------- */
+  /** สีเฉลี่ยของขอบแผ่นชั้น จุดกลางเสาซ้ายของชั้น อ่านจากภาพที่ขึ้นจอจริง */
+  const board = async () => {
+    const at = await js(() => {
+      const r = document.querySelector(".dvd-shelf").getBoundingClientRect(),
+        w = document.querySelector(".dvd-shelf").closest(".shelfwrap").getBoundingClientRect();
+      return { x: r.left + 9, y: Math.max(r.top + 90, w.top + 90), width: 6, height: 40, scale: 1 };
+    });
+    const { data } = await c.send("Page.captureScreenshot", { format: "png", clip: at });
+    return js(async (d) => {
+      const im = new Image();
+      im.src = "data:image/png;base64," + d;
+      await im.decode();
+      const cv = document.createElement("canvas"),
+        g = cv.getContext("2d");
+      [cv.width, cv.height] = [im.width, im.height];
+      g.drawImage(im, 0, 0);
+      const p = g.getImageData(0, 0, cv.width, cv.height).data;
+      return [0, 1, 2].map((k) => Math.round(p.reduce((s, v, i) => (i % 4 === k ? s + v : s), 0) / (p.length / 4)));
+    }, data);
+  };
+  const looks = {};
+  for (const [id, name] of [
+    ["steel", "เหล็กดำ"],
+    ["plain", "เรียบตามธีม"],
+    ["wood", "ไม้ร้านเช่า"],
+  ]) {
+    // กดด้วยเมาส์ตรงจุดที่ปุ่มขึ้นจอ ปุ่มที่ถูกตัดหรือถูกบังจะกดไม่โดน (BUGS ข้อ 1390)
+    const at = `[data-dvdlook="${id}"]`,
+      seen = await js((q) => {
+        const b = document.querySelector(q),
+          r = b.getBoundingClientRect();
+        return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      }, at);
+    ok(seen, `ปุ่ม${name}มองเห็นและกดโดน`);
+    await c.click(at);
+    await until(() => !document.querySelector('[data-dvdshelf="ready"]'), 1500);
+    const up = await until(() => !!document.querySelector('[data-dvdshelf="ready"]'));
+    await sleep(900);
+    looks[id] = await board();
+    ok(
+      up && (await js((x) => document.querySelector(".dvd-shelf").dataset.look === x, id)),
+      `เปลี่ยนเป็นชั้น${name}`,
+      `สีเสา ${looks[id]}`,
+    );
+    await shot(`11-ชั้น-${id}`);
+  }
+  const far = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
+  ok(
+    far(looks.steel, looks.wood) > 40 && far(looks.plain, looks.wood) > 25 && far(looks.plain, looks.steel) > 40,
+    "สามแบบสีต่างกันจริงบนจอ",
+  );
+  ok(
+    await js(() => {
+      const p = document.querySelector(".dvd-lookrow").closest('[role="dialog"]').getBoundingClientRect();
+      return [...document.querySelectorAll(".dvd-lookrow button")].every((b) => {
+        const r = b.getBoundingClientRect();
+        return b.scrollWidth <= b.clientWidth + 1 && r.right <= p.right && b.querySelector("svg");
+      });
+    }),
+    "ปุ่มหน้าตาชั้นมีไอคอน ไม่ล้นแผง",
   );
   await c.key("Escape");
   await sleep(300);

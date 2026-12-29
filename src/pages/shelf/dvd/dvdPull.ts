@@ -38,6 +38,11 @@ export async function makePull(shelf: Shelf, width: () => number, still: boolean
     shelf.world.add(box.root);
     return { box, slot: -1, t: new Spring(0, 0, 10), held: false };
   });
+  // แต่งปกเปล่าให้การ์ดจอเตรียมวิธีระบายสีไว้ก่อน ไม่งั้นใบแรกที่ชี้ช้ากว่าใบอื่นร้อยกว่ามิลลิวินาที (BUGS ข้อ 1390.3)
+  const blank = document.createElement("canvas");
+  [blank.width, blank.height] = [30, 20];
+  boxes.forEach((b) => b.dress(blank, { front: { x: 0.53, w: 0.47 }, spine: { x: 0.47, w: 0.06 } }, "#888"));
+  shelf.view.renderer.compile(shelf.view.scene, shelf.view.camera);
   const at = new THREE.Vector3(),
     end = new THREE.Vector3();
   const ease = THREE.MathUtils.smoothstep;

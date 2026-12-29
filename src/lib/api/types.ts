@@ -45,6 +45,8 @@ export type Settings = {
   spineSort?: string;
   /** สีพลาสติกของกล่องดีวีดี (pages/shelf/dvd/caseColors.ts) */
   dvdCase?: string;
+  /** หน้าตาชั้นกล่องดีวีดี (pages/shelf/dvd/shelfLooks.ts) */
+  dvdShelf?: string;
   sort: string;
   /** ชั้นวางดูปกตั้งหรือปกนอน · เรื่องที่มีแบบเดียวขึ้นแบบนั้น */
   coverOrient: "tall" | "wide";

@@ -62,6 +62,9 @@ export function installHoverTitle() {
       hide();
       if (!el) return;
       cur = el;
+      // เมาส์จอดนิ่งแล้วของเลื่อนมาอยู่ใต้เมาส์ ไม่มี mousemove บอกตำแหน่ง (BUGS ข้อ 1390.1)
+      mx = e.clientX;
+      my = e.clientY;
       timer = window.setTimeout(() => {
         if (cur === el && el.isConnected) show(el);
       }, DELAY);

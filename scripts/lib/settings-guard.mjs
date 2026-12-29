@@ -7,7 +7,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const KEYS = ["folders", "adultFolders", "coverOrient", "coverSize", "viewMode", "javView", "spineSort", "dvdCase"];
+const KEYS = [
+  "folders",
+  "adultFolders",
+  "coverOrient",
+  "coverSize",
+  "viewMode",
+  "javView",
+  "spineSort",
+  "dvdCase",
+  "dvdShelf",
+  "tone",
+];
 const WATCH = fileURLToPath(new URL("./settings-watch.mjs", import.meta.url));
 export const DIR = join(tmpdir(), "movie-shelf-guard");
 export const fileOf = (port) => join(DIR, `settings-${port}.json`);

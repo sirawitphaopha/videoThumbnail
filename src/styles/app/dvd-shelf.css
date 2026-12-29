@@ -6,9 +6,13 @@
 /* ไม่ใช้ป้าย data-shelf ของชั้นภาพปก กฎของชั้นนั้นจัดของข้างในเป็นแถว ผืนสามมิติจะหดตามรูปตัวเอง (BUGS ข้อ 1385.4) */
 /* ผืนสามมิติตรึงกับช่องที่เห็น · ติดลบเท่าระยะขอบบนของ .shelfwrap */
 .dvd-shelf-cv {
+  height: min(var(--dvd-view), 100%);
   position: sticky;
   top: -10px;
   overflow: clip;
+}
+[data-dvdfail] > :first-child {
+  font-size: 14px;
 }
 .dvd-row {
   position: absolute;
@@ -129,6 +133,49 @@
 /* หัวชั้นของคลังหนังผู้ใหญ่มีสามมุมมอง คอลัมน์มุมมองกว้างตามปุ่ม ช่องกรองปกที่แคบลงยุบเป็นดรอปดาวน์เอง */
 .topbar.shelfhead.solo.three {
   grid-template-columns: minmax(0, 1fr) minmax(var(--tbcol), max-content) var(--tbcol) auto;
+}
+
+/* แถวหน้าตาชั้น ปุ่มสามแบบกว้างเกินครึ่งแผง ชื่อแถวจึงอยู่บน */
+.setrow.dvd-lookrow {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+.dvd-looks {
+  display: flex;
+  gap: 6px;
+}
+.dvd-looks button {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background-color: var(--win);
+  color: var(--txt2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.dvd-looks button svg {
+  flex: none;
+}
+.dvd-looks button:hover {
+  background-color: #faedf1;
+  color: var(--accent-ink);
+}
+.dvd-looks button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 /* ปุ่มเลือกสีกล่อง สีโปร่งเห็นลายตารางข้างหลังครึ่งหนึ่ง */

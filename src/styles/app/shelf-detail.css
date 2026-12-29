@@ -285,6 +285,13 @@
   padding: 11px 0;
   border-top: 1px solid #f7e4ea;
 }
+/* แผงการแสดงผลท้ายแถวบนของชั้นวาง */
+.display-menu > .setrow:first-child {
+  border-top: 0;
+}
+[data-showframes] {
+  display: inline-flex;
+}
 .setrow .lbl {
   font-size: 14px;
   line-height: 1.5;

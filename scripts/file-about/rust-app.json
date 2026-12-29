@@ -13,6 +13,19 @@
     ],
     "words": 696
   },
+  "src-tauri/src/app/javmeta/browser.rs": {
+    "say": [
+      "หน้าต่างเว็บแบบเบราว์เซอร์ของโปรแกรม มีแถบบน แท็บ ย้อนกลับ และช่องใส่ลิงก์"
+    ],
+    "words": 1381,
+    "kids": 2
+  },
+  "src-tauri/src/app/javmeta/browser_tab.rs": {
+    "say": [
+      "สร้างแท็บใหม่ในหน้าต่างเว็บ กันโฆษณา ล็อกโดเมน และจดชื่อหน้าเว็บแยกแท็บ"
+    ],
+    "words": 377
+  },
   "src-tauri/src/app/javmeta/cover_tone.rs": {
     "say": [
       "หาสีประจำเรื่องจากปกหน้า ตัดสีผิวกับสีหม่นออกก่อน"
@@ -146,6 +159,12 @@
     ],
     "words": 1017,
     "kids": 1
+  },
+  "src-tauri/src/app/webview_args.rs": {
+    "say": [
+      "ค่าที่ส่งให้ตัวแสดงหน้าจอของ Windows ทุกหน้าต่าง ขอการ์ดจอที่แรงที่สุดในเครื่อง ไม่ผูกยี่ห้อ"
+    ],
+    "words": 74
   },
   "src-tauri/src/app/winutil.rs": {
     "say": [

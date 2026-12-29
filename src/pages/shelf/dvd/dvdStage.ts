@@ -311,10 +311,9 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     }),
     dispose() {
       off.abort();
-      box.dispose();
-      floor.geometry.dispose();
-      floor.material.dispose();
+      // ปิดผืนวาดก่อน ของทุกชิ้นยังอยู่ในฉากให้บอกลืมตัววาดได้ครบ
       view.dispose();
+      box.dispose();
     },
   };
 

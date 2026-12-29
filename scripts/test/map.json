@@ -499,7 +499,8 @@
       "encode-values",
       "bugs1",
       "bugs162",
-      "bugs2"
+      "bugs2",
+      "gpu-live"
     ]
   },
   "built": {

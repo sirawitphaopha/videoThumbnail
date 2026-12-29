@@ -13,13 +13,6 @@ import { signFace, type ShelfTone } from "./dvdSign";
 
 export type { ShelfTone };
 export type ShelfLook = "wood" | "plain" | "steel";
-/** ป้ายกับแผ่นคั่นของชั้นไม้ร้านเช่า */
-export const RENTAL: Omit<ShelfTone, "font"> = {
-  board: "#fff",
-  divider: "#b5322f",
-  paper: "#fbf3dc",
-  ink: "#3a2318",
-};
 /** กล่องหนึ่งใบบนชั้น · cell ช่องในรูปใหญ่ · fill สีด้านข้าง · gone หาไฟล์ไม่เจอ สันจางลง */
 export type ShelfBox = { cell: number; fill: string; gone?: boolean };
 

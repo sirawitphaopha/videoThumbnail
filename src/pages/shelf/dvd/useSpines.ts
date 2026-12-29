@@ -15,6 +15,8 @@ type Args = {
   list: Movie[];
   jav: Record<string, JavMeta>;
   nameMode: "romaji" | "kanji" | "both";
+  /** สีสันของเรื่องที่ไม่มีสีเด่นหรือไม่มีปก ตามโทนของโปรแกรม */
+  base: string;
   sheet: SpineSheet | null;
   /** รูปใหญ่เปลี่ยน ชั้นวาดใหม่ */
   onDraw: () => void;
@@ -25,9 +27,7 @@ const LANES = 24,
   FIRST = 260,
   EVERY_MS = 500;
 
-export function useSpines({ all, list, jav, nameMode, sheet, onDraw }: Args) {
-  /** สีสันของเรื่องที่ไม่มีสีเด่นหรือไม่มีปก ตามโทนของโปรแกรม */
-  const [base] = useState(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-d").trim());
+export function useSpines({ all, list, jav, nameMode, base, sheet, onDraw }: Args) {
   const [pics, setPics] = useState<Map<string, SpinePic>>(() => new Map());
   // ช่องประจำของแต่ละเรื่อง เรื่องใหม่ได้ช่องถัดไป ของเดิมไม่ย้าย
   const [given] = useState(() => new Map<string, number>());

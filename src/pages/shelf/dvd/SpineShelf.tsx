@@ -17,21 +17,24 @@ import { arrange, PITCH, slotAt } from "./dvdLayout";
 import { CASE, SHELF } from "./dvdModel";
 import { makePull, type Pull } from "./dvdPull";
 import { SpineSheet } from "./dvdSheet";
-import { makeShelf, RENTAL, roomOf, type Shelf, shelfHeight } from "./dvdShelf";
+import { makeShelf, roomOf, type Shelf, type ShelfLook, shelfHeight } from "./dvdShelf";
+import type { ShelfTone } from "./dvdSign";
 import type { Film } from "./dvdStage";
+import { shelfTone, toneOf } from "./shelfLooks";
 import { useSpines } from "./useSpines";
 
-const LOOK = "wood";
 /** จุดบนจอต่อเซนติเมตร สันสูง 160 230 320 จุด */
 const SCALE: Record<ShelfSize, number> = { s: 8.5, m: 12, l: 17 };
 /** ชี้ค้างเท่านี้กล่องถึงเลื่อนออก ลากเมาส์ผ่านเร็ว ๆ ไม่ขยับทั้งแถว · เมาส์อยู่บนปกที่ดึงออกมาแล้ว รอนานกว่า */
 const DWELL = 150,
   DWELL_ON_COVER = 420,
   LEAVE = 120;
+/** เมาส์นิ่งเท่านี้เริ่มอ่านปกไว้ก่อน */
+const PEEK = 40;
 const KEEP_FILMS = 8;
 
 /** place ที่วางกล่องกลางจอ อยู่นอกกล่องเลื่อน (ShelfPage.tsx) */
-type Kit = { sheet: SpineSheet; shelf: Shelf; pull: Pull; place: HTMLElement | null };
+type Kit = { shelf: Shelf; pull: Pull; place: HTMLElement | null };
 type Props = {
   list: Movie[];
   all: Movie[];
@@ -42,17 +45,20 @@ type Props = {
   selId: string | null;
   /** สีกล่อง รหัสใน caseColors.ts */
   color: string;
+  look: ShelfLook;
+  /** รหัสโทนของโปรแกรม (lib/tones) */
+  tone: string | undefined;
   multi?: Set<string>;
   onDetail: (id: string) => void;
   onPlay: (m: Movie) => void;
 };
 
 export default function SpineShelf(p: Props) {
-  const { list, all, jav, size, selId, multi } = p;
+  const { list, all, jav, size, selId, multi, look } = p;
   const { ref: root, w } = useShelfWidth(),
     holder = useRef<HTMLDivElement>(null);
   const ppc = SCALE[size],
-    width = roomOf(w / ppc, LOOK),
+    width = roomOf(w / ppc, look),
     edge = w / 2 - (width / 2) * ppc;
   const lay = useMemo(() => {
     const l = arrange(shelfLabels(list, all, jav, p.sort), width);
@@ -63,22 +69,47 @@ export default function SpineShelf(p: Props) {
   /* ---------- ผืนสามมิติ ---------- */
   const [kit, setKit] = useState<Kit | null>(null),
     [failed, setFailed] = useState("");
+  /** กรอบของใบที่ดึงออกมา กับใบที่หยิบมากลางจอ */
+  const [cover, setCover] = useState<{ slot: number; left: number; top: number; width: number; height: number } | null>(
+      null,
+    ),
+    [out, setOut] = useState<OutBox | null>(null);
   // จองช่องเผื่อเรื่องที่เพิ่มทีหลัง คลังโตเกินแล้วค่อยทำใหม่
   const seats = Math.ceil((all.length + 40) / 200) * 200;
   const wideRef = useLatestRef(width);
+  // รูปรวมสันอยู่ข้ามการเปลี่ยนหน้าตาชั้น ไม่ต้องอ่านสันเก้าร้อยรูปใหม่
+  const [sheet, setSheet] = useState<SpineSheet | null>(null);
+  useEffect(() => {
+    let gone = false,
+      made: SpineSheet | null = null;
+    queueMicrotask(() => {
+      if (gone) return;
+      try {
+        made = new SpineSheet(seats, "#ddd");
+        setSheet(made);
+      } catch (e) {
+        setFailed(String(e));
+      }
+    });
+    return () => {
+      gone = true;
+      setSheet(null);
+      made?.dispose();
+    };
+  }, [seats]);
+  const tone = toneOf(p.tone),
+    // ไม้กับเหล็กสีเดิมทุกโทน เปลี่ยนโทนแล้วไม่ต้องสร้างชั้นใหม่
+    paint = JSON.stringify(shelfTone(look, tone, canvasFamily()));
   useEffect(() => {
     const el = holder.current;
-    if (!el) return;
+    if (!el || !sheet) return;
     let gone = false,
       made: Kit | null = null;
-    const css = getComputedStyle(document.documentElement);
     void (async () => {
-      const sheet = new SpineSheet(seats, css.getPropertyValue("--panel").trim() || "#ddd"),
-        shelf = await makeShelf(el, LOOK, sheet, { ...RENTAL, font: canvasFamily() }),
+      const shelf = await makeShelf(el, look, sheet, JSON.parse(paint) as ShelfTone),
         still = matchMedia("(prefers-reduced-motion: reduce)").matches,
         pull = await makePull(shelf, () => wideRef.current, still);
       made = {
-        sheet,
         shelf,
         pull,
         place: el.closest(".content")?.querySelector<HTMLElement>(":scope > [data-dvdslot]") ?? null,
@@ -90,23 +121,23 @@ export default function SpineShelf(p: Props) {
       gone = true;
       if (made) drop(made);
       setKit(null);
+      setOut(null);
+      setCover(null);
     };
-  }, [seats, wideRef]);
+  }, [sheet, look, paint, wideRef]);
   const draw = useCallback(() => kit?.shelf.view.draw(), [kit]);
   const { cells, infoOf } = useSpines({
     all,
     list,
     jav,
     nameMode: p.nameMode,
-    sheet: kit?.sheet ?? null,
+    base: tone.v.accent,
+    sheet,
     onDraw: draw,
   });
 
   /* ---------- เลื่อน ---------- */
-  const [near, setNear] = useState<readonly [number, number]>([0, 6]),
-    [cover, setCover] = useState<{ slot: number; left: number; top: number; width: number; height: number } | null>(
-      null,
-    );
+  const [near, setNear] = useState<readonly [number, number]>([0, 6]);
   const sync = useCallback(() => {
     const [r, h] = [root.current, holder.current];
     if (!r || !h?.clientHeight) return;
@@ -193,11 +224,16 @@ export default function SpineShelf(p: Props) {
       clearTimeout(aim.current.timer);
       aim.current.slot = slot;
     } else if (slot < 0) wait(-1, LEAVE, put);
-    else wait(slot, onCover ? DWELL_ON_COVER : DWELL, () => void pullOut(slot));
+    else
+      // อ่านปกไว้ก่อนครบเวลา พอครบแล้วกล่องขยับทันที · ลากผ่านเร็ว ๆ ไม่อ่าน
+      wait(slot, PEEK, () => {
+        const m = list[lay.slots[slot]?.index ?? -1];
+        if (m) void filmOf(m);
+        wait(slot, (onCover ? DWELL_ON_COVER : DWELL) - PEEK, () => void pullOut(slot));
+      });
   };
 
   /* ---------- หยิบมากลางจอ ---------- */
-  const [out, setOut] = useState<OutBox | null>(null);
   const outRef = useLatestRef(out);
   const slotOf = (id: string) => lay.slots.findIndex((s) => list[s.index]?.id === id);
   const pick = async (id: string) => {
@@ -273,7 +309,7 @@ export default function SpineShelf(p: Props) {
   if (failed)
     return (
       <div className="empty-search" data-dvdfail>
-        <div style={{ fontSize: 14 }}>เปิดชั้นสามมิติไม่ได้</div>
+        <div>เปิดชั้นสามมิติไม่ได้</div>
         <div className="small">{failed}</div>
       </div>
     );
@@ -282,11 +318,12 @@ export default function SpineShelf(p: Props) {
       ref={root}
       className="dvd-shelf"
       data-dvdshelf={kit ? "ready" : "wait"}
-      style={{ height }}
+      data-look={look}
+      style={{ height, "--dvd-view": `${view}px` } as React.CSSProperties}
       onPointerMove={over}
       onPointerLeave={() => !out && wait(-1, LEAVE, put)}
     >
-      <div ref={holder} className="dvd-shelf-cv" style={{ height: Math.min(view, height) }} />
+      <div ref={holder} className="dvd-shelf-cv" />
       {rows.map((hits, row) =>
         (row >= near[0] && row < near[1]) || hits.some((h) => h.id === selId) ? (
           <HitRow
@@ -334,10 +371,10 @@ export default function SpineShelf(p: Props) {
   );
 }
 
+// ปิดชั้นก่อน กล่องที่ดึงค้างอยู่ยังอยู่ในฉากให้บอกลืมตัววาดได้ครบ
 const drop = (k: Kit) => {
-  k.pull.dispose();
   k.shelf.dispose();
-  k.sheet.dispose();
+  k.pull.dispose();
 };
 
 type Hit = { id: string; name: string; left: number; tip: string };

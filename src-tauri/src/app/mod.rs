@@ -38,6 +38,7 @@ pub mod tools;
 pub mod trash;
 mod twice_labelled;
 /// ย่อหน้าต่างให้พอดีจอ (แยกจาก winutil.rs BUGS ข้อ 977.1)
+pub mod webview_args;
 pub mod winfit;
 pub mod winutil;
 /// ตัวอ่าน XML กลาง ใช้ crate quick-xml (BUGS ข้อ 313.2)

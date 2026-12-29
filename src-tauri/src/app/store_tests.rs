@@ -272,6 +272,20 @@ fn adult_view_accepts_only_known_ones() {
     assert_eq!(with("สาม มิติ"), "");
 }
 
+/// BUGS ข้อ 1390 · หน้าตาชั้นที่ไม่รู้จักกลับเป็นไม้ร้านเช่า
+#[test]
+fn dvd_shelf_accepts_only_known_looks() {
+    let with = |v: &str| {
+        let s = Settings {
+            dvd_shelf: v.into(),
+            ..Default::default()
+        };
+        s.sanitize().dvd_shelf
+    };
+    assert_eq!(with("steel"), "steel");
+    assert_eq!(with("แก้ว"), "wood");
+}
+
 #[test]
 fn missing_fields_in_old_file_get_defaults() {
     let d = tmp_dir("ช่องหาย");

@@ -78,6 +78,8 @@ pub struct Settings {
     pub spine_sort: String,
     /// สีพลาสติกของกล่องดีวีดี รายชื่ออยู่ src/pages/shelf/dvd/caseColors.ts (BUGS ข้อ 1387)
     pub dvd_case: String,
+    /// หน้าตาชั้นกล่องดีวีดี "wood" ไม้ร้านเช่า | "plain" เรียบตามธีม | "steel" เหล็กดำ (BUGS ข้อ 1390)
+    pub dvd_shelf: String,
     /// รหัสการเรียง เช่น "name-asc"
     pub sort: String,
     /// "tall" ดูปกตั้ง | "wide" ดูปกนอน · เรื่องที่มีปกแบบเดียวขึ้นแบบนั้นเสมอ

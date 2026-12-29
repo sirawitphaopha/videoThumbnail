@@ -47,6 +47,19 @@ export function frameLoop(render: () => void) {
   };
 }
 
+/** ให้ของทุกชิ้นในฉากลืมตัววาดที่กำลังปิด · โมเดลกับลายที่ใช้ร่วมกันอยู่ยาวกว่าตัววาด
+    ไม่บอกแล้วมันจำตัววาดเก่าไว้ทุกตัว หน่วยความจำโตทุกครั้งที่เปิดชั้น (BUGS ข้อ 1390.3) ตัววาดอื่นที่ยังใช้อยู่ส่งของเข้าการ์ดจอใหม่เอง */
+export function forget(scene: THREE.Object3D) {
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    (o.geometry as THREE.BufferGeometry).dispose();
+    for (const m of [o.material].flat() as THREE.Material[]) {
+      for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+      m.dispose();
+    }
+  });
+}
+
 /** ผืนวาดเต็มกล่อง el · fit เรียกทุกครั้งที่กล่องเปลี่ยนขนาด */
 export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -77,6 +90,7 @@ export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): 
     dispose: () => {
       loop.stop();
       ro.disconnect();
+      forget(scene);
       env.dispose();
       renderer.dispose();
       // คืนช่องของการ์ดจอทันที เปิดปิดหลายรอบแล้วเบราว์เซอร์ไม่ตัดผืนเก่าทิ้งเอง

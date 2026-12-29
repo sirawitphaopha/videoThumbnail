@@ -6,6 +6,7 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Url, WebviewUrl, Window};
 
 use crate::app::lock::LockExt;
+use crate::app::webview_args::WEBVIEW_ARGS;
 
 use super::browser::{
     BAR_H, TABS, TabInfo, activate, logical_size, new_tab_at, profile_dir, update_tab,
@@ -39,6 +40,7 @@ pub(super) fn add_tab(
     let (l_new, l_nav) = (label.clone(), label.clone());
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .data_directory(dir)
+        .additional_browser_args(WEBVIEW_ARGS)
         // User-Agent ตัวเดียวกับ curl ของตัวดึง คุกกี้ cf_clearance ที่ได้จากหน้าต่างนี้จึงใช้กับตัวดึงได้ (AUDIT-2026-12-12 ข้อ 71)
         .user_agent(super::fetch::BROWSER_UA)
         .initialization_script(AD_BLOCK_JS)
