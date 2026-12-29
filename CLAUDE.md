@@ -65,7 +65,7 @@
 
 ## เอกสารอ้างอิง
 
-- 📎 **สารบัญวิกิ [docs/WIKI.md](docs/WIKI.md)** เรื่องไหนอยู่หน้าไหน เริ่มงานเรื่องไหนเปิดหน้าหลักของเรื่องนั้น อ่านหัวข้อ 0 ก่อน
+- 📎 **สารบัญวิกิ [docs/WIKI.md](docs/WIKI.md)** เรื่องไหนอยู่หน้าไหน เริ่มงานเรื่องไหนเปิดหน้าหลักของเรื่องนั้น อ่านหัวข้อ 0 ก่อน · สถานะในวิกิกับแผนตั้งแต่ 21 ธ.ค. 2569 ไล่ตรงกับ git แล้ว 29 ธ.ค. 2569 แผนก่อนหน้านั้นยังไม่ได้ไล่ (BUGS ข้อ 1394)
 - ต้นแบบระบบจับคู่รูปปก [docs/mockups/poster-link.html](docs/mockups/poster-link.html) · คำเคาะทั้งหมด [docs/ROADMAP.md](docs/ROADMAP.md) หัวข้อโยงภาพกับวิดีโอ · รายงานมอคอัป [docs/REPORT-2026-11-08-มอคอัปจับคู่ปก.md](docs/REPORT-2026-11-08-มอคอัปจับคู่ปก.md)
 - สเปกทุกหน้าทุกสถานะ [docs/MOCKUP-SPEC.md](docs/MOCKUP-SPEC.md) · หน้าตาต้นแบบ [docs/mockups/poster-shelf.html](docs/mockups/poster-shelf.html)
 - ต้นแบบหน้าเสียงและซับ แปลงเสียง ดูซับ เทียบกราฟ [docs/mockups/audio-merge.html](docs/mockups/audio-merge.html) เป็นที่มาของข้อมูลจริงทุกตาราง (`FT_GROUPS` `LANG_*` `CODECS` `TIPS` `ABBR` `CMD`) · รายงานมอคอัป [docs/REPORT-2026-11-07-มอคอัปเสียงและซับ.md](docs/REPORT-2026-11-07-มอคอัปเสียงและซับ.md) · ค้นคว้า codec [docs/research/codec-เสียง.md](docs/research/codec-เสียง.md)
