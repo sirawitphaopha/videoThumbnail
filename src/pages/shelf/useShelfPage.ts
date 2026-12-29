@@ -74,8 +74,11 @@ export function useShelfPage(p: ShelfProps) {
   // แถวบนขึ้นแถบชื่อโปรแกรมตอนหน้าชั้นวางเปิดอยู่ ช่องค้นหากับปุ่มเรียงตรงแนวปุ่มในแถวล่าง (BUGS ข้อ 178 178.5 · useTtlAlign.ts)
   const ttl = useTtlAlign(movies.length);
   const reminder = settings?.recheckReminderDays ?? 30;
-  const sort = settings?.sort ?? "name-asc";
-  const view = settings?.viewMode ?? "grid";
+  const view = (adult && settings?.javView) || (settings?.viewMode ?? "grid");
+  // สันกล่องจำการเรียงของตัวเอง เปิดมาครั้งแรกเรียงตามค่าย (BUGS ข้อ 1385)
+  const spine = view === "spine",
+    sort = (spine ? settings?.spineSort : settings?.sort) ?? (spine ? "studio" : "name-asc");
+  const setSort = (v: string) => update(spine ? { spineSort: v } : { sort: v });
   const size = settings?.coverSize ?? "m";
   // สลับภาพปกกับตารางแล้วเลื่อนกลับบนสุด ของข้างในคนละแบบ ระยะเลื่อนเดิมไม่มีความหมาย (เดิมหัวชั้นโดนตัดครึ่ง)
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -199,6 +202,7 @@ export function useShelfPage(p: ShelfProps) {
     ttl,
     reminder,
     sort,
+    setSort,
     view,
     size,
     wrapRef,

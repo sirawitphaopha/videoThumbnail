@@ -256,6 +256,8 @@
     "dsp": ["digital signal processing", "การคำนวณสัญญาณเสียง"],
     "dummy": ["", "ของแทนที่ ไม่ใช่ของจริง"],
     "dup": ["duplicate", "ของซ้ำ"],
+    "sign": ["", "ป้าย"],
+    "spines": ["", "สันกล่องหลายอัน"],
     "dvd": ["digital versatile disc", "แผ่นดีวีดี"],
     "dynamic": ["dynamic metadata", "ข้อมูล HDR ที่เปลี่ยนไปรายฉาก"],
     "ebml": ["Extensible Binary Meta Language", "โครงสร้างข้างในไฟล์ MKV"],

@@ -139,7 +139,10 @@ ok(
 );
 const bare = await page.evaluate(() =>
   [...document.querySelectorAll(".acts button, .acts label, .pg h2, #four small")]
-    .filter((e) => !e.querySelector("svg") || !e.textContent.trim())
+    // ปุ่มเลือกสีเป็นช่องสีล้วน บอกชื่อสีตอนชี้แทน
+    .filter((e) =>
+      e.matches(".dvd-case") ? !e.title.startsWith("กล่องสี") : !e.querySelector("svg") || !e.textContent.trim(),
+    )
     .map((e) => e.textContent.trim()),
 );
 ok(!bare.length, "ทุกปุ่ม ทุกหัวข้อ มีทั้งไอคอนและข้อความ", bare.join(", "));

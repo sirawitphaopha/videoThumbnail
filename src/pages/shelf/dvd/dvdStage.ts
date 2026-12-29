@@ -10,6 +10,8 @@ export type Film = { img: HTMLImageElement | HTMLCanvasElement | ImageBitmap; ja
 export type Stage = {
   show(f: Film): void;
   face(f: Face): void;
+  /** เปลี่ยนสีพลาสติก รหัสใน caseColors.ts */
+  tint(id: string): void;
   open(on: boolean): void;
   isOpen(): boolean;
   /** ค้างฝาไว้ที่ตำแหน่งนี้ 0 ปิด 1 กางสุด ใช้ค่อย ๆ เปิดดูกลไก */
@@ -17,11 +19,27 @@ export type Stage = {
   /** แผ่นลอยขึ้นมาหมุน แล้วเรียก onPlay · ฝาปิดอยู่เปิดให้ก่อน */
   play(): void;
   zoom(by: number): void;
+  /** กันที่ด้านขวากับด้านล่างของกรอบไว้ให้ของอย่างอื่น กล่องอยู่กลางส่วนที่เหลือ หน่วยเป็นจุด */
+  room(right: number, bottom: number): void;
+  /** กล่องลอยมาจากตรงนี้ของหน้าจอ */
+  enter(from: Spot): void;
+  /** ปิดฝาแล้วลอยกลับไปตรงนั้น ถึงแล้วเรียก done */
+  leave(to: Spot, done: () => void): void;
   /** ค่าที่ตัวตรวจอ่าน */
-  peek(): { yaw: number; pitch: number; open: number; lift: number; zoom: number; frames: number };
+  peek(): { yaw: number; pitch: number; open: number; lift: number; zoom: number; fly: number; frames: number };
   dispose(): void;
 };
-type Opts = { onPlay?: () => void; onOpen?: (on: boolean) => void; canPlay?: () => boolean; still?: boolean };
+/** กล่องอยู่ตรงไหนบนจอ กลางกล่องกับความสูงเป็นจุดของหน้าจอ yaw คือมุมที่หันอยู่ */
+export type Spot = { x: number; y: number; h: number; yaw: number };
+type Opts = {
+  onPlay?: () => void;
+  onOpen?: (on: boolean) => void;
+  /** กดที่ว่างรอบกล่อง */
+  onBlank?: () => void;
+  canPlay?: () => boolean;
+  still?: boolean;
+  color?: string;
+};
 
 const FACE: Record<Face, number> = { front: 0.42, spine: 1.32, back: Math.PI - 0.42 };
 const ZOOM = [0.8, 2.6] as const;
@@ -33,7 +51,7 @@ const TURN = Math.PI * 2;
 export const nearest = (from: number, to: number) => to + Math.round((from - to) / TURN) * TURN;
 
 /** ค่าหนึ่งตัวที่วิ่งเข้าหาปลายทาง · speed สูงถึงเร็ว */
-class Spring {
+export class Spring {
   v = 0;
   constructor(
     public x: number,
@@ -60,14 +78,20 @@ class Spring {
 }
 
 export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage> {
-  const box = await makeBox(16);
+  const box = await makeBox(16, opts.color);
   const still = opts.still ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
   const yaw = new Spring(FACE.front, FACE.front, 8),
     pitch = new Spring(0.1, 0.1, 8),
     lid = new Spring(0, 0, 6),
     lift = new Spring(0, 0, 7),
     zoom = new Spring(1, 1, 10),
-    all = [yaw, pitch, lid, lift, zoom];
+    fly = new Spring(1, 1, 7.5),
+    padX = new Spring(0, 0, 9),
+    padY = new Spring(0, 0, 9),
+    all = [yaw, pitch, lid, lift, zoom, fly, padX, padY];
+  /** ที่ที่กล่องลอยมาจากหรือกำลังกลับไป · home มีเฉพาะตอนกำลังกลับ */
+  let spot: Spot | null = null,
+    home: (() => void) | null = null;
   let turn = 0,
     spin = 0,
     playing = 0,
@@ -94,16 +118,41 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
       tall = CASE.h * 1.3,
       wide = CASE.w * (1.5 + t * 0.95),
       half = Math.tan((camera.fov * Math.PI) / 360),
-      far = Math.max(tall / 2 / half, wide / 2 / half / camera.aspect) / zoom.x;
+      w = el.clientWidth || 1,
+      h = el.clientHeight || 1,
+      far = Math.max(tall / 2 / half / (1 - padY.x / h), wide / 2 / half / camera.aspect / (1 - padX.x / w)) / zoom.x;
     camera.position.set(0, far * 0.1, far);
     camera.lookAt(0, -0.5, 0);
+    // เลื่อนภาพทั้งผืนแทนการย้ายกล่อง กล่องหมุนรอบตัวเองเหมือนเดิม
+    camera.setViewOffset(w, h, padX.x / 2, padY.x / 2, w, h);
+  }
+  const start = new THREE.Vector3(),
+    level = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  /** ระหว่างลอย กล่องอยู่ระหว่างจุดบนชั้นกับกลางจอ ขนาดเท่าที่เห็นบนชั้นไล่ไปเป็นขนาดเต็ม */
+  function float() {
+    const e = fly.x;
+    floor.material.opacity = 0.2 * Math.max(0, e);
+    if (!spot || e === 1) {
+      pivot.position.set(0, 0, 0);
+      pivot.scale.setScalar(1);
+      return;
+    }
+    camera.updateMatrixWorld();
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(at.set(((spot.x - r.left) / r.width) * 2 - 1, 1 - ((spot.y - r.top) / r.height) * 2), camera);
+    ray.ray.intersectPlane(level, start);
+    const deep = camera.position.distanceTo(start),
+      size = (spot.h * 2 * deep * Math.tan((camera.fov * Math.PI) / 360)) / r.height / CASE.h;
+    pivot.position.copy(start).multiplyScalar(1 - e);
+    pivot.scale.setScalar(size + (1 - size) * e);
   }
   function pose() {
-    pivot.rotation.set(pitch.x, yaw.x, 0);
+    pivot.rotation.set(pitch.x * Math.min(1, fly.x), yaw.x, 0);
     box.root.position.x = SPREAD * lid.x;
     box.setOpen(lid.x);
     box.setDisc(lift.x, turn);
     aim();
+    float();
   }
   function step(dt: number) {
     let busy = held;
@@ -118,7 +167,16 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
       }
       busy = true;
     }
+    // ฝาเกือบปิดแล้วค่อยลอยกลับ กล่องที่อ้าอยู่จะไม่ชนชั้น
+    if (home && spot && lid.x < 0.3) {
+      yaw.to = nearest(yaw.x, spot.yaw);
+      fly.to = 0;
+    }
     for (const s of all) busy = s.step(dt) || busy;
+    if (home && fly.x < 0.012) {
+      arrive();
+      return false;
+    }
     // แผ่นหมุนเร็วขึ้นเรื่อย ๆ ตอนกำลังจะเล่น แล้วผ่อนลงตอนกลับเข้ากล่อง
     spin += ((playing ? 26 : 0) - spin) * Math.min(1, dt * 3.2);
     turn += spin * dt;
@@ -132,8 +190,17 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     pose();
     return busy;
   }
+  function arrive() {
+    const done = home;
+    home = null;
+    done?.();
+  }
   function go() {
     if (still) {
+      if (home) {
+        fly.to = 0;
+        arrive();
+      }
       all.forEach((s) => s.jump());
       pose();
       view.draw();
@@ -148,6 +215,10 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
   const stage: Stage = {
     show(f) {
       box.dress(f.img, f.jacket, f.fill);
+      view.draw();
+    },
+    tint(id) {
+      box.tint(id);
       view.draw();
     },
     face(f) {
@@ -177,8 +248,9 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
       go();
     },
     play() {
-      if (playing || !(opts.canPlay?.() ?? true)) return;
-      if (still) return finish();
+      if (!(opts.canPlay?.() ?? true)) return;
+      // กดซ้ำระหว่างแผ่นหมุน ไม่ต้องรอดูจนจบ
+      if (still || playing) return finish();
       const wait = lid.x > 0.6 ? 0 : 0.7;
       if (!opened) stage.open(true);
       playing = 1.25 + wait;
@@ -188,7 +260,55 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
       zoom.to = Math.min(ZOOM[1], Math.max(ZOOM[0], zoom.to * by));
       go();
     },
-    peek: () => ({ yaw: yaw.x, pitch: pitch.x, open: lid.x, lift: lift.x, zoom: zoom.x, frames: view.frames() }),
+    room(right, bottom) {
+      if (padX.to === right && padY.to === bottom) return;
+      [padX.to, padY.to] = [right, bottom];
+      // กล่องยังไม่ขึ้นจอ ไม่ต้องไล่จากที่เดิม
+      if (!spot) {
+        padX.jump();
+        padY.jump();
+      }
+      go();
+    },
+    enter(from) {
+      spot = from;
+      home = null;
+      opened = false;
+      strain = playing = spin = turn = 0;
+      for (const [s, x, to] of [
+        [lid, 0, 0],
+        [lift, 0, 0],
+        [zoom, 1, 1],
+        [pitch, 0.1, 0.1],
+        [yaw, from.yaw, FACE.front],
+        [fly, 0, 1],
+      ] as const) {
+        s.x = x;
+        s.to = to;
+        s.v = 0;
+      }
+      opts.onOpen?.(false);
+      // ภาพแรกต้องขึ้นเฟรมเดียวกับที่ช่องบนชั้นว่าง
+      pose();
+      go();
+    },
+    leave(to, done) {
+      if (opened) stage.open(false);
+      spot = to;
+      home = done;
+      strain = playing = lift.to = 0;
+      zoom.to = 1;
+      go();
+    },
+    peek: () => ({
+      yaw: yaw.x,
+      pitch: pitch.x,
+      open: lid.x,
+      lift: lift.x,
+      zoom: zoom.x,
+      fly: fly.x,
+      frames: view.frames(),
+    }),
     dispose() {
       off.abort();
       box.dispose();
@@ -219,7 +339,7 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
   cv.addEventListener(
     "pointerdown",
     (e) => {
-      if (e.button) return;
+      if (e.button || home) return;
       cv.setPointerCapture(e.pointerId);
       held = true;
       moved = 0;
@@ -253,10 +373,16 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     if (!held) return;
     held = false;
     cv.style.cursor = "";
-    if (moved >= 5 || e.type === "pointercancel") return;
+    if (moved >= 5 || e.type === "pointercancel" || home) return;
+    // กดระหว่างกล่องกำลังลอยมา ไปถึงกลางจอเลย
+    if (fly.x < 0.96) {
+      for (const s of [fly, yaw]) s.jump();
+      return go();
+    }
     const h = under(e);
     if (h === "disc") stage.play();
     else if (h) stage.open(!opened);
+    else opts.onBlank?.();
   };
   cv.addEventListener("pointerup", release, on);
   cv.addEventListener("pointercancel", release, on);

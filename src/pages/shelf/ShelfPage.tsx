@@ -62,7 +62,9 @@ export default function ShelfPage(p: ShelfProps) {
     <>
       {ttl && createPortal(<ShelfTop p={p} sh={sh} />, ttl)}
       <ShelfHead
+        adult={adult}
         view={view}
+        onView={(v) => update(adult ? { javView: v } : { viewMode: v === "table" ? "table" : "grid" })}
         size={size}
         orient={orient}
         onSet={update}
@@ -117,6 +119,8 @@ export default function ShelfPage(p: ShelfProps) {
           />
           {shelfView(p, sh)}
         </div>
+        {/* กล่องที่หยิบออกจากชั้นวางที่นี่ ทับชั้น อยู่ใต้แผงรายละเอียด (dvd/SpineShelf.tsx) */}
+        {view === "spine" && <div className="dvd-slot" data-dvdslot />}
         {selected && <ShelfDetail p={p} sh={sh} selected={selected} />}
       </div>
       {mm.node}

@@ -1,0 +1,169 @@
+/* ชั้นกล่องดีวีดีสามมิติของคลังหนังผู้ใหญ่ (BUGS ข้อ 1385 · src/pages/shelf/dvd/) */
+.dvd-shelf {
+  position: relative;
+  isolation: isolate;
+}
+/* ไม่ใช้ป้าย data-shelf ของชั้นภาพปก กฎของชั้นนั้นจัดของข้างในเป็นแถว ผืนสามมิติจะหดตามรูปตัวเอง (BUGS ข้อ 1385.4) */
+/* ผืนสามมิติตรึงกับช่องที่เห็น · ติดลบเท่าระยะขอบบนของ .shelfwrap */
+.dvd-shelf-cv {
+  position: sticky;
+  top: -10px;
+  overflow: clip;
+}
+.dvd-row {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.dvd-hit {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dvd-hit.sel {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dvd-hit:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px var(--accent-d);
+}
+.dvd-cover {
+  position: absolute;
+  cursor: pointer;
+}
+
+/* กล่องที่หยิบมากลางจอ ทับชั้น อยู่ใต้แผงรายละเอียด */
+.dvd-slot {
+  display: contents;
+}
+.dvd-out {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  background: color-mix(in srgb, black 0%, transparent);
+  transition: background-color 0.35s;
+}
+.dvd-out.busy {
+  visibility: visible;
+}
+.dvd-out.on {
+  background: color-mix(in srgb, black 66%, transparent);
+}
+.dvd-out-cv {
+  position: absolute;
+  inset: 0;
+}
+.dvd-out-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 0 24px 12px;
+  color: white;
+  /* สันสีสว่างที่อยู่หลังตัวหนังสือมืดลง อ่านออกทุกเรื่อง */
+  background: linear-gradient(transparent, color-mix(in srgb, black 88%, transparent) 42%);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.dvd-out.on .dvd-out-bar {
+  opacity: 1;
+}
+.dvd-out.on .dvd-out-acts {
+  pointer-events: auto;
+}
+.dvd-out-name {
+  max-width: min(860px, 100%);
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.dvd-out-name > * {
+  flex: none;
+}
+.dvd-out-name > .jcode {
+  color: color-mix(in srgb, var(--accent) 38%, white);
+}
+.dvd-out-title {
+  flex: 0 1 auto;
+  min-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dvd-out-who {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+.dvd-out-acts {
+  display: flex;
+  gap: 8px;
+}
+.dvd-out-hint {
+  font-size: 12.5px;
+  opacity: 0.75;
+}
+.dvd-out-hint[data-dvd-why] {
+  opacity: 1;
+  color: color-mix(in srgb, orange 45%, white);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dvd-out,
+  .dvd-out-bar {
+    transition: none;
+  }
+}
+
+/* หัวชั้นของคลังหนังผู้ใหญ่มีสามมุมมอง คอลัมน์มุมมองกว้างตามปุ่ม ช่องกรองปกที่แคบลงยุบเป็นดรอปดาวน์เอง */
+.topbar.shelfhead.solo.three {
+  grid-template-columns: minmax(0, 1fr) minmax(var(--tbcol), max-content) var(--tbcol) auto;
+}
+
+/* ปุ่มเลือกสีกล่อง สีโปร่งเห็นลายตารางข้างหลังครึ่งหนึ่ง */
+.dvd-cases {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dvd-case {
+  width: 22px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, black 30%, transparent);
+  border-radius: 4px;
+  background: var(--case);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, black 22%, transparent);
+  cursor: pointer;
+  transition: translate 0.12s;
+}
+.dvd-case.see {
+  background:
+    linear-gradient(color-mix(in srgb, var(--case) 58%, transparent), color-mix(in srgb, var(--case) 58%, transparent)),
+    repeating-conic-gradient(white 0 25%, gainsboro 0 50%) 0 0 / 10px 10px;
+}
+.dvd-case:hover {
+  translate: 0 -2px;
+  border-color: var(--accent);
+}
+.dvd-case.on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dvd-out .dvd-case.on {
+  outline-color: white;
+}
+.dvd-out .dvd-cases {
+  margin-left: 8px;
+}

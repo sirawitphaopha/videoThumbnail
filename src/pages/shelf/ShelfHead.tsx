@@ -1,10 +1,15 @@
 /* แถบที่สองของชั้นวาง กรองที่มาของปก มุมมอง ขนาดปก ปกตั้งปกนอน การแสดงผล อ่านโฟลเดอร์ใหม่ · แยกจาก ShelfPage.tsx ตอนจัดบรรทัด (BUGS ข้อ 873)
    อยู่นอกกล่องเลื่อน ใช้คอลัมน์เดียวกับแถบบน ปุ่มภาพปกกว้างเท่าแถบค้นหา ตรงแนวกันเสมอ แม้แผงขวาเปิดอยู่ (พี่กันสั่ง 8 พ.ย. 2569) */
-import { LayoutGrid as LuLayoutGrid, LayoutList as LuLayoutList, RefreshCw as LuRefreshCw } from "lucide-react";
+import {
+  LayoutGrid as LuLayoutGrid,
+  LayoutList as LuLayoutList,
+  LibraryBig as LuLibraryBig,
+  RefreshCw as LuRefreshCw,
+} from "lucide-react";
 import Dropdown from "../../components/Dropdown";
 import { IcCoverL, IcCoverM, IcCoverS, IcLink, IcTall, IcWide, Swap } from "../../components/icons";
 import { Seg } from "../../components/ui";
-import type { Settings } from "../../lib/api";
+import type { JavView, Settings } from "../../lib/api";
 import type { CoverFilter } from "./common";
 import DisplayMenu from "./DisplayMenu";
 
@@ -78,7 +83,9 @@ const FILTERS: [CoverFilter, string][] = [
 ];
 
 export default function ShelfHead({
+  adult,
   view,
+  onView,
   size,
   orient,
   onSet,
@@ -88,7 +95,10 @@ export default function ShelfHead({
   scanning,
   onScan,
 }: {
-  view: "grid" | "table";
+  /** คลังหนังผู้ใหญ่มีมุมมองสันกล่องเพิ่ม */
+  adult: boolean;
+  view: JavView;
+  onView: (v: JavView) => void;
   size: "s" | "m" | "l";
   orient: "tall" | "wide";
   onSet: (patch: Partial<Settings>) => void;
@@ -100,7 +110,7 @@ export default function ShelfHead({
   onScan: () => void;
 }) {
   return (
-    <div className="topbar shelfhead solo">
+    <div className={"topbar shelfhead solo" + (adult ? " three" : "")}>
       {counts ? (
         // แคบจนตัวหนังสือชนกัน (ปลดล็อกแล้วย่อหน้าต่างเล็กกว่า 1,280) เปลี่ยนเป็นดรอปดาวน์ ทั้งสองแบบอยู่ในกล่องเดียว สลับด้วย @container (BUGS ข้อ 1067)
         <div className="shelffilterbox">
@@ -132,11 +142,11 @@ export default function ShelfHead({
       ) : (
         <div />
       )}
-      <Seg
+      <Seg<JavView>
         small
         label="มุมมอง"
         value={view}
-        onChange={(v) => onSet({ viewMode: v })}
+        onChange={onView}
         options={[
           {
             value: "grid",
@@ -147,6 +157,19 @@ export default function ShelfHead({
               </>
             ),
           },
+          ...(adult
+            ? [
+                {
+                  value: "spine" as const,
+                  label: (
+                    <>
+                      <LuLibraryBig size={15} strokeWidth={2.2} aria-hidden />
+                      สันกล่อง
+                    </>
+                  ),
+                },
+              ]
+            : []),
           {
             value: "table",
             label: (
@@ -197,6 +220,7 @@ export default function ShelfHead({
         <Seg
           small
           label="ดูปก"
+          disabledReason={view === "spine" ? "ใช้ได้ตอนดูแบบภาพปกหรือตาราง" : undefined}
           value={orient}
           onChange={(v) => onSet({ coverOrient: v })}
           options={[
@@ -220,7 +244,7 @@ export default function ShelfHead({
             },
           ]}
         />
-        <DisplayMenu />
+        <DisplayMenu spine={view === "spine"} />
         {/* อ่านโฟลเดอร์ใหม่อยู่ข้างปุ่มการแสดงผล ท้ายแถวล่าง (BUGS ข้อ 178.16 "เอาไปไว้ปุ่มตั้งค่า") */}
         {scanning ? (
           <button

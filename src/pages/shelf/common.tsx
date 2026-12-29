@@ -18,6 +18,7 @@ export const SORTS = [
 ];
 /** ตัวเรียงตามวันออก เฉพาะคลังหนังผู้ใหญ่ ต่อท้ายเมนูเรียงของหน้านั้น (BUGS ข้อ 471.6 พี่กันสั่ง "ให้เรียงตามวันออกได้") */
 export const JAV_SORTS = [
+  { value: "studio", label: "ค่าย" },
   { value: "release", label: "วันออก ใหม่ไปเก่า" },
   { value: "release-asc", label: "วันออก เก่าไปใหม่" },
 ];

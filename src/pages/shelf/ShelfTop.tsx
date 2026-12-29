@@ -8,7 +8,7 @@ import type { ShelfProps, ShelfState } from "./useShelfPage";
 
 export default function ShelfTop({ p, sh }: { p: ShelfProps; sh: ShelfState }) {
   const { adult = false, onPage } = p;
-  const { update, movies, query, setQuery, sort, found, star, setStar } = sh;
+  const { setSort, movies, query, setQuery, sort, found, star, setStar } = sh;
   return (
     <div className="topbar shelf-ttl" data-shelfttl>
       <div className="tbleft">
@@ -33,7 +33,7 @@ export default function ShelfTop({ p, sh }: { p: ShelfProps; sh: ShelfState }) {
       />
       <SortMenu
         sort={sort}
-        onSort={(v) => update({ sort: v as typeof sort })}
+        onSort={setSort}
         star={star}
         onStar={setStar}
         showStar={movies.length > 0}

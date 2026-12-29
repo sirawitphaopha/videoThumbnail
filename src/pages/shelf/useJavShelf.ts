@@ -7,12 +7,14 @@ import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { searchByName } from "../../lib/thaiSearch";
 import { sortMovies, sortByRelease } from "./common";
 import { withCover } from "./ShelfGrid";
+import { sortByStudio } from "./studioSort";
 import { soundMatch } from "../../lib/phonetic";
 import { canonName } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import { webReading } from "../../lib/webReading";
 import type { JavFilter } from "./JavFilterBar";
 import { passWords, useFilmWords, wordsOf } from "../../lib/poses/filmWords";
+import { studioKey, studioWords } from "../../lib/studioNames";
 import { shownTags } from "../../lib/tagGroups";
 
 type Args = {
@@ -36,8 +38,8 @@ export function passJav(x: JavMeta | undefined, f: JavFilter, mode: Args["javNam
   if (f.state === "none" && x) return false;
   if (f.actress && !(x?.actresses ?? []).some((a) => actressLabel(a, mode) === f.actress)) return false;
   if (f.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(favs, actressLabel(a, mode)))) return false;
-  // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424)
-  if (f.studio && (x?.studio ?? "").toLowerCase() !== f.studio.toLowerCase()) return false;
+  // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424) และไม่สนว่าเว็บเขียนภาษาไหน (BUGS ข้อ 1386)
+  if (f.studio && studioKey(x?.studio ?? "") !== studioKey(f.studio)) return false;
   // ป้ายกับซีรีส์เทียบแบบไม่สนตัวพิมพ์เหมือนค่าย (BUGS ข้อ 584.143)
   if (f.label && (x?.label ?? "").trim().toLowerCase() !== f.label.toLowerCase()) return false;
   if (f.series && (x?.series ?? "").trim().toLowerCase() !== f.series.toLowerCase()) return false;
@@ -71,7 +73,7 @@ export function useJavShelf({
         x.code,
         x.titleOrig,
         x.titleEn,
-        x.studio,
+        studioWords(x.studio),
         x.label,
         x.series,
         ...x.actresses.map((a) => `${a.name} ${a.romaji} ${a.kunrei ?? ""} ${a.kanji}`),
@@ -118,8 +120,10 @@ export function useJavShelf({
     const sorted =
       adult && (sort === "release" || sort === "release-asc")
         ? sortByRelease(marked, (m) => jav[m.id]?.releaseDate ?? "", sort === "release-asc")
-        : sortMovies(marked, sort, reminder);
+        : adult && sort === "studio"
+          ? sortByStudio(marked, inScope, jav)
+          : sortMovies(marked, sort, reminder);
     return sorted.map((m) => withCover(m, orient));
-  }, [marked, sort, reminder, orient, adult, jav]);
+  }, [marked, sort, reminder, orient, adult, jav, inScope]);
   return { found, covered };
 }

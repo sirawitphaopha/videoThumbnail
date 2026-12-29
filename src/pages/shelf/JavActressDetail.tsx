@@ -12,6 +12,7 @@ import { IbCrop, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { getActressPhoto, isFavActress, toggleFavActress } from "../../lib/javMeta";
+import { studioName } from "../../lib/studioNames";
 import { actressIs } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import { japaneseName } from "../../lib/japaneseName";
@@ -48,7 +49,7 @@ export default function JavActressDetail(p: {
     .find(Boolean);
   const reading = webReading(p.name, profiles[p.name.trim()]);
   const kanji = jp && !p.name.includes(jp) ? jp : "";
-  const studios = [...new Set(list.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
+  const studios = [...new Set(list.map((m) => studioName(p.javMap[m.id]?.studio ?? "")).filter(Boolean))];
 
   const pickPhoto = async () => {
     const picked = await pickFile("image");

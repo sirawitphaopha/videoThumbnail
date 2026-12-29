@@ -1,8 +1,8 @@
 /* จัดกล่องลงชั้น ครอปรูปปกให้แต่ละด้าน และป้ายค่ายสองบรรทัด (BUGS ข้อ 1382) */
 import { describe, expect, it } from "vitest";
-import { arrange, DIVIDER, PITCH } from "./dvdLayout";
+import { arrange, DIVIDER, PITCH, SIGN } from "./dvdLayout";
 import { crop } from "./dvdModel";
-import { twoLines } from "./dvdShelf";
+import { twoLines } from "./dvdSign";
 import { nearest } from "./dvdStage";
 
 const many = (s: string, n: number) => Array<string>(n).fill(s);
@@ -34,6 +34,16 @@ describe("จัดกล่องลงชั้น", () => {
       const { slots, signs } = arrange([...many("ก", 7), ...many("ข", 3), "ค", "ง", ...many("จ", 9)], w);
       for (const s of signs)
         expect(slots.some((b) => b.row === s.row && Math.abs(b.x - s.x - DIVIDER - PITCH / 2) < 1e-6)).toBe(true);
+    }
+  });
+
+  it("กลุ่มที่มีกล่องใบเดียว ป้ายยังกว้างพออ่าน และไม่ทับป้ายถัดไป", () => {
+    const { signs } = arrange(["ก", "ข", "ค", ...many("ง", 9)], 60);
+    for (const [i, s] of signs.entries()) {
+      const next = signs[i + 1];
+      expect(s.width).toBeGreaterThanOrEqual(SIGN - 1e-6);
+      if (next?.row === s.row) expect(s.x + s.width).toBeLessThanOrEqual(next.x + 1e-6);
+      expect(s.x + s.width).toBeLessThanOrEqual(60);
     }
   });
 
@@ -74,6 +84,8 @@ it("ป้ายสองบรรทัดแบ่งใกล้กลาง 
   expect(twoLines("Blue Harbor Film")).toEqual(["Blue", "Harbor Film"]);
   expect(twoLines("Lumi Pictures")).toEqual(["Lumi", "Pictures"]);
   expect(twoLines("Prestige")).toEqual(["Prestige"]);
+  // ชื่อญี่ปุ่นไม่มีเว้นวรรค แบ่งหลังจุดคั่น
+  expect(twoLines("青空フィルム・アネックス")).toEqual(["青空フィルム・", "アネックス"]);
 });
 
 it("หมุนกลับทางที่สั้นที่สุด", () => {

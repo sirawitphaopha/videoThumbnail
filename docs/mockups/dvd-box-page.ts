@@ -28,8 +28,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Color } from "three";
 import { drawJacket, FAKE_SPINE, FAKES } from "../../scripts/lib/fake-jacket.mjs";
 import { TONES } from "../../src/lib/tones/list";
-import { arrange } from "../../src/pages/shelf/dvd/dvdLayout";
-import { CELL, makeShelf, shelfHeight, type ShelfLook, type ShelfTone } from "../../src/pages/shelf/dvd/dvdShelf";
+import { arrange, slotAt } from "../../src/pages/shelf/dvd/dvdLayout";
+import { CASES } from "../../src/pages/shelf/dvd/caseColors";
+import { CELL, SpineSheet } from "../../src/pages/shelf/dvd/dvdSheet";
+import { makeShelf, RENTAL, shelfHeight, type ShelfLook, type ShelfTone } from "../../src/pages/shelf/dvd/dvdShelf";
 import { type Film, makeStage } from "../../src/pages/shelf/dvd/dvdStage";
 import { fakeSpine } from "../../src/pages/shelf/dvd/fakeSpine";
 
@@ -106,6 +108,18 @@ document.querySelectorAll<HTMLElement>("[data-face]").forEach((b) => {
 openBtn.onclick = () => big.open(!big.isOpen());
 $("#play").onclick = () => big.play();
 lid.oninput = () => big.lidAt(Number(lid.value) / 100);
+for (const c of CASES) {
+  const b = document.createElement("button");
+  b.className = "dvd-case" + (c.solid < 1 ? " see" : "") + (c.id === "black" ? " on" : "");
+  b.style.cssText = `--case: ${c.color}`;
+  b.title = `กล่องสี${c.label}`;
+  b.dataset.dvdcase = c.id;
+  b.onclick = () => {
+    big.tint(c.id);
+    $("#cases").querySelectorAll(".dvd-case").forEach((x) => x.classList.toggle("on", x === b));
+  };
+  $("#cases").append(b);
+}
 
 /* ---------- สี่ท่า ---------- */
 const boxes = [...document.querySelectorAll<HTMLElement>("#four .cv")];
@@ -120,7 +134,7 @@ const toneOf = (id: string): ShelfTone => {
   const v = TONES.find((t) => t.id === id)!.v;
   return { board: new Color(v.panel).lerp(new Color(v.accent), 0.16).getStyle(), divider: v.accent, paper: v.surface, ink: v.txt, font: "Sarabun, sans-serif" };
 };
-const rental: ShelfTone = { board: "#fff", divider: "#b5322f", paper: "#fbf3dc", ink: "#3a2318", font: "Sarabun, sans-serif" };
+const rental: ShelfTone = { ...RENTAL, font: "Sarabun, sans-serif" };
 const LIST: [string, string, ShelfLook, ShelfTone][] = [
   ["แบบ 1 ไม้ร้านเช่า", "ไม้หนา ขอบมน รางป้ายสีครีม", "wood", rental],
   ["แบบ 2 เรียบตามธีม", "แผ่นบาง สีตามโทนที่เลือกในโปรแกรม ภาพนี้คือโทนโรสควอตซ์", "plain", toneOf("quartz")],
@@ -132,6 +146,8 @@ const order = [...Array(118).keys()].map((n) => n % FAKES.length).sort((a, b) =>
 const width = 100,
   layout = arrange(order.map((i) => FAKES[i]!.studio), width);
 const shelves = [];
+const sheet = new SpineSheet(films.length, "#ddd");
+spines.forEach((s, i) => sheet.put(i, s.spine));
 for (const [name, about, look, tone] of LIST) {
   const h = document.createElement("h2"),
     p = document.createElement("p"),
@@ -142,9 +158,18 @@ for (const [name, about, look, tone] of LIST) {
   box.className = "shelf";
   box.style.height = `${Math.round((1280 / (width + 4.8)) * shelfHeight(layout.rows))}px`;
   $("#shelves").append(h, p, box);
-  const s = await makeShelf(box, look, order.map((i) => spines[i]!), layout, width, tone);
+  const s = await makeShelf(box, look, sheet, tone),
+    ppc = 1280 / (width + 4.8);
+  s.lay(order.map((i) => ({ cell: i, fill: spines[i]!.fill })), layout, width, ppc);
+  s.scroll(0);
+  /** กดตรงนี้โดนกล่องไหน ไม่โดนคืน null · ตัวตรวจเรียกด้วย */
+  const pick = (e: { clientX: number; clientY: number }) => {
+    const r = box.getBoundingClientRect(),
+      hit = slotAt(layout, (e.clientX - r.left - r.width / 2) / ppc + width / 2, (e.clientY - r.top) / ppc);
+    return layout.slots[hit]?.index ?? null;
+  };
   box.onclick = (e) => {
-    const k = s.pick(e);
+    const k = pick(e);
     if (k === null) return;
     now = order[k]!;
     if (big.isOpen()) big.open(false);
@@ -152,6 +177,6 @@ for (const [name, about, look, tone] of LIST) {
     big.face("front");
     $("#big").scrollIntoView({ behavior: "smooth", block: "center" });
   };
-  shelves.push(s);
+  shelves.push({ ...s, pick });
 }
 Object.assign(window, { __dvd: { big, poses, shelves, layout, now: () => now }, __ready: true });

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { javApi, pickSave, type Actress, type JavMeta } from "./api";
 import { aliasTable, aliasKey, canonActress, romajiOf, setAliasMeta, setAliasProfiles } from "./actressAlias";
 import { PROFILES_CHANGED } from "./actressProfiles";
+import { knownStudio, loadStudios } from "./studioNames";
 // ส่งต่อให้ตัวตรวจตั้งตัวสะกดผ่านไฟล์เดียวกับที่ actressLabel ใช้ (ระบบจำลองโหลดไฟล์ที่เพิ่งแก้เป็นสองชุดได้)
 export { setRomajiStyle } from "./actressAlias";
 
@@ -45,9 +46,20 @@ async function ensureLoaded() {
     for (const m of list) next[m.movieId] = m;
     state = next;
     notify();
+    refreshStudios();
   } catch {
     loaded = false;
   }
+}
+/** ตารางชื่อค่ายอ่านหลังข้อมูลเรื่องขึ้นจอแล้ว ไม่ถ่วงการเปิดหน้า · ได้มาแล้วเปลี่ยนก้อนข้อมูล ทุกหน้าที่นับค่ายคิดใหม่ */
+function refreshStudios() {
+  void loadStudios().then(
+    () => {
+      state = { ...state };
+      notify();
+    },
+    () => {},
+  );
 }
 
 /** ชื่อนักแสดงบนจอ คนเดียวหลายชื่อขึ้นชื่อหลักของกลุ่ม (BUGS ข้อ 395 · lib/actressAlias.ts) */
@@ -134,6 +146,8 @@ export function useJavMeta() {
     const saved = await javApi.save(meta);
     state = { ...state, [saved.movieId]: saved };
     notify();
+    // ค่ายที่ไม่เคยเห็น เพิ่งดึงมาพร้อมหลักฐานจากหลายเว็บ อาจจับคู่ได้แล้ว
+    if (!knownStudio(saved.studio)) refreshStudios();
     return saved;
   };
 

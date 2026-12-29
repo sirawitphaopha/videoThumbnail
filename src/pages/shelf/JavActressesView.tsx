@@ -7,6 +7,7 @@ import { tip } from "../../lib/tips";
 import { IbTrash, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { actressLabel, getActressPhoto, toggleFavActress, withActressPhoto } from "../../lib/javMeta";
+import { studioName } from "../../lib/studioNames";
 import { actressIs, filmsByPerson, aliasesOf, aliasKey, canonName } from "../../lib/actressAlias";
 import { useLatestRef } from "../../lib/useLatestRef";
 import JavActressCard, { type CardActs, type CardItem } from "./JavActressCard";
@@ -94,7 +95,7 @@ export default function JavActressesView(p: {
           .sort((a, b) => b.score - a.score)
           .map(({ name }) => {
             const matched = films.get(aliasKey(name)) ?? [];
-            const studios = [...new Set(matched.map((m) => p.javMap[m.id]?.studio ?? "").filter(Boolean))];
+            const studios = [...new Set(matched.map((m) => studioName(p.javMap[m.id]?.studio ?? "")).filter(Boolean))];
             const photoPath = getActressPhoto(photos, name) ?? null;
             // ชื่อญี่ปุ่นของคนนี้จากข้อมูลเรื่อง ขึ้นใต้ชื่อโรมันในการ์ด (BUGS ข้อ 584.54 พี่กัน "เอาชื่อญี่ปุ่นด้วย")
             const kanji =

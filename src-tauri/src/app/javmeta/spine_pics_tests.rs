@@ -74,6 +74,22 @@ fn cuts_the_spine_and_finds_the_colour() {
     assert!(blue > 170, "สีมาจากปกหน้า ไม่ใช่สัน {}", got[0].fill);
 }
 
+/// ปกเต็มกับกรอบที่ส่งไปใส่กล่อง ต้องเป็นของรูปที่เลือกใช้อยู่ · เรื่องที่ยังไม่มีปกได้ว่าง
+#[test]
+fn tells_which_cover_to_wrap_the_box_in() {
+    let room = Room::new("wrap");
+    let full = cover(&room, "AAA-001", [20, 60, 190]);
+    let none = CoverRec {
+        code: "BBB-002".into(),
+        ..Default::default()
+    };
+    let got = pics(&[full.clone(), none], &room.out()).expect("ทำรูปสัน");
+    assert_eq!(Some(&got[0].cover), full.digital.as_ref());
+    assert_eq!(got[0].front, [0.525, 0.475]);
+    assert_eq!(got[0].spine, Some([0.475, 0.05]));
+    assert_eq!((got[1].cover.as_str(), got[1].spine), ("", None));
+}
+
 #[test]
 fn second_ask_reuses_and_changed_cover_replaces() {
     let room = Room::new("again");

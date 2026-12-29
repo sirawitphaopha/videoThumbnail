@@ -30,12 +30,17 @@ const QUALITY: u8 = 88;
 const RECIPE: u8 = 1;
 
 /// สันของหนึ่งเรื่อง · file ว่างคือไม่มีสันจริง หน้าจอวาดสันปลอม · fill ว่างคือไม่มีสีเด่น ใช้สีของธีม
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpinePic {
     pub code: String,
     pub file: String,
     pub fill: String,
+    /// ปกเต็มที่ใช้อยู่ ใส่กล่องตอนดึงออกจากชั้น · ว่างคือไม่มีปก
+    pub cover: String,
+    /// กรอบปกหน้ากับสันในรูปนั้น จุดเริ่มกับความกว้าง เป็นสัดส่วนของความกว้างรูป
+    pub front: [f32; 2],
+    pub spine: Option<[f32; 2]>,
 }
 
 /// แถวในสมุดของไฟล์พัก · key เปลี่ยนเมื่อปก กรอบ หรือวิธีทำเปลี่ยน
@@ -165,6 +170,9 @@ fn pics(recs: &[CoverRec], dir: &Path) -> Result<Vec<SpinePic>, String> {
                     f => dir.join(f).to_string_lossy().into_owned(),
                 },
                 fill: k.fill,
+                cover: chosen_path(r).unwrap_or_default(),
+                front: [r.x, r.w],
+                spine: r.spine.map(|s| [s.x, s.w]),
             }
         })
         .collect();

@@ -18,6 +18,7 @@ import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
+import { studioName, studioWords } from "../../lib/studioNames";
 import { actressIs, favPeople } from "../../lib/actressAlias";
 import JavActressBar, { NO_ACT_FILTER, type ActFilter } from "./JavActressBar";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
@@ -82,7 +83,7 @@ export default function JavActressesPage(p: { onOpenMovie: (id: string) => void;
   const actStudios = useMemo(() => {
     const c = new Map<string, number>();
     for (const m of adultMovies) {
-      const s = jav.map[m.id]?.studio;
+      const s = studioName(jav.map[m.id]?.studio ?? "");
       if (s && (jav.map[m.id]?.actresses ?? []).length) c.set(s, (c.get(s) ?? 0) + 1);
     }
     return [...c.entries()].sort((a, b) => a[0].localeCompare(b[0]));
@@ -97,7 +98,10 @@ export default function JavActressesPage(p: { onOpenMovie: (id: string) => void;
       ? matched
       : matched.filter((m) => {
           const x = jav.map[m.id];
-          const hay = [m.name, x?.code, x?.titleOrig, x?.titleEn, x?.studio].filter(Boolean).join(" ").toLowerCase();
+          const hay = [m.name, x?.code, x?.titleOrig, x?.titleEn, studioWords(x?.studio ?? "")]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
           return hay.includes(q);
         });
     return filtered.map((m) => withCover(m, orient));

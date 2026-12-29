@@ -7,6 +7,7 @@ import type { JavMeta, Movie } from "../../lib/api";
 import { fitInSlot, javSlot } from "../../lib/coverRatio";
 import { useGuessedCode } from "../../lib/javGuess";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
+import { studioBoth, studioName } from "../../lib/studioNames";
 import { Hl, SIZES } from "./common";
 import {
   BookCard,
@@ -129,7 +130,9 @@ const JavBook = memo(function JavBook(p: BookProps & Omit<JavProps, "javMap"> & 
       extra={
         <div className="javmeta-row">
           {jav?.studio ? (
-            <span className="javmeta-studio">{jav.studio}</span>
+            <span className="javmeta-studio" title={studioBoth(jav.studio)}>
+              {studioName(jav.studio)}
+            </span>
           ) : (
             <span className="javmeta-empty">ยังไม่มีข้อมูล</span>
           )}

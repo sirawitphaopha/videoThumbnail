@@ -1,4 +1,5 @@
 /* ของบนชั้นวางตามสภาพ ยังไม่ตั้งโฟลเดอร์ ว่าง กำลังอ่าน ภาพปก หรือตาราง · แยกจาก ShelfPage.tsx (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน */
+import { lazy, Suspense } from "react";
 import { IcSettings } from "../../components/icons";
 import { javSlot } from "../../lib/coverRatio";
 import { requestSettingsSec } from "../../lib/drives";
@@ -8,6 +9,9 @@ import { emptyNote } from "./ShelfEmpty";
 import { ShelfGrid } from "./ShelfGrid";
 import { ShelfTable } from "./ShelfTable";
 import type { ShelfProps, ShelfState } from "./useShelfPage";
+
+/** three.js กับโมเดลโหลดตอนเปิดมุมมองสันกล่องครั้งแรก ไม่ถ่วงตอนเปิดโปรแกรม */
+const SpineShelf = lazy(() => import("./dvd/SpineShelf"));
 
 /** เรียกเป็นฟังก์ชัน ไม่ใช่แท็ก ชั้นไม่ถูกสร้างใหม่ตอนสลับสภาพ */
 export function shelfView(p: ShelfProps, sh: ShelfState) {
@@ -98,6 +102,22 @@ export function shelfView(p: ShelfProps, sh: ShelfState) {
         ) : (
           <ShelfGrid {...grid} />
         )
+      ) : view === "spine" ? (
+        <Suspense fallback={<SkeletonShelf size={size} ratio={javSlot("tall")} />}>
+          <SpineShelf
+            list={list}
+            all={movies}
+            jav={jav.map}
+            nameMode={javNameMode}
+            sort={sh.sort}
+            size={size}
+            selId={selected?.id ?? null}
+            color={settings?.dvdCase ?? "black"}
+            multi={mm.multi}
+            onDetail={(id) => setSel(selected?.id === id ? null : id)}
+            onPlay={(m) => p.onWatch(m.path, m.id)}
+          />
+        </Suspense>
       ) : (
         <ShelfTable
           multi={mm.multi}

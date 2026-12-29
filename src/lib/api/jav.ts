@@ -84,8 +84,18 @@ export type CoverRec = {
   asked?: AskedSite[];
 };
 
+/** ค่ายที่มีหลายชื่อ en กับ ja ว่างได้ · names ทุกแบบที่เว็บเขียน (app/javmeta/studios.rs) */
+export type Studio = { en: string; ja: string; names: string[] };
 /** สันของหนึ่งเรื่องบนชั้นกล่องดีวีดี · file ว่างไม่มีสันจริง · fill ว่างไม่มีสีเด่น ใช้สีของธีม (app/javmeta/spine_pics.rs) */
-export type SpinePic = { code: string; file: string; fill: string };
+export type SpinePic = {
+  code: string;
+  file: string;
+  fill: string;
+  /** ปกเต็มที่ใช้อยู่ ว่างไม่มีปก · front กับ spine คือกรอบในรูปนั้น จุดเริ่มกับความกว้าง เป็นสัดส่วนของความกว้างรูป */
+  cover: string;
+  front: [number, number];
+  spine: [number, number] | null;
+};
 /** ตัวเลือกปกหนึ่งไฟล์ · sites คือทุกเว็บที่ให้ไฟล์นี้เป๊ะ ๆ (BUGS ข้อ 476.3) */
 export type CoverCand = {
   id: string;
@@ -302,6 +312,7 @@ export const javApi = {
     }),
   coverList: () => call<CoverRec[]>("jav_cover_list"),
   /** รูปสันขนาดเล็กกับสีประจำเรื่องของชั้นกล่องดีวีดี · ครั้งแรกทำรูปใหม่ ครั้งต่อไปใช้ของเดิม (BUGS ข้อ 1382) */
+  studioNames: () => call<Studio[]>("jav_studio_names"),
   spinePics: (codes: string[]) => call<SpinePic[]>("jav_spine_pics", { codes }),
   coverUpdate: (
     code: string,

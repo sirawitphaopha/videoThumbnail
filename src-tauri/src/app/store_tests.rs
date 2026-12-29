@@ -258,6 +258,20 @@ fn graph_img_and_folders_are_sanitized() {
     );
 }
 
+/// BUGS ข้อ 1385 · มุมมองที่ไม่รู้จักกลับไปตามชั้นวางปกติ ที่รู้จักคงเดิม
+#[test]
+fn adult_view_accepts_only_known_ones() {
+    let with = |v: &str| {
+        let s = Settings {
+            jav_view: v.into(),
+            ..Default::default()
+        };
+        s.sanitize().jav_view
+    };
+    assert_eq!(with("spine"), "spine");
+    assert_eq!(with("สาม มิติ"), "");
+}
+
 #[test]
 fn missing_fields_in_old_file_get_defaults() {
     let d = tmp_dir("ช่องหาย");
@@ -268,6 +282,8 @@ fn missing_fields_in_old_file_get_defaults() {
     assert_eq!(s.jpg_quality, 70);
     assert!(s.show_names);
     assert_eq!(s.view_mode, "grid");
+    // คลังหนังผู้ใหญ่ยังไม่เคยเลือกมุมมองเอง ตามชั้นวางปกติ · สันกล่องเรียงตามค่าย (BUGS ข้อ 1385)
+    assert_eq!((s.jav_view.as_str(), s.spine_sort.as_str()), ("", "studio"));
     // ไฟล์รุ่นเก่าไม่มีช่องนี้ ได้ตัวแปลงชื่อรุ่นล่าสุด (BUGS ข้อ 954.2)
     assert_eq!(s.jav_name_reader, "ts4");
 }

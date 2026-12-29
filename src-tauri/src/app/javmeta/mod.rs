@@ -74,6 +74,7 @@ pub mod site_cmd;
 pub mod site_health;
 mod site_store;
 pub mod spine_pics;
+pub mod studios;
 pub mod tags;
 pub mod uncensor;
 pub mod webcookie;

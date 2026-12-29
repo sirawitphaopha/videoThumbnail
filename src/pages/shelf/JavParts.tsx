@@ -6,6 +6,7 @@ import SiteDialog from "../../components/sites/SiteDialog";
 import { useToast } from "../../components/Toasts";
 import type { JavMeta, Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
+import { studioBoth, studioKey, studioName } from "../../lib/studioNames";
 import JavActressChips from "./JavActressChips";
 import JavEditDialog from "./JavEditDialog";
 import JavInfoHead from "./JavInfoHead";
@@ -170,23 +171,24 @@ export function JavDetailCard(p: CardProps) {
 /** ค่าย ป้าย ซีรีส์ กดกรองได้ กดซ้ำเลิกกรอง */
 function MakerChips({ meta, p }: { meta: JavMeta; p: CardProps }) {
   if (!meta.studio && !meta.label && !meta.series) return null;
+  const studio = studioName(meta.studio);
   return (
     <div className="javmeta">
       {meta.studio && (
         <button
           type="button"
-          className={"javchip studio" + (p.active?.studio === meta.studio ? " on" : "")}
-          aria-pressed={p.active?.studio === meta.studio}
-          title={p.active?.studio === meta.studio ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะค่ายนี้"}
-          onClick={() => p.onFilterStudio?.(meta.studio)}
+          className={"javchip studio" + (p.active?.studio === studio ? " on" : "")}
+          aria-pressed={p.active?.studio === studio}
+          title={p.active?.studio === studio ? "กดอีกครั้งเพื่อเลิกกรอง" : "กดเพื่อกรองเฉพาะค่ายนี้"}
+          onClick={() => p.onFilterStudio?.(studio)}
           data-jav-chip-studio
         >
           <span className="javchip-k">ค่าย</span>
-          {meta.studio}
+          {studioBoth(meta.studio)}
         </button>
       )}
       {/* ป้ายกับซีรีส์ กดกรองได้แบบค่าย ป้ายชื่อเดียวกับค่ายไม่ขึ้นซ้ำ (BUGS ข้อ 584.143 พี่กัน "กดกรองจากรายละเอียดหนังได้ด้วย") */}
-      {meta.label && meta.label.trim().toLowerCase() !== meta.studio.trim().toLowerCase() && (
+      {meta.label && studioKey(meta.label) !== studioKey(meta.studio) && (
         <button
           type="button"
           className={"javchip studio" + (p.active?.label === meta.label ? " on" : "")}

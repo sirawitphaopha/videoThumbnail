@@ -1,5 +1,5 @@
 /* ปุ่มการแสดงผลท้ายแถวบนของชั้นวาง · แยกจาก ShelfPage.tsx ตอนจัดบรรทัด (BUGS ข้อ 873) */
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { SlidersHorizontal as LuSlidersHorizontal } from "lucide-react";
 import { Swap } from "../../components/icons";
 import { Switch } from "../../components/ui";
@@ -7,8 +7,12 @@ import { useClickOutside, useEscClose } from "../../lib/popup";
 import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../../lib/popupFit";
 import { useSettings } from "../../lib/settings";
 
+/** รายชื่อสีอยู่กับโค้ดสามมิติ โหลดเฉพาะตอนดูเป็นสันกล่อง */
+const CasePick = lazy(() => import("./dvd/CasePick"));
+
 /* ---------- กล่องการแสดงผล (ต้นแบบบรรทัด 497–508) · ค่าเดียวกับหน้าตั้งค่า ---------- */
-export default function DisplayMenu() {
+/** spine ดูเป็นสันกล่องอยู่ มีแถวเลือกสีกล่องเพิ่ม */
+export default function DisplayMenu({ spine }: { spine?: boolean }) {
   const { settings, update } = useSettings();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -81,6 +85,14 @@ export default function DisplayMenu() {
             <div className="lbl">จุดสีบอกสภาพไฟล์</div>
             <Switch on={settings.showDots} onChange={(v) => update({ showDots: v })} label="จุดสีบอกสภาพไฟล์" />
           </div>
+          {spine && (
+            <div className="setrow dvd-caserow">
+              <div className="lbl">สีกล่อง</div>
+              <Suspense fallback={null}>
+                <CasePick />
+              </Suspense>
+            </div>
+          )}
         </div>
       )}
     </div>

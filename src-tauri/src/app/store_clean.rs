@@ -47,6 +47,7 @@ impl Settings {
         }
         self.cover_size = pick(&self.cover_size, &["s", "m", "l"], &d.cover_size);
         self.view_mode = pick(&self.view_mode, &["grid", "table"], &d.view_mode);
+        self.jav_view = pick(&self.jav_view, &["grid", "spine", "table"], &d.jav_view);
         self.jav_name_mode = pick(
             &self.jav_name_mode,
             &["romaji", "kanji", "both"],

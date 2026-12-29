@@ -72,6 +72,12 @@ pub struct Settings {
     pub sidebar_collapsed: bool,
     /// "grid" | "table"
     pub view_mode: String,
+    /// มุมมองของคลังหนังผู้ใหญ่ แยกจากชั้นวางปกติ "grid" | "spine" สันกล่องดีวีดี | "table" · ว่างคือยังไม่เคยเลือก ใช้ตาม view_mode (BUGS ข้อ 1385)
+    pub jav_view: String,
+    /// การเรียงตอนดูเป็นสันกล่อง ค่าตั้งต้นเรียงตามค่าย · มุมมองอื่นยังใช้ sort
+    pub spine_sort: String,
+    /// สีพลาสติกของกล่องดีวีดี รายชื่ออยู่ src/pages/shelf/dvd/caseColors.ts (BUGS ข้อ 1387)
+    pub dvd_case: String,
     /// รหัสการเรียง เช่น "name-asc"
     pub sort: String,
     /// "tall" ดูปกตั้ง | "wide" ดูปกนอน · เรื่องที่มีปกแบบเดียวขึ้นแบบนั้นเสมอ

@@ -1,7 +1,7 @@
 /* สันปลอมของเรื่องที่รูปปกไม่มีสัน พื้นสีประจำเรื่อง รหัสกับชื่อเรื่องแนวตั้ง (BUGS ข้อ 1382 · ROADMAP ข้อ 75.6)
    วางของเหมือนสันจริง แถบบนเป็นค่าย ชื่อเรื่องต่อลงมา รหัสอยู่ล่าง ปนกับสันจริงบนชั้นแล้วไม่สะดุดตา */
 import { ratio } from "../../../lib/tones/color";
-import { CELL } from "./dvdShelf";
+import { CELL } from "./dvdSheet";
 
 export type SpineText = { code: string; title: string; studio: string };
 

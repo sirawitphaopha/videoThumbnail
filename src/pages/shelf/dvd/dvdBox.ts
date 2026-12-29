@@ -1,6 +1,7 @@
 /* กล่องดีวีดีหนึ่งใบ ใส่ปก เปิดฝา หมุนแผ่น (BUGS ข้อ 1382)
    ตัวคิดท่าทางอยู่ที่นี่ ใครวาดและใครกดอยู่ dvdStage.ts · ด้านที่รูปไม่มีให้ใช้สีเดียวกับสัน */
 import * as THREE from "three";
+import { plastic, tintPlastic } from "./caseColors";
 import { CASE, crop, jacketTexture, loadModel, part, viewOf, type Jacket, type Side } from "./dvdModel";
 
 /** สันกับฝาพับคนละรอย รอยละเกือบ 90 องศา กางสุดแล้วสันแบนอยู่ตรงกลางแบบกล่องจริง */
@@ -16,6 +17,8 @@ export type DvdBox = {
   root: THREE.Group;
   /** ใส่รูปปกกาง · fill คือสีของด้านที่ไม่มีรูป */
   dress(img: HTMLImageElement | HTMLCanvasElement | ImageBitmap, j: Jacket, fill: string): void;
+  /** เปลี่ยนสีพลาสติก รหัสใน caseColors.ts */
+  tint(id: string): void;
   /** 0 ปิดสนิท 1 กางสุด */
   setOpen(t: number): void;
   /** lift 0 อยู่ในกล่อง 1 ลอยออกมา · turn มุมที่หมุนไปแล้วเป็นเรเดียน */
@@ -32,17 +35,28 @@ const SIDES: [Side, string][] = [
   ["disc", "disc-label"],
 ];
 
-/** กระดาษปกใต้ซองใส มันวาวบาง ๆ · เห็นสองหน้า ตอนกางกล่องกระดาษตรงสันโผล่ในช่องบานพับแบบกล่องจริง */
-const paper = () =>
-  new THREE.MeshPhysicalMaterial({
+/** ชิ้นที่เป็นพลาสติกของกล่อง */
+const PLASTIC = ["case-lid", "case-spine", "case-tray", "case-lip", "case-teeth", "case-hub"];
+
+/** กระดาษปกใต้ซองใส มันวาวบาง ๆ · เห็นสองหน้า กล่องใสเปิดแล้วเห็นหลังกระดาษเป็นสีขาว ไม่ใช่รูปกลับด้าน */
+const paper = () => {
+  const m = new THREE.MeshPhysicalMaterial({
     roughness: 0.42,
     specularIntensity: 0.5,
     clearcoat: 0.22,
     clearcoatRoughness: 0.12,
     side: THREE.DoubleSide,
   });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.82);",
+    );
+  };
+  return m;
+};
 
-export async function makeBox(sharp = 8): Promise<DvdBox> {
+export async function makeBox(sharp = 8, color = "black"): Promise<DvdBox> {
   const root = (await loadModel("case")).clone(true) as THREE.Group;
   const own: THREE.Material[] = [];
   let sheets: THREE.Texture[] = [];
@@ -54,6 +68,9 @@ export async function makeBox(sharp = 8): Promise<DvdBox> {
     mat.set(side, m);
     own.push(m);
   }
+  const body = plastic(color);
+  own.push(body);
+  for (const name of PLASTIC) part(root, name).material = body;
   // ผิวเงินของแผ่นเหลือบรุ้งตามมุมที่มอง
   const silver = new THREE.MeshPhysicalMaterial({
     color: 0xdfe3ea,
@@ -95,6 +112,7 @@ export async function makeBox(sharp = 8): Promise<DvdBox> {
         m.needsUpdate = true;
       }
     },
+    tint: (id) => tintPlastic(body, id),
     setOpen(t) {
       open = t;
       // ฝานำ สันตาม ตอนปิดกลับกัน

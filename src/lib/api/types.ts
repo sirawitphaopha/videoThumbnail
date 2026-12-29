@@ -6,6 +6,8 @@ import type { CheckSpan } from "./check";
 import type { GraphImg } from "./graph";
 import type { Geometry } from "./poster";
 
+/** มุมมองของชั้น ภาพปก สันกล่อง ตาราง */
+export type JavView = "grid" | "spine" | "table";
 export type Settings = {
   /** คีย์ลัดที่ตั้งเอง รหัสคำสั่งไปเป็นรายการคีย์ เช่น Ctrl+KeyS (BUGS ข้อ 162.3 · ทะเบียน lib/keymap.ts) */
   hotkeys?: Record<string, string[]>;
@@ -37,6 +39,12 @@ export type Settings = {
   players: string[];
   sidebarCollapsed: boolean;
   viewMode: "grid" | "table";
+  /** มุมมองของคลังหนังผู้ใหญ่ spine คือสันกล่องดีวีดี · ว่างใช้ตาม viewMode (BUGS ข้อ 1385) */
+  javView?: "" | JavView;
+  /** การเรียงตอนดูเป็นสันกล่อง ค่าตั้งต้นตามค่าย */
+  spineSort?: string;
+  /** สีพลาสติกของกล่องดีวีดี (pages/shelf/dvd/caseColors.ts) */
+  dvdCase?: string;
   sort: string;
   /** ชั้นวางดูปกตั้งหรือปกนอน · เรื่องที่มีแบบเดียวขึ้นแบบนั้น */
   coverOrient: "tall" | "wide";

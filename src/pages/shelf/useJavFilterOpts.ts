@@ -5,6 +5,7 @@ import type { DdOption } from "../../components/Dropdown";
 import { aliasRules } from "../../lib/actressAlias";
 import type { JavMeta, Movie } from "../../lib/api";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
+import { studioBoth, studioName } from "../../lib/studioNames";
 import { catLabel, catOrder, groupOf, shownTags } from "../../lib/tagGroups";
 
 type NameMode = "romaji" | "kanji" | "both";
@@ -52,7 +53,8 @@ function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
     }
     return out;
   };
-  const stuN = caseTally(movies.map((m) => map[m.id]?.studio?.trim() ?? ""));
+  // ชื่อญี่ปุ่นกับอังกฤษของค่ายเดียวกันนับรวม (BUGS ข้อ 1386)
+  const stuN = caseTally(movies.map((m) => studioName(map[m.id]?.studio ?? "")));
   const lblN = caseTally(movies.map((m) => map[m.id]?.label?.trim() ?? ""));
   const serN = caseTally(movies.map((m) => map[m.id]?.series?.trim() ?? ""));
   // แท็กนับตามกลุ่มที่รวมไว้ รวมแท็กที่ใส่เอง ไม่นับที่ซ่อน (BUGS ข้อ 584.145)
@@ -84,7 +86,7 @@ function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
   ];
   const stuOpts = [
     { value: "", label: `สตูดิโอทั้งหมด (${studios.length})` },
-    ...order(studios, stuN).map((s) => ({ value: s, label: s, note: String(stuN.get(s) ?? 0) })),
+    ...order(studios, stuN).map((s) => ({ value: s, label: studioBoth(s), note: String(stuN.get(s) ?? 0) })),
   ];
   const lblOpts = [
     { value: "", label: `ป้ายทั้งหมด (${labels.length})` },

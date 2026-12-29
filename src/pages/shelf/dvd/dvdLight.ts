@@ -16,6 +16,37 @@ export type View = {
   dispose(): void;
 };
 
+/** ตัวคุมเฟรม เรียก render เฉพาะตอนมีคนขอหรือมีท่าทางค้างอยู่ จองได้เฟรมละครั้ง */
+export function frameLoop(render: () => void) {
+  const steps = new Set<(dt: number) => boolean>();
+  let raf = 0,
+    last = 0;
+  const draw = () => {
+    raf ||= requestAnimationFrame(tick);
+  };
+  const tick = (now: number) => {
+    // แท็บที่เพิ่งกลับมาอยู่บนจอ เวลาข้ามไปนาน ท่าทางไม่กระโดด
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    raf = 0;
+    for (const s of steps) if (!s(dt)) steps.delete(s);
+    render();
+    last = steps.size ? now : 0;
+    // ท่าทางที่เพิ่งทำอาจขอวาดเฟรมหน้าไว้แล้ว จองซ้ำแล้วเฟรมแตกเป็นสองเท่าไปเรื่อย ๆ จนจอค้าง (BUGS ข้อ 1385.2)
+    if (steps.size) draw();
+  };
+  return {
+    draw,
+    run(step: (dt: number) => boolean) {
+      steps.add(step);
+      draw();
+    },
+    stop() {
+      cancelAnimationFrame(raf);
+      steps.clear();
+    },
+  };
+}
+
 /** ผืนวาดเต็มกล่อง el · fit เรียกทุกครั้งที่กล่องเปลี่ยนขนาด */
 export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -30,35 +61,21 @@ export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): 
     env = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
   pmrem.dispose();
   scene.environment = env;
-  const steps = new Set<(dt: number) => boolean>();
-  let raf = 0,
-    count = 0,
-    last = 0;
-  const tick = (now: number) => {
-    // แท็บที่เพิ่งกลับมาอยู่บนจอ เวลาข้ามไปนาน ท่าทางไม่กระโดด
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
-    raf = 0;
-    for (const s of steps) if (!s(dt)) steps.delete(s);
-    renderer.render(scene, camera);
-    count++;
-    last = steps.size ? now : 0;
-    if (steps.size) raf = requestAnimationFrame(tick);
-  };
+  let count = 0;
+  const paint = () => {
+      renderer.render(scene, camera);
+      count++;
+    },
+    loop = frameLoop(paint);
   const v: View = {
     scene,
     camera,
     renderer,
-    draw: () => {
-      raf ||= requestAnimationFrame(tick);
-    },
+    draw: loop.draw,
     frames: () => count,
-    run: (step) => {
-      steps.add(step);
-      v.draw();
-    },
+    run: loop.run,
     dispose: () => {
-      cancelAnimationFrame(raf);
-      steps.clear();
+      loop.stop();
       ro.disconnect();
       env.dispose();
       renderer.dispose();
@@ -77,32 +94,46 @@ export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): 
     fit(v);
     camera.updateProjectionMatrix();
     // วาดเลย ไม่รอเฟรมหน้า ไม่งั้นผืนว่างแวบหนึ่งตอนลากขอบหน้าต่าง
-    renderer.render(scene, camera);
-    count++;
+    paint();
   };
   const ro = new ResizeObserver(size);
   ro.observe(el);
   return v;
 }
 
-/** ไฟหลักจากซ้ายบน มีเงา กับไฟเติมจากขวา · span คือครึ่งความกว้างของสิ่งที่ต้องมีเงา
+export type Lights = {
+  /** ย้ายไฟไปส่องของที่อยู่รอบจุดนี้ · span คือครึ่งความกว้างของสิ่งที่ต้องมีเงา */
+  over(x: number, y: number, span: number): void;
+};
+/** ไฟหลักจากซ้ายบน มีเงา กับไฟเติมจากขวา
     ความแรงตั้งให้สีบนกล่องออกมาใกล้สีในรูปปก ไม่ซีดไม่มืด (วัดใน check-dvd-box.mjs) */
-export function addLights(scene: THREE.Scene, span: number, strength = 1) {
+export function addLights(scene: THREE.Scene, span: number, strength = 1): Lights {
   scene.environmentIntensity = 0.42 * strength;
   const key = new THREE.DirectionalLight(0xfff4ea, 1.9 * strength);
-  key.position.set(-span * 0.7, span * 1.1, span * 1.7);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.05;
-  const c = key.shadow.camera;
-  c.left = c.bottom = -span;
-  c.right = c.top = span;
-  c.near = 1;
-  c.far = span * 5;
   const fill = new THREE.DirectionalLight(0xe6ecff, 0.45 * strength);
-  fill.position.set(span, span * 0.2, span);
+  fill.position.set(1, 0.2, 1);
   scene.add(key, key.target, fill);
-  return key;
+  const over = (x: number, y: number, wide: number) => {
+    key.position.set(x - wide * 0.7, y + wide * 1.1, wide * 1.7);
+    key.target.position.set(x, y, 0);
+    const c = key.shadow.camera;
+    c.left = c.bottom = -wide;
+    c.right = c.top = wide;
+    c.near = 1;
+    c.far = wide * 5;
+    c.updateProjectionMatrix();
+    // ของกว้างใช้แผนที่เงาละเอียดขึ้น เงาข้างกล่องไม่แตกเป็นขั้น
+    const map = wide > 60 ? 4096 : 2048;
+    if (key.shadow.mapSize.x === map) return;
+    key.shadow.mapSize.set(map, map);
+    key.shadow.map?.dispose();
+    key.shadow.map = null;
+  };
+  over(0, 0, span);
+  return { over };
 }

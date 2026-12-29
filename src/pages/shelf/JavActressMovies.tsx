@@ -5,6 +5,7 @@ import { IbPlay } from "../../components/icons";
 import JavCode from "../../components/JavCode";
 import { thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { withCover } from "./ShelfGrid";
+import { studioName } from "../../lib/studioNames";
 
 type Props = {
   list: Movie[];
@@ -51,7 +52,7 @@ export default function JavActressMovies({ list, javMap, onOpenMovie, onPlay }: 
               <div className="javact-mttl">{meta?.titleOrig || meta?.titleEn || m.name}</div>
               {meta?.studio && (
                 <div className="small" style={{ color: "var(--txt3)" }}>
-                  {meta.studio}
+                  {studioName(meta.studio)}
                 </div>
               )}
             </div>
