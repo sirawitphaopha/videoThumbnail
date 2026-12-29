@@ -295,7 +295,7 @@ try {
   // กดเสร็จตอนหนังเล่น หนังหยุดที่เฟรมนั้น ปิดเมนูแล้วเล่นต่อ (ข้อ 1366)
   const film = () => js('window.__TAURI_INTERNALS__.invoke("mpv_state").then((s)=>[s.paused,s.t])'),
     frameNow = () => js("window.__watch().posMs");
-  await press("[data-tg-play],[data-sp-play]");
+  await press("[data-sp-play]");
   await sleep(1500);
   const ran = await film();
   await press('[data-tg-finish="add"]');
@@ -315,7 +315,7 @@ try {
   await sleep(900);
   const on = await film();
   check("ปิดเมนูแล้วเล่นต่อ", !on[0] && on[1] > held2[1], on);
-  await press("[data-tg-play],[data-sp-play]");
+  await press("[data-sp-play]");
   await sleep(300);
   await press('[data-tg-finish="add"]');
   await press('[data-tg-finish="add"]');

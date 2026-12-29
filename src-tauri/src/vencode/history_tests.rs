@@ -141,6 +141,12 @@ fn an_older_file_opens_and_keeps_every_value() {
                 "onShelf" => assert_eq!(now, &serde_json::json!(n == 0)),
                 // ชั้น 1.2 ไม่มีบางช่องข้างใน เติมค่าตั้งต้นให้ ที่มีอยู่ต้องเท่าเดิม
                 "spec" => assert_eq!(now["video"]["rate"], value["video"]["rate"]),
+                // รุ่นหลังเพิ่มช่องแรมสูงสุด เรื่องเก่าไม่รู้จึงเป็นศูนย์ ช่องเดิมต้องเท่าเดิมทุกช่อง
+                "result" => {
+                    let mut want = value.clone();
+                    want["ram"] = 0.into();
+                    assert_eq!(now, &want, "{n} {name}");
+                }
                 _ => assert_eq!(now, value, "{n} {name}"),
             }
         }
