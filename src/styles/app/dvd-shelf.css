@@ -62,7 +62,45 @@
   position: absolute;
   inset: 0;
 }
+/* ลูกศรเปลี่ยนเรื่องสองข้างกล่อง (BUGS ข้อ 1400) */
+.dvd-step {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% - 64px);
+  right: 24px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, white 34%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, black 46%, transparent);
+  color: white;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    background-color 0.15s;
+}
+.dvd-step.prev {
+  right: auto;
+  left: 24px;
+}
+.dvd-out.on .dvd-step {
+  opacity: 1;
+}
+.dvd-step:hover {
+  background: color-mix(in srgb, var(--accent) 78%, black);
+}
+.dvd-out.on .dvd-step[aria-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+.dvd-step[aria-disabled]:hover {
+  background: color-mix(in srgb, black 60%, transparent);
+}
 .dvd-out-bar {
+  z-index: 2;
   position: absolute;
   inset: auto 0 0;
   height: 150px;
@@ -135,12 +173,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(var(--tbcol), max-content) var(--tbcol) auto;
 }
 
-/* แถวหน้าตาชั้น ปุ่มสามแบบกว้างเกินครึ่งแผง ชื่อแถวจึงอยู่บน */
-.setrow.dvd-lookrow {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 7px;
-}
 .dvd-looks {
   display: flex;
   gap: 6px;
@@ -178,6 +210,37 @@
   color: var(--accent-ink);
 }
 
+/* จอใหญ่อยู่ในแถวปุ่มมุมมอง ใช้ธีมของแถวนั้น ไม่มีกรอบ คั่นด้วย / (BUGS ข้อ 1411) */
+.tborient > .dvd-looks {
+  align-items: center;
+  gap: 14px;
+  padding: 0 6px;
+}
+.tborient > .dvd-looks button {
+  position: relative;
+  height: 27px;
+  padding: 1px 8px 0;
+  border: 0;
+  border-radius: 7px;
+}
+.tborient > .dvd-looks button:not(:hover, [aria-pressed="true"]) {
+  background: transparent;
+}
+.tborient > .dvd-looks button + button::before {
+  content: "/";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--txt3);
+  opacity: 0.55;
+  font-weight: 400;
+}
+.shelfhead-acts .dvd-case {
+  width: 18px;
+  height: 23px;
+}
+
 /* ปุ่มเลือกสีกล่อง สีโปร่งเห็นลายตารางข้างหลังครึ่งหนึ่ง */
 .dvd-cases {
   display: flex;
@@ -213,4 +276,71 @@
 }
 .dvd-out .dvd-cases {
   margin-left: 8px;
+}
+
+/* หน้าต่างบันทึกชั้นเป็นรูป dvd/ShotDialog.tsx (BUGS ข้อ 1399) */
+.shot-see {
+  height: clamp(338px, 100vh - 480px, 760px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  background: var(--panel);
+}
+.shot-see canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+.shot-size,
+.shot-own {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* ช่องของทุกแถวกว้างเท่ากัน ขอบซ้ายขวาตรงกัน (BUGS ข้อ 1399.7) */
+.shot .setrow > .seg,
+.shot-size {
+  width: 424px;
+  flex: none;
+}
+.shot .setrow > .seg button {
+  flex: 1 1 auto;
+}
+.shot-size > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.shot-own {
+  flex: none;
+}
+.shot-quality {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 424px;
+  flex: none;
+  padding-left: 9px;
+}
+.shot-quality b {
+  min-width: 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.shot-own .avnum {
+  width: 70px;
+  height: 38px;
+}
+.shot-see button {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+/* กำลังลากกล่องออกจากชั้น (BUGS ข้อ 1403) */
+.dvd-shelf.dragging,
+.dvd-shelf.dragging * {
+  cursor: grabbing;
 }

@@ -126,7 +126,7 @@ pub(crate) fn apply(
     }
     // ตัวเฝ้าโฟลเดอร์ข้ามไฟล์ต้นทางกับปลายทางของงานนี้จนงานจบ (BUGS ข้อ 312.1)
     let _own = crate::app::library::watch::own(&[&src, &target]);
-    let partial = PathBuf::from(format!("{}.partial", target.to_string_lossy()));
+    let partial = crate::app::long_path::beside(&target, ".partial");
     // จดไฟล์ .partial ลงทะเบียนไฟล์ทำค้าง ไฟดับหรือโปรแกรมพังกลางทาง เปิดครั้งหน้าลบให้ ไม่ค้างหลาย GB ข้างหนัง
     // ไฟล์ใหม่ทำเสร็จแล้วแต่ยังไม่ทันย้ายเข้าชื่อจริง ย้ายให้ (AUDIT-2026-12-12 ข้อ 14 · BUGS ข้อ 438.1)
     let mut tracked: Option<crate::app::inflight::Tracked> = None;

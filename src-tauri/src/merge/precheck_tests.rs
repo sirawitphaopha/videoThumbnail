@@ -103,12 +103,11 @@ fn other_movie_with_the_same_name_is_not_overwritten() {
 }
 
 #[test]
-fn path_leaves_room_for_partial() {
+fn longest_names_are_accepted() {
     let d = Path::new("D:\\");
-    let name = |n: usize| d.join(format!("{}.mkv", "a".repeat(n - 7)));
-    assert!(target_ready(d, &name(MAX_PATH_LEN - 8), "").is_ok());
-    let p = target_ready(d, &name(MAX_PATH_LEN - 7), "").unwrap_err();
-    assert_eq!(p.title, "ที่อยู่ไฟล์ยาวเกินไป");
+    // เดิมปฏิเสธที่ 252 ตัวเพราะเผื่อ .partial (BUGS ข้อ 1413.1)
+    let long = d.join(format!("{}.mkv", "a".repeat(251)));
+    assert!(target_ready(d, &long, "").is_ok());
 }
 
 #[test]

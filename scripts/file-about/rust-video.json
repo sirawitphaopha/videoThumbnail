@@ -3,7 +3,7 @@
     "say": [
       "เปิดตัวเล่น mpv สร้างหน้าต่างภาพ และส่งคำสั่งกับค่าให้มัน"
     ],
-    "words": 1274
+    "words": 1277
   },
   "src-tauri/src/video/mpvplay/peekwin.rs": {
     "say": [

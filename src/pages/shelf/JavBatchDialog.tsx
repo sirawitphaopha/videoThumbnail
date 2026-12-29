@@ -14,6 +14,7 @@ import { saveRows } from "./javBatchSave";
 import JavWebDialog from "./JavWebDialog";
 import JavVpnBanner from "./JavVpnBanner";
 import { BatchTable } from "./JavBatchTable";
+import JavMissDialog, { MissButton } from "./JavMissDialog";
 import { useJavBatch, type Row } from "./useJavBatch";
 
 export type { Row } from "./useJavBatch";
@@ -33,7 +34,7 @@ export default function JavBatchDialog(p: {
   const online = !!settings?.javOnlineEnabled;
 
   const b = useJavBatch({ open: p.open, movies: p.movies, map, online });
-  const { rows, setRows, step, fetchRow, setRunning } = b;
+  const { rows, setRows, step, setRunning } = b;
   const [view, setView] = useState<ImagesView>(null);
   /** การ์ดตรวจทานปกของเรื่องที่กดตั้งค่าปก เปิดซ้อนบนหน้าต่างนี้ ปิดแล้วอยู่ที่เดิม (BUGS ข้อ 410) */
   const [coverOf, setCoverOf] = useState<string | null>(null);
@@ -69,13 +70,14 @@ export default function JavBatchDialog(p: {
       actions={<BatchFoot b={b} onClose={p.onClose} onConfirm={() => void confirmAll()} />}
     >
       <JavVpnBanner online={online} />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
+      <div className="jbatch-top">
         <div className="small" style={{ color: "var(--txt2)" }}>
           {online
             ? "โหมดออนไลน์เปิดอยู่ ถามทุกเว็บพร้อมกัน Jav321 ถามต่อเมื่อได้รหัสภายใน หน่วงเวลาแยกตามเว็บให้เอง"
             : "โหมดออฟไลน์: แกะรหัสให้ก่อน (เปิดสวิตช์ด้านขวาเพื่ออนุญาตดึงข้อมูลจากเว็บ)"}
         </div>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, flex: "none" }}>
+          <MissButton b={b} />
           <span className="small" style={{ fontWeight: 600 }}>
             {online ? "ดึงจากเว็บ: เปิด" : "ดึงจากเว็บ: ปิด"}
           </span>
@@ -89,7 +91,8 @@ export default function JavBatchDialog(p: {
         step={step}
         onFindCast={setWebFor}
         onSetCover={setCoverOf}
-        onRefetch={(i) => void fetchRow(i, true)}
+        onRefetch={(i) => void b.refetch(i)}
+        onRename={(r) => b.miss.tell([r], true)}
         onSettings={
           p.onSettings
             ? () => {
@@ -118,6 +121,7 @@ export default function JavBatchDialog(p: {
           }
         />
       )}
+      <JavMissDialog b={b} />
       <ImagesViewer view={view} onChange={setView} />
       <CoverSetDialog
         rec={coverOf ? (rows.find((x) => x.cover?.code === coverOf)?.cover ?? null) : null}

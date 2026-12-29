@@ -326,13 +326,6 @@ pub async fn extract_start(
                 r.error = Some(format!("แยก {title} ไม่สำเร็จ พื้นที่ในไดรฟ์ {drive} ไม่พอ  ต้องการ {} แต่เหลือ {}  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", gb(want), gb(free)));
                 break;
             }
-            let partial = partial_of(&target, vobsub);
-            // ที่อยู่ยาวเกินที่ Windows รับ · บอกตรงสาเหตุก่อนเริ่ม (เดิมเครื่องมือหรือตัวย้ายล้มแล้วขึ้นว่าหาไฟล์ไม่เจอ ผู้ช่วยตรวจโค้ดเจอ · TECH-REVIEW ข้อ 16)
-            if partial.to_string_lossy().encode_utf16().count() > crate::cover::rename::MAX_PATH_LEN {
-                r.states[i] = "failed".into();
-                r.error = Some(format!("แยก {} ไม่สำเร็จ โฟลเดอร์ที่เก็บยาวเกินไป  กดเปลี่ยนที่เก็บเป็นโฟลเดอร์ที่สั้นกว่า แล้วลองใหม่  ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ", title_of(it)));
-                continue;
-            }
             taken.reserve(&target, vobsub);
             if renamed { r.renamed.push(format!("{} ใช้ชื่อ {}", title_of(it), target.file_name().unwrap_or_default().to_string_lossy())); }
             if let Some(mode) = mode_of(src_mkv, it) {

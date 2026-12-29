@@ -6,6 +6,7 @@ import { IcLike, LIKE_PINK } from "../../components/icons";
 import type { JavMeta, Movie } from "../../lib/api";
 import { fitInSlot, javSlot } from "../../lib/coverRatio";
 import { useGuessedCode } from "../../lib/javGuess";
+import { SamplePill } from "./javSample";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { studioBoth, studioName } from "../../lib/studioNames";
 import { Hl, SIZES } from "./common";
@@ -136,6 +137,7 @@ const JavBook = memo(function JavBook(p: BookProps & Omit<JavProps, "javMap"> & 
           ) : (
             <span className="javmeta-empty">ยังไม่มีข้อมูล</span>
           )}
+          <SamplePill m={m} />
         </div>
       }
     />

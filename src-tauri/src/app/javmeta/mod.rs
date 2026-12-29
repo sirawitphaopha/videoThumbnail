@@ -35,6 +35,7 @@ pub mod fetch_dlgetchu;
 pub mod fetch_extra;
 pub mod fetch_fanza;
 pub mod fetch_files;
+pub mod fetch_heydouga;
 pub mod fetch_hires;
 pub mod fetch_html;
 pub mod fetch_jav321;
@@ -220,6 +221,19 @@ impl JavMetaStore {
 
     pub fn list(&self) -> Vec<JavMeta> {
         self.items.lock_or_recover().map.values().cloned().collect()
+    }
+
+    /// ในคลังมีเรื่องของคำนำหน้านี้แล้วไหม MIDE-472 ดูจาก MIDE (BUGS ข้อ 1396.8)
+    pub fn knows_label(&self, code: &str) -> bool {
+        let label = |c: &str| c.rsplit_once('-').map(|(l, _)| l.to_ascii_uppercase());
+        let Some(want) = label(code) else {
+            return false;
+        };
+        self.items
+            .lock_or_recover()
+            .map
+            .values()
+            .any(|m| label(&m.code).as_ref() == Some(&want))
     }
 
     pub fn get(&self, movie_id: &str) -> Option<JavMeta> {

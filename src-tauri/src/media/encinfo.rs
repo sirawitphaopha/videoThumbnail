@@ -12,7 +12,9 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::AppHandle;
 
-use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
+use crate::app::tools::{
+    run_command_timeout, run_tool_timeout, tool_command, tool_succeeded, tools_dir,
+};
 
 #[derive(Serialize, Default, Clone, Debug, PartialEq)]
 pub struct EncInfo {
@@ -220,7 +222,11 @@ pub async fn flac_verify(app: AppHandle, path: String) -> Result<FlacCheck, Stri
             return Ok(FlacCheck { status: "unsupported".into(), detail: "ปุ่มนี้ตรวจได้เฉพาะไฟล์ .flac เพราะ FLAC ในไฟล์อื่น เช่น MKV ไม่มีหัวไฟล์ของ FLAC ให้ flac อ่าน".into(), secs: 0.0 });
         }
         let t0 = Instant::now();
-        let o = run_tool_timeout(&tools, "flac", [OsStr::new("-t"), p.as_os_str()], Duration::from_secs(3600))?;
+        // flac เปิดที่อยู่ยาวเกิน 259 ตัวเองไม่ได้ ส่งเนื้อไฟล์ทางท่อแทน (BUGS ข้อ 1413.1)
+        let file = std::fs::File::open(&p).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
+        let mut cmd = tool_command(&tools, "flac", ["-t", "-"]);
+        cmd.stdin(file);
+        let o = run_command_timeout(cmd, "flac", Duration::from_secs(3600))?;
         let (status, detail) = read_flac_test(tool_succeeded("flac", &o.status), &String::from_utf8_lossy(&o.stderr));
         Ok(FlacCheck { status, detail, secs: t0.elapsed().as_secs_f64() })
     }).await.map_err(|e| e.to_string())?

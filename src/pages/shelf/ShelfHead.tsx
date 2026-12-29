@@ -8,10 +8,13 @@ import {
 } from "lucide-react";
 import Dropdown from "../../components/Dropdown";
 import { IcCoverL, IcCoverM, IcCoverS, IcLink, IcTall, IcWide, Swap } from "../../components/icons";
+import { useRef, type ReactNode } from "react";
 import { Seg } from "../../components/ui";
 import type { JavView, Settings } from "../../lib/api";
 import type { CoverFilter } from "./common";
-import DisplayMenu from "./DisplayMenu";
+import DisplayMenu, { type OnlyPics } from "./DisplayMenu";
+import { useFolderEdge } from "./useFolderEdge";
+import { useWide } from "./useWide";
 
 const RefreshIcon = () => (
   <Swap
@@ -94,6 +97,9 @@ export default function ShelfHead({
   counts,
   scanning,
   onScan,
+  filters,
+  only,
+  looks,
 }: {
   /** คลังหนังผู้ใหญ่มีมุมมองสันกล่องเพิ่ม */
   adult: boolean;
@@ -108,40 +114,57 @@ export default function ShelfHead({
   counts: Record<CoverFilter, number> | null;
   scanning: boolean;
   onScan: () => void;
+  /** แถบกรองของคลังหนังผู้ใหญ่ มาอยู่แถวนี้เมื่อจอใหญ่ หน้าตาไม่มีกรอบเหมือนปุ่มอื่นในแถว (BUGS ข้อ 1409 1409.1) */
+  filters?: ReactNode;
+  /** ดูแค่รูป เฉพาะคลังหนังผู้ใหญ่ */
+  only?: OnlyPics;
+  /** ปุ่มหน้าตาชั้นของมุมมองสันกล่อง จอใหญ่อยู่แทนปุ่มปกตั้งปกนอนซึ่งใช้กับสันกล่องไม่ได้ (BUGS ข้อ 1411) */
+  looks?: ReactNode;
 }) {
+  const tabs = useRef<HTMLDivElement>(null);
+  useFolderEdge(tabs, useWide() && !!counts);
   return (
-    <div className={"topbar shelfhead solo" + (adult ? " three" : "")}>
-      {counts ? (
-        // แคบจนตัวหนังสือชนกัน (ปลดล็อกแล้วย่อหน้าต่างเล็กกว่า 1,280) เปลี่ยนเป็นดรอปดาวน์ ทั้งสองแบบอยู่ในกล่องเดียว สลับด้วย @container (BUGS ข้อ 1067)
-        <div className="shelffilterbox">
-          <div className="seg sm shelffilter" role="tablist" aria-label="กรองตามที่มาของปก" data-shelf-filter>
-            {FILTERS.map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                role="tab"
-                aria-selected={filter === v}
-                className={filter === v ? "on" : ""}
-                data-shelf-tab={v}
-                onClick={() => onFilter(v)}
-              >
-                {v === "linked" && <IcLink size={13} />}
-                {label} <b className="cnt">{counts[v]}</b>
-              </button>
-            ))}
+    <div className={"topbar shelfhead solo" + (adult ? " three" : "") + (filters ? " merged" : "")}>
+      <div className="shelfhead-main">
+        {counts ? (
+          // แคบจนตัวหนังสือชนกัน (ปลดล็อกแล้วย่อหน้าต่างเล็กกว่า 1,280) เปลี่ยนเป็นดรอปดาวน์ ทั้งสองแบบอยู่ในกล่องเดียว สลับด้วย @container (BUGS ข้อ 1067)
+          <div className="shelffilterbox">
+            <div
+              ref={tabs}
+              className="seg sm shelffilter"
+              role="tablist"
+              aria-label="กรองตามที่มาของปก"
+              data-shelf-filter
+            >
+              {FILTERS.map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === v}
+                  className={filter === v ? "on" : ""}
+                  data-shelf-tab={v}
+                  onClick={() => onFilter(v)}
+                >
+                  {v === "linked" && <IcLink size={13} />}
+                  {label} <b className="cnt">{counts[v]}</b>
+                </button>
+              ))}
+            </div>
+            <div className="shelffilter-dd" data-shelf-filter-dd>
+              <Dropdown
+                label="กรองตามที่มาของปก"
+                value={filter}
+                onChange={onFilter}
+                options={FILTERS.map(([value, label]) => ({ value, label: `${label} ${counts[value]}` }))}
+              />
+            </div>
           </div>
-          <div className="shelffilter-dd" data-shelf-filter-dd>
-            <Dropdown
-              label="กรองตามที่มาของปก"
-              value={filter}
-              onChange={onFilter}
-              options={FILTERS.map(([value, label]) => ({ value, label: `${label} ${counts[value]}` }))}
-            />
-          </div>
-        </div>
-      ) : (
-        <div />
-      )}
+        ) : (
+          !filters && <div />
+        )}
+        {filters}
+      </div>
       <Seg<JavView>
         small
         label="มุมมอง"
@@ -217,34 +240,36 @@ export default function ShelfHead({
         ]}
       />
       <div className="tborient">
-        <Seg
-          small
-          label="ดูปก"
-          disabledReason={view === "spine" ? "ใช้ได้ตอนดูแบบภาพปกหรือตาราง" : undefined}
-          value={orient}
-          onChange={(v) => onSet({ coverOrient: v })}
-          options={[
-            {
-              value: "tall",
-              label: (
-                <>
-                  <IcTall />
-                  ปกตั้ง
-                </>
-              ),
-            },
-            {
-              value: "wide",
-              label: (
-                <>
-                  <IcWide />
-                  ปกนอน
-                </>
-              ),
-            },
-          ]}
-        />
-        <DisplayMenu spine={view === "spine"} />
+        {looks ?? (
+          <Seg
+            small
+            label="ดูปก"
+            disabledReason={view === "spine" ? "ใช้ได้ตอนดูแบบภาพปกหรือตาราง" : undefined}
+            value={orient}
+            onChange={(v) => onSet({ coverOrient: v })}
+            options={[
+              {
+                value: "tall",
+                label: (
+                  <>
+                    <IcTall />
+                    ปกตั้ง
+                  </>
+                ),
+              },
+              {
+                value: "wide",
+                label: (
+                  <>
+                    <IcWide />
+                    ปกนอน
+                  </>
+                ),
+              },
+            ]}
+          />
+        )}
+        <DisplayMenu spine={view === "spine"} only={only} />
         {/* อ่านโฟลเดอร์ใหม่อยู่ข้างปุ่มการแสดงผล ท้ายแถวล่าง (BUGS ข้อ 178.16 "เอาไปไว้ปุ่มตั้งค่า") */}
         {scanning ? (
           <button

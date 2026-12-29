@@ -26,6 +26,82 @@ pub(crate) fn strip_fhd(s: &str) -> String {
     out
 }
 
+/// เดือนวันสี่หลัก 0101 ถึง 1231 · คนตั้งชื่อไฟล์ใส่วันที่โหลดไว้หน้ารหัส 1007mide472 (BUGS ข้อ 1396.8)
+pub(crate) fn is_month_day(d: &str) -> bool {
+    let two = |s: Option<&str>| s.and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
+    d.len() == 4
+        && d.bytes().all(|c| c.is_ascii_digit())
+        && (1..=12).contains(&two(d.get(..2)))
+        && (1..=31).contains(&two(d.get(2..)))
+}
+
+/// ตัดของที่คนหรือเว็บเติมติดกับรหัส เหลือรหัสที่ตัวจับอื่นอ่านได้ (BUGS ข้อ 1396.8)
+/// AVGLE_107608_SDDE-379 → SDDE-379 · 1007MIDE472 → MIDE472 · MIDE379FHD → MIDE379
+pub(crate) fn strip_glued(s: &str) -> String {
+    let mut t = s.trim_start();
+    if let Some(rest) = t.strip_prefix("AVGLE_") {
+        let n = rest.bytes().take_while(u8::is_ascii_digit).count();
+        if n > 0 && rest.as_bytes().get(n) == Some(&b'_') {
+            t = &rest[n + 1..];
+        }
+    }
+    // ต้องเป็นเดือนวัน ตามด้วยชื่อค่าย แล้วเลขติดกัน · 0826 ในชื่อเรื่องธรรมดาไม่โดนตัด
+    if let (Some(md), Some(rest)) = (t.get(..4), t.get(4..))
+        && is_month_day(md)
+    {
+        let label = rest.bytes().take_while(u8::is_ascii_alphabetic).count();
+        let num = rest.bytes().skip(label).take_while(u8::is_ascii_digit);
+        if (2..=6).contains(&label) && (3..=5).contains(&num.count()) {
+            t = rest;
+        }
+    }
+    let b = t.as_bytes();
+    let mut out = String::with_capacity(t.len());
+    let mut from = 0;
+    for (i, _) in t.match_indices("HD") {
+        let start = if i > from && b[i - 1] == b'F' {
+            i - 1
+        } else {
+            i
+        };
+        let digits = b[..start]
+            .iter()
+            .rev()
+            .take_while(|c| c.is_ascii_digit())
+            .count();
+        if start >= from && digits >= 3 && is_boundary_after(b, i + 2) {
+            out.push_str(&t[from..start]);
+            from = i + 2;
+        }
+    }
+    out.push_str(&t[from..]);
+    out
+}
+
+/// คลิปจากกล้องหรือมือถือ VID_20210611_180225_HSR_120 VID-20151101-WA0012 เลขข้างในไม่ใช่รหัส (BUGS ข้อ 1396.8)
+pub(crate) fn is_camera_name(s: &str) -> bool {
+    ["VID", "IMG", "PXL", "MVIMG"].iter().any(|w| {
+        s.trim_start()
+            .strip_prefix(w)
+            .and_then(|r| r.strip_prefix(['_', '-']))
+            .is_some_and(|r| r.bytes().take_while(u8::is_ascii_digit).count() >= 8)
+    })
+}
+
+/// หนังตะวันตกแบบ ค่าย.ปี.เดือน.วัน.ชื่อ ไม่มีรหัสแบบญี่ปุ่น เลขท้ายชื่อเป็นเลขแผ่นหรือรหัสตรวจไฟล์ (BUGS ข้อ 1396.8)
+/// SSIS-001.22.10.23.1080p หน้าวันที่เป็นรหัสอยู่แล้ว ไม่นับ
+pub(crate) fn is_dated_scene(s: &str) -> bool {
+    let p: Vec<&str> = s.trim_start().splitn(5, '.').collect();
+    let two = |x: &str| x.len() == 2 && x.bytes().all(|c| c.is_ascii_digit());
+    p.len() == 5
+        && p[0].bytes().any(|c| c.is_ascii_alphabetic())
+        && two(p[1])
+        && two(p[2])
+        && two(p[3])
+        && is_month_day(&format!("{}{}", p[2], p[3]))
+        && match_standard(p[0], true).is_none()
+}
+
 /// เลขของรหัสแบบ Javinizer ตัดศูนย์นำหน้าแล้วเติมให้ครบ 3 หลัก (SSIS-1 SSIS-0001 เป็น SSIS-001) · เลข 6 หลักแบบวันที่คงเดิม (DMM-070807)
 pub(crate) fn norm_num(raw: &str) -> String {
     if raw.len() >= 6 {

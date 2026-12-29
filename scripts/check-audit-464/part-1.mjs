@@ -78,7 +78,10 @@ const parts = ["JavParts.tsx", "JavEditFields.tsx", "useJavEdit.ts", "JavInfoHea
   .join("\n");
 // แถบกรองย้ายไป JavFilterBar.tsx (BUGS ข้อ 584.143)
 // ตัวเลือกกับการนับอยู่ useJavFilterOpts.ts (BUGS ข้อ 1012.1)
-const bar = rd("src/pages/shelf/JavFilterBar.tsx") + rd("src/pages/shelf/useJavFilterOpts.ts");
+const bar =
+  rd("src/pages/shelf/JavFilterBar.tsx") +
+  rd("src/pages/shelf/JavMore.tsx") +
+  rd("src/pages/shelf/useJavFilterOpts.ts");
 check(
   "ข้อ 70 หน้าต่างแก้ข้อมูลมีช่องความยาว คะแนน เรื่องย่อ และบันทึกแล้วข้อมูลเดิมไม่หาย",
   parts.includes("data-jav-nfo-fields") &&

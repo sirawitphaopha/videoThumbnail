@@ -3,8 +3,27 @@
 
 use super::*;
 
+/// FC2 ที่ต้นชื่อขาดเหลือ 2PPV-1234567 หรือ PPV-1234567 · รับเฉพาะหน้าชื่อกับเลข 6 ถึง 8 หลัก (BUGS ข้อ 1396.8)
+fn cut_fc2(s: &str) -> Option<ParsedCode> {
+    let t = s.trim_start();
+    let rest = t
+        .strip_prefix("2PPV")
+        .or_else(|| t.strip_prefix("PPV"))?
+        .trim_start_matches(['-', '_', ' ']);
+    let n = rest.bytes().take_while(u8::is_ascii_digit).count();
+    ((6..=8).contains(&n) && is_boundary_after(rest.as_bytes(), n)).then(|| ParsedCode {
+        code: format!("FC2-PPV-{}", &rest[..n]),
+        kind: "fc2".into(),
+        confidence: Confidence::Guess,
+        dmm_cid: None,
+    })
+}
+
 /// 1) FC2-PPV-1234567 หรือ FC2-1234567
 pub(super) fn match_fc2(s: &str) -> Option<ParsedCode> {
+    if let Some(r) = cut_fc2(s) {
+        return Some(r);
+    }
     let b = s.as_bytes();
     let mut i = 0;
     while i + 3 <= b.len() {
@@ -121,12 +140,16 @@ pub(super) fn match_mgs_numbered(s: &str) -> Option<ParsedCode> {
     None
 }
 
+/// ชื่อเว็บที่เขียนติดหน้ารหัสวันที่ได้ 1pondo022113_536 (BUGS ข้อ 1396.8)
+const DATE_SITES: &[&str] = &["1PONDO", "1PON", "CARIB", "CARIBPR", "CARIBBEANCOM"];
+
 /// 4) รหัสแบบวันที่ 6 หลัก-3 หลัก (Caribbeancom 010123-001 · 1Pondo 010123_001 คงตัวคั่นเดิม)
 pub(super) fn match_date_uncensored(s: &str) -> Option<ParsedCode> {
     let b = s.as_bytes();
     let mut i = 0;
     while i + 10 <= b.len() {
-        if is_boundary_before(b, i)
+        if (is_boundary_before(b, i)
+            || (s.is_char_boundary(i) && DATE_SITES.iter().any(|w| s[..i].ends_with(w))))
             && b[i..i + 6].iter().all(u8::is_ascii_digit)
             && matches!(b[i + 6], b'-' | b'_')
             && b[i + 7..i + 10].iter().all(u8::is_ascii_digit)
@@ -143,6 +166,65 @@ pub(super) fn match_date_uncensored(s: &str) -> Option<ParsedCode> {
             });
         }
         i += 1;
+    }
+    None
+}
+
+/// 2c) Heydouga สองชุดเลข ค่ายกับเรื่อง · heydouga4030-1642 hey-4030-1594 เป็น HEYDOUGA-4030-1642 (BUGS ข้อ 1396.8)
+/// HEY-034 เลขชุดเดียวเป็นรหัสของค่ายอื่น ไม่เข้าข้อนี้
+pub(super) fn match_heydouga(s: &str) -> Option<ParsedCode> {
+    let b = s.as_bytes();
+    let digits = |from: usize| b[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+    for (i, _) in s.match_indices("HEY") {
+        if !is_boundary_before(b, i) {
+            continue;
+        }
+        let mut j = i + if s[i..].starts_with("HEYDOUGA") { 8 } else { 3 };
+        if matches!(b.get(j), Some(b'-' | b'_' | b' ')) {
+            j += 1;
+        }
+        let shop = j;
+        if digits(shop) != 4 || !matches!(b.get(shop + 4), Some(b'-' | b'_')) {
+            continue;
+        }
+        j = shop + 5;
+        if s[j..].starts_with("PPV") {
+            j += 3;
+        }
+        let n = digits(j);
+        if (3..=5).contains(&n) && is_boundary_after(b, j + n) {
+            return Some(ParsedCode {
+                code: format!("HEYDOUGA-{}-{}", &s[shop..shop + 4], norm_num(&s[j..j + n])),
+                kind: "uncensored".into(),
+                confidence: Confidence::Exact,
+                dmm_cid: None,
+            });
+        }
+    }
+    None
+}
+
+/// 2d) รหัสที่มีขีดอยู่ในชื่อค่าย · S-Cute-453 เลขของเว็บค่ายเอง · MKD-S75 MKBD-S143 ตัว S เป็นส่วนของรหัส (BUGS ข้อ 1396.8)
+/// ชื่อค่าย S-Cute ในชื่อเรื่องที่มีรหัสอื่นอยู่แล้ว ต้องมีเลขตามติดด้วยขีดถึงจะนับ
+pub(super) fn match_scute_or_mkd(s: &str) -> Option<ParsedCode> {
+    let b = s.as_bytes();
+    for (word, kind) in [
+        ("S-CUTE-", "standard"),
+        ("MKD-S", "uncensored"),
+        ("MKBD-S", "uncensored"),
+    ] {
+        for (i, _) in s.match_indices(word) {
+            let d0 = i + word.len();
+            let n = b[d0..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if is_boundary_before(b, i) && (2..=4).contains(&n) && is_boundary_after(b, d0 + n) {
+                return Some(ParsedCode {
+                    code: s[i..d0 + n].to_string(),
+                    kind: kind.into(),
+                    confidence: Confidence::Exact,
+                    dmm_cid: None,
+                });
+            }
+        }
     }
     None
 }

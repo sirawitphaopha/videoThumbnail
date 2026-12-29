@@ -314,6 +314,18 @@ export const javApi = {
   /** รูปสันขนาดเล็กกับสีประจำเรื่องของชั้นกล่องดีวีดี · ครั้งแรกทำรูปใหม่ ครั้งต่อไปใช้ของเดิม (BUGS ข้อ 1382) */
   studioNames: () => call<Studio[]>("jav_studio_names"),
   spinePics: (codes: string[]) => call<SpinePic[]>("jav_spine_pics", { codes }),
+  /** เนื้อไฟล์รูปสันหลายไฟล์ในครั้งเดียว เรียงตามที่ขอ ไฟล์ที่อ่านไม่ได้เป็น null (BUGS ข้อ 1401) */
+  spinePack: async (files: string[]): Promise<(Blob | null)[]> => {
+    const all = await call<ArrayBuffer>("jav_spine_pack", { files }),
+      head = new DataView(all);
+    let at = 0;
+    return files.map(() => {
+      const from = at + 4,
+        size = head.getUint32(at, true);
+      at = from + size;
+      return size ? new Blob([new Uint8Array(all, from, size)], { type: "image/jpeg" }) : null;
+    });
+  },
   coverUpdate: (
     code: string,
     p: { chosen?: string; x?: number; w?: number; confirmed?: boolean; geo?: Geometry; keepOld?: boolean },

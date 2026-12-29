@@ -27,7 +27,7 @@ use crate::app::outfile::{
 };
 use crate::app::tools::{run_tool_timeout, tool_succeeded};
 use crate::cover::poster_image::{self as pi, Geometry};
-use crate::cover::rename::{self, MAX_PATH_LEN, RenameProblem};
+use crate::cover::rename::{self, RenameProblem};
 
 // ---------------------------------------------------------------- ที่เก็บสถานะของหน้า
 

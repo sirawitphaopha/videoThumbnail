@@ -7,6 +7,8 @@ export type View = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
+  /** วิธีวาดแทนการวาดทั้งฉาก ใช้ตอนของส่วนใหญ่นิ่ง (shelfStill.ts) */
+  over: (() => void) | null;
   /** ขอวาดหนึ่งเฟรม · เรียกซ้ำก่อนถึงเฟรมถัดไปวาดครั้งเดียว */
   draw(): void;
   /** จำนวนเฟรมที่วาดไปแล้ว ให้ตัวตรวจดูว่านิ่งจริง */
@@ -60,8 +62,9 @@ export function forget(scene: THREE.Object3D) {
   });
 }
 
-/** ผืนวาดเต็มกล่อง el · fit เรียกทุกครั้งที่กล่องเปลี่ยนขนาด */
-export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): View {
+/** ผืนวาดเต็มกล่อง el · fit เรียกทุกครั้งที่กล่องเปลี่ยนขนาด
+    still ภาพนิ่งสำหรับบันทึกเป็นไฟล์ คนเรียกตั้งขนาดผืนเอง ผืนไม่ตามขนาดกล่อง (shelfShot.ts) */
+export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void, still = false): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -76,7 +79,8 @@ export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): 
   scene.environment = env;
   let count = 0;
   const paint = () => {
-      renderer.render(scene, camera);
+      if (v.over) v.over();
+      else renderer.render(scene, camera);
       count++;
     },
     loop = frameLoop(paint);
@@ -84,6 +88,7 @@ export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): 
     scene,
     camera,
     renderer,
+    over: null,
     draw: loop.draw,
     frames: () => count,
     run: loop.run,
@@ -111,25 +116,32 @@ export function makeView(el: HTMLElement, fov: number, fit: (v: View) => void): 
     paint();
   };
   const ro = new ResizeObserver(size);
-  ro.observe(el);
+  if (!still) ro.observe(el);
   return v;
 }
 
 export type Lights = {
   /** ย้ายไฟไปส่องของที่อยู่รอบจุดนี้ · span คือครึ่งความกว้างของสิ่งที่ต้องมีเงา */
   over(x: number, y: number, span: number): void;
+  /** ความแรงของไฟทุกดวง 1 คือปกติ */
+  power(k: number): void;
 };
 /** ไฟหลักจากซ้ายบน มีเงา กับไฟเติมจากขวา
     ความแรงตั้งให้สีบนกล่องออกมาใกล้สีในรูปปก ไม่ซีดไม่มืด (วัดใน check-dvd-box.mjs) */
 export function addLights(scene: THREE.Scene, span: number, strength = 1): Lights {
-  scene.environmentIntensity = 0.42 * strength;
-  const key = new THREE.DirectionalLight(0xfff4ea, 1.9 * strength);
+  const key = new THREE.DirectionalLight(0xfff4ea);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.05;
-  const fill = new THREE.DirectionalLight(0xe6ecff, 0.45 * strength);
+  const fill = new THREE.DirectionalLight(0xe6ecff);
+  const power = (k: number) => {
+    scene.environmentIntensity = 0.42 * k;
+    key.intensity = 1.9 * k;
+    fill.intensity = 0.45 * k;
+  };
+  power(strength);
   fill.position.set(1, 0.2, 1);
   scene.add(key, key.target, fill);
   const over = (x: number, y: number, wide: number) => {
@@ -149,5 +161,5 @@ export function addLights(scene: THREE.Scene, span: number, strength = 1): Light
     key.shadow.map = null;
   };
   over(0, 0, span);
-  return { over };
+  return { over, power };
 }

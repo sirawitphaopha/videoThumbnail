@@ -57,7 +57,7 @@ try {
       ["grid", "ชั้น"],
       ["table", "ตาราง"],
     ]) {
-      await seg("มุมมอง", size[0] === "grid" ? 0 : 1);
+      await seg("มุมมอง", size[0] === "grid" ? 0 : 2); // อันกลางคือสันกล่อง (BUGS ข้อ 1385)
       for (const [k, sz] of ["เล็ก", "กลาง", "ใหญ่"].entries()) {
         await seg("ขนาดปก", k);
         const m = await measure(size[0] === "grid" ? "[data-shelf] .cover img" : ".lv .th");

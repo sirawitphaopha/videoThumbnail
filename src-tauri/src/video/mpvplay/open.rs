@@ -71,7 +71,8 @@ fn long_arg(p: &str) -> String {
 impl Mpv {
     /// ไฟล์ที่ mpv เปิดอยู่คือเรื่องนี้ไหม
     pub(crate) fn is_open(&self, movie: &str) -> bool {
-        self.get("path").as_deref() == Some(long_arg(movie).as_str())
+        self.get("path")
+            .is_some_and(|p| crate::app::long_path::same(&p, movie))
     }
     pub(crate) fn set(&self, name: &str, v: &str) -> Result<(), String> {
         let r = unsafe { (self.set_prop)(self.h, cs(name).as_ptr(), cs(v).as_ptr()) };

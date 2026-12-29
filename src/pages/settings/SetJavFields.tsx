@@ -42,6 +42,7 @@ export const JAV_SITES = [
   "AVEntertainment",
   "DLgetchu",
   "av-wiki",
+  "Heydouga",
 ];
 /** เว็บที่ให้แค่ปกความละเอียดสูง (fetch_hires.rs) ไม่อยู่ในรายชื่อเว็บต่อช่อง */
 export const HIRES_SITES = ["XCITY", "av-channel"];

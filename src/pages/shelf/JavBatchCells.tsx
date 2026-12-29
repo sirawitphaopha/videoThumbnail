@@ -1,13 +1,14 @@
 /* ช่องในแถวของหน้าต่างดึงข้อมูลจากรหัส แยกจาก JavBatchDialog.tsx ให้คอมโพเนนต์หลักไม่เกิน 200 บรรทัด (BUGS ข้อ 430) เนื้อเดิมไม่แก้ */
 import { useState, type Dispatch, type SetStateAction } from "react";
 import ThaiInput from "../../components/ThaiInput";
-import { IcCopy, IcLink, IcPaste, IcPoster, IcRefresh } from "../../components/icons";
+import { IbPencil, IcCopy, IcLink, IcPaste, IcPoster, IcRefresh } from "../../components/icons";
 import CtxMenu, { copyText } from "../../components/CtxMenu";
 import { L } from "../../lib/ctxLabels";
 import HoverBig from "../../components/HoverBig";
 import { EDITION_LABEL, chosenPath, infoApi, javApi, thumbUrl, type CoverRec } from "../../lib/api";
 import OnlineOffHint, { isOnlineOff } from "./OnlineOffHint";
 import JavFetchErr from "./JavFetchErr";
+import { SamplePill } from "./javSample";
 import type { ImagesView } from "../../components/ImagesViewer";
 import { CoverWait, InfoWait } from "./JavBatchWait";
 import { methodOf, TallPreview } from "../settings/coverParts";
@@ -46,9 +47,11 @@ export function realRes(video: string | null): { label: string; size: string } |
 export type Step = { code: string; source: string; n: number; total: number; t0: number };
 
 /** แก้รหัสหลังดึงแล้ว ข้อมูลกับปกของรหัสเดิมล้างทิ้ง ต้องดึงใหม่ ไม่เอาข้อมูลเรื่องเดิมไปลงรหัสใหม่ (AUDIT-2026-12-12 ข้อ 34 · BUGS ข้อ 450.7) */
-export function codeChanged(x: Row, v: string): Row {
+export function codeChanged(x: Row, v: string, confidence: Row["confidence"] = "none"): Row {
   const keep = !x.meta || !v.trim() || sameCode(x.meta.code, v);
-  return keep ? { ...x, code: v } : { ...x, code: v, meta: null, cover: null, err: "" };
+  // พิมพ์รหัสเองแล้ว ผลเก่าที่บอกว่าหาไม่เจอเป็นของรหัสเดิม
+  const next = { ...x, code: v, confidence, err: "" };
+  return keep ? next : { ...next, meta: null, cover: null };
 }
 
 export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispatch<SetStateAction<Row[]>> }) {
@@ -56,7 +59,8 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
   // คลิกขวาที่ช่องรหัส เมนูกลางของโปรแกรม คัดลอก วาง แกะใหม่ (BUGS ข้อ 584.8 พี่กัน "รหัสที่แกะได้ ต้องแก้ไขได้ คลิกขวาคัดลอกได้")
   // โปรแกรมปิดเมนูคลิกขวาของเบราว์เซอร์ทั้งโปรแกรม (BUGS ข้อ 203.78) ช่องนี้จึงต้องมีเมนูของตัวเอง
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
-  const setCode = (v: string) => setRows((prev) => prev.map((x, k) => (k === i ? codeChanged(x, v) : x)));
+  const setCode = (v: string, sure?: Row["confidence"]) =>
+    setRows((prev) => prev.map((x, k) => (k === i ? codeChanged(x, v, sure) : x)));
   return (
     <td>
       <div
@@ -68,12 +72,19 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
         title="แก้รหัสได้ คลิกขวาเพื่อคัดลอกหรือวาง"
         data-jav-code
       >
-        <ThaiInput className="jcode-in" label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={setCode} />
+        <ThaiInput className="jcode-in" label={`รหัสของ ${r.movie.name}`} value={r.code} onChange={(v) => setCode(v)} />
       </div>
       <div style={{ marginTop: 3 }} className="jedit">
         <span className={"javpill " + (r.confidence === "exact" ? "ok" : "warn")}>
-          {r.confidence === "exact" ? "แม่นยำ" : r.confidence === "guess" ? "เดาจากชื่อ" : "กรอกเอง"}
+          {!r.code.trim()
+            ? "อ่านไม่ออก"
+            : r.confidence === "exact"
+              ? "แม่นยำ"
+              : r.confidence === "guess"
+                ? "ไม่แน่ใจ เดาจากชื่อ"
+                : "กรอกเอง"}
         </span>
+        <SamplePill m={r.movie} />
         {/* ป้ายรุ่นจากชื่อไฟล์ สีเขียวหัวเป็ด ต่างจากป้ายแม่นยำสีเขียวอ่อน ไม่เซ็นเซอร์กับหลุดคงสีเดิม (BUGS ข้อ 584.8 พี่กัน "recude mosaic ใส่สีให้ตา่าง") */}
         {/* ความละเอียดจริงของไฟล์ ป้ายความละเอียดจากชื่อไฟล์ไม่ขึ้นซ้ำเมื่อรู้ค่าจริงแล้ว (ข้อ 584.27) */}
         {(() => {
@@ -136,7 +147,7 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
                 icon: <IcRefresh size={15} />,
                 run: () =>
                   void javApi.parseCode(r.movie.name + "." + r.movie.ext).then((p) => {
-                    if (p.code) setCode(p.code);
+                    if (p.code) setCode(p.code, p.confidence);
                     else toast({ kind: "warn", title: "แกะรหัสจากชื่อไฟล์ไม่ได้" });
                   }),
               },
@@ -154,11 +165,14 @@ export function InfoCell({
   step,
   onSettings,
   onFindCast,
+  onRename,
 }: {
   r: Row;
   mode: "romaji" | "kanji" | "both";
   step: Step | null;
   onSettings?: () => void;
+  /** เปิดหน้าต่างเตือนของแถวนี้ ให้เปลี่ยนชื่อไฟล์ (BUGS ข้อ 1398) */
+  onRename: () => void;
   /** เปิด JavLibrary ในหน้าต่างเว็บที่หน้าเรื่องนี้ เติมชื่อนักแสดงที่ตัวดึงอัตโนมัติเอามาไม่ได้ (BUGS ข้อ 584.7) */ onFindCast?: () => void;
 }) {
   return (
@@ -169,7 +183,7 @@ export function InfoCell({
         isOnlineOff(r.err) ? (
           <OnlineOffHint err={r.err} onSettings={onSettings} />
         ) : (
-          <JavFetchErr err={r.err} />
+          <JavFetchErr err={r.err} onRename={onRename} />
         )
       ) : r.meta ? (
         <>
@@ -234,6 +248,14 @@ export function InfoCell({
             </div>
           )}
         </>
+      ) : !r.code.trim() ? (
+        <span className="jerr-head">
+          <span className="toolbad">อ่านรหัสจากชื่อไฟล์ไม่ออก</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onRename} data-jav-miss-open="unread">
+            <IbPencil size={12} />
+            เปลี่ยนชื่อไฟล์
+          </button>
+        </span>
       ) : (
         <span className="small" style={{ color: "var(--txt3)" }}>
           ยังไม่ได้ดึง

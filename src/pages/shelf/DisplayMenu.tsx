@@ -1,5 +1,5 @@
 /* ปุ่มการแสดงผลท้ายแถวบนของชั้นวาง · แยกจาก ShelfPage.tsx ตอนจัดบรรทัด (BUGS ข้อ 873) */
-import { lazy, Suspense, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { SlidersHorizontal as LuSlidersHorizontal } from "lucide-react";
 import { Swap } from "../../components/icons";
 import { Switch } from "../../components/ui";
@@ -7,13 +7,10 @@ import { useClickOutside, useEscClose } from "../../lib/popup";
 import { dropStyle, sideStyle, useDropPlacement, useSideFit } from "../../lib/popupFit";
 import { useSettings } from "../../lib/settings";
 
-/** รายชื่อสีกับหน้าตาชั้นอยู่กับโค้ดสามมิติ โหลดเฉพาะตอนดูเป็นสันกล่อง */
-const CasePick = lazy(() => import("./dvd/CasePick")),
-  LookPick = lazy(() => import("./dvd/LookPick"));
-
 /* ---------- กล่องการแสดงผล (ต้นแบบบรรทัด 497–508) · ค่าเดียวกับหน้าตั้งค่า ---------- */
-/** spine ดูเป็นสันกล่องอยู่ มีแถวเลือกหน้าตาชั้นกับสีกล่องเพิ่ม */
-export default function DisplayMenu({ spine }: { spine?: boolean }) {
+/** spine ดูเป็นสันกล่องอยู่ ดูแค่รูปใช้ไม่ได้ */
+export type OnlyPics = { on: boolean; set: (on: boolean) => void };
+export default function DisplayMenu({ spine, only }: { spine?: boolean; only?: OnlyPics }) {
   const { settings, update } = useSettings();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -68,6 +65,17 @@ export default function DisplayMenu({ spine }: { spine?: boolean }) {
             ...dropStyle(place),
           }}
         >
+          {only && (
+            // สันกล่องไม่มีข้อความให้ซ่อน (BUGS ข้อ 1408)
+            <div
+              className="setrow"
+              title={spine ? "ใช้ได้ตอนดูแบบภาพปกหรือตาราง" : "ซ่อนข้อความ แสดงเฉพาะรูปปก"}
+              data-only-pics
+            >
+              <div className="lbl">ดูแค่รูป</div>
+              <Switch on={only.on && !spine} disabled={spine} onChange={only.set} label="ดูแค่รูป" />
+            </div>
+          )}
           <div className="setrow">
             <div className="lbl">ชื่อไฟล์ใต้ปก</div>
             <Switch on={settings.showNames} onChange={(v) => update({ showNames: v })} label="ชื่อไฟล์ใต้ปก" />
@@ -86,18 +94,6 @@ export default function DisplayMenu({ spine }: { spine?: boolean }) {
             <div className="lbl">จุดสีบอกสภาพไฟล์</div>
             <Switch on={settings.showDots} onChange={(v) => update({ showDots: v })} label="จุดสีบอกสภาพไฟล์" />
           </div>
-          {spine && (
-            <Suspense fallback={null}>
-              <div className="setrow dvd-lookrow">
-                <div className="lbl">หน้าตาชั้น</div>
-                <LookPick />
-              </div>
-              <div className="setrow dvd-caserow">
-                <div className="lbl">สีกล่อง</div>
-                <CasePick />
-              </div>
-            </Suspense>
-          )}
         </div>
       )}
     </div>

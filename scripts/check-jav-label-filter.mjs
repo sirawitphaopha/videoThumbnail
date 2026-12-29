@@ -19,10 +19,11 @@ const read = (p) => {
 };
 
 // ตัวเลือกกับการนับย้ายไป useJavFilterOpts.ts (BUGS ข้อ 1012.1) · จัดบรรทัดแล้วแตกบรรทัด ยุบก่อนค้น
-const bar = (read("src/pages/shelf/JavFilterBar.tsx") + read("src/pages/shelf/useJavFilterOpts.ts")).replace(
-  /\s+/g,
-  " ",
-);
+const bar = (
+  read("src/pages/shelf/JavFilterBar.tsx") +
+  read("src/pages/shelf/JavMore.tsx") +
+  read("src/pages/shelf/useJavFilterOpts.ts")
+).replace(/\s+/g, " ");
 const card = read("src/pages/shelf/JavParts.tsx");
 const shelf = read("src/pages/shelf/useJavShelf.ts").replace(/\s+/g, " "); // จัดบรรทัดด้วย Prettier แล้ว รายการแตกบรรทัด
 const page = read("src/pages/shelf/ShelfDetail.tsx");
@@ -90,7 +91,7 @@ const checks = [
     "ตัวกรองเทียบซีรีส์แบบไม่สนตัวพิมพ์",
     /f\.series && \(x\?\.series \?\? ""\)\.trim\(\)\.toLowerCase\(\) !== f\.series\.toLowerCase\(\)/.test(shelf),
   ],
-  ["ช่องค้นหาค้นป้ายกับซีรีส์ด้วย", /x\.studio, x\.label, x\.series/.test(shelf)],
+  ["ช่องค้นหาค้นป้ายกับซีรีส์ด้วย", /studioWords\(x\.studio\), x\.label, x\.series/.test(shelf)],
   [
     "หน้ารายละเอียดมีปุ่มป้าย กดแล้วกรอง",
     /data-jav-chip-label/.test(card) && /onClick=\{\(\) => p\.onFilterLabel\?\.\(meta\.label\)\}/.test(card),
@@ -99,10 +100,7 @@ const checks = [
     "หน้ารายละเอียดมีปุ่มซีรีส์ กดแล้วกรอง",
     /data-jav-chip-series/.test(card) && /onClick=\{\(\) => p\.onFilterSeries\?\.\(meta\.series\)\}/.test(card),
   ],
-  [
-    "ป้ายชื่อเดียวกับค่ายไม่ขึ้นซ้ำ",
-    /meta\.label\.trim\(\)\.toLowerCase\(\) !== meta\.studio\.trim\(\)\.toLowerCase\(\)/.test(card),
-  ],
+  ["ป้ายชื่อเดียวกับค่ายไม่ขึ้นซ้ำ", /studioKey\(meta\.label\) !== studioKey\(meta\.studio\)/.test(card)],
   [
     "ปุ่มทั้งสามมีคำนำหน้า ค่าย ป้าย ซีรีส์",
     ["ค่าย", "ป้าย", "ซีรีส์"].every((k) => card.includes(`<span className="javchip-k">${k}</span>`)),

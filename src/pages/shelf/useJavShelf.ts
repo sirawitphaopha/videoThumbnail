@@ -12,6 +12,7 @@ import { soundMatch } from "../../lib/phonetic";
 import { canonName } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import { webReading } from "../../lib/webReading";
+import { isSample } from "./javSample";
 import type { JavFilter } from "./JavFilterBar";
 import { passWords, useFilmWords, wordsOf } from "../../lib/poses/filmWords";
 import { studioKey, studioWords } from "../../lib/studioNames";
@@ -33,9 +34,17 @@ type Args = {
 };
 
 /** ผ่านตัวกรองคลังหนังผู้ใหญ่ไหม · ปีเทียบสี่ตัวแรกของวันออก (เว็บส่งแบบ 2024-05-17) เรื่องที่ไม่มีวันออกไม่ผ่านตอนเลือกปี */
-export function passJav(x: JavMeta | undefined, f: JavFilter, mode: Args["javNameMode"], favs: string[]): boolean {
+export function passJav(
+  m: Movie,
+  x: JavMeta | undefined,
+  f: JavFilter,
+  mode: Args["javNameMode"],
+  favs: string[],
+): boolean {
   if (f.state === "has" && !x) return false;
-  if (f.state === "none" && x) return false;
+  // ตัวอย่างหนังไม่นับว่ารอดึงข้อมูล (BUGS ข้อ 1397.6)
+  if (f.state === "none" && (x || isSample(m))) return false;
+  if (f.state === "sample" && !isSample(m)) return false;
   if (f.actress && !(x?.actresses ?? []).some((a) => actressLabel(a, mode) === f.actress)) return false;
   if (f.favOnly && !(x?.actresses ?? []).some((a) => isFavActress(favs, actressLabel(a, mode)))) return false;
   // ค่ายเทียบแบบไม่สนตัวพิมพ์ (BUGS ข้อ 424) และไม่สนว่าเว็บเขียนภาษาไหน (BUGS ข้อ 1386)
@@ -103,7 +112,7 @@ export function useJavShelf({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- javTags ไม่ได้อ่านตรง ๆ แต่ shownTags ใช้ค่าตั้งแท็กชุดนี้ เปลี่ยนแล้วต้องคิดใหม่
   }, [inScope, query, adult, jav, javTags, profiles]);
   const javFiltered = useMemo(
-    () => (adult ? found.items.filter((m) => passJav(jav[m.id], javFilter, javNameMode, javFavs)) : found.items),
+    () => (adult ? found.items.filter((m) => passJav(m, jav[m.id], javFilter, javNameMode, javFavs)) : found.items),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- passJav ใช้ค่าตั้งแท็กเหมือนกัน
     [adult, found.items, jav, javFilter, javNameMode, javFavs, javTags],
   );

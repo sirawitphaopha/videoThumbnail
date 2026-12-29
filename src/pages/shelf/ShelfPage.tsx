@@ -2,10 +2,12 @@
    แถบบน ที่อยู่โฟลเดอร์ ค้นหา เรียง อ่านโฟลเดอร์ใหม่ · หัวชั้น ภาพปก/ตาราง เล็ก/กลาง/ใหญ่ การแสดงผล
    ชั้นไม้ แถวละกี่เรื่องคิดจากความกว้างจริง · ตารางกดหัวคอลัมน์เรียง · แผงรายละเอียด การ์ดสถานะทุกแบบ ปุ่ม 6 ปุ่ม
    ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง เปิดเล่นไม่ได้ · กำลังอ่านมีโครงจาง ปกขึ้นทีละเรื่อง */
+import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { requestSettingsSec } from "../../lib/drives";
 import JavBatchDialog from "./JavBatchDialog";
-import { JavFilterBar } from "./JavFilterBar";
+import { FetchBtn, LibraryActs } from "./JavFilterActs";
+import { JavFilterBar, type JavBarProps } from "./JavFilterBar";
 import JavRenameDialog from "./JavRenameDialog";
 import ShelfDetail from "./ShelfDetail";
 import ShelfHead from "./ShelfHead";
@@ -13,8 +15,13 @@ import ShelfNotices from "./ShelfNotices";
 import ShelfStatusBar from "./ShelfStatusBar";
 import ShelfTop from "./ShelfTop";
 import { shelfView } from "./shelfView";
+import { useWide } from "./useWide";
 import { useShelfPage, type ShelfProps } from "./useShelfPage";
 import YearRail from "./YearRail";
+
+/** รายชื่อสีกับหน้าตาชั้นอยู่กับโค้ดสามมิติ โหลดเฉพาะตอนดูเป็นสันกล่อง */
+const CasePick = lazy(() => import("./dvd/CasePick")),
+  LookPick = lazy(() => import("./dvd/LookPick"));
 
 export default function ShelfPage(p: ShelfProps) {
   const sh = useShelfPage(p);
@@ -58,9 +65,71 @@ export default function ShelfPage(p: ShelfProps) {
     low,
     pathText,
   } = sh;
+  // จอใหญ่ตัวกรองอยู่แถวเดียวกับปุ่มมุมมอง งานทั้งคลังอยู่แถบชื่อ ข้างบนจึงเหลือสองแถว (BUGS ข้อ 1409)
+  const wide = useWide(),
+    hasBar = adult && scopeFolders.length > 0,
+    spine = view === "spine",
+    looks = spine && (
+      <Suspense fallback={<div />}>
+        <LookPick />
+      </Suspense>
+    ),
+    cases = spine && (
+      <Suspense fallback={null}>
+        <CasePick />
+      </Suspense>
+    ),
+    bar: JavBarProps = {
+      spineTools: spine && (
+        <>
+          {looks}
+          {cases}
+        </>
+      ),
+      movies: movies,
+      grid: view === "grid",
+      onShot: view === "spine" && list.length ? () => sh.setShot(true) : undefined,
+      filter: javFilter,
+      onChange: setJavFilter,
+      importing: importingNfo,
+      onOpenBatch: () => setBatchMovies(list.length ? list : movies),
+      onOpenRename: () => setRenameMovies(list.length ? list : movies),
+      onImportAll: async () => {
+        setImportingNfo(true);
+        let ok = 0;
+        for (const m of movies) {
+          try {
+            if (await jav.importNfo(m.id, m.path)) ok++;
+          } catch {
+            /* ข้ามเรื่องที่อ่านไม่ได้ */
+          }
+        }
+        setImportingNfo(false);
+        toast({
+          kind: ok > 0 ? "ok" : "info",
+          title: ok > 0 ? `นำเข้า .nfo แล้ว ${ok} เรื่อง` : "ไม่พบไฟล์ .nfo ในโฟลเดอร์",
+        });
+      },
+    };
   return (
     <>
-      {ttl && createPortal(<ShelfTop p={p} sh={sh} />, ttl)}
+      {ttl &&
+        createPortal(
+          <ShelfTop
+            p={p}
+            sh={sh}
+            acts={
+              wide && hasBar ? (
+                <>
+                  <LibraryActs p={bar} />
+                  <FetchBtn p={bar} />
+                  {cases}
+                </>
+              ) : undefined
+            }
+          />,
+          ttl,
+        )}
       <ShelfHead
         adult={adult}
         view={view}
@@ -73,36 +142,11 @@ export default function ShelfPage(p: ShelfProps) {
         counts={movies.length > 0 ? counts : null}
         scanning={scanning}
         onScan={scan}
+        only={adult ? { on: onlyImages, set: setOnlyImages } : undefined}
+        looks={(wide && hasBar && looks) || undefined}
+        filters={wide && hasBar ? <JavFilterBar {...bar} wide /> : undefined}
       />
-      {adult && scopeFolders.length > 0 && (
-        <JavFilterBar
-          movies={movies}
-          onlyImages={onlyImages}
-          onOnlyImages={() => setOnlyImages((v) => !v)}
-          grid={view === "grid"}
-          filter={javFilter}
-          onChange={setJavFilter}
-          importing={importingNfo}
-          onOpenBatch={() => setBatchMovies(list.length ? list : movies)}
-          onOpenRename={() => setRenameMovies(list.length ? list : movies)}
-          onImportAll={async () => {
-            setImportingNfo(true);
-            let ok = 0;
-            for (const m of movies) {
-              try {
-                if (await jav.importNfo(m.id, m.path)) ok++;
-              } catch {
-                /* ข้ามเรื่องที่อ่านไม่ได้ */
-              }
-            }
-            setImportingNfo(false);
-            toast({
-              kind: ok > 0 ? "ok" : "info",
-              title: ok > 0 ? `นำเข้า .nfo แล้ว ${ok} เรื่อง` : "ไม่พบไฟล์ .nfo ในโฟลเดอร์",
-            });
-          }}
-        />
-      )}
+      {hasBar && !wide && <JavFilterBar {...bar} wide={false} />}
       {/* คลังหนังผู้ใหญ่ แผงรายละเอียดทับบนคลัง คลังไม่ต้องจัดแถวใหม่ตอนเปิดปิด (BUGS ข้อ 1023) */}
       <div className={"content" + (adult ? " over" : "")}>
         {byDay && <YearRail wrap={wrapRef} />}

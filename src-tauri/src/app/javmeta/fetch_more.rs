@@ -12,7 +12,7 @@ use super::fetch_uncensored::{
     D2PASS, fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail,
     parse_tokyohot_search,
 };
-use super::{JavMeta, pace};
+use super::{JavMeta, fetch_heydouga, pace};
 use crate::app::lock::LockExt;
 
 /// ตัวดึงของเว็บหนึ่ง · Send Sync เพื่อถามหลายเว็บพร้อมกันได้ (BUGS ข้อ 941 ข้อ 1.5 ในแผน)
@@ -42,6 +42,7 @@ pub fn first_site_names(kind: &str, code: &str) -> Vec<&'static str> {
         "uncensored" if date_code(code, '-') => vec!["Caribbeancom"],
         "uncensored" if date_code(code, '_') => vec!["1Pondo"],
         "uncensored" if tokyohot_code(code) => vec!["Tokyo-Hot"],
+        "uncensored" if fetch_heydouga::page_url(code).is_some() => vec!["Heydouga"],
         _ => vec![],
     }
 }
@@ -102,6 +103,12 @@ pub(super) fn first_sources<'a>(
                     }
                 }
                 Err(why.join(" · "))
+            }),
+            "Heydouga" => Box::new(move || {
+                let url = fetch_heydouga::page_url(code)
+                    .ok_or_else(|| format!("Heydouga อ่านเลขเรื่องจาก {code} ไม่ได้"))?;
+                let html = pace::call("Heydouga", || get(&url, proxy))?;
+                fetch_heydouga::parse(&html, movie_id, code)
             }),
             "Tokyo-Hot" => Box::new(move || {
                 let q = code.to_ascii_lowercase();

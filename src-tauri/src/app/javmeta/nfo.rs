@@ -10,7 +10,7 @@ use super::{Actress, JavMeta};
 
 /// ที่อยู่ไฟล์ .nfo ข้างไฟล์หนัง เช่น E:\Adult\SSIS-001.mkv -> E:\Adult\SSIS-001.nfo
 pub fn nfo_path_for(movie_path: &Path) -> PathBuf {
-    movie_path.with_extension("nfo")
+    crate::app::long_path::with_tail(movie_path, ".nfo")
 }
 
 /// อ่าน XML ของไฟล์ .nfo เข้าเป็น JavMeta

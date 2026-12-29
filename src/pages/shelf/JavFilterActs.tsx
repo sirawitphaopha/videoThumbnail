@@ -1,23 +1,26 @@
-/* ปุ่มท้ายแถบกรองคลังหนังผู้ใหญ่ ดูแค่รูป นำเข้า .nfo ตั้งชื่อ ดึงข้อมูล กับปุ่มเรียงในดรอปดาวน์ · แยกจาก JavFilterBar.tsx (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน */
-import { IbPencil, IcDownload, IcFile, IcPoster } from "../../components/icons";
+/* ปุ่มท้ายแถบกรองคลังหนังผู้ใหญ่ นำเข้า .nfo ตั้งชื่อ ดึงข้อมูล กับปุ่มเรียงในดรอปดาวน์ · แยกจาก JavFilterBar.tsx (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน */
+import { IbPencil, IbSave, IcDownload, IcFile } from "../../components/icons";
+import { useJavMeta } from "../../lib/javMeta";
 import type { JavBarProps } from "./JavFilterBar";
+import { isSample } from "./javSample";
 import type { FilterSort } from "./useJavFilterOpts";
 
-/** noData เรื่องที่ยังไม่มีข้อมูล */
-export function JavFilterActs({ p, noData }: { p: JavBarProps; noData: number }) {
+/** งานทั้งคลังที่ใช้ไม่บ่อย จอใหญ่อยู่แถบบน จอเล็กอยู่ในปุ่มเพิ่มเติม (BUGS ข้อ 1404) */
+export function LibraryActs({ p }: { p: JavBarProps }) {
   return (
-    // จอ 2K แถวปุ่มนี้กว้างเท่าแผงรายละเอียด ขอบซ้ายตรงกัน (BUGS ข้อ 875)
-    <div className="javbar-acts">
-      <button
-        type="button"
-        className={p.onlyImages ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
-        aria-pressed={p.onlyImages}
-        title="ซ่อนข้อความ แสดงเฉพาะรูปปก"
-        onClick={p.onOnlyImages}
-      >
-        <IcPoster size={14} />
-        ดูแค่รูป
-      </button>
+    <>
+      {p.onShot && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          title="บันทึกชั้นที่เห็นอยู่เป็นไฟล์รูป เลือกทรงและขนาดได้"
+          onClick={p.onShot}
+          data-shelf-shot
+        >
+          <IbSave size={14} />
+          บันทึกชั้นเป็นรูป
+        </button>
+      )}
       {/* ปุ่มที่กดไม่ได้จางและบอกเหตุผล (BUGS ข้อ 369.6) */}
       <button
         type="button"
@@ -43,25 +46,33 @@ export function JavFilterActs({ p, noData }: { p: JavBarProps; noData: number })
         <IbPencil size={14} />
         ตั้งชื่อตามรหัส
       </button>
-      <button
-        type="button"
-        className={"btn btn-sm " + (p.movies.length === 0 ? "btn-wait" : "btn-main")}
-        aria-disabled={p.movies.length === 0 || undefined}
-        title={
-          p.movies.length === 0
-            ? "ยังไม่มีเรื่องในคลังนี้"
-            : `ยังไม่มีข้อมูล ${noData} จาก ${p.movies.length} เรื่อง หน้าต่างเลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล`
-        }
-        onClick={() => {
-          if (p.movies.length) p.onOpenBatch();
-        }}
-        data-jav-open-batch
-      >
-        {/* ลูกศรลงแบบปุ่มดึงในหน้าต่างดึงข้อมูล ไม่ใช่แว่นขยาย (BUGS ข้อ 584.31 พี่กัน "เปลี่ยน icon") */}
-        <IcDownload size={14} />
-        ดึงข้อมูลจากรหัส ({noData})
-      </button>
-    </div>
+    </>
+  );
+}
+
+export function FetchBtn({ p }: { p: JavBarProps }) {
+  const { map } = useJavMeta(),
+    // เรื่องที่ยังไม่มีข้อมูล นิยามเดียวกับตัวกรองสถานะ ยังไม่มีข้อมูล (useJavShelf.ts) เลขบนปุ่มดึงนับเฉพาะพวกนี้ (BUGS ข้อ 584.41)
+    noData = p.movies.filter((m) => !map[m.id] && !isSample(m)).length;
+  return (
+    <button
+      type="button"
+      className={"btn btn-sm " + (p.movies.length === 0 ? "btn-wait" : "btn-main")}
+      aria-disabled={p.movies.length === 0 || undefined}
+      title={
+        p.movies.length === 0
+          ? "ยังไม่มีเรื่องในคลังนี้"
+          : `ยังไม่มีข้อมูล ${noData} จาก ${p.movies.length} เรื่อง หน้าต่างเลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล`
+      }
+      onClick={() => {
+        if (p.movies.length) p.onOpenBatch();
+      }}
+      data-jav-open-batch
+    >
+      {/* ลูกศรลงแบบปุ่มดึงในหน้าต่างดึงข้อมูล ไม่ใช่แว่นขยาย (BUGS ข้อ 584.31 พี่กัน "เปลี่ยน icon") */}
+      <IcDownload size={14} />
+      ดึงข้อมูลจากรหัส ({noData})
+    </button>
   );
 }
 

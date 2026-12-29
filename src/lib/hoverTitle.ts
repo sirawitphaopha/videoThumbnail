@@ -26,6 +26,13 @@ function place() {
     y = my + 20;
   if (x + r.width > innerWidth - gap) x = Math.max(gap, mx - 12 - r.width);
   if (y + r.height > innerHeight - gap) y = Math.max(gap, my - 12 - r.height);
+  // มีของที่ห้ามบัง เช่นหน้าปกที่ดึงออกจากชั้น วางใต้ของนั้น ไม่พอที่วางเหนือ (BUGS ข้อ 1399.9)
+  const keep = document.querySelector("[data-hclear]")?.getBoundingClientRect();
+  if (keep && x < keep.right && x + r.width > keep.left && y < keep.bottom && y + r.height > keep.top) {
+    x = Math.max(gap, Math.min(keep.left, innerWidth - gap - r.width));
+    y = keep.bottom + gap;
+    if (y + r.height > innerHeight - gap) y = Math.max(gap, keep.top - gap - r.height);
+  }
   tip.style.left = `${Math.round(x)}px`;
   tip.style.top = `${Math.round(y)}px`;
 }

@@ -2,7 +2,7 @@
 // สลับสวิตช์แล้วคืนค่าเดิมให้ · node scripts/check-days-live.mjs [ไฟล์ภาพแถบปี] ถ่ายเฉพาะแถบขวาแคบ ๆ
 import { writeFileSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
-const c = await connect({ guard: false });
+const c = await connect(); // เปลี่ยนมุมมอง ตัวเฝ้าคืนให้ตอนจบ
 let bad = 0;
 const check = (name, ok, got) => {
   if (!ok) bad++;
@@ -20,12 +20,16 @@ const wheel = async (dy) => {
 };
 
 await js(
-  `document.querySelector('button.nav[aria-label="คลังหนังผู้ใหญ่"]').click(); await W(700); document.querySelector('[data-pageslot="adult"] [data-detailclose]')?.click(); await W(300); return 0;`,
+  `document.querySelector('button.nav[aria-label="คลังหนังผู้ใหญ่"]').click(); await W(700); document.querySelector('[data-pageslot="adult"] [data-detailclose]')?.click(); await W(300); [...document.querySelectorAll('.shelfhead .seg button')].find((b) => b.offsetParent && b.textContent.includes('ภาพปก'))?.click(); await W(1500); return 0;`,
 );
-const was = await js(`return document.querySelector('[data-jav-byday]').getAttribute('aria-pressed') === 'true';`),
+// ปุ่มอยู่ในแผงเพิ่มเติม (BUGS ข้อ 1404) เปิดแผงก่อนอ่านหรือกด แล้วปิด
+const MORE = `const more = async (on) => { const b = document.querySelector('[data-jav-more]'); if ((b.ariaExpanded === 'true') !== on) { b.click(); await W(200); } };`;
+const was = await js(
+    `${MORE} await more(true); const v = document.querySelector('[data-jav-byday]').getAttribute('aria-pressed') === 'true'; await more(false); return v;`,
+  ),
   flip = (on) =>
     js(
-      `const b = document.querySelector('[data-jav-byday]'); if ((b.getAttribute('aria-pressed') === 'true') !== ${on}) b.click(); await W(500); return 0;`,
+      `${MORE} await more(true); const b = document.querySelector('[data-jav-byday]'); if ((b.getAttribute('aria-pressed') === 'true') !== ${on}) b.click(); await more(false); await W(500); return 0;`,
     );
 await flip(true);
 
@@ -110,9 +114,10 @@ const off = await js(
   `return { หัวข้อ: s.querySelectorAll('.shelf-day').length, แถบ: !!document.querySelector('[data-yrail]') };`,
 );
 const set =
-  await js(`document.querySelector('button.nav[aria-label="ตั้งค่า"]').click(); await W(500); const nav = document.querySelector('[data-setnav="adult"]'), old = document.querySelector('[data-setnav].on')?.dataset.setnav; nav.click(); await W(500);
+  await js(`${MORE} document.querySelector('button.nav[aria-label="ตั้งค่า"]').click(); await W(500); const nav = document.querySelector('[data-setnav="adult"]'), old = document.querySelector('[data-setnav].on')?.dataset.setnav; nav.click(); await W(500);
   const b = [...document.querySelectorAll('[data-set-adult] [role="switch"]')].find((x) => x.ariaLabel === 'แยกคลังตามวันวางขาย'), a = b?.getAttribute('aria-checked'); b?.click(); await W(200); const z = b?.getAttribute('aria-checked');
   if (old) document.querySelector('[data-setnav="' + old + '"]').click(); document.querySelector('button.nav[aria-label="คลังหนังผู้ใหญ่"]').click(); await W(600);
+  await more(true);
   return { ในหน้าตั้งค่า: [a, z], ปุ่มบนคลัง: document.querySelector('[data-jav-byday]').getAttribute('aria-pressed'), หัวข้อ: document.querySelectorAll('[data-javgrid] .shelf-day').length };`);
 check(
   "ปิดแล้วไม่มีหัวข้อ เปิดจากหน้าตั้งค่าแล้วคลังเปลี่ยนตาม",

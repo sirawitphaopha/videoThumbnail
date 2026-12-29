@@ -393,3 +393,46 @@
   line-height: 1.5;
   text-align: center;
 }
+
+/* แถวหัวหน้าต่าง สูงเท่าเดิมทั้งตอนมีและไม่มีปุ่มเตือน (BUGS ข้อ 1398) */
+.jbatch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+/* หน้าต่างเตือนให้ช่วยดูชื่อไฟล์ JavMissDialog.tsx */
+[data-jav-miss] > .stat {
+  margin-top: 0;
+}
+.jmiss-group {
+  margin-top: 14px;
+}
+.jmiss-group h4 {
+  margin: 0 0 2px;
+  font-size: 15px;
+}
+.jmiss-row {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.jmiss-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.jmiss-name {
+  flex: 1;
+  min-width: 0;
+}
+.jmiss-name b {
+  overflow-wrap: anywhere;
+}
+.jmiss-line .btn,
+.jmiss-line .javpill {
+  flex: none;
+}

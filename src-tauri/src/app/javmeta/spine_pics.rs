@@ -222,6 +222,35 @@ pub async fn jav_spine_pics(app: AppHandle, codes: Vec<String>) -> Result<Vec<Sp
     .map_err(|e| e.to_string())?
 }
 
+/// รูปสันหลายไฟล์ต่อกันเป็นก้อนเดียว แต่ละไฟล์นำด้วยความยาว 4 ไบต์แบบ little endian · อ่านไม่ได้ยาว 0
+/// รับเฉพาะชื่อไฟล์ในโฟลเดอร์รูปสัน ที่อยู่ที่ส่งมาพาไปโฟลเดอร์อื่นไม่ได้
+fn pack(files: &[String], dir: &Path) -> Vec<u8> {
+    let mut out = Vec::new();
+    for f in files {
+        let bytes = Path::new(f)
+            .file_name()
+            .and_then(|n| fs::read(dir.join(n)).ok())
+            .unwrap_or_default();
+        let (len, bytes) =
+            u32::try_from(bytes.len()).map_or((0, &[][..]), |len| (len, bytes.as_slice()));
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(bytes);
+    }
+    out
+}
+
+/// เนื้อไฟล์รูปสันเป็นชุด · หน้าจอขอทีละไฟล์เก้าร้อยครั้งช้ากว่าหลายเท่า (BUGS ข้อ 1401)
+#[tauri::command]
+pub async fn jav_spine_pack(
+    app: AppHandle,
+    files: Vec<String>,
+) -> Result<tauri::ipc::Response, String> {
+    let dir = cache_dir(&app)?.join("spines");
+    tauri::async_runtime::spawn_blocking(move || tauri::ipc::Response::new(pack(&files, &dir)))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 #[path = "spine_pics_tests.rs"]
 mod tests;

@@ -118,7 +118,7 @@ check(
 );
 check(
   "ข้อ 471.6 แถบตัวกรองมีดรอปดาวน์กรองปีพร้อมจำนวนเรื่อง ปุ่มล้างตัวกรองล้างปีด้วย",
-  has(bar, '<Dropdown label="กรองปี" value={p.filter.year}') &&
+  /<Dropdown label="กรองปี"[^>]*value=\{p\.filter\.year\}/.test(bar) &&
     bar.includes("p.filter.year ||") &&
     has(bar, 'tag: "", year: "", state: "all", favOnly: false,') &&
     bar.includes("onChange(NO_JAV_FILTER)") &&
@@ -232,9 +232,9 @@ const sitesRs =
 const sitesTs =
   (sj.match(/export const JAV_SITES = \[([^\]]+)\]/)?.[1] ?? "").match(/"([^"]+)"/g)?.map((x) => x.slice(1, -1)) ?? [];
 check(
-  "ข้อ 471.3 475.1 รายชื่อเว็บในหน้าตั้งค่าตรงกับฝั่ง Rust 18 เว็บ (เพิ่ม av-wiki ข้อ 584.131) เว็บใหม่ทุกตัวอยู่ในรายชื่อ",
-  sitesRs.length === 18 &&
-    ["libredmm", "AVEntertainment", "DLgetchu", "av-wiki"].every((x) => sitesRs.includes(x)) &&
+  "ข้อ 471.3 475.1 รายชื่อเว็บในหน้าตั้งค่าตรงกับฝั่ง Rust 19 เว็บ (เพิ่ม av-wiki ข้อ 584.131 Heydouga ข้อ 1396.9) เว็บใหม่ทุกตัวอยู่ในรายชื่อ",
+  sitesRs.length === 19 &&
+    ["libredmm", "AVEntertainment", "DLgetchu", "av-wiki", "Heydouga"].every((x) => sitesRs.includes(x)) &&
     JSON.stringify(sitesRs) === JSON.stringify(sitesTs) &&
     ["Jav321", "FC2", "Caribbeancom", "1Pondo", "10musume", "pacopacomama", "CaribbeancomPR", "Tokyo-Hot"].every((x) =>
       sitesRs.includes(x),

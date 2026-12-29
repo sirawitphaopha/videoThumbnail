@@ -2,12 +2,26 @@
 //! แยกจาก mod.rs ให้ไฟล์นั้นต่ำกว่า 450 บรรทัด (BUGS ข้อ 931.9) · ที่อยู่ในรายการคำสั่งเป็น app::javmeta::meta_cmd::<ชื่อ>
 
 use super::*;
+use crate::media::javcode::Confidence;
+use crate::media::javname::{ParsedName, parse_name};
 
 /// แกะรหัสพร้อมป้ายเวอร์ชันกับเลขแผ่น (BUGS ข้อ 374) · ชื่อรูปปก FANZA สอนเลขค่ายให้ตารางเลขค่ายด้วย (ข้อ 373.1)
 #[tauri::command]
-pub fn jav_parse_code(app: AppHandle, filename: &str) -> crate::media::javname::ParsedName {
+pub fn jav_parse_code(
+    app: AppHandle,
+    store: State<'_, Arc<JavMetaStore>>,
+    filename: &str,
+) -> ParsedName {
     prefix::learn_from_name(&app, filename, "ชื่อไฟล์");
-    crate::media::javname::parse_name(filename)
+    settle(parse_name(filename), &store)
+}
+
+/// รหัสที่ไม่มีขีดเป็นการเดา · คำนำหน้าที่คลังมีอยู่แล้วเดาไม่ผิด ขึ้นว่าแม่นยำ (BUGS ข้อ 1396.8)
+fn settle(mut name: ParsedName, store: &JavMetaStore) -> ParsedName {
+    if name.parsed.confidence == Confidence::Guess && store.knows_label(&name.parsed.code) {
+        name.parsed.confidence = Confidence::Exact;
+    }
+    name
 }
 
 #[tauri::command]
@@ -109,7 +123,7 @@ pub fn jav_nfo_export(
     if nfo_path.exists() {
         let old =
             fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
-        let bak = PathBuf::from(format!("{}.bak", nfo_path.display()));
+        let bak = crate::app::long_path::beside(&nfo_path, ".bak");
         if !bak.exists() {
             // เขียนสำเนาพังกลางทาง ลบไฟล์ครึ่งเดียวทิ้ง รอบหน้าจะได้เขียนใหม่ (Gemini รอบสอง BUGS ข้อ 584.239)
             fs::write(&bak, &old).map_err(|e| {
@@ -119,7 +133,7 @@ pub fn jav_nfo_export(
         }
         xml = nfo::merge_nfo(&String::from_utf8_lossy(&old), &xml);
     }
-    let part = PathBuf::from(format!("{}.partial", nfo_path.display()));
+    let part = crate::app::long_path::beside(&nfo_path, ".partial");
     fs::write(&part, xml.as_bytes()).map_err(|e| {
         let _ = fs::remove_file(&part);
         format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display())
@@ -137,3 +151,7 @@ pub fn jav_nfo_export(
     actors::spawn(&app, meta, Path::new(&movie_path));
     Ok(nfo_path.to_string_lossy().to_string())
 }
+
+#[cfg(test)]
+#[path = "meta_cmd_tests.rs"]
+mod meta_cmd_tests;

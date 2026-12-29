@@ -1,8 +1,9 @@
 /* เรียงคลังหนังผู้ใหญ่ตามค่าย และชื่อบนป้ายคั่นของชั้นกล่องดีวีดี (BUGS ข้อ 1385)
    ค่ายที่มีไม่กี่เรื่องรวมไว้ป้ายเดียวท้ายชั้น ป้ายที่กว้างเท่ากล่องใบเดียวอ่านไม่ออก · ในค่ายเดียวกันเรียงตามรหัส */
 import type { JavMeta, Movie } from "../../lib/api";
-import { studioKey, studioName } from "../../lib/studioNames";
+import { studioJa, studioKey, studioName } from "../../lib/studioNames";
 import { byName } from "./common";
+import type { Layout } from "./dvd/dvdLayout";
 
 export const OTHER = "ค่ายอื่น ๆ";
 export const NO_STUDIO = "ไม่รู้ค่าย";
@@ -66,3 +67,7 @@ export function shelfLabels(list: readonly Movie[], all: readonly Movie[], jav: 
         : null;
   return list.map((m) => (year ? year(m) || NO_DATE : ""));
 }
+
+/** ป้ายค่ายมีชื่อญี่ปุ่นต่อท้าย · เรียงแบบอื่นป้ายไม่ใช่ชื่อค่าย ไม่เติม */
+export const twoNames = (l: Layout, sort: string): Layout =>
+  sort === "studio" ? { ...l, signs: l.signs.map((x) => ({ ...x, sub: studioJa(x.label) })) } : l;

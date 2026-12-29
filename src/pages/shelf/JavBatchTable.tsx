@@ -83,6 +83,7 @@ export function BatchTable(p: {
   onSettings?: () => void;
   onSetCover: (code: string) => void;
   onRefetch: (i: number) => void;
+  onRename: (r: Row) => void;
 }) {
   return (
     <>
@@ -157,6 +158,7 @@ export function BatchTable(p: {
                   step={p.step}
                   onFindCast={() => p.onFindCast(r)}
                   onSettings={p.onSettings}
+                  onRename={() => p.onRename(r)}
                 />
                 <CoverCell r={r} onSet={p.onSetCover} />
                 <td>

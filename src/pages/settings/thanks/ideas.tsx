@@ -256,10 +256,10 @@ const ADULT: ThanksGroup = {
     },
     {
       icon: <IcPoster />,
-      name: "1Pondo, Caribbeancom, Tokyo-Hot",
+      name: "1Pondo, Caribbeancom, Tokyo-Hot, Heydouga",
       what: "ข้อมูลเรื่องค่ายไม่เซ็นเซอร์",
       tag: "แหล่งข้อมูล",
-      url: "1pondo.tv, caribbeancom.com, my.tokyo-hot.com",
+      url: "1pondo.tv, caribbeancom.com, my.tokyo-hot.com, heydouga.com",
     },
     {
       icon: <IcPoster />,

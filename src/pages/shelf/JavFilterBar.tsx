@@ -1,15 +1,16 @@
 /* แถบกรองของหน้าคลังหนังผู้ใหญ่ นักแสดง สตูดิโอ ป้าย ซีรีส์ แท็ก ปี สถานะข้อมูล กับปุ่มทำทั้งคลัง
    แยกจาก JavParts.tsx ตอนเพิ่มตัวกรองป้ายกับซีรีส์ ไฟล์เดิมจะเกิน 450 บรรทัด (BUGS ข้อ 584.143) */
-import { useState } from "react";
+import { Building2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import Dropdown from "../../components/Dropdown";
-import { IbEraser, IcCalendar, IcLike, LIKE_PINK } from "../../components/icons";
+import { IbEraser } from "../../components/icons";
+import { IcPeople, IcTag } from "../../components/icons/guide";
 import type { Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
-import { favPeople } from "../../lib/actressAlias";
 import { useSettings } from "../../lib/settings";
 import type { WordPick } from "../../lib/poses/filmWords";
-import { setByDay, useByDay } from "../../lib/shelfDays";
-import { JavFilterActs, SortTools } from "./JavFilterActs";
+import { FetchBtn, LibraryActs, SortTools } from "./JavFilterActs";
+import JavMore from "./JavMore";
 import PoseFilter from "./PoseFilter";
 import { useJavFilterOpts, type FilterSort } from "./useJavFilterOpts";
 
@@ -22,7 +23,8 @@ export type JavFilter = {
   series: string;
   tag: string;
   year: string;
-  state: "all" | "has" | "none";
+  /** sample ตัวอย่างหนัง ดูจากความยาวไฟล์ */
+  state: "all" | "has" | "none" | "sample";
   favOnly: boolean;
   /** ท่ากับการกระทำ เลือกได้หลายคำ (BUGS ข้อ 1232) */
   marks: WordPick;
@@ -44,13 +46,15 @@ export const NO_JAV_FILTER: JavFilter = {
 /** ชิ้นเดิมตลอด ตัวเลือกที่จำไว้ไม่ถูกนับใหม่ */
 const NO_FAVS: string[] = [];
 /** ปุ่มที่เป็นรายชื่อกว้างเท่ากันทุกปุ่ม เดิมยืดตามชื่อที่ยาวสุด ซีรีส์ปุ่มเดียวกว้าง 819 จุด (BUGS ข้อ 1017) */
-const NAME_W = 200;
+export const NAME_W = 200;
 export type JavBarProps = {
   movies: Movie[];
-  onlyImages: boolean;
-  onOnlyImages: () => void;
   /** มุมมองภาพปก การแบ่งตามวันใช้กับมุมมองนี้ */
   grid: boolean;
+  /** ปุ่มหน้าตาชั้นกับสีกล่อง มีเฉพาะมุมมองสันกล่อง (BUGS ข้อ 1411) */
+  spineTools?: ReactNode;
+  /** บันทึกชั้นเป็นรูป มีเฉพาะมุมมองสันกล่อง (BUGS ข้อ 1399) */
+  onShot?: () => void;
   filter: JavFilter;
   onChange: (f: JavFilter) => void;
   onImportAll: () => void;
@@ -58,7 +62,8 @@ export type JavBarProps = {
   onOpenRename: () => void;
   importing: boolean;
 };
-export function JavFilterBar(p: JavBarProps) {
+/** wide จอใหญ่ งานทั้งคลังย้ายไปอยู่แถบบน แถวนี้เหลือแต่ตัวกรอง (BUGS ข้อ 1404.1) */
+export function JavFilterBar({ wide, ...p }: JavBarProps & { wide: boolean }) {
   const { map } = useJavMeta();
   const { settings } = useSettings();
   const mode = settings?.javNameMode ?? "romaji";
@@ -73,19 +78,9 @@ export function JavFilterBar(p: JavBarProps) {
     localStorage.setItem("javFilterSort", v);
   };
   const sortTools = <SortTools sortBy={sortBy} setSort={setSort} />;
-  const byDay = useByDay();
-  const { actOpts, stuOpts, lblOpts, serOpts, tagOpts, yearOpts } = useJavFilterOpts(
-    { movies: p.movies, map, mode, favs, sortBy },
-    settings?.javTags,
-  );
-  const stOpts: { value: "all" | "has" | "none"; label: string }[] = [
-    { value: "all", label: "ข้อมูลทั้งหมด" },
-    { value: "has", label: "มีข้อมูลแล้ว" },
-    { value: "none", label: "ยังไม่มีข้อมูล" },
-  ];
+  const opts = useJavFilterOpts({ movies: p.movies, map, mode, favs, sortBy }, settings?.javTags);
+  const { actOpts, stuOpts, tagOpts } = opts;
 
-  // เรื่องที่ยังไม่มีข้อมูล นิยามเดียวกับตัวกรองสถานะ ยังไม่มีข้อมูล (useJavShelf.ts) เลขบนปุ่มดึงนับเฉพาะพวกนี้ (BUGS ข้อ 584.41)
-  const noData = p.movies.filter((m) => !map[m.id]).length;
   const hasAny = !!(
     p.filter.actress ||
     p.filter.studio ||
@@ -99,31 +94,25 @@ export function JavFilterBar(p: JavBarProps) {
   );
 
   return (
-    <div className="javbar" data-jav-bar>
+    <div className={"javbar" + (wide ? " inline" : "")} data-jav-bar>
       <Dropdown
         label="กรองนักแสดง"
+        icon={<IcPeople size={15} />}
         search
         cap={NAME_W}
+        fit
         hint="ค้นชื่อนักแสดง"
         tools={sortTools}
         value={p.filter.actress}
         onChange={(v) => p.onChange({ ...p.filter, actress: v })}
         options={actOpts}
       />
-      <button
-        type="button"
-        className={p.filter.favOnly ? "btn btn-main btn-sm" : "btn btn-ghost btn-sm"}
-        aria-pressed={p.filter.favOnly}
-        title="แสดงเฉพาะเรื่องที่มีนักแสดงที่กดหัวใจไว้"
-        onClick={() => p.onChange({ ...p.filter, favOnly: !p.filter.favOnly })}
-      >
-        <IcLike size={14} fill={p.filter.favOnly || favs.length > 0} stroke={p.filter.favOnly ? "#fff" : LIKE_PINK} />
-        นักแสดงที่ชอบ{favs.length > 0 ? ` (${favPeople(favs)})` : ""}
-      </button>
       <Dropdown
         label="กรองสตูดิโอ"
+        icon={<Building2 size={15} />}
         search
         cap={NAME_W}
+        fit
         hint="ค้นชื่อค่าย"
         tools={sortTools}
         value={p.filter.studio}
@@ -131,29 +120,11 @@ export function JavFilterBar(p: JavBarProps) {
         options={stuOpts}
       />
       <Dropdown
-        label="กรองป้าย"
-        search
-        cap={NAME_W}
-        hint="ค้นชื่อป้าย (Label)"
-        tools={sortTools}
-        value={p.filter.label}
-        onChange={(v) => p.onChange({ ...p.filter, label: v })}
-        options={lblOpts}
-      />
-      <Dropdown
-        label="กรองซีรีส์"
-        search
-        cap={NAME_W}
-        hint="ค้นชื่อซีรีส์"
-        tools={sortTools}
-        value={p.filter.series}
-        onChange={(v) => p.onChange({ ...p.filter, series: v })}
-        options={serOpts}
-      />
-      <Dropdown
         label="กรองแท็ก"
+        icon={<IcTag size={15} />}
         search
         cap={NAME_W}
+        fit
         hint="ค้นแท็ก"
         tools={sortTools}
         value={p.filter.tag}
@@ -161,33 +132,7 @@ export function JavFilterBar(p: JavBarProps) {
         options={tagOpts}
       />
       <PoseFilter movies={p.movies} value={p.filter.marks} onChange={(marks) => p.onChange({ ...p.filter, marks })} />
-      <Dropdown
-        label="กรองปี"
-        value={p.filter.year}
-        onChange={(v) => p.onChange({ ...p.filter, year: v })}
-        options={yearOpts}
-      />
-      <Dropdown
-        label="สถานะข้อมูล"
-        value={p.filter.state}
-        onChange={(v) => p.onChange({ ...p.filter, state: v })}
-        options={stOpts}
-      />
-      {/* แบ่งคลังเป็นช่วงตามวันวางขาย ค่าเดียวกับสวิตช์ในหน้าตั้งค่า (BUGS ข้อ 1024) */}
-      <button
-        type="button"
-        className={"btn btn-sm " + (!p.grid ? "btn-wait" : byDay ? "btn-main" : "btn-ghost")}
-        aria-pressed={byDay}
-        aria-disabled={!p.grid || undefined}
-        title={!p.grid ? "ใช้ได้ในมุมมองภาพปก" : byDay ? "กดเพื่อเลิกแบ่งตามวัน กลับไปเรียงต่อกันทั้งคลัง" : "แบ่งคลังเป็นช่วงตามวันวางขาย"}
-        onClick={() => {
-          if (p.grid) setByDay(!byDay);
-        }}
-        data-jav-byday
-      >
-        <IcCalendar size={14} />
-        แยกตามวันขาย
-      </button>
+      <JavMore p={p} favs={favs} opts={opts} sortTools={sortTools} acts={wide ? undefined : <LibraryActs p={p} />} />
       {/* ปุ่มล้างตัวกรองแบบปุ่มล้างของหน้าอื่น ไอคอนยางลบ อยู่ที่เดิมเสมอ ไม่มีตัวกรองจางพร้อมเหตุผล แถบไม่ขยับ
           (BUGS ข้อ 584.37 พี่กัน "เราขอปุ่มล้างค่าการกรองด้วย เอาปุ่มให้เหมือนเมนูอื่นนะ" · เดิมขึ้นเฉพาะตอนกรอง ไม่มีไอคอน) */}
       <button
@@ -203,7 +148,12 @@ export function JavFilterBar(p: JavBarProps) {
         <IbEraser size={14} />
         ล้างตัวกรอง
       </button>
-      <JavFilterActs p={p} noData={noData} />
+      {!wide && p.spineTools}
+      {!wide && (
+        <div className="javbar-acts">
+          <FetchBtn p={p} />
+        </div>
+      )}
     </div>
   );
 }

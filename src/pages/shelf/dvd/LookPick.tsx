@@ -1,5 +1,4 @@
-/* ปุ่มเลือกหน้าตาชั้นกล่องดีวีดี ในแผงการแสดงผล (BUGS ข้อ 1390)
-   ไม่ใช้ Seg เพราะแผงนี้อยู่ในแถบบนของชั้นวาง แถบนั้นถอดกรอบและยืดความสูงของ Seg ทุกตัวข้างใน */
+/* ปุ่มเลือกหน้าตาชั้นกล่องดีวีดี จอใหญ่อยู่แถวปุ่มมุมมอง จอเล็กอยู่แถบกรอง (BUGS ข้อ 1390 1411) */
 import { Grip, LibraryBig, type LucideIcon, Palette } from "lucide-react";
 import { useSettings } from "../../../lib/settings";
 import type { ShelfLook } from "./dvdShelf";

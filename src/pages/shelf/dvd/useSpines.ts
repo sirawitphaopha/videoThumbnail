@@ -1,7 +1,7 @@
 /* รูปสันของทั้งคลังลงรูปใหญ่ กับข้อมูลที่ใช้ทำกล่องของแต่ละเรื่อง (BUGS ข้อ 1385)
    อ่านแถวบนสุดของชั้นก่อน ที่เหลือตามมา · เรื่องที่รูปไม่เปลี่ยนไม่อ่านซ้ำ */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { javApi, thumbUrl, type JavMeta, type Movie, type SpinePic } from "../../../lib/api";
+import { javApi, type JavMeta, type Movie, type SpinePic } from "../../../lib/api";
 import { canvasFamily } from "../../../lib/jaFont";
 import { actressLabel } from "../../../lib/javMeta";
 import { studioName } from "../../../lib/studioNames";
@@ -18,14 +18,52 @@ type Args = {
   /** สีสันของเรื่องที่ไม่มีสีเด่นหรือไม่มีปก ตามโทนของโปรแกรม */
   base: string;
   sheet: SpineSheet | null;
-  /** รูปใหญ่เปลี่ยน ชั้นวาดใหม่ */
+  /** มีสันใหม่ลงรูปใหญ่ ส่งเข้าการ์ดจอแล้ววาดชั้นใหม่ */
   onDraw: () => void;
 };
 
-/** อ่านรูปพร้อมกันเท่านี้ · ส่งเข้าการ์ดจอหลังได้ครบชุดแรก แล้วทุกช่วงเวลานี้ */
-const LANES = 24,
-  FIRST = 260,
-  EVERY_MS = 500;
+/** สันหนึ่งอันที่ต้องวาดลงช่อง · file ว่างคือไม่มีรูปสัน ใช้สันปลอม */
+export type SpineJob = { cell: number; info: FilmInfo; file: string };
+/** ขอรูปครั้งละเท่านี้ ขอพร้อมกันกี่ชุด */
+const PACK = 96,
+  LANES = 3;
+
+/** วาดสันทุกงานลงรูปใหญ่ ไล่ตามลำดับที่ให้มา · รูปอ่านไม่ได้ใช้สันปลอมแทน แล้วคืนงานนั้นกลับมา
+    live คืนเท็จแล้วหยุด · onPack เรียกทุกครั้งที่วาดครบหนึ่งชุด */
+export async function putSpines(
+  sheet: SpineSheet,
+  jobs: SpineJob[],
+  font: string,
+  live = () => true,
+  onPack?: (done: SpineJob[]) => void,
+): Promise<SpineJob[]> {
+  const { w: resizeWidth, h: resizeHeight } = sheet.room,
+    lost: SpineJob[] = [];
+  // ย่อนอกเธรดของหน้าจอ เลื่อนชั้นระหว่างโหลดไม่สะดุด
+  const small = (from: Blob | HTMLCanvasElement) =>
+    createImageBitmap(from, { resizeWidth, resizeHeight, resizeQuality: "high" });
+  const one = async (j: SpineJob, pic: Blob | null) => {
+    const fake = () => small(fakeSpine(j.info, j.info.fill, font)),
+      real = pic && (await small(pic).catch(() => null));
+    if (j.file && !real) lost.push(j);
+    const img = real ?? (await fake());
+    if (live()) sheet.put(j.cell, img);
+    else img.close();
+  };
+  let next = 0;
+  const lane = async () => {
+    while (live() && next < jobs.length) {
+      const part = jobs.slice(next, (next += PACK)),
+        files = part.map((j) => j.file).filter(Boolean),
+        got = files.length ? await javApi.spinePack(files).catch(() => []) : [];
+      let k = 0;
+      await Promise.all(part.map((j) => one(j, j.file ? (got[k++] ?? null) : null)));
+      if (live()) onPack?.(part);
+    }
+  };
+  await Promise.all(Array.from({ length: LANES }, lane));
+  return lost;
+}
 
 export function useSpines({ all, list, jav, nameMode, base, sheet, onDraw }: Args) {
   const [pics, setPics] = useState<Map<string, SpinePic>>(() => new Map());
@@ -41,13 +79,18 @@ export function useSpines({ all, list, jav, nameMode, base, sheet, onDraw }: Arg
   useEffect(() => {
     let live = true;
     const codes = [...new Set(ask.split("\n").map((l) => l.split("\t")[0] ?? ""))].filter(Boolean);
-    javApi.spinePics(codes).then(
-      (l) => live && setPics(new Map(l.map((p) => [p.code, p]))),
-      // อ่านไม่ได้ทั้งชุด ชั้นยังขึ้นเป็นสันปลอมครบทุกเรื่อง
-      () => live && setPics(new Map([["", { code: "", file: "", fill: "", cover: "", front: [0, 1], spine: null }]])),
-    );
+    // ไม่มีรูปสันเลย ชั้นยังขึ้นเป็นสันปลอมครบทุกเรื่อง
+    const bare = () =>
+      live && setPics(new Map([["", { code: "", file: "", fill: "", cover: "", front: [0, 1], spine: null }]]));
+    // ยังไม่มีรหัสสักเรื่อง อาจแค่ข้อมูลยังมาไม่ถึง รอก่อน
+    const late = codes.length ? 0 : window.setTimeout(bare, 1500);
+    if (codes.length)
+      javApi
+        .spinePics(codes)
+        .then((l) => (l.length ? live && setPics(new Map(l.map((p) => [p.code, p]))) : bare()), bare);
     return () => {
       live = false;
+      clearTimeout(late);
     };
   }, [ask]);
 
@@ -72,58 +115,43 @@ export function useSpines({ all, list, jav, nameMode, base, sheet, onDraw }: Arg
     [jav, pics, nameMode, base],
   );
 
+  /** ไฟล์รูปสันของเรื่องนี้ ไม่มีคืนข้อความว่าง */
+  const fileOf = useMemo(() => (m: Movie) => pics.get(jav[m.id]?.code ?? "")?.file ?? "", [pics, jav]);
+
   /** รูปที่วาดลงช่องไปแล้ว ของรูปใหญ่แผ่นนี้ */
   const drawn = useRef<{ sheet: SpineSheet | null; by: Map<number, string> }>({ sheet: null, by: new Map() });
   useEffect(() => {
     if (!sheet || !pics.size) return;
     if (drawn.current.sheet !== sheet) drawn.current = { sheet, by: new Map() };
     const { by } = drawn.current,
-      font = canvasFamily(),
-      jobs: (() => Promise<void> | void)[] = [];
+      jobs: SpineJob[] = [],
+      seen = new Set<string>();
+    const keyOf = ({ info: i, file }: SpineJob) => file || [i.code, i.title, i.studio, i.fill].join("\n");
     let live = true;
-    for (const m of new Set([...list, ...all])) {
-      const cell = cells.get(m.id),
-        i = infoOf(m),
-        file = pics.get(jav[m.id]?.code ?? "")?.file ?? "",
-        key = file || [i.code, i.title, i.studio, i.fill].join("\n");
-      if (cell === undefined || by.get(cell) === key) continue;
-      const fake = () => {
-        sheet.put(cell, fakeSpine(i, i.fill, font));
-        by.set(cell, key);
-      };
-      jobs.push(() => {
-        const src = thumbUrl(file || null);
-        if (!src) return fake();
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.src = src;
-        return img.decode().then(() => {
-          if (!live) return;
-          sheet.put(cell, img);
-          by.set(cell, key);
-        }, fake);
-      });
+    // ที่อยู่บนชั้นก่อน · เรื่องเดียวกันในสองรายการเป็นคนละก้อนข้อมูล เทียบด้วยรหัส ไม่งั้นอ่านรูปซ้ำทุกเรื่อง (BUGS ข้อ 1401)
+    for (const m of [...list, ...all]) {
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      const cell = cells.get(m.id);
+      if (cell === undefined) continue;
+      const job = { cell, info: infoOf(m), file: fileOf(m) };
+      if (by.get(cell) !== keyOf(job)) jobs.push(job);
     }
     if (!jobs.length) return;
-    let next = 0,
-      done = 0,
-      sent = 0;
-    const lane = async () => {
-      while (live && next < jobs.length) {
-        await jobs[next++]?.();
-        done++;
-        const due = done === jobs.length || (done >= FIRST && performance.now() - sent > EVERY_MS);
-        if (!live || !due) continue;
-        sent = performance.now();
-        sheet.send();
+    void putSpines(
+      sheet,
+      jobs,
+      canvasFamily(),
+      () => live,
+      (done) => {
+        for (const j of done) by.set(j.cell, keyOf(j));
         onDraw();
-      }
-    };
-    void Promise.all(Array.from({ length: LANES }, lane));
+      },
+    );
     return () => {
       live = false;
     };
-  }, [sheet, pics, all, list, cells, infoOf, jav, onDraw]);
+  }, [sheet, pics, all, list, cells, infoOf, fileOf, onDraw]);
 
-  return { cells, infoOf, ready: pics.size > 0 };
+  return { cells, infoOf, fileOf, ready: pics.size > 0 };
 }

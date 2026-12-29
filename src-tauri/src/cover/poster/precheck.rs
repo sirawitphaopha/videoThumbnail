@@ -1,6 +1,7 @@
 //! เช็กก่อนใส่โปสเตอร์ · ชื่อไฟล์ใหม่ แทร็กที่ MP4 ใส่ไม่ได้ ที่ว่าง รูปตรงกับบนจอไหม · ไม่เขียนไฟล์ใดทั้งนั้น
 //! แยกจาก apply.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) ไม่พึ่งหน้าต่างโปรแกรม เทสเรียกตรงได้
 use super::*;
+use crate::app::long_path::with_tail;
 
 /// เผื่อที่ว่างให้ไฟล์ใหม่นอกจากขนาดหนังกับรูป
 const SPARE_NEW: u64 = 64 * 1024 * 1024;
@@ -62,14 +63,8 @@ pub(super) fn output_problem(
             vec![target.to_string_lossy().to_string(), untouched.into()],
         ));
     }
-    let extra = if mode == "cover" { 0 } else { 8 };
-    (target.to_string_lossy().encode_utf16().count() + extra > MAX_PATH_LEN).then(|| {
-        fail(
-            "other",
-            "ที่อยู่ไฟล์ยาวเกินไป",
-            vec!["เปลี่ยนชื่อไฟล์ให้สั้นลงก่อน".into(), untouched.into()],
-        )
-    })
+    // ที่อยู่ยาวเท่าไหร่ก็ทำได้ เครื่องมือทุกตัวเปิดได้แล้ว เดิมปฏิเสธที่ 251 ตัว (BUGS ข้อ 1413.1)
+    None
 }
 
 /// ชื่อไฟล์แนบกับชนิดของรูป · แนวนอนแนบชื่อ cover_land · แนวตั้งหรือจัตุรัสชื่อ cover ตามธรรมเนียมไฟล์แนบของ MKV
@@ -95,15 +90,8 @@ pub(crate) fn new_target(
     output: &str,
     name: Option<&str>,
 ) -> Result<PathBuf, RenameProblem> {
-    let stem = src
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_string();
-    let plain = src.with_file_name(format!(
-        "{stem}.{}",
-        if output == "mp4" { "mp4" } else { "mkv" }
-    ));
+    let stem = src.file_stem().unwrap_or_default().to_string_lossy();
+    let plain = with_tail(src, if output == "mp4" { ".mp4" } else { ".mkv" });
     match name {
         Some(n) if n != stem => rename::check_name(&plain, n),
         _ => Ok(plain),
@@ -118,14 +106,6 @@ pub(crate) fn target_problem(src: &Path, target: &Path) -> Option<RenameProblem>
             kind: "duplicate",
             title: "ในโฟลเดอร์นี้มีไฟล์ชื่อนี้อยู่แล้ว ตั้งชื่ออื่น".into(),
             detail: None,
-        });
-    }
-    // ระหว่างทำไฟล์ต่อท้าย .partial (8 ตัว)
-    if target.to_string_lossy().encode_utf16().count() + 8 > MAX_PATH_LEN {
-        return Some(RenameProblem {
-            kind: "long",
-            title: "ชื่อยาวเกินไป".into(),
-            detail: Some("ที่อยู่ไฟล์ยาวเกินที่ Windows รับได้ ตั้งชื่อให้สั้นลง".into()),
         });
     }
     None

@@ -56,7 +56,7 @@ pub(super) fn apply(
     target_ready(&src, &target, &untouched)?;
     // ตัวเฝ้าโฟลเดอร์ข้ามไฟล์ต้นทางกับปลายทางของงานนี้จนงานจบ (BUGS ข้อ 312.1)
     let _own = crate::app::library::watch::own(&[&src, &target]);
-    let partial = PathBuf::from(format!("{}.partial", target.to_string_lossy()));
+    let partial = crate::app::long_path::beside(&target, ".partial");
     let covers: u64 = st
         .covers
         .lock_or_recover()

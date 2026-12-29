@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use crate::app::long_path::units;
+
 /// ข้อผิดพลาดของระบบถังขยะเป็นชนิด (thiserror ระบบแรก BUGS ข้อ 309 · ROADMAP 64.9) ข้อความไทยมาจาก trash_reason เดิม
 #[derive(Debug, thiserror::Error)]
 pub enum TrashError {
@@ -15,12 +17,33 @@ pub enum TrashError {
     /// ตอบว่าสำเร็จแต่ไฟล์ยังอยู่ (Windows ข้ามไฟล์ที่ไม่ยอมลบโดยไม่บอก)
     #[error("ส่งไฟล์เดิมลงถังขยะไม่สำเร็จ Windows ตอบว่าลบแล้วแต่ไฟล์ยังอยู่ที่เดิม")]
     StillThere,
+    /// ที่อยู่ยาวเกิน ห้ามส่งให้ Windows ไม่งั้นหายถาวร
+    #[error("ที่อยู่ไฟล์ยาวเกินที่ถังขยะของ Windows รับได้ จึงไม่ลบให้ ไฟล์ยังอยู่ที่เดิม")]
+    TooLong,
 }
+
+/// ที่อยู่ยาวได้เท่านี้ถึงลงถังขยะจริง
+const BIN_MAX: usize = 259;
 
 /// ส่งไฟล์ลงถังขยะของ Windows ด้วยห้องสมุด trash (IFileOperation ได้ที่อยู่ยาวเกิน 260 ตัว แทน SHFileOperationW เดิม BUGS ข้อ 309)
 /// ไฟล์ที่ใหญ่เกินถังรับ Windows ถามก่อนลบถาวร trash ตั้ง FOF_WANTNUKEWARNING ให้เหมือนของเดิม ไม่ลบถาวรเงียบ ๆ
+/// 🔴 ที่อยู่ยาวตั้งแต่ 260 ตัว Windows ตอบว่าสำเร็จแต่ลบถาวรโดยไม่ถาม ไม่มีในถัง ต้องไม่ส่งให้เลย (BUGS ข้อ 1416)
 pub fn to_trash(p: &Path) -> Result<(), String> {
-    let res = match trash::delete(p) {
+    let sent = if units(&p.to_string_lossy()) > BIN_MAX {
+        Err(TrashError::TooLong)
+    } else {
+        bin(p)
+    };
+    // ทุกไฟล์ที่โปรแกรมส่งลงถังขยะจดลงบันทึกการใช้งาน ทั้งสำเร็จและไม่สำเร็จ · ทางนี้ทางเดียวทั้งโปรแกรม
+    match &sent {
+        Ok(()) => crate::app::actlog::note("ลงถังขยะ", &p.display().to_string()),
+        Err(e) => crate::app::actlog::note("ส่งลงถังขยะไม่สำเร็จ", &format!("{} {e}", p.display())),
+    }
+    sent.map_err(|e| e.to_string())
+}
+
+fn bin(p: &Path) -> Result<(), TrashError> {
+    match trash::delete(p) {
         Ok(()) if p.exists() => Err(TrashError::StillThere),
         Ok(()) => Ok(()),
         Err(trash::Error::Os { code, .. }) => Err(TrashError::Os {
@@ -28,13 +51,7 @@ pub fn to_trash(p: &Path) -> Result<(), String> {
             reason: trash_reason(code, p.exists()),
         }),
         Err(e) => Err(TrashError::Other(e.to_string())),
-    };
-    // ทุกไฟล์ที่โปรแกรมส่งลงถังขยะจดลงบันทึกการใช้งาน ทั้งสำเร็จและไม่สำเร็จ · ทางนี้ทางเดียวทั้งโปรแกรม
-    match &res {
-        Ok(()) => crate::app::actlog::note("ลงถังขยะ", &p.display().to_string()),
-        Err(e) => crate::app::actlog::note("ส่งลงถังขยะไม่สำเร็จ", &format!("{} {e}", p.display())),
     }
-    res.map_err(|e| e.to_string())
 }
 
 /// สาเหตุที่ส่งลงถังขยะไม่สำเร็จเป็นประโยคไทย ไม่ใช่แค่รหัส (BUGS ข้อ 150) · still = ไฟล์ยังอยู่ที่เดิม

@@ -110,13 +110,17 @@ const hid = await p.evaluate(() => {
   const l = [...document.querySelectorAll("[data-jav-bar] button.dd")];
   return { ปุ่ม: l.length, ชิ้นในปุ่มมากสุด: Math.max(...l.map((x) => x.querySelectorAll("span").length)) };
 });
-check("ปุ่มตัวกรองไม่วาดชื่อทุกชื่อซ่อนไว้ข้างใน", hid.ปุ่ม >= 7 && hid.ชิ้นในปุ่มมากสุด <= 8, hid);
+check("ปุ่มตัวกรองไม่วาดชื่อทุกชื่อซ่อนไว้ข้างใน", hid.ปุ่ม >= 5 && hid.ชิ้นในปุ่มมากสุด <= 8, hid);
 const LONG = "Series 7 ชื่อยาวที่สุดในรายการนี้แน่นอน ยาวจนปุ่มกับรายการไม่พอ ต้องเลื่อนถึงจะอ่านจบทั้งชื่อ";
 const wide = await p.evaluate(() =>
-  [...document.querySelectorAll("[data-jav-bar] button.dd")].map((d) => [d.ariaLabel.split(":")[0], d.offsetWidth]),
+  [...document.querySelectorAll("[data-jav-bar] button.dd")].map((d) => [
+    (d.ariaLabel ?? "").split(":")[0],
+    d.offsetWidth,
+  ]),
 );
-check("ปุ่มที่เป็นรายชื่อห้าปุ่มกว้าง 200 เท่ากัน ไม่ยืดตามชื่อยาว", wide.filter(([, w]) => w === 200).length === 5, wide);
+check("ปุ่มที่เป็นรายชื่อสามปุ่มกว้าง 200 เท่ากัน ไม่ยืดตามชื่อยาว", wide.filter(([, w]) => w === 200).length === 3, wide);
 {
+  await p.locator("[data-jav-bar] [data-jav-more]").click();
   const btn = p.locator('[data-jav-bar] button.dd[aria-label^="กรองซีรีส์"]');
   await btn.click();
   await p.keyboard.type("ชื่อยาวที่สุด");
@@ -130,6 +134,8 @@ check("ปุ่มที่เป็นรายชื่อห้าปุ่�
         เลื่อนไป: Math.round(-parseFloat(getComputedStyle(t).textIndent)),
         ต้องเลื่อน: parseFloat(t.style.getPropertyValue("--ov")) || 0,
         กล่องกว้าง: Math.round(m.width),
+        // รายการกว้างเท่าช่องที่กด (BUGS ข้อ 1402.1)
+        ปุ่มกว้าง: document.querySelector(`[data-jav-bar] button.dd[aria-label^="กรองซีรีส์"]`).offsetWidth,
         ชื่อ: t.textContent,
       };
     });
@@ -147,8 +153,8 @@ check("ปุ่มที่เป็นรายชื่อห้าปุ่�
       mid.เลื่อนไป < mid.ต้องเลื่อน &&
       Math.abs(end.เลื่อนไป - end.ต้องเลื่อน) <= 1 &&
       end.ชื่อ === LONG &&
-      mid.กล่องกว้าง === 380 &&
-      end.กล่องกว้าง === 380,
+      mid.กล่องกว้าง === mid.ปุ่มกว้าง &&
+      end.กล่องกว้าง === end.ปุ่มกว้าง,
     { mid, end },
   );
   await row.click();

@@ -10,6 +10,7 @@ import { studioBoth, studioKey, studioName } from "../../lib/studioNames";
 import JavActressChips from "./JavActressChips";
 import JavEditDialog from "./JavEditDialog";
 import JavInfoHead from "./JavInfoHead";
+import JavNameHint from "./JavNameHint";
 import JavTagChips from "./JavTagChips";
 import JavWebDialog from "./JavWebDialog";
 
@@ -67,7 +68,8 @@ export function JavDetailCard(p: CardProps) {
   return (
     <>
       <div className="javcard" data-jav-card>
-        <JavInfoHead meta={meta} onEdit={() => setEditOpen(true)} onSites={setSitesFor} />
+        <JavInfoHead m={p.m} meta={meta} onEdit={() => setEditOpen(true)} onSites={setSitesFor} />
+        {!meta && <JavNameHint m={p.m} />}
         {meta ? (
           <div className="javchips">
             {meta && meta.actresses.length === 0 && (

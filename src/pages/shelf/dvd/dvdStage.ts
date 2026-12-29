@@ -21,16 +21,21 @@ export type Stage = {
   zoom(by: number): void;
   /** กันที่ด้านขวากับด้านล่างของกรอบไว้ให้ของอย่างอื่น กล่องอยู่กลางส่วนที่เหลือ หน่วยเป็นจุด */
   room(right: number, bottom: number): void;
-  /** กล่องลอยมาจากตรงนี้ของหน้าจอ */
-  enter(from: Spot): void;
+  /** กล่องลอยมาจากตรงนี้ของหน้าจอ · swap ใส่เมื่อสวนกับอีกใบ */
+  enter(from: Spot, swap?: Swap): void;
   /** ปิดฝาแล้วลอยกลับไปตรงนั้น ถึงแล้วเรียก done */
-  leave(to: Spot, done: () => void): void;
+  leave(to: Spot, done: () => void, swap?: Swap): void;
   /** ค่าที่ตัวตรวจอ่าน */
   peek(): { yaw: number; pitch: number; open: number; lift: number; zoom: number; fly: number; frames: number };
   dispose(): void;
 };
 /** กล่องอยู่ตรงไหนบนจอ กลางกล่องกับความสูงเป็นจุดของหน้าจอ yaw คือมุมที่หันอยู่ */
 export type Spot = { x: number; y: number; h: number; yaw: number };
+/** สองใบสวนกันบนเส้นเดียว แหวกออกคนละข้างแล้วค่อยสลับว่าใครอยู่หน้า ไม่งั้นเห็นเป็นกล่องทะลุกัน (BUGS ข้อ 1403.1)
+    side ข้างที่หลบ · half เรียกครั้งเดียวตอนขาเข้าถึงกลางทาง สองใบห่างกันสุดตอนนั้น · go เรียกตอนขากลับเริ่มลอย ฝาปิดแล้ว */
+export type Swap = { side: -1 | 1; half?: () => void; go?: () => void };
+/** หลบข้างสุดกี่เซนติเมตร */
+const ASIDE = CASE.w * 0.58;
 type Opts = {
   onPlay?: () => void;
   onOpen?: (on: boolean) => void;
@@ -56,7 +61,7 @@ export class Spring {
   constructor(
     public x: number,
     public to = x,
-    private speed = 9,
+    public speed = 9,
   ) {}
   step(dt: number) {
     // สปริงหน่วงพอดี ไม่เด้งเลยปลายทาง
@@ -91,7 +96,8 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     all = [yaw, pitch, lid, lift, zoom, fly, padX, padY];
   /** ที่ที่กล่องลอยมาจากหรือกำลังกลับไป · home มีเฉพาะตอนกำลังกลับ */
   let spot: Spot | null = null,
-    home: (() => void) | null = null;
+    home: (() => void) | null = null,
+    swap: Swap | null = null;
   let turn = 0,
     spin = 0,
     playing = 0,
@@ -144,6 +150,7 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     const deep = camera.position.distanceTo(start),
       size = (spot.h * 2 * deep * Math.tan((camera.fov * Math.PI) / 360)) / r.height / CASE.h;
     pivot.position.copy(start).multiplyScalar(1 - e);
+    if (swap) pivot.position.x += swap.side * ASIDE * Math.sin(Math.PI * Math.min(1, Math.max(0, e)));
     pivot.scale.setScalar(size + (1 - size) * e);
   }
   function pose() {
@@ -171,8 +178,10 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     if (home && spot && lid.x < 0.3) {
       yaw.to = nearest(yaw.x, spot.yaw);
       fly.to = 0;
+      tell("go");
     }
     for (const s of all) busy = s.step(dt) || busy;
+    if (!home && fly.x >= 0.5) tell("half");
     if (home && fly.x < 0.012) {
       arrive();
       return false;
@@ -190,6 +199,11 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
     pose();
     return busy;
   }
+  function tell(k: "go" | "half") {
+    const f = swap?.[k];
+    if (swap) swap[k] = undefined;
+    f?.();
+  }
   function arrive() {
     const done = home;
     home = null;
@@ -197,6 +211,7 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
   }
   function go() {
     if (still) {
+      tell(home ? "go" : "half");
       if (home) {
         fly.to = 0;
         arrive();
@@ -270,7 +285,9 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
       }
       go();
     },
-    enter(from) {
+    enter(from, by) {
+      swap = by ? { ...by } : null;
+      fly.speed = 7.5;
       spot = from;
       home = null;
       opened = false;
@@ -292,7 +309,10 @@ export async function makeStage(el: HTMLElement, opts: Opts = {}): Promise<Stage
       pose();
       go();
     },
-    leave(to, done) {
+    leave(to, done, by) {
+      swap = by ? { ...by } : null;
+      // เปลี่ยนเรื่อง ใบเก่ากลับเร็วกว่า ไม่ค้างอยู่ข้างใบใหม่
+      fly.speed = by ? 11 : 7.5;
       if (opened) stage.open(false);
       spot = to;
       home = done;

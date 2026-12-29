@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::app::long_path::mkv_arg;
+use crate::app::long_path::{audio_args, mkv_arg};
 use crate::app::winutil::no_error_boxes;
 use crate::app::{frameserver, twice_labelled};
 
@@ -29,6 +29,17 @@ pub const TOOLS: [(&str, &str); 6] = [
     ("ffmpeg", "-version"),
     ("ffprobe", "-version"),
     ("MediaInfo", "--Version"),
+];
+
+/// ตัวแปลงเสียงที่เปิดที่อยู่ยาวเกิน 259 ตัวเองไม่ได้ (BUGS ข้อ 1413.1) · ffmpeg ffprobe MediaInfo gifski เปิดได้เอง
+const AUDIO_TOOLS: [&str; 7] = [
+    "flac",
+    "lame",
+    "opusenc",
+    "qaac64",
+    "refalac64",
+    "wavpack",
+    "wvunpack",
 ];
 
 /// เวลารอสูงสุดของคำสั่งสั้น เช่นถามเลขรุ่น · ครั้งแรกที่ Defender สแกน ffmpeg.exe 228 MB อาจช้าหลายวินาที
@@ -94,6 +105,9 @@ where
         } else {
             args
         });
+    } else if AUDIO_TOOLS.contains(&name) {
+        let args = args.into_iter().map(|a| a.as_ref().to_os_string());
+        cmd.args(audio_args(name, &args.collect::<Vec<_>>()));
     } else {
         cmd.args(args);
     }

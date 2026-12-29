@@ -20,7 +20,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::actlog;
 use crate::app::lock::LockExt;
-use crate::media::javcode::{split_cid, to_halfwidth};
+use crate::media::javcode::{is_month_day, split_cid, to_halfwidth};
 
 /// รายชื่อตั้งต้น (ค่าย, เลขค่าย, ที่มา) · 17 ค่ายแรกจากชื่อรูปปกในเครื่องของพี่กัน 12 ธ.ค. 2569 · ที่เหลือค่ายใหญ่ที่รู้กันทั่วไป
 pub const SEED: &[(&str, &str, &str)] = &[
@@ -206,15 +206,16 @@ fn chrono_now() -> String {
     secs.to_string()
 }
 
+/// เลขค่ายที่ชื่อไฟล์นี้บอก · เลขสี่หลักที่เป็นเดือนวัน 1007mide472 คือวันที่โหลด ไม่ใช่เลขค่าย (BUGS ข้อ 1396.9)
+fn prefix_of_name(filename: &str) -> Option<(String, String)> {
+    cid_of_cover_name(filename)
+        .and_then(|cid| prefix_of_cid(&cid))
+        .filter(|(_, prefix)| !is_month_day(prefix))
+}
+
 /// เรียนจากชื่อไฟล์ (รูปปก FANZA หรือไฟล์ที่ตั้งชื่อเป็นรหัสภายใน)
 pub fn learn_from_name(app: &AppHandle, filename: &str, source: &str) -> bool {
-    let Some(cid) = cid_of_cover_name(filename) else {
-        return false;
-    };
-    let Some((label, prefix)) = prefix_of_cid(&cid) else {
-        return false;
-    };
-    learn(app, &label, &prefix, source)
+    prefix_of_name(filename).is_some_and(|(label, prefix)| learn(app, &label, &prefix, source))
 }
 
 /// รหัสภายในที่จะลองถามเว็บ เรียงจากน่าจะใช่ที่สุด · ใช้เลขค่ายที่รู้ แบบเลขครบ 5 หลักกับแบบเลขเดิม
@@ -356,6 +357,14 @@ mod tests {
         assert_eq!(
             cid_of_cover_name("ipzz942jp-3.jpg").as_deref(),
             Some("ipzz942")
+        );
+        // วันที่โหลดติดหน้ารหัสไม่ใช่เลขค่าย เลขค่ายจริงยังเรียนได้
+        for name in ["1007mide472.mp4", "0826chn083.avi", "1231abp383FHD.mp4"] {
+            assert_eq!(prefix_of_name(name), None, "{name}");
+        }
+        assert_eq!(
+            prefix_of_name("1start290pl.jpg"),
+            Some(("START".into(), "1".into()))
         );
         // รายชื่อตั้งต้นไม่ซ้ำ และทุกเลขค่ายแยกกลับได้
         for (l, p, _) in SEED {

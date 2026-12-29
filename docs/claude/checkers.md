@@ -169,3 +169,5 @@
 - 🛑 หน้าต่างทำ GIF WebP AVIF ในโปรแกรมจริง `node scripts/check-anim-real.mjs` ราวหนึ่งนาที (BUGS ข้อ 1358 ถึง 1362)
 - 🛑 หน้าติดแท็กในโปรแกรมจริง `node scripts/check-tagging-real.mjs` 27 ข้อ เทสกับหนังที่เปิดอยู่ในหน้าติดแท็ก คืนแท็กกับช่วงให้เอง (ข้อ 1374) ราวครึ่งนาที กดและลากด้วยเมาส์ เทียบภาพกับเฟรมจริง (BUGS ข้อ 1353 1354)
 - 🛑 หน้าดูหนังในโปรแกรมจริง `node scripts/check-watch-real.mjs` รันครบห้าไฟล์ ไปตรงเวลาทุกชนิดไฟล์ `check-watch-seek.mjs` ภาพตัวอย่าง `check-peek-black.mjs` เมนู `check-menu-black.mjs` ขนาดภาพกับของทับ `check-watch-fit.mjs` ลูกศรกับล้อเมาส์ `check-watch-keys.mjs` (BUGS ข้อ 1261) · หนังที่เปิดอยู่ปิดชั่วคราวแล้วเปิดคืน · `check-watch-full.mjs` เป็นหน้าจำลอง ไม่เห็นภาพของ mpv
+- 🛑 ชั้นกล่องดีวีดีในโปรแกรมจริง `node scripts/check-dvd-shelf-live.mjs [โฟลเดอร์ภาพ]` 47 ข้อ ชี้ ลาก หยิบ เปลี่ยนเรื่อง เล่นจากแผ่น สลับหน้าตาชั้น จอ 1280 กับ 2K · บันทึกชั้นเป็นรูป `check-shelf-shot-live.mjs` 20 ข้อ (BUGS ข้อ 1385 1399 1415)
+- แถบกรองกับแผงเพิ่มเติมของคลังหนังผู้ใหญ่ `node scripts/check-jav-more-live.mjs` 36 ข้อ · เตือนชื่อไฟล์ `check-jav-miss-live.mjs` 20 ข้อ เปลี่ยนชื่อไฟล์ทดลองที่สร้างเอง (BUGS ข้อ 1398 1404 1415)

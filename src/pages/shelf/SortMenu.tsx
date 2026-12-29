@@ -25,7 +25,7 @@ export default function SortMenu({
   extra?: { value: string; label: string }[];
 }) {
   const btn = useRef<HTMLButtonElement>(null);
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; w: number } | null>(null);
   /** เวลาที่เมนูปิดเพราะกดข้างนอก กดปุ่มเดิมเพื่อปิดแล้วเมนูไม่เปิดกลับมา */
   const closedAt = useRef(0);
   const sorts = extra ? [...SORTS, ...extra] : SORTS;
@@ -49,7 +49,7 @@ export default function SortMenu({
   const open = () => {
     if (at || performance.now() - closedAt.current < 250) return;
     const r = btn.current!.getBoundingClientRect();
-    setAt({ x: Math.round(r.left), y: Math.round(r.bottom + 4) });
+    setAt({ x: Math.round(r.left), y: Math.round(r.bottom + 4), w: Math.round(r.width) });
   };
   const close = () => {
     closedAt.current = performance.now();
@@ -98,6 +98,7 @@ export default function SortMenu({
           title="เรียงและกรอง"
           x={at.x}
           y={at.y}
+          width={at.w}
           onClose={close}
           attrs={{ "data-shelfsortmenu": "1" }}
           groups={[

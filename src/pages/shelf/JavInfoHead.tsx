@@ -2,12 +2,13 @@
    กดแล้วเปิดหน้าต่างเทียบทุกเว็บ เลือกได้ว่าช่องไหนเอาจากเว็บไหน (BUGS ข้อ 1042 พี่กัน "กดเเล้วขึ้น popup เทียบสี่ห้าเว้บ") */
 import JavCode from "../../components/JavCode";
 import { IbPencil, IbTable } from "../../components/icons";
-import type { JavMeta } from "../../lib/api";
+import type { JavMeta, Movie } from "../../lib/api";
+import { SamplePill } from "./javSample";
 
 const HINT = "เทียบข้อมูลจากทุกเว็บ แล้วเลือกว่าช่องไหนใช้ของเว็บไหน";
 
-type Props = { meta: JavMeta | undefined; onEdit: () => void; onSites: (code: string) => void };
-export default function JavInfoHead({ meta, onEdit, onSites }: Props) {
+type Props = { m: Movie; meta: JavMeta | undefined; onEdit: () => void; onSites: (code: string) => void };
+export default function JavInfoHead({ m, meta, onEdit, onSites }: Props) {
   const code = meta?.code.trim().toUpperCase() ?? "";
   // ยังไม่มีรหัส ไม่มีอะไรให้เทียบ แสดงเฉย ๆ
   const area = (key: string, body: React.ReactNode) =>
@@ -40,6 +41,7 @@ export default function JavInfoHead({ meta, onEdit, onSites }: Props) {
               ) : (
                 <span className="javpill warn">ยังไม่ดึง</span>
               )}
+              <SamplePill m={m} />
             </span>
             {meta?.releaseDate && (
               <span className="javcard-date">

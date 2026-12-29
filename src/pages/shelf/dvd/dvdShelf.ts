@@ -10,9 +10,12 @@ import { addLights, makeView, type View } from "./dvdLight";
 import { CASE, loadModel, part, SHELF } from "./dvdModel";
 import type { SpineSheet } from "./dvdSheet";
 import { signFace, type ShelfTone } from "./dvdSign";
+import { Rise } from "./shelfRise";
+import { makeStill } from "./shelfStill";
+import { depthRange, POST, roomOf, shelfHeight, type ShelfLook } from "./shelfRoom";
 
-export type { ShelfTone };
-export type ShelfLook = "wood" | "plain" | "steel";
+export { roomOf, shelfHeight };
+export type { ShelfLook, ShelfTone };
 /** กล่องหนึ่งใบบนชั้น · cell ช่องในรูปใหญ่ · fill สีด้านข้าง · gone หาไฟล์ไม่เจอ สันจางลง */
 export type ShelfBox = { cell: number; fill: string; gone?: boolean };
 
@@ -21,17 +24,10 @@ const CASE_Z = 1.2;
 /** ระนาบของสัน จุดบนจอกับเซนติเมตรตรงกันพอดีที่ระนาบนี้ */
 const FACE_Z = CASE_Z + CASE.w / 2;
 const FOV = 15;
-/** แผ่นชั้นหนาเท่านี้ */
-const BOARD = 2.8;
-/** เสาข้างของแต่ละแบบหนาเท่านี้ */
-const POST: Record<ShelfLook, number> = { wood: 2, plain: 1.2, steel: 2.4 };
-/** เผื่อขอบซ้ายขวา เสาอยู่หน้ากว่าสัน บนจอจึงกว้างกว่าขนาดจริงนิดหนึ่ง */
-const EDGE = 0.7;
 
-/** ความสูงของชั้นทั้งหมดเป็นเซนติเมตร รวมแผ่นบนกับแผ่นล่าง */
-export const shelfHeight = (rows: number) => rows * SHELF.row + BOARD;
-/** ความยาวที่วางกล่องได้ของชั้นที่กว้างเท่านี้ หักเสาสองข้าง */
-export const roomOf = (wide: number, look: ShelfLook) => Math.max(1, wide - 2 * (POST[look] + EDGE));
+/** เหล็กดำกลืนแสงกว่าแบบอื่น */
+const powerOf = (look: ShelfLook) => (look === "steel" ? 1.15 : 1);
+
 /** ผิวแผ่นชั้นของแถวนี้ แถวลบหนึ่งคือแผ่นบนสุด */
 export const floorOf = (row: number) => -(row + 1) * SHELF.row;
 
@@ -71,6 +67,8 @@ export type Shelf = {
   view: View;
   /** กลุ่มที่กล่องซึ่งดึงออกมาไปอยู่ ใช้แกนเดียวกับชั้น */
   world: THREE.Group;
+  /** เปลี่ยนหน้าตาชั้นหรือสีตามธีม กล่องกับสันใช้ของเดิม · มีผลตอนเรียก lay ต่อ (BUGS ข้อ 1411.1) */
+  dress(look: ShelfLook, tone: ShelfTone): void;
   /** วางกล่องชุดใหม่ · width ความยาวที่วางกล่องได้ ppc จุดบนจอต่อเซนติเมตร */
   lay(boxes: ShelfBox[], lay: Layout, width: number, ppc: number): void;
   /** ขอบบนของจออยู่ห่างจากผิวบนสุดของชั้นกี่จุด */
@@ -81,13 +79,23 @@ export type Shelf = {
   spot(slot: number, to: THREE.Vector3): THREE.Vector3;
   /** เปลี่ยนสีพลาสติกของทุกกล่อง รหัสใน caseColors.ts */
   tint(id: string): void;
-  /** ของบนชั้นขยับ คิดเงาใหม่ในเฟรมถัดไป */
+  /** ของบนชั้นเปลี่ยน วาดใหม่ทั้งชั้นพร้อมเงาในเฟรมถัดไป */
   shade(): void;
+  /** สันชุดใหม่ลงรูปใหญ่แล้ว กล่องของสันพวกนั้นเกิดขึ้นบนชั้นทีละใบ */
+  arrive(): void;
+  /** กล่องใน world กำลังขยับไหม ขยับอยู่ใช้ภาพนิ่งของชั้น หยุดแล้ววาดเต็มพร้อมเงาของกล่องหนึ่งครั้ง */
+  glide(on: boolean): void;
   dispose(): void;
 };
 
-/** วาดชั้นในกล่อง el ซึ่งสูงเท่าช่องที่เห็น ไม่ใช่เท่าทั้งชั้น */
-export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSheet, tone: ShelfTone): Promise<Shelf> {
+/** วาดชั้นในกล่อง el ซึ่งสูงเท่าช่องที่เห็น ไม่ใช่เท่าทั้งชั้น · picture คือ still ของ makeView */
+export async function makeShelf(
+  el: HTMLElement,
+  look: ShelfLook,
+  sheet: SpineSheet,
+  tone: ShelfTone,
+  picture = false,
+): Promise<Shelf> {
   const [cases, kit] = await Promise.all([loadModel("case"), loadModel("shelf")]);
   const trash: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T) => (trash.push(x), x);
@@ -99,32 +107,49 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
     first = 0,
     count = 0,
     taken: ReadonlySet<number> = new Set();
-  const view = makeView(el, FOV, () => fit());
+  const view = makeView(el, FOV, () => fit(), picture);
   const { scene, camera, renderer } = view;
-  const world = new THREE.Group();
-  scene.add(world);
-  const light = addLights(scene, 100, look === "steel" ? 1.15 : 1);
+  const world = new THREE.Group(),
+    fixed = new THREE.Group();
+  scene.add(world, fixed);
+  const still = makeStill(renderer, scene, camera, fixed, world);
+  /** ภาพนิ่งที่ถ่ายไว้ไม่ตรงกับชั้นแล้ว */
+  let stale = true;
+  const light = addLights(scene, 100, powerOf(look));
+  /** เปลี่ยนหน้าตาไปแล้ว แผ่นชั้นต้องทำใหม่ตอนจัดกล่องรอบหน้า */
+  let redo = false;
   // ชั้นนิ่ง เงาคิดเฉพาะตอนมีของขยับหรือเลื่อนข้ามแถว
   renderer.shadowMap.autoUpdate = false;
   const shade = () => {
+    stale = true;
     renderer.shadowMap.needsUpdate = true;
     view.draw();
   };
 
   /* ---------- แผ่นชั้น ---------- */
-  const pieces = kit.children.filter((o) => o.name.startsWith(look + "-")) as THREE.Mesh[];
-  const paint = new Map(
-    pieces.map((p) => {
-      if (look !== "plain") return [p, p.material] as const;
-      const c = keep((p.material as THREE.MeshStandardMaterial).clone());
-      c.color.set(tone.board);
-      return [p, c] as const;
-    }),
-  );
+  /** แผ่นไม้หรือเหล็กของหน้าตานี้ กับวัสดุที่ใช้ · ทำครั้งเดียวต่อหน้าตาหนึ่งแบบ สลับกลับมาใช้ของเดิม */
+  const sets = new Map<ShelfLook, { pieces: THREE.Mesh[]; paint: Map<THREE.Mesh, THREE.Material> }>();
+  function setOf(which: ShelfLook) {
+    const had = sets.get(which);
+    if (had) return had;
+    const pieces = kit.children.filter((o) => o.name.startsWith(which + "-")) as THREE.Mesh[],
+      paint = new Map(
+        pieces.map((p) => {
+          const m = p.material as THREE.MeshStandardMaterial;
+          return [p, which === "plain" ? keep(m.clone()) : m] as const;
+        }),
+      );
+    const made = { pieces, paint };
+    sets.set(which, made);
+    return made;
+  }
   /** แผ่นชั้นของแต่ละแถวเหมือนกันหมด ทำเท่าที่จอเห็น เลื่อนแล้วย้ายที่ */
   let boards: THREE.Group[] = [];
   function buildBoards() {
     boards.forEach((g) => g.removeFromParent());
+    const { pieces, paint } = setOf(look);
+    // แบบเรียบใช้สีของธีม
+    if (look === "plain") paint.forEach((m) => (m as THREE.MeshStandardMaterial).color.set(tone.board));
     // ชั้นยาวเท่าไหร่ก็จบที่เสาพอดี ยืดท่อนนิดหน่อยแทนการตัด ลายต่อกันสนิทเหมือนเดิม
     const parts = Math.max(1, Math.round(width / SHELF.module)),
       stretch = width / parts / SHELF.module;
@@ -140,7 +165,7 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
       for (const p of pieces)
         if (p.name.endsWith("-end")) [0, width + POST[look]].forEach((x) => put(p, x));
         else for (let k = 0; k < parts; k++) put(p, (k * width) / parts, stretch);
-      world.add(g);
+      fixed.add(g);
       return g;
     });
   }
@@ -181,7 +206,7 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
       inst.castShadow = inst.receiveShadow = true;
       // กล่องย้ายที่ตลอดเวลาเลื่อน ตัวตัดของนอกจอคิดจากที่เดิมแล้วหายทั้งชุด
       inst.frustumCulled = false;
-      world.add(inst);
+      fixed.add(inst);
       return inst;
     });
   }
@@ -189,17 +214,52 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
   let starts: number[] = [];
   const at = new THREE.Matrix4(),
     ink = new THREE.Color();
-  const place = (s: Slot) => at.makeTranslation(s.x, floorOf(s.row), CASE_Z);
+  const born = new Rise(),
+    calm = picture || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** ช่องที่อยู่ในแถวใกล้จอ */
+  const span = () => [starts[Math.max(0, first)] ?? 0, starts[Math.min(lay.rows, first + count)] ?? lay.slots.length];
+  /** ที่ของกล่องช่อง i ใบที่ถูกหยิบไปหรือยังไม่เกิดสูงศูนย์ */
+  function place(i: number, s: Slot) {
+    const g = taken.has(i) ? 0 : picture ? 1 : born.tall(boxes[s.index]?.cell ?? -1);
+    if (!g) return at.makeScale(0, 0, 0);
+    return at.makeScale(1, g, 1).setPosition(s.x, floorOf(s.row), CASE_Z);
+  }
+  let laid = false,
+    rising = false,
+    beat = 0;
+  /** ใบที่รูปพร้อมแล้วเข้าแถวเกิด · play เท็จขึ้นครบทันที */
+  function hatch(play: boolean) {
+    if (picture) return;
+    const [from, to] = span() as [number, number],
+      here = new Set(lay.slots.slice(from, to).map((s) => boxes[s.index]?.cell)),
+      cells = lay.slots.map((s) => boxes[s.index]?.cell ?? -1).filter((c) => sheet.ready.has(c));
+    const any = born.add(cells, (c) => play && !calm && here.has(c), here.size);
+    fill();
+    shade();
+    if (!any || rising) return;
+    rising = true;
+    view.run((dt) => {
+      rising = born.step(dt);
+      const [a, b] = span() as [number, number];
+      for (let i = a; i < b; i++) {
+        place(i, lay.slots[i]!);
+        for (const m of shells) m.setMatrixAt(i - a, at);
+      }
+      for (const m of shells) m.instanceMatrix.needsUpdate = true;
+      stale = true;
+      // เงาตามกล่องทุกสามเฟรมพอ ตาแยกไม่ออก
+      renderer.shadowMap.needsUpdate ||= !rising || ++beat % 3 === 0;
+      return rising;
+    });
+  }
   function fill() {
-    const from = starts[Math.max(0, first)] ?? 0,
-      to = starts[Math.min(lay.rows, first + count)] ?? lay.slots.length;
+    const [from, to] = span() as [number, number];
     reserve(to - from);
     for (let i = from; i < to; i++) {
       const s = lay.slots[i]!,
         b = boxes[s.index],
         k = i - from;
-      if (taken.has(i)) at.makeScale(0, 0, 0);
-      else place(s);
+      place(i, s);
       for (const m of shells) m.setMatrixAt(k, at);
       shells[1]?.setColorAt(k, ink.set(b?.fill ?? "#222"));
       cell().setXYZW(k, ...sheet.at(b?.cell ?? 0));
@@ -217,8 +277,8 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
   const plate = part(kit, "divider"),
     plateMat = keep((plate.material as THREE.MeshStandardMaterial).clone());
   plateMat.color.set(tone.divider);
-  // ป้ายชื่ออยู่ต่ำกว่าผิวชั้น ไม่บังก้นกล่อง
-  const drop = { wood: -1.42, plain: -1.05, steel: -1.3 }[look];
+  /** ป้ายชื่ออยู่ต่ำกว่าผิวชั้น ไม่บังก้นกล่อง */
+  const DROP: Record<ShelfLook, number> = { wood: -1.42, plain: -1.05, steel: -1.3 };
   const signs = new Map<number, { group: THREE.Group; free(): void }>();
   function showSigns() {
     for (const [i, s] of signs) {
@@ -231,16 +291,16 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
       if (signs.has(i) || s.row < first || s.row >= first + count) return;
       const group = new THREE.Group(),
         p = new THREE.Mesh(plate.geometry, plateMat),
-        face = signFace(s, tone),
+        face = signFace(s, tone, ppc * Math.min(2, window.devicePixelRatio)),
         mat = face.material as THREE.MeshBasicMaterial;
       p.position.x = 0.24;
       p.castShadow = true;
       face.position.x += 0.08;
-      face.position.y = drop;
+      face.position.y = DROP[look];
       face.position.z = SHELF.front + 0.34;
       group.add(p, face);
       group.position.set(s.x, floorOf(s.row), 0);
-      world.add(group);
+      fixed.add(group);
       signs.set(i, {
         group,
         free() {
@@ -260,12 +320,16 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
   /* ---------- กล้อง ---------- */
   const tall = () => el.clientHeight / ppc;
   function aim() {
+    stale = true;
     camera.position.set(
       width / 2,
       -(top + el.clientHeight / 2) / ppc,
       FACE_Z + tall() / 2 / Math.tan((FOV * Math.PI) / 360),
     );
     camera.updateMatrixWorld();
+    // หน้าต่างยิ่งสูงกล้องยิ่งไกล ช่วงที่วาดกว้างเกินไปแล้วปกกับพลาสติกที่ห่างกันเศษมิลลิเมตรสลับกันเป็นลายดำ (BUGS ข้อ 1399.3)
+    [camera.near, camera.far] = depthRange(camera.position.z);
+    camera.updateProjectionMatrix();
   }
   /** แถวที่เห็นตอนนี้ เผื่อบนล่างข้างละแถว · เลื่อนข้ามแถวแล้วค่อยย้ายของ */
   function near(force: boolean) {
@@ -296,12 +360,31 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
     view,
     world,
     shade,
+    arrive: () => hatch(true),
+    glide(on) {
+      if (on === !!view.over) return;
+      view.over = on
+        ? () => {
+            still.paint(stale);
+            stale = false;
+          }
+        : null;
+      if (!on) shade();
+    },
     tint(id) {
       tintPlastic(shellMat, id, true);
       shade();
     },
+    dress(nextLook, nextTone) {
+      if (nextLook === look && nextTone === tone) return;
+      [look, tone] = [nextLook, nextTone];
+      light.power(powerOf(look));
+      plateMat.color.set(tone.divider);
+      redo = true;
+    },
     lay(next, layout, wide, scale) {
-      const rebuild = wide !== width;
+      const rebuild = redo || wide !== width;
+      redo = false;
       [boxes, lay, width, ppc] = [next, layout, wide, scale];
       starts = [];
       lay.slots.forEach((s, i) => (starts[s.row] ??= i));
@@ -311,6 +394,9 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
       if (rebuild) count = 0;
       if (Math.ceil(tall() / SHELF.row) + 3 !== count) fit();
       else near(true);
+      // ชั้นที่เปิดอยู่แล้ว กรองหรือเรียงใหม่ไม่เล่นท่าซ้ำ · ชั้นที่เพิ่งเปิดกล่องทยอยเกิด
+      hatch(!laid);
+      laid ||= next.length > 0;
     },
     scroll(y) {
       top = y;
@@ -329,8 +415,12 @@ export async function makeShelf(el: HTMLElement, look: ShelfLook, sheet: SpineSh
     },
     dispose() {
       dropSigns();
+      still.dispose();
       shells.forEach((m) => m.dispose());
       trash.forEach((x) => x.dispose());
+      // หน้าตาที่สลับออกไปแล้วไม่อยู่ในฉาก ใส่กลับให้ตัววาดบอกลืมครบ ไม่งั้นหน่วยความจำโต (BUGS ข้อ 1390.3)
+      for (const { pieces, paint } of sets.values())
+        for (const p of pieces) scene.add(new THREE.Mesh(p.geometry, paint.get(p)));
       view.dispose();
     },
   };

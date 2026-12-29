@@ -116,6 +116,8 @@ export function shelfView(p: ShelfProps, sh: ShelfState) {
             look={(settings?.dvdShelf as "wood" | undefined) ?? "wood"}
             tone={settings?.tone}
             multi={mm.multi}
+            shot={sh.shot}
+            onShotClose={() => sh.setShot(false)}
             onDetail={(id) => setSel(selected?.id === id ? null : id)}
             onPlay={(m) => p.onWatch(m.path, m.id)}
           />

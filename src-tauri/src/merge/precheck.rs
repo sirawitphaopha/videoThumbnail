@@ -3,7 +3,6 @@
 use super::*;
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::app::precheck::must_have_space;
-use crate::cover::rename::MAX_PATH_LEN;
 
 /// เผื่อที่ว่างนอกจากขนาดไฟล์ที่คำนวณได้
 const SPARE: u64 = 64 * 1024 * 1024;
@@ -57,14 +56,10 @@ pub(super) fn mp4_ready(tracks: &[Track], untouched: &str) -> Result<(), ApplyPr
 
 /// ที่อยู่ไฟล์ใหม่ · โฟลเดอร์กับชื่อเดิม นามสกุลตามที่เลือก
 pub(super) fn target_of(src: &Path, output: &str) -> PathBuf {
-    src.with_file_name(format!(
-        "{}.{}",
-        src.file_stem().unwrap_or_default().to_string_lossy(),
-        if output == "mp4" { "mp4" } else { "mkv" }
-    ))
+    crate::app::long_path::with_tail(src, if output == "mp4" { ".mp4" } else { ".mkv" })
 }
 
-/// ปลายทางใช้ได้ไหม · ชื่อซ้ำกับไฟล์อื่นไม่เขียนทับ ชื่อเดียวกับต้นทางไม่นับ (ไฟล์เดิมย้ายออกตอนจบ) · เผื่อ .partial 8 ตัว
+/// ปลายทางใช้ได้ไหม · ชื่อซ้ำกับไฟล์อื่นไม่เขียนทับ ชื่อเดียวกับต้นทางไม่นับ (ไฟล์เดิมย้ายออกตอนจบ)
 pub(super) fn target_ready(src: &Path, target: &Path, untouched: &str) -> Result<(), ApplyProblem> {
     let same = target.to_string_lossy().to_lowercase() == src.to_string_lossy().to_lowercase();
     if !same && target.exists() {
@@ -72,13 +67,6 @@ pub(super) fn target_ready(src: &Path, target: &Path, untouched: &str) -> Result
             "exists",
             "มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ",
             vec![target.to_string_lossy().to_string(), untouched.into()],
-        ));
-    }
-    if target.to_string_lossy().encode_utf16().count() + 8 > MAX_PATH_LEN {
-        return Err(fail(
-            "other",
-            "ที่อยู่ไฟล์ยาวเกินไป",
-            vec!["เปลี่ยนชื่อไฟล์ให้สั้นลงก่อน".into(), untouched.into()],
         ));
     }
     Ok(())

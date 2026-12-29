@@ -11,6 +11,10 @@ fn first_sites_by_code_kind() {
     assert_eq!(first_site_names("uncensored", "010123_001"), vec!["1Pondo"]);
     assert_eq!(first_site_names("uncensored", "N1000"), vec!["Tokyo-Hot"]);
     assert_eq!(first_site_names("uncensored", "k0456"), vec!["Tokyo-Hot"]);
+    assert_eq!(
+        first_site_names("uncensored", "HEYDOUGA-4030-1594"),
+        vec!["Heydouga"]
+    );
     assert!(first_site_names("uncensored", "HEYZO-1234").is_empty());
     assert!(first_site_names("uncensored", "0101230-01").is_empty());
     assert!(first_site_names("standard", "SSIS-001").is_empty());

@@ -243,7 +243,7 @@ fn another_image_than_the_one_on_screen_is_refused() {
 }
 
 #[test]
-fn output_never_overwrites_and_counts_partial_only_for_new_files() {
+fn output_never_overwrites_and_takes_any_length() {
     let d = TempDir::new("pout");
     let (src, other) = (d.path().join("a.mp4"), d.path().join("b.mkv"));
     assert!(output_problem("wrap", &src, &other, "").is_none());
@@ -252,12 +252,15 @@ fn output_never_overwrites_and_counts_partial_only_for_new_files() {
         output_problem("wrap", &src, &other, "").unwrap().kind,
         "exists"
     );
-    let long = Path::new("D:\\").join(format!("{}.mkv", "a".repeat(MAX_PATH_LEN - 7)));
+    let long = Path::new("D:\\").join(format!("{}.mkv", "a".repeat(251)));
     assert!(
         output_problem("cover", &long, &long, "").is_none(),
-        "แก้ในไฟล์เดิมไม่มี .partial"
+        "แก้ในไฟล์เดิม"
     );
-    assert!(output_problem("wrap", &src, &long, "").is_some());
+    assert!(
+        output_problem("wrap", &src, &long, "").is_none(),
+        "ชื่อยาวสุดก็ทำไฟล์ใหม่ได้ (BUGS ข้อ 1413.1)"
+    );
 }
 
 #[test]

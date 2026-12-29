@@ -33,6 +33,9 @@ const MGS_PREFIXES: &[&str] = &[
     "SQB", "TEM", "TRE", "YRH",
 ];
 
+/// ค่ายที่ชื่อยาวเกิน 6 ตัว รับทีละชื่อ ไม่ขยายความยาวให้ทุกคำ ไม่งั้น Episode-001 กลายเป็นรหัส (BUGS ข้อ 1396.8)
+const LONG_LABELS: &[&str] = &["MURIKURI"];
+
 /// นามสกุลไฟล์วิดีโอที่ตัดทิ้งก่อนแกะรหัส
 const VIDEO_EXTS: &[&str] = &[
     "mkv", "mp4", "avi", "wmv", "mov", "m4v", "ts", "m2ts", "webm", "flv", "mpg", "mpeg",
@@ -136,6 +139,8 @@ fn is_noise_prefix(p: &str) -> bool {
             | "FPS" | "BIT" | "CH" | "CD" | "PART" | "DISC" | "VOL"
             // รหัสมีขีดรับเลขหลักเดียวแล้ว (BUGS ข้อ 471.4) คำที่มักมีเลขตามในชื่อไฟล์ทั่วไปไม่นับเป็นรหัส
             | "EP" | "SEASON" | "TRACK" | "DISK" | "SCENE" | "CLIP" | "SAMPLE"
+            // คลิปจากกล้องกับมือถือ MVI_1234 IMG_0001 Record_2018 และเสียงแบบ VC-1 (BUGS ข้อ 1396.8)
+            | "MVI" | "IMG" | "VID" | "VIDEO" | "RECORD" | "VC" | "GMT" | "COVID"
             // นามสกุลไฟล์ที่ติดเลขได้ MP4-1080 M2TS (Gemini ชี้ BUGS ข้อ 572)
             | "MP4" | "M4V" | "M2TS" | "WEBM" | "MOV" | "FLV" | "MPG" | "MPEG"
     )
@@ -169,7 +174,9 @@ fn match_standard(s: &str, require_sep: bool) -> Option<ParsedCode> {
             }
             let prefix = &s[start..j];
             let plen = prefix.len();
-            if (2..=6).contains(&plen) && !is_noise_prefix(prefix) {
+            if ((2..=6).contains(&plen) || LONG_LABELS.contains(&prefix))
+                && !is_noise_prefix(prefix)
+            {
                 let mut k = j;
                 let has_sep = k < b.len() && matches!(b[k], b'-' | b'_');
                 if require_sep && !has_sep {
@@ -189,7 +196,12 @@ fn match_standard(s: &str, require_sep: bool) -> Option<ParsedCode> {
                 }
                 let dlen = k - d0;
                 // มีขีดรับเลข 1 ถึง 6 หลักแบบ Javinizer (SSIS-1 DMM-070807) ไม่มีขีดรับ 3 ถึง 5 หลัก (BUGS ข้อ 471.4)
-                let (min_d, max_d) = if require_sep { (1, 6) } else { (3, 5) };
+                // ขีดล่างต้องมีเลข 3 หลักขึ้นไป _2 ท้ายชื่อคือไฟล์ซ้ำที่วินโดวส์หรือตัวโหลดเติมให้ ไม่ใช่รหัส (BUGS ข้อ 1396.8)
+                let (min_d, max_d) = match (require_sep, b[d0 - 1]) {
+                    (true, b'_') => (3, 6),
+                    (true, _) => (1, 6),
+                    (false, _) => (3, 5),
+                };
                 if (min_d..=max_d).contains(&dlen) {
                     // ตัวท้าย Z E เป็นส่วนของรหัส อักษรแผ่น A ถึง Y กับ CH ซับจีน ไม่ใช่ส่วนของรหัส
                     if let Some((suf, _)) = id_tail(b, k) {
@@ -260,10 +272,10 @@ pub fn parse_code(filename: &str) -> ParsedCode {
 
 /// แกะรหัสจากชื่อที่จัดแล้ว (ตัวพิมพ์ใหญ่ ตัดวงเล็บ) · ไม่เจอคืน None
 fn parse_cleaned(cleaned: &str) -> Option<ParsedCode> {
-    let cleaned = cleaned.to_string();
-    if cleaned.trim().is_empty() {
+    if cleaned.trim().is_empty() || is_camera_name(cleaned) || is_dated_scene(cleaned) {
         return None;
     }
+    let cleaned = strip_glued(cleaned);
     if let Some(r) = match_fanza_cover(&cleaned) {
         return Some(r);
     }
@@ -274,6 +286,12 @@ fn parse_cleaned(cleaned: &str) -> Option<ParsedCode> {
         return Some(r);
     }
     if let Some(r) = match_heyzo(&cleaned) {
+        return Some(r);
+    }
+    if let Some(r) = match_heydouga(&cleaned) {
+        return Some(r);
+    }
+    if let Some(r) = match_scute_or_mkd(&cleaned) {
         return Some(r);
     }
     if let Some(r) = match_mgs_numbered(&cleaned) {
@@ -306,7 +324,10 @@ pub use matchers::{same_code, split_cid};
 // ตัวท้ายรหัส เลขแบบ Javinizer FHD ติดหน้า T28 R18 ไม่มีขีด แยกไป javcode_tail.rs ตอนแก้ตามตัวแกะของ Javinizer ไฟล์นี้เกิน 450 บรรทัด (BUGS ข้อ 471.4)
 #[path = "javcode_tail.rs"]
 mod tail;
-use tail::{id_tail, match_t28_r18, norm_num, strip_fhd};
+pub(crate) use tail::is_month_day;
+use tail::{
+    id_tail, is_camera_name, is_dated_scene, match_t28_r18, norm_num, strip_fhd, strip_glued,
+};
 // ตัวจับรหัสแบบพิเศษ แยกไป javcode_special.rs ตอนจัดบรรทัดทั้งโปรเจกต์ ไฟล์นี้เกิน 450 บรรทัด (BUGS ข้อ 977.5)
 #[path = "javcode_special.rs"]
 mod special;

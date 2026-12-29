@@ -1,4 +1,5 @@
 /* แถวบนของหน้าชั้นวาง โฟลเดอร์ ค้นหา เรียง ขึ้นไปอยู่แถบชื่อโปรแกรม · แยกจาก ShelfPage.tsx (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน */
+import type { ReactNode } from "react";
 import SearchBox from "../../components/SearchBox";
 import { requestSettingsSec } from "../../lib/drives";
 import { JAV_SORTS } from "./common";
@@ -6,7 +7,8 @@ import FolderMenu from "./FolderMenu";
 import SortMenu from "./SortMenu";
 import type { ShelfProps, ShelfState } from "./useShelfPage";
 
-export default function ShelfTop({ p, sh }: { p: ShelfProps; sh: ShelfState }) {
+/** acts งานทั้งคลังของคลังหนังผู้ใหญ่ มีเฉพาะจอใหญ่ (BUGS ข้อ 1409) */
+export default function ShelfTop({ p, sh, acts }: { p: ShelfProps; sh: ShelfState; acts?: ReactNode }) {
   const { adult = false, onPage } = p;
   const { setSort, movies, query, setQuery, sort, found, star, setStar } = sh;
   return (
@@ -19,6 +21,7 @@ export default function ShelfTop({ p, sh }: { p: ShelfProps; sh: ShelfState }) {
             onPage("settings");
           }}
         />
+        {acts && <div className="shelfhead-acts">{acts}</div>}
         {/* ที่ว่างให้จับลากหน้าต่าง ระหว่างปุ่มโฟลเดอร์กับช่องค้นหา (BUGS ข้อ 347 พี่กันสั่ง "ขอที่ว่างขนาดพอประมาณ เอาตรงกลางเลย") */}
         <span className="ttl-drag" data-tauri-drag-region data-shelf-drag />
       </div>

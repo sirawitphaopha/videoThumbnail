@@ -127,6 +127,12 @@ try {
   await sleep(1500);
   const w2k = await wide();
   await shot("1-ชั้น-2k");
+  const spill = await js(() =>
+    [...document.querySelectorAll(".javbar button")]
+      .filter((b) => b.offsetParent && b.getBoundingClientRect().right > innerWidth - 4)
+      .map((b) => b.textContent),
+  );
+  ok(spill.length === 0, "จอ 2K ปุ่มบนแถบกรองไม่ตกขอบขวา", spill.join(" "));
   await c.send("Emulation.clearDeviceMetricsOverride");
   await sleep(1300);
   const w1 = await wide();
@@ -174,7 +180,7 @@ try {
   await shot("3-หยิบ");
   const mid = await js(() => {
     const r = document.querySelector(".dvd-out-cv canvas").getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height * 0.4, w: r.width };
+    return { x: r.left + r.width / 2, y: r.top + r.height * 0.4, w: r.width, h: r.height };
   });
   await c.drag(mid.x, mid.y, mid.x - 260, mid.y, { steps: 12 });
   await sleep(700);
@@ -189,7 +195,8 @@ try {
   await shot("5-เปิด");
 
   /* ---------- เล่นจากแผ่น ---------- */
-  await press(mid.x + mid.w * 0.14, mid.y + 60);
+  // จุดบนแผ่นคิดตามความสูงของผืน หน้าต่างเต็มจอแผ่นใหญ่ขึ้น ระยะตายตัวตกลงรูกลางแผ่น
+  await press(mid.x + Math.min(mid.w * 0.14, mid.h * 0.24), mid.y + mid.h * 0.08);
   const at2 = () => document.querySelector("[data-app-page]")?.dataset.appPage === "watch";
   ok(await until(at2, 6000), "กดแผ่นแล้วไปหน้าดูหนัง");
   await sleep(1200);
@@ -245,6 +252,71 @@ try {
   await shot("9-เก็บ");
   ok(await js((id) => document.activeElement?.dataset.mid === id, at.id), "ตัวชี้คีย์บอร์ดกลับมาที่กล่องเดิม");
 
+  /* ---------- ลากออกจากชั้น กับเปลี่ยนเรื่องที่กลางจอ (BUGS ข้อ 1403 1400) ---------- */
+  const mouse = (type, x, y, buttons = 0) =>
+    c.send("Input.dispatchMouseEvent", { type, x, y, buttons, button: buttons ? "left" : "none", clickCount: 1 });
+  const outNow = () => js(() => document.querySelector(".dvd-out.on")?.dataset.dvdout ?? "");
+  const drag = async (far) => {
+    await mouse("mouseMoved", at.x, at.y);
+    await c.send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: at.x,
+      y: at.y,
+      button: "left",
+      buttons: 1,
+      clickCount: 1,
+    });
+    for (let i = 1; i <= 10; i++) {
+      await mouse("mouseMoved", at.x + (far * i) / 10, at.y + (far * i) / 20, 1);
+      await sleep(40);
+    }
+    await sleep(500);
+    const id = await outNow();
+    await c.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: at.x + far,
+      y: at.y + far / 2,
+      button: "left",
+      clickCount: 1,
+    });
+    await sleep(900);
+    return id;
+  };
+  ok((await drag(70)) === "" && (await outNow()) === "", "ลากนิดเดียวแล้วปล่อย กล่องกลับเข้าชั้น ไม่นับเป็นกด");
+  ok((await drag(190)) === at.id && (await outNow()) === at.id, "ลากพ้นระยะ กล่องขยายไปกลางจอ ปล่อยมือแล้วยังอยู่");
+  const onShelf = await js(() => [...document.querySelectorAll(".dvd-hit")].map((e) => e.dataset.mid)),
+    base = onShelf.indexOf(at.id);
+  await js(() => document.querySelector('[data-dvd="next"]').click());
+  await sleep(1300);
+  ok((await outNow()) === onShelf[base + 1], "ปุ่มขวาได้เรื่องถัดไปบนชั้น");
+  await c.key("ArrowLeft");
+  await sleep(1300);
+  ok((await outNow()) === at.id, "ลูกศรซ้ายกลับมาเรื่องเดิม");
+  for (let i = 0; i < 4; i++) {
+    await c.key("ArrowRight");
+    await sleep(110);
+  }
+  await sleep(1800);
+  ok((await outNow()) === onShelf[base + 4], "กดรัวสี่ครั้งไปสี่เรื่องพอดี");
+  await c.key("Escape");
+  ok(await until(() => !document.querySelector(".dvd-out.busy"), 5000), "เปลี่ยนเรื่องแล้วยังเก็บเข้าชั้นได้");
+
+  /* ---------- ชื่อเรื่องไม่บังปกที่ดึงออกมา (BUGS ข้อ 1399.9) ---------- */
+  await mouse("mouseMoved", 5, 5);
+  await sleep(500);
+  await mouse("mouseMoved", at.x, at.y);
+  await sleep(700);
+  await mouse("mouseMoved", at.x + 1, at.y);
+  await sleep(1500);
+  const clear = await js(() => {
+    const a = document.querySelector("[data-dvdcover]")?.getBoundingClientRect(),
+      b = document.querySelector("[data-htip]:not([hidden])")?.getBoundingClientRect();
+    return a && b ? a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom : null;
+  });
+  ok(clear === true, "กล่องชื่อเรื่องขึ้นและไม่ทับหน้าปก", String(clear));
+  await mouse("mouseMoved", 5, 5);
+  await sleep(700);
+
   /* ---------- กล่องชื่อเรื่องตอนเมาส์จอดนิ่ง ---------- */
   const tip = await js(async () => {
     const hit = [...document.querySelectorAll(".dvd-hit")].find((e) => e.getBoundingClientRect().top > 300),
@@ -260,30 +332,55 @@ try {
   });
   ok(tip.dx < 40 && Math.abs(tip.dy) < 220, "กล่องชื่อเรื่องขึ้นข้างเมาส์แม้เมาส์จอดนิ่ง", JSON.stringify(tip));
 
-  /* ---------- สีกล่องในแผงการแสดงผล ---------- */
-  await js(() => {
-    const b = [...document.querySelectorAll('button[aria-label="การแสดงผล"]')];
-    b.find((x) => x.offsetParent)?.click();
-  });
-  ok(await until(() => !!document.querySelector(".dvd-caserow [data-dvdcase]"), 3000), "แผงการแสดงผลมีแถวสีกล่อง");
-  const row = await js(() => {
-    const l = document.querySelector(".dvd-caserow .lbl"),
-      p = l.closest('[role="dialog"]').getBoundingClientRect(),
-      one = parseFloat(getComputedStyle(l).lineHeight) || parseFloat(getComputedStyle(l).fontSize) * 1.6;
-    return {
-      lines: Math.round(l.getBoundingClientRect().height / one),
-      out: [...document.querySelectorAll(".dvd-caserow [data-dvdcase]")].some(
-        (b) => b.getBoundingClientRect().right > p.right,
-      ),
-    };
-  });
-  ok(row.lines === 1 && !row.out, "ชื่อแถวอยู่บรรทัดเดียว ปุ่มสีไม่ล้นแผง", JSON.stringify(row));
-  await shot("10-แผง");
-  await js(() => document.querySelector('.dvd-caserow [data-dvdcase="blue"]').click());
+  /* ---------- สีกล่องกับหน้าตาชั้นบนแถบปุ่ม ---------- */
+  // ปุ่มย้ายจากแผงการแสดงผลมาอยู่บนแถบ จอเล็กแถบกรอง จอใหญ่แถวปุ่มมุมมอง (BUGS ข้อ 1390 1409)
+  const tools = () =>
+    js(() => {
+      const all = [...document.querySelectorAll(".dvd-looks button, .dvd-cases [data-dvdcase]")].filter(
+          (b) => b.offsetParent && !b.closest(".dvd-out"),
+        ),
+        hit = all.filter((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+          );
+        });
+      return {
+        looks: all.filter((b) => b.dataset.dvdlook).length,
+        cases: all.filter((b) => b.dataset.dvdcase).length,
+        hit: hit.length,
+        cut: all.filter((b) => b.scrollWidth > b.clientWidth + 1).length,
+        icon: all.filter((b) => b.dataset.dvdlook).every((b) => b.querySelector("svg")),
+      };
+    });
+  for (const [name, size] of [
+    ["จอเล็ก", [1280, 800]],
+    ["จอ 2K", [2560, 1380]],
+  ]) {
+    await c.send("Emulation.setDeviceMetricsOverride", {
+      width: size[0],
+      height: size[1],
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await sleep(1300);
+    const t = await tools();
+    ok(
+      t.looks === 3 && t.cases >= 8 && t.hit === t.looks + t.cases && !t.cut && t.icon,
+      `${name} ปุ่มหน้าตาชั้นกับสีกล่องครบ กดโดนทุกปุ่ม ไม่โดนตัด`,
+      JSON.stringify(t),
+    );
+    await shot(`10-แถบ-${size[0]}`);
+  }
+  await c.send("Emulation.clearDeviceMetricsOverride");
+  await sleep(1300);
+  await js(() => [...document.querySelectorAll('[data-dvdcase="blue"]')].find((b) => b.offsetParent).click());
   await sleep(700);
   ok(
     (await js(() => window.__TAURI_INTERNALS__.invoke("get_settings").then((r) => r.settings.dvdCase))) === "blue",
-    "เลือกสีจากแผงแล้วโปรแกรมจำ",
+    "เลือกสีจากแถบปุ่มแล้วโปรแกรมจำ",
   );
 
   /* ---------- ป้ายค่ายภาษาญี่ปุ่น ---------- */
@@ -293,7 +390,7 @@ try {
     if (!m) return null;
     const font = getComputedStyle(document.documentElement).getPropertyValue("--font").trim(),
       tone = { board: "#fff", divider: "#fff", paper: "#ffffff", ink: "#000000", font },
-      cv = m.signFace({ label: " ", sub: "ー", count: "", width: 20 }, tone).material.map.image,
+      cv = m.signFace({ label: " ", sub: "ー", count: "", width: 20 }, tone, 17).material.map.image,
       d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
     // เส้นนอนเส้นเดียว นับจุดเข้มจากบนลงล่างในคอลัมน์ที่หนาที่สุด รวมขอบที่จางเป็นเศษส่วน
     let best = 0;
@@ -342,8 +439,8 @@ try {
         return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       }, at);
     ok(seen, `ปุ่ม${name}มองเห็นและกดโดน`);
+    await js(() => (document.querySelector(".dvd-shelf-cv canvas").dataset.same = "1"));
     await c.click(at);
-    await until(() => !document.querySelector('[data-dvdshelf="ready"]'), 1500);
     const up = await until(() => !!document.querySelector('[data-dvdshelf="ready"]'));
     await sleep(900);
     looks[id] = await board();
@@ -352,6 +449,8 @@ try {
       `เปลี่ยนเป็นชั้น${name}`,
       `สีเสา ${looks[id]}`,
     );
+    // สร้างชั้นใหม่ทุกครั้งที่กด ภาพกระตุก (BUGS ข้อ 1411.1)
+    ok(await js(() => document.querySelector(".dvd-shelf-cv canvas").dataset.same === "1"), `${name}ใช้ผืนเดิม ไม่สร้างใหม่`);
     await shot(`11-ชั้น-${id}`);
   }
   const far = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
@@ -359,18 +458,6 @@ try {
     far(looks.steel, looks.wood) > 40 && far(looks.plain, looks.wood) > 25 && far(looks.plain, looks.steel) > 40,
     "สามแบบสีต่างกันจริงบนจอ",
   );
-  ok(
-    await js(() => {
-      const p = document.querySelector(".dvd-lookrow").closest('[role="dialog"]').getBoundingClientRect();
-      return [...document.querySelectorAll(".dvd-lookrow button")].every((b) => {
-        const r = b.getBoundingClientRect();
-        return b.scrollWidth <= b.clientWidth + 1 && r.right <= p.right && b.querySelector("svg");
-      });
-    }),
-    "ปุ่มหน้าตาชั้นมีไอคอน ไม่ล้นแผง",
-  );
-  await c.key("Escape");
-  await sleep(300);
 
   /* ---------- เปลี่ยนมุมมองแล้วของเก่าถูกคืน ---------- */
   const gone = await js(async () => {

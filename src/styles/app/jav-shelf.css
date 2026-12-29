@@ -1,25 +1,6 @@
-/* คลังหนังผู้ใหญ่ ส่วนของชั้นวาง แถบกรอง ชิปนักแสดง ค่าย แท็ก การ์ดข้อมูลในแผงข้าง หน้าต่างแก้ข้อมูล หน้าดึงล่าสุด
- แยกจาก shelf.css 14 ธ.ค. 2569 เนื้อเดิมไม่แก้ นำเข้าต่อจาก shelf.css ใน app.css ลำดับสไตล์เท่าเดิม (BUGS ข้อ 584.37) */
+/* คลังหนังผู้ใหญ่ ส่วนของชั้นวาง ชิปนักแสดง ค่าย แท็ก การ์ดข้อมูลในแผงข้าง หน้าต่างแก้ข้อมูล หน้าดึงล่าสุด
+ แยกจาก shelf.css 14 ธ.ค. 2569 เนื้อเดิมไม่แก้ นำเข้าต่อจาก shelf.css ใน app.css ลำดับสไตล์เท่าเดิม (BUGS ข้อ 584.37) · แถบกรองอยู่ jav-bar.css */
 /* คลังหนังผู้ใหญ่ (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md) */
-.javbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 18px;
-  border-bottom: 1px solid var(--line);
-  background: var(--win2);
-  flex-wrap: wrap;
-}
-.javbar-acts {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-/* ดรอปดาวน์ในแถบกรองสูงเท่าปุ่มเล็ก 32 จุด ตัวหนังสือ 13 เท่าปุ่ม (BUGS ข้อ 401 พี่กัน "ทำความสูงการ์ดให้เท่ากัน เล็กเท่ากัน") */
-.javbar .dd {
-  height: 32px;
-  font-size: 13px;
-}
 .javbn1 {
   display: flex;
   align-items: baseline;
@@ -640,4 +621,22 @@
   margin-top: auto;
   padding-top: 4px;
   flex-wrap: wrap;
+}
+
+/* ชื่อไฟล์ที่อ่านรหัสไม่ออกหรือไม่แน่ใจ ในแผงรายละเอียด JavNameHint.tsx (BUGS ข้อ 1398) */
+.jname-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.jname-hint-t {
+  min-width: 0;
+  color: var(--bad-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.jname-hint .btn {
+  flex: none;
 }

@@ -11,7 +11,8 @@ import type { DdState } from "./useDropdown";
 type Part<T extends string> = { p: DdProps<T>; dd: DdState<T> };
 
 /** วางตรงไหน กว้างเท่าไหร่ */
-function menuStyle<T extends string>(p: DdProps<T>, { fixedPos, place, side }: DdState<T>): CSSProperties {
+function menuStyle<T extends string>(p: DdProps<T>, { fixedPos, place: free, side }: DdState<T>): CSSProperties {
+  const place = p.cap ? { ...free, max: Math.min(free.max, NAMES_TALL) } : free;
   return p.portal && fixedPos
     ? {
         position: "fixed",
@@ -36,11 +37,15 @@ function menuStyle<T extends string>(p: DdProps<T>, { fixedPos, place, side }: D
           ...sideStyle(side, "right"),
           minWidth: "100%",
           // กว้างตายตัวคู่กับปุ่ม ชื่อกำลังเลื่อนหรือพิมพ์ค้นอยู่กล่องไม่หดขยาย
-          width: p.cap && Math.max(p.cap, 380),
+          width: p.cap && Math.max(p.cap, NAMES_WIDE),
           zIndex: "var(--z-menu)" as unknown as number,
           ...dropStyle(place),
         };
 }
+
+/** รายชื่อยาวหลายร้อยแถวสูงแค่นี้พอ เห็นราวสิบชื่อแล้วเลื่อนหรือพิมพ์ค้น เดิมกางเต็มจอ (BUGS ข้อ 1402) */
+const NAMES_TALL = 440,
+  NAMES_WIDE = 300;
 
 export default function DdMenu<T extends string>({ p, dd }: Part<T>) {
   const { panel, searchRef, qy, search, onKey, list } = dd;

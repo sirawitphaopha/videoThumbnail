@@ -1,0 +1,200 @@
+/* แถบกรองกับปุ่มแถวบนของคลังหนังผู้ใหญ่ ทั้งแบบจอเล็กและจอใหญ่ที่รวมเป็นสองแถว
+   แยกจาก jav-shelf.css ตอนไฟล์นั้นเกิน 150 กฎและมีหลายเรื่องปนกัน (BUGS ข้อ 1415) นำเข้าต่อจาก jav-shelf.css */
+.javbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win2);
+  flex-wrap: wrap;
+}
+.javbar-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+/* ปุ่มเพิ่มเติม (BUGS ข้อ 1404) */
+.jav-more {
+  position: relative;
+}
+.jav-more-box {
+  position: absolute;
+  z-index: var(--z-menu);
+  width: 340px;
+  padding: 6px 14px 12px;
+}
+.jav-more-box .setrow > :last-child {
+  width: 200px;
+  max-width: 200px;
+  margin-left: auto;
+}
+.jav-more-box > .setrow:first-child {
+  border-top: 0;
+}
+.jav-more-box .setrow .dd {
+  width: 100%;
+}
+.jav-more-acts {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+}
+.jav-more-acts .btn {
+  justify-content: flex-start;
+}
+/* จอใหญ่ ปุ่มกรองชิดกันเท่าตัวหนังสือ คลังหนังผู้ใหญ่มีปุ่มงานทั้งคลังในที่ว่างถัดไป (BUGS ข้อ 1404.1 1404.2) */
+@media (min-width: 2480px) {
+  /* ช่องโฟลเดอร์ได้ความกว้างที่วัดไว้ก่อน ที่ว่างให้จับลากหน้าต่างหดแทน (BUGS ข้อ 1406.2) */
+  .titlebar .topbar.shelf-ttl.shelf-ttl .tbleft > .shelffolder {
+    flex: 0 0 var(--folder-w, 480px);
+    /* เริ่มตรงขอบซ้ายของช่องทั้งหมดแถวล่าง (BUGS ข้อ 1406.3) */
+    margin-left: var(--folder-x, 0);
+  }
+  .titlebar .topbar.shelf-ttl.shelf-ttl .tbleft > .ttl-drag {
+    flex: 1 1 200px;
+    min-width: 96px;
+  }
+  /* แถวนี้สูงเท่าแถบชื่อ ทั้งสองหน้าชั้น สลับหน้าแล้วไม่ขยับ (BUGS ข้อ 1409.2) */
+  .topbar.shelfhead.solo {
+    height: var(--titlebar-h);
+  }
+  .shelffilterbox {
+    align-self: stretch;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+  .shelffilterbox .shelffilter {
+    width: max-content;
+  }
+  .shelffilterbox .shelffilter button {
+    flex: none;
+  }
+}
+/* คลังหนังผู้ใหญ่จอใหญ่ ตัวกรองอยู่แถวเดียวกับช่องกรองปกและปุ่มมุมมอง งานทั้งคลังอยู่แถบชื่อ (BUGS ข้อ 1409)
+   ใช้ธีมของแถวนั้น ไม่มีกรอบ ชี้แล้วขึ้นพื้นมน คั่นด้วย / (BUGS ข้อ 1409.1 ต้นทางข้อ 178.12 203.26) */
+.shelfhead-main {
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+}
+.shelfhead-main > .shelffilterbox {
+  flex: 1;
+}
+.merged .shelfhead-main > .shelffilterbox {
+  flex: 0 0 var(--tabs-w, 500px);
+}
+.merged .javbar.inline {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+  flex-wrap: nowrap;
+}
+.shelfhead-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.javbar.inline,
+.shelfhead-acts {
+  gap: 14px;
+}
+.javbar.inline > *,
+.shelfhead-acts > * {
+  position: relative;
+}
+.javbar.inline > * + *::before,
+.shelfhead-acts > * + *::before {
+  content: "/";
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--txt3);
+  opacity: 0.55;
+  font-weight: 400;
+  pointer-events: none;
+}
+.javbar.inline :is(.dd, .btn):not(.menu *),
+.shelfhead-acts .btn:not(.btn-main) {
+  height: 27px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--txt);
+  font-size: 12.5px;
+  font-weight: 400;
+  overflow: visible;
+}
+/* ทุกช่องแบ่งที่ว่างกันจนเต็มแถว (BUGS ข้อ 1409.5) · ช่องเลือกตั้ง flex ไว้ในตัว จึงต้องทับ */
+.javbar.inline > * {
+  flex: 1 1 auto !important;
+}
+.javbar.inline > div:not(.jav-more) {
+  flex-basis: 176px !important;
+}
+.javbar.inline > .pf-btn {
+  width: auto;
+  max-width: none;
+}
+.javbar.inline > div > .dd {
+  width: 100% !important;
+  max-width: none;
+}
+.javbar.inline .pf-btn > :last-child {
+  margin-left: auto;
+}
+.javbar.inline :is(.dd, .btn):not(.menu *):hover,
+.shelfhead-acts .btn:not(.btn-main):hover {
+  background: #faedf1;
+  color: var(--accent-ink);
+}
+.javbar.inline :is(.dd[aria-expanded="true"], .pf-btn.on):not(.menu *) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+/* ปุ่มหลักยังเป็นปุ่มสีเข้ม เห็นเด่นกว่าปุ่มอื่นในแถว (BUGS ข้อ 1409.4) */
+.shelfhead-acts .btn-main {
+  height: 26px;
+  min-height: 0;
+  padding-block: 0;
+}
+.shelfhead-acts > .btn-main::before {
+  content: none;
+}
+.shelfhead-acts .btn.btn-wait:not(.btn-main) {
+  color: var(--txt3);
+}
+/* ปุ่มล้างตัวกรอง ไม่ได้กรองสีจาง กรองอยู่ขึ้นพื้นชมพู (BUGS ข้อ 1409.6) */
+.javbar.inline > .btn.btn-wait[data-jav-clear-filter] {
+  color: var(--txt3);
+}
+.javbar.inline > .btn.btn-ghost[data-jav-clear-filter] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.javbar.inline > .btn.btn-ghost[data-jav-clear-filter]:hover {
+  background: #f8dde7;
+  color: var(--accent-d);
+}
+/* ดรอปดาวน์ในแถบกรองสูงเท่าปุ่มเล็ก 32 จุด ตัวหนังสือ 13 เท่าปุ่ม (BUGS ข้อ 401 พี่กัน "ทำความสูงการ์ดให้เท่ากัน เล็กเท่ากัน") */
+.javbar .dd {
+  height: 32px;
+  font-size: 13px;
+}
+/* รายชื่อที่กางกว้างเท่าช่อง ปุ่มเรียงสองปุ่มแบ่งครึ่งพอดี (BUGS ข้อ 1402.1) */
+.javbar .ddsort > .small {
+  display: none;
+}
+.javbar .ddsort .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 6px;
+}

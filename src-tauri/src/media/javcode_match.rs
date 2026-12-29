@@ -7,9 +7,13 @@ use super::*;
 /// เช่น SNOS145PL → SNOS-145 · 1START290PL → START-290 · 118ABF387PL → ABF-387 · 13DSVR02036PL → DSVR-2036
 /// H_346REBD1086PL → REBD-1086 · N_707MBDD2202PL → MBDD-2202 · เลขนำหน้า (1 118 13 H_346 N_707) คือเลขค่ายของ FANZA ไม่ใช่ส่วนของรหัส
 /// ใช้เฉพาะชื่อที่มีตัวท้ายนี้ จึงไม่ไปแย่งรหัส MGS ที่มีเลขนำหน้าจริง เช่น 200GANA-2814
+/// MHB กับ HHB คือวิดีโอตัวอย่างของ FANZA 1FCDSS106MHB → FCDSS-106 (BUGS ข้อ 1396.8)
 pub(super) fn match_fanza_cover(s: &str) -> Option<ParsedCode> {
     for tok in s.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-')) {
-        let body = if let Some(b) = tok.strip_suffix("PL").or_else(|| tok.strip_suffix("PS")) {
+        let tail = ["PL", "PS", "MHB", "HHB"]
+            .iter()
+            .find_map(|t| tok.strip_suffix(t));
+        let body = if let Some(b) = tail {
             b
         } else if let Some(i) = tok.rfind("JP-") {
             let n = &tok[i + 3..];
@@ -102,6 +106,10 @@ pub fn same_code(a: &str, b: &str) -> bool {
     let (a2, b2) = (a.trim().to_ascii_uppercase(), b.trim().to_ascii_uppercase());
     if a2 == b2 {
         return true;
+    }
+    // S-Cute-453 เป็นเลขของเว็บค่ายเอง SCUTE-453 เป็นเลขของร้าน คนละเรื่องกัน (BUGS ข้อ 1396.9 libredmm ส่งคนละคนมาแล้วเทียบผ่าน)
+    if a2.starts_with("S-CUTE-") != b2.starts_with("S-CUTE-") {
+        return false;
     }
     match (key(&a2), key(&b2)) {
         (Some(x), Some(y)) => x == y,

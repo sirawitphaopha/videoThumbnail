@@ -1,19 +1,19 @@
 /* ชั้นของคลังหนังผู้ใหญ่แบบสันกล่องดีวีดี (BUGS ข้อ 1385 · แผนชั้นกล่องดีวีดีสามมิติ ขั้น 4 กับ 5)
    ภาพสามมิติผืนเดียวสูงเท่าจอ ตรึงอยู่กับที่ เลื่อนแล้วกล้องเลื่อนตาม · ทับด้วยปุ่มใสหนึ่งปุ่มต่อหนึ่งสัน
    เมนูคลิกขวา เลือกหลายเรื่อง คีย์บอร์ด และตัวอ่านจอ จึงใช้ของเดิมทั้งหมด */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { JavMeta, Movie } from "../../../lib/api";
 import { canvasFamily } from "../../../lib/jaFont";
+import { scrollQuiet } from "../../../components/ovbar/ovCalc";
 import { scrollerOf } from "../../../lib/nearRows";
 import { kb } from "../../../lib/popup";
-import { studioJa } from "../../../lib/studioNames";
 import { useLatestRef } from "../../../lib/useLatestRef";
 import { useShelfWidth, type ShelfSize } from "../bookParts";
-import { shelfLabels } from "../studioSort";
+import { shelfLabels, twoNames } from "../studioSort";
 import BoxOut, { type OutBox } from "./BoxOut";
 import { loadFilm } from "./dvdFilm";
-import { arrange, PITCH, slotAt } from "./dvdLayout";
+import { arrange, PITCH } from "./dvdLayout";
 import { CASE, SHELF } from "./dvdModel";
 import { makePull, type Pull } from "./dvdPull";
 import { SpineSheet } from "./dvdSheet";
@@ -21,17 +21,14 @@ import { makeShelf, roomOf, type Shelf, type ShelfLook, shelfHeight } from "./dv
 import type { ShelfTone } from "./dvdSign";
 import type { Film } from "./dvdStage";
 import { shelfTone, toneOf } from "./shelfLooks";
+import { usePointing } from "./usePointing";
 import { useSpines } from "./useSpines";
 
 /** จุดบนจอต่อเซนติเมตร สันสูง 160 230 320 จุด */
 const SCALE: Record<ShelfSize, number> = { s: 8.5, m: 12, l: 17 };
-/** ชี้ค้างเท่านี้กล่องถึงเลื่อนออก ลากเมาส์ผ่านเร็ว ๆ ไม่ขยับทั้งแถว · เมาส์อยู่บนปกที่ดึงออกมาแล้ว รอนานกว่า */
-const DWELL = 150,
-  DWELL_ON_COVER = 420,
-  LEAVE = 120;
-/** เมาส์นิ่งเท่านี้เริ่มอ่านปกไว้ก่อน */
-const PEEK = 40;
 const KEEP_FILMS = 8;
+
+const ShotDialog = lazy(() => import("./ShotDialog"));
 
 /** place ที่วางกล่องกลางจอ อยู่นอกกล่องเลื่อน (ShelfPage.tsx) */
 type Kit = { shelf: Shelf; pull: Pull; place: HTMLElement | null };
@@ -49,31 +46,31 @@ type Props = {
   /** รหัสโทนของโปรแกรม (lib/tones) */
   tone: string | undefined;
   multi?: Set<string>;
+  /** เปิดหน้าต่างบันทึกชั้นเป็นรูปอยู่ (BUGS ข้อ 1399) */
+  shot: boolean;
+  onShotClose: () => void;
   onDetail: (id: string) => void;
   onPlay: (m: Movie) => void;
 };
 
 export default function SpineShelf(p: Props) {
-  const { list, all, jav, size, selId, multi, look } = p;
+  const { list, all, jav, sort, size, selId, multi, look } = p;
   const { ref: root, w } = useShelfWidth(),
     holder = useRef<HTMLDivElement>(null);
   const ppc = SCALE[size],
     width = roomOf(w / ppc, look),
     edge = w / 2 - (width / 2) * ppc;
-  const lay = useMemo(() => {
-    const l = arrange(shelfLabels(list, all, jav, p.sort), width);
-    return p.sort === "studio" ? { ...l, signs: l.signs.map((x) => ({ ...x, sub: studioJa(x.label) })) } : l;
-  }, [list, all, jav, p.sort, width]);
+  const { labels, lay } = useMemo(() => {
+    const names = shelfLabels(list, all, jav, sort);
+    return { labels: names, lay: twoNames(arrange(names, width), sort) };
+  }, [list, all, jav, sort, width]);
   const height = shelfHeight(lay.rows) * ppc;
 
   /* ---------- ผืนสามมิติ ---------- */
   const [kit, setKit] = useState<Kit | null>(null),
     [failed, setFailed] = useState("");
-  /** กรอบของใบที่ดึงออกมา กับใบที่หยิบมากลางจอ */
-  const [cover, setCover] = useState<{ slot: number; left: number; top: number; width: number; height: number } | null>(
-      null,
-    ),
-    [out, setOut] = useState<OutBox | null>(null);
+  /** ใบที่หยิบมากลางจอ */
+  const [out, setOut] = useState<OutBox | null>(null);
   // จองช่องเผื่อเรื่องที่เพิ่มทีหลัง คลังโตเกินแล้วค่อยทำใหม่
   const seats = Math.ceil((all.length + 40) / 200) * 200;
   const wideRef = useLatestRef(width);
@@ -100,13 +97,17 @@ export default function SpineShelf(p: Props) {
   const tone = toneOf(p.tone),
     // ไม้กับเหล็กสีเดิมทุกโทน เปลี่ยนโทนแล้วไม่ต้องสร้างชั้นใหม่
     paint = JSON.stringify(shelfTone(look, tone, canvasFamily()));
+  const paintTone = useMemo(() => JSON.parse(paint) as ShelfTone, [paint]),
+    // สร้างชั้นครั้งเดียว เปลี่ยนหน้าตาทีหลังใช้ dress ไม่สร้างใหม่ (BUGS ข้อ 1411.1)
+    dressRef = useLatestRef({ look, tone: paintTone });
   useEffect(() => {
     const el = holder.current;
     if (!el || !sheet) return;
     let gone = false,
       made: Kit | null = null;
+    const now = dressRef.current;
     void (async () => {
-      const shelf = await makeShelf(el, look, sheet, JSON.parse(paint) as ShelfTone),
+      const shelf = await makeShelf(el, now.look, sheet, now.tone),
         still = matchMedia("(prefers-reduced-motion: reduce)").matches,
         pull = await makePull(shelf, () => wideRef.current, still);
       made = {
@@ -122,11 +123,14 @@ export default function SpineShelf(p: Props) {
       if (made) drop(made);
       setKit(null);
       setOut(null);
-      setCover(null);
     };
-  }, [sheet, look, paint, wideRef]);
-  const draw = useCallback(() => kit?.shelf.view.draw(), [kit]);
-  const { cells, infoOf } = useSpines({
+  }, [sheet, dressRef, wideRef]);
+  const draw = useCallback(() => {
+    if (!kit || !sheet) return;
+    sheet.send(kit.shelf.view.renderer);
+    kit.shelf.arrive();
+  }, [kit, sheet]);
+  const { cells, infoOf, fileOf, ready } = useSpines({
     all,
     list,
     jav,
@@ -165,23 +169,18 @@ export default function SpineShelf(p: Props) {
     return kept.film;
   };
 
-  /* ---------- ชี้แล้วกล่องเลื่อนออก ---------- */
-  const aim = useRef({ slot: -1, timer: 0 });
-  const wait = (slot: number, ms: number, run: () => void) => {
-    clearTimeout(aim.current.timer);
-    aim.current = { slot, timer: window.setTimeout(run, ms) };
-  };
-  const put = () => {
-    setCover(null);
-    kit?.pull.show(null);
-  };
-  const hushNow = () => {
-    clearTimeout(aim.current.timer);
-    if (aim.current.slot < 0 && !cover) return;
-    aim.current.slot = -1;
-    put();
-  };
-  const hush = useLatestRef(hushNow);
+  const { cover, hush, forget, on } = usePointing({
+    root,
+    kit,
+    list,
+    lay,
+    edge,
+    ppc,
+    // กล่องอยู่กลางจอ หรือเปิดหน้าต่างบันทึกอยู่ ชั้นข้างหลังไม่รับเมาส์ (BUGS ข้อ 1407)
+    off: !!out || p.shot,
+    filmOf,
+    onTake: (m, film, from) => setOut({ info: infoOf(m), film, from }),
+  });
   useEffect(() => {
     kit?.shelf.tint(p.color);
     kit?.pull.tint(p.color);
@@ -203,36 +202,6 @@ export default function SpineShelf(p: Props) {
       sc.removeEventListener("scroll", on);
     };
   }, [root, sync, hush]);
-  const pullOut = async (slot: number) => {
-    const m = list[lay.slots[slot]?.index ?? -1];
-    if (!m || !kit) return;
-    const film = await filmOf(m);
-    // ระหว่างอ่านปก เมาส์ไปที่อื่นแล้ว หรือหยิบกล่องออกไปแล้ว
-    if (aim.current.slot !== slot || outRef.current) return;
-    kit.pull.show(slot, film);
-    const f = kit.pull.frame(slot),
-      r = root.current!.getBoundingClientRect();
-    setCover({ slot, left: f.left - r.left, top: f.top - r.top, width: f.width, height: f.height });
-  };
-  const over = (e: React.PointerEvent) => {
-    if (e.pointerType === "touch" || out || !root.current) return;
-    const r = root.current.getBoundingClientRect(),
-      slot = slotAt(lay, (e.clientX - r.left - edge) / ppc, (e.clientY - r.top) / ppc),
-      onCover = !!(e.target as HTMLElement).closest("[data-dvdcover]");
-    if (slot === aim.current.slot || (slot < 0 && onCover)) return;
-    if (slot === cover?.slot) {
-      clearTimeout(aim.current.timer);
-      aim.current.slot = slot;
-    } else if (slot < 0) wait(-1, LEAVE, put);
-    else
-      // อ่านปกไว้ก่อนครบเวลา พอครบแล้วกล่องขยับทันที · ลากผ่านเร็ว ๆ ไม่อ่าน
-      wait(slot, PEEK, () => {
-        const m = list[lay.slots[slot]?.index ?? -1];
-        if (m) void filmOf(m);
-        wait(slot, (onCover ? DWELL_ON_COVER : DWELL) - PEEK, () => void pullOut(slot));
-      });
-  };
-
   /* ---------- หยิบมากลางจอ ---------- */
   const outRef = useLatestRef(out);
   const slotOf = (id: string) => lay.slots.findIndex((s) => list[s.index]?.id === id);
@@ -240,10 +209,10 @@ export default function SpineShelf(p: Props) {
     const slot = slotOf(id),
       m = list[lay.slots[slot]?.index ?? -1];
     if (!m || !kit || outRef.current) return;
-    clearTimeout(aim.current.timer);
+    forget();
     const film = await filmOf(m);
     if (outRef.current) return;
-    setCover(null);
+    forget();
     setOut({ info: infoOf(m), film, from: kit.pull.spot(slot) });
   };
   const outMovie = out && all.find((m) => m.id === out.info.id);
@@ -256,14 +225,55 @@ export default function SpineShelf(p: Props) {
   useLayoutEffect(() => {
     if (!kit) return;
     kit.pull.reset();
+    kit.shelf.dress(look, paintTone);
     kit.shelf.lay(boxes, lay, width, ppc);
     holdRef.current();
     sync();
-  }, [kit, boxes, lay, width, ppc, sync, holdRef]);
+  }, [kit, look, paintTone, boxes, lay, width, ppc, sync, holdRef]);
+  useEffect(() => {
+    if (!kit) return;
+    const id = requestIdleCallback(() => kit.pull.warm(), { timeout: 2500 });
+    return () => cancelIdleCallback(id);
+  }, [kit]);
+  const land = (box: OutBox) => {
+    const slot = slotOf(box.info.id);
+    if (slot >= 0) kit?.pull.hold(slot, box.film, false);
+  };
+  /** เรื่องที่อยู่ห่างจากใบกลางจอเท่านี้ช่อง ตามลำดับบนชั้น */
+  const beside = (by: number) => {
+    const at = out ? slotOf(out.info.id) : -1;
+    return at < 0 ? undefined : list[lay.slots[at + by]?.index ?? -1];
+  };
+  const stepRef = useRef(0);
+  const stepTo = async (by: -1 | 1) => {
+    const m = beside(by);
+    if (!m || !kit) return;
+    const mine = ++stepRef.current,
+      film = await filmOf(m),
+      slot = slotOf(m.id);
+    if (mine !== stepRef.current || !outRef.current || slot < 0) return;
+    // แถวของเรื่องนั้นอยู่นอกจอ เลื่อนชั้นไปก่อน กล่องจะได้วิ่งออกจากชั้นให้เห็น
+    const sc = root.current && scrollerOf(root.current),
+      row = lay.slots[slot]!.row;
+    if (sc && root.current) {
+      const top = root.current.getBoundingClientRect().top - sc.getBoundingClientRect().top + row * SHELF.row * ppc,
+        over = top < 0 ? top : Math.max(0, top + (SHELF.row + 2) * ppc - sc.clientHeight);
+      if (over) scrollQuiet(sc, sc.scrollTop + over);
+      sync();
+    }
+    setOut({ info: infoOf(m), film, from: kit.pull.spot(slot) });
+  };
+  // อ่านปกของเรื่องข้าง ๆ ไว้ก่อน กดแล้ววิ่งออกมาทันที
+  const peekRef = useLatestRef(() => [1, -1].forEach((by) => beside(by) && void filmOf(beside(by)!)));
+  const outId = out?.info.id;
+  useEffect(() => {
+    if (!outId) return;
+    const t = setTimeout(() => peekRef.current(), 350);
+    return () => clearTimeout(t);
+  }, [outId, peekRef]);
   const back = () => {
-    if (!out || !kit) return;
-    kit.pull.hold(slotOf(out.info.id), out.film, false);
-    aim.current.slot = -1;
+    if (!out) return;
+    forget();
     setOut(null);
     root.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(out.info.id)}"]`)?.focus({ preventScroll: true });
   };
@@ -320,8 +330,7 @@ export default function SpineShelf(p: Props) {
       data-dvdshelf={kit ? "ready" : "wait"}
       data-look={look}
       style={{ height, "--dvd-view": `${view}px` } as React.CSSProperties}
-      onPointerMove={over}
-      onPointerLeave={() => !out && wait(-1, LEAVE, put)}
+      {...on}
     >
       <div ref={holder} className="dvd-shelf-cv" />
       {rows.map((hits, row) =>
@@ -341,9 +350,13 @@ export default function SpineShelf(p: Props) {
         ) : null,
       )}
       {cover && held && (
+        // ชื่อเรื่องขึ้นต่อแม้ปกมาอยู่ใต้เมาส์แทนสัน วางใต้ปก ไม่บังหน้าปก (BUGS ข้อ 1399.9)
         <div
+          key={held.id}
           className="dvd-cover"
+          data-htitle={rows.flat().find((h) => h.id === held.id)?.tip}
           data-dvdcover
+          data-hclear
           data-mid={held.id}
           data-movie={held.name}
           aria-hidden="true"
@@ -357,8 +370,11 @@ export default function SpineShelf(p: Props) {
             out={out}
             missing={!!outMovie?.missing}
             side={side}
-            home={() => kit.pull.spot(slotOf(out?.info.id ?? ""), true)}
+            home={(id) => kit.pull.spot(slotOf(id), true)}
+            near={{ prev: beside(-1)?.id ?? "", next: beside(1)?.id ?? "" }}
+            onStep={(by) => void stepTo(by)}
             onTaken={() => holdRef.current()}
+            onLand={land}
             onHome={back}
             onPlay={() => outMovie && p.onPlay(outMovie)}
             onDetail={() => out && p.onDetail(out.info.id)}
@@ -367,6 +383,25 @@ export default function SpineShelf(p: Props) {
           />,
           kit.place,
         )}
+      {p.shot && kit && sheet && ready && (
+        <Suspense fallback={null}>
+          <ShotDialog
+            list={list}
+            labels={labels}
+            sort={sort}
+            boxes={boxes}
+            sheet={sheet}
+            infoOf={infoOf}
+            fileOf={fileOf}
+            look={look}
+            tone={paintTone}
+            color={p.color}
+            screenWide={w / ppc}
+            back={tone.v.canvas}
+            onClose={p.onShotClose}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

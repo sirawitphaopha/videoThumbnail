@@ -206,8 +206,10 @@
   padding: 0 3px;
   gap: 2px;
 }
+/* วรรณยุกต์ลอยสูงกว่าตัวอักษร พื้นสูง 24 แล้วไม้โทของคำว่า ปกตั้ง ชนขอบบน (BUGS ข้อ 1409.3) */
 .topbar.shelfhead.solo.solo .seg button {
-  height: 24px;
+  height: 27px;
+  padding-top: 1px;
   border-radius: 7px;
 }
 .topbar.shelfhead.solo .tborient > .btn,
@@ -336,6 +338,8 @@
    "เราจะย้ายจอโปรแกรมเเล้วมันไม่มีจุดเอาเมาส์ไปกดเพื่อย้าย เลยขอที่ว่างขนาดพอประมาณ เอาตรงกลางเลย") · เดิมปุ่มโฟลเดอร์เต็มช่องชนช่องค้นหา
    ปุ่มโฟลเดอร์ใช้ที่ที่เหลือ ลูกศรยังชิดขวาของปุ่ม (ข้อ 178.21) · ช่องค้นหาไม่ขยับ ยังตรงแนวกับปุ่มภาพปกข้างล่าง */
 .titlebar .topbar.shelf-ttl.shelf-ttl .tbleft > .shelffolder {
+  /* จอใหญ่จบตรงขอบขวาของช่องกรองปกแถวล่าง (useFolderEdge.ts) เมนูที่กางกว้างเท่าช่อง ที่เหลือไว้จับลากหน้าต่าง (BUGS ข้อ 1406) */
+  max-width: var(--folder-w, 480px);
   flex: 1 1 0;
   min-width: 0;
   width: auto;

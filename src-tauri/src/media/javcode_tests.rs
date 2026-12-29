@@ -231,3 +231,96 @@ fn gemini_572_edge_names() {
     );
     assert_ne!(parse_code("001CD-001.mkv").kind, "mgs", "เลขแผ่นไม่ใช่รหัส MGS");
 }
+
+/// ข้อ 1396.8 ชื่อไฟล์จริง 37 แบบที่เคยอ่านไม่ได้หรืออ่านผิด ย่อเหลือแบบละชื่อ
+#[test]
+fn names_with_things_glued_to_the_code() {
+    for (name, code) in [
+        // เลขของเว็บนำหน้า รหัสจริงอยู่ต้นหรือท้ายชื่อเรื่อง
+        (
+            "Avgle_107608_SDDE-379-日常-学園生活_20180726_012358_2.mp4",
+            "SDDE-379",
+        ),
+        (
+            "Avgle_123881_潮吹き美少女2穴OK-初美沙希-MIGD-645_20180726_012313.mp4",
+            "MIGD-645",
+        ),
+        (
+            "Avgle_181901_「真面目そうな」VOL-1-DANDY-608_20180823_015219.mp4",
+            "DANDY-608",
+        ),
+        (
+            "Avgle_193642_奴隷-04-美顔、精子20発-TKI-083_20180726_011948.mp4",
+            "TKI-083",
+        ),
+        // เดือนวันกับ FHD ติดรหัส
+        ("1007mide472.mp4", "MIDE-472"),
+        ("0826chn083.avi", "CHN-083"),
+        ("1030abp383FHD.mp4", "ABP-383"),
+        ("mide379FHD.mp4", "MIDE-379"),
+        ("TEK-077FHD.mp4", "TEK-077"),
+        ("TEK-077HD.mp4", "TEK-077"),
+        // วิดีโอตัวอย่างของ FANZA
+        ("1fcdss106mhb.mp4", "FCDSS-106"),
+        ("apak331mhb.mp4", "APAK-331"),
+        ("nnpj00580mhb.mp4", "NNPJ-580"),
+        // ต้นชื่อขาด
+        ("2PPV-3165262 - Watch.ts", "FC2-PPV-3165262"),
+        ("ppv-2934579.mp4", "FC2-PPV-2934579"),
+        // ค่ายที่เขียนไม่เหมือนใคร
+        ("hey-4030-1594.wmv", "HEYDOUGA-4030-1594"),
+        ("[Thz.la]heydouga4030-1642.wmv", "HEYDOUGA-4030-1642"),
+        ("heydouga-4030-PPV1642.wmv", "HEYDOUGA-4030-1642"),
+        ("1pondo022113_536@site.com.avi", "022113_536"),
+        ("S-cute-453_Yuuna.MP4", "S-CUTE-453"),
+        ("MKD-S75.avi", "MKD-S75"),
+        ("(KIRARI)(MKBD-S143)KIRARI 143_1.mp4", "MKBD-S143"),
+        ("[Reducing Mosaic]MURIKURI-013 Two.mp4", "MURIKURI-013"),
+        // ของเดิมที่หน้าตาใกล้กัน ต้องได้เหมือนเดิม
+        ("HEY-034.mp4", "HEY-034"),
+        ("SCUTE-431.wmv.MP4", "SCUTE-431"),
+        ("229SCUTE-1028 つぐみ(24) S-Cute H.mp4", "229SCUTE-1028"),
+        ("300MIUM-567.mp4", "300MIUM-567"),
+        ("SSIS-001.22.10.23.1080p.mp4", "SSIS-001"),
+        ("SSIS_001.mp4", "SSIS-001"),
+        ("GVG-270_2.mp4", "GVG-270"),
+    ] {
+        assert_eq!(parse_code(name).code, code, "{name}");
+    }
+}
+
+/// ข้อ 1396.8 ไฟล์ที่ไม่มีรหัส เดิมได้รหัสมั่วแบบมั่นใจ
+#[test]
+fn names_without_a_code_stay_empty() {
+    for name in [
+        "MVI_1234.MP4",
+        "IMG_0001.MOV",
+        "2019_04_28_15_27_IMG_0002.MOV",
+        "VID_20210611_180225_HSR_120.mp4",
+        "VID_48861022_132230_323.mp4",
+        "VID-20151101-WA0012 - clip.ts",
+        "Record_2018-07-03-14-54-46.mp4",
+        "Show.S01E01.1080p.BluRay.REMUX.VC-1.TrueHD.5.1-NOGRP.mkv",
+        "Holiday Tour_2.mp4",
+        "Holiday Tour_12.mp4",
+        "Episode-001.mkv",
+        "Studio.21.08.15.First.Last-1.mkv",
+        "studio.18.01.20.first.last.title [EBBD016F].mp4",
+        "meeting (2021-08-28 at 15_02 GMT-7).mp4",
+    ] {
+        let r = parse_code(name);
+        assert_eq!(
+            (r.code.as_str(), r.confidence),
+            ("", Confidence::None),
+            "{name}"
+        );
+    }
+}
+
+/// ข้อ 1396.9 S-Cute-453 ของเว็บค่ายกับ SCUTE-453 ของร้านเป็นคนละเรื่อง libredmm เคยส่งคนละคนมา
+#[test]
+fn scute_site_number_is_not_the_shop_number() {
+    assert!(!same_code("S-CUTE-453", "SCUTE-453"));
+    assert!(same_code("S-CUTE-453", "s-cute-453"));
+    assert!(same_code("SCUTE-453", "scute00453"));
+}

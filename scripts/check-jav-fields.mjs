@@ -1,8 +1,10 @@
 // หน้าตั้งค่า คลังหนังผู้ใหญ่ หัวข้อ เลือกเว็บต่อช่องข้อมูล วัดบนโปรแกรมจริง (BUGS ข้อ 954.1 966 968 970)
 // ตรวจ ① หัวข้อมีปุ่ม ⓘ สองปุ่ม กล่องแรก แต่ละเว็บให้ข้อมูลอะไร 8 แถว มีแถวชื่อไฟล์รูป DMM กล่องสอง แต่ละเว็บค้นยังไง 7 แถว
 //      กล่องอยู่ในจอทั้งกล่อง เนื้อยาวเลื่อนในกล่องได้ ② ช่องเลือกตัวแปลงชื่อกว้าง 240 ขอบขวาตรงกับสวิตช์ในหัวข้อเดียวกัน
+// ④ ช่องเลือกเว็บมีเว็บครบตามฝั่ง Rust และกางแล้วอยู่ในจอ
 // ③ สวิตช์แยกแท็บตามเว็บมีครบ ตรงกับค่าตั้ง javWebTabPerJob กดแล้วค่าตั้งเปลี่ยนจริง แล้วคืนค่าเดิม
 // ใช้: เปิด scripts/dev-app.ps1 ก่อน · หน้าต่าง 1280 × 800 · เปลี่ยนค่าตั้งแยกแท็บชั่วคราวแล้วคืนค่าเดิมเสมอ
+import { readFileSync } from "node:fs";
 import { connect, sleep } from "./lib/cdp-client.mjs";
 const c = await connect({ guard: false });
 const q = (js) => c.evaluate(`(async () => { ${js} })()`);
@@ -21,7 +23,13 @@ await c.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, d
 const before = await perJob();
 try {
   await nav("ตั้งค่า");
-  await sleep(600);
+  // โปรแกรมเพิ่งโหลดหน้าใหม่ หน้าตั้งค่าขึ้นช้ากว่าครึ่งวินาที
+  for (
+    let i = 0;
+    i < 60 && !(await q(`return !!document.querySelector('[data-setnav="adult"]')?.getClientRects().length;`));
+    i++
+  )
+    await sleep(150);
   await c.setNav("adult");
   await sleep(1200);
   await q(`document.querySelector("[data-jav-fields]")?.scrollIntoView({ block: "start" }); return 1;`);
@@ -77,6 +85,30 @@ try {
     return { box: Math.round(r.width), drop: Math.round(d.width), right: Math.round(r.right), swRight: sw ? Math.round(sw.getBoundingClientRect().right) : null };`);
   check("ช่องเลือกตัวแปลงชื่อกว้าง 240 ดรอปดาวน์เต็มกล่อง", w?.box === 240 && w?.drop === 240, JSON.stringify(w));
   check("ขอบขวาช่องเลือกตรงกับขอบขวาสวิตช์ในหัวข้อเดียวกัน", w && w.right === w.swRight, w ? `${w.right} กับ ${w.swRight}` : "");
+
+  // ④ ช่องเลือกเว็บมีเว็บครบเท่ากับ SITES ฝั่ง Rust กางแล้วอยู่ในจอ (BUGS ข้อ 1396.9)
+  const rust = readFileSync("src-tauri/src/app/javmeta/merge.rs", "utf8").match(
+    /pub const SITES[^[]*\[[^\]]*\] = \[([^\]]+)\]/,
+  );
+  const want = [...(rust?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  await c.click('[data-jav-field="title"] button.dd');
+  await sleep(500);
+  const list = await q(`
+    const o = [...document.querySelectorAll('[role="option"]')].filter((e) => e.getClientRects().length);
+    const r = o[0]?.closest('[role="listbox"]')?.getBoundingClientRect();
+    return { names: o.map((e) => e.textContent.trim()), top: r?.top, bottom: r?.bottom, h: innerHeight };`);
+  await c.key("Escape");
+  await sleep(300);
+  check(
+    "ช่องเลือกเว็บมีเว็บครบตามฝั่ง Rust เรียงตรงกัน",
+    want.length > 0 && JSON.stringify(list.names.slice(1)) === JSON.stringify(want),
+    `${list.names.length - 1} กับ ${want.length} เว็บ`,
+  );
+  check(
+    "รายการเว็บกางแล้วอยู่ในจอ",
+    list.top >= 0 && list.bottom <= list.h,
+    `บน ${list.top} ล่าง ${list.bottom} จอ ${list.h}`,
+  );
 
   // ③ สวิตช์แยกแท็บตามเว็บ
   const sw0 = await q(`

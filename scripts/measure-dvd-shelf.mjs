@@ -1,6 +1,6 @@
 // วัดความลื่นของชั้นกล่องดีวีดีในโปรแกรมที่เปิดอยู่ (BUGS ข้อ 1390 · แผนชั้นกล่องดีวีดีสามมิติ ขั้น 7)
 // เลื่อนชั้นสามขนาดทั้งจอปกติและจอ 2K เวลาจากครบชี้ค้างถึงกล่องขยับ และหน่วยความจำหลังเข้าออกหลายรอบ
-// ใช้: node scripts/measure-dvd-shelf.mjs [scroll|hover|memory] · ไม่ใส่คือวัดครบ · ปิดงานหนักอื่นก่อน ไม่งั้นเลขเป็นของเครื่องไม่ใช่ของชั้น
+// ใช้: node scripts/measure-dvd-shelf.mjs [scroll|hover|pull|memory] · ไม่ใส่คือวัดครบ · ปิดงานหนักอื่นก่อน ไม่งั้นเลขเป็นของเครื่องไม่ใช่ของชั้น
 import { connect, sleep } from "./lib/cdp-client.mjs";
 
 const what = process.argv[2] ?? "all",
@@ -130,6 +130,37 @@ if (what === "all" || what === "hover") {
     await sleep(900);
   }
   console.log("ชี้ถึงกล่องขยับ รวมเวลาชี้ค้าง 150 ms", waits.join(" "), "ms");
+}
+
+// ระหว่างกล่องเด้งออกมาลื่นไหม · เดิมวัดแค่เริ่มขยับเร็ว จึงไม่รู้ว่ากระตุกตอนขยับ (BUGS ข้อ 1399.5)
+if (what === "all" || what === "pull") {
+  await sleep(800);
+  const rows = [];
+  for (let i = 0; i < 6; i++) {
+    const p = await js((n) => {
+      const w = document.querySelector(".dvd-shelf").closest(".shelfwrap").getBoundingClientRect(),
+        list = [...document.querySelectorAll(".dvd-hit")].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.top > w.top && r.bottom < w.bottom;
+        }),
+        r = list[Math.floor(((n + 0.5) * list.length) / 6)].getBoundingClientRect();
+      window.__gaps = [];
+      let last = 0;
+      const end = performance.now() + 1300,
+        f = (t) => {
+          if (last) window.__gaps.push(t - last);
+          last = t;
+          if (t < end) requestAnimationFrame(f);
+        };
+      requestAnimationFrame(f);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, i);
+    await c.move(p.x, p.y);
+    await sleep(1450);
+    rows.push(await js(() => [window.__gaps.filter((g) => g > 20).length, Math.round(Math.max(...window.__gaps))]));
+  }
+  await c.move(5, 5);
+  console.log("กล่องเด้งออก แต่ละใบ [เฟรมที่ช้ากว่า 20 ms, ช้าสุด ms]", JSON.stringify(rows));
 }
 
 if (what === "all" || what === "memory") {

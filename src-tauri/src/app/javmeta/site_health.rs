@@ -17,7 +17,7 @@ use super::fetch::cache_dir;
 use super::{JavMeta, jsonfile};
 
 /// เว็บกับรหัสตัวอย่างที่เว็บนั้นควรมี · FANZA ต้องมีกุญแจ ไม่มีกุญแจผลเป็น ข้าม
-pub const SAMPLES: [(&str, &str); 15] = [
+pub const SAMPLES: [(&str, &str); 16] = [
     ("r18.dev", "SSIS-001"),
     ("JavDB", "SSIS-001"),
     ("JavBus", "SSIS-001"),
@@ -31,6 +31,7 @@ pub const SAMPLES: [(&str, &str); 15] = [
     ("Caribbeancom", "010120-001"),
     ("1Pondo", "010120_001"),
     ("Tokyo-Hot", "N1000"),
+    ("Heydouga", "HEYDOUGA-4030-1594"),
     ("AVEntertainment", "010120-001"),
     // หนังสมัครเล่นของ MGStage ที่ av-wiki บอกชื่อนักแสดง (BUGS ข้อ 584.131)
     ("av-wiki", "200GANA-2814"),

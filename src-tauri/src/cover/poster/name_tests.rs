@@ -112,16 +112,16 @@ fn same_file_as_source_is_not_duplicate() {
 }
 
 #[test]
-fn path_too_long_for_partial_refused() {
+fn longest_names_are_accepted() {
     let d = folder("long");
     let src = d.join("a.mp4");
-    let used = d.to_string_lossy().encode_utf16().count() + 1 + ".mkv".len();
-    // เหลือที่ก่อนถึงขีดสุด 3 ตัว ต่อ .partial 8 ตัวแล้วเกิน
-    let over = d.join(format!("{}.mkv", "ก".repeat(MAX_PATH_LEN - used - 3)));
-    assert_eq!(target_problem(&src, &over).map(|p| p.kind), Some("long"));
-    // เหลือ 8 ตัวพอดี ผ่าน
-    let fit = d.join(format!("{}.mkv", "ก".repeat(MAX_PATH_LEN - used - 8)));
-    assert_eq!(target_problem(&src, &fit), None);
+    // เดิมปฏิเสธเพราะต่อ .partial แล้วเกิน ตอนนี้ตัวตั้งชื่อกลางตัดให้เอง (BUGS ข้อ 1413.1)
+    let long = d.join(format!("{}.mkv", "ก".repeat(251)));
+    assert_eq!(target_problem(&src, &long), None);
+    // หนัง .ts ชื่อยาวเต็ม 255 ตัว ทำเป็น .mkv ยาวขึ้นหนึ่งตัว ยังตั้งชื่อได้
+    let ts = d.join(format!("{}.ts", "ก".repeat(252)));
+    let mkv = new_target(&ts, "mkv", None).unwrap();
+    fs::write(&mkv, b"x").expect("สร้างไฟล์ปลายทางได้จริง");
 }
 
 /// รูปที่ชื่อตรงกับเรื่องนี้ขึ้นก่อน ที่เหลือเรียงตามชื่อ · ค้นชื่อรูปกรองได้ · โฟลเดอร์ 900 รูปบอกจำนวนทั้งหมด (BUGS ข้อ 601.5.2)

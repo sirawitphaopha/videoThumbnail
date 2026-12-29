@@ -228,6 +228,7 @@ pub(super) const THANK_LINKS: &[(&str, &str)] = &[
     ("1pondo.tv", "https://www.1pondo.tv/"),
     ("caribbeancom.com", "https://www.caribbeancom.com/"),
     ("my.tokyo-hot.com", "https://my.tokyo-hot.com/"),
+    ("heydouga.com", "https://www.heydouga.com/"),
     ("pics.dmm.co.jp", "https://www.dmm.co.jp/"),
     ("xcity.jp", "https://xcity.jp/"),
     ("av-channel.com", "https://www.av-channel.com/"),

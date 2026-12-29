@@ -205,3 +205,32 @@ fn broken_book_is_thrown_away() {
         jsonfile::load::<Book>(&room.out().join("spines.json")).is_ok_and(|l| l.data.len() == 1)
     );
 }
+
+/// ก้อนรวมรูปสัน ความยาวนำหน้าทุกไฟล์ ไฟล์ที่ไม่มียาว 0 และอ่านออกนอกโฟลเดอร์ไม่ได้ (BUGS ข้อ 1401)
+#[test]
+fn pack_joins_files_and_stays_in_the_folder() {
+    let room = Room::new("pack");
+    let dir = room.out();
+    fs::create_dir_all(&dir).expect("สร้างโฟลเดอร์รูปสัน");
+    fs::write(dir.join("a.jpg"), b"AB").expect("เขียนไฟล์");
+    fs::write(room.0.join("secret.jpg"), b"XYZ").expect("เขียนไฟล์นอกโฟลเดอร์");
+    let full = dir.join("a.jpg").to_string_lossy().into_owned();
+    let ask = [
+        full,
+        "../secret.jpg".into(),
+        "none.jpg".into(),
+        "a.jpg".into(),
+    ];
+    assert_eq!(
+        pack(&ask, &dir),
+        [
+            &[2, 0, 0, 0][..],
+            b"AB",
+            &[0; 4],
+            &[0; 4],
+            &[2, 0, 0, 0],
+            b"AB"
+        ]
+        .concat()
+    );
+}

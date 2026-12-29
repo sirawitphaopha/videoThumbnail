@@ -67,6 +67,8 @@ export function useShelfPage(p: ShelfProps) {
   const [importingNfo, setImportingNfo] = useState(false);
   const [batchMovies, setBatchMovies] = useState<Movie[] | null>(null);
   const [renameMovies, setRenameMovies] = useState<Movie[] | null>(null);
+  /** หน้าต่างบันทึกชั้นสันกล่องเป็นรูป เปิดอยู่ไหม */
+  const [shot, setShot] = useState(false);
   const { scopeFolders, movies } = useScopeMovies(adult, allMovies);
   const toast = useToast();
   const skelPreview = useSkelPreview();
@@ -192,6 +194,8 @@ export function useShelfPage(p: ShelfProps) {
     setImportingNfo,
     batchMovies,
     setBatchMovies,
+    shot,
+    setShot,
     renameMovies,
     setRenameMovies,
     scopeFolders,

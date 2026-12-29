@@ -58,16 +58,12 @@ pub fn default_geo(orient: &str, w: u32, h: u32) -> Geometry {
 
 /// ชื่อไฟล์ข้างหนัง ชื่อหนัง-poster.jpg ชื่อหนัง-landscape.jpg (พี่กันเคาะ 8 พ.ย. 2569 *"เอาอังกิด ตามที่แนะนำ"*)
 pub fn beside_target(movie: &Path, orient: &str, format: &str) -> PathBuf {
-    let stem = movie
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
     let tail = if orient == "wide" {
         "landscape"
     } else {
         "poster"
     };
-    movie.with_file_name(format!("{stem}-{tail}.{format}"))
+    crate::app::long_path::with_tail(movie, &format!("-{tail}.{format}"))
 }
 
 /// รูปต้นทางคือไฟล์ชื่อนั้นข้างหนังอยู่แล้ว (ชื่อหนัง-poster.jpg จากที่อื่น) แนวตรงช่อง และไม่ได้ครอป ใช้ไฟล์นั้นเลย ไม่คัดลอก ไม่นับเป็นของโปรแกรม

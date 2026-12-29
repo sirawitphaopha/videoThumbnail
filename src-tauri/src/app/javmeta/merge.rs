@@ -27,7 +27,7 @@ pub const FIELDS: [&str; 12] = [
 ];
 /// เว็บที่ตัวดึงรู้จัก ชื่อตรงกับ JavMeta.source ของแต่ละตัวอ่าน
 /// เว็บที่เพิ่มตาม Javinizer ต่อท้าย (BUGS ข้อ 471.3 · fetch_more.rs) ค่ายตระกูล 1Pondo ใส่ชื่อค่ายจริงที่ได้เป็น source
-pub const SITES: [&str; 18] = [
+pub const SITES: [&str; 19] = [
     "MGStage",
     "FANZA",
     "r18.dev",
@@ -46,6 +46,7 @@ pub const SITES: [&str; 18] = [
     "AVEntertainment",
     "DLgetchu",
     "av-wiki",
+    "Heydouga",
 ];
 /// ช่องหลัก ยังว่างอยู่ดึงเว็บถัดไปมาเติม (เมื่อเปิด jav_fill_missing)
 const CORE: [&str; 5] = ["actresses", "cover", "tags", "release", "studio"];

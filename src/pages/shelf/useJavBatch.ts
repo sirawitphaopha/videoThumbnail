@@ -6,6 +6,8 @@ import { useToast } from "../../components/Toasts";
 import { javApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
 import { isNetOffline } from "../../lib/javMeta";
 import type { Step } from "./JavBatchCells";
+import { isSample } from "./javSample";
+import { useJavMiss } from "./useJavMiss";
 
 export type Row = {
   movie: Movie;
@@ -30,6 +32,7 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
   const { map, online } = p;
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
+  const miss = useJavMiss(rows, setRows);
   const [running, setRunning] = useState(false);
   /** ความคืบหน้าของดึงทุกเรื่อง เรื่องที่เท่าไหร่ จากทั้งหมด เวลาเริ่ม เวลารวมของเรื่องที่จบแล้ว (BUGS ข้อ 580.4 พี่กันทัก "ไม่บอกเวลาเลยว่าใช้เวลาดึงนานเเค่ไหน") */
   const [prog, setProg] = useState<{ n: number; total: number; t0: number; doneMs: number } | null>(null);
@@ -71,7 +74,8 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
           movie,
           code,
           confidence: existing?.code ? "exact" : parsed.confidence, // เลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล เรื่องที่ดึงแล้วยังอยู่ในตาราง เลือกเองหรือกดดึงซ้ำได้ (BUGS ข้อ 584.41 พี่กัน "แก้เลย" ต่อจาก "เรื่องไหนดึงเเล้ว มันก็ไม่ต้องกดดึงอีกไหมนะ")
-          checked: !!code && !existing,
+          // ตัวอย่างหนังไม่เลือกให้ อยากดึงก็ติ๊กเองได้ (BUGS ข้อ 1397.6)
+          checked: !!code && !existing && !isSample(movie),
           busy: false,
           meta: existing,
           err: "",
@@ -86,7 +90,9 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
       const recs = await javApi.coverList().catch(() => [] as CoverRec[]);
       // รหัสเดียวกันหลายไฟล์ ทุกไฟล์เห็นปกของรหัสนั้น (AUDIT-2026-12-12 ข้อ 9)
       const byMovie = new Map(recs.flatMap((c) => [c.movieId, ...(c.movieIds ?? [])].map((id) => [id, c] as const)));
-      if (live) setRows(list.map((r) => ({ ...r, cover: byMovie.get(r.movie.id) ?? null })));
+      if (!live) return;
+      setRows(list.map((r) => ({ ...r, cover: byMovie.get(r.movie.id) ?? null })));
+      miss.tell(list);
     });
     return () => {
       live = false;
@@ -94,17 +100,18 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.open]);
 
-  const fetchRow = async (idx: number, force = false) => {
+  /** คืนแถวหลังดึงจบ ไว้ดูว่าหาไม่เจอไหม · ไม่ได้ดึงคืน null */
+  const fetchRow = async (idx: number, force = false): Promise<Row | null> => {
     if (isNetOffline()) {
       toast({
         kind: "warn",
         title: "คอมพิวเตอร์ไม่ได้เชื่อมต่ออินเทอร์เน็ต",
         detail: "กรุณาเชื่อมต่อ Wi-Fi หรือสาย LAN ก่อนดึงข้อมูลจากเว็บ",
       });
-      return;
+      return null;
     }
     const r = rows[idx];
-    if (!r || !r.code.trim()) return;
+    if (!r || !r.code.trim()) return null;
     setStep({ code: r.code.trim().toUpperCase(), source: "", n: 0, total: 0, t0: Date.now() });
     // กดดึงเรื่องไหน เลือกเรื่องนั้นให้เลย แถวไม่จางระหว่างดึง และได้แล้วไม่ลืมบันทึก (BUGS ข้อ 816)
     setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, busy: true, checked: true, err: "" } : x)));
@@ -126,12 +133,20 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
           });
         setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, cover: rec, coverBusy: false } : x)));
       }
+      return { ...r, meta: got, err: "" };
     } catch (e) {
       setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, busy: false, err: String(e) } : x)));
+      return { ...r, err: String(e) };
     }
   };
+  /** ปุ่มดึงซ้ำของแถวเดียว หาไม่เจอแล้วเตือนทันที */
+  const refetch = async (idx: number) => {
+    const r = await fetchRow(idx, true);
+    if (r) miss.tell([r]);
+  };
 
-  const fetchAll = async () => {
+  /** ดึงทุกเรื่องที่เลือก · ส่ง only มาดึงเฉพาะเรื่องที่เพิ่งแก้ชื่อจากหน้าต่างเตือน */
+  const fetchAll = async (only?: Set<string>) => {
     if (isNetOffline()) {
       toast({
         kind: "warn",
@@ -144,7 +159,9 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
       toast({ kind: "warn", title: "ปิดการออกเน็ตอยู่", detail: "เปิดสวิตช์อนุญาตออกเน็ตในตั้งค่า → คลังหนังผู้ใหญ่ก่อนดึงข้อมูล" });
       return;
     }
-    const todo = rows.map((r, i) => (r.checked && r.code.trim() ? i : -1)).filter((i) => i >= 0);
+    const todo = rows
+      .map((r, i) => (r.checked && r.code.trim() && (!only || only.has(r.movie.id)) ? i : -1))
+      .filter((i) => i >= 0);
     if (!todo.length) {
       toast({ kind: "info", title: "ยังไม่ได้ติ๊กเลือกเรื่องที่จะดึง" });
       return;
@@ -154,21 +171,24 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
     setRunning(true);
     const t0 = Date.now();
     let doneMs = 0;
+    const done: Row[] = [];
     for (let k = 0; k < todo.length; k++) {
       if (stopRef.current) break;
       setProg({ n: k + 1, total: todo.length, t0, doneMs });
       const s = Date.now();
       // ตัวดึงฝั่ง Rust หน่วงแยกตามเว็บให้เองแล้ว ไม่หน่วงซ้ำตรงนี้ (BUGS ข้อ 370.9)
-      await fetchRow(todo[k], false);
+      const r = await fetchRow(todo[k], false);
+      if (r) done.push(r);
       doneMs += Date.now() - s;
     }
     setProg(null);
     setStopping(false);
     setRunning(false);
+    miss.tell(done);
   };
   const halt = () => {
     stopRef.current = true;
     setStopping(true);
   };
-  return { rows, setRows, running, setRunning, now, prog, stopping, step, fetchRow, fetchAll, halt };
+  return { rows, setRows, running, setRunning, now, prog, stopping, step, refetch, fetchAll, halt, miss };
 }
