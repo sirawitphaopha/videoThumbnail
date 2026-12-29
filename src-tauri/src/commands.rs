@@ -319,6 +319,7 @@ macro_rules! handlers {
             app::javmeta::covers::jav_cover_prepare,
             app::javmeta::covers_local::jav_cover_prepare_local,
             app::javmeta::covers::jav_cover_list,
+            app::javmeta::spine_pics::jav_spine_pics,
             app::javmeta::covers::jav_cover_update,
             app::javmeta::covers::jav_cover_link,
             app::javmeta::covers::jav_cover_export_png,

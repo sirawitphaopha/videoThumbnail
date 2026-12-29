@@ -84,6 +84,8 @@ export type CoverRec = {
   asked?: AskedSite[];
 };
 
+/** สันของหนึ่งเรื่องบนชั้นกล่องดีวีดี · file ว่างไม่มีสันจริง · fill ว่างไม่มีสีเด่น ใช้สีของธีม (app/javmeta/spine_pics.rs) */
+export type SpinePic = { code: string; file: string; fill: string };
 /** ตัวเลือกปกหนึ่งไฟล์ · sites คือทุกเว็บที่ให้ไฟล์นี้เป๊ะ ๆ (BUGS ข้อ 476.3) */
 export type CoverCand = {
   id: string;
@@ -299,6 +301,8 @@ export const javApi = {
       webMs: webMs == null ? null : Math.round(webMs),
     }),
   coverList: () => call<CoverRec[]>("jav_cover_list"),
+  /** รูปสันขนาดเล็กกับสีประจำเรื่องของชั้นกล่องดีวีดี · ครั้งแรกทำรูปใหม่ ครั้งต่อไปใช้ของเดิม (BUGS ข้อ 1382) */
+  spinePics: (codes: string[]) => call<SpinePic[]>("jav_spine_pics", { codes }),
   coverUpdate: (
     code: string,
     p: { chosen?: string; x?: number; w?: number; confirmed?: boolean; geo?: Geometry; keepOld?: boolean },

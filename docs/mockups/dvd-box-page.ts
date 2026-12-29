@@ -1,0 +1,157 @@
+/* หน้าลองกล่องดีวีดีสามมิติ ใช้โค้ดชุดเดียวกับที่จะเข้าโปรแกรม (BUGS ข้อ 1382) เปิดผ่าน dvd-box-serve.mjs */
+import "@fontsource/sarabun/thai-400.css";
+import "@fontsource/sarabun/thai-500.css";
+import "@fontsource/sarabun/thai-600.css";
+import "@fontsource/sarabun/thai-700.css";
+import "@fontsource/sarabun/latin-400.css";
+import "@fontsource/sarabun/latin-500.css";
+import "@fontsource/sarabun/latin-600.css";
+import "@fontsource/sarabun/latin-700.css";
+import "../../src/styles/app.css";
+import {
+  BookImage,
+  BookOpen,
+  Book,
+  Cog,
+  FlipHorizontal2,
+  GalleryHorizontalEnd,
+  Grip,
+  LibraryBig,
+  type LucideIcon,
+  Moon,
+  Palette,
+  Play,
+  RectangleVertical,
+} from "lucide-react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Color } from "three";
+import { drawJacket, FAKE_SPINE, FAKES } from "../../scripts/lib/fake-jacket.mjs";
+import { TONES } from "../../src/lib/tones/list";
+import { arrange } from "../../src/pages/shelf/dvd/dvdLayout";
+import { CELL, makeShelf, shelfHeight, type ShelfLook, type ShelfTone } from "../../src/pages/shelf/dvd/dvdShelf";
+import { type Film, makeStage } from "../../src/pages/shelf/dvd/dvdStage";
+import { fakeSpine } from "../../src/pages/shelf/dvd/fakeSpine";
+
+const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
+/* ---------- ไอคอน Lucide ชุดเดียวกับในโปรแกรม ---------- */
+const ICONS: Record<string, LucideIcon> = {
+  front: BookImage,
+  spine: RectangleVertical,
+  back: FlipHorizontal2,
+  open: BookOpen,
+  shut: Book,
+  play: Play,
+  gear: Cog,
+  poses: GalleryHorizontalEnd,
+  wood: LibraryBig,
+  plain: Palette,
+  night: Moon,
+  steel: Grip,
+};
+function icon(el: HTMLElement, name: string, text = el.textContent ?? "") {
+  const input = el.querySelector("input"),
+    size = el.tagName === "H2" ? 18 : 15;
+  el.innerHTML = renderToStaticMarkup(createElement(ICONS[name]!, { size, strokeWidth: 2.2, "aria-hidden": true }));
+  el.append(text.trim());
+  if (input) el.append(input);
+}
+document.querySelectorAll<HTMLElement>("[data-ic]").forEach((el) => icon(el, el.dataset.ic!));
+const front = FAKE_SPINE.x + FAKE_SPINE.w;
+const jacket = { spine: FAKE_SPINE, front: { x: front, w: 1 - front } };
+// ผืนวาดใช้ฟอนต์ที่ยังไม่โหลดไม่ได้ ต้องเรียกมาก่อน
+await Promise.all([400, 500, 600, 700].flatMap((w) => ["ก", "A"].map((t) => document.fonts.load(`${w} 40px Sarabun`, t))));
+const films: Film[] = FAKES.map((f, i) => {
+  const img = document.createElement("canvas");
+  drawJacket(img, i);
+  return { img, jacket, fill: f.base };
+});
+/** สองเรื่องนี้ทำเหมือนรูปปกไม่มีสัน ให้เห็นสันปลอมปนกับสันจริง */
+const NO_SPINE = [5, 9];
+const spines = films.map((f, i) => {
+  if (NO_SPINE.includes(i)) return { spine: fakeSpine(FAKES[i]!, f.fill, "Sarabun, sans-serif"), fill: f.fill };
+  const c = document.createElement("canvas"),
+    img = f.img as HTMLCanvasElement;
+  c.width = CELL.w;
+  c.height = CELL.h;
+  const x = c.getContext("2d")!;
+  x.imageSmoothingQuality = "high";
+  x.drawImage(img, img.width * FAKE_SPINE.x, 0, img.width * FAKE_SPINE.w, img.height, 0, 0, CELL.w, CELL.h);
+  return { spine: c, fill: f.fill };
+});
+
+/* ---------- กล่องใหญ่ ---------- */
+const note = $("#note"),
+  openBtn = $("#open"),
+  lid = $<HTMLInputElement>("#lid");
+let hide = 0,
+  now = 4;
+const say = (t: string) => {
+  note.textContent = t;
+  note.classList.add("on");
+  clearTimeout(hide);
+  hide = window.setTimeout(() => note.classList.remove("on"), 2600);
+};
+const big = await makeStage($("#big .cv"), {
+  onOpen: (on) => {
+    icon(openBtn, on ? "shut" : "open", on ? "ปิดกล่อง" : "เปิดกล่อง");
+    lid.value = on ? "100" : "0";
+  },
+  onPlay: () => say(`ในโปรแกรมจะเปิดหน้าดูหนัง ${FAKES[now]!.code}`),
+});
+big.show(films[now]!);
+document.querySelectorAll<HTMLElement>("[data-face]").forEach((b) => {
+  b.onclick = () => big.face(b.dataset.face as "front");
+});
+openBtn.onclick = () => big.open(!big.isOpen());
+$("#play").onclick = () => big.play();
+lid.oninput = () => big.lidAt(Number(lid.value) / 100);
+
+/* ---------- สี่ท่า ---------- */
+const boxes = [...document.querySelectorAll<HTMLElement>("#four .cv")];
+const poses = await Promise.all(boxes.map((el) => makeStage(el, { still: true })));
+poses.forEach((s) => s.show(films[4]!));
+poses[1]!.face("back");
+poses[2]!.lidAt(0.45);
+poses[3]!.open(true);
+
+/* ---------- ชั้น ---------- */
+const toneOf = (id: string): ShelfTone => {
+  const v = TONES.find((t) => t.id === id)!.v;
+  return { board: new Color(v.panel).lerp(new Color(v.accent), 0.16).getStyle(), divider: v.accent, paper: v.surface, ink: v.txt, font: "Sarabun, sans-serif" };
+};
+const rental: ShelfTone = { board: "#fff", divider: "#b5322f", paper: "#fbf3dc", ink: "#3a2318", font: "Sarabun, sans-serif" };
+const LIST: [string, string, ShelfLook, ShelfTone][] = [
+  ["แบบ 1 ไม้ร้านเช่า", "ไม้หนา ขอบมน รางป้ายสีครีม", "wood", rental],
+  ["แบบ 2 เรียบตามธีม", "แผ่นบาง สีตามโทนที่เลือกในโปรแกรม ภาพนี้คือโทนโรสควอตซ์", "plain", toneOf("quartz")],
+  ["แบบ 2 เรียบตามธีม โทนกลางคืน", "ชั้นเดียวกันตอนเปลี่ยนโทนโปรแกรม", "plain", toneOf("night")],
+  ["แบบ 3 เหล็กดำ", "เหล็กพ่นสี แผ่นหลังเจาะรู รางโครเมียม", "steel", { board: "#fff", divider: "#d8dade", paper: "#16171a", ink: "#f1f1f3", font: "Sarabun, sans-serif" }],
+];
+// สี่ค่าย เรื่องไม่เท่ากัน กล่องซ้ำได้เพราะปกปลอมมีสิบสองใบ
+const order = [...Array(118).keys()].map((n) => n % FAKES.length).sort((a, b) => a - b);
+const width = 100,
+  layout = arrange(order.map((i) => FAKES[i]!.studio), width);
+const shelves = [];
+for (const [name, about, look, tone] of LIST) {
+  const h = document.createElement("h2"),
+    p = document.createElement("p"),
+    box = document.createElement("div");
+  h.dataset.ic = look;
+  icon(h, name.includes("กลางคืน") ? "night" : look, name);
+  p.textContent = `${about} กดกล่องบนชั้นแล้วขึ้นไปอยู่ในกรอบใหญ่ข้างบน LUMI-131 กับ OPAL-221 เป็นสันปลอม`;
+  box.className = "shelf";
+  box.style.height = `${Math.round((1280 / (width + 4.8)) * shelfHeight(layout.rows))}px`;
+  $("#shelves").append(h, p, box);
+  const s = await makeShelf(box, look, order.map((i) => spines[i]!), layout, width, tone);
+  box.onclick = (e) => {
+    const k = s.pick(e);
+    if (k === null) return;
+    now = order[k]!;
+    if (big.isOpen()) big.open(false);
+    big.show(films[now]!);
+    big.face("front");
+    $("#big").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  shelves.push(s);
+}
+Object.assign(window, { __dvd: { big, poses, shelves, layout, now: () => now }, __ready: true });

@@ -1,0 +1,42 @@
+/* จัดกล่องลงชั้น กล่องไหนอยู่แถวไหน ห่างซ้ายกี่เซนติเมตร ป้ายคั่นอยู่ตรงไหน (BUGS ข้อ 1382)
+   ตัวคิดล้วน ไม่เกี่ยวกับหน้าจอ · กลุ่มสั้นวางต่อกันในแถวเดียว ไม่ขึ้นแถวใหม่ทุกกลุ่ม ชั้นจะได้ไม่โล่ง */
+
+/** กล่องหนา 1.4 cm เว้นช่องลมบาง ๆ · ป้ายคั่นหนา 0.32 cm มีที่ว่างก่อนถึงกล่องแรก */
+export const PITCH = 1.46;
+export const DIVIDER = 0.62;
+
+export type Slot = { index: number; row: number; x: number };
+export type Sign = { label: string; count: number; row: number; x: number; width: number };
+export type Layout = { slots: Slot[]; signs: Sign[]; rows: number };
+
+/** labels ชื่อกลุ่มของกล่องแต่ละใบตามลำดับบนชั้น ว่างทั้งหมดคือไม่มีป้ายคั่น · x คือกลางกล่องนับจากขอบซ้าย
+    กลุ่มที่ล้นไปแถวใหม่มีป้ายซ้ำที่หัวแถว จะได้รู้ว่ายังเป็นค่ายเดิม · width ของป้ายคือที่ที่กล่องกลุ่มนั้นกินในแถวนั้น */
+export function arrange(labels: readonly string[], width: number): Layout {
+  const slots: Slot[] = [],
+    signs: Sign[] = [];
+  const total = new Map<string, number>();
+  for (const l of labels) total.set(l, (total.get(l) ?? 0) + 1);
+  let row = 0,
+    x = 0,
+    now: Sign | null = null;
+  const sign = (label: string) => {
+    now = label ? { label, count: total.get(label) ?? 0, row, x, width: 0 } : null;
+    if (!now) return;
+    signs.push(now);
+    x += DIVIDER;
+  };
+  labels.forEach((label, index) => {
+    const fresh = index === 0 || label !== labels[index - 1];
+    const need = PITCH + (fresh && label ? DIVIDER : 0);
+    // แถวหนึ่งมีอย่างน้อยหนึ่งกล่องเสมอ หน้าต่างแคบแค่ไหนก็ไม่วนไม่จบ
+    if (x > 0 && x + need > width) {
+      row++;
+      x = 0;
+      sign(label);
+    } else if (fresh) sign(label);
+    slots.push({ index, row, x: x + PITCH / 2 });
+    x += PITCH;
+    if (now) now.width = x - now.x;
+  });
+  return { slots, signs, rows: labels.length ? row + 1 : 0 };
+}

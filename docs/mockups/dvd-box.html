@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ลองกล่องดีวีดีสามมิติ</title>
+    <!--
+      หน้าลองกล่องใบเดียวกับชั้นสามแบบ ก่อนทำทั้งชั้น (BUGS ข้อ 1382 แผนชั้นกล่องดีวีดีสามมิติ ขั้น 2)
+      เปิดด้วย node docs/mockups/dvd-box-serve.mjs แล้วเข้า http://127.0.0.1:1431/docs/mockups/dvd-box.html
+      ปกทุกใบวาดด้วยโค้ด ไม่ใช่ปกจริง
+    -->
+    <style>
+      body { margin: 0; overflow: auto; height: auto; background: var(--bg); color: var(--txt); font-family: var(--font); }
+      html { overflow: auto; height: auto; }
+      .pg { width: 1280px; margin: 0 auto; padding: 26px 0 70px; }
+      .pg h1 { font-size: 22px; margin: 0 0 4px; }
+      .pg h2 { font-size: 17px; margin: 34px 0 2px; color: var(--accent-ink); }
+      .pg p { margin: 0 0 12px; color: var(--txt2); font-size: 14.5px; text-align: left; }
+      .big { position: relative; height: 640px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+        background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--accent) 9%, white), color-mix(in srgb, var(--accent) 24%, white)); }
+      .big > .cv { position: absolute; inset: 0 0 58px; }
+      .acts { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+      .acts label { display: flex; align-items: center; gap: 8px; margin-left: 14px; font-size: 14px; color: var(--txt2); }
+      .note { position: absolute; top: 14px; left: 0; right: 0; text-align: center; font-size: 15px; color: var(--accent-ink); opacity: 0; transition: opacity .25s; pointer-events: none; }
+      .note.on { opacity: 1; }
+      .four { display: grid; grid-template-columns: 1fr 1fr 1fr 1.7fr; gap: 12px; }
+      .four > div > .cv { height: 300px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--accent) 10%, white); }
+      [data-ic] > svg { flex: none; vertical-align: -0.18em; margin-right: 6px; }
+      .acts .btn > svg { margin-right: 0; }
+      .four small { display: block; margin-top: 5px; font-size: 13.5px; color: var(--txt2); }
+      .shelf { width: 1280px; overflow: hidden; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <div class="pg">
+      <h1>ลองกล่องดีวีดีสามมิติ</h1>
+      <p>ลากเพื่อหมุน เลื่อนล้อเมาส์เพื่อซูม กดที่กล่องเพื่อเปิดหรือปิด กดที่แผ่นเพื่อเล่น ปกในหน้านี้วาดขึ้นเอง</p>
+      <div class="big" id="big">
+        <div class="cv"></div>
+        <div class="note" id="note"></div>
+        <div class="acts">
+          <button type="button" class="btn btn-ghost btn-sm" data-face="front" data-ic="front">หน้าปก</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-face="spine" data-ic="spine">สัน</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-face="back" data-ic="back">ปกหลัง</button>
+          <button type="button" class="btn btn-main btn-sm" id="open" data-ic="open" style="min-width: 118px">เปิดกล่อง</button>
+          <button type="button" class="btn btn-main btn-sm" id="play" data-ic="play">เล่น</button>
+          <label data-ic="gear">ค่อย ๆ เปิดดูกลไก <input type="range" id="lid" min="0" max="100" value="0" /></label>
+        </div>
+      </div>
+      <h2 data-ic="poses">สี่ท่า</h2>
+      <p>กล่องใบเดียวกัน ไม่ต้องกดก็เห็นครบ</p>
+      <div class="four" id="four">
+        <div><div class="cv"></div><small data-ic="front">หน้าปกกับสัน</small></div>
+        <div><div class="cv"></div><small data-ic="back">ปกหลัง</small></div>
+        <div><div class="cv"></div><small data-ic="gear">กำลังเปิด สันพับแยกจากฝา</small></div>
+        <div><div class="cv"></div><small data-ic="open">เปิดสุด สันแบนอยู่ตรงกลาง</small></div>
+      </div>
+      <div id="shelves"></div>
+    </div>
+    <script type="module" src="./dvd-box-page.ts"></script>
+  </body>
+</html>

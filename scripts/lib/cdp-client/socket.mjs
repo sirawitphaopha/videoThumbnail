@@ -40,6 +40,14 @@ export async function openSocket() {
       else ok(msg.result);
     } else ears.get(msg.method)?.(msg.params);
   };
+  // สายขาดเอง (โปรแกรมปิด หรือคำตอบใหญ่เกินราว 4 MB) เดิมตัวตรวจรอเงียบจนจบ ไม่รู้ว่าเพราะอะไร (BUGS ข้อ 1382.9)
+  let leaving = false;
+  ws.onclose = () => {
+    if (leaving) return;
+    const why = new Error("สายต่อกับโปรแกรมขาด โปรแกรมปิดไป หรือคำตอบใหญ่เกินที่สายรับไหว");
+    for (const w of waiting.values()) w.bad(why);
+    waiting.clear();
+  };
   /** ฟังเหตุการณ์จากโปรแกรม เช่นภาพจอทีละเฟรม · คืนตัวเลิกฟัง */
   const on = (method, fn) => {
     ears.set(method, fn);
@@ -61,5 +69,9 @@ export async function openSocket() {
     return r.result.value;
   };
 
-  return { send, on, evaluate, close: () => ws.close() };
+  const close = () => {
+    leaving = true;
+    ws.close();
+  };
+  return { send, on, evaluate, close };
 }

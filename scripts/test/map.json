@@ -104,7 +104,8 @@
         "site-health",
         "web-grab",
         "web-region",
-        "zodiac"
+        "zodiac",
+        "spine-pics-live"
       ]
     },
     {
@@ -282,7 +283,7 @@
         "src/styles/(tagging|poses)",
         "src-tauri/src/filmtag/"
       ],
-      "checks": ["tagging", "tagging-live", "tagging-sound-live", "poses", "poses-live"]
+      "checks": ["tagging", "tagging-live", "tagging-sound-live", "poses", "poses-live", "tagging-real", "anim-real"]
     },
     {
       "id": "mediainfo",
@@ -404,7 +405,13 @@
         "reload-mpv",
         "mpv-orphan",
         "rename-watch-real",
-        "framegrab-real"
+        "framegrab-real",
+        "watch-real",
+        "watch-fit",
+        "watch-keys",
+        "watch-seek",
+        "menu-black",
+        "peek-black"
       ]
     },
     {
@@ -431,7 +438,9 @@
         "tips",
         "longname",
         "thanks-versions",
-        "adult-settings"
+        "adult-settings",
+        "settings-smooth-live",
+        "file-card-live"
       ]
     },
     {
@@ -515,11 +524,12 @@
       "heavy-turn",
       "test-order-guard",
       "keep-open-guard",
-      "thai-reply-guard"
+      "thai-reply-guard",
+      "real-screen-guard"
     ]
   },
   "elsewhere": {
-    "name": "รันในเทสไฟล์กับเทสคอมมิตแล้ว หรือถูกตัวอื่นเรียก",
+    "name": "รันในเทสไฟล์กับเทสคอมมิตแล้ว หรือถูกตัวอื่นเรียก หรือเป็นของหน้าลองที่ยังไม่เข้าโปรแกรม",
     "checks": [
       "clippy",
       "contract",
@@ -528,7 +538,10 @@
       "no-popup",
       "stale-selectors",
       "line-stats-live",
-      "line-stats-ui"
+      "line-stats-ui",
+      "file-about",
+      "name-words",
+      "dvd-box"
     ]
   },
   "args": {

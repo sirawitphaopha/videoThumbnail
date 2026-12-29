@@ -15,10 +15,15 @@ pub struct CacheInfo {
     pub bytes: u64,
 }
 
-/// โฟลเดอร์ที่เป็นแคช ข้อมูลที่ดึงมา ปก ปกเล็กหน้าดึงล่าสุด (BUGS ข้อ 561) · ไม่ไล่ลงโฟลเดอร์อื่น
+/// โฟลเดอร์ที่เป็นแคช ข้อมูลที่ดึงมา ปก ปกเล็กหน้าดึงล่าสุด (BUGS ข้อ 561) รูปสันของชั้นกล่องดีวีดี (ข้อ 1382) · ไม่ไล่ลงโฟลเดอร์อื่น
 /// 🔴 ห้ามรวม actresses รูปนักแสดงที่ครอปไว้เป็นของถาวร ไม่ใช่แคช (พี่กันย้ำ BUGS ข้อ 549.1) · ที่เก็บของหน้าต่างเว็บก็ไม่แตะ
-fn subs(dir: &Path) -> [PathBuf; 3] {
-    [dir.to_path_buf(), dir.join("covers"), dir.join("latest")]
+fn subs(dir: &Path) -> [PathBuf; 4] {
+    [
+        dir.to_path_buf(),
+        dir.join("covers"),
+        dir.join("latest"),
+        dir.join("spines"),
+    ]
 }
 
 fn files_in(dir: &Path) -> impl Iterator<Item = fs::DirEntry> {

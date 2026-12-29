@@ -1,0 +1,191 @@
+//! เทสรูปสันขนาดเล็ก (BUGS ข้อ 1382) ปกจำลองวาดเอง ไม่ใช้ปกจริง
+use super::*;
+use crate::app::javmeta::covers_spine::Spine;
+use image::Rgb;
+
+/// โฟลเดอร์ชั่วคราวที่ลบตัวเองแม้เทสตกกลางทาง
+struct Room(PathBuf);
+impl Room {
+    fn new(name: &str) -> Self {
+        let d = std::env::temp_dir().join(format!("ms-spine-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).expect("สร้างโฟลเดอร์ทดสอบ");
+        Self(d)
+    }
+    fn out(&self) -> PathBuf {
+        self.0.join("spines")
+    }
+    fn files(&self) -> Vec<String> {
+        let mut v: Vec<String> = fs::read_dir(self.out())
+            .expect("อ่านโฟลเดอร์")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| !n.contains(".json"))
+            .collect();
+        v.sort();
+        v
+    }
+}
+impl Drop for Room {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// ปกกาง หลังเทา สันครึ่งบนแดงครึ่งล่างเหลือง หน้าน้ำเงิน
+fn cover(room: &Room, code: &str, front: [u8; 3]) -> CoverRec {
+    let path = room.0.join(format!("{code}.png"));
+    RgbImage::from_fn(800, 538, |x, y| match x {
+        0..=379 => Rgb([120, 120, 120]),
+        380..=419 if y < 269 => Rgb([210, 20, 20]),
+        380..=419 => Rgb([220, 200, 20]),
+        _ => Rgb(front),
+    })
+    .save(&path)
+    .expect("เขียนปกจำลอง");
+    CoverRec {
+        code: code.into(),
+        chosen: "digital".into(),
+        digital: Some(path.to_string_lossy().into_owned()),
+        x: 0.525,
+        w: 0.475,
+        spine: Some(Spine {
+            x: 0.475,
+            w: 0.05,
+            sure: true,
+        }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn cuts_the_spine_and_finds_the_colour() {
+    let room = Room::new("cut");
+    let got = pics(&[cover(&room, "AAA-001", [20, 60, 190])], &room.out()).expect("ทำรูปสัน");
+    let img = image::open(&got[0].file).expect("เปิดรูปสัน").into_rgb8();
+    assert_eq!(img.dimensions(), SIZE);
+    // ขอบซ้ายขวาต้องเป็นสีสัน ไม่ติดปกหลังหรือปกหน้า
+    for x in [1, 36, 70] {
+        let (top, low) = (img.get_pixel(x, 200).0, img.get_pixel(x, 740).0);
+        assert!(top[0] > 180 && top[1] < 60, "บนต้องแดง x={x} {top:?}");
+        assert!(low[1] > 170 && low[2] < 70, "ล่างต้องเหลือง x={x} {low:?}");
+    }
+    let blue = u8::from_str_radix(&got[0].fill[5..7], 16).expect("รหัสสี");
+    assert!(blue > 170, "สีมาจากปกหน้า ไม่ใช่สัน {}", got[0].fill);
+}
+
+#[test]
+fn second_ask_reuses_and_changed_cover_replaces() {
+    let room = Room::new("again");
+    let rec = cover(&room, "AAA-001", [20, 60, 190]);
+    let first = pics(std::slice::from_ref(&rec), &room.out()).expect("รอบแรก");
+    let at = fs::metadata(&first[0].file)
+        .and_then(|m| m.modified())
+        .expect("เวลาไฟล์");
+    let again = pics(std::slice::from_ref(&rec), &room.out()).expect("รอบสอง");
+    assert_eq!(first, again);
+    assert_eq!(
+        fs::metadata(&again[0].file).and_then(|m| m.modified()).ok(),
+        Some(at),
+        "ไม่ทำซ้ำ"
+    );
+    // คนครอปใหม่ กรอบสันขยับ รูปใหม่มาแทน รูปเก่าไม่ค้าง
+    let moved = CoverRec {
+        spine: Some(Spine {
+            x: 0.476,
+            w: 0.048,
+            sure: true,
+        }),
+        ..rec.clone()
+    };
+    let next = pics(&[moved], &room.out()).expect("หลังครอปใหม่");
+    assert_ne!(next[0].file, first[0].file);
+    assert_eq!(room.files().len(), 1, "{:?}", room.files());
+    // ล้างแคชแล้วขอใหม่ ได้รูปคืน
+    fs::remove_file(&next[0].file).expect("ลบรูปพัก");
+    let back = pics(
+        &[CoverRec {
+            spine: Some(Spine {
+                x: 0.476,
+                w: 0.048,
+                sure: true,
+            }),
+            ..rec
+        }],
+        &room.out(),
+    );
+    assert!(Path::new(&back.expect("หลังล้างแคช")[0].file).is_file());
+}
+
+#[test]
+fn bad_covers_do_not_stop_the_shelf() {
+    let room = Room::new("bad");
+    let good = cover(&room, "AAA-001", [20, 60, 190]);
+    let none = CoverRec {
+        code: "AAA-002".into(),
+        spine: None,
+        ..cover(&room, "AAA-002", [30, 130, 60])
+    };
+    let broken = cover(&room, "AAA-003", [0, 0, 0]);
+    fs::write(
+        broken.digital.as_deref().unwrap_or_default(),
+        b"not a picture",
+    )
+    .expect("ทำไฟล์เสีย");
+    let gone = CoverRec {
+        digital: Some("Z:/no/such.jpg".into()),
+        ..cover(&room, "AAA-004", [0, 0, 0])
+    };
+    let got = pics(&[good, none, broken, gone], &room.out()).expect("ชั้นยังได้คำตอบ");
+    let seen: Vec<_> = got
+        .iter()
+        .map(|p| (p.code.as_str(), p.file.is_empty(), p.fill.is_empty()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("AAA-001", false, false),
+            ("AAA-002", true, false),
+            ("AAA-003", true, true),
+            ("AAA-004", true, true)
+        ]
+    );
+}
+
+#[test]
+fn odd_frames_are_refused() {
+    let img = RgbImage::new(100, 10);
+    for (x, w) in [
+        (f32::NAN, 0.1),
+        (0.5, 0.0),
+        (0.5, -1.0),
+        (2.0, 0.5),
+        (0.5, f32::INFINITY),
+    ] {
+        assert!(column(&img, x, w).is_none(), "{x} {w}");
+    }
+    assert_eq!(
+        column(&img, 0.95, 0.2).map(|i| i.width()),
+        Some(5),
+        "เลยขอบตัดที่ขอบ"
+    );
+}
+
+#[test]
+fn broken_book_is_thrown_away() {
+    let room = Room::new("book");
+    let rec = cover(&room, "AAA-001", [20, 60, 190]);
+    fs::create_dir_all(room.out()).expect("โฟลเดอร์");
+    for n in ["spines.json", "spines.json.bak"] {
+        fs::write(room.out().join(n), b"{oops").expect("สมุดเสีย");
+    }
+    assert!(
+        !pics(std::slice::from_ref(&rec), &room.out()).expect("ยังได้รูป")[0]
+            .file
+            .is_empty()
+    );
+    pics(&[rec], &room.out()).expect("รอบถัดไปจดสมุดใหม่ได้");
+    assert!(
+        jsonfile::load::<Book>(&room.out().join("spines.json")).is_ok_and(|l| l.data.len() == 1)
+    );
+}
