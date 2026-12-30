@@ -6,6 +6,7 @@ import { aliasRules } from "../../lib/actressAlias";
 import type { JavMeta, Movie } from "../../lib/api";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { studioBoth, studioName } from "../../lib/studioNames";
+import { useSame } from "../../lib/useSame";
 import { catLabel, catOrder, groupOf, shownTags } from "../../lib/tagGroups";
 
 type NameMode = "romaji" | "kanji" | "both";
@@ -26,7 +27,7 @@ const byCat = (list: string[]) =>
     .sort((a, b) => a.c - b.c || a.i - b.i)
     .map((x) => x.t);
 
-function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
+function buildOpts({ metas, mode, favs, sortBy }: Omit<Args, "movies" | "map"> & { metas: JavMeta[] }): Opts {
   // จำนวนเรื่องของแต่ละนักแสดง ค่าย แท็ก ชิดขวาสุดของแถวในดรอปดาวน์ (BUGS ข้อ 399 พี่กัน "ใส่จำนวน" · 399.2 "เอาเลข ฝั่งขวาสุด")
   const tally = (list: string[]) => {
     const c = new Map<string, number>();
@@ -34,7 +35,7 @@ function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
     return c;
   };
   const actN = tally(
-    movies.flatMap((m) => [...new Set((map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean))]),
+    metas.flatMap((m) => [...new Set((m.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean))]),
   );
   // ค่ายเดียวกันตัวพิมพ์ต่างตามเว็บ (Prestige กับ PRESTIGE) นับเป็นค่ายเดียว ชื่อที่ขึ้นใช้แบบที่เจอบ่อยสุด (BUGS ข้อ 424 พี่กัน "ต้องตัวเดียวกัน")
   // ป้ายกับซีรีส์นับแบบเดียวกัน (BUGS ข้อ 584.143)
@@ -54,13 +55,13 @@ function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
     return out;
   };
   // ชื่อญี่ปุ่นกับอังกฤษของค่ายเดียวกันนับรวม (BUGS ข้อ 1386)
-  const stuN = caseTally(movies.map((m) => studioName(map[m.id]?.studio ?? "")));
-  const lblN = caseTally(movies.map((m) => map[m.id]?.label?.trim() ?? ""));
-  const serN = caseTally(movies.map((m) => map[m.id]?.series?.trim() ?? ""));
+  const stuN = caseTally(metas.map((m) => studioName(m.studio ?? "")));
+  const lblN = caseTally(metas.map((m) => m.label?.trim() ?? ""));
+  const serN = caseTally(metas.map((m) => m.series?.trim() ?? ""));
   // แท็กนับตามกลุ่มที่รวมไว้ รวมแท็กที่ใส่เอง ไม่นับที่ซ่อน (BUGS ข้อ 584.145)
-  const tagN = tally(movies.flatMap((m) => shownTags(map[m.id]?.tags, map[m.id]?.code)));
+  const tagN = tally(metas.flatMap((m) => shownTags(m.tags, m.code)));
   const actresses = [
-    ...new Set(movies.flatMap((m) => (map[m.id]?.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean))),
+    ...new Set(metas.flatMap((m) => (m.actresses ?? []).map((a) => actressLabel(a, mode)).filter(Boolean))),
   ].sort((a, b) => {
     const fa = isFavActress(favs, a) ? 0 : 1;
     const fb = isFavActress(favs, b) ? 0 : 1;
@@ -107,7 +108,7 @@ function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
     })),
   ];
   // ปีที่วางขาย ใหม่ไปเก่า พร้อมจำนวนเรื่องชิดขวา (BUGS ข้อ 471.6 พี่กันสั่ง "กรองตามปีได้") · เรื่องที่ไม่มีวันออกไม่นับ
-  const yearN = tally(movies.map((m) => (map[m.id]?.releaseDate ?? "").slice(0, 4)).filter((y) => /^\d{4}$/.test(y)));
+  const yearN = tally(metas.map((m) => (m.releaseDate ?? "").slice(0, 4)).filter((y) => /^\d{4}$/.test(y)));
   const yearOpts = [
     { value: "", label: `ทุกปี (${yearN.size})` },
     ...[...yearN.keys()]
@@ -120,8 +121,10 @@ function buildOpts({ movies, map, mode, favs, sortBy }: Args): Opts {
 /** tags ค่าตั้งแท็ก ใช้เป็นตัวบอกให้นับใหม่เมื่อแก้แท็ก · กติกาชื่อนักแสดงเปลี่ยนก็นับใหม่ */
 export function useJavFilterOpts({ movies, map, mode, favs, sortBy }: Args, tags: unknown): Opts {
   const rules = aliasRules();
+  // ตัวเลือกมาจากข้อมูลที่ดึงไว้เท่านั้น หนังใหม่ที่ยังไม่มีข้อมูลเข้าคลังมาไม่ต้องนับใหม่ (BUGS ข้อ 1424.2)
+  const metas = useSame(movies.flatMap((m) => map[m.id] ?? []));
   return useMemo(
-    () => buildOpts({ movies, map, mode, favs, sortBy }),
-    [movies, map, mode, favs, sortBy, tags, rules], // eslint-disable-line react-hooks/exhaustive-deps
+    () => buildOpts({ metas, mode, favs, sortBy }),
+    [metas, mode, favs, sortBy, tags, rules], // eslint-disable-line react-hooks/exhaustive-deps
   );
 }

@@ -20,6 +20,9 @@ fn nfo_roundtrip_preserves_fields() {
         studio: "S1 NO.1 STYLE".into(),
         label: "S1".into(),
         series: "Dawn Collection".into(),
+        studio_en: String::new(),
+        label_en: String::new(),
+        series_en: String::new(),
         director: "K. Sato".into(),
         actresses: vec![Actress {
             name: "Aoi Sakura".into(),

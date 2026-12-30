@@ -13,7 +13,7 @@ export function ElapsedClock({ t0 }: { t0: number }) {
 
 export const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
-function useSeconds(t0: number): number {
+export function useSeconds(t0: number): number {
   const read = () => Math.max(0, Math.round((Date.now() - t0) / 1000));
   const [sec, setSec] = useState(read);
   useEffect(() => {

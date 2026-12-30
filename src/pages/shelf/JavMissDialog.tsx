@@ -79,9 +79,23 @@ export default function JavMissDialog({ b }: { b: JavBatch }) {
         {GROUPS.map((g) => {
           const part = list.filter((r) => shown.get(r.movie.id) === g.kind);
           if (!part.length) return null;
+          const guess = part.filter((r) => missKind(r) === "guess");
           return (
             <section key={g.kind} className="jmiss-group" data-jav-miss-group={g.kind}>
-              <h4>{`${g.title} ${part.length} เรื่อง`}</h4>
+              <div className="jmiss-head">
+                <h4>{`${g.title} ${part.length} เรื่อง`}</h4>
+                {guess.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => sure(guess)}
+                    data-jav-miss-sure-all
+                  >
+                    <IbTick size={14} />
+                    รหัสถูกแล้วทั้ง {guess.length} เรื่อง
+                  </button>
+                )}
+              </div>
               <div className="small">{g.hint}</div>
               {part.map((r) => (
                 <MissRow
@@ -90,7 +104,7 @@ export default function JavMissDialog({ b }: { b: JavBatch }) {
                   editing={editing === r.movie.id}
                   onEdit={(on) => setEditing(on ? r.movie.id : null)}
                   onRenamed={renamed}
-                  onSure={() => sure(r.movie.id)}
+                  onSure={() => sure([r])}
                 />
               ))}
             </section>

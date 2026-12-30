@@ -31,14 +31,13 @@ type Item = { id: Page; label: string; en: string; icon: React.ReactNode; count?
 export type NavCounts = {
   shelfCount?: number;
   adultCount?: number;
-  recentCount?: number;
   actressCount?: number;
   checkCount?: number;
   /** คู่รูปปกที่รอยืนยัน */
   linkCount?: number;
 };
 
-export function navItems({ shelfCount, adultCount, recentCount, actressCount, checkCount, linkCount }: NavCounts) {
+export function navItems({ shelfCount, adultCount, actressCount, checkCount, linkCount }: NavCounts) {
   const items: Item[] = [
     { id: "shelf", label: "ชั้นวางหนัง", en: "Shelf", icon: <IcShelf />, count: shelfCount },
     { id: "adult", label: "คลังหนังผู้ใหญ่", en: "Adult", icon: <IcAdult />, count: adultCount || undefined },
@@ -48,7 +47,6 @@ export function navItems({ shelfCount, adultCount, recentCount, actressCount, ch
       label: "ดึงล่าสุด",
       en: "Recent",
       icon: <IcClock size={16} />,
-      count: recentCount || undefined,
       sub: true,
     },
     // ชื่อหน้าเป็น นักแสดง หน้านี้รวมนักแสดงทุกคนในคลังแล้ว ไม่ใช่แค่คนที่ชอบ (BUGS ข้อ 584.51 พี่กัน "เปลี่ยนเป้น นักแสดง เฉยๆ" "หน้านี้มันกลายเป้นรวมรายชื่อนักแสดงละ")

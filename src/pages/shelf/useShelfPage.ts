@@ -65,11 +65,14 @@ export function useShelfPage(p: ShelfProps) {
   const [javFilter, setJavFilter] = useState<JavFilter>(NO_JAV_FILTER);
   const [onlyImages, setOnlyImages] = useState(false);
   const [importingNfo, setImportingNfo] = useState(false);
-  const [batchMovies, setBatchMovies] = useState<Movie[] | null>(null);
+  /** เรื่องที่ส่งเข้าหน้าต่างดึงข้อมูล · picked ผู้ใช้ชี้เรื่องมาเอง เลือกไว้ให้ครบทุกเรื่อง */
+  const [batchMovies, setBatchMovies] = useState<{ list: Movie[]; picked: boolean } | null>(null);
   const [renameMovies, setRenameMovies] = useState<Movie[] | null>(null);
   /** หน้าต่างบันทึกชั้นสันกล่องเป็นรูป เปิดอยู่ไหม */
   const [shot, setShot] = useState(false);
-  const { scopeFolders, movies } = useScopeMovies(adult, allMovies);
+  const { scopeFolders, movies, mine } = useScopeMovies(adult, allMovies);
+  /** กำลังอ่านโฟลเดอร์ของคลังนี้หรือของอีกคลัง ยังไม่รู้เป็นว่าง (BUGS ข้อ 1424.2) */
+  const reading = scanning && progress?.last ? { here: mine(progress.last), root: progress.last.root } : null;
   const toast = useToast();
   const skelPreview = useSkelPreview();
   const [query, setQuery] = useState("");
@@ -95,7 +98,7 @@ export function useShelfPage(p: ShelfProps) {
     api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
   const mm = useMovieMenu({
     adult,
-    onJavBatch: (m) => setBatchMovies([m]),
+    onJavBatch: (list) => setBatchMovies({ list, picked: true }),
     onJavRename: (m) => setRenameMovies([m]),
     movies,
     scanning,
@@ -157,9 +160,6 @@ export function useShelfPage(p: ShelfProps) {
 
   const missingFolders = folders.filter((f) => !f.ok);
   const low = useLowDrives();
-  const pathText = settings?.folders.length
-    ? settings.folders[0] + (settings.folders.length > 1 ? ` และอีก ${settings.folders.length - 1} โฟลเดอร์` : "")
-    : "";
   // ค่าที่ชั้นวางปกติกับชั้นหนังผู้ใหญ่รับเหมือนกัน (BUGS ข้อ 694.6)
   const grid: GridProps = {
     multi: mm.multi,
@@ -172,7 +172,7 @@ export function useShelfPage(p: ShelfProps) {
     showNames: onlyImages ? false : (settings?.showNames ?? true),
     showDots: onlyImages ? false : (settings?.showDots ?? true),
     showFrames: settings?.showFrames ?? false,
-    pending: scanning && !query && progress ? Math.max(0, progress.total - movies.length) : 0,
+    pending: scanning && !query && progress && reading?.here ? Math.max(0, progress.total - movies.length) : 0,
   };
 
   return {
@@ -227,7 +227,7 @@ export function useShelfPage(p: ShelfProps) {
     selected,
     missingFolders,
     low,
-    pathText,
+    reading,
     grid,
   };
 }

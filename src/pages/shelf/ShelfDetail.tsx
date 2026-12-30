@@ -38,7 +38,7 @@ export default function ShelfDetail({ p, sh, selected }: { p: ShelfProps; sh: Sh
       }
       onFilterTag={adult ? (tag) => setJavFilter((f) => ({ ...f, tag: f.tag === tag ? "" : tag })) : undefined}
       javActive={adult ? javFilter : undefined}
-      onOpenBatch={adult ? () => setBatchMovies([selected]) : undefined}
+      onOpenBatch={adult ? () => setBatchMovies({ list: [selected], picked: true }) : undefined}
       onOpenRename={adult ? () => setRenameMovies([selected]) : undefined}
       showFrames={settings?.showFrames ?? false}
       scanning={scanning}

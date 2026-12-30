@@ -98,7 +98,7 @@
   margin-top: 6px;
 }
 
-/* คอลัมน์แหล่งข้อมูลกว้าง 140 ป้ายบรรทัดเดียว ยาวเกินตัดท้าย ไม่ดันตารางล้น (BUGS ข้อ 584.9 เดิมคอลัมน์ 118 ป้ายปกจาก av-channel ล้น 2 จุด แถบเลื่อนแนวนอนโผล่ทับหน้าต่างบน) */
+/* คอลัมน์แหล่งข้อมูลกว้าง 156 ป้ายบรรทัดเดียว ยาวเกินตัดท้าย ไม่ดันตารางล้น (BUGS ข้อ 584.9 เดิมคอลัมน์ 118 ป้ายปกจาก av-channel ล้น 2 จุด แถบเลื่อนแนวนอนโผล่ทับหน้าต่างบน) */
 .jsrc-pills .javpill {
   white-space: nowrap;
   max-width: 100%;
@@ -148,30 +148,20 @@
 /* สีเด่นขึ้น พื้นชมพูเข้มกว่าแถว ขอบชมพู หัวสีชมพูเข้ม (BUGS ข้อ 584.13 พี่กัน "ขอสีเด่นกว่านีเ" · เดิมพื้น #fdf6f8 ขอบ #f0d6df หัวสีจาง) */
 .jinfo-card {
   display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: 8px;
-  row-gap: 2px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border: 1px solid #e9a9c0;
   border-left: 4px solid var(--accent);
   border-radius: 8px;
   background: #fbe4ec;
 }
 
-/* ลองแบบแถวเดียว หัวกับค่าอยู่บรรทัดเดียวกัน ปุ่มหาชื่อนักแสดงขึ้นบรรทัดใหม่ (BUGS ข้อ 584.25 พี่กัน "ลองปรับเป็นเเถวเดียวดูหน่อย ถ้าไม่เวิคเราจะให้ปรับบกลับ" · เดิมหัวอยู่บน ค่าอยู่ล่าง) */
-.jinfo-k {
-  flex: none;
-}
-.jinfo-v {
-  flex: 1 1 0;
-  min-width: 0;
-}
+/* สองบรรทัดเสมอ หัวบน ค่าล่างบรรทัดเดียว ไม่พอดีย่อตัวอักษร (FitValue.tsx) (BUGS ข้อ 1420 พี่กัน "ทำให้มันสองบรรทัดในสามการ์ดนี้"
+   · ก่อนหน้านี้ลองแถวเดียวข้อ 584.25 จอแคบเหลือ 20 2…) */
 .jinfo-find {
-  flex-basis: 100%;
-  max-width: max-content;
+  align-self: flex-start;
 }
 .jinfo-k {
   font-size: 11.5px;
@@ -181,11 +171,11 @@
 .jinfo-v {
   font-weight: 600;
   color: var(--txt);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  font-size: 14px;
+  line-height: 22px;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .jinfo-none {
   font-weight: 400;
@@ -232,6 +222,10 @@
   font-size: 12px;
   color: var(--txt2);
   padding-left: 10px;
+}
+/* บรรทัดบอกเว็บใต้การ์ดข้อมูลของเรื่องที่ดึงได้ (JavAsked.tsx) */
+.jasked {
+  margin-top: 5px;
 }
 .jerr-row {
   display: grid;
@@ -296,8 +290,18 @@
   height: auto;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
+/* สันกว้างราว 12 ห่างปก 4 ปกชิดขวาของช่องเสมอ เรื่องที่ไม่มีสันปกยังตรงแนวเดียวกัน (BUGS ข้อ 1433) */
 .jcov-cell {
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 128px minmax(0, 1fr);
+}
+.jcov-duo {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 128px;
+}
+.jcov-cell > :is(.jcov-empty, .jwait-cover) {
+  margin-left: 16px;
 }
 .jcov-cell .jcov-side .javpill {
   white-space: normal;
@@ -347,6 +351,28 @@
 }
 .jwait .cfetch-bar {
   width: 100%;
+}
+/* แสงวิ่งบนโครงจางของหน้าต่างนี้เลื่อนด้วย transform การ์ดจอทำเอง ไม่ต้องทาสีใหม่ทุกเฟรมตลอดเวลาที่ดึง (BUGS ข้อ 1424.1) */
+.jbatch-tbl .skel {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 14%, var(--win));
+  animation: none;
+}
+.jbatch-tbl .skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 3%, var(--win)), transparent);
+  animation: jwait-sweep 1.4s ease-in-out infinite;
+}
+@keyframes jwait-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 .jwait-line {
   height: 15px;
@@ -410,6 +436,13 @@
 .jmiss-group {
   margin-top: 14px;
 }
+/* หัวกลุ่มกับปุ่มยืนยันรหัสทั้งกลุ่ม (BUGS ข้อ 1424) */
+.jmiss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 .jmiss-group h4 {
   margin: 0 0 2px;
   font-size: 15px;
@@ -435,4 +468,21 @@
 .jmiss-line .btn,
 .jmiss-line .javpill {
   flex: none;
+}
+
+/* แถวไกลจอเป็นกล่องเปล่า สูงเท่าแถวจริงที่วัดได้ (BUGS ข้อ 1424 · lib/nearRows.ts) */
+.jbatch-tbl tr[data-far] {
+  height: var(--rowh, 179px);
+}
+
+/* พิมพ์จำนวนแล้วเลือกเรื่องแรก ๆ ที่ยังไม่มีข้อมูล (BUGS ข้อ 1424 · JavBatchPick.tsx) */
+.jpick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.jpick .qnum input {
+  width: 48px;
 }

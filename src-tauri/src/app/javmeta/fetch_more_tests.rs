@@ -23,24 +23,16 @@ fn first_sites_by_code_kind() {
 
 #[test]
 fn late_sites_by_code_kind() {
-    // libredmm ของรหัสค่ายทั่วไปขึ้นไปอยู่ต่อจาก FANZA แล้ว (BUGS ข้อ 986.3)
-    assert_eq!(
-        late_site_names("standard", true),
-        vec!["Jav321", "DLgetchu", "av-wiki"]
-    );
-    // ไม่มีรหัสภายในข้าม Jav321
-    assert_eq!(
-        late_site_names("standard", false),
-        vec!["DLgetchu", "av-wiki"]
-    );
-    assert_eq!(late_site_names("fc2", true), vec!["libredmm"]);
-    // หนังสมัครเล่นของ MGStage ลอง av-wiki (BUGS ข้อ 584.131)
-    assert_eq!(late_site_names("mgs", false), vec!["av-wiki"]);
-    assert_eq!(
-        late_site_names("uncensored", false),
-        vec!["AVEntertainment"]
-    );
-    assert_eq!(late_site_names("mgs", true), vec!["av-wiki"]);
+    // ทุกชนิดรหัสถามเว็บชุดเดียวกัน (BUGS ข้อ 1417.8 เดิมค่าย MGS ถามแค่ av-wiki)
+    for kind in ["standard", "mgs", "fc2"] {
+        assert_eq!(
+            late_site_names(kind),
+            vec!["Jav321", "DLgetchu", "av-wiki"],
+            "{kind}"
+        );
+    }
+    let all = vec!["Jav321", "DLgetchu", "av-wiki", "AVEntertainment"];
+    assert_eq!(late_site_names("uncensored"), all);
     let cids = vec!["ssis00001".to_string()];
     assert_eq!(
         late_sources(
@@ -68,7 +60,7 @@ fn late_sites_by_code_kind() {
         .iter()
         .map(|(n, _)| *n)
         .collect::<Vec<_>>(),
-        vec!["AVEntertainment"]
+        all
     );
 }
 

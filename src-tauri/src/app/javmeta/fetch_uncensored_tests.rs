@@ -201,3 +201,29 @@ fn uncensored_edge_cases_from_review() {
     let m = parse_d2pass_json(actors, "m", "010123_001", "1Pondo").expect("อ่านได้");
     assert_eq!(m.actresses.len(), 3, "Actor หลายคนแยกเป็นรายคน");
 }
+
+const CARIB_EN: &str = r#"<script>var Movie = {"movie_id":"010123-001","movie_seq":"1"}</script>
+<div class="movie-info section divider"><div class="heading"><h1 itemprop="name">First Day@@ The Party &amp; More</h1></div>
+<ul><li><span class="spec-title">Starring:</span><a itemprop="actor" href="/a"><span itemprop="name">Hanako Sample</span></a></li></ul></div><div class="movie-download section"></div>"#;
+
+/// หน้าอังกฤษเติมชื่อเรื่องกับชื่อโรมัน · คนละเรื่องหรือคนไม่เท่ากันไม่เติม (BUGS ข้อ 1424.3)
+#[test]
+fn carib_english_fills_title_and_names() {
+    let page = CARIB_EN.replace('@', "\u{fffd}");
+    let one = |code: &str, n: usize| JavMeta {
+        code: code.into(),
+        actresses: vec![actress("見本花子".into(), String::new()); n],
+        ..Default::default()
+    };
+    let mut m = one("010123-001", 1);
+    carib_english(&mut m, &page);
+    assert_eq!(m.title_en, "First Day The Party & More");
+    assert_eq!(m.actresses[0].romaji, "Hanako Sample");
+    assert_eq!(m.actresses[0].kanji, "見本花子");
+    let mut other = one("020223-002", 1);
+    carib_english(&mut other, &page);
+    assert!(other.title_en.is_empty() && other.actresses[0].romaji.is_empty());
+    let mut two = one("010123-001", 2);
+    carib_english(&mut two, &page);
+    assert!(!two.title_en.is_empty() && two.actresses.iter().all(|a| a.romaji.is_empty()));
+}

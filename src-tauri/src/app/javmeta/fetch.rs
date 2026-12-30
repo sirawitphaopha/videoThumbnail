@@ -109,7 +109,7 @@ pub async fn jav_fetch_one(
     let probe = only.is_some();
     // quick = หน้าดึงล่าสุดดึงชื่อใต้รูปเบื้องหลัง ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
     let quick = quick.unwrap_or(false);
-    let (online, api_id, aff_id, proxy, prio, fill, hires, (collect, skip)) = {
+    let (online, api_id, aff_id, proxy, prio, fill, hires, (collect, skip, off)) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
         (
@@ -120,7 +120,11 @@ pub async fn jav_fetch_one(
             g.jav_field_priority.clone(),
             g.jav_fill_missing,
             g.jav_hires_covers,
-            (g.jav_cover_collect, g.jav_cover_skip.clone()),
+            (
+                g.jav_cover_collect,
+                g.jav_cover_skip.clone(),
+                g.jav_site_skip.clone(),
+            ),
         )
     };
     if !online {
@@ -175,6 +179,14 @@ pub async fn jav_fetch_one(
             sources.retain(|(n, _)| n == o);
             if sources.is_empty() {
                 return Err(format!("รหัส {code} ไม่ได้ลองเว็บ {o}"));
+            }
+        } else {
+            // เว็บที่ปิดไว้ในหน้าตั้งค่าไม่ถามเลย (BUGS ข้อ 1417.8)
+            sources.retain(|(n, _)| !off.iter().any(|x| x == n));
+            if sources.is_empty() {
+                return Err(format!(
+                    "เว็บที่มีรหัส {code} ปิดไว้หมดในหน้าตั้งค่าคลังหนังผู้ใหญ่ หัวข้อเว็บที่ดึงข้อมูล"
+                ));
             }
         }
         let mut steps = Steps::new(&ask.app, code, sources.len());

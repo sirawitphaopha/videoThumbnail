@@ -127,11 +127,12 @@ export type Lights = {
   power(k: number): void;
 };
 /** ไฟหลักจากซ้ายบน มีเงา กับไฟเติมจากขวา
-    ความแรงตั้งให้สีบนกล่องออกมาใกล้สีในรูปปก ไม่ซีดไม่มืด (วัดใน check-dvd-box.mjs) */
-export function addLights(scene: THREE.Scene, span: number, strength = 1): Lights {
+    ความแรงตั้งให้สีบนกล่องออกมาใกล้สีในรูปปก ไม่ซีดไม่มืด (วัดใน check-dvd-box.mjs)
+    fine เงาละเอียดสุด ใช้ตอนบันทึกเป็นรูป กินแรมการ์ดจอสี่เท่า */
+export function addLights(scene: THREE.Scene, span: number, strength = 1, fine = false): Lights {
   const key = new THREE.DirectionalLight(0xfff4ea);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.setScalar(fine ? 4096 : 2048);
   key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.05;
@@ -153,12 +154,10 @@ export function addLights(scene: THREE.Scene, span: number, strength = 1): Light
     c.near = 1;
     c.far = wide * 5;
     c.updateProjectionMatrix();
-    // ของกว้างใช้แผนที่เงาละเอียดขึ้น เงาข้างกล่องไม่แตกเป็นขั้น
-    const map = wide > 60 ? 4096 : 2048;
-    if (key.shadow.mapSize.x === map) return;
-    key.shadow.mapSize.set(map, map);
-    key.shadow.map?.dispose();
-    key.shadow.map = null;
+    // ทั้งชั้นใช้แผนที่เงาขนาดเดียวกับกล่องใบเดียว หนึ่งจุดจึงกว้างกว่า ต้องเผื่อผิวมากขึ้น ไม่งั้นเป็นลายตาข่ายบนสัน (BUGS ข้อ 1428.6)
+    const far = wide > 60 && !fine;
+    key.shadow.normalBias = far ? 0.12 : 0.05;
+    key.shadow.radius = far ? 2.5 : 5;
   };
   over(0, 0, span);
   return { over, power };

@@ -1,7 +1,8 @@
 // ตัวบังคับ แก้หน้าจอแล้วต้องลองในโปรแกรมจริงก่อนจบคำตอบ (BUGS ข้อ 1261)
 // พี่กันสั่ง 27 ธ.ค. 2569 "มึงรันหน้าจอจริงเท่านั้น ... จดยังไงให้มันไม่พลาดอีกรอบ" · กฎเป็นข้อความ (ข้อ 820) เคยพลาดมาแล้ว จึงต้องบังคับ
 // ผูกที่ .claude/settings.json จังหวะ Stop · เทียบเวลาแก้ไฟล์กับเวลาที่ตัวตรวจต่อโปรแกรมจริงครั้งล่าสุด (lib/real-stamp.mjs)
-// กันครั้งเดียวต่อคำตอบ ตอบพี่กันกลางงานได้ แต่ต้องบอกว่ายังไม่ได้ลองในโปรแกรมจริง · 🔴 ห้ามถอด ห้ามแก้ให้หลวมเอง
+// กันครั้งเดียวต่อคำตอบ คำตอบที่เขียนแล้วว่ายังไม่ได้ลองในโปรแกรมจริงจบได้เลย · 🔴 ห้ามถอด ห้ามแก้ให้หลวมเอง
+// เดิมไม่เคยอ่านคำตอบ เขียนบอกแล้วก็ยังเด้ง พี่กันเห็นคำตอบซ้ำทุกข้อความ (BUGS ข้อ 1419 พี่กันสั่งแก้ 30 ธ.ค. 2569)
 import { execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -20,6 +21,9 @@ export function untested(files, any, watch) {
   const late = files.filter((f) => SCREEN.test(f.path) && f.at > (WATCH.test(f.path) ? watch : any));
   return { film: late.filter((f) => WATCH.test(f.path)), other: late.filter((f) => !WATCH.test(f.path)) };
 }
+
+/** คำตอบบอกพี่กันตรง ๆ แล้วไหมว่ายังไม่ได้ลองในโปรแกรมจริง */
+export const told = (text) => /ยังไม่ได้(ลอง|เทส|ตรวจ)[^\n]{0,40}โปรแกรมจริง/.test(text ?? "");
 
 function changed() {
   const out = execFileSync("git", ["-c", "core.quotepath=off", "status", "--porcelain", "-uall", "--", "src"], {
@@ -48,7 +52,7 @@ if (process.argv[1]?.replace(/\\/g, "/").endsWith("hooks/real-screen-guard.mjs")
   }
   try {
     const { film, other } = untested(changed(), realAt("any"), realAt("watch"));
-    if (!ev.stop_hook_active && !ev.agent_id && (film.length || other.length)) {
+    if (!ev.stop_hook_active && !ev.agent_id && !told(ev.last_assistant_message) && (film.length || other.length)) {
       const names = (list) =>
         list
           .slice(0, 6)

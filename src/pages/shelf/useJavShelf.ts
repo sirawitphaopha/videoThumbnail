@@ -7,7 +7,8 @@ import { actressLabel, isFavActress } from "../../lib/javMeta";
 import { searchByName } from "../../lib/thaiSearch";
 import { sortMovies, sortByRelease } from "./common";
 import { withCover } from "./ShelfGrid";
-import { sortByStudio } from "./studioSort";
+import { sortByCode, sortByStudio } from "./studioSort";
+import { useShelfCodes } from "../../lib/javGuess";
 import { soundMatch } from "../../lib/phonetic";
 import { canonName } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
@@ -124,6 +125,8 @@ export function useJavShelf({
         words && marks.words.length ? javFiltered.filter((m) => passWords(wordsOf(words, m), marks)) : javFiltered,
       [javFiltered, words, marks],
     );
+  const byCode = adult && (sort === "name-asc" || sort === "name-desc"),
+    codeOf = useShelfCodes(inScope, jav, byCode);
   const covered = useMemo(() => {
     // เรียงตามวันออกใช้ได้เฉพาะคลังหนังผู้ใหญ่ ชั้นวางปกติไม่มีวันออก กลับไปเรียงตามชื่อแบบเดิม
     const sorted =
@@ -131,8 +134,10 @@ export function useJavShelf({
         ? sortByRelease(marked, (m) => jav[m.id]?.releaseDate ?? "", sort === "release-asc")
         : adult && sort === "studio"
           ? sortByStudio(marked, inScope, jav)
-          : sortMovies(marked, sort, reminder);
+          : byCode
+            ? sortByCode(marked, codeOf, sort === "name-asc")
+            : sortMovies(marked, sort, reminder);
     return sorted.map((m) => withCover(m, orient));
-  }, [marked, sort, reminder, orient, adult, jav, inScope]);
+  }, [marked, sort, reminder, orient, adult, jav, inScope, byCode, codeOf]);
   return { found, covered };
 }

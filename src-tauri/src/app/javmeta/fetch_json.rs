@@ -66,6 +66,32 @@ pub(crate) fn r18_thumb(img: &str) -> String {
     }
 }
 
+/// ช่องแรกที่มีค่า
+fn first_of(v: &Value, keys: &[&str]) -> String {
+    keys.iter()
+        .map(|k| jstr(v, k))
+        .find(|s| !s.is_empty())
+        .unwrap_or_default()
+}
+
+/// ชื่อค่าย ป้าย ซีรีส์ของ r18.dev คืนชื่อที่ใช้กับชื่ออังกฤษ · ญี่ปุ่นก่อนให้ตรงกับ FANZA ไม่มีญี่ปุ่นใช้อังกฤษ
+/// คำตอบแบบ combined ส่งช่องแบน label_name_ja label_name_en แบบ dvd_id ส่งเป็นก้อน label.name_ja
+/// (BUGS ข้อ 1417.4 เดิมอ่านป้ายกับซีรีส์เฉพาะแบบก้อน ว่างเกือบทุกเรื่อง)
+fn r18_names(v: &Value, field: &str) -> (String, String) {
+    let part = v.get(field).unwrap_or(&Value::Null);
+    let pick = |flat: &str, keys: &[&str]| {
+        let s = jstr(v, &format!("{field}_name_{flat}"));
+        if s.is_empty() {
+            first_of(part, keys)
+        } else {
+            s
+        }
+    };
+    let en = pick("en", &["name_en", "name_romaji"]);
+    let ja = pick("ja", &["name_ja", "name"]);
+    (if ja.is_empty() { en.clone() } else { ja }, en)
+}
+
 fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta {
     let code = {
         let c = jstr(v, "dvd_id");
@@ -81,52 +107,19 @@ fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta
     };
     let title_en = jstr(v, "title_en");
     let release_date = date10(&jstr(v, "release_date"));
-    let studio = {
-        let m_en = jstr(v, "maker_name_en");
-        let m_ja = jstr(v, "maker_name_ja");
-        if !m_en.is_empty() {
-            m_en
-        } else if !m_ja.is_empty() {
-            m_ja
-        } else {
-            v.get("maker")
-                .map(|m| {
-                    let r = jstr(m, "name_romaji");
-                    if !r.is_empty() {
-                        r
-                    } else {
-                        let n = jstr(m, "name");
-                        if !n.is_empty() { n } else { jstr(m, "name_ja") }
-                    }
-                })
-                .unwrap_or_default()
-        }
-    };
-    let label = v
-        .get("label")
-        .map(|m| {
-            let r = jstr(m, "name_romaji");
-            if r.is_empty() { jstr(m, "name_ja") } else { r }
-        })
-        .unwrap_or_default();
-    let series = v
-        .get("series")
-        .map(|m| {
-            let r = jstr(m, "name_romaji");
-            if r.is_empty() { jstr(m, "name_ja") } else { r }
-        })
-        .unwrap_or_default();
+    let (studio, studio_en) = r18_names(v, "maker");
+    let (label, label_en) = r18_names(v, "label");
+    let (series, series_en) = r18_names(v, "series");
+    // ทุกคน ชื่อญี่ปุ่นก่อน แบบเดียวกับ FANZA (เดิมเอาคนแรกคนเดียวเป็นโรมัน)
     let director = v
         .get("directors")
         .and_then(Value::as_array)
-        .and_then(|arr| arr.first())
-        .map(|d| {
-            let r = jstr(d, "name_romaji");
-            if r.is_empty() {
-                jstr(d, "name_kanji")
-            } else {
-                r
-            }
+        .map(|arr| {
+            arr.iter()
+                .map(|d| first_of(d, &["name_kanji", "name_romaji"]))
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(", ")
         })
         .unwrap_or_default();
 
@@ -209,6 +202,9 @@ fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta
         studio,
         label,
         series,
+        studio_en,
+        label_en,
+        series_en,
         director,
         actresses,
         tags,

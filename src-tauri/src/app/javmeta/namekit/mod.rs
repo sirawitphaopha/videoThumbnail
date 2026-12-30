@@ -5,6 +5,7 @@
 
 pub mod common;
 pub mod library;
+pub mod long_vowel;
 pub mod persons;
 pub mod pipeline;
 pub mod select;

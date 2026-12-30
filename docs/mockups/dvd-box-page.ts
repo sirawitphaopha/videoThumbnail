@@ -143,8 +143,13 @@ const order = [...Array(118).keys()].map((n) => n % FAKES.length).sort((a, b) =>
 const width = 100,
   layout = arrange(order.map((i) => FAKES[i]!.studio), width);
 const shelves = [];
-const sheet = new SpineSheet(films.length, "#ddd");
-spines.forEach((s, i) => sheet.put(i, s.spine));
+// แต่ละใบมีช่องของตัวเองแบบในโปรแกรม
+const sheet = new SpineSheet(order.length, "#ddd"),
+  { w: resizeWidth, h: resizeHeight } = sheet.room;
+sheet.claim(order.map((_, k) => String(k)));
+for (const [k, i] of order.entries())
+  sheet.put(k, await createImageBitmap(spines[i]!.spine, { resizeWidth, resizeHeight, resizeQuality: "high" }));
+sheet.send();
 for (const [name, about, look, tone] of LIST) {
   const h = document.createElement("h2"),
     p = document.createElement("p"),
@@ -157,7 +162,7 @@ for (const [name, about, look, tone] of LIST) {
   $("#shelves").append(h, p, box);
   const s = await makeShelf(box, look, sheet, tone),
     ppc = 1280 / (width + 4.8);
-  s.lay(order.map((i) => ({ cell: i, fill: spines[i]!.fill })), layout, width, ppc);
+  s.lay(order.map((i, k) => ({ id: String(k), fill: spines[i]!.fill })), layout, width, ppc);
   s.scroll(0);
   /** กดตรงนี้โดนกล่องไหน ไม่โดนคืน null · ตัวตรวจเรียกด้วย */
   const pick = (e: { clientX: number; clientY: number }) => {

@@ -33,3 +33,16 @@ export function watchFit(at: Element, job: FitJob): () => void {
     ro?.unobserve(at);
   };
 }
+
+let late: Element[] = [];
+
+/** ฟอนต์มาทีหลัง ความกว้างข้อความเปลี่ยนแต่ช่องกว้างเท่าเดิม ต้องวัดใหม่ · รวมทุกชิ้นวัดรอบเดียว
+    เดิมแต่ละชิ้นวัดเองทีละชิ้น ตาราง 1,833 แถวจัดหน้าใหม่เกือบสามพันรอบ จอค้างหนึ่งนาที (BUGS ข้อ 1421) */
+export function refitAfterFonts(at: Element) {
+  if (late.push(at) > 1) return;
+  void document.fonts.ready.then(() => {
+    const list = late.flatMap((e) => jobs.get(e) ?? []);
+    late = [];
+    runFits(list);
+  });
+}

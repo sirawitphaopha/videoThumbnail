@@ -5,32 +5,31 @@ import { Swap } from "../../components/icons";
 import { ChevronDown as LuChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import CtxMenu from "../../components/CtxMenu";
-import { SORTS, STAR_FILTERS, type StarFilter } from "./common";
+import { STAR_FILTERS, type SORTS, type StarFilter } from "./common";
 import { L } from "../../lib/ctxLabels";
 
-/** extra ตัวเรียงเพิ่มของหน้านั้น ต่อท้ายรายการเดิม เช่น วันออกของคลังหนังผู้ใหญ่ (BUGS ข้อ 471.6) */
+/** sorts ตัวเรียงของหน้านั้น คลังหนังผู้ใหญ่มีวันออกกับค่ายเพิ่ม (BUGS ข้อ 471.6) */
 export default function SortMenu({
   sort,
   onSort,
   star,
   onStar,
   showStar,
-  extra,
+  sorts,
 }: {
   sort: string;
   onSort: (v: string) => void;
   star: StarFilter;
   onStar: (v: StarFilter) => void;
   showStar: boolean;
-  extra?: { value: string; label: string }[];
+  sorts: typeof SORTS;
 }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ x: number; y: number; w: number } | null>(null);
   /** เวลาที่เมนูปิดเพราะกดข้างนอก กดปุ่มเดิมเพื่อปิดแล้วเมนูไม่เปิดกลับมา */
   const closedAt = useRef(0);
-  const sorts = extra ? [...SORTS, ...extra] : SORTS;
   // ค่าเรียงจำร่วมกันทั้งสองชั้นวาง เลือกวันออกไว้ในคลังหนังผู้ใหญ่แล้วมาชั้นวางปกติ ชั้นเรียงตามชื่อ ปุ่มจึงบอกตามชื่อให้ตรงกับที่เห็น
-  const sortLabel = (sorts.find((o) => o.value === sort) ?? SORTS[0]).label;
+  const sortLabel = (sorts.find((o) => o.value === sort) ?? sorts[0]!).label;
   const starLabel = STAR_FILTERS.find((o) => o.value === star)?.label ?? "";
   const text =
     `เรียงตาม${sortLabel}` +
@@ -109,7 +108,7 @@ export default function SortMenu({
                 sub: sorts.map((o) => ({
                   id: `sort:${o.value}`,
                   label: o.label,
-                  on: o.value === sort || (o === SORTS[0] && !sorts.some((x) => x.value === sort)),
+                  on: o.value === sort || (o === sorts[0] && !sorts.some((x) => x.value === sort)),
                   run: () => {
                     close();
                     onSort(o.value);

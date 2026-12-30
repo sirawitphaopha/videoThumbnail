@@ -76,7 +76,9 @@ type Props = {
   low: LowDrives;
   scanning: boolean;
   progress: { done: number; total: number } | null | undefined;
-  pathText: string;
+  /** กำลังอ่านโฟลเดอร์ไหน here ของคลังที่เปิดอยู่ */
+  reading: { here: boolean; root: string } | null;
+  adult: boolean;
   missingFolders: { path: string }[];
   scan: () => void;
   onPage: (p: Page) => void;
@@ -87,7 +89,8 @@ export default function ShelfNotices({
   low,
   scanning,
   progress,
-  pathText,
+  reading,
+  adult,
   missingFolders,
   scan,
   onPage,
@@ -172,7 +175,11 @@ export default function ShelfNotices({
       )}
       {scanning && (
         <div className="hint" style={{ marginTop: 2 }}>
-          กำลังอ่าน {pathText} ปกจะขึ้นทีละเรื่องเมื่ออ่านเสร็จ
+          {!reading
+            ? "กำลังอ่านโฟลเดอร์หนัง"
+            : reading.here
+              ? `กำลังอ่าน ${reading.root} ปกจะขึ้นทีละเรื่องเมื่ออ่านเสร็จ`
+              : `กำลังอ่าน${adult ? "ชั้นวางหนัง" : "คลังหนังผู้ใหญ่"}`}
           {progress && progress.total > 0 && (
             <>
               {" "}

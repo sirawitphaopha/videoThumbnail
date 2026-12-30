@@ -1,18 +1,24 @@
 /* คลังหนังฝั่งหน้าจอ ใช้ร่วมทุกหน้า (ชั้นวาง เมนูซ้าย ตรวจไฟล์)
    อ่านคลังจากฝั่ง Rust ตอนเปิด · ฟังเหตุการณ์ตอนอ่านโฟลเดอร์ ปกขึ้นทีละเรื่อง (สเปกข้อ 5)
    อ่านโฟลเดอร์ใหม่ตอนเปิดโปรแกรมครั้งเดียว ถ้าการตั้งค่าเปิดไว้ (สเปกข้อ 9 ตั้งต้นเปิด) */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, inApp, type FolderState, type LibraryReply, type Movie } from "./api";
 import { useSettings } from "./settings";
 import { useToast } from "../components/Toasts";
+import { keepSame, mergeMovies } from "./libraryMerge";
+
+export type ScanProgress = { done: number; total: number; last?: Movie };
+/** ระหว่างอ่านโฟลเดอร์ หนังขึ้นชั้นเป็นก้อนทุกเท่านี้ มิลลิวินาที */
+const FLUSH_MS = 250;
 
 type Ctx = {
   movies: Movie[];
   folders: FolderState[];
   loaded: boolean;
   scanning: boolean;
-  progress: { done: number; total: number } | null;
+  /** last เรื่องที่เพิ่งอ่านเสร็จ บอกว่ากำลังอ่านโฟลเดอร์ของคลังไหน */
+  progress: ScanProgress | null;
   scan: () => void;
 };
 
@@ -34,8 +40,7 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
   const toast = useToast();
   const [lib, setLib] = useState<LibraryReply>({ movies: [], folders: [], scanning: false });
   const [loaded, setLoaded] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const byId = useRef(new Map<string, Movie>());
+  const [progress, setProgress] = useState<ScanProgress | null>(null);
   // หนังที่ขึ้นชั้นแล้วในรอบอ่านนี้ คำว่า อ่านแล้ว X ใช้เลขนี้อย่างเดียว (ดูที่ scan-progress)
   const seen = useRef(0);
 
@@ -56,7 +61,6 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
       .getLibrary()
       .then((r) => {
         if (!live) return;
-        byId.current = new Map(r.movies.map((m) => [m.id, m]));
         setLib(r);
         setLoaded(true);
         // อ่านคลังเดิมไม่ได้ บอกตรง ๆ แถบแดงไม่หายเอง (AUDIT-2026-12-12 ข้อ 16 · BUGS ข้อ 438.2)
@@ -70,41 +74,67 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!inApp) return;
+    let waiting: Movie[] = [],
+      timer = 0,
+      flushed = 0,
+      reading = false;
+    const flush = () => {
+      window.clearTimeout(timer);
+      timer = 0;
+      flushed = performance.now();
+      const batch = waiting;
+      waiting = [];
+      // ไม่แตะสถานะกำลังอ่าน เหตุการณ์นี้มาจากงานอื่นได้ด้วย (เปลี่ยนชื่อ รวมไฟล์) เดิมสั่งเป็นกำลังอ่าน เปลี่ยนชื่อเสร็จแล้วหน้าจอค้าง
+      // คำว่า อ่านแล้ว X จาก N นับจากหนังที่ขึ้นชั้นจริง ฝั่ง Rust ส่งความคืบหน้าไม่ครบทุกเรื่อง
+      seen.current += batch.length;
+      const done = seen.current,
+        add = () => {
+          setLib((l) => ({ ...l, movies: mergeMovies(l.movies, batch) }));
+          setProgress((p) => (p ? { ...p, last: batch.at(-1), done: Math.min(p.total, done) } : p));
+        };
+      // ระหว่างอ่านโฟลเดอร์วาดชั้นแบบไม่เร่ง กดเมนูแล้วจอตอบก่อน · เลขกับปกขึ้นพร้อมกัน
+      if (reading) startTransition(add);
+      else add();
+    };
     const offs: Promise<() => void>[] = [
       listen<Movie>("movie-updated", (e) => {
-        byId.current.set(e.payload.id, e.payload);
-        setLib((l) => {
-          const i = l.movies.findIndex((m) => m.id === e.payload.id || m.path === e.payload.path);
-          const movies = l.movies.slice();
-          if (i >= 0) movies[i] = e.payload;
-          else movies.push(e.payload);
-          // ไม่แตะสถานะกำลังอ่าน · เหตุการณ์นี้มาจากงานอื่นได้ด้วย (เปลี่ยนชื่อ) เดิมตั้ง scanning เป็นจริงทุกครั้ง
-          // เปลี่ยนชื่อเสร็จแล้วหน้าจอค้างว่ากำลังอ่านโฟลเดอร์ ปุ่มดินสอกับปุ่มอ่านโฟลเดอร์ใหม่กดไม่ได้ตลอด
-          return { ...l, movies };
-        });
-        // ฝั่ง Rust ส่งความคืบหน้าไม่เกิน 10 ครั้งต่อวินาที แต่ส่งหนังทุกเรื่อง · นับเพิ่มเองทีละเรื่อง
-        // ให้คำว่า อ่านแล้ว X จาก N ตรงกับจำนวนปกที่ขึ้นชั้นจริง (เดิมชั้นขึ้น 12 เรื่อง คำบอกยังเป็น 9)
-        seen.current += 1;
-        setProgress((p) => (p ? { ...p, done: Math.min(p.total, seen.current) } : p));
+        waiting.push(e.payload);
+        // ให้คะแนน เปลี่ยนชื่อ จับคู่ปก ขึ้นจอทันที · อ่านโฟลเดอร์อยู่รวมเป็นก้อน
+        const wait = reading ? FLUSH_MS - (performance.now() - flushed) : 0;
+        if (wait <= 0) flush();
+        else timer ||= window.setTimeout(flush, wait);
       }),
       listen("scan-started", () => {
         seen.current = 0;
+        reading = true;
+        setProgress(null);
         setLib((l) => ({ ...l, scanning: true }));
       }),
       // ใช้แค่จำนวนทั้งหมดจากฝั่ง Rust ส่วนเลขที่อ่านแล้วนับจากหนังที่ขึ้นชั้นจริง
       // ฝั่ง Rust อ่านสามไฟล์พร้อมกัน เธรดที่ได้เลข 5 ส่งความคืบหน้าก่อนเธรดเลข 4 ส่งหนังได้ เดิมใช้เลขของ Rust คำบอกขึ้น 5 ขณะปกบนชั้นมี 4 (check-stage2 เจอ 24 พ.ย. 2569 BUGS ข้อ 157)
       listen<{ done: number; total: number }>("scan-progress", (e) =>
-        setProgress({ total: e.payload.total, done: Math.min(e.payload.total, seen.current) }),
+        setProgress((p) => ({
+          ...p,
+          total: e.payload.total,
+          done: p?.done ?? Math.min(e.payload.total, seen.current),
+        })),
       ),
       listen<LibraryReply>("scan-finished", (e) => {
-        byId.current = new Map(e.payload.movies.map((m) => [m.id, m]));
-        setLib(e.payload);
+        window.clearTimeout(timer);
+        timer = 0;
+        waiting = [];
+        reading = false;
         seen.current = 0;
-        setProgress(null);
+        // กดเมนูตรงจังหวะอ่านจบ จอตอบก่อน รายการสุดท้ายตามมา
+        startTransition(() => {
+          setLib((l) => ({ ...e.payload, movies: keepSame(l.movies, e.payload.movies) }));
+          setProgress(null);
+        });
       }),
       listen<string>("library-error", (e) => toast({ kind: "bad", title: "บันทึกคลังหนังไม่สำเร็จ", detail: e.payload })),
     ];
     return () => {
+      window.clearTimeout(timer);
       offs.forEach((p) => p.then((off) => off()));
     };
   }, [toast]);

@@ -18,8 +18,9 @@ const st = await p.evaluate(() => ({
 }));
 check("สวิตช์ ดึงปกจากทุกเว็บให้เลือกเอง ตั้งต้นเปิด", st.collect === "true", st.collect);
 check(
-  "ปุ่มเว็บที่เอาปกครบ 20 เว็บ รวม XCITY av-channel av-wiki เปิดอยู่ทั้งหมด",
-  st.sites.length === 20 &&
+  "ปุ่มเว็บที่เอาปกครบ 21 เว็บ รวม Heydouga XCITY av-channel av-wiki เปิดอยู่ทั้งหมด",
+  st.sites.length === 21 &&
+    st.sites.includes("Heydouga") &&
     st.sites.includes("av-wiki") &&
     st.sites.includes("XCITY") &&
     st.sites.includes("av-channel") &&

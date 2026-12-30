@@ -25,5 +25,7 @@ export function useScopeMovies(adult: boolean, allMovies: Movie[]) {
     return allMovies.filter((m) => scopeOf(m, rules) === want);
   }, [allMovies, rules, adult]);
   useCoverRefresh(adult, movies);
-  return { scopeFolders, movies };
+  /** เรื่องนี้อยู่คลังที่เปิดอยู่ไหม */
+  const mine = (m: Movie) => scopeOf(m, rules) === (adult ? "adult" : "regular");
+  return { scopeFolders, movies, mine };
 }

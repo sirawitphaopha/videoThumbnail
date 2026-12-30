@@ -1,6 +1,8 @@
 /* การ์ดเรื่องออกใหม่หนึ่งเรื่องในหน้าดึงล่าสุด · แยกจาก JavLatest.tsx */
+import { studioName } from "../../lib/studioNames";
 import JavCode, { CodeText } from "../../components/JavCode";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLatestRef } from "../../lib/useLatestRef";
 import { javApi, thumbUrl, type JavMeta, type LatestItem } from "../../lib/api";
 import { actressLabel } from "../../lib/javMeta";
 
@@ -48,7 +50,7 @@ function CardMeta({ d, mode }: { d: JavMeta | string | undefined; mode: NameMode
       </div>
       {d.studio && (
         <div className="small jl-meta" data-jl-studio>
-          {d.studio}
+          {studioName(d.studioEn || d.studio)}
         </div>
       )}
     </>
@@ -62,10 +64,21 @@ export default function JavLatestCard(p: {
   detail: JavMeta | string | undefined;
   mode: NameMode;
   onOpen: () => void;
+  /** การ์ดเลื่อนเข้าจอหรือพ้นจอ */
+  onSeen: (on: boolean) => void;
 }) {
   const { it } = p;
+  const box = useRef<HTMLButtonElement>(null),
+    seenRef = useLatestRef(p.onSeen);
+  useEffect(() => {
+    if (!box.current) return;
+    const io = new IntersectionObserver((l) => seenRef.current(l.at(-1)?.isIntersecting ?? false));
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [seenRef]);
   return (
     <button
+      ref={box}
       type="button"
       className={"jl-card" + (p.on ? " on" : "")}
       onClick={() => p.onOpen()}

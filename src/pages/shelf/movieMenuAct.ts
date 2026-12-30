@@ -16,7 +16,7 @@ import { sendHints } from "./sendHints";
 
 export type Opts = {
   adult?: boolean;
-  onJavBatch?: (m: Movie) => void;
+  onJavBatch?: (list: Movie[]) => void;
   onJavRename?: (m: Movie) => void;
   movies: Movie[];
   scanning: boolean;
@@ -145,7 +145,7 @@ export function runMenuAct(a: MenuAct, m: Movie, c: MenuCtx) {
         .catch(c.fail("คัดลอกไม่ได้"));
       break;
     case "javBatch":
-      o.onJavBatch?.(m);
+      o.onJavBatch?.([m]);
       break;
     case "javRename":
       o.onJavRename?.(m);

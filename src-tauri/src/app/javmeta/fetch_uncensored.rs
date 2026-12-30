@@ -235,6 +235,37 @@ pub fn parse_carib(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, St
     })
 }
 
+/// เติมชื่อเรื่องอังกฤษกับชื่อโรมันของนักแสดงจากหน้าอังกฤษ · ไม่ใช่หน้าของเรื่องนี้ไม่แตะ
+/// ชื่อเรื่องบางเรื่องมีเครื่องหมายญี่ปุ่นที่เว็บแปลงเสีย ตัดทิ้ง
+pub fn carib_english(m: &mut JavMeta, html: &str) {
+    if !html.contains(&format!("\"movie_id\":\"{}\"", m.code)) {
+        return;
+    }
+    let Some(info) = between(html, "class=\"movie-info", "class=\"movie-download")
+        .or_else(|| between(html, "class=\"movie-info", "</ul>"))
+    else {
+        return;
+    };
+    m.title_en = between(info, "itemprop=\"name\">", "</h1>")
+        .map(|t| strip_tags(&t.replace([char::REPLACEMENT_CHARACTER], " ")))
+        .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
+        .unwrap_or_default();
+    let names: Vec<String> = info
+        .split("itemprop=\"actor\"")
+        .skip(1)
+        .filter_map(|p| between(p, "<span itemprop=\"name\">", "</span>"))
+        .map(strip_tags)
+        .collect();
+    // จำนวนคนไม่เท่ากัน จับคู่ผิดคนได้ ไม่เติม
+    if names.len() == m.actresses.len() {
+        for (a, n) in m.actresses.iter_mut().zip(names) {
+            if a.romaji.is_empty() && n.is_ascii() {
+                a.romaji = n;
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- 1Pondo 10musume pacopacomama Caribbeancom Premium
 
 /// ค่ายตระกูล D2Pass ที่ตอบ JSON ชุดเดียวกัน /dyn/phpauto/movie_details/movie_id/<รหัส>.json (ชื่อเว็บ, โดเมน)

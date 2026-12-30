@@ -278,7 +278,8 @@ export default function MovieMenu({
   );
 }
 
-export type MultiAct = "check" | "checkFull" | "encode" | "aiHint" | "compare" | "copyPath" | "copyName" | "clear";
+export type MultiAct =
+  "check" | "checkFull" | "encode" | "javBatch" | "aiHint" | "compare" | "copyPath" | "copyName" | "clear";
 /** เมนูของหนังหลายเรื่องที่เลือกไว้ (กด Ctrl ค้างแล้วคลิก) */
 export function MultiMenu({
   list,
@@ -309,6 +310,7 @@ export function MultiMenu({
       it("check", L("checkN", { n: list.length }), <IcCheck size={15} />),
       it("checkFull", L("checkFullN", { n: list.length }), <IcCheck size={15} />),
       ...(pageReady("encode") ? [it("encode", L("encodeN", { n: list.length }), <IcEncode size={15} />)] : []),
+      ...(adult ? [it("javBatch", L("javBatchN", { n: list.length }), <IcDownload size={15} />)] : []),
       ...(adult && pageReady("tagging") ? [it("aiHint", L("aiHintN", { n: list.length }), <IcRobot size={15} />)] : []),
       // เรื่องเดียวกันจากคนละเจ้า เลือกบนชั้นแล้วเทียบได้เลย
       ...(list.length <= 4 ? [it("compare", L("compareFramesN", { n: list.length }), <IcCompare size={15} />)] : []),

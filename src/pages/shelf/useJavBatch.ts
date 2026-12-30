@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useToast } from "../../components/Toasts";
-import { javApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
+import { keepCastPhotos } from "../../lib/actressPhotos";
+import { javApi, javSiteApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
 import { isNetOffline } from "../../lib/javMeta";
 import type { Step } from "./JavBatchCells";
-import { isSample } from "./javSample";
-import { useJavMiss } from "./useJavMiss";
+import { wantsFetch } from "./javBatchCalc";
+import { isSure, useJavMiss } from "./useJavMiss";
 
 export type Row = {
   movie: Movie;
@@ -28,22 +29,37 @@ export type Row = {
 
 export type JavBatch = ReturnType<typeof useJavBatch>;
 
-export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<string, JavMeta>; online: boolean }) {
+export function useJavBatch(p: {
+  open: boolean;
+  movies: Movie[];
+  picked: boolean;
+  map: Record<string, JavMeta>;
+  online: boolean;
+}) {
   const { map, online } = p;
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
+  /** แกะรหัสจบแล้ว ตารางมีแถวครบ */
+  const [ready, setReady] = useState(false);
   const miss = useJavMiss(rows, setRows);
   const [running, setRunning] = useState(false);
   /** ความคืบหน้าของดึงทุกเรื่อง เรื่องที่เท่าไหร่ จากทั้งหมด เวลาเริ่ม เวลารวมของเรื่องที่จบแล้ว (BUGS ข้อ 580.4 พี่กันทัก "ไม่บอกเวลาเลยว่าใช้เวลาดึงนานเเค่ไหน") */
-  const [prog, setProg] = useState<{ n: number; total: number; t0: number; doneMs: number } | null>(null);
+  const [prog, setProg] = useState<{
+    i: number;
+    n: number;
+    total: number;
+    t0: number;
+    since: number;
+    took: number[];
+  } | null>(null);
+  /** กำลังบันทึกเรื่องที่เท่าไหร่ */
+  const [saving, setSaving] = useState<{ n: number; total: number } | null>(null);
   /** กดหยุดดึง จบหลังเรื่องที่กำลังดึงอยู่ เรื่องที่ได้แล้วยังอยู่ในตาราง (BUGS ข้อ 580.4 พี่กันสั่ง "มันต้องหยุดได้สิ") */
   const stopRef = useRef(false);
   const [stopping, setStopping] = useState(false);
   // ระหว่างดึง บอกเว็บที่กำลังลองจริงจากฝั่ง Rust (เหตุการณ์ jav-fetch-step) กับเวลาที่เดิน (BUGS ข้อ 369.4 พี่กันสั่ง "ระหว่างรอ ต้องมีการบอกนะ ไม่เงียบ")
   // เดิมขึ้นแค่ กำลังดึงข้อมูล… นิ่ง ทั้งที่ไล่หลายเว็บนานได้เป็นนาที
   const [step, setStep] = useState<Step | null>(null);
-  /** เวลาตอนนี้ เดินทุกวินาทีระหว่างดึง */
-  const [now, setNow] = useState(0);
   useEffect(() => {
     if (!p.open) return;
     const off = listen<{ code: string; source: string; n: number; total: number }>("jav-fetch-step", (e) =>
@@ -53,29 +69,24 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
       void off.then((f) => f());
     };
   }, [p.open]);
-  const anyBusy = rows.some((r) => r.busy) || !!prog;
-  useEffect(() => {
-    if (!anyBusy) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [anyBusy]);
-
   useEffect(() => {
     if (!p.open) return;
     let live = true;
-    void Promise.all(
-      p.movies.map(async (movie): Promise<Row> => {
-        const existing = map[movie.id] ?? null;
-        const parsed = await javApi
-          .parseCode(movie.name + "." + movie.ext)
-          .catch(() => ({ code: "", confidence: "none" as CodeConfidence, tags: [] as string[] }));
-        const code = existing?.code || parsed.code;
-        return {
+    void (async () => {
+      const unread = { code: "", confidence: "none" as CodeConfidence, tags: [] as string[] };
+      const codes = await javApi.parseCodes(p.movies.map((m) => `${m.name}.${m.ext}`)).catch((e) => {
+        toast({ kind: "bad", title: "แกะรหัสจากชื่อไฟล์ไม่ได้", detail: String(e) });
+        return [];
+      });
+      const list = p.movies.map((movie, i): Row => {
+        const existing = map[movie.id] ?? null,
+          parsed = codes[i] ?? unread,
+          code = existing?.code || parsed.code;
+        const row: Row = {
           movie,
           code,
-          confidence: existing?.code ? "exact" : parsed.confidence, // เลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล เรื่องที่ดึงแล้วยังอยู่ในตาราง เลือกเองหรือกดดึงซ้ำได้ (BUGS ข้อ 584.41 พี่กัน "แก้เลย" ต่อจาก "เรื่องไหนดึงเเล้ว มันก็ไม่ต้องกดดึงอีกไหมนะ")
-          // ตัวอย่างหนังไม่เลือกให้ อยากดึงก็ติ๊กเองได้ (BUGS ข้อ 1397.6)
-          checked: !!code && !existing && !isSample(movie),
+          confidence: existing?.code || isSure(movie.id, code) ? "exact" : parsed.confidence,
+          checked: false,
           busy: false,
           meta: existing,
           err: "",
@@ -84,16 +95,18 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
           coverBusy: false,
           manual: existing?.source === "manual" ? existing : null,
         };
-      }),
-    ).then(async (list) => {
+        // เลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล เรื่องที่ดึงแล้วกับตัวอย่างหนังติ๊กเองได้ (BUGS ข้อ 584.41 1397.6)
+        return { ...row, checked: p.picked ? !!code : wantsFetch(row) };
+      });
       // ปกที่เตรียมไว้แล้วจากรอบก่อน โชว์ตั้งแต่เปิดหน้าต่าง (BUGS ข้อ 386 เดิมเปิดใหม่แล้วเห็นแต่ปุ่มตั้งค่าปก)
       const recs = await javApi.coverList().catch(() => [] as CoverRec[]);
       // รหัสเดียวกันหลายไฟล์ ทุกไฟล์เห็นปกของรหัสนั้น (AUDIT-2026-12-12 ข้อ 9)
       const byMovie = new Map(recs.flatMap((c) => [c.movieId, ...(c.movieIds ?? [])].map((id) => [id, c] as const)));
       if (!live) return;
       setRows(list.map((r) => ({ ...r, cover: byMovie.get(r.movie.id) ?? null })));
+      setReady(true);
       miss.tell(list);
-    });
+    })();
     return () => {
       live = false;
     };
@@ -133,6 +146,9 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
           });
         setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, cover: rec, coverBusy: false } : x)));
       }
+      // รูปนักแสดงจากทุกเว็บ เก็บไว้ครบตั้งแต่ตอนดึง (BUGS ข้อ 1417.5 พี่กัน "ภาพก็ต้องเก็บไว้หมด")
+      const lost = await keepCastPhotos(got, await javSiteApi.one(got.code || r.code.trim()).catch(() => null));
+      if (lost) toast({ kind: "warn", title: `โหลดรูปนักแสดงของ ${r.code} ไม่ได้ ${lost} รูป` });
       return { ...r, meta: got, err: "" };
     } catch (e) {
       setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, busy: false, err: String(e) } : x)));
@@ -170,16 +186,16 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
     setStopping(false);
     setRunning(true);
     const t0 = Date.now();
-    let doneMs = 0;
+    const took: number[] = [];
     const done: Row[] = [];
-    for (let k = 0; k < todo.length; k++) {
+    for (const [k, i] of todo.entries()) {
       if (stopRef.current) break;
-      setProg({ n: k + 1, total: todo.length, t0, doneMs });
       const s = Date.now();
+      setProg({ i, n: k + 1, total: todo.length, t0, since: s, took: [...took] });
       // ตัวดึงฝั่ง Rust หน่วงแยกตามเว็บให้เองแล้ว ไม่หน่วงซ้ำตรงนี้ (BUGS ข้อ 370.9)
-      const r = await fetchRow(todo[k], false);
+      const r = await fetchRow(i, false);
       if (r) done.push(r);
-      doneMs += Date.now() - s;
+      took.push(Date.now() - s);
     }
     setProg(null);
     setStopping(false);
@@ -190,5 +206,19 @@ export function useJavBatch(p: { open: boolean; movies: Movie[]; map: Record<str
     stopRef.current = true;
     setStopping(true);
   };
-  return { rows, setRows, running, setRunning, now, prog, stopping, step, refetch, fetchAll, halt, miss };
+  return {
+    rows,
+    setRows,
+    ready,
+    running: running || !!saving,
+    saving,
+    setSaving,
+    prog,
+    stopping,
+    step,
+    refetch,
+    fetchAll,
+    halt,
+    miss,
+  };
 }

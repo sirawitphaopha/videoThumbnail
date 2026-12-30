@@ -75,6 +75,7 @@ impl Default for Settings {
             jav_hires_covers: true,
             jav_cover_collect: true,
             jav_cover_skip: vec![],
+            jav_site_skip: vec![],
             old_cover_keep: 10,
             check_crc: true,
             check_mkv_structure: true,

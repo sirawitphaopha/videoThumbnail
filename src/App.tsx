@@ -93,7 +93,6 @@ function Frame() {
               }}
               shelfCount={counts.regularCount}
               adultCount={counts.adultCount}
-              recentCount={counts.recentCount}
               actressCount={counts.actressCount}
               checkCount={counts.checkCount}
               linkCount={linkWaiting}

@@ -154,6 +154,8 @@ pub struct Settings {
     pub jav_cover_collect: bool,
     /// เว็บที่ไม่เอาปก ทั้งปกหลักและตัวเลือก ชื่อตรงกับ merge::SITES กับ XCITY av-channel (BUGS ข้อ 476.5)
     pub jav_cover_skip: Vec<String>,
+    /// เว็บที่ไม่ถามเลยตอนดึงข้อมูล ชื่อตรงกับ merge::SITES (BUGS ข้อ 1417.8)
+    pub jav_site_skip: Vec<String>,
     /// ปกเดิมที่เก็บไว้ตอนเปลี่ยนปกใน MKV เรื่องละกี่รูป 1 ถึง 50 ตั้งต้น 10 (BUGS ข้อ 484.4 485.1)
     pub old_cover_keep: u32,
     /// ตรวจละเอียดใส่ -err_detect crccheck+bitstream ตั้งต้นเปิด (BUGS ข้อ 482.8 485.3)

@@ -59,6 +59,7 @@ pub fn inspect(tools: &Path, p: &Path) -> Result<MergeMovie, String> {
     if !crate::app::library::ACCEPTED.contains(&ext.as_str()) {
         return Err(format!("ไฟล์ .{ext} ไม่ใช่ไฟล์หนังที่ใช้ได้"));
     }
+    crate::app::library::can_mux(&ext)?;
     let size = std::fs::metadata(p)
         .map_err(|_| "หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string())?
         .len();

@@ -129,3 +129,12 @@ fn v4_follows_the_split_other_sites_use() {
     let a = actress("古知亜美莉", "こちあみり", "");
     assert_eq!(read_one(4, &a, &p), "Kochia Miri");
 }
+
+/// ชื่อที่ใช้ตามประวัติ minnano-av ตัดเสียงยาวเหมือนชื่อที่แปลงจากคานะ (BUGS ข้อ 1424.3)
+#[test]
+fn v4_drops_long_vowels() {
+    let p = one_profile("大場ゆい", "おおばゆい", "Ooba Yui");
+    let a = actress("大場ゆい", "おおばゆい", "Yui Ooba");
+    assert_eq!(read_one(4, &a, &p), "Oba Yui");
+    assert_eq!(read_one(2, &a, &p), "Oba Yui");
+}

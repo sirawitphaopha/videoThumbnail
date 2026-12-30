@@ -69,6 +69,7 @@
   "infoPop": "ดู MediaInfo บนหน้านี้",
   "inGallery": "เปิดในคลังภาพ",
   "javBatch": "ดึงข้อมูลจากรหัส",
+  "javBatchN": "ดึงข้อมูลจากรหัส {n} เรื่อง",
   "javDownloadCover": "ดาวน์โหลดรูปปก",
   "javExportPng": "บันทึกปกตั้งเป็น PNG",
   "javRename": "ตั้งชื่อตามรหัส",

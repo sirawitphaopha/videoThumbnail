@@ -97,11 +97,12 @@ const SHELF: MenuDef[] = [
   {
     id: "shelfMulti",
     title: "หนังหลายเรื่องบนชั้นวาง",
-    where: "กด Ctrl ค้างแล้วคลิกเลือกหลายเรื่อง จากนั้นคลิกขวาที่เรื่องที่เลือก",
+    where: "กด Ctrl ค้างแล้วคลิกเลือกหลายเรื่อง หรือกดปุ่มเลือกหลายเรื่องในคลังหนังผู้ใหญ่ จากนั้นคลิกขวาที่เรื่องที่เลือก",
     items: [
       { id: "check", label: L("check2") },
       { id: "checkFull", label: L("checkFull") },
       ...encodeItem("encodeN"),
+      { id: "javBatch", label: L("javBatch"), note: "ขึ้นในคลังหนังผู้ใหญ่" },
       ...(pageReady("tagging") ? [{ id: "aiHint", label: L("aiHint"), note: "ขึ้นในคลังหนังผู้ใหญ่" }] : []),
       { id: "compare", label: L("compareFrames"), note: "ขึ้นเมื่อเลือกไม่เกินสี่เรื่อง" },
       { id: "rate", label: L("rate") },

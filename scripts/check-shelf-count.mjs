@@ -32,7 +32,7 @@ try {
   const emit = (ev, payload) => p.evaluate(([e, x]) => window.__emit(e, x), [ev, payload]);
   const movie = (i) => p.evaluate((n) => window.__emit("movie-updated", window.__tm(n)), i);
   const read = async () => {
-    await sleep(150);
+    await sleep(450); // หนังขึ้นชั้นเป็นก้อนทุก 250 มิลลิวินาที (BUGS ข้อ 1424.2)
     return p.evaluate(() => {
       const h = document.querySelector(".shelfwrap .hint")?.innerText ?? "";
       const m = h.match(/อ่านแล้ว (\d+) จาก (\d+)/);

@@ -65,6 +65,8 @@ pub fn fix(m: &mut JavMeta) {
     m.plot = fix_text(&m.plot, t);
     m.series = fix_text(&m.series, t);
     m.label = fix_text(&m.label, t);
+    m.series_en = fix_text(&m.series_en, t);
+    m.label_en = fix_text(&m.label_en, t);
     // แท็กที่ซ้ำกันหลังแทนคำตัดออก คงลำดับเดิม (Gemini ชี้ BUGS ข้อ 536)
     let mut tags: Vec<String> = vec![];
     for g in m

@@ -1,6 +1,7 @@
 /* ข้อมูลของหน้าดึงล่าสุด รายการเรื่องออกใหม่ รายละเอียดใต้รูป รูปปกใหญ่ของเรื่องที่เลือก · แยกจาก JavLatest.tsx */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { javApi, thumbUrl, type JavMeta, type LatestItem } from "../../lib/api";
+import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 
 export function useJavLatest(online: boolean) {
   const [page, setPage] = useState(1);
@@ -26,28 +27,43 @@ export function useJavLatest(online: boolean) {
     if (online && items === null && !loading)
       queueMicrotask(() => void load(1)); /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [online]);
-  // ใต้รูปมีชื่อนักแสดงกับค่าย ดึงรายละเอียดทีละเรื่องเบื้องหลัง ตัวดึงฝั่ง Rust หน่วงแยกตามเว็บและจำไว้ เปลี่ยนหน้าแล้วหยุด (BUGS ข้อ 396)
-  useEffect(() => {
-    if (!items) return;
-    let live = true;
-    void (async () => {
-      for (const it of items) {
-        if (!live) return;
-        if (detail[it.code]) continue;
-        // ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ 30 เรื่องต่อหน้า ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
-        try {
-          const m = await javApi.fetchOne("latest-" + it.code, it.code, false, true);
-          if (live) setDetail((d) => ({ ...d, [it.code]: m }));
-        } catch (e) {
-          if (live) setDetail((d) => ({ ...d, [it.code]: String(e) }));
-        }
+  // ใต้รูปมีชื่อนักแสดงกับค่าย ถามเฉพาะการ์ดที่เห็นบนจอ ทีละเรื่อง ออกจากหน้านี้แล้วหยุด
+  // เดิมเปิดหน้าแล้วถามครบ 30 เรื่องทันที แย่งโควตากับการดึงชุดใหญ่ (BUGS ข้อ 1424.2)
+  const active = usePageActive(),
+    activeRef = usePageActiveRef();
+  const queue = useRef<string[]>([]),
+    asked = useRef(new Set<string>()),
+    busy = useRef(false);
+  const pump = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    while (activeRef.current) {
+      const code = queue.current.shift();
+      if (!code) break;
+      // ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ ไม่แย่งคิวงานที่กดเอง (BUGS ข้อ 584.40)
+      const got = await javApi.fetchOne("latest-" + code, code, false, true).catch((e) => String(e));
+      setDetail((d) => (d[code] && typeof d[code] !== "string" ? d : { ...d, [code]: got }));
+    }
+    busy.current = false;
+  }, [activeRef]);
+  const seen = useCallback(
+    (code: string, on: boolean) => {
+      // เลื่อนพ้นจอไปก่อนถึงคิว ไม่ต้องถาม กลับมาเห็นอีกค่อยเข้าคิวใหม่
+      const at = on ? -1 : queue.current.indexOf(code);
+      if (at >= 0) {
+        queue.current.splice(at, 1);
+        asked.current.delete(code);
       }
-    })();
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items]);
+      if (!on || asked.current.has(code)) return;
+      asked.current.add(code);
+      queue.current.push(code);
+      void pump();
+    },
+    [pump],
+  );
+  useEffect(() => {
+    if (active) void pump();
+  }, [active, pump]);
   // รูปปกใหญ่ของเรื่องที่เลือก โหลดลงเครื่องก่อน หน้าจอเปิดรูปจากเว็บตรงไม่ได้
   const [big, setBig] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -79,5 +95,5 @@ export function useJavLatest(online: boolean) {
     }
   };
 
-  return { page, items, err, loading, sel, detail, big, load, open };
+  return { page, items, err, loading, sel, detail, big, load, open, seen };
 }

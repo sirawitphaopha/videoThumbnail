@@ -86,7 +86,7 @@ export function shelfView(p: ShelfProps, sh: ShelfState) {
         onPage("settings");
       },
     }) ??
-      ((scanning && movies.length === 0) || skelPreview ? (
+      ((scanning && movies.length === 0 && sh.reading?.here !== false) || skelPreview ? (
         <SkeletonShelf size={size} ratio={adult ? javSlot("tall") : undefined} />
       ) : view === "grid" ? (
         adult ? (

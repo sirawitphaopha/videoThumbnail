@@ -1,6 +1,9 @@
 // ตัวตรวจของตัวบังคับให้ลองในโปรแกรมจริง (BUGS ข้อ 1261 · scripts/hooks/real-screen-guard.mjs) ไม่เปิดหน้าต่าง
 // node scripts/check-real-screen-guard.mjs
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { untested } from "./hooks/real-screen-guard.mjs";
 
 let bad = 0;
@@ -51,6 +54,33 @@ check(
     0,
   ) === "0,0",
 );
+// รันตัวบังคับจริงกับที่เก็บจำลองที่มีไฟล์หน้าจอแก้ค้างอยู่ (BUGS ข้อ 1419)
+const hook = resolve(process.env.MS_GUARD ?? "scripts/hooks/real-screen-guard.mjs"),
+  root = mkdtempSync(join(tmpdir(), "real-guard-"));
+try {
+  execFileSync("git", ["init", "-q"], { cwd: root, windowsHide: true });
+  mkdirSync(join(root, "src/pages/shelf"), { recursive: true });
+  writeFileSync(join(root, "src/pages/shelf/A.tsx"), "x");
+  const blocked = (last_assistant_message) =>
+    /"block"/.test(
+      spawnSync(process.execPath, [hook], {
+        input: JSON.stringify({ last_assistant_message }),
+        encoding: "utf8",
+        windowsHide: true,
+        env: { ...process.env, MS_REAL_ROOT: root, MS_REAL_STAMP: join(root, "stamp") },
+      }).stdout,
+    );
+  check(
+    "คำตอบบอกแล้วว่ายังไม่ได้ลองในโปรแกรมจริง จบได้ ไม่เด้งซ้ำ",
+    !blocked("หน้าจอที่แก้ยังไม่ได้ลองในโปรแกรมจริงค่ะ") && !blocked("**ยังไม่ได้ลอง**ในโปรแกรมจริง"),
+  );
+  check(
+    "ไม่บอก บอกว่าผ่าน หรือบอกว่าลองแล้ว ทั้งที่ยังไม่ได้ลอง ยังโดนกัน",
+    ["แก้เสร็จแล้วค่ะ", "ลองในโปรแกรมจริงแล้ว ผ่าน", "ยังไม่ได้ลองกับหนังยาว", undefined].every(blocked),
+  );
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
 const stop = JSON.parse(readFileSync(".claude/settings.json", "utf8")).hooks.Stop.flatMap((x) => x.hooks);
 check(
   "ผูกไว้ที่จังหวะก่อนจบคำตอบ",

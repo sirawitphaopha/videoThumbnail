@@ -7,7 +7,8 @@ import { check, open, results, vite } from "./check-jav-batch/part-1.mjs";
 
 // ---------- ชุดข้อ 584 จอ 1920 ----------
 {
-  const { b, p, errs } = await open(1920, 1032);
+  // จอสูงพอให้แปดแถววาดครบ ตารางวาดเฉพาะแถวใกล้จอ (BUGS ข้อ 1424.1)
+  const { b, p, errs } = await open(1920, 1800);
   // ติดป้ายแถวตามรหัส ลำดับแถวขึ้นกับการเรียงของชั้นวาง
   await p.evaluate(() =>
     document.querySelectorAll("[data-jav-batch-wrap] tbody tr").forEach((tr) => {
@@ -127,8 +128,8 @@ import { check, open, results, vite } from "./check-jav-batch/part-1.mjs";
     return { th, over, center };
   });
   check(
-    "584.20 คอลัมน์ปก 250 คอลัมน์แหล่งข้อมูล 140 รหัส 168 กว้างตามที่ล็อก",
-    lay.th[2] === 168 && lay.th[4] === 250 && lay.th[5] === 140,
+    "584.20 คอลัมน์ปก 250 คอลัมน์แหล่งข้อมูล 156 รหัส 168 กว้างตามที่ล็อก",
+    lay.th[2] === 168 && lay.th[4] === 250 && lay.th[5] === 156,
     lay.th,
   );
   check("584.20 ไม่มีของในช่องปกล้นเข้าคอลัมน์ข้างขวา", lay.over === 0, lay.over);
@@ -163,13 +164,13 @@ import { check, open, results, vite } from "./check-jav-batch/part-1.mjs";
     (r) =>
       [...document.querySelectorAll(r + " [data-jav-card]")].map((c) =>
         Math.round(
-          c.querySelector(".jinfo-k").getBoundingClientRect().bottom -
-            c.querySelector(".jinfo-v").getBoundingClientRect().bottom,
+          c.querySelector(".jinfo-v").getBoundingClientRect().top -
+            c.querySelector(".jinfo-k").getBoundingClientRect().bottom,
         ),
       ),
     row(1),
   );
-  check("584.25 การ์ดแถวเดียว หัวกับค่าบรรทัดเดียวกัน", one.length === 3 && one.every((d) => Math.abs(d) <= 3), one);
+  check("1420 การ์ดสองบรรทัด หัวบน ค่าล่าง ทั้งสามใบ", one.length === 3 && one.every((d) => d >= 0 && d <= 6), one);
   const gapPill = await p.evaluate(() =>
     [...document.querySelectorAll("[data-jav-batch-wrap] tbody tr")].map((tr) => {
       const b = tr.querySelector("[data-jav-cover-set]").getBoundingClientRect();
@@ -210,6 +211,10 @@ import { check, open, results, vite } from "./check-jav-batch/part-1.mjs";
     cast.none === "ยังไม่ได้ชื่อนักแสดง" && cast.btn && !cast.other,
     cast,
   );
+  // เรื่องที่หาไม่เจอ หน้าต่างเตือนชื่อไฟล์ขึ้นมาเอง ปิดก่อนกดต่อ (BUGS ข้อ 1398)
+  const later = p.locator("[data-jav-miss-later]");
+  check("1398 ดึงแล้วหาไม่เจอ หน้าต่างเตือนขึ้นเอง", (await later.count()) === 1);
+  if (await later.count()) await later.click();
   await p.click(row(2) + " [data-jav-find-cast]");
   await p.waitForSelector("[data-jav-web-open]");
   await p.waitForTimeout(500); // รอแอนิเมชันเปิดหน้าต่างจบ ก่อนวัดตำแหน่ง

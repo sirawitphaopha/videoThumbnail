@@ -679,6 +679,81 @@
   margin: 8px 0 10px;
 }
 /* ค่ายในแผงนักแสดง ป้ายสีฟ้า ไม่ใช่ปุ่ม (BUGS ข้อ 584.221) */
+/* หน้าต่างแก้ชื่อนักแสดง บรรทัดผลเทียบคำอ่านสูงคงที่ (BUGS ข้อ 1437) */
+.jren-old {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.jren-old b {
+  font-family: Roboto, var(--font);
+  font-size: 15px;
+  color: var(--accent-ink);
+}
+.jren-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* ปุ่มไอคอนคัดลอกกับวางในช่องกรอก (FieldClip.tsx) */
+.fclip {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--txt2);
+  cursor: pointer;
+}
+.fclip:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.fclip[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.fclip.ok {
+  color: var(--ok-ink);
+}
+.fclip.bad {
+  color: var(--bad-ink);
+}
+.jren-read {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--txt2);
+}
+.jren-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jren-row > .inp {
+  flex: 1;
+  min-width: 0;
+}
+.jren-row > .btn {
+  flex: none;
+  height: 40px;
+}
+.jren-read.ok {
+  color: var(--ok-ink);
+}
+.jren-read.warn {
+  color: var(--warn-ink);
+}
+.jren-bad {
+  color: var(--bad-ink);
+}
 .javact-reading {
   color: var(--txt3);
   margin-top: 1px;

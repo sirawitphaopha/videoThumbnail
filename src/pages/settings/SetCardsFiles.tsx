@@ -9,6 +9,7 @@ import { FolderIcon } from "./data";
 import type { SetOpen } from "./setCtx";
 import { SnapshotRow } from "./SetBackups";
 import SetPosterCard from "./SetPosterCard";
+import SkippedFiles from "./SkippedFiles";
 
 export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
   const { addFolder, countOf, drives, folderCount, sec, set, setRemoving } = pg;
@@ -35,6 +36,7 @@ export default function SetCardsFiles({ pg }: { pg: SetOpen }) {
                     <span className="nw">
                       {folderCount(f, st) ?? "—"}
                       {folderCount(f, st) != null && " เรื่อง"}
+                      <SkippedFiles skipped={st?.skipped} />
                     </span>
                   )}
                 </span>

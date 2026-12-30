@@ -8,7 +8,7 @@ use super::common::{
 };
 
 /// คันจิที่อ่านขึ้นต้นด้วย う ในชื่อคน · う ตรงนี้เริ่มคำใหม่ ไม่ใช่เสียงยาวของ お ข้างหน้า
-fn u_start(k: char) -> &'static [&'static str] {
+pub(super) fn u_start(k: char) -> &'static [&'static str] {
     match k {
         '梅' => &["うめ"],
         '内' => &["うち"],

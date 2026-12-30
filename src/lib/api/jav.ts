@@ -198,6 +198,8 @@ export type Actress = {
   kana?: string;
   /** เลขประจำตัวนักแสดงของ DMM คนเดียวกันทุกเว็บ ใช้จับคู่ข้ามเว็บ 0 คือเว็บไม่ได้ให้ (BUGS ข้อ 966) */
   dmmId?: number;
+  /** ผู้ใช้แก้ชื่อเองแล้ว ตัวแปลงชื่อไม่แก้ทับ (BUGS ข้อ 1437) */
+  fixed?: boolean;
 };
 
 export type JavMeta = {
@@ -209,6 +211,10 @@ export type JavMeta = {
   studio: string;
   label: string;
   series: string;
+  /** ชื่ออังกฤษจาก r18.dev เก็บคู่กับชื่อญี่ปุ่น ยังไม่แสดงบนจอ (BUGS ข้อ 941 1417.5) */
+  studioEn?: string;
+  labelEn?: string;
+  seriesEn?: string;
   director: string;
   actresses: Actress[];
   tags: string[];
@@ -240,6 +246,8 @@ export type RenamePreview = {
 export type RenameBatch = { id: string; at: string; files: number; firstFrom: string; firstTo: string };
 export const javApi = {
   parseCode: (filename: string) => call<ParsedCode>("jav_parse_code", { filename }),
+  /** ทั้งรายการในครั้งเดียว ผลเรียงตามชื่อที่ส่ง */
+  parseCodes: (filenames: string[]) => call<ParsedCode[]>("jav_parse_codes", { filenames }),
   list: () => call<JavMeta[]>("jav_meta_list"),
   save: (meta: JavMeta) => call<JavMeta>("jav_meta_save", { meta }),
   remove: (movieId: string) => call<boolean>("jav_meta_remove", { movieId }),
@@ -283,6 +291,11 @@ export const javApi = {
   webScanFx: (on: boolean, label = "") => call<void>("jav_web_scan_fx", { on, label }),
   actressSetOrder: (roman: string, kanji: string) =>
     call<number | null>("jav_actress_set_order", { roman, kanji }).then((x) => x ?? 0),
+  /** แก้ชื่อนักแสดงทุกเรื่องในคลัง คืนจำนวนเรื่อง (BUGS ข้อ 1437 actress_fix.rs) */
+  actressFix: (
+    old: { roman: string; kanji: string; kana: string },
+    next: { roman: string; kanji: string; kana: string },
+  ) => call<number | null>("jav_actress_fix", { old, new: next }).then((x) => x ?? 0),
   actressSetMain: (old: string, next: string) =>
     call<[string, string][] | null>("jav_actress_set_main", { old, new: next }).then((x) => x ?? []),
   /** อ่านหน้า minnano-av ที่เปิดอยู่หนึ่งขั้น ไม่บันทึก (ดึงประวัติทุกคน BUGS ข้อ 584.119) */
@@ -314,9 +327,9 @@ export const javApi = {
   /** รูปสันขนาดเล็กกับสีประจำเรื่องของชั้นกล่องดีวีดี · ครั้งแรกทำรูปใหม่ ครั้งต่อไปใช้ของเดิม (BUGS ข้อ 1382) */
   studioNames: () => call<Studio[]>("jav_studio_names"),
   spinePics: (codes: string[]) => call<SpinePic[]>("jav_spine_pics", { codes }),
-  /** เนื้อไฟล์รูปสันหลายไฟล์ในครั้งเดียว เรียงตามที่ขอ ไฟล์ที่อ่านไม่ได้เป็น null (BUGS ข้อ 1401) */
-  spinePack: async (files: string[]): Promise<(Blob | null)[]> => {
-    const all = await call<ArrayBuffer>("jav_spine_pack", { files }),
+  /** เนื้อไฟล์รูปสันหลายไฟล์ในครั้งเดียว เรียงตามที่ขอ ไฟล์ที่อ่านไม่ได้เป็น null (BUGS ข้อ 1401) · small ใบย่อครึ่งขนาด ใช้กับชั้นบนจอ */
+  spinePack: async (files: string[], small: boolean): Promise<(Blob | null)[]> => {
+    const all = await call<ArrayBuffer>("jav_spine_pack", { files, small }),
       head = new DataView(all);
     let at = 0;
     return files.map(() => {

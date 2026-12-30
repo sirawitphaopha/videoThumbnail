@@ -10,14 +10,14 @@ import { addLights, makeView, type View } from "./dvdLight";
 import { CASE, loadModel, part, SHELF } from "./dvdModel";
 import type { SpineSheet } from "./dvdSheet";
 import { signFace, type ShelfTone } from "./dvdSign";
-import { Rise } from "./shelfRise";
+import { Fill } from "./shelfFill";
 import { makeStill } from "./shelfStill";
 import { depthRange, POST, roomOf, shelfHeight, type ShelfLook } from "./shelfRoom";
 
 export { roomOf, shelfHeight };
 export type { ShelfLook, ShelfTone };
-/** กล่องหนึ่งใบบนชั้น · cell ช่องในรูปใหญ่ · fill สีด้านข้าง · gone หาไฟล์ไม่เจอ สันจางลง */
-export type ShelfBox = { cell: number; fill: string; gone?: boolean };
+/** กล่องหนึ่งใบบนชั้น · id เรื่องที่ใช้หาช่องในรูปใหญ่ · fill สีด้านข้าง · gone หาไฟล์ไม่เจอ สันจางลง */
+export type ShelfBox = { id: string; fill: string; gone?: boolean };
 
 /** กล่องยื่นออกมาถึงไหน ชั้นเหลือขอบหน้าไว้ให้ป้าย */
 const CASE_Z = 1.2;
@@ -77,11 +77,13 @@ export type Shelf = {
   take(slots: ReadonlySet<number>): void;
   /** กลางกล่องที่เสียบอยู่ในช่องนี้ */
   spot(slot: number, to: THREE.Vector3): THREE.Vector3;
+  /** เปลี่ยนไปใช้แผ่นรวมสันแผ่นใหม่ ชั้นกับกล่องใช้ของเดิม */
+  use(sheet: SpineSheet): void;
   /** เปลี่ยนสีพลาสติกของทุกกล่อง รหัสใน caseColors.ts */
   tint(id: string): void;
   /** ของบนชั้นเปลี่ยน วาดใหม่ทั้งชั้นพร้อมเงาในเฟรมถัดไป */
   shade(): void;
-  /** สันชุดใหม่ลงรูปใหญ่แล้ว กล่องของสันพวกนั้นเกิดขึ้นบนชั้นทีละใบ */
+  /** สันชุดใหม่ลงรูปใหญ่แล้ว เติมลงกล่องเปล่าทีละใบ */
   arrive(): void;
   /** กล่องใน world กำลังขยับไหม ขยับอยู่ใช้ภาพนิ่งของชั้น หยุดแล้ววาดเต็มพร้อมเงาของกล่องหนึ่งครั้ง */
   glide(on: boolean): void;
@@ -92,14 +94,15 @@ export type Shelf = {
 export async function makeShelf(
   el: HTMLElement,
   look: ShelfLook,
-  sheet: SpineSheet,
+  spines: SpineSheet,
   tone: ShelfTone,
   picture = false,
 ): Promise<Shelf> {
   const [cases, kit] = await Promise.all([loadModel("case"), loadModel("shelf")]);
   const trash: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T) => (trash.push(x), x);
-  let boxes: ShelfBox[] = [],
+  let sheet = spines,
+    boxes: ShelfBox[] = [],
     lay: Layout = { slots: [], signs: [], rows: 0 },
     width = 1,
     ppc = 10,
@@ -115,7 +118,7 @@ export async function makeShelf(
   const still = makeStill(renderer, scene, camera, fixed, world);
   /** ภาพนิ่งที่ถ่ายไว้ไม่ตรงกับชั้นแล้ว */
   let stale = true;
-  const light = addLights(scene, 100, powerOf(look));
+  const light = addLights(scene, 100, powerOf(look), picture);
   /** เปลี่ยนหน้าตาไปแล้ว แผ่นชั้นต้องทำใหม่ตอนจัดกล่องรอบหน้า */
   let redo = false;
   // ชั้นนิ่ง เงาคิดเฉพาะตอนมีของขยับหรือเลื่อนข้ามแถว
@@ -203,7 +206,9 @@ export async function makeShelf(
       ] as const
     ).map(([g, m]) => {
       const inst = new THREE.InstancedMesh(g, m, size);
-      inst.castShadow = inst.receiveShadow = true;
+      // เงามาจากตัวกล่องอย่างเดียว เติมสันแล้วไม่ต้องคิดเงาใหม่
+      inst.castShadow = g === shellGeo;
+      inst.receiveShadow = true;
       // กล่องย้ายที่ตลอดเวลาเลื่อน ตัวตัดของนอกจอคิดจากที่เดิมแล้วหายทั้งชุด
       inst.frustumCulled = false;
       fixed.add(inst);
@@ -214,55 +219,67 @@ export async function makeShelf(
   let starts: number[] = [];
   const at = new THREE.Matrix4(),
     ink = new THREE.Color();
-  const born = new Rise(),
+  /** เรื่องที่เติมสันลงกล่องแล้ว */
+  const open = new Set<string>(),
+    pace = new Fill(),
     calm = picture || matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** ช่องที่อยู่ในแถวใกล้จอ */
-  const span = () => [starts[Math.max(0, first)] ?? 0, starts[Math.min(lay.rows, first + count)] ?? lay.slots.length];
-  /** ที่ของกล่องช่อง i ใบที่ถูกหยิบไปหรือยังไม่เกิดสูงศูนย์ */
-  function place(i: number, s: Slot) {
-    const g = taken.has(i) ? 0 : picture ? 1 : born.tall(boxes[s.index]?.cell ?? -1);
-    if (!g) return at.makeScale(0, 0, 0);
-    return at.makeScale(1, g, 1).setPosition(s.x, floorOf(s.row), CASE_Z);
+  const span = (): [number, number] => [
+    starts[Math.max(0, first)] ?? 0,
+    starts[Math.min(lay.rows, first + count)] ?? lay.slots.length,
+  ];
+  /** ที่ของกล่องช่องนี้ ไม่แสดงสูงศูนย์ */
+  const place = (s: Slot, on: boolean) =>
+    on ? at.identity().setPosition(s.x, floorOf(s.row), CASE_Z) : at.makeScale(0, 0, 0);
+  /** ใส่หรือถอดสันกับปกของกล่องลำดับ k · ถอดแล้วเห็นกล่องพลาสติกเปล่า */
+  function dress(k: number, s: Slot, on: boolean) {
+    place(s, on);
+    shells[1]?.setMatrixAt(k, at);
+    shells[2]?.setMatrixAt(k, at);
+    const b = boxes[s.index];
+    if (on && b) cell().setXYZW(k, ...sheet.at(sheet.cellOf(b.id)));
   }
-  let laid = false,
-    rising = false,
-    beat = 0;
-  /** ใบที่รูปพร้อมแล้วเข้าแถวเกิด · play เท็จขึ้นครบทันที */
-  function hatch(play: boolean) {
-    if (picture) return;
-    const [from, to] = span() as [number, number],
-      here = new Set(lay.slots.slice(from, to).map((s) => boxes[s.index]?.cell)),
-      cells = lay.slots.map((s) => boxes[s.index]?.cell ?? -1).filter((c) => sheet.ready.has(c));
-    const any = born.add(cells, (c) => play && !calm && here.has(c), here.size);
-    fill();
-    shade();
-    if (!any || rising) return;
-    rising = true;
+  let pouring = false;
+  /** เติมสันที่พร้อมแล้วลงกล่องเปล่า ซ้ายไปขวา บนลงล่าง · แถวนอกจอเติมทันที เลื่อนไปถึงแล้วอยู่ครบ */
+  function pour() {
+    if (picture || pouring) return;
+    pouring = true;
     view.run((dt) => {
-      rising = born.step(dt);
-      const [a, b] = span() as [number, number];
-      for (let i = a; i < b; i++) {
-        place(i, lay.slots[i]!);
-        for (const m of shells) m.setMatrixAt(i - a, at);
+      const [from, to] = span(),
+        tall = SHELF.row * ppc,
+        seen = (row: number) => (row + 1) * tall > top && row * tall < top + el.clientHeight;
+      let n = calm ? Infinity : pace.take(dt, to - from),
+        left = false;
+      for (let i = from; i < to; i++) {
+        const s = lay.slots[i]!,
+          id = boxes[s.index]?.id ?? "";
+        if (!sheet.shows(id)) open.delete(id);
+        else if (!open.has(id)) {
+          if (seen(s.row) && n-- <= 0) {
+            left = true;
+            break;
+          }
+          open.add(id);
+          dress(i - from, s, !taken.has(i));
+          stale = true;
+        }
       }
+      if (size) cell().needsUpdate = true;
       for (const m of shells) m.instanceMatrix.needsUpdate = true;
-      stale = true;
-      // เงาตามกล่องทุกสามเฟรมพอ ตาแยกไม่ออก
-      renderer.shadowMap.needsUpdate ||= !rising || ++beat % 3 === 0;
-      return rising;
+      pouring = left;
+      return left;
     });
   }
   function fill() {
-    const [from, to] = span() as [number, number];
+    const [from, to] = span();
     reserve(to - from);
     for (let i = from; i < to; i++) {
       const s = lay.slots[i]!,
         b = boxes[s.index],
         k = i - from;
-      place(i, s);
-      for (const m of shells) m.setMatrixAt(k, at);
+      shells[0]?.setMatrixAt(k, place(s, !taken.has(i)));
+      dress(k, s, !taken.has(i) && (picture || (!!b && open.has(b.id) && sheet.shows(b.id))));
       shells[1]?.setColorAt(k, ink.set(b?.fill ?? "#222"));
-      cell().setXYZW(k, ...sheet.at(b?.cell ?? 0));
       fade().setX(k, b?.gone ? 0.62 : 0);
     }
     for (const m of shells) {
@@ -342,6 +359,7 @@ export async function makeShelf(
       g.position.y = floorOf(row);
     });
     fill();
+    pour();
     showSigns();
     light.over(width / 2, floorOf(first + count / 2 - 1), Math.max(width, count * SHELF.row) * 0.62);
     shade();
@@ -360,7 +378,7 @@ export async function makeShelf(
     view,
     world,
     shade,
-    arrive: () => hatch(true),
+    arrive: pour,
     glide(on) {
       if (on === !!view.over) return;
       view.over = on
@@ -370,6 +388,14 @@ export async function makeShelf(
           }
         : null;
       if (!on) shade();
+    },
+    use(next) {
+      if (next === sheet) return;
+      sheet = next;
+      spineMat.map = next.texture;
+      open.clear();
+      fill();
+      shade();
     },
     tint(id) {
       tintPlastic(shellMat, id, true);
@@ -394,9 +420,7 @@ export async function makeShelf(
       if (rebuild) count = 0;
       if (Math.ceil(tall() / SHELF.row) + 3 !== count) fit();
       else near(true);
-      // ชั้นที่เปิดอยู่แล้ว กรองหรือเรียงใหม่ไม่เล่นท่าซ้ำ · ชั้นที่เพิ่งเปิดกล่องทยอยเกิด
-      hatch(!laid);
-      laid ||= next.length > 0;
+      pour();
     },
     scroll(y) {
       top = y;

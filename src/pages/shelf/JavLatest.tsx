@@ -16,7 +16,7 @@ export default function JavLatest(p: { onSettings?: () => void }) {
   const jav = useJavMeta();
   const online = !!settings?.javOnlineEnabled;
   const mode = settings?.javNameMode ?? "romaji";
-  const { page, items, err, loading, sel, detail, big, load, open } = useJavLatest(online);
+  const { page, items, err, loading, sel, detail, big, load, open, seen } = useJavLatest(online);
 
   // รหัสที่มีในคลังแล้ว จากข้อมูลที่ดึงไว้กับชื่อไฟล์
   const owned = useMemo(() => {
@@ -106,6 +106,7 @@ export default function JavLatest(p: { onSettings?: () => void }) {
               detail={detail[it.code]}
               mode={mode}
               onOpen={() => void open(it.code)}
+              onSeen={(on) => seen(it.code, on)}
             />
           ))}
           {items === null && loading && <div className="small">กำลังโหลดรายการเรื่องใหม่…</div>}

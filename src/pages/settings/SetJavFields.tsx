@@ -48,9 +48,40 @@ export const JAV_SITES = [
 export const HIRES_SITES = ["XCITY", "av-channel"];
 const AUTO = "";
 
+/** ปุ่มเว็บเปิดปิดทีละเว็บ ใช้ทั้งเว็บที่ดึงข้อมูลกับเว็บที่เอาปก · off คือเว็บที่ปิดไว้ */
+function SiteButtons(p: {
+  sites: string[];
+  off: string[];
+  say: (site: string, off: boolean) => string;
+  set: (off: string[]) => void;
+  mark: "ask" | "cover";
+}) {
+  return (
+    <div className="jfld-sites">
+      {p.sites.map((site) => {
+        const off = p.off.includes(site);
+        return (
+          <button
+            key={site}
+            type="button"
+            className={"btn btn-sm " + (off ? "btn-ghost" : "btn-main")}
+            aria-pressed={!off}
+            title={p.say(site, off)}
+            onClick={() => p.set(off ? p.off.filter((x) => x !== site) : [...p.off, site])}
+            {...{ [`data-jav-${p.mark}-site`]: site }}
+          >
+            {site}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Settings>) => unknown }) {
   const prio = p.s.javFieldPriority ?? {};
   const skip = p.s.javCoverSkip ?? [];
+  const quiet = p.s.javSiteSkip ?? [];
   const pick = (field: string, site: string) => {
     const next = { ...prio };
     if (site === AUTO) delete next[field];
@@ -63,6 +94,20 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
         เลือกเว็บต่อช่องข้อมูล <InfoTip title="แต่ละเว็บให้ข้อมูลอะไร" tip={tip("SetJavFields.sites")} />{" "}
         <InfoTip title="แต่ละเว็บค้นยังไง" tip={tip("SetJavFields.search")} />
       </h3>
+      {/* ปิดแล้วไม่ถามเว็บนั้นเลย ต่างจากเว็บที่เอาปกซึ่งยังถามอยู่ (BUGS ข้อ 1417.8 พี่กัน "ไปกดที่หน้าตั้งค่าว่าไม่ดึงจากสองเว็บนี้") */}
+      <div className="setrow top" data-jav-sites>
+        <div className="lbl">
+          <span>เว็บที่ดึงข้อมูล</span>
+          <span className="small">ปิดเว็บไหน โปรแกรมไม่ถามเว็บนั้นเลยทุกช่อง ดึงเร็วขึ้น</span>
+        </div>
+        <SiteButtons
+          sites={JAV_SITES}
+          off={quiet}
+          say={(site, off) => (off ? `ไม่ดึงจาก ${site} กดเพื่อเปิด` : `ดึงจาก ${site} กดเพื่อปิด`)}
+          set={(javSiteSkip) => void p.set({ javSiteSkip })}
+          mark="ask"
+        />
+      </div>
       <div className="setrow">
         <div className="lbl">
           <span>ดึงเว็บถัดไปมาเติมช่องที่ยังว่าง</span>
@@ -137,31 +182,20 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
           label="ดึงปกจากทุกเว็บให้เลือกเอง"
         />
       </div>
-      <div className="setrow" style={{ alignItems: "flex-start" }} data-jav-cover-sites>
+      <div className="setrow top" data-jav-cover-sites>
         <div className="lbl">
           <span>เว็บที่เอาปก</span>
           <span className="small">ปิดเว็บที่ไม่อยากได้ปก ช่องอื่นยังใช้</span>
         </div>
-        <div className="jfld-sites">
-          {[...JAV_SITES, ...HIRES_SITES].map((site) => {
-            const off = skip.includes(site);
-            return (
-              <button
-                key={site}
-                type="button"
-                className={"btn btn-sm " + (off ? "btn-ghost" : "btn-main")}
-                aria-pressed={!off}
-                title={off ? `ไม่เอาปกจาก ${site} กดเพื่อเปิด` : `เอาปกจาก ${site} กดเพื่อปิด`}
-                onClick={() => void p.set({ javCoverSkip: off ? skip.filter((x) => x !== site) : [...skip, site] })}
-                data-jav-cover-site={site}
-              >
-                {site}
-              </button>
-            );
-          })}
-        </div>
+        <SiteButtons
+          sites={[...JAV_SITES, ...HIRES_SITES]}
+          off={skip}
+          say={(site, off) => (off ? `ไม่เอาปกจาก ${site} กดเพื่อเปิด` : `เอาปกจาก ${site} กดเพื่อปิด`)}
+          set={(javCoverSkip) => void p.set({ javCoverSkip })}
+          mark="cover"
+        />
       </div>
-      <div className="setrow" style={{ alignItems: "flex-start" }}>
+      <div className="setrow top">
         <div className="lbl">
           <span>เว็บที่ใช้ก่อนของแต่ละช่อง</span>
           <span className="small">

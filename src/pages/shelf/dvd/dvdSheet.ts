@@ -1,5 +1,5 @@
-/* รูปใหญ่แผ่นเดียวที่รวมสันของทุกเรื่องในคลัง (BUGS ข้อ 1385) แต่ละเรื่องมีช่องประจำ
-   เรียงใหม่หรือกรองแล้วช่องไม่เปลี่ยน การ์ดจอไม่ต้องรับรูปใหม่ */
+/* รูปใหญ่แผ่นเดียวที่รวมสันของชั้น (BUGS ข้อ 1385) บนจอเก็บเฉพาะแถวใกล้จอ เรื่องที่ไม่ได้ใช้นานสุดคืนช่องให้เรื่องใหม่ (ข้อ 1434.1)
+  เดิมเก็บทั้งคลัง 1,833 เรื่องราว 180 MB */
 import * as THREE from "three";
 
 /** ขนาดรูปสันจากฝั่ง Rust สัดส่วนเดียวกับสันจริง 1.4 x 18.3 cm */
@@ -22,32 +22,50 @@ export function sharpFor(tall: number, count: number): number {
 }
 
 export class SpineSheet {
-  readonly texture: THREE.CanvasTexture;
-  private cv = document.createElement("canvas");
-  private c: CanvasRenderingContext2D;
+  readonly texture: THREE.Texture;
+  /** ผืนรวมในแรม มีเฉพาะแผ่นที่ใช้กับตัววาดหลายตัว บนจอไม่เก็บ รูปอยู่บนการ์ดจอชุดเดียว */
+  private c: CanvasRenderingContext2D | null = null;
+  private width: number;
+  private height: number;
 
   private slot: ReturnType<typeof slotOf>;
   /** สันที่ยังไม่ได้ส่งเข้าการ์ดจอ กับตัววาดที่มีรูปใหญ่แผ่นนี้อยู่แล้ว */
   private fresh = new Map<number, ImageBitmap>();
   private on: THREE.WebGLRenderer | null = null;
   /** ช่องที่ส่งสันขึ้นการ์ดจอไปแล้ว */
-  readonly ready = new Set<number>();
+  private ready = new Set<number>();
+  /** เรื่องไหนนั่งช่องไหน เรื่องที่ใช้ล่าสุดอยู่ท้าย */
+  private seats = new Map<string, number>();
 
-  constructor(count: number, base: string, k = ON_SCREEN) {
+  /** keep สีพื้นของแผ่นที่เก็บผืนรวมไว้ในแรมด้วย ใช้ตอนบันทึกชั้นเป็นรูปซึ่งเปลี่ยนตัววาดหลายรอบ
+      ไม่ส่งมาคือแผ่นบนจอ เดิมเก็บสองชุดทั้งในแรมและบนการ์ดจอ คลัง 1,833 เรื่องเปลืองชุดละ 131 MB (BUGS ข้อ 1424.2) */
+  constructor(
+    private count: number,
+    keep: string | null = null,
+    k = ON_SCREEN,
+  ) {
     this.slot = slotOf(k);
     const max = this.slot.row * Math.floor(LIMIT / this.slot.h);
     if (count > max) throw new Error(`สันเกิน ${max} อันต่อรูปใหญ่หนึ่งแผ่น`);
-    // เก็บในแรม ไม่กินหน่วยความจำการ์ดจอสองชุด และส่งทั้งแผ่นได้โดยไม่ต้องดึงกลับจากการ์ดจอก่อน
-    const c = this.cv.getContext("2d", { willReadFrequently: true });
-    if (!c) throw new Error("เปิดผืนรวมสันไม่ได้");
-    this.c = c;
-    this.cv.width = this.slot.row * this.slot.w;
-    this.cv.height = Math.max(1, Math.ceil(count / this.slot.row)) * this.slot.h;
-    c.imageSmoothingQuality = "high";
-    // สันที่ยังอ่านไม่เสร็จเป็นสีพื้นของชั้น ไม่เห็นเป็นช่องดำ
-    c.fillStyle = base;
-    c.fillRect(0, 0, this.cv.width, this.cv.height);
-    this.texture = new THREE.CanvasTexture(this.cv);
+    this.width = this.slot.row * this.slot.w;
+    this.height = Math.max(1, Math.ceil(count / this.slot.row)) * this.slot.h;
+    if (keep === null) {
+      // จองที่บนการ์ดจอเปล่า ๆ สันแต่ละอันส่งขึ้นไปวางเองทีหลัง ช่องที่ยังไม่มีสันชั้นยังไม่วาดกล่อง
+      this.texture = new THREE.Texture({ width: this.width, height: this.height });
+      this.texture.source.dataReady = false;
+      this.texture.needsUpdate = true;
+    } else {
+      const cv = document.createElement("canvas"),
+        c = cv.getContext("2d", { willReadFrequently: true });
+      if (!c) throw new Error("เปิดผืนรวมสันไม่ได้");
+      [cv.width, cv.height] = [this.width, this.height];
+      c.imageSmoothingQuality = "high";
+      // สันที่อ่านไม่ได้เป็นสีพื้น ไม่เห็นเป็นช่องดำ
+      c.fillStyle = keep;
+      c.fillRect(0, 0, cv.width, cv.height);
+      this.c = c;
+      this.texture = new THREE.CanvasTexture(cv);
+    }
     this.texture.flipY = false;
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
@@ -57,6 +75,36 @@ export class SpineSheet {
   get room(): { w: number; h: number } {
     return this.slot;
   }
+  /** ขอช่องให้เรื่องพวกนี้ ที่มีอยู่แล้วนั่งที่เดิม · คืนช่องที่เปลี่ยนเจ้าของ ต้องวาดสันใหม่ */
+  claim(ids: readonly string[]): number[] {
+    const fresh: number[] = [],
+      want = new Set(ids);
+    for (const id of want) {
+      const had = this.seats.get(id);
+      let cell = had ?? this.seats.size;
+      if (had === undefined && cell >= this.count) {
+        const old = this.seats.keys().next().value;
+        // ทุกช่องเป็นของเรื่องที่ขอมารอบนี้ ที่เกินไม่ได้ช่อง
+        if (old === undefined || want.has(old)) break;
+        cell = this.seats.get(old)!;
+        this.seats.delete(old);
+        this.forget(cell);
+        this.ready.delete(cell);
+      }
+      if (had === undefined) fresh.push(cell);
+      this.seats.delete(id);
+      this.seats.set(id, cell);
+    }
+    return fresh;
+  }
+  /** ช่องของเรื่องนี้ ยังไม่มีเป็นลบหนึ่ง */
+  cellOf(id: string): number {
+    return this.seats.get(id) ?? -1;
+  }
+  /** สันของเรื่องนี้อยู่บนการ์ดจอแล้ว */
+  shows(id: string): boolean {
+    return this.ready.has(this.cellOf(id));
+  }
   private corner(cell: number) {
     const { w, h, row } = this.slot;
     return new THREE.Vector2((cell % row) * w, Math.floor(cell / row) * h);
@@ -64,7 +112,7 @@ export class SpineSheet {
   /** วาดสันขนาดเท่าช่องลงช่อง รับรูปไปเป็นเจ้าของ · ยังไม่ขึ้นจอจนกว่าจะเรียก send */
   put(cell: number, img: ImageBitmap) {
     const { x, y } = this.corner(cell);
-    this.c.drawImage(img, x, y);
+    this.c?.drawImage(img, x, y);
     this.forget(cell);
     this.fresh.set(cell, img);
   }
@@ -75,6 +123,12 @@ export class SpineSheet {
   /** ส่งสันที่เพิ่งวาดเข้าการ์ดจอ · เดิมส่งทั้งแผ่นทุกครั้ง แผ่นละราวครึ่งวินาที สันครบช้าไปหลายวินาที (BUGS ข้อ 1401)
       ตัววาดใหม่หรือไม่บอกตัววาด ส่งทั้งแผ่นหนึ่งครั้งตอนวาดเฟรมถัดไป */
   send(to?: THREE.WebGLRenderer) {
+    // แผ่นบนจอไม่มีผืนในแรมให้ส่งทั้งแผ่น ต้องรู้ตัววาดก่อน
+    if (!to && !this.c) return;
+    if (to && !this.c && this.on !== to) {
+      to.initTexture(this.texture);
+      this.on = to;
+    }
     const known = !!to && this.on === to;
     let left = this.fresh.size;
     for (const [cell, img] of this.fresh) {
@@ -93,7 +147,7 @@ export class SpineSheet {
   }
   /** ตำแหน่งของช่องในรูปใหญ่ [x, y, กว้าง, สูง] เป็นสัดส่วน */
   at(cell: number): [number, number, number, number] {
-    const { width, height } = this.cv,
+    const { width, height } = this,
       { w, h, row } = this.slot;
     return [((cell % row) * w) / width, (Math.floor(cell / row) * h) / height, w / width, h / height];
   }
@@ -102,6 +156,6 @@ export class SpineSheet {
     this.fresh.clear();
     this.texture.dispose();
     // คืนแรมของผืนวาดทันที ไม่รอเบราว์เซอร์เก็บ
-    this.cv.width = this.cv.height = 0;
+    if (this.c) this.c.canvas.width = this.c.canvas.height = 0;
   }
 }

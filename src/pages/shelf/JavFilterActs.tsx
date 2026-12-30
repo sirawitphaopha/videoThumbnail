@@ -1,6 +1,7 @@
 /* ปุ่มท้ายแถบกรองคลังหนังผู้ใหญ่ นำเข้า .nfo ตั้งชื่อ ดึงข้อมูล กับปุ่มเรียงในดรอปดาวน์ · แยกจาก JavFilterBar.tsx (BUGS ข้อ 1053) เนื้อโค้ดยกมาทั้งก้อน */
 import { IbPencil, IbSave, IcDownload, IcFile } from "../../components/icons";
 import { useJavMeta } from "../../lib/javMeta";
+import { PickBar } from "../settings/CoverPickBox";
 import type { JavBarProps } from "./JavFilterBar";
 import { isSample } from "./javSample";
 import type { FilterSort } from "./useJavFilterOpts";
@@ -50,7 +51,36 @@ export function LibraryActs({ p }: { p: JavBarProps }) {
   );
 }
 
-export function FetchBtn({ p }: { p: JavBarProps }) {
+/** เลือกหลายเรื่องบนชั้น กับปุ่มดึงข้อมูล · โหมดเลือกเปิดอยู่ ปุ่มดึงเฉพาะที่เลือก (BUGS ข้อ 1424.2) */
+export function FetchBtns({ p }: { p: JavBarProps }) {
+  return (
+    <>
+      <PickBar pick={p.pick} shown={p.shown} hint="เปิดแล้วกดที่ปกเพื่อเลือกหลายเรื่อง แล้วดึงข้อมูลทีเดียว" mark="shelf" />
+      {p.pick.on ? <FetchPicked p={p} /> : <FetchAll p={p} />}
+    </>
+  );
+}
+
+function FetchPicked({ p }: { p: JavBarProps }) {
+  const n = p.pick.picked.length;
+  return (
+    <button
+      type="button"
+      className={"btn btn-sm " + (n ? "btn-main" : "btn-wait")}
+      aria-disabled={!n || undefined}
+      title={n ? undefined : "กดที่ปกเพื่อเลือกเรื่องก่อน"}
+      onClick={() => {
+        if (n) p.onOpenBatch();
+      }}
+      data-jav-open-picked
+    >
+      <IcDownload size={14} />
+      ดึงเรื่องที่เลือก ({n})
+    </button>
+  );
+}
+
+function FetchAll({ p }: { p: JavBarProps }) {
   const { map } = useJavMeta(),
     // เรื่องที่ยังไม่มีข้อมูล นิยามเดียวกับตัวกรองสถานะ ยังไม่มีข้อมูล (useJavShelf.ts) เลขบนปุ่มดึงนับเฉพาะพวกนี้ (BUGS ข้อ 584.41)
     noData = p.movies.filter((m) => !map[m.id] && !isSample(m)).length;

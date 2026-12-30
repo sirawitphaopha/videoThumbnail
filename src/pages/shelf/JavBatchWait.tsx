@@ -39,3 +39,24 @@ export const CoverWait = ({ label }: { label: string }) => (
     </span>
   </>
 );
+
+/** ตอนเปิดหน้าต่าง ยังแกะรหัสจากชื่อไฟล์ไม่จบ ขึ้นแถวจางพร้อมจำนวนเรื่อง (BUGS ข้อ 1424 เดิมตารางว่างเฉย ๆ) */
+export const RowsWait = ({ n }: { n: number }) =>
+  [0, 1, 2, 3].map((k) => (
+    <tr key={"wait" + k} data-jav-rows-wait>
+      <td />
+      <td className="jsrc" role={k ? undefined : "status"}>
+        {k ? <span className="skel jwait-line" /> : `กำลังแกะรหัสจากชื่อไฟล์ ${n.toLocaleString("en")} เรื่อง`}
+      </td>
+      <td>
+        <span className="skel jwait-pill" />
+      </td>
+      <td>
+        <span className="skel jwait-line" />
+      </td>
+      <td>
+        <span className="skel jwait-cover" />
+      </td>
+      <td />
+    </tr>
+  ));

@@ -25,6 +25,8 @@ use crate::media::imghash;
 
 /// ขนาดรูปสัน เท่าหนึ่งช่องในรูปใหญ่ของหน้าจอ (dvdShelf.ts CELL)
 pub const SIZE: (u32, u32) = (72, 940);
+/// ใบย่อที่ชั้นบนจอใช้ ครึ่งหนึ่งของใบเต็ม (dvdSheet.ts ON_SCREEN) · ใบเต็มใช้ตอนบันทึกชั้นเป็นรูปใหญ่ (BUGS ข้อ 1428.2)
+const SMALL: (u32, u32) = (SIZE.0 / 2, SIZE.1 / 2);
 const QUALITY: u8 = 88;
 /// วิธีทำรูปเปลี่ยน ขยับเลขนี้ รูปเก่าสร้างใหม่เอง
 const RECIPE: u8 = 1;
@@ -97,7 +99,22 @@ fn save(img: &RgbImage, to: &Path) -> Result<(), String> {
         })
 }
 
-/// ทำรูปสันกับหาสีของเรื่องนี้ใหม่
+/// ที่อยู่ใบย่อของใบเต็มนี้ อยู่ข้างกัน
+fn small_of(full: &Path) -> PathBuf {
+    full.with_extension("s.jpg")
+}
+
+/// ทำใบย่อจากใบเต็มที่เก็บไว้แล้ว มีอยู่แล้วไม่ทำซ้ำ · ใบเต็มไม่ถูกแตะ
+fn shrink(full: &Path) -> Result<(), String> {
+    let to = small_of(full);
+    if to.is_file() {
+        return Ok(());
+    }
+    let img = imghash::open(&full.to_string_lossy())?.into_rgb8();
+    save(&rgb(&img, SMALL.0, SMALL.1, Q::Sharp), &to)
+}
+
+/// ทำรูปสันกับหาสีของเรื่องนี้ใหม่ ได้ใบเต็มกับใบย่อพร้อมกัน
 fn build(rec: &CoverRec, path: &str, key: String, dir: &Path) -> Result<Kept, String> {
     let img = imghash::open(path)?.into_rgb8();
     let front = column(&img, rec.x, rec.w);
@@ -106,7 +123,9 @@ fn build(rec: &CoverRec, path: &str, key: String, dir: &Path) -> Result<Kept, St
         None => String::new(),
         Some(cut) => {
             let name = format!("{}-{key}.jpg", safe_key(&rec.code));
-            save(&rgb(&cut, SIZE.0, SIZE.1, Q::Sharp), &dir.join(&name))?;
+            let full = dir.join(&name);
+            save(&rgb(&cut, SMALL.0, SMALL.1, Q::Sharp), &small_of(&full))?;
+            save(&rgb(&cut, SIZE.0, SIZE.1, Q::Sharp), &full)?;
             name
         }
     };
@@ -138,7 +157,14 @@ fn pics(recs: &[CoverRec], dir: &Path) -> Result<Vec<SpinePic>, String> {
                     let Some(key) = key_of(rec, &path) else {
                         continue;
                     };
-                    if fresh(book.get(&rec.code), &key, dir) {
+                    let old = book.get(&rec.code);
+                    if fresh(old, &key, dir) {
+                        // ใบเต็มที่ทำไว้ก่อนมีใบย่อ
+                        if let Some(k) = old.filter(|k| !k.file.is_empty())
+                            && let Err(e) = shrink(&dir.join(&k.file))
+                        {
+                            made.lock_or_recover().1.push(e);
+                        }
                         continue;
                     }
                     let got = build(rec, &path, key, dir);
@@ -204,9 +230,17 @@ fn keep(list: &Path, dir: &Path, new: Book) -> Result<(), String> {
         return Ok(());
     }
     for f in old {
+        let _ = fs::remove_file(small_of(&f));
         let _ = fs::remove_file(f);
     }
     Ok(())
+}
+
+/// ทำรูปสันของเรื่องพวกนี้ไว้ก่อน ชั้นเปิดมาแล้วไม่ต้องรอ · ทำไม่ได้ไม่ขวางงานหลัก ชั้นทำเองตอนเปิดได้
+pub(super) fn ahead(app: &AppHandle, recs: &[CoverRec]) {
+    if let Err(e) = cache_dir(app).and_then(|d| pics(recs, &d.join("spines"))) {
+        actlog::note("ทำรูปสันกล่องล่วงหน้าไม่ได้", &e);
+    }
 }
 
 /// รูปสันของเรื่องที่ชั้นกำลังจะแสดง เรียงตามที่ขอ · รหัสที่ไม่มีในทะเบียนปกไม่อยู่ในคำตอบ
@@ -223,13 +257,17 @@ pub async fn jav_spine_pics(app: AppHandle, codes: Vec<String>) -> Result<Vec<Sp
 }
 
 /// รูปสันหลายไฟล์ต่อกันเป็นก้อนเดียว แต่ละไฟล์นำด้วยความยาว 4 ไบต์แบบ little endian · อ่านไม่ได้ยาว 0
-/// รับเฉพาะชื่อไฟล์ในโฟลเดอร์รูปสัน ที่อยู่ที่ส่งมาพาไปโฟลเดอร์อื่นไม่ได้
-fn pack(files: &[String], dir: &Path) -> Vec<u8> {
+/// รับเฉพาะชื่อไฟล์ในโฟลเดอร์รูปสัน ที่อยู่ที่ส่งมาพาไปโฟลเดอร์อื่นไม่ได้ · small เอาใบย่อ ไม่มีใช้ใบเต็ม
+fn pack(files: &[String], dir: &Path, small: bool) -> Vec<u8> {
     let mut out = Vec::new();
     for f in files {
         let bytes = Path::new(f)
             .file_name()
-            .and_then(|n| fs::read(dir.join(n)).ok())
+            .map(|n| dir.join(n))
+            .and_then(|full| {
+                let less = small.then(|| fs::read(small_of(&full)).ok()).flatten();
+                less.or_else(|| fs::read(&full).ok())
+            })
             .unwrap_or_default();
         let (len, bytes) =
             u32::try_from(bytes.len()).map_or((0, &[][..]), |len| (len, bytes.as_slice()));
@@ -244,11 +282,14 @@ fn pack(files: &[String], dir: &Path) -> Vec<u8> {
 pub async fn jav_spine_pack(
     app: AppHandle,
     files: Vec<String>,
+    small: bool,
 ) -> Result<tauri::ipc::Response, String> {
     let dir = cache_dir(&app)?.join("spines");
-    tauri::async_runtime::spawn_blocking(move || tauri::ipc::Response::new(pack(&files, &dir)))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        tauri::ipc::Response::new(pack(&files, &dir, small))
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { requestSettingsSec } from "../../lib/drives";
 import JavBatchDialog from "./JavBatchDialog";
-import { FetchBtn, LibraryActs } from "./JavFilterActs";
+import { FetchBtns, LibraryActs } from "./JavFilterActs";
 import { JavFilterBar, type JavBarProps } from "./JavFilterBar";
 import JavRenameDialog from "./JavRenameDialog";
 import ShelfDetail from "./ShelfDetail";
@@ -63,7 +63,7 @@ export default function ShelfPage(p: ShelfProps) {
     selected,
     missingFolders,
     low,
-    pathText,
+    reading,
   } = sh;
   // จอใหญ่ตัวกรองอยู่แถวเดียวกับปุ่มมุมมอง งานทั้งคลังอยู่แถบชื่อ ข้างบนจึงเหลือสองแถว (BUGS ข้อ 1409)
   const wide = useWide(),
@@ -79,6 +79,7 @@ export default function ShelfPage(p: ShelfProps) {
         <CasePick />
       </Suspense>
     ),
+    pick = mm.pickOf(list),
     bar: JavBarProps = {
       spineTools: spine && (
         <>
@@ -92,7 +93,12 @@ export default function ShelfPage(p: ShelfProps) {
       filter: javFilter,
       onChange: setJavFilter,
       importing: importingNfo,
-      onOpenBatch: () => setBatchMovies(list.length ? list : movies),
+      pick,
+      shown: list.length,
+      onOpenBatch: () =>
+        setBatchMovies(
+          pick.on ? { list: pick.picked, picked: true } : { list: list.length ? list : movies, picked: false },
+        ),
       onOpenRename: () => setRenameMovies(list.length ? list : movies),
       onImportAll: async () => {
         setImportingNfo(true);
@@ -122,7 +128,7 @@ export default function ShelfPage(p: ShelfProps) {
               wide && hasBar ? (
                 <>
                   <LibraryActs p={bar} />
-                  <FetchBtn p={bar} />
+                  <FetchBtns p={bar} />
                   {cases}
                 </>
               ) : undefined
@@ -156,7 +162,8 @@ export default function ShelfPage(p: ShelfProps) {
             low={low}
             scanning={scanning}
             progress={progress}
-            pathText={pathText}
+            reading={reading}
+            adult={adult}
             missingFolders={missingFolders}
             scan={scan}
             onPage={onPage}
@@ -171,7 +178,8 @@ export default function ShelfPage(p: ShelfProps) {
       {adult && batchMovies && (
         <JavBatchDialog
           open
-          movies={batchMovies}
+          movies={batchMovies.list}
+          picked={batchMovies.picked}
           onClose={() => setBatchMovies(null)}
           onSettings={() => {
             requestSettingsSec("adult");

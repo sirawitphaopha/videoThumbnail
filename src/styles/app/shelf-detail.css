@@ -278,6 +278,10 @@
   padding: 11px 0;
   border-top: 1px solid #f7e4ea;
 }
+/* ของทางขวาสูงหลายบรรทัด ป้ายชิดบน */
+.setrow.top {
+  align-items: flex-start;
+}
 /* แผงการแสดงผลท้ายแถวบนของชั้นวาง */
 .display-menu > .setrow:first-child {
   border-top: 0;

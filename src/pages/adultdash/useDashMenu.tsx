@@ -50,7 +50,7 @@ export function useDashMenu(adultMovies: Movie[], go: DashGo) {
     scanning,
     selId: null,
     setSel: (id) => id && go.onShelf(id),
-    onJavBatch: (m) => go.onShelf(m.id),
+    onJavBatch: ([m]) => m && go.onShelf(m.id),
     onJavRename: (m) => go.onShelf(m.id),
     onPage: go.onPage,
     onPoster: go.onPoster,

@@ -7,6 +7,7 @@ import { L } from "../../lib/ctxLabels";
 import HoverBig from "../../components/HoverBig";
 import { EDITION_LABEL, chosenPath, infoApi, javApi, thumbUrl, type CoverRec } from "../../lib/api";
 import OnlineOffHint, { isOnlineOff } from "./OnlineOffHint";
+import JavAsked from "./JavAsked";
 import JavFetchErr from "./JavFetchErr";
 import { SamplePill } from "./javSample";
 import type { ImagesView } from "../../components/ImagesViewer";
@@ -16,6 +17,8 @@ import { coverUrl, waitWhy } from "../settings/coverState";
 import CoverSetup from "../settings/CoverSetup";
 import { useToast } from "../../components/Toasts";
 import { actressLabel } from "../../lib/javMeta";
+import { studioName } from "../../lib/studioNames";
+import FitValue from "./FitValue";
 import { sameCode, type Row } from "./JavBatchDialog";
 
 /** เว็บที่ใช้หาชื่อนักแสดง · FC2 กับเรื่องไม่เซ็นเซอร์ (1Pondo Caribbeancom และพวก) JavLibrary ไม่มี ใช้ JavDB · รหัสค่ายทั่วไปใช้ JavLibrary
@@ -175,6 +178,8 @@ export function InfoCell({
   onRename: () => void;
   /** เปิด JavLibrary ในหน้าต่างเว็บที่หน้าเรื่องนี้ เติมชื่อนักแสดงที่ตัวดึงอัตโนมัติเอามาไม่ได้ (BUGS ข้อ 584.7) */ onFindCast?: () => void;
 }) {
+  // ชื่อค่ายแบบเดียวกับหน้าอื่น ญี่ปุ่นกับอังกฤษเป็นค่ายเดียว (BUGS ข้อ 1417.6)
+  const studio = studioName(r.meta?.studioEn || r.meta?.studio || "");
   return (
     <td>
       {r.busy ? (
@@ -203,13 +208,7 @@ export function InfoCell({
           <div className="jinfo-cards" data-jav-info-cards>
             <div className="jinfo-card" data-jav-card="actresses">
               <span className="jinfo-k">นักแสดง</span>
-              <span className="jinfo-v" title={r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ")}>
-                {r.meta.actresses.length ? (
-                  r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ")
-                ) : (
-                  <span className="jinfo-none">ยังไม่ได้ชื่อนักแสดง</span>
-                )}
-              </span>
+              <FitValue text={r.meta.actresses.map((a) => actressLabel(a, mode)).join(", ")} none="ยังไม่ได้ชื่อนักแสดง" />
               {/* ตัวดึงอัตโนมัติโดน Cloudflare ของ JavLibrary กัน (ตอบ 403) และ r18.dev ไม่มีชื่อนักแสดงของบางค่าย เช่น SOD
                   เปิดหน้าเรื่องในหน้าต่างเว็บของโปรแกรม ผ่านด่านครั้งเดียว อ่านหน้าแล้วเติมเฉพาะช่องที่ว่าง (BUGS ข้อ 584.7 พี่กัน "เราดูใน javlivary มันมีนะ สามคนเลย") */}
               {!r.meta.actresses.length && onFindCast && (
@@ -227,15 +226,14 @@ export function InfoCell({
             </div>
             <div className="jinfo-card" data-jav-card="studio">
               <span className="jinfo-k">ค่าย</span>
-              <span className="jinfo-v" title={r.meta.studio}>
-                {r.meta.studio || <span className="jinfo-none">ไม่มีข้อมูล</span>}
-              </span>
+              <FitValue text={studio} none="ไม่มีข้อมูล" />
             </div>
             <div className="jinfo-card" data-jav-card="release">
               <span className="jinfo-k">วางขาย</span>
-              <span className="jinfo-v">{r.meta.releaseDate || <span className="jinfo-none">ไม่มีข้อมูล</span>}</span>
+              <FitValue text={r.meta.releaseDate} none="ไม่มีข้อมูล" />
             </div>
           </div>
+          <JavAsked key={r.meta.code} asked={r.meta.asked ?? []} />
           {r.manual && r.meta !== r.manual && (
             <div style={{ marginTop: 3 }}>
               <span
@@ -287,25 +285,29 @@ export function CoverCell({ r, onSet }: { r: Row; onSet: (code: string) => void 
           ) : (
             (() => {
               const c = r.cover!;
-              const src = coverUrl(chosenPath(c), c.at) ?? "";
+              const src = coverUrl(chosenPath(c), c.at) ?? "",
+                ratio = 800 / 538,
+                high = Math.min(162, Math.floor(112 / (c.w * ratio)));
               return src ? (
                 <>
                   {/* ชี้แล้วขึ้นปกเต็มแนวนอนข้างรูป แบบเดียวกับตารางชั้นวาง กดแล้วขยายเต็มจอ · ปกตั้งสูง 150 (ข้อ 584.19 ขยายอีก 25% · รอบแรก 120 เดิม 80)
               (BUGS ข้อ 584.5 พี่กัน "เอาเมาส์ชี้เเล้วมันจะเเสดง popup … ภาพตัวเต็มนั้นคือเเนวนอน" · "ขยายขนาดในหน้านี้อีกสัก 50%") */}
-                  <HoverBig src={src} ratio={800 / 538} name={`ปกเต็มของ ${c.code}`} clickOpen>
+                  <HoverBig src={src} ratio={ratio} name={`ปกเต็มของ ${c.code}`} clickOpen>
                     {/* ปกสูง 162 เต็มแถว เหมือนอยู่กึ่งกลางแถว (ข้อ 584.21) · กว้างไม่เกิน 112 คอลัมน์ไม่ขยับ (ข้อ 584.20)
                 ปกที่ไม่ได้ครอป (รูปเต็มแบบ FC2) แสดงรูปจริงตามสัดส่วนในกรอบเดียวกัน เดิมคิดสัดส่วน 800 × 538 ตายตัวแล้วกว้างเกินช่อง */}
-                    {c.w >= 0.999 ? (
-                      <img className="jcov-whole" src={src} alt="" draggable={false} />
-                    ) : (
-                      <TallPreview
-                        src={src}
-                        x={c.x}
-                        w={c.w}
-                        height={Math.min(162, Math.floor(112 / (c.w * (800 / 538))))}
-                        ratio={800 / 538}
-                      />
-                    )}
+                    <span className="jcov-duo">
+                      {/* สันกล่องข้างปก สูงเท่ากัน ตัดจากปกกางใบเดียวกัน (BUGS ข้อ 1433) */}
+                      {c.spine && c.w < 0.999 && (
+                        <span title="สันกล่อง" data-jav-spine>
+                          <TallPreview src={src} x={c.spine.x} w={c.spine.w} height={high} ratio={ratio} min={4} />
+                        </span>
+                      )}
+                      {c.w >= 0.999 ? (
+                        <img className="jcov-whole" src={src} alt="" draggable={false} />
+                      ) : (
+                        <TallPreview src={src} x={c.x} w={c.w} height={high} ratio={ratio} />
+                      )}
+                    </span>
                   </HoverBig>
                   {/* ป้ายกับปุ่มอยู่ขวาของรูป แถวไม่สูงยาว (BUGS ข้อ 407 พี่กัน "ที่ว่างเยอะไป") */}
                   <span className="jcov-side">

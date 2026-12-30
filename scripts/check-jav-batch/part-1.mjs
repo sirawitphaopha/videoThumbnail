@@ -71,6 +71,10 @@ async function open(vw, vh) {
         "a",
         "const m = a.filename.match(/([A-Z]+)-?(\\d+)/); return { code: m ? m[1] + '-' + m[2] : '', confidence: 'exact', tags: [...(a.filename.includes('Reducing') ? ['reduced-mosaic', 'uncensored'] : []), ...(/Debut(?!ante)/.test(a.filename) ? ['debut'] : [])] };",
       );
+      window.__fxOver.jav_parse_codes = new AF(
+        "a",
+        "return Promise.all(a.filenames.map((filename) => window.__TAURI_INTERNALS__.invoke('jav_parse_code', { filename })));",
+      );
       window.__fxOver.jav_fetch_one = new AF(
         "a",
         `window.__fetches.push(a.code); await new Promise((r) => setTimeout(r, 700));
@@ -171,6 +175,23 @@ const measure = (p) =>
 // ---------- จอ 1920 × 1032 แบบที่พี่กันใช้ ----------
 {
   const { b, p, errs } = await open(1920, 1032);
+  // ตารางวาดเฉพาะแถวใกล้จอ (BUGS ข้อ 1424.1) เลื่อนลงสุดแล้วเก็บของทุกเรื่องมารวมกัน
+  const every = await p.evaluate(async () => {
+    const w = document.querySelector("[data-jav-batch-wrap]"),
+      out = {};
+    for (const at of [0, 1]) {
+      w.scrollTop = at * w.scrollHeight;
+      await new Promise((r) => setTimeout(r, 200));
+      for (const tr of w.querySelectorAll("[data-jav-row]:not([data-far])"))
+        out[tr.dataset.javRow] = {
+          bold: tr.querySelector(".jsrc-in b")?.textContent ?? "",
+          empty: !!tr.querySelector("[data-jav-cover-empty]"),
+        };
+    }
+    w.scrollTop = 0;
+    await new Promise((r) => setTimeout(r, 200));
+    return Object.values(out);
+  });
   const m = await measure(p);
   check("จอ 1920 หน้าต่างกว้างอย่างน้อย 1,500 จุด (เดิม 920)", m.dlgW >= 1500, m.dlgW);
   check("หน้าต่างสูงเกือบเต็มจอ (เกิน 950 จุด)", m.dlgH >= 950, m.dlgH);
@@ -186,13 +207,16 @@ const measure = (p) =>
   // เทียบแบบไม่สนลำดับแถว ชื่อที่ขึ้นต้น [Reducing Mosaic] เรียงคนละที่ (ข้อ 584.3)
   check(
     "ตัวหนาเฉพาะรหัส ทุกเรื่องรวมชื่อที่เขียนรหัสไม่มีขีด",
-    [...m.bold].sort().join(",") === [...codes.slice(0, N - 1), codes[N - 1].replace("-", "")].sort().join(","),
-    m.bold,
+    every
+      .map((x) => x.bold)
+      .sort()
+      .join(",") === [...codes.slice(0, N - 1), codes[N - 1].replace("-", "")].sort().join(","),
+    every,
   );
   // ปกสูง 150 ชื่อจองสี่บรรทัด แถวสูงขึ้นตามที่สั่ง (BUGS ข้อ 584.19 · เกณฑ์เดิม 5 เรื่อง)
   check("เห็นอย่างน้อย 4 เรื่องโดยไม่เลื่อน (เดิมสองเรื่องครึ่ง)", m.rowsSeen >= 4, m.rowsSeen);
   check("ปุ่มปิดมีไอคอน", m.closeIcon);
-  check("เรื่องที่ยังไม่มีปกขึ้นกรอบปกว่างครบทุกเรื่อง", m.emptyCovers === 8, m.emptyCovers);
+  check("เรื่องที่ยังไม่มีปกขึ้นกรอบปกว่างครบทุกเรื่อง", every.filter((x) => x.empty).length === 8, every);
 
   // ดึงทุกเรื่อง ดูความคืบหน้า แล้วกดหยุด
   const fetchBtn = () =>

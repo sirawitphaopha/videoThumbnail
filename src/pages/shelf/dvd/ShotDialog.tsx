@@ -19,7 +19,7 @@ import type { ShelfBox, ShelfLook, ShelfTone } from "./dvdShelf";
 import { sharpFor, SpineSheet } from "./dvdSheet";
 import { shootShelf } from "./shelfShot";
 import { frame, pixels, SHAPES, SIDE_MAX, SIZES, tooBig, type Shape } from "./shotSize";
-import { putSpines } from "./useSpines";
+import { putSpines, type SpineJob } from "./useSpines";
 
 type Format = Extract<GraphImg["format"], "png" | "jpg" | "webp">;
 /** own พิมพ์ขนาดเอง */
@@ -59,12 +59,24 @@ function lastPick(): Pick {
 }
 const num = (n: number) => n.toLocaleString("en-US");
 
+/** สีของสันที่อ่านรูปไม่ได้ */
+const BLANK = "#ddd";
+/** จองช่องให้ทุกเรื่องในแผ่นนี้ แล้วได้รายการสันที่ต้องวาด */
+function jobsOf(
+  sheet: SpineSheet,
+  list: Movie[],
+  infoOf: (m: Movie) => FilmInfo,
+  fileOf: (m: Movie) => string,
+): SpineJob[] {
+  sheet.claim(list.map((m) => m.id));
+  return list.map((m) => ({ cell: sheet.cellOf(m.id), info: infoOf(m), file: fileOf(m) }));
+}
+
 export default function ShotDialog(p: {
   list: Movie[];
   labels: string[];
   sort: string;
   boxes: ShelfBox[];
-  sheet: SpineSheet;
   infoOf: (m: Movie) => FilmInfo;
   fileOf: (m: Movie) => string;
   look: ShelfLook;
@@ -98,16 +110,36 @@ export default function ShotDialog(p: {
   const size = pixels(f, shape, side),
     why = tooBig(size);
 
-  /* ---------- ภาพตัวอย่าง ใช้รูปสันชุดที่อยู่บนจอแล้ว ---------- */
+  /* ---------- ภาพตัวอย่าง ---------- */
+  // สันชุดของหน้าต่างนี้เอง วาดด้วยตัววาดใหม่ทุกครั้งที่เปลี่ยนแบบ ชุดบนจออยู่บนการ์ดจอของชั้นอย่างเดียว (BUGS ข้อ 1424.2)
+  // ชุดแรกมาถึงขึ้นตัวอย่างก่อน ครบแล้ววาดอีกครั้ง ไม่ต้องรอหน้าเปล่า
+  const [spines, setSpines] = useState<{ sheet: SpineSheet; full: boolean } | null>(null);
+  const { list, infoOf, fileOf } = p;
+  useEffect(() => {
+    let live = true;
+    const into = new SpineSheet(list.length, BLANK);
+    void putSpines(
+      into,
+      jobsOf(into, list, infoOf, fileOf),
+      canvasFamily(),
+      () => live,
+      () => setSpines((s) => (s?.sheet === into ? s : { sheet: into, full: false })),
+    ).then(() => live && setSpines({ sheet: into, full: true }));
+    return () => {
+      live = false;
+      into.dispose();
+    };
+  }, [list, infoOf, fileOf]);
   const seen = useRef<HTMLCanvasElement>(null);
   const [fail, setFail] = useState("");
-  const { boxes, sheet, tone, color, back } = p;
+  const { tone, color, back, boxes } = p;
   useEffect(() => {
+    if (!spines) return;
     let live = true;
     const k = Math.min(room.w / f.wide, room.h / f.tall) * Math.min(2, window.devicePixelRatio || 1),
       w = Math.max(1, Math.round(f.wide * k)),
       h = Math.max(1, Math.round(f.tall * k));
-    shootShelf({ frame: f, w, h, boxes, sheet, look, tone, color, back }).then(
+    shootShelf({ frame: f, w, h, boxes, sheet: spines.sheet, look, tone, color, back }).then(
       (cv) => {
         const to = seen.current;
         if (!live || !to) return;
@@ -120,19 +152,19 @@ export default function ShotDialog(p: {
     return () => {
       live = false;
     };
-  }, [f, room, boxes, sheet, look, tone, color, back]);
+  }, [f, room, boxes, spines, look, tone, color, back]);
 
   /* ---------- ดูตัวอย่างเต็มจอ ---------- */
   const [view, setView] = useState<ImagesView>(null),
     [looking, setLooking] = useState(false);
   const enlarge = async () => {
-    if (looking || busy) return;
+    if (looking || busy || !spines?.full) return;
     setLooking(true);
     try {
       const k = LOOK / Math.max(f.wide, f.tall),
         w = Math.round(f.wide * k),
         h = Math.round(f.tall * k),
-        cv = await shootShelf({ frame: f, w, h, boxes, sheet, look, tone, color, back }),
+        cv = await shootShelf({ frame: f, w, h, boxes, sheet: spines.sheet, look, tone, color, back }),
         file = await new Promise<Blob | null>((ok) => cv.toBlob(ok, "image/jpeg", 0.92));
       if (!file) throw new Error("ทำรูปตัวอย่างไม่ได้");
       setView({ i: 0, imgs: [{ src: URL.createObjectURL(file), label: "ตัวอย่าง", info: { name: "ตัวอย่างชั้นที่จะบันทึก" } }] });
@@ -154,20 +186,19 @@ export default function ShotDialog(p: {
       to = dry() ?? (await pickSave(name, format, `รูป ${format.toUpperCase()}`));
     if (!to) return;
     setBusy(true);
-    let spines: SpineSheet | null = null;
+    let sharpSheet: SpineSheet | null = null;
     try {
-      const { list, infoOf, fileOf } = p,
-        sharp = sharpFor((size.w / f.wide) * CASE.h, list.length),
+      const sharp = sharpFor((size.w / f.wide) * CASE.h, list.length),
         font = canvasFamily();
       // อ่านสันใหม่ทุกเรื่องแล้วรอจนครบ รูปที่ได้จึงไม่มีสันที่ยังโหลดไม่เสร็จ
-      const into = (spines = new SpineSheet(list.length, "#ddd", sharp));
-      const jobs = list.map((m, cell) => ({ cell, info: infoOf(m), file: fileOf(m) })),
+      const into = (sharpSheet = new SpineSheet(list.length, BLANK, sharp));
+      const jobs = jobsOf(into, list, infoOf, fileOf),
         again = await putSpines(into, jobs, font),
         lost = again.length ? (await putSpines(into, again, font)).length : 0;
       const cv = await shootShelf({
         frame: f,
         ...size,
-        boxes: boxes.map((b, i) => ({ ...b, cell: i })),
+        boxes,
         sheet: into,
         look,
         tone,
@@ -186,7 +217,7 @@ export default function ShotDialog(p: {
       toast({ kind: "bad", title: "บันทึกรูปชั้นไม่ได้", detail: e instanceof Error ? e.message : String(e) });
       setBusy(false);
     } finally {
-      spines?.dispose();
+      sharpSheet?.dispose();
     }
   };
 
@@ -228,7 +259,7 @@ export default function ShotDialog(p: {
           <button
             type="button"
             title="กดเพื่อดูตัวอย่างเต็มจอ"
-            aria-busy={looking || undefined}
+            aria-busy={looking || !spines?.full || undefined}
             onClick={() => void enlarge()}
             data-shot-look
           >

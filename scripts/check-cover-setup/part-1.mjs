@@ -94,6 +94,10 @@ async function open(vw, vh, rec = REC) {
       "window.__help = a; const none = a.hasSpine === false; return { kind: none ? 'noSpine' : 'spine', level: none ? 'medium' : 'high', sure: none ? 0 : 98.6, spineX: 0.475, frontX: 0.526, frontW: 0.474, score: 9.1, noSpine: -8, density: 0.12, faceX: none ? 0.2 : null, posterW: 0.474 };",
     );
     o.jav_parse_code = new AF("a", "return { code: 'ABC-101', confidence: 'exact', tags: [] };");
+    o.jav_parse_codes = new AF(
+      "a",
+      "return a.filenames.map(() => ({ code: 'ABC-101', confidence: 'exact', tags: [] }));",
+    );
     o.jav_cover_update = new AF(
       "a",
       "a = { code: a.code, ...a.patch }; window.__upd.push(structuredClone(a)); const r = window.__rec; if (a.chosen) r.chosen = a.chosen; if (a.geo) { r.geo = a.geo; r.x = a.geo.x; r.w = a.geo.w; } else if (a.x != null) { r.geo = null; r.x = a.x; r.w = a.w; } if (a.confirmed) r.confirmed = true; return structuredClone(r);",

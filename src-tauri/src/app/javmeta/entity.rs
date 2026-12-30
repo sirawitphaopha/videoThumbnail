@@ -72,6 +72,9 @@ pub(crate) fn fix(m: &mut JavMeta) {
         &mut m.studio,
         &mut m.label,
         &mut m.series,
+        &mut m.studio_en,
+        &mut m.label_en,
+        &mut m.series_en,
         &mut m.director,
         &mut m.plot,
     ];

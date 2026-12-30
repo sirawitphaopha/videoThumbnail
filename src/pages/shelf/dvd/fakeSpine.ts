@@ -41,16 +41,22 @@ export function fitText(text: string, room: number, wide: (t: string) => number)
   return parts.slice(0, lo).join("").trimEnd();
 }
 
-/** วาดสันขนาดหนึ่งช่องของรูปใหญ่ · font คือชุดฟอนต์ของโปรแกรม (canvasFamily) */
-export function fakeSpine(s: SpineText, fill: string, font: string): HTMLCanvasElement {
+/** วาดสันขนาดหนึ่งช่องของรูปใหญ่ · font คือชุดฟอนต์ของโปรแกรม (canvasFamily) · size ขนาดที่ใช้จริง ไม่ต้องย่อทีหลัง */
+export function fakeSpine(
+  s: SpineText,
+  fill: string,
+  font: string,
+  size: { w: number; h: number } = CELL,
+): HTMLCanvasElement {
   const cv = document.createElement("canvas"),
-    c = cv.getContext("2d"),
+    // วาดในแรม ผืนเล็กเก้าร้อยผืนบนการ์ดจอส่งต่อช้ากว่า (BUGS ข้อ 1427)
+    c = cv.getContext("2d", { willReadFrequently: true }),
     { w, h } = CELL,
     ink = inkOn(fill),
     band = Math.round(h * 0.075);
-  cv.width = w;
-  cv.height = h;
+  [cv.width, cv.height] = [size.w, size.h];
   if (!c) throw new Error("เปิดผืนวาดสันไม่ได้");
+  c.scale(size.w / w, size.h / h);
   const wide = (t: string) => c.measureText(t).width;
   c.fillStyle = fill;
   c.fillRect(0, 0, w, h);

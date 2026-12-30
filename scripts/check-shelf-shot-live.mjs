@@ -113,8 +113,14 @@ try {
     `+document.querySelector('[data-pageslot="adult"] [data-shelf-tab=all] .cnt').textContent`,
   );
 
+  await sleep(4000); // ชั้นข้างหลังโหลดสันของตัวเองให้เสร็จก่อน ไม่งั้นวัดเวลาแย่งกัน
+  const from = Date.now();
   await open();
   await seg("แนวนอน 16:9");
+  const SEEN = `document.querySelector("[data-shot-see]")?.width > 300`;
+  await until(SEEN, 15000);
+  check("เปิดหน้าต่างแล้วเห็นตัวอย่างภายใน 3 วินาที ไม่ต้องรอสันครบทั้งคลัง", Date.now() - from < 3000, Date.now() - from);
+  await until(`!document.querySelector("[data-shot-look]").ariaBusy`, 30000);
   await pickSize("4K");
   await seg("PNG"); // โปรแกรมจำชนิดไฟล์รอบก่อน ไม่เลือกเองแล้วได้ JPG ในชื่อ .png (BUGS ข้อ 1399.2)
   check(

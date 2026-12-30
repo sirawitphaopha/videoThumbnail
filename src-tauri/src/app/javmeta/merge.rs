@@ -147,6 +147,18 @@ pub fn merge(results: &[JavMeta], prio: &BTreeMap<String, String>) -> Option<Jav
     };
     out.title_orig = pick(|m| &m.title_orig);
     out.title_en = pick(|m| &m.title_en);
+    // ชื่ออังกฤษของค่าย ป้าย ซีรีส์ มีแค่บางเว็บ เอาเว็บแรกที่มี (BUGS ข้อ 1417.5)
+    let any = |get: fn(&JavMeta) -> &String| -> String {
+        results
+            .iter()
+            .map(get)
+            .find(|s| !s.trim().is_empty())
+            .cloned()
+            .unwrap_or_default()
+    };
+    out.studio_en = any(|m| &m.studio_en);
+    out.label_en = any(|m| &m.label_en);
+    out.series_en = any(|m| &m.series_en);
     for m in results {
         out.actresses = merge_actresses(std::mem::take(&mut out.actresses), &m.actresses);
     }

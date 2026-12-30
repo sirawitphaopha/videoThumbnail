@@ -9,10 +9,10 @@ use super::fetch_dlgetchu::{dlgetchu_pick, parse_dlgetchu};
 use super::fetch_extra::{Libre, ave_detail_links, parse_ave, parse_libredmm};
 use super::fetch_jav321::parse_jav321;
 use super::fetch_uncensored::{
-    D2PASS, fc2_number, parse_carib, parse_d2pass_json, parse_fc2, parse_tokyohot_detail,
-    parse_tokyohot_search,
+    D2PASS, carib_english, fc2_number, parse_carib, parse_d2pass_json, parse_fc2,
+    parse_tokyohot_detail, parse_tokyohot_search,
 };
-use super::{JavMeta, fetch_heydouga, pace};
+use super::{JavMeta, fetch_heydouga, pace, site_rest};
 use crate::app::lock::LockExt;
 
 /// ตัวดึงของเว็บหนึ่ง · Send Sync เพื่อถามหลายเว็บพร้อมกันได้ (BUGS ข้อ 941 ข้อ 1.5 ในแผน)
@@ -51,6 +51,35 @@ pub(super) fn get(url: &str, proxy: &str) -> Result<String, String> {
     http_get_opts(url, proxy, None, BROWSER_UA)
 }
 
+/// หน้าญี่ปุ่นกับหน้าอังกฤษของ Caribbeancom พร้อมกัน · หน้าญี่ปุ่นไม่มีชื่อเรื่องอังกฤษกับชื่อโรมันของนักแสดง (BUGS ข้อ 1424.3)
+/// หน้าอังกฤษไม่ได้ ใช้หน้าญี่ปุ่นอย่างเดียว
+fn caribbeancom(code: &str, movie_id: &str, proxy: &str) -> Result<JavMeta, String> {
+    let page = |site: &str, url: String| {
+        pace::call(site, || http_get_bytes(&url, proxy, None, BROWSER_UA, 20))
+    };
+    let (ja, en) = std::thread::scope(|s| {
+        let en = s.spawn(|| {
+            page(
+                "Caribbeancom อังกฤษ",
+                format!("https://en.caribbeancom.com/eng/moviepages/{code}/index.html"),
+            )
+        });
+        let ja = page(
+            "Caribbeancom",
+            format!("https://www.caribbeancom.com/moviepages/{code}/index.html"),
+        );
+        (ja, en.join())
+    });
+    // หน้าภาษาญี่ปุ่นเป็น EUC-JP ถอดรหัสเองก่อนอ่าน
+    let ja = ja?;
+    let (html, _, _) = encoding_rs::EUC_JP.decode(&ja);
+    let mut m = parse_carib(&html, movie_id, code)?;
+    if let Ok(Ok(bytes)) = en {
+        carib_english(&mut m, &String::from_utf8_lossy(&bytes));
+    }
+    Ok(m)
+}
+
 /// เว็บของค่ายไม่เซ็นเซอร์ ลองก่อน r18.dev
 pub(super) fn first_sources<'a>(
     kind: &str,
@@ -75,20 +104,7 @@ pub(super) fn first_sources<'a>(
                 })?;
                 parse_fc2(&html, movie_id, code).and_then(|m| checked_code(m, code, "FC2"))
             }),
-            "Caribbeancom" => Box::new(move || {
-                // หน้าภาษาญี่ปุ่นเป็น EUC-JP ถอดรหัสเองก่อนอ่าน
-                let bytes = pace::call("Caribbeancom", || {
-                    http_get_bytes(
-                        &format!("https://www.caribbeancom.com/moviepages/{code}/index.html"),
-                        proxy,
-                        None,
-                        BROWSER_UA,
-                        20,
-                    )
-                })?;
-                let (html, _, _) = encoding_rs::EUC_JP.decode(&bytes);
-                parse_carib(&html, movie_id, code)
-            }),
+            "Caribbeancom" => Box::new(move || caribbeancom(code, movie_id, proxy)),
             "1Pondo" => Box::new(move || {
                 // รหัสขีดล่างใช้ร่วมกันหลายค่ายในตระกูลเดียวกัน ไล่ทีละค่ายจนเจอ
                 let mut why = vec![];
@@ -138,19 +154,15 @@ pub(super) fn first_sources<'a>(
     out
 }
 
-/// ชื่อเว็บเสริมที่ต่อท้ายเว็บเดิมตามชนิดรหัส (ไว้ทดสอบลำดับโดยไม่ต้องออกเน็ต)
-/// รหัสค่ายทั่วไป Jav321 DLgetchu (libredmm ถามต่อจาก FANZA แล้ว ดู fetch_sources.rs) · FC2 libredmm (รวม FC2 ไว้ด้วย) · ไม่เซ็นเซอร์ AVEntertainment (ขาย Sky High Tokyo-Hot 1Pondo HEYZO ฉบับดาวน์โหลด)
-pub fn late_site_names(kind: &str, has_cids: bool) -> Vec<&'static str> {
-    match kind {
-        // av-wiki ต่อท้ายสุด ชื่อนักแสดงของหนังสมัครเล่นที่เว็บอื่นไม่บอก (BUGS ข้อ 584.131)
-        "standard" if has_cids => vec!["Jav321", "DLgetchu", "av-wiki"],
-        "standard" => vec!["DLgetchu", "av-wiki"],
-        // หนังสมัครเล่นของ MGStage (200GANA SIRO) เว็บหลักไม่บอกชื่อนักแสดง และ MGStage กันเครื่องนอกญี่ปุ่น
-        "mgs" => vec!["av-wiki"],
-        "fc2" => vec!["libredmm"],
-        "uncensored" => vec!["AVEntertainment"],
-        _ => vec![],
+/// ชื่อเว็บเสริมที่ต่อท้ายเว็บเดิม (ไว้ทดสอบลำดับโดยไม่ต้องออกเน็ต) ทุกชนิดรหัสถามเหมือนกัน (BUGS ข้อ 1417.8)
+/// av-wiki ต่อท้าย ชื่อนักแสดงของหนังสมัครเล่นที่เว็บอื่นไม่บอก (BUGS ข้อ 584.131)
+/// AVEntertainment เฉพาะหนังไม่เซ็นเซอร์ ร้านนี้ขายแต่ฉบับดาวน์โหลดของ Sky High Tokyo-Hot 1Pondo HEYZO
+pub fn late_site_names(kind: &str) -> Vec<&'static str> {
+    let mut out = vec!["Jav321", "DLgetchu", "av-wiki"];
+    if kind == "uncensored" {
+        out.push("AVEntertainment");
     }
+    out
 }
 
 /// เว็บเสริมต่อท้ายเว็บเดิม (BUGS ข้อ 471.3 475.1 ตามวิธีของ Javinizer Go)
@@ -163,7 +175,7 @@ pub(super) fn late_sources<'a>(
     r18_cid: &'a std::sync::Mutex<String>,
 ) -> Vec<(&'static str, Run<'a>)> {
     let mut out: Vec<(&'static str, Run<'a>)> = vec![];
-    for name in late_site_names(kind, !cids.is_empty()) {
+    for name in late_site_names(kind) {
         let run: Run<'a> = match name {
             // Jav321 เปิดตามรหัสภายใน (รหัสจากตารางเลขค่ายก่อน แล้วแบบไม่มีเลขค่าย)
             "Jav321" => Box::new(move || {
@@ -182,9 +194,12 @@ pub(super) fn late_sources<'a>(
                         Err(e) => why.push(format!("{cid}: {e}")),
                     }
                 }
-                Err(why.join(" · "))
+                Err(if why.is_empty() {
+                    format!("Jav321 ไม่รู้รหัสภายในของ {code}")
+                } else {
+                    why.join(" · ")
+                })
             }),
-            "libredmm" => libre_run(code, movie_id, proxy),
             // AVE ต้องใส่ lang กับ v ไม่งั้นพาไปหน้า 404 (ลองแล้ว 12 ธ.ค. 2569 ที่อยู่ในโค้ด Javinizer ตอบ 404)
             "AVEntertainment" => {
                 Box::new(move || {
@@ -197,9 +212,14 @@ pub(super) fn late_sources<'a>(
                             proxy,
                         )
                     })?;
+                    let links = ave_detail_links(&list);
+                    // ร้านพาไปหน้ายืนยันว่าเป็นคน เดิมบอกว่าไม่มีเรื่องนี้ทั้งที่ยังไม่ได้ค้น (BUGS ข้อ 1424.3)
+                    if links.is_empty() && list.contains("verifybot") {
+                        return Err(format!("AVEntertainment {}", site_rest::ASKS_HUMAN));
+                    }
                     let mut why = vec![];
                     // ผลค้นหายาวลองแค่ 5 ลิงก์แรก ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
-                    for pro in ave_detail_links(&list).into_iter().take(5) {
+                    for pro in links.into_iter().take(5) {
                         match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(e),

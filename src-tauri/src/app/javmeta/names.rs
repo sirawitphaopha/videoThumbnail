@@ -11,6 +11,7 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
+use super::namekit::long_vowel::short_long;
 use super::{Actress, JavMeta};
 use crate::app::lock::LockExt;
 
@@ -165,8 +166,18 @@ pub(crate) fn fix_actresses(
             a.romaji.clear();
         }
     }
+    // เสียงยาวตัดทิ้งแบบเดียวกันทั้งชื่อจากเว็บและชื่อที่แปลงจากคานะ เดิม Ooba กับ Otori อยู่คลังเดียวกัน (BUGS ข้อ 1424.3)
+    for (kanji, roman) in &mut added {
+        *roman = short_long(roman, kanji);
+    }
+    added.retain(|kanji, roman| table.get(kanji) != Some(roman));
     // ชื่อแบบคุนเรคู่กับเฮปเบิร์น เติมหลังจัดชื่อเสร็จ (BUGS ข้อ 520)
     for a in list.iter_mut() {
+        let named = a.name == a.romaji;
+        a.romaji = short_long(&a.romaji, &a.kanji);
+        if named {
+            a.name.clone_from(&a.romaji);
+        }
         a.kunrei = super::names_split::kunrei(&a.romaji);
     }
     added
@@ -214,6 +225,8 @@ pub fn fix(app: &AppHandle, m: &mut JavMeta) {
     }
     // ตัวแปลงชื่อรุ่นฝั่ง Rust ที่เลือกในหน้าตั้งค่า แปลงจากคำอ่านคานะทับชื่อที่จัดแล้ว (BUGS ข้อ 954)
     super::namekit::select::apply_selected(app, &mut m.actresses);
+    // ชื่อที่ผู้ใช้แก้เองชนะทุกอย่าง (BUGS ข้อ 1437)
+    super::actress_fix::apply(&mut m.actresses, &super::actress_fix::load(app));
 }
 
 #[cfg(test)]

@@ -12,8 +12,25 @@ pub fn jav_parse_code(
     store: State<'_, Arc<JavMetaStore>>,
     filename: &str,
 ) -> ParsedName {
-    prefix::learn_from_name(&app, filename, "ชื่อไฟล์");
-    settle(parse_name(filename), &store)
+    read_name(&app, &store, filename)
+}
+
+/// แกะรหัสทั้งรายการในครั้งเดียว ผลเรียงตามชื่อที่ส่งมา · หน้าต่างดึงข้อมูลเดิมถามทีละชื่อ คลัง 1,833 เรื่องจอค้างสองวินาทีตอนเปิด (BUGS ข้อ 1424.1)
+#[tauri::command]
+pub async fn jav_parse_codes(
+    app: AppHandle,
+    store: State<'_, Arc<JavMetaStore>>,
+    filenames: Vec<String>,
+) -> Result<Vec<ParsedName>, String> {
+    Ok(filenames
+        .iter()
+        .map(|name| read_name(&app, &store, name))
+        .collect())
+}
+
+fn read_name(app: &AppHandle, store: &JavMetaStore, filename: &str) -> ParsedName {
+    prefix::learn_from_name(app, filename, "ชื่อไฟล์");
+    settle(parse_name(filename), store)
 }
 
 /// รหัสที่ไม่มีขีดเป็นการเดา · คำนำหน้าที่คลังมีอยู่แล้วเดาไม่ผิด ขึ้นว่าแม่นยำ (BUGS ข้อ 1396.8)

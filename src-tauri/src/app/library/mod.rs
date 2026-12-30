@@ -6,7 +6,7 @@
 //! ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง (missing) ไม่ลบทิ้ง
 
 use crate::app::lock::LockExt;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,10 +20,20 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::app::store::{SettingsStore, write_atomic};
 use crate::media::probe::{self, Track};
 
-/// ไฟล์หนังที่รับ 12 ชนิด (สเปกข้อ 10 · แผนค่าที่ต้นแบบยังไม่กำหนด) · WMV ISO ไม่รับ
-pub const ACCEPTED: [&str; 12] = [
-    "mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mpg", "mpeg", "vob", "flv",
+/// ไฟล์หนังที่ขึ้นชั้น 13 ชนิด (สเปกข้อ 10) · WMV เพิ่มทีหลัง เดิมหายไปจากคลังโดยไม่บอก (BUGS ข้อ 1424.3)
+pub const ACCEPTED: [&str; 13] = [
+    "mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mpg", "mpeg", "vob", "flv", "wmv",
 ];
+/// ไฟล์วิดีโอที่ยังเปิดไม่ได้ เจอในโฟลเดอร์แล้วนับไว้บอกในหน้าตั้งค่า
+pub(crate) const UNREADABLE: [&str; 8] = ["iso", "rmvb", "rm", "asf", "divx", "3gp", "ogm", "mts"];
+
+/// เอาไฟล์นี้ไปใส่ปกหรือรวมเสียงกับซับได้ไหม · WMV ดูได้ แต่ mkvmerge อ่านไม่ได้ ต้องแปลงก่อน
+pub(crate) fn can_mux(ext: &str) -> Result<(), String> {
+    if ext.eq_ignore_ascii_case("wmv") {
+        return Err("ไฟล์ .wmv ต้องแปลงเป็น MKV หรือ MP4 ก่อน".into());
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default, rename_all = "camelCase")]
@@ -99,6 +109,8 @@ pub struct FolderState {
     pub ok: bool,
     pub count: usize,
     pub error: Option<String>,
+    /// ไฟล์วิดีโอที่ยังเปิดไม่ได้ นามสกุลกับจำนวน
+    pub skipped: BTreeMap<String, usize>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]

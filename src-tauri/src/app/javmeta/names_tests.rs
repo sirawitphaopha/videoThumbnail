@@ -314,7 +314,7 @@ fn fix_actresses_handles_english_only_macrons_and_spaces() {
         fix_actresses(&mut l, &table).is_empty(),
         "ตรงกับตารางแล้ว ไม่ต้องบันทึก"
     );
-    assert_eq!(l[0].romaji, "Matsuoka Miou");
+    assert_eq!(l[0].romaji, "Matsuoka Mio");
     // ④ ตารางเคยจดแบบติดกัน มีรูปของ DMM จัดใหม่แล้วจดทับ คืนเฉพาะคู่นั้น
     let table = BTreeMap::from([
         ("松岡美桜".to_string(), "Matsuokamiou".to_string()),
@@ -327,7 +327,7 @@ fn fix_actresses_handles_english_only_macrons_and_spaces() {
         "https://pics.dmm.co.jp/mono/actjpgs/matuoka_miou.jpg",
     )];
     let added = fix_actresses(&mut l, &table);
-    assert_eq!(l[0].romaji, "Matsuoka Miou");
+    assert_eq!(l[0].romaji, "Matsuoka Mio");
     assert_eq!(added.len(), 1, "คืนเฉพาะคู่ที่เปลี่ยน ไม่คืนทั้งตาราง {added:?}");
 }
 
@@ -564,4 +564,25 @@ fn spaced_fallback_keeps_known_order() {
     let added = fix_actresses(&mut list, &table);
     assert_eq!(list[0].romaji, "Zork Quix");
     assert!(!added.contains_key("試験名"), "ไม่จดทับตาราง ได้ {added:?}");
+}
+
+/// เสียงยาวตัดทิ้งทั้งชื่อที่ขึ้นจอ ชื่อโรมัน คุนเร และคู่ชื่อที่จด ชื่อที่จดไว้ตรงแล้วไม่จดซ้ำ (BUGS ข้อ 1424.3)
+#[test]
+fn long_vowels_are_dropped_everywhere() {
+    let mut l = vec![Actress {
+        name: "Ooshiro Yuu".into(),
+        romaji: "Ooshiro Yuu".into(),
+        kanji: "試験大城ゆう".into(),
+        ..Default::default()
+    }];
+    let added = fix_actresses(&mut l, &BTreeMap::new());
+    assert_eq!(l[0].romaji, "Oshiro Yu");
+    assert_eq!(l[0].name, "Oshiro Yu");
+    assert_eq!(l[0].kunrei, "Osiro Yu");
+    assert_eq!(
+        added.get("試験大城ゆう").map(String::as_str),
+        Some("Oshiro Yu")
+    );
+    l[0].romaji = "Ooshiro Yuu".into();
+    assert!(fix_actresses(&mut l, &added).is_empty());
 }

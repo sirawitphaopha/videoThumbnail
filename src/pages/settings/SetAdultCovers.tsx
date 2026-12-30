@@ -114,7 +114,12 @@ export default function SetAdultCovers({ pg }: { pg: SetOpen }) {
                 <IbTick size={14} />
                 จับคู่ปกที่มั่นใจทั้งหมด ({sure.length})
               </button>
-              <PickBar pick={pick} shown={list.length} />
+              <PickBar
+                pick={pick}
+                shown={list.length}
+                hint="เปิดแล้วกดที่การ์ดเพื่อเลือกหลายเรื่อง แล้วดึงปกใหม่ทีเดียว"
+                mark="jcov"
+              />
               {pick.on && <RefetchAll recs={pick.picked} r={refetch} onStart={pick.close} />}
               <SearchBox
                 value={query}

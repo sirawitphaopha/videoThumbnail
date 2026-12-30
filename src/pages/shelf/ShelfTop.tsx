@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import SearchBox from "../../components/SearchBox";
 import { requestSettingsSec } from "../../lib/drives";
-import { JAV_SORTS } from "./common";
+import { JAV_SORTS, SORTS } from "./common";
 import FolderMenu from "./FolderMenu";
 import SortMenu from "./SortMenu";
 import type { ShelfProps, ShelfState } from "./useShelfPage";
@@ -40,7 +40,7 @@ export default function ShelfTop({ p, sh, acts }: { p: ShelfProps; sh: ShelfStat
         star={star}
         onStar={setStar}
         showStar={movies.length > 0}
-        extra={adult ? JAV_SORTS : undefined}
+        sorts={adult ? JAV_SORTS : SORTS}
       />
     </div>
   );

@@ -32,6 +32,11 @@ const OK = {
   "check-imgconv.mjs": ["[data-icv-use-se]", "[data-icv-use-se2]", "[data-subpage]"],
   // ตัวสลับคำตอบของหน้าจำลอง อยู่ docs/mockups/theme-live-app.html ไม่ได้อยู่ใน src
   "check-jav-info.mjs": ["__fxOver"],
+  // ชื่อป้ายต่อจากตัวแปรใน SetJavFields.tsx (data-jav-${mark}-site) ค้นในโค้ดตรง ๆ ไม่เจอ
+  "check-jav-site-skip-live.mjs": ["[data-jav-ask-site]"],
+  // ชื่อป้ายต่อจากตัวแปรใน CoverPickBox.tsx (data-${mark}-pickmode)
+  "check-jav-cover-cands.mjs": ["[data-jcov-pickmode]", "[data-jcov-pickall]"],
+  "check-shelf-scan-live.mjs": ["[data-shelf-pickmode]", "[data-shelf-pickall]"],
   // อยู่ในหน้าตัวแทนของตัวตรวจเอง scripts/check-lab/stand-in*.mjs
   "check-lab.mjs": ["[data-key]"],
   "check-encode-worth.mjs": ["[data-worth-list]", "[data-key]"],

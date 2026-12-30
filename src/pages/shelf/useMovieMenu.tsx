@@ -26,6 +26,12 @@ export function useMovieMenu(o: Opts) {
   const [players, setPlayers] = useState<PlayerInfo[] | null>(null);
   /** เรื่องที่เลือกหลายเรื่อง (Ctrl คลิก) */
   const [multi, setMulti] = useState<Set<string>>(new Set());
+  /** โหมดเลือกหลายเรื่อง กดปกเฉย ๆ ก็เลือก ไม่ต้องกด Ctrl ค้าง (BUGS ข้อ 1424.2) */
+  const [picking, setPicking] = useState(false);
+  const stopPick = () => {
+    setPicking(false);
+    setMulti(new Set());
+  };
   /** เรื่องที่กดเปลี่ยนชื่อจากเมนู แผงขวาของเรื่องนั้นเปิดช่องเปลี่ยนชื่อแล้วล้างค่า (เลือกเรื่องอื่นทีหลังไม่เปิดเอง) */
   const [renameFor, setRenameFor] = useState<string | null>(null);
   /** เรื่องที่กดเอาปกจับคู่ออกจากเมนู แผงขวาเปิดหน้าต่างยืนยันของการ์ดปกจับคู่แล้วล้างค่า (ไม่ลบทันที หน้าต่างบอกว่าไฟล์ไหนลงถังขยะ) */
@@ -42,7 +48,7 @@ export function useMovieMenu(o: Opts) {
   /** เรื่องที่กดทำภาพสรุปทั้งเรื่อง (AUDIT-2026-12-12 ข้อ 85 · BUGS ข้อ 482.10) */
   const [sheetFor, setSheetFor] = useState<Movie | null>(null);
   const close = useCallback(() => setMenu(null), []);
-  useEscClose(multi.size > 0 && !menu, () => setMulti(new Set()));
+  useEscClose((picking || multi.size > 0) && !menu, stopPick);
   const onContextMenu = (e: React.MouseEvent) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-mid]");
     if (!el?.dataset.mid) return;
@@ -50,7 +56,7 @@ export function useMovieMenu(o: Opts) {
     const id = el.dataset.mid;
     const inMulti = multi.size > 1 && multi.has(id);
     // คลิกขวาเปิดแค่เมนู ไม่เปิดแผงรายละเอียดไฟล์ คำสั่งที่ต้องใช้แผง (เปลี่ยนชื่อ เอาปกจับคู่ออก) เปิดแผงเองตอนกด (BUGS ข้อ 175.61 "คลิกขวาเเล้ว เเถบรายละเอียดไฟล์ไม่ควรขึ้นมา")
-    if (!inMulti) setMulti(new Set());
+    if (!inMulti && !picking) setMulti(new Set());
     setMenu({ id, x: e.clientX, y: e.clientY, multi: inMulti });
     // รายการโปรแกรมเล่นของเครื่อง ใช้ในเมนูย่อย เปิดเล่นด้วยโปรแกรมอื่น
     if (!inMulti)
@@ -77,14 +83,14 @@ export function useMovieMenu(o: Opts) {
   const onClickCapture = (e: React.MouseEvent) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-mid]");
     if (!el?.dataset.mid || (e.target as HTMLElement).closest("button,input,.stars")) return;
-    if (e.ctrlKey || e.metaKey) {
+    if (picking || e.ctrlKey || e.metaKey) {
       e.preventDefault();
       e.stopPropagation();
       const id = el.dataset.mid;
       // เรื่องที่เลือกอยู่ก่อน (แผงขวาเปิดอยู่) นับเป็นเรื่องแรกของการเลือกหลายเรื่อง
       setMulti((s) => {
         const n = new Set(s);
-        if (n.size === 0 && o.selId && o.selId !== id) n.add(o.selId);
+        if (!picking && n.size === 0 && o.selId && o.selId !== id) n.add(o.selId);
         if (n.has(id)) n.delete(id);
         else n.add(id);
         return n;
@@ -114,6 +120,7 @@ export function useMovieMenu(o: Opts) {
     if (a === "check") o.onCheck({ ids, mode: "quick" });
     else if (a === "checkFull") o.onCheck({ ids, mode: "full" });
     else if (a === "encode") sendEncode(list.filter((x) => !x.missing).map((x) => encodeFile(x, o.adult)));
+    else if (a === "javBatch") o.onJavBatch?.(list);
     else if (a === "aiHint") void sendHints(list, { toast, fail });
     else if (a === "compare")
       sendCompare({ files: list.filter((x) => !x.missing).map(({ path, id }) => ({ path, id })) });
@@ -125,7 +132,7 @@ export function useMovieMenu(o: Opts) {
       copyText(list.map((x) => x.name).join("\n"))
         .then(() => done(`คัดลอกชื่อเรื่อง ${ids.length} เรื่องแล้ว`))
         .catch(fail("คัดลอกไม่ได้"));
-    if (a !== "copyPath" && a !== "copyName") setMulti(new Set());
+    if (a !== "copyPath" && a !== "copyName") stopPick();
   };
   const multiRate = (n: number) => {
     Promise.all(list.map((x) => api.setRating(x.id, n)))
@@ -170,6 +177,16 @@ export function useMovieMenu(o: Opts) {
     onContextMenu,
     onClickCapture,
     multi,
+    /** โหมดเลือกของแถบบน shown เรื่องที่ชั้นแสดงอยู่ */
+    pickOf: (shown: Movie[]) => ({
+      on: picking,
+      picked: list,
+      all: shown.length > 0 && shown.every((x) => multi.has(x.id)),
+      open: () => setPicking(true),
+      close: stopPick,
+      toggleShown: () =>
+        setMulti((s) => (shown.every((x) => s.has(x.id)) ? new Set() : new Set([...s, ...shown.map((x) => x.id)]))),
+    }),
     node,
     renameFor,
     renameDone: () => setRenameFor(null),

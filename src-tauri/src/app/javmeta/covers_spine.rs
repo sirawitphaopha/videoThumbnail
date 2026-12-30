@@ -67,6 +67,9 @@ pub fn fill_missing(app: &AppHandle) {
             }
         }
         super::covers_same::sweep(&app);
+        // เรื่องที่ได้ปกมาก่อนมีใบย่อ ทำย้อนหลังให้ครบ (BUGS ข้อ 1428.2)
+        let all: Vec<CoverRec> = read_all(&app).into_values().collect();
+        super::spine_pics::ahead(&app, &all);
     });
 }
 

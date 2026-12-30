@@ -46,6 +46,37 @@ pub(crate) fn web_file_name(key: &str, url: &str) -> String {
     format!("{key}{SEP}web-{h:016x}.{ext}")
 }
 
+/// นามสกุลของใบจดว่าลิงก์นี้ได้ไฟล์เดียวกับรูปที่มีอยู่แล้ว ข้างในคือส่วนท้ายชื่อของรูปที่เก็บไว้
+/// FANZA กับเว็บอื่นให้รูปคนเดียวกันคนละลิงก์ 329 จาก 411 คน (พี่กัน "ถ้ารูปเหมือนกันแบบไฟล์เดียวกันให้เก็บไฟล์เดียว" BUGS ข้อ 1417.5)
+const SAME: &str = "same";
+
+/// รูปของลิงก์นี้อยู่ในเครื่องแล้วไหม ทั้งไฟล์ของลิงก์เอง หรือใบจดที่ชี้รูปซึ่งยังอยู่ · รูปที่ชี้ถูกลบไปแล้วนับว่ายังไม่มี
+fn have(dir: &Path, key: &str, dest: &Path) -> bool {
+    dest.is_file()
+        || fs::read_to_string(dest.with_extension(SAME))
+            .is_ok_and(|tail| !tail.is_empty() && dir.join(format!("{key}{tail}")).is_file())
+}
+
+/// รูปที่เพิ่งโหลดเหมือนรูปที่มีอยู่ของคนนี้ทุกไบต์ ลบใบใหม่ เหลือใบจด · คืน true เมื่อซ้ำ
+/// จดก่อนแล้วค่อยลบ จดไม่ได้เก็บรูปไว้ทั้งสองใบ
+pub(crate) fn drop_same(dir: &Path, key: &str, dest: &Path) -> bool {
+    let Ok(new) = fs::read(dest) else {
+        return false;
+    };
+    let twin = list_in(dir, key).into_iter().map(PathBuf::from).find(|p| {
+        p != dest
+            && fs::metadata(p).is_ok_and(|m| m.len() == new.len() as u64)
+            && fs::read(p).is_ok_and(|b| b == new)
+    });
+    let tail = twin
+        .as_deref()
+        .and_then(Path::file_name)
+        .and_then(|n| n.to_str())
+        .and_then(|n| n.strip_prefix(key));
+    let Some(tail) = tail else { return false };
+    fs::write(dest.with_extension(SAME), tail).is_ok() && fs::remove_file(dest).is_ok()
+}
+
 fn photo_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = cache_dir(app)?.join("actresses");
     fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์รูปนักแสดงไม่ได้ {e}"))?;
@@ -65,6 +96,7 @@ pub(crate) fn list_in(dir: &Path, key: &str) -> Vec<String> {
                 .is_some_and(|s| is_photo_of(key, &s.to_string_lossy()))
         })
         .filter(|e| !e.file_name().to_string_lossy().contains(".part."))
+        .filter(|e| e.path().extension().is_none_or(|x| x != SAME))
         .map(|e| {
             (
                 e.metadata()
@@ -129,11 +161,11 @@ pub async fn jav_actress_photo_fetch(
         let (mut got, mut errs) = (0usize, Vec::new());
         for url in &urls {
             let dest = dir.join(web_file_name(&key, url));
-            if dest.is_file() {
+            if have(&dir, &key, &dest) {
                 continue;
             }
             match super::covers_url::fetch_image(url, &dest, &proxy, false) {
-                Ok(Some(_)) => got += 1,
+                Ok(Some(_)) => got += usize::from(!drop_same(&dir, &key, &dest)),
                 Ok(None) => {}
                 Err(e) => errs.push(e),
             }
@@ -168,7 +200,7 @@ pub(crate) fn pending_in(dir: &Path, key: &str, urls: &[String]) -> usize {
         .map(|u| u.trim())
         .filter(|u| u.starts_with("http://") || u.starts_with("https://"))
         .filter(|u| seen.insert(*u))
-        .filter(|u| !dir.join(web_file_name(key, u)).is_file())
+        .filter(|u| !have(dir, key, &dir.join(web_file_name(key, u))))
         .count()
 }
 

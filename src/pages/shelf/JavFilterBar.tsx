@@ -9,9 +9,10 @@ import type { Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 import type { WordPick } from "../../lib/poses/filmWords";
-import { FetchBtn, LibraryActs, SortTools } from "./JavFilterActs";
+import { FetchBtns, LibraryActs, SortTools } from "./JavFilterActs";
 import JavMore from "./JavMore";
 import PoseFilter from "./PoseFilter";
+import type { useMovieMenu } from "./useMovieMenu";
 import { useJavFilterOpts, type FilterSort } from "./useJavFilterOpts";
 
 /** year ปีที่วางขาย สี่หลักจากวันออก ว่างคือทุกปี (BUGS ข้อ 471.6) */
@@ -47,6 +48,7 @@ export const NO_JAV_FILTER: JavFilter = {
 const NO_FAVS: string[] = [];
 /** ปุ่มที่เป็นรายชื่อกว้างเท่ากันทุกปุ่ม เดิมยืดตามชื่อที่ยาวสุด ซีรีส์ปุ่มเดียวกว้าง 819 จุด (BUGS ข้อ 1017) */
 export const NAME_W = 200;
+export type ShelfPick = ReturnType<ReturnType<typeof useMovieMenu>["pickOf"]>;
 export type JavBarProps = {
   movies: Movie[];
   /** มุมมองภาพปก การแบ่งตามวันใช้กับมุมมองนี้ */
@@ -58,6 +60,9 @@ export type JavBarProps = {
   filter: JavFilter;
   onChange: (f: JavFilter) => void;
   onImportAll: () => void;
+  /** โหมดเลือกหลายเรื่องบนชั้น · shown จำนวนเรื่องที่ชั้นแสดงอยู่ */
+  pick: ShelfPick;
+  shown: number;
   onOpenBatch: () => void;
   onOpenRename: () => void;
   importing: boolean;
@@ -151,7 +156,7 @@ export function JavFilterBar({ wide, ...p }: JavBarProps & { wide: boolean }) {
       {!wide && p.spineTools}
       {!wide && (
         <div className="javbar-acts">
-          <FetchBtn p={p} />
+          <FetchBtns p={p} />
         </div>
       )}
     </div>

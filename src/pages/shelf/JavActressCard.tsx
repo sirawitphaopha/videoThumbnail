@@ -5,10 +5,13 @@ import CupBadge from "../../components/CupBadge";
 import { IcLike, LIKE_PINK, Swap } from "../../components/icons";
 import type { ActressProfile } from "../../lib/api";
 import { ageOf } from "../../lib/actressProfiles";
+import { GAP_SAY, type NameGap } from "../../lib/nameGap";
 
 export type CardItem = {
   name: string;
   kanji: string;
+  /** ชื่อยังตรวจไม่ได้เพราะขาดอะไร ครบแล้วว่าง */
+  gap: NameGap;
   count: number;
   studios: string[];
   photoUrl: string | null;
@@ -123,9 +126,19 @@ function JavActressCard(p: Props) {
               <div className="javact-name" title={it.name}>
                 {it.name}
               </div>
-              {it.kanji && (
-                <div className="javact-kanji" lang="ja" title={it.kanji} data-jav-act-kanji>
-                  {it.kanji}
+              {(it.kanji || it.gap) && (
+                <div className="javact-kanji">
+                  {it.kanji && (
+                    <span lang="ja" title={it.kanji} data-jav-act-kanji>
+                      {it.kanji}
+                    </span>
+                  )}
+                  {/* แถวเดียวกับชื่อญี่ปุ่น การ์ดสูงเท่าเดิม (BUGS ข้อ 1436.2) */}
+                  {it.gap && (
+                    <small title={GAP_SAY[it.gap].full} data-jav-name-gap={it.gap}>
+                      {GAP_SAY[it.gap].short}
+                    </small>
+                  )}
                 </div>
               )}
             </div>

@@ -1,4 +1,5 @@
 /* แผงขวาของหน้าดึงล่าสุด รูปปก ชื่อเรื่อง ค่าย นักแสดงที่กดหัวใจได้ · แยกจาก JavLatest.tsx */
+import { studioName } from "../../lib/studioNames";
 import JavCode from "../../components/JavCode";
 import { useState } from "react";
 import { useSlideIn } from "../../lib/slideIn";
@@ -78,7 +79,7 @@ export default function JavLatestDetail(p: {
             <div style={{ fontWeight: 600 }}>{d.titleEn || d.titleOrig}</div>
             {d.titleEn && d.titleOrig && <div className="small jl-dim">{d.titleOrig}</div>}
             <div className="small">
-              {d.studio}
+              {studioName(d.studioEn || d.studio)}
               {d.label ? ` ป้าย ${d.label}` : ""}
               {d.releaseDate ? ` วางขาย ${d.releaseDate}` : ""}
             </div>

@@ -6,6 +6,7 @@ import { pickFolder } from "../../lib/api";
 import { scopeOf, scopeRules } from "../../lib/adultScope";
 import { FolderIcon } from "./data";
 import type { SetOpen } from "./setCtx";
+import SkippedFiles from "./SkippedFiles";
 
 export default function SetAdultFolders({ pg, tabs }: { pg: SetOpen; tabs: React.ReactNode }) {
   const { set, toast, scan, movies } = pg;
@@ -58,7 +59,10 @@ export default function SetAdultFolders({ pg, tabs }: { pg: SetOpen; tabs: React
               <FolderIcon />
               <div>
                 <div>{f}</div>
-                <span className="small">{countIn(f)} เรื่อง</span>
+                <span className="small">
+                  {countIn(f)} เรื่อง
+                  <SkippedFiles skipped={pg.countOf(f)?.skipped} />
+                </span>
               </div>
             </div>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void removeFolder(f)}>

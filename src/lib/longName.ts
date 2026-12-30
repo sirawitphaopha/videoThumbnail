@@ -195,7 +195,8 @@ export function startLongName() {
   document.documentElement.dataset.longname = longNameNow();
   new MutationObserver((l) => {
     soon(touched(l));
-    schedule();
+    // แค่ข้อความเปลี่ยน เช่น เวลาเดิน วัดชิ้นนั้นพอ ไม่ต้องค้นทั้งหน้าจอทุกวินาที (BUGS ข้อ 1424.1)
+    if (l.some((m) => m.type === "childList")) schedule();
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
   window.addEventListener("resize", schedule);
   onPageShown(schedule);

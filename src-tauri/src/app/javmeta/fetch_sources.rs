@@ -13,7 +13,9 @@ use super::fetch_more::Run;
 use super::fetch_net::{http_get, url_part};
 use super::fetch_sites::{fetch_javbus, fetch_javdb, fetch_javlibrary, fetch_mgstage};
 use super::page_tap::{self, Page};
-use super::{AskedSite, CoverSrc, JavMeta, fetch_hires, fetch_more, pace, prefix};
+use super::{
+    AskedSite, CoverSrc, JavMeta, fetch_hires, fetch_more, pace, prefix, quota, site_rest,
+};
 use crate::app::lock::LockExt;
 use crate::media::javcode::{ParsedCode, same_code};
 
@@ -66,24 +68,28 @@ impl Ask {
         );
         // รหัสไม่เซ็นเซอร์ (FC2 Caribbeancom ตระกูล 1Pondo Tokyo-Hot) ลองเว็บของค่ายนั้นก่อน (BUGS ข้อ 471.3)
         out.extend(fetch_more::first_sources(kind, code, id, proxy));
+        let mgs = || -> Run<'_> {
+            Box::new(move || pace::call("MGStage", || fetch_mgstage(code, id, proxy)))
+        };
         // รหัสค่าย MGS Prestige ลอง MGStage ก่อน ต้องอยู่ญี่ปุ่นหรือตั้ง Proxy ญี่ปุ่น
         if kind == "mgs" {
-            let run = move || pace::call("MGStage", || fetch_mgstage(code, id, proxy));
-            out.push(("MGStage", Box::new(run)));
+            out.push(("MGStage", mgs()));
         }
+        // ทุกเรื่องถามเว็บชุดเดียวกันหมดแบบสคริปต์รอบ 916 ไม่ข้ามตามชนิดรหัส (BUGS ข้อ 1417.8 พี่กัน "ถามให้หมด … ทุกเรื่อง ดึงเหมือนกัน")
+        // เดิมค่ายที่ขึ้นทะเบียน MGS (ABP CHN BGN) ไม่เคยถาม FANZA กับ libredmm จึงไม่มีชื่อเรื่องญี่ปุ่น
         // FANZA ช่องทางใหม่ไม่ต้องใช้กุญแจ ลองก่อน · ตั้งกุญแจไว้และช่องทางใหม่ไม่ได้ ค่อยถาม API v3 (BUGS ข้อ 941)
-        if kind == "standard" {
-            out.push(("FANZA", Box::new(|| self.fanza_new())));
-            // libredmm ก่อน r18.dev เรื่องที่ FANZA ถอดจากร้านแล้ว r18.dev ให้แต่ชื่อโรมัน libredmm มีคันจิ คานะ ชื่อเรื่องญี่ปุ่นครบ
-            // (นับจากคลังทดสอบ 905 รหัส 14 เรื่อง BUGS ข้อ 986.2 986.3)
-            out.push(("libredmm", fetch_more::libre_run(code, id, proxy)));
-        }
+        out.push(("FANZA", Box::new(|| self.fanza_new())));
+        // libredmm ก่อน r18.dev เรื่องที่ FANZA ถอดจากร้านแล้ว r18.dev ให้แต่ชื่อโรมัน libredmm มีคันจิ คานะ ชื่อเรื่องญี่ปุ่นครบ
+        // (นับจากคลังทดสอบ 905 รหัส 14 เรื่อง BUGS ข้อ 986.2 986.3)
+        out.push(("libredmm", fetch_more::libre_run(code, id, proxy)));
         out.push(("r18.dev", Box::new(|| self.r18())));
         out.push((
             "JavDB",
             Box::new(move || {
-                pace::call("JavDB", || fetch_javdb(code, id, proxy, &self.ck_db))
-                    .and_then(|m| checked_code(m, code, "JavDB"))
+                pace::call("JavDB", || {
+                    quota::javdb(|| fetch_javdb(code, id, proxy, &self.ck_db))
+                })
+                .and_then(|m| checked_code(m, code, "JavDB"))
             }),
         ));
         out.push((
@@ -102,6 +108,9 @@ impl Ask {
                 .and_then(|m| checked_code(m, code, "JavLibrary"))
             }),
         ));
+        if kind != "mgs" {
+            out.push(("MGStage", mgs()));
+        }
         // Jav321 เว็บเสริมแบบ Javinizer (BUGS ข้อ 471.3)
         out.extend(fetch_more::late_sources(
             kind,
@@ -316,7 +325,7 @@ pub(super) fn ask_parallel(
                 .map(|(i, (name, run))| {
                     sc.spawn(move || {
                         let t0 = std::time::Instant::now();
-                        let r = page_tap::watch(run);
+                        let r = page_tap::watch(|| site_rest::ask(name, run));
                         (*i, *name, r, t0.elapsed().as_secs_f64())
                     })
                 })

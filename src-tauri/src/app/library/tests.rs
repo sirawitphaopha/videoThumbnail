@@ -147,6 +147,8 @@ fn scan_test_media() {
     )
     .unwrap();
     fs::write(root.join("โน้ต.txt"), "x").unwrap();
+    // วิดีโอที่ยังเปิดไม่ได้ ไม่ขึ้นชั้นแต่ต้องนับไว้บอก (BUGS ข้อ 1424.3)
+    fs::write(root.join("ซีรีส์").join("แผ่น.iso"), "x").unwrap();
     // ของในโฟลเดอร์ย่อยลึกสองชั้นต้องขึ้น
     fs::copy(
         src.join("Clip (2015).flv"),
@@ -189,7 +191,8 @@ fn scan_test_media() {
             path: folders[0].clone(),
             ok: true,
             count: expect,
-            error: None
+            error: None,
+            skipped: BTreeMap::from([("iso".to_string(), 1)]),
         }
     );
 

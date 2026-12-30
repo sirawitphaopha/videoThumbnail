@@ -7,6 +7,13 @@ use std::process::Command;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub(crate) const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+/// ต่อเว็บไม่ติดหรือรอจนครบเวลา · ตัวพักเว็บ (site_rest.rs) กับหน้าจอ (fetchErr.ts) ดูจากข้อความนี้
+pub(super) const NO_ANSWER: &str = "ติดต่อเว็บปลายทางไม่ได้";
+/// หาชื่อเว็บไม่เจอ
+pub(super) const NO_HOST: &str = "หาเว็บปลายทางไม่เจอ";
+/// ต่อเว็บไม่ติดในกี่วินาทีให้เลิก · เว็บที่ใช้ได้ต่อติดในไม่ถึงวินาที เดิมรอครบ 15 วินาทีทั้งที่ยังต่อไม่ติด (BUGS ข้อ 1424.3)
+const CONNECT_SECS: &str = "6";
+
 fn classify_net_err(stderr: &str) -> String {
     let low = stderr.to_ascii_lowercase();
     if low.contains("could not resolve host")
@@ -15,8 +22,9 @@ fn classify_net_err(stderr: &str) -> String {
         || low.contains("connection timed out")
         || low.contains("timed out")
     {
-        return "คอมพิวเตอร์ไม่ได้เชื่อมต่ออินเทอร์เน็ต หรือติดต่อเว็บปลายทางไม่ได้ (ตรวจ Wi-Fi / สาย LAN / Proxy)"
-            .into();
+        return format!(
+            "คอมพิวเตอร์ไม่ได้เชื่อมต่ออินเทอร์เน็ต หรือ{NO_ANSWER} (ตรวจ Wi-Fi / สาย LAN / Proxy)"
+        );
     }
     let err = stderr.trim();
     if err.is_empty() {
@@ -100,8 +108,17 @@ fn curl_bytes(
 ) -> Result<Vec<u8>, String> {
     let got = match curl_once(url, proxy, cookie, ua, secs, extra, false) {
         // ใช้ Proxy อยู่ Proxy หาชื่อเว็บเอง ไม่ลองซ้ำ
-        Err(e) if proxy.trim().is_empty() && dns_failed(&e) => curl_once(url, proxy, cookie, ua, secs, extra, true).map_err(|e2| {
-            if dns_failed(&e2) { "หาเว็บปลายทางไม่เจอ ทั้ง DNS ของเครื่องและ DNS ของ Cloudflare (ตรวจ Wi-Fi สาย LAN หรือ Proxy)".into() } else { classify_net_err(&e2) }
+        Err(e) if proxy.trim().is_empty() && dns_failed(&e) => curl_once(
+            url, proxy, cookie, ua, secs, extra, true,
+        )
+        .map_err(|e2| {
+            if dns_failed(&e2) {
+                format!(
+                    "{NO_HOST} ทั้ง DNS ของเครื่องและ DNS ของ Cloudflare (ตรวจ Wi-Fi สาย LAN หรือ Proxy)"
+                )
+            } else {
+                classify_net_err(&e2)
+            }
         }),
         Err(e) => Err(classify_net_err(&e)),
         Ok(v) => Ok(v),
@@ -126,7 +143,8 @@ fn curl_once(
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
     let t = secs.to_string();
-    cmd.args(["-fsSL", "--max-time", t.as_str(), "-A", ua]);
+    cmd.args(["-fsSL", "--connect-timeout", CONNECT_SECS]);
+    cmd.args(["--max-time", t.as_str(), "-A", ua]);
     cmd.args(extra);
     if let Some(c) = cookie {
         cmd.args(["-b", c]);
@@ -209,7 +227,8 @@ fn download_once(
     ));
     let mut cmd = Command::new("curl.exe");
     cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd.args(["-fsSL", "--max-time", "25", "-A", ua]);
+    cmd.args(["-fsSL", "--connect-timeout", CONNECT_SECS]);
+    cmd.args(["--max-time", "25", "-A", ua]);
     if let Some(r) = referer {
         cmd.args(["-e", r]);
     }

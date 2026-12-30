@@ -8,14 +8,17 @@ import JavActressPhotos from "./JavActressPhotos";
 import JavActressBig from "./JavActressBig";
 import JavActressMovies from "./JavActressMovies";
 import JavActressProfile from "./JavActressProfile";
-import { IbCrop, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
+import JavActressRename from "./JavActressRename";
+import { IbCrop, IbPencil, IcLike, IcPoster, LIKE_PINK } from "../../components/icons";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
 import { pickFile, thumbUrl, type JavMeta, type Movie } from "../../lib/api";
 import { getActressPhoto, isFavActress, toggleFavActress } from "../../lib/javMeta";
 import { studioName } from "../../lib/studioNames";
+import { namesNow } from "../../lib/actressNameEdit";
 import { actressIs } from "../../lib/actressAlias";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import { japaneseName } from "../../lib/japaneseName";
+import { GAP_SAY, nameGap } from "../../lib/nameGap";
 import ActressPoseBox from "./ActressPoseBox";
 import ChipKanji from "./ChipKanji";
 import { useSettings } from "../../lib/settings";
@@ -37,6 +40,7 @@ export default function JavActressDetail(p: {
   const fav = isFavActress(favs, p.name);
   const photoPath = getActressPhoto(photos, p.name) ?? null;
   const photoUrl = thumbUrl(photoPath);
+  const [renaming, setRenaming] = useState(false);
   const [cropPath, setCropPath] = useState<string | null>(null);
 
   // เทียบทั้งกลุ่มชื่อ คนเดียวหลายชื่อได้หนังทุกชื่อ (BUGS ข้อ 395)
@@ -49,6 +53,8 @@ export default function JavActressDetail(p: {
     .find(Boolean);
   const reading = webReading(p.name, profiles[p.name.trim()]);
   const kanji = jp && !p.name.includes(jp) ? jp : "";
+  const names = namesNow(p.name, acts, profiles);
+  const gap = nameGap(p.name, acts, profiles);
   const studios = [...new Set(list.map((m) => studioName(p.javMap[m.id]?.studio ?? "")).filter(Boolean))];
 
   const pickPhoto = async () => {
@@ -142,6 +148,18 @@ export default function JavActressDetail(p: {
           </div>
           <button
             type="button"
+            className={"btn btn-sm " + (names ? "btn-ghost" : "btn-wait")}
+            aria-disabled={!names || undefined}
+            aria-label="แก้ชื่อนักแสดง"
+            title={names ? "แก้ชื่อโรมัน ชื่อญี่ปุ่น และคำอ่าน" : "ไม่มีหนังของคนนี้ในคลังให้แก้"}
+            onClick={() => names && setRenaming(true)}
+            data-jav-rename-open
+          >
+            {/* ไอคอนอย่างเดียว ข้างชื่อมีชื่อญี่ปุ่นต้องใช้ที่ (BUGS ข้อ 1437.2) */}
+            <IbPencil size={14} />
+          </button>
+          <button
+            type="button"
             className="btn btn-ghost btn-sm"
             aria-label={fav ? "นำออกจากนักแสดงที่ชอบ" : "กดหัวใจนักแสดง"}
             onClick={() => void update({ javFavActresses: toggleFavActress(favs, p.name) })}
@@ -154,6 +172,12 @@ export default function JavActressDetail(p: {
         {reading && (
           <div className="small javact-reading" data-jav-act-reading>
             minnano-av อ่านว่า {reading}
+          </div>
+        )}
+
+        {gap && (
+          <div className="small javact-gap" data-jav-name-gap={gap}>
+            {GAP_SAY[gap].full}
           </div>
         )}
 
@@ -185,6 +209,14 @@ export default function JavActressDetail(p: {
         </div>
         <JavActressMovies list={list} javMap={p.javMap} onOpenMovie={p.onOpenMovie} onPlay={p.onPlay} />
       </div>
+      {renaming && names && (
+        <JavActressRename
+          names={names}
+          films={list.length}
+          all={Object.values(p.javMap).flatMap((m) => m.actresses ?? [])}
+          onClose={() => setRenaming(false)}
+        />
+      )}
       {cropPath && <JavActressCrop actressName={p.name} imagePath={cropPath} onClose={() => setCropPath(null)} />}
     </aside>
   );

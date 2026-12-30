@@ -24,6 +24,8 @@ export function scopeRules(
   ].sort((a, b) => b.p.length - a.p.length || (a.scope === b.scope ? 0 : a.scope === "adult" ? -1 : 1));
   return {
     roots,
+    /** เรื่องที่รู้แล้วว่าอยู่คลังไหน ถามซ้ำทุกครั้งที่คลังเปลี่ยน ไม่ต้องไล่โฟลเดอร์ใหม่ (BUGS ข้อ 1424.2) */
+    known: new WeakMap<object, Scope>(),
     override: s?.javScopeOverride ?? {},
     hasAdult: (s?.adultFolders?.length ?? 0) > 0 || Object.values(s?.javScopeOverride ?? {}).includes("adult"),
   };
@@ -33,6 +35,13 @@ export type ScopeRules = ReturnType<typeof scopeRules>;
 /** เรื่องนี้อยู่คลังไหน · ไม่อยู่ใต้โฟลเดอร์ไหนเลย (โฟลเดอร์ถูกลบจากค่าตั้งแล้ว) ใช้ root เดิมเทียบ ไม่เจอถือเป็นชั้นวางปกติ */
 type Placed = Pick<Movie, "id" | "path" | "root" | "encode">;
 export function scopeOf(m: Placed, r: ScopeRules): Scope {
+  const had = r.known.get(m);
+  if (had) return had;
+  const is = findScope(m, r);
+  r.known.set(m, is);
+  return is;
+}
+function findScope(m: Placed, r: ScopeRules): Scope {
   const o = r.override[m.id];
   if (o === "adult" || o === "regular") return o;
   if (m.encode) return m.encode.adult ? "adult" : "regular";

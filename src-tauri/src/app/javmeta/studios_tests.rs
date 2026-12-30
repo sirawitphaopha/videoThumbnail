@@ -68,3 +68,23 @@ fn spelling_marks_and_width_do_not_matter() {
             .all(|s| !s.names.contains(&"Solo".into()))
     );
 }
+
+/// ไม่มี JavLibrary ชื่ออังกฤษที่ r18.dev ให้คู่มาต้องจับคู่ค่ายได้ (BUGS ข้อ 1417.5)
+#[test]
+fn english_name_beside_the_japanese_one_links_the_studio() {
+    let dir = std::env::temp_dir().join(format!("mk-studios-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for code in ["ABC-001", "ABC-002", "ABC-003"] {
+        let m = crate::app::javmeta::JavMeta {
+            source: "r18.dev".into(),
+            studio: "青空フィルム".into(),
+            studio_en: "Aozora Film".into(),
+            ..Default::default()
+        };
+        assert!(site_store::put(&dir, code, m, None).is_ok());
+    }
+    let all = studios(&dir);
+    let s = find(&all, "青空フィルム");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(s.en, "Aozora Film");
+}

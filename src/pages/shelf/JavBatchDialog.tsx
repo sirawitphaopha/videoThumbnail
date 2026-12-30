@@ -6,10 +6,12 @@ import { Switch } from "../../components/ui";
 import { useToast } from "../../components/Toasts";
 import type { Movie } from "../../lib/api";
 import ImagesViewer, { type ImagesView } from "../../components/ImagesViewer";
+import { pickCastPhotos } from "../../lib/actressPhotos";
 import { useJavMeta } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
 import { CoverSetDialog, castSite } from "./JavBatchCells";
 import BatchFoot from "./JavBatchFoot";
+import PickFirst from "./JavBatchPick";
 import { saveRows } from "./javBatchSave";
 import JavWebDialog from "./JavWebDialog";
 import JavVpnBanner from "./JavVpnBanner";
@@ -24,6 +26,8 @@ export default function JavBatchDialog(p: {
   open: boolean;
   onClose: () => void;
   movies: Movie[];
+  /** ผู้ใช้ชี้เรื่องมาเอง เลือกไว้ให้ทุกเรื่องรวมเรื่องที่มีข้อมูลแล้ว */
+  picked: boolean;
   /** พาไปหน้าตั้งค่าคลังหนังผู้ใหญ่ ตอนดึงไม่ได้เพราะปิดการออกเน็ต (BUGS ข้อ 427) */
   onSettings?: () => void;
 }) {
@@ -33,9 +37,11 @@ export default function JavBatchDialog(p: {
   const mode = settings?.javNameMode ?? "romaji";
   const online = !!settings?.javOnlineEnabled;
 
-  const b = useJavBatch({ open: p.open, movies: p.movies, map, online });
-  const { rows, setRows, step, setRunning } = b;
+  const b = useJavBatch({ open: p.open, movies: p.movies, picked: p.picked, map, online });
+  const { rows, setRows, step } = b;
   const [view, setView] = useState<ImagesView>(null);
+  /** แถวแรกที่เพิ่งเลือกจากการพิมพ์จำนวน */
+  const [jump, setJump] = useState<{ i: number } | null>(null);
   /** การ์ดตรวจทานปกของเรื่องที่กดตั้งค่าปก เปิดซ้อนบนหน้าต่างนี้ ปิดแล้วอยู่ที่เดิม (BUGS ข้อ 410) */
   const [coverOf, setCoverOf] = useState<string | null>(null);
   /** แถวที่กดหาชื่อนักแสดงจาก JavLibrary เปิดหน้าต่างเปิดเว็บหาข้อมูลซ้อน (BUGS ข้อ 584.7) */
@@ -46,9 +52,13 @@ export default function JavBatchDialog(p: {
       toast({ kind: "info", title: "ยังไม่มีรายการที่มีข้อมูลพร้อมบันทึก" });
       return;
     }
-    setRunning(true);
-    const { ok, linked, review } = await saveRows(picked, save);
-    setRunning(false);
+    const { ok, linked, review } = await saveRows(picked, save, (n) => b.setSaving({ n, total: picked.length }));
+    const photos = await pickCastPhotos(
+      picked.flatMap((r) => r.meta?.actresses ?? []),
+      settings?.javActressPhotos,
+    );
+    if (photos) await update({ javActressPhotos: photos });
+    b.setSaving(null);
     toast({
       kind: review.length ? "warn" : "ok",
       title: `บันทึกข้อมูลแล้ว ${ok} เรื่อง และจับคู่ปก ${linked} เรื่อง`,
@@ -69,16 +79,23 @@ export default function JavBatchDialog(p: {
       title="ดึงข้อมูลจากรหัส ตรวจผลก่อนยืนยัน"
       actions={<BatchFoot b={b} onClose={p.onClose} onConfirm={() => void confirmAll()} />}
     >
-      <JavVpnBanner online={online} />
+      {/* มีแค่ MGStage ที่กันคนนอกญี่ปุ่น ปิดเว็บนี้ไว้แล้วไม่ต้องเตือน (BUGS ข้อ 1424.1) */}
+      <JavVpnBanner online={online && !settings?.javSiteSkip?.includes("MGStage")} />
       <div className="jbatch-top">
-        <div className="small" style={{ color: "var(--txt2)" }}>
-          {online
-            ? "โหมดออนไลน์เปิดอยู่ ถามทุกเว็บพร้อมกัน Jav321 ถามต่อเมื่อได้รหัสภายใน หน่วงเวลาแยกตามเว็บให้เอง"
-            : "โหมดออฟไลน์: แกะรหัสให้ก่อน (เปิดสวิตช์ด้านขวาเพื่ออนุญาตดึงข้อมูลจากเว็บ)"}
-        </div>
+        {online ? (
+          <PickFirst b={b} onPicked={(i) => setJump({ i })} />
+        ) : (
+          <div className="small" style={{ color: "var(--txt2)" }}>
+            โหมดออฟไลน์: แกะรหัสให้ก่อน (เปิดสวิตช์ด้านขวาเพื่ออนุญาตดึงข้อมูลจากเว็บ)
+          </div>
+        )}
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, flex: "none" }}>
           <MissButton b={b} />
-          <span className="small" style={{ fontWeight: 600 }}>
+          <span
+            className="small"
+            style={{ fontWeight: 600 }}
+            title={online ? "ถามทุกเว็บพร้อมกัน หน่วงเวลาแยกตามเว็บให้เอง" : undefined}
+          >
             {online ? "ดึงจากเว็บ: เปิด" : "ดึงจากเว็บ: ปิด"}
           </span>
           <Switch on={online} onChange={(v) => void update({ javOnlineEnabled: v })} label="อนุญาตดึงข้อมูลจากเว็บ" />
@@ -86,6 +103,9 @@ export default function JavBatchDialog(p: {
       </div>
       <BatchTable
         rows={rows}
+        waiting={b.ready ? 0 : p.movies.length}
+        at={b.prog?.i ?? null}
+        jump={jump}
         setRows={setRows}
         mode={mode}
         step={step}

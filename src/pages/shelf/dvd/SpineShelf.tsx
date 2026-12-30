@@ -8,6 +8,7 @@ import { canvasFamily } from "../../../lib/jaFont";
 import { scrollQuiet } from "../../../components/ovbar/ovCalc";
 import { scrollerOf } from "../../../lib/nearRows";
 import { kb } from "../../../lib/popup";
+import { usePageActive } from "../../../lib/pageActive";
 import { useLatestRef } from "../../../lib/useLatestRef";
 import { useShelfWidth, type ShelfSize } from "../bookParts";
 import { shelfLabels, twoNames } from "../studioSort";
@@ -27,6 +28,10 @@ import { useSpines } from "./useSpines";
 /** จุดบนจอต่อเซนติเมตร สันสูง 160 230 320 จุด */
 const SCALE: Record<ShelfSize, number> = { s: 8.5, m: 12, l: 17 };
 const KEEP_FILMS = 8;
+/** อ่านสันเผื่อไว้บนล่างของแถวใกล้จอข้างละกี่แถว */
+const MARGIN = 1;
+/** ออกจากหน้านี้เกินเท่านี้ คืนแรมการ์ดจอ · สลับไปมาเร็วกว่านี้ชั้นยังอยู่ ไม่ต้องรอสร้างใหม่ */
+const REST_MS = 60_000;
 
 const ShotDialog = lazy(() => import("./ShotDialog"));
 
@@ -53,6 +58,19 @@ type Props = {
   onPlay: (m: Movie) => void;
 };
 
+/** หน้านี้ถูกซ่อนนานเกิน ms แล้วไหม กลับมาเปิดเป็นเท็จทันที (BUGS ข้อ 1424.2) */
+function useRest(ms: number): boolean {
+  const active = usePageActive(),
+    [rest, setRest] = useState(false);
+  if (active && rest) setRest(false);
+  useEffect(() => {
+    if (active) return;
+    const t = window.setTimeout(() => setRest(true), ms);
+    return () => clearTimeout(t);
+  }, [active, ms]);
+  return rest;
+}
+
 export default function SpineShelf(p: Props) {
   const { list, all, jav, sort, size, selId, multi, look } = p;
   const { ref: root, w } = useShelfWidth(),
@@ -71,29 +89,33 @@ export default function SpineShelf(p: Props) {
     [failed, setFailed] = useState("");
   /** ใบที่หยิบมากลางจอ */
   const [out, setOut] = useState<OutBox | null>(null);
-  // จองช่องเผื่อเรื่องที่เพิ่มทีหลัง คลังโตเกินแล้วค่อยทำใหม่
-  const seats = Math.ceil((all.length + 40) / 200) * 200;
+  // จองช่องเท่าที่เต็มจอนี้ใช้ เผื่อแถวบนล่าง · ขยายอย่างเดียว ย่อขนาดสันแล้วค่อยทำแผ่นใหญ่ขึ้น (BUGS ข้อ 1434.1)
+  const fits =
+    Math.ceil(window.innerWidth / ppc / PITCH) * (Math.ceil(window.innerHeight / ppc / SHELF.row) + MARGIN * 2 + 2);
+  const [seats, setSeats] = useState(fits);
+  if (fits > seats) setSeats(fits);
   const wideRef = useLatestRef(width);
+  // ไปอยู่หน้าอื่นนาน ๆ ปิดชั้นคืนแรมการ์ดจอ กลับมาแล้วสร้างใหม่เอง
+  const rest = useRest(REST_MS);
   // รูปรวมสันอยู่ข้ามการเปลี่ยนหน้าตาชั้น ไม่ต้องอ่านสันเก้าร้อยรูปใหม่
   const [sheet, setSheet] = useState<SpineSheet | null>(null);
   useEffect(() => {
-    let gone = false,
-      made: SpineSheet | null = null;
+    let gone = false;
     queueMicrotask(() => {
       if (gone) return;
       try {
-        made = new SpineSheet(seats, "#ddd");
-        setSheet(made);
+        setSheet(rest ? null : new SpineSheet(seats));
       } catch (e) {
         setFailed(String(e));
       }
     });
     return () => {
       gone = true;
-      setSheet(null);
-      made?.dispose();
     };
-  }, [seats]);
+  }, [seats, rest]);
+  useEffect(() => () => sheet?.dispose(), [sheet]);
+  const sheetRef = useLatestRef(sheet),
+    open = !!sheet;
   const tone = toneOf(p.tone),
     // ไม้กับเหล็กสีเดิมทุกโทน เปลี่ยนโทนแล้วไม่ต้องสร้างชั้นใหม่
     paint = JSON.stringify(shelfTone(look, tone, canvasFamily()));
@@ -101,13 +123,14 @@ export default function SpineShelf(p: Props) {
     // สร้างชั้นครั้งเดียว เปลี่ยนหน้าตาทีหลังใช้ dress ไม่สร้างใหม่ (BUGS ข้อ 1411.1)
     dressRef = useLatestRef({ look, tone: paintTone });
   useEffect(() => {
-    const el = holder.current;
-    if (!el || !sheet) return;
+    const el = holder.current,
+      first = sheetRef.current;
+    if (!el || !open || !first) return;
     let gone = false,
       made: Kit | null = null;
     const now = dressRef.current;
     void (async () => {
-      const shelf = await makeShelf(el, now.look, sheet, now.tone),
+      const shelf = await makeShelf(el, now.look, first, now.tone),
         still = matchMedia("(prefers-reduced-motion: reduce)").matches,
         pull = await makePull(shelf, () => wideRef.current, still);
       made = {
@@ -124,15 +147,29 @@ export default function SpineShelf(p: Props) {
       setKit(null);
       setOut(null);
     };
-  }, [sheet, dressRef, wideRef]);
+  }, [open, sheetRef, dressRef, wideRef]);
+  // แผ่นรวมสันใหญ่ขึ้น เปลี่ยนแค่แผ่น ชั้นไม่ต้องสร้างใหม่
+  useEffect(() => {
+    if (sheet) kit?.shelf.use(sheet);
+  }, [kit, sheet]);
   const draw = useCallback(() => {
     if (!kit || !sheet) return;
     sheet.send(kit.shelf.view.renderer);
     kit.shelf.arrive();
   }, [kit, sheet]);
-  const { cells, infoOf, fileOf, ready } = useSpines({
+  const [near, setNear] = useState<readonly [number, number]>([0, 6]);
+  // แถวบนจอมาก่อน แถวที่เลื่อนผ่านไปแล้วมาทีหลัง
+  const soon = useMemo(() => {
+    const [a, b] = near,
+      of = (from: number, to: number) =>
+        lay.slots.filter((s) => s.row >= from && s.row < to).map((s) => list[s.index]!);
+    // near เผื่อแถวเหนือจอไว้หนึ่งแถว อยู่บนสุดของชั้นไม่มีแถวเหนือจอ
+    const first = a ? a + 1 : 0;
+    return [...of(first, b + MARGIN), ...of(a - MARGIN, first)];
+  }, [near, lay, list]);
+  const { infoOf, fileOf, ready } = useSpines({
     all,
-    list,
+    near: soon,
     jav,
     nameMode: p.nameMode,
     base: tone.v.accent,
@@ -141,7 +178,6 @@ export default function SpineShelf(p: Props) {
   });
 
   /* ---------- เลื่อน ---------- */
-  const [near, setNear] = useState<readonly [number, number]>([0, 6]);
   const sync = useCallback(() => {
     const [r, h] = [root.current, holder.current];
     if (!r || !h?.clientHeight) return;
@@ -151,10 +187,7 @@ export default function SpineShelf(p: Props) {
     kit?.shelf.scroll(y);
     setNear((was) => (was[0] === a && was[1] === b ? was : [a, b]));
   }, [kit, ppc, root]);
-  const boxes = useMemo(
-    () => list.map((m) => ({ cell: cells.get(m.id) ?? 0, fill: infoOf(m).fill, gone: !!m.missing })),
-    [list, cells, infoOf],
-  );
+  const boxes = useMemo(() => list.map((m) => ({ id: m.id, fill: infoOf(m).fill, gone: !!m.missing })), [list, infoOf]);
 
   /* ---------- ปกเต็มของเรื่องที่ชี้ ---------- */
   const [films] = useState(() => new Map<string, { info: string; film: Promise<Film> }>());
@@ -383,14 +416,13 @@ export default function SpineShelf(p: Props) {
           />,
           kit.place,
         )}
-      {p.shot && kit && sheet && ready && (
+      {p.shot && kit && ready && (
         <Suspense fallback={null}>
           <ShotDialog
             list={list}
             labels={labels}
             sort={sort}
             boxes={boxes}
-            sheet={sheet}
             infoOf={infoOf}
             fileOf={fileOf}
             look={look}

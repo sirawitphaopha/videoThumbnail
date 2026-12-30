@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use tauri::{AppHandle, Manager};
 
 use super::common::{loose_romaji, no_space, to_hira};
+use super::long_vowel::short_long;
 use super::pipeline::parts;
 use super::v2::kana_to_hepburn;
 use super::{reading, ver_of};
@@ -124,7 +125,7 @@ pub fn read_one(n: u8, a: &Actress, profiles: &BTreeMap<String, ActressProfile>)
         .cloned()
         .collect();
     if n >= 4 && !roman.is_empty() && reads_as(kana, roman) && !splits_elsewhere(roman, &hints) {
-        return cap_words(roman);
+        return short_long(&cap_words(roman), &a.kanji);
     }
     reading(ver_of(n.min(3)), kana, &a.kanji, hints).romaji
 }

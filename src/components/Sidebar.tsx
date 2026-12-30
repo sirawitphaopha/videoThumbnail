@@ -54,7 +54,6 @@ export default function Sidebar({
   onToggle,
   shelfCount,
   adultCount,
-  recentCount,
   actressCount,
   checkCount,
   linkCount,
@@ -80,7 +79,7 @@ export default function Sidebar({
   };
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
 
-  const items = navItems({ shelfCount, adultCount, recentCount, actressCount, checkCount, linkCount });
+  const items = navItems({ shelfCount, adultCount, actressCount, checkCount, linkCount });
 
   // เมนูยาวเกินหน้าต่าง เปิดหน้าที่ปุ่มอยู่นอกช่อง (กดจากหน้าอื่นหรือเมาส์เลื่อนไปแล้ว) เลื่อนปุ่มนั้นเข้ามาให้เห็น (BUGS ข้อ 1065)
   // ช่องเตี้ยลงทีหลังก็เลื่อนให้อีกรอบ เช่นบรรทัดพื้นที่ใต้เมนูเพิ่งอ่านเสร็จหรือย่อหน้าต่าง ไม่งั้นปุ่มโดนตัดครึ่ง (BUGS ข้อ 1154)

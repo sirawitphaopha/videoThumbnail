@@ -7,6 +7,7 @@ import {
   ADD_EXT,
   FONT_EXT,
   IMAGE_EXT,
+  CONVERT_FIRST,
   MOVIE_EXT,
   inApp,
   mergeApi,
@@ -35,6 +36,10 @@ export function useAvFiles(c: C0) {
     const ext = extOf(path);
     if (!MOVIE_EXT.includes(ext)) {
       setMovieErr(`ไฟล์ .${ext || "?"} ไม่ใช่ไฟล์หนังที่ใช้ได้`);
+      return false;
+    }
+    if (CONVERT_FIRST.includes(ext)) {
+      setMovieErr(`ไฟล์ .${ext} ต้องแปลงเป็น MKV หรือ MP4 ก่อน`);
       return false;
     }
     setLoading("movie");

@@ -116,7 +116,12 @@ fn second_ask_reuses_and_changed_cover_replaces() {
     };
     let next = pics(&[moved], &room.out()).expect("หลังครอปใหม่");
     assert_ne!(next[0].file, first[0].file);
-    assert_eq!(room.files().len(), 1, "{:?}", room.files());
+    assert_eq!(
+        room.files().len(),
+        2,
+        "ใบเต็มกับใบย่ออย่างละใบ {:?}",
+        room.files()
+    );
     // ล้างแคชแล้วขอใหม่ ได้รูปคืน
     fs::remove_file(&next[0].file).expect("ลบรูปพัก");
     let back = pics(
@@ -222,7 +227,7 @@ fn pack_joins_files_and_stays_in_the_folder() {
         "a.jpg".into(),
     ];
     assert_eq!(
-        pack(&ask, &dir),
+        pack(&ask, &dir, false),
         [
             &[2, 0, 0, 0][..],
             b"AB",
@@ -233,4 +238,50 @@ fn pack_joins_files_and_stays_in_the_folder() {
         ]
         .concat()
     );
+}
+
+/// ได้สันมาครั้งแรก ทำใบเต็มกับใบย่อพร้อมกัน เนื้อเดียวกัน (BUGS ข้อ 1428.2)
+#[test]
+fn makes_a_small_copy_next_to_the_full_one() {
+    let room = Room::new("small");
+    let got = pics(&[cover(&room, "AAA-001", [20, 60, 190])], &room.out()).expect("ทำรูปสัน");
+    let img = image::open(small_of(Path::new(&got[0].file)))
+        .expect("เปิดใบย่อ")
+        .into_rgb8();
+    assert_eq!(img.dimensions(), (36, 470));
+    let (top, low) = (img.get_pixel(18, 100).0, img.get_pixel(18, 370).0);
+    assert!(top[0] > 180 && top[1] < 60, "บนต้องแดง {top:?}");
+    assert!(low[1] > 170 && low[2] < 70, "ล่างต้องเหลือง {low:?}");
+}
+
+/// เรื่องที่มีใบเต็มอยู่ก่อน ได้ใบย่อย้อนหลัง ใบเต็มไม่ถูกเขียนใหม่ · ทำครั้งเดียว
+#[test]
+fn older_spines_get_a_small_copy_without_touching_the_full_one() {
+    let room = Room::new("later");
+    let rec = [cover(&room, "AAA-001", [20, 60, 190])];
+    let first = pics(&rec, &room.out()).expect("รอบแรก");
+    let full = Path::new(&first[0].file);
+    let small = small_of(full);
+    fs::remove_file(&small).expect("ทำให้เหมือนของเก่าที่ยังไม่มีใบย่อ");
+    let at = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).expect("เวลาไฟล์");
+    let was = (at(full), fs::read(full).expect("อ่านใบเต็ม"));
+    pics(&rec, &room.out()).expect("รอบสอง");
+    assert!(small.is_file(), "ได้ใบย่อคืน");
+    assert_eq!(was, (at(full), fs::read(full).expect("อ่านใบเต็ม")));
+    let made = at(&small);
+    pics(&rec, &room.out()).expect("รอบสาม");
+    assert_eq!(made, at(&small), "ไม่ทำซ้ำ");
+}
+
+#[test]
+fn pack_prefers_the_small_copy_and_falls_back() {
+    let room = Room::new("packs");
+    let dir = room.out();
+    fs::create_dir_all(&dir).expect("สร้างโฟลเดอร์รูปสัน");
+    for (n, b) in [("a.jpg", "FULL"), ("a.s.jpg", "S"), ("b.jpg", "ONLY")] {
+        fs::write(dir.join(n), b).expect("เขียนไฟล์");
+    }
+    let ask = ["a.jpg".to_string(), "b.jpg".to_string()];
+    assert_eq!(pack(&ask, &dir, true), b"\x01\0\0\0S\x04\0\0\0ONLY");
+    assert_eq!(pack(&ask, &dir, false), b"\x04\0\0\0FULL\x04\0\0\0ONLY");
 }

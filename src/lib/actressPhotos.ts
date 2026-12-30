@@ -1,7 +1,7 @@
 /* ดึงรูปนักแสดงจากลิงก์ที่ข้อมูลเรื่องบอก (ช่อง thumb จาก DMM) ใช้ทั้งปุ่มในแผงนักแสดงและปุ่มดึงรูปทุกคนในหน้านักแสดง
    (BUGS ข้อ 584.50 พี่กันสั่ง "ให้หน้านักแสดง มีปุ่มดึงรูปนักแสดงเหมือนดึงข้อมูล" · "รูปนั้นจะไม่โดนดึงรูปมาทับ")
    รูปที่ดึงมาเก็บเพิ่มเป็นรูปหนึ่งของคนนั้น เลือกใช้ให้เฉพาะคนที่ยังไม่มีรูป รูปที่ผู้ใช้เลือกไว้ไม่เปลี่ยน */
-import { javApi, type JavMeta } from "./api";
+import { javApi, type Actress, type JavMeta, type SiteBook } from "./api";
 import { aliasKey, aliasTable, filmsByPerson } from "./actressAlias";
 import { getActressPhoto, withActressPhoto } from "./javMeta";
 
@@ -57,6 +57,49 @@ export function photoUrlsOf(name: string, javMap: Record<string, JavMeta>): stri
     urlIndex.set(javMap, kept);
   }
   return [...(kept.byKey.get(aliasKey(name)) ?? [])];
+}
+
+/** ชื่อไฟล์ท้ายลิงก์ natume_iroha.jpg · FANZA เก็บรูปคนละที่กับเว็บอื่นแต่ชื่อไฟล์เดียวกัน */
+const fileOf = (url: string) => url.split(/[?#]/)[0]?.split("/").pop()?.toLowerCase() ?? "";
+
+/** ลิงก์รูปของคนนี้จากทุกเว็บที่เก็บแยกไว้ของเรื่องเดียวกัน · คนเดียวกันดูจากเลข DMM คันจิ หรือชื่อไฟล์รูป (BUGS ข้อ 1417.5) */
+export function photoUrlsInBook(a: Actress, book: SiteBook | null): string[] {
+  const own = a.thumb?.trim() ?? "";
+  const same = (w: Actress) =>
+    (!!a.dmmId && a.dmmId === w.dmmId) ||
+    (!!a.kanji.trim() && a.kanji.trim() === w.kanji.trim()) ||
+    (!!own && fileOf(own) === fileOf(w.thumb ?? ""));
+  const all = Object.values(book?.sites ?? {}).flatMap((s) => s.meta.actresses.filter(same).map((w) => w.thumb ?? ""));
+  return [...new Set([own, ...all].map((u) => u.trim()).filter((u) => /^https?:/.test(u)))];
+}
+
+/** เก็บรูปนักแสดงทุกคนของเรื่องที่เพิ่งดึง ไฟล์เดียวกันฝั่ง Rust เก็บใบเดียว · คืนจำนวนลิงก์ที่โหลดไม่ได้ ไม่ทำให้การดึงล้ม */
+export async function keepCastPhotos(m: JavMeta, book: SiteBook | null): Promise<number> {
+  let failed = 0;
+  for (const a of m.actresses) {
+    const urls = photoUrlsInBook(a, book);
+    const name = a.name.trim();
+    if (!name || !urls.length) continue;
+    failed += await javApi.actressPhotoFetch(name, urls).then(
+      (r) => r.failed.length,
+      () => urls.length,
+    );
+  }
+  return failed;
+}
+
+/** เลือกรูปให้คนที่ยังไม่มีรูป จากรูปที่เก็บไว้ตอนดึง รูปที่ผู้ใช้เลือกไว้ไม่เปลี่ยน · null คือไม่มีอะไรเปลี่ยน */
+export async function pickCastPhotos(
+  casts: Actress[],
+  photos: Record<string, string> | undefined,
+): Promise<Record<string, string> | null> {
+  let next = photos;
+  for (const name of new Set(casts.map((a) => a.name.trim()).filter(Boolean))) {
+    if (getActressPhoto(next, name)) continue;
+    const [first] = await javApi.actressPhotoList(name).catch(() => [] as string[]);
+    if (first) next = withActressPhoto(next, name, first);
+  }
+  return next && next !== photos ? next : null;
 }
 
 /** ดึงรูปของคนนี้ คืนรูปทั้งหมดหลังดึง และค่าตั้งรูปที่เลือกใช้ชุดใหม่ (null = ไม่ต้องเปลี่ยน คนนี้มีรูปที่เลือกแล้ว) */

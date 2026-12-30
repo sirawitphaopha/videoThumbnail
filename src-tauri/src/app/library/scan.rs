@@ -38,7 +38,13 @@ fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 /// เดินทุกโฟลเดอร์ย่อยของ root เก็บไฟล์หนังที่รับ
-fn walk(dir: &Path, root: &str, skip: &[PathBuf], out: &mut Vec<Found>) {
+fn walk(
+    dir: &Path,
+    root: &str,
+    skip: &[PathBuf],
+    out: &mut Vec<Found>,
+    unread: &mut BTreeMap<String, usize>,
+) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let p = e.path();
@@ -48,13 +54,16 @@ fn walk(dir: &Path, root: &str, skip: &[PathBuf], out: &mut Vec<Found>) {
             if is_skipped_dir(&name) || skip.iter().any(|s| same_path(s, &p)) {
                 continue;
             }
-            walk(&p, root, skip, out);
+            walk(&p, root, skip, out, unread);
         } else if ft.is_file() {
             let ext = p
                 .extension()
                 .map(|x| x.to_string_lossy().to_lowercase())
                 .unwrap_or_default();
             if !ACCEPTED.contains(&ext.as_str()) {
+                if UNREADABLE.contains(&ext.as_str()) {
+                    *unread.entry(ext).or_default() += 1;
+                }
                 continue;
             }
             let Ok(md) = e.metadata() else { continue };
@@ -137,16 +146,19 @@ fn walk_roots(env: &ScanEnv) -> (Vec<Found>, Vec<FolderState>) {
                 ok: false,
                 count: 0,
                 error: Some(format!("หาโฟลเดอร์ {root} ไม่เจอ")),
+                skipped: BTreeMap::new(),
             });
             continue;
         }
         let before = found.len();
-        walk(rp, root, &skip, &mut found);
+        let mut skipped = BTreeMap::new();
+        walk(rp, root, &skip, &mut found, &mut skipped);
         folders.push(FolderState {
             path: root.clone(),
             ok: true,
             count: found.len() - before,
             error: None,
+            skipped,
         });
     }
     (found, folders)

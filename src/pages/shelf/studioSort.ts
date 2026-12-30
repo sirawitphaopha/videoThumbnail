@@ -38,7 +38,17 @@ export function studioLabels(all: readonly Movie[], jav: Jav): (m: Movie) => str
 }
 
 const rank = (label: string) => (label === NO_STUDIO ? 2 : label === OTHER ? 1 : 0);
-const natural = (a: string, b: string) => a.localeCompare(b, "ja", { numeric: true });
+/** ตัวเทียบตัวเดียวใช้ซ้ำ สร้างใหม่ทุกครั้งที่เทียบ คลังพันกว่าเรื่องช้าหลายสิบมิลลิวินาที */
+export const natural = new Intl.Collator("ja", { numeric: true }).compare;
+
+/** ตามรหัสที่เห็นใต้ปก เรื่องที่ไม่รู้รหัสอยู่ท้ายเสมอ (BUGS ข้อ 1424.2) */
+export function sortByCode(list: readonly Movie[], codeOf: (m: Movie) => string, asc: boolean): Movie[] {
+  const turn = asc ? 1 : -1;
+  return list
+    .map((m) => ({ m, code: codeOf(m).toUpperCase() }))
+    .sort((a, b) => +!a.code - +!b.code || turn * natural(a.code, b.code) || byName(a.m, b.m))
+    .map((x) => x.m);
+}
 
 /** ตามค่าย แล้วตามรหัส · ค่ายเล็กกับเรื่องที่ไม่รู้ค่ายอยู่ท้าย */
 export function sortByStudio(list: readonly Movie[], all: readonly Movie[], jav: Jav): Movie[] {

@@ -92,6 +92,8 @@ pub(crate) fn apply(
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
+    crate::app::library::can_mux(&ext)
+        .map_err(|e| fail("badsource", e, vec![untouched.clone()]))?;
     let Some((poster, pformat)) = st.chosen.lock_or_recover().clone() else {
         return Err(fail(
             "nocover",

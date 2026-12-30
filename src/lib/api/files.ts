@@ -65,7 +65,9 @@ export const ADD_EXT = [
   "mks",
 ];
 /** ไฟล์หนังที่ทุกหน้ารับ · ตรงกับ library.rs ACCEPTED (cargo test ตรวจว่าตรงกัน) · ที่เดียวของรายการนี้ หน้าอื่นนำเข้าจากที่นี่ (BUGS ข้อ 127) */
-export const MOVIE_EXT = ["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mpg", "mpeg", "vob", "flv"];
+export const MOVIE_EXT = ["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mpg", "mpeg", "vob", "flv", "wmv"];
+/** หนังที่ดูได้แต่ใส่ปกหรือรวมเสียงกับซับไม่ได้ ต้องแปลงก่อน ตรงกับ can_mux ใน app/library/mod.rs (BUGS ข้อ 1424.3) */
+export const CONVERT_FIRST = ["wmv"];
 /** รูปโปสเตอร์ที่รับ · ตรงกับ poster_image.rs ACCEPTED */
 export const IMAGE_EXT = ["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "heic", "heif"];
 /** ไฟล์ที่ตัวแปลงเสียงทำได้ · ตรงกับ encode.rs ext */

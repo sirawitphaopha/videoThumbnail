@@ -16,6 +16,7 @@ import type { ActFilter } from "./JavActressBar";
 import { isWebPhoto } from "../../lib/actressPhotos";
 import { matchProfile, useActressProfiles } from "../../lib/actressProfiles";
 import { japaneseName } from "../../lib/japaneseName";
+import { nameGap } from "../../lib/nameGap";
 import { useSettings } from "../../lib/settings";
 import { webReading } from "../../lib/webReading";
 import { soundMatch } from "../../lib/phonetic";
@@ -103,9 +104,11 @@ export default function JavActressesView(p: {
                 .flatMap((m) => p.javMap[m.id]?.actresses ?? [])
                 .find((a) => actressIs(a, name) && a.kanji.trim() && a.kanji.trim() !== name)
                 ?.kanji.trim() || nameFromProfile(name);
+            const mine = matched.flatMap((m) => p.javMap[m.id]?.actresses ?? []).filter((a) => actressIs(a, name));
             return {
               name,
               kanji,
+              gap: nameGap(name, mine, profiles),
               count: matched.length,
               studios,
               photoUrl: thumbUrl(photoPath),

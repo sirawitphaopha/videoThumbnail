@@ -2,7 +2,7 @@
    แยกจาก JavBatchDialog.tsx ให้คอมโพเนนต์หลักไม่เกิน 200 บรรทัด (BUGS ข้อ 454 · ตัวเฝ้าขนาดไฟล์เตือนตอน commit รุ่น 0.13.6) เนื้อโค้ดยกมาทั้งก้อน */
 import { EDITION_LABEL, javApi, type JavMeta } from "../../lib/api";
 import { canPair } from "../settings/coverState";
-import type { Row } from "./JavBatchDialog";
+import type { Row } from "./useJavBatch";
 
 /** รหัสเดียวกันไหม ไม่สนตัวพิมพ์ ขีด ช่องว่าง */
 export const sameCode = (a: string, b: string) =>
@@ -31,13 +31,16 @@ export function keepManual(manual: JavMeta, got: JavMeta): JavMeta {
 export async function saveRows(
   picked: Row[],
   save: (m: JavMeta) => Promise<unknown>,
+  /** เริ่มเรื่องที่เท่าไหร่ */
+  onStep: (n: number) => void,
 ): Promise<{ ok: number; linked: number; review: string[] }> {
   let ok = 0,
     linked = 0;
   const review: string[] = [];
   const linkedCodes = new Set<string>();
-  for (const r of picked) {
+  for (const [k, r] of picked.entries()) {
     if (!r.meta) continue;
+    onStep(k + 1);
     try {
       // ป้ายเวอร์ชันจากชื่อไฟล์เก็บเป็นแท็ก กรองได้ (BUGS ข้อ 374 "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ")
       const extra = r.tags.map((t) => EDITION_LABEL[t] ?? t).filter((t) => !r.meta!.tags.includes(t));

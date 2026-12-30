@@ -8,6 +8,7 @@ import type { Actress, ActressProfile } from "./api";
 import { bareKanji } from "./actressPeople";
 import { kanaToHepburn, looseRomaji, nameReading } from "./kana";
 import { englishReading } from "./kanaV1";
+import { shortLong } from "./longVowel";
 
 /** รุ่นที่เลือกได้ ts1 ถึง ts4 ฝั่งหน้าจอ · rs1 ถึง rs4 ฝั่ง Rust */
 export const NAME_READERS: [string, string][] = [
@@ -99,7 +100,8 @@ export async function readTs(ver: number, a: Actress, profiles: Record<string, A
   const kana = (a.kana ?? "").trim() || (web?.kana.trim() ?? "");
   if (!kana) return "";
   const hints = [a.romaji, a.name, ...(a.aliases ?? [])].filter((x) => x && isLatin(x));
-  if (ver >= 4 && roman && readsAs(kana, roman) && !splitsElsewhere(roman, hints)) return capWords(roman);
+  if (ver >= 4 && roman && readsAs(kana, roman) && !splitsElsewhere(roman, hints))
+    return shortLong(capWords(roman), a.kanji);
   if (ver === 1) return englishReading(kana, ...hints);
   if (ver >= 3) {
     const by = await javinizer();
@@ -120,6 +122,7 @@ export async function applyNameReader(
   const profiles = loadProfiles ? await loadProfiles().catch(() => ({})) : {};
   return Promise.all(
     list.map(async (a) => {
+      if (a.fixed) return a;
       const r = await readTs(ver, a, profiles);
       return r ? { ...a, romaji: r, name: isLatin(a.name) || !a.name ? r : a.name } : a;
     }),

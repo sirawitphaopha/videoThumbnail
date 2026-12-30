@@ -120,7 +120,7 @@ export function toHira(s: string): string {
 }
 
 // คันจิที่อ่านขึ้นต้นด้วย う ในชื่อคน 小梅 こうめ 瀬戸内 せとうち · う ตรงนี้เริ่มคำใหม่ ไม่ใช่เสียงยาวของ お ข้างหน้า (BUGS ข้อ 943.1)
-const U_START: Record<string, string[]> = {
+export const U_START: Record<string, string[]> = {
   梅: ["うめ"],
   内: ["うち"],
   浦: ["うら"],

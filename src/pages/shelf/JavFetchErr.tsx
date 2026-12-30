@@ -3,6 +3,7 @@
    ข้อความแบบอื่นแสดงบรรทัดเดียวตัดท้าย ชี้แล้วเห็นเต็ม */
 import { useState } from "react";
 import { IbPencil, IcChevronDown } from "../../components/icons";
+import { SiteWhys } from "./JavAsked";
 import { splitFetchErr } from "./fetchErr";
 import { notFound } from "./javMiss";
 
@@ -36,16 +37,7 @@ export default function JavFetchErr({ err, onRename }: { err: string; onRename?:
           </button>
         )}
       </span>
-      {open && (
-        <span className="jerr-list" data-jav-err-list>
-          {p.sites.map((s, i) => (
-            <span key={i} className="jerr-row" title={s.why}>
-              <b>{s.site}</b>
-              <span>{s.why}</span>
-            </span>
-          ))}
-        </span>
-      )}
+      {open && <SiteWhys sites={p.sites} />}
     </span>
   );
 }

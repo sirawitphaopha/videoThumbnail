@@ -67,3 +67,9 @@ it("ชื่อฝรั่งคั่นจุด ไม่แปลงกล
   expect(await readTs(4, a, p)).toBe("June Lovejoy");
   expect(await readTs(2, a, p)).toBe("");
 });
+
+it("ชื่อที่ใช้ตามประวัติ minnano-av ตัดเสียงยาวเหมือนชื่อที่แปลงจากคานะ (BUGS ข้อ 1424.3)", async () => {
+  const p = prof("大場ゆい", "おおばゆい", "Ooba Yui");
+  expect(await readTs(4, act("大場ゆい", "おおばゆい", "Yui Ooba"), p)).toBe("Oba Yui");
+  expect(await readTs(2, act("大場ゆい", "おおばゆい", "Yui Ooba"), p)).toBe("Oba Yui");
+});

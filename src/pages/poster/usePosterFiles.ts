@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { usePageActiveRef } from "../../lib/pageActive";
 import { type CropChoice } from "../../components/CropDialog";
-import { IMAGE_EXT, MOVIE_EXT, inApp, pickFile, posterApi } from "../../lib/api/index";
+import { CONVERT_FIRST, IMAGE_EXT, MOVIE_EXT, inApp, pickFile, posterApi } from "../../lib/api/index";
 import { getPosterJob, setPosterJob } from "../../lib/posterJob";
 import { extOf } from "./parts";
 import { type PosterStart } from "./PosterPage";
@@ -61,10 +61,10 @@ export function usePosterFiles(c: Po0) {
       const ext = extOf(path);
       // WMV ต้องแปลงก่อน · ISO ต้องแตกไฟล์ก่อน (สเปกข้อ 10) · เดิมบอกแค่ใช้ไม่ได้ ไม่บอกทางไปต่อ (ผู้ช่วยตรวจสเปกเจอ)
       // ไม่มีคำว่าใช้ไม่ได้ในกรณีที่บอกทางไปต่อ หัวการ์ดสั้นพอไม่ตัดกลางวลี (เดิม "ไฟล์ .wmv ใช้ไม่ได้ ต้องแปลงเป็น MKV หรือ ⏎ MP4 ก่อน" เจอ 15 พ.ย. 2569)
-      if (!MOVIE_EXT.includes(ext)) {
+      if (!MOVIE_EXT.includes(ext) || CONVERT_FIRST.includes(ext)) {
         const n = ext ? "ไฟล์ ." + ext : "ไฟล์ที่ไม่มีนามสกุล";
         setMovieErr(
-          ext === "wmv"
+          CONVERT_FIRST.includes(ext)
             ? `${n} ต้องแปลงเป็น MKV หรือ MP4 ก่อน`
             : ext === "iso"
               ? `${n} ต้องแตกไฟล์หนังออกจากอิมเมจแผ่นก่อน`

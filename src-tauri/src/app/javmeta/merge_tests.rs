@@ -377,3 +377,27 @@ fn merge_actresses_swapped_names_and_kanji_guard() {
     }];
     assert_eq!(merge_actresses(old, &web)[0].thumb, "", "คันจิต่างกันคือคนละคน");
 }
+
+/// ชื่ออังกฤษของค่าย ป้าย ซีรีส์ มีแค่ r18.dev รวมแล้วต้องไม่หาย ชื่อที่ใช้ยังเป็นของเว็บแรก (BUGS ข้อ 1417.5)
+#[test]
+fn english_names_come_from_whichever_site_has_them() {
+    let first = JavMeta {
+        source: "FANZA".into(),
+        studio: "青空フィルム".into(),
+        ..Default::default()
+    };
+    let second = JavMeta {
+        source: "r18.dev".into(),
+        studio: "青空フィルム".into(),
+        studio_en: "Aozora Film".into(),
+        label_en: "Blue".into(),
+        series_en: "Trip".into(),
+        ..Default::default()
+    };
+    let m = merge(&[first, second], &BTreeMap::new()).unwrap_or_default();
+    assert_eq!(m.studio, "青空フィルム");
+    assert_eq!(
+        [&m.studio_en, &m.label_en, &m.series_en],
+        ["Aozora Film", "Blue", "Trip"]
+    );
+}

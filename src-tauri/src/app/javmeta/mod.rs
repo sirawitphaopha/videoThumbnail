@@ -2,6 +2,7 @@
 //! เก็บใน AppData/jav_meta.json แบบ atomic + .bak ไม่แตะไฟล์หนัง · อ่าน/เขียน .nfo มาตรฐาน Kodi/Jellyfin ด้วย quick-xml
 
 pub mod actors;
+pub mod actress_fix;
 pub mod actress_photos;
 pub mod actress_profile;
 pub mod actress_profile_bulk;
@@ -69,10 +70,12 @@ pub mod nfo;
 pub mod pace;
 mod page_tap;
 pub mod prefix;
+mod quota;
 pub mod rename;
 pub mod rename_history;
 pub mod site_cmd;
 pub mod site_health;
+mod site_rest;
 mod site_store;
 pub mod spine_pics;
 pub mod studios;
@@ -115,6 +118,9 @@ pub struct Actress {
     /// เลขประจำตัวนักแสดงของ DMM (r18.dev libredmm Jav321 ให้มา) คนเดียวกันได้เลขเดียวกันทุกเว็บ ใช้จับคู่ข้ามเว็บ
     /// เปลี่ยนชื่อแล้ว DMM ออกเลขใหม่ · 0 คือเว็บไม่ได้ให้ (BUGS ข้อ 965 966)
     pub dmm_id: u64,
+    /// ผู้ใช้แก้ชื่อเองแล้ว ตัวแปลงชื่อไม่แก้ทับ (BUGS ข้อ 1437 actress_fix.rs)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
 }
 
 /// ข้อมูลหนังผู้ใหญ่ต่อเรื่อง ผูกกับ movie.id ของคลังหนัง
@@ -129,6 +135,13 @@ pub struct JavMeta {
     pub studio: String,
     pub label: String,
     pub series: String,
+    /// ชื่ออังกฤษของค่าย ป้าย ซีรีส์ที่ r18.dev ให้มา เก็บคู่กับชื่อญี่ปุ่น ยังไม่แสดงบนจอ (BUGS ข้อ 941 พี่กัน "เก็บมาก่อน" · 1417.5)
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub studio_en: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub label_en: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub series_en: String,
     pub director: String,
     pub actresses: Vec<Actress>,
     pub tags: Vec<String>,

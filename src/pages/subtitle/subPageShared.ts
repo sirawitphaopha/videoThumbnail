@@ -3,7 +3,7 @@
 import { type ExtractItem, type MergeTrack } from "../../lib/api/index";
 import { trackFrom, type AvTrack } from "../../lib/avJob";
 
-export const MOVIE_EXT = ["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mpg", "mpeg", "vob", "flv"];
+export { MOVIE_EXT } from "../../lib/api/files";
 export const extOf = (p: string) => (p.match(/\.([^.\\/]+)$/)?.[1] ?? "").toLowerCase();
 export const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
