@@ -1,4 +1,5 @@
 /* ช่องแก้ข้อความล่างตารางของหน้า OCR (แยกจาก OcrTable.tsx BUGS ข้อ 1194) */
+import HelperText from "./HelperText";
 import { useRef, useState } from "react";
 import { type OcrRow, rowReasons, setRowOk, setRowText, useOcrJob } from "../../lib/ocrJob";
 import type { OcrReason, SubImg } from "../../lib/api";
@@ -263,7 +264,7 @@ function EditText({ pg }: { pg: EditAreaPg }) {
       {helper && !r.ok && (
         <div className="small ocr-other" data-ocr-helper>
           <span className="ocr-otherl">{helper.engine}อ่านได้</span>
-          <b>{helper.text.replace(/\n/g, " ")}</b>
+          <HelperText main={r.text} helper={helper.text} />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => set(helper.text)}>
             ใช้คำนี้
           </button>

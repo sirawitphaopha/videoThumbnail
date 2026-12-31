@@ -22,6 +22,7 @@ import { BUSY, DelayBox, DtLine, KIND_WORD, KindIcon, baseName, rowText } from "
 import { patch, setMain, move, removeAdded, setDelay } from "./trackOps";
 import type { AvCtx } from "./avCtx";
 import { trackDetail } from "./TrackSettings";
+import { flagsOf } from "./TrackFlags";
 import { fillTip, tip } from "../../lib/tips";
 import type { AvTrack } from "../../lib/avJob";
 
@@ -102,6 +103,13 @@ export default function TrackRow({ pg, t, i, detail: { detailHead, detailBody } 
         แปลงเป็น SRT
       </span>
     ) : null,
+    ...flagsOf(t)
+      .filter((f) => t[f.key])
+      .map((f) => (
+        <span key={f.key} className="tpill ok" title={f.label}>
+          {f.pill}
+        </span>
+      )),
     xit?.item ? (
       <span key="x" className="tpill conv">
         แยกเป็น .{xit.item.ext}

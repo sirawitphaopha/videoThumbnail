@@ -543,7 +543,8 @@
       "test-order-guard",
       "keep-open-guard",
       "thai-reply-guard",
-      "real-screen-guard"
+      "real-screen-guard",
+      "docs-review-guard"
     ]
   },
   "elsewhere": {

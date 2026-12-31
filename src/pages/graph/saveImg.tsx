@@ -7,6 +7,7 @@ import { canvasFamily } from "../../lib/jaFont";
 import { useSettings } from "../../lib/settings";
 import { IcFolder, IbSave } from "../../components/icons";
 import { exportCanvas } from "./canvas";
+import { fitNames } from "../../lib/fitName";
 
 const IMG_EXT: Record<GraphImg["format"], string> = { png: "png", jpg: "jpg", webp: "webp", heic: "heic", tiff: "tif" };
 const IMG_LABEL: Record<GraphImg["format"], string> = {
@@ -16,13 +17,26 @@ const IMG_LABEL: Record<GraphImg["format"], string> = {
   heic: "รูป HEIC",
   tiff: "รูป TIFF",
 };
-export const imgName = (base: string, view: string, o: GraphImg) =>
-  base + (o.nameGraph ? " " + view : " กราฟเสียง") + "." + IMG_EXT[o.format];
+/** โฟลเดอร์ที่รูปของไฟล์นี้จะลง */
+const imgDir = (file: string, o: GraphImg) =>
+  o.dirMode === "folder" && o.dir ? o.dir.replace(/[\\/]+$/, "") : file.replace(/[\\/][^\\/]*$/, "");
+/** ชื่อไฟล์รูป · films ชื่อเรื่องที่อยู่ในรูป join ต่อชื่อพวกนั้นเข้าด้วยกัน · ยาวเกินที่ Windows รับย่อชื่อเรื่อง ชื่อกราฟอยู่ครบ (BUGS ข้อ 1505) */
+export function imgName(
+  file: string,
+  films: string[],
+  view: string,
+  o: GraphImg,
+  join: (names: string[]) => string = ([only = ""]) => only,
+) {
+  const tail = (o.nameGraph ? " " + view : " กราฟเสียง") + "." + IMG_EXT[o.format];
+  const fixed = join(films.map(() => "")).length + tail.length;
+  return join(fitNames(imgDir(file, o), films, fixed)) + tail;
+}
 /** ที่เก็บตั้งต้นคือโฟลเดอร์ของไฟล์ที่ดูอยู่ (พี่กันสั่ง 9 พ.ย. 2569 "เอาที่อยู่ไฟล์เป็นค่าตั้งต้นด้วย") · เปลี่ยนในกล่องเลือกที่เก็บได้ */
 export const beside = (file: string, name: string) => file.replace(/[^\\/]*$/, "") + name;
 /** ที่อยู่ไฟล์รูปตามค่าที่ตั้ง · ถามทุกครั้งเปิดกล่องเลือกที่เก็บ · ไม่ถามบันทึกเลย ชื่อซ้ำต่อท้าย (2) ไม่เขียนทับ */
 export async function imgTarget(file: string, name: string, o: GraphImg): Promise<string | null> {
-  const full = o.dirMode === "folder" && o.dir ? o.dir.replace(/[\\/]+$/, "") + "\\" + name : beside(file, name);
+  const full = imgDir(file, o) + "\\" + name;
   return o.ask ? pickSave(full, IMG_EXT[o.format], IMG_LABEL[o.format]) : full;
 }
 export const waitPaint = () => new Promise((r) => setTimeout(r, 40));

@@ -75,6 +75,9 @@ pub struct Row {
     pub from_pair: bool,
     /// ไฟล์ปลายทางที่มีอยู่แล้วและไม่ใช่ของโปรแกรม ไม่เขียนทับ รอเลือกทางแก้
     pub conflict: Option<String>,
+    /// ไฟล์ที่ชนเป็นรูปคนละแนวกับช่อง ใช้แทนไม่ได้ ไม่ขึ้นปุ่มใช้ไฟล์ที่มีอยู่ (BUGS ข้อ 1506 · รายงานตรวจรวมข้อ 66)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub conflict_wrong_way: bool,
     /// แถวนี้เก็บแบบอื่นแทนค่าในหน้าตั้งค่า (กดเก็บในโปรแกรมแทนตอนชื่อชน)
     pub store_override: Option<String>,
     /// ผู้ใช้แตะแถวนี้แล้ว (ครอป ติ๊ก เลือกรูป) · จับคู่อัตโนมัติรอบใหม่ห้ามทับ · แถวจากชั้นวางที่ยังไม่แตะไม่นับว่ารอยืนยัน
@@ -129,6 +132,8 @@ pub use migrate::*;
 
 mod diskfile;
 pub(crate) use diskfile::*;
+mod book;
+pub(crate) use book::*;
 mod save;
 pub use save::*;
 

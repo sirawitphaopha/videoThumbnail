@@ -440,6 +440,36 @@ fn finds_silence_in_the_middle() {
     );
 }
 
+/// เสียงสั้น 0.1 วินาทีในเรื่องยาว 20 นาที ต้องเห็นในภาพความถี่ทั้งเรื่อง (BUGS ข้อ 1509)
+/// ตำแหน่งนี้อยู่ระหว่างจุดที่แบบเดิมสุ่มสี่จุดต่อคอลัมน์ แบบเดิมไม่เห็นเลย
+#[test]
+fn a_short_sound_in_a_long_film_is_seen() {
+    let dir = crate::app::testkit::TempDir::new("graph-short");
+    let f = dir.path().join("สั้น.flac");
+    let sound = "aevalsrc='if(between(t,600.3,600.4),0.5*sin(2*PI*5000*t),0)':s=48000:d=1200";
+    let args = ["-v", "error", "-y", "-f", "lavfi", "-i", sound];
+    let out = crate::app::tools::run_tool(
+        &tools(),
+        "ffmpeg",
+        args.into_iter().chain([f.to_str().unwrap()]),
+    )
+    .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let g = info(&tools(), &f).unwrap();
+    let o = overview(&tools(), &f, &g.tracks[0], g.duration, &|_| {}, &|| false)
+        .unwrap()
+        .unwrap();
+    use base64::Engine;
+    let map = base64::engine::general_purpose::STANDARD
+        .decode(&o.spec[0])
+        .unwrap();
+    let col = |t: f64| (t / 1200.0 * o.spec_cols as f64) as usize;
+    let bin = 5000 * o.spec_bins / 24000;
+    let at = |c: usize| map[c * o.spec_bins + bin];
+    assert!(at(col(600.3)) > 120, "{}", at(col(600.3)));
+    assert_eq!(at(col(590.0)), 0, "ช่วงเงียบต้องเงียบ");
+}
+
 #[test]
 fn psd_shows_a_peak_at_the_tone() {
     let dir = std::env::temp_dir().join(format!("ชั้นหนังกราฟ2-{}", std::process::id()));
@@ -832,4 +862,40 @@ fn write_out_replaces_only_when_confirmed() {
         .collect();
     assert!(left.is_empty(), "ไฟล์ชั่วคราวค้าง {left:?}");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// ชื่อรูปยาวเกินที่ Windows รับ ย่อให้ทั้งแบบใหม่และแบบทับ นามสกุลอยู่ครบ (BUGS ข้อ 1505)
+#[test]
+fn a_name_too_long_for_windows_still_saves() {
+    let dir = crate::app::testkit::TempDir::new("graph-long");
+    let want = dir.path().join(format!("{}.png", "หนังชื่อยาว ".repeat(30)));
+    let a = write_out(&want, b"1", false).unwrap();
+    let b = write_out(&want, b"2", false).unwrap();
+    assert!(a.ends_with(".png") && b.ends_with(" (2).png"), "{a} {b}");
+    let edge = dir.path().join(format!("{}.png", "ก".repeat(250)));
+    write_out(&edge, b"3", true).unwrap();
+    assert_eq!(std::fs::read(edge).unwrap(), b"3");
+}
+
+/// ถามข้อมูลไฟล์เดิมซ้ำไม่เปิด ffprobe อีก ไฟล์เปลี่ยนแล้วอ่านใหม่ (BUGS ข้อ 1507)
+#[test]
+fn track_facts_are_read_once_per_file() {
+    let dir = crate::app::testkit::TempDir::new("graph-info");
+    let f = dir.path().join("เสียง.wav");
+    let make = |sec: &str| {
+        let src = format!("sine=duration={sec}");
+        let args = ["-v", "error", "-y", "-f", "lavfi", "-i", &src]
+            .map(std::ffi::OsString::from)
+            .into_iter()
+            .chain([f.clone().into_os_string()]);
+        run_tool_timeout(&tools(), "ffmpeg", args, Duration::from_secs(30)).unwrap();
+    };
+    make("1");
+    let a = known_info(&tools(), &f).unwrap();
+    // ชี้ที่เครื่องมือที่ไม่มีอยู่ ถ้ายังตอบได้แปลว่าไม่ได้เรียก ffprobe
+    let b = known_info(Path::new("ไม่มี"), &f).unwrap();
+    assert!(Arc::ptr_eq(&a, &b));
+    make("2");
+    let c = known_info(&tools(), &f).unwrap();
+    assert!((c.duration - 2.0).abs() < 0.1, "{}", c.duration);
 }

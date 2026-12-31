@@ -15,6 +15,7 @@ use super::source::{PROBE_TIMEOUT, frame_from};
 use super::timing::first_shown;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::merge::film_fonts::{Depth, film_fonts};
 use crate::vencode::text::size_of;
 
 /// ของทุกชิ้นที่จะรวม
@@ -32,25 +33,68 @@ pub struct Extras {
     pub cover: Option<(PathBuf, &'static str)>,
     /// แทร็กกับไฟล์แนบของต้นทางที่เป็น MKV
     pub own: Option<MkvIds>,
+    /// ฟอนต์ที่ซับ ASS เรียกแต่ต้นฉบับไม่ได้แนบมา (BUGS ข้อ 1509)
+    pub fonts: Vec<PathBuf>,
 }
 
 impl Extras {
     pub fn gather(w: &Work) -> Result<Self, ApplyProblem> {
         let to_mkv = w.video.container.id == "mkv";
+        let own = if to_mkv && w.src.is_mkv() {
+            Some(MkvIds::read(w).map_err(|e| bad(w, e))?)
+        } else {
+            None
+        };
         Ok(Self {
             cover: cover_file(w).map_err(|e| bad(w, e))?,
-            own: if to_mkv && w.src.is_mkv() {
-                Some(MkvIds::read(w).map_err(|e| bad(w, e))?)
-            } else {
-                None
-            },
+            fonts: own.as_ref().map_or_else(Vec::new, |o| lacking_fonts(w, o)),
+            own,
         })
     }
 
     pub fn bytes(&self, w: &Work) -> u64 {
         let cover = self.cover.as_ref().map_or(0, |(p, _)| size_of(p));
-        cover + self.own.as_ref().map_or(0, |o| o.attached_bytes(w))
+        let fonts: u64 = self.fonts.iter().map(|p| size_of(p)).sum();
+        cover + fonts + self.own.as_ref().map_or(0, |o| o.attached_bytes(w))
     }
+}
+
+/// ฟอนต์ที่ต้องฝังเพิ่ม เครื่องอื่นที่ไม่มีฟอนต์นี้จะได้เห็นซับหน้าตาเดียวกัน
+/// หาไม่ได้ไม่ทำให้งานล้ม บอกในผลว่าฟอนต์ไหนไม่ได้ไปด้วย
+fn lacking_fonts(w: &Work, own: &MkvIds) -> Vec<PathBuf> {
+    let subs = own.styled_subs(w);
+    if !w.spec.fonts || subs.is_empty() {
+        return vec![];
+    }
+    let movie = Path::new(&w.src.path);
+    let found = match film_fonts(w.cx.tools, w.cx.work, movie, &subs, Depth::Whole) {
+        Ok(found) => found,
+        Err(why) => {
+            w.note(format!("ไม่รู้ว่าซับ ASS ขาดฟอนต์ไหน {why}"));
+            return vec![];
+        }
+    };
+    let (mut files, mut lost): (Vec<PathBuf>, Vec<String>) = (vec![], vec![]);
+    for hit in found.into_iter().flat_map(|t| t.fonts) {
+        match hit.file.map(PathBuf::from) {
+            Some(f) if !files.contains(&f) => files.push(f),
+            None if !lost.contains(&hit.name) => lost.push(hit.name),
+            _ => {}
+        }
+    }
+    if !files.is_empty() {
+        w.note(format!(
+            "ฝังฟอนต์ที่ซับ ASS ใช้เพิ่มให้ {} ไฟล์ ต้นฉบับไม่ได้แนบมา",
+            files.len()
+        ));
+    }
+    if !lost.is_empty() {
+        w.note(format!(
+            "ซับ ASS ใช้ฟอนต์ {} ซึ่งไม่มีในไฟล์และไม่มีในเครื่องนี้ โปรแกรมเล่นจะใช้ฟอนต์อื่นแทน",
+            lost.join(" และ ")
+        ));
+    }
+    files
 }
 
 fn bad(w: &Work, why: impl Into<String>) -> ApplyProblem {

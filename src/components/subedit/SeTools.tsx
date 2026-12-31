@@ -7,7 +7,7 @@ import InfoTip from "../InfoTip";
 import { CardIcon, Keep, Phr } from "../ui";
 import { IbRedo, IbSave, IbTick, IbUndo, IcClock, IcCollapse, IcExpand, IcFile } from "../icons";
 import { padBusy } from "./PadView";
-import { CHARSETS, ENC_TIP, nameOf } from "./editorParts";
+import { ENC_TIP, charsetLabel, charsetsFor, nameOf } from "./editorParts";
 import type { SeOpen } from "./seCtx";
 import { keyLabel } from "../../lib/keymap";
 
@@ -31,6 +31,7 @@ export default function SeTools({ pg }: { pg: SeOpen }) {
     undoTop,
   } = pg;
   const doc = pg.doc!;
+  const charsets = charsetsFor(doc.enc.charset);
   return (
     <>
       <div className="se-tools" data-se-tools>
@@ -62,8 +63,8 @@ export default function SeTools({ pg }: { pg: SeOpen }) {
             label="รหัสอักษร"
             value={doc.enc.charset}
             display={() => `รหัส ${doc.enc.charset}`}
-            sizes={CHARSETS.map((c) => `รหัส ${c}`)}
-            options={CHARSETS.map((c) => ({ value: c, label: c }))}
+            sizes={charsets.map((c) => `รหัส ${c}`)}
+            options={charsets.map((c) => ({ value: c, label: charsetLabel(c) }))}
             onChange={(c) => {
               if (c !== doc.enc.charset) {
                 if (st.dirty) setSave({ s: "failed", err: "บันทึกหรือเลิกทำการแก้ก่อน แล้วค่อยเปิดด้วยรหัสอื่น ไม่งั้นที่แก้ไว้จะหาย" });

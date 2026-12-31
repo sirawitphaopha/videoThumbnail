@@ -2,6 +2,7 @@
    ไอเดียจากหน้าต่าง OCR ของ Subtitle Edit แถวเลือกตัวอ่านบนสุด ตารางเลข เวลา ภาพ ข้อความ ช่องแก้ข้อความ รายการจุดที่ต้องตรวจ แถบความคืบหน้ากับปุ่มเริ่ม หยุดชั่วคราว
    ของที่ชั้นหนังเพิ่ม ระบบชี้จุดสงสัย (㉝) ตัวช่วยตรวจ ป้ายตำแหน่งบนจอ (⑭) ตรวจทานแบบทีละจุด (⑤ พี่กันเคาะให้มีทั้งสองแบบ สลับได้ จำแบบล่าสุด)
    อ่านอย่างเดียว ไฟล์หนังและไฟล์ซับไม่ถูกแตะ */
+import OcrRestored from "./OcrRestored";
 import type { OcrPageProps } from "./useOcrBase";
 import { useOcrPage } from "./useOcrPage";
 import { OcrAlerts, OcrOtherCard } from "./OcrOther";
@@ -77,6 +78,7 @@ export default function OcrPage(props: OcrPageProps) {
     <section className="card ocr-page" data-ocr-page>
       <EngineRow busy={job.running} dbs={dbs} tess={tess} onDb={() => setDlg("db")} />
       <OcrSum pg={pg} />
+      {job.restored && <OcrRestored n={job.restored.n} at={job.restored.at} busy={job.running} />}
       {view === "one" && done > 0 ? (
         <ReviewOne rows={rows} movie={movie} imgs={imgs} need={need} sel={sel} setSel={setSel} onTeach={teachRow} />
       ) : (

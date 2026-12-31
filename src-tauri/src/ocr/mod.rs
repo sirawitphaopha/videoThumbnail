@@ -18,6 +18,7 @@ pub mod ocrjob;
 pub mod ocrmanual;
 pub mod ocrprep;
 pub mod ocrsrc;
+pub mod ocrwork;
 pub mod ownocr;
 pub mod paddle;
 pub mod paddle_cache;

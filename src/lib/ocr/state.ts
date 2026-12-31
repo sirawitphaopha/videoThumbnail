@@ -36,6 +36,10 @@ export type OcrJob = {
   ff: number;
   kind: OcrSource["kind"] | null;
   rows: OcrRow[];
+  /** จำนวนภาพของซับทั้งไฟล์ รวมที่ลบออกจากงานแล้ว */
+  total: number;
+  /** ผลที่ทำค้างไว้ถูกนำกลับมาตอนเปิด กี่ภาพ เก็บไว้เมื่อไหร่ (keep.ts) */
+  restored: { n: number; at: number } | null;
   opening: boolean;
   openPercent: number;
   openError: string | null;
@@ -131,6 +135,8 @@ export let j: OcrJob = {
   ff: 0,
   kind: null,
   rows: [],
+  total: 0,
+  restored: null,
   opening: false,
   openPercent: 0,
   openError: null,
@@ -157,6 +163,10 @@ export function set(patch: Partial<OcrJob>) {
 }
 export function patchRow(i: number, patch: Partial<OcrRow>) {
   set({ rows: j.rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
+}
+/** ฟังทุกครั้งที่งานเปลี่ยน */
+export function onOcrChange(f: () => void) {
+  subs.add(f);
 }
 export function getOcrJob() {
   return j;

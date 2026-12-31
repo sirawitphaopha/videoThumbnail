@@ -120,6 +120,7 @@ pub fn verify_mkv(
     {
         why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
     }
+    why.extend(cut_short(tools, file, &kept, &ff));
     if why.is_empty() {
         Ok(count(&got))
     } else {
@@ -253,6 +254,7 @@ pub fn verify_mp4(
     {
         why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
     }
+    why.extend(cut_short(tools, file, &kept, &ff));
     if why.is_empty() {
         Ok(count(&got))
     } else {

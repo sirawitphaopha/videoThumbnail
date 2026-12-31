@@ -61,6 +61,8 @@ export function applyTone(id: string) {
   paint();
   try {
     localStorage.setItem(KEY, t.id);
+    // public/first-paint.js อ่านก่อนหน้าโหลดเสร็จ เปิดโทนกลางคืนแล้วไม่แวบสว่าง (BUGS ข้อ 1508)
+    localStorage.setItem("ms.tone.bg", v.canvas);
   } catch {
     /* ที่เก็บของหน้าใช้ไม่ได้ ไม่เป็นไร */
   }

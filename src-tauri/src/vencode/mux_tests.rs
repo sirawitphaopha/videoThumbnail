@@ -43,9 +43,16 @@ fn mkv_to_mkv_carries_everything() {
     assert_eq!(subs(&s), subs(&was));
     assert_eq!(
         (s.chapter_starts.clone(), s.fonts, s.cover),
-        (vec![0.0, 1.0], 1, true)
+        (vec![0.0, 1.0], 2, true)
     );
+    // ฟอนต์ที่สองคือ Arial ที่ซับ ASS ใช้แต่ต้นฉบับไม่ได้แนบมา (BUGS ข้อ 1509)
     let out = Path::new(&r.path);
+    assert!(attached(out, "arial.ttf").is_some(), "{:?}", r.notes);
+    assert!(
+        r.notes.iter().any(|n| n.starts_with("ฝังฟอนต์")),
+        "{:?}",
+        r.notes
+    );
     for name in ["d.ttf", "cover.jpg"] {
         assert_eq!(
             attached(out, name),

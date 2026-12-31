@@ -1440,3 +1440,48 @@ fn cancel_removes_partial() {
     assert_eq!(p.kind, "cancelled");
     assert!(!out.exists(), "ไฟล์ทำค้างต้องถูกลบ");
 }
+
+/// HEVC ใน MP4 ต้องติดป้าย hvc1 เฉพาะสตรีมภาพ ปกกับเสียงไม่โดน และไฟล์จริงอ่านกลับได้ป้ายนั้น (BUGS ข้อ 1505)
+#[test]
+fn hevc_goes_into_mp4_with_the_tag_apple_reads() {
+    let tl = tools();
+    let dir = temp_dir("hvc1");
+    let (movie, cover) = (dir.0.join("หนัง.mkv"), dir.0.join("cover.webp"));
+    let make = |args: &str, out: &Path| {
+        let args = args.split(' ').map(OsString::from).chain([out.into()]);
+        let r = run_tool_timeout(&tl, "ffmpeg", args, Duration::from_secs(60)).unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    };
+    make(
+        "-v error -f lavfi -i testsrc2=size=320x240:rate=25:duration=2 -c:v libx265 -pix_fmt yuv420p",
+        &movie,
+    );
+    make(
+        "-v error -f lavfi -i testsrc2=size=200x300 -frames:v 1",
+        &cover,
+    );
+    let args = [
+        movie.clone().into_os_string(),
+        "--attachment-name".into(),
+        "cover.webp".into(),
+        "--attachment-mime-type".into(),
+        "image/webp".into(),
+        "--add-attachment".into(),
+        cover.into_os_string(),
+    ];
+    run_tool_timeout(&tl, "mkvpropedit", args, Duration::from_secs(60)).unwrap();
+    let m = inspect(&tl, &movie).unwrap();
+    let out = dir.0.join("ใหม่.mp4.partial");
+    let (res, notes) = run(&req(&movie, m.tracks, "mp4"), &HashMap::new(), &out, &dir.0);
+    res.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    let j = ffprobe_json(&tl, &out).unwrap();
+    assert_eq!(j["streams"][0]["codec_tag_string"], "hvc1");
+    assert!(
+        attached_pic_index(&tl, &out).is_some(),
+        "ปก WebP ต้องแปลงแล้วใส่ได้"
+    );
+    assert!(
+        notes.iter().any(|n| n.contains("แปลงเป็น JPEG")),
+        "{notes:?}"
+    );
+}

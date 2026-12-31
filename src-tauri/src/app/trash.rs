@@ -42,7 +42,28 @@ pub fn to_trash(p: &Path) -> Result<(), String> {
     sent.map_err(|e| e.to_string())
 }
 
+/// ตอนเทสไม่ส่งลงถังขยะของเครื่อง เทสรอบหนึ่งทิ้งไฟล์ไว้ในถังของผู้ใช้หลายสิบไฟล์ (BUGS ข้อ 1508 · รายงานตรวจรวมข้อ 78)
+/// ถังจริงมีเทสข้อเดียวที่เรียก real_bin ตรง ๆ แล้วเก็บไฟล์ของตัวเองออก
+#[cfg(test)]
 fn bin(p: &Path) -> Result<(), TrashError> {
+    let gone = if p.is_dir() {
+        std::fs::remove_dir_all(p)
+    } else {
+        std::fs::remove_file(p)
+    };
+    gone.map_err(|e| {
+        let code = e.raw_os_error().unwrap_or_default();
+        TrashError::Os {
+            code,
+            reason: trash_reason(code, p.exists()),
+        }
+    })
+}
+
+#[cfg(not(test))]
+use real_bin as bin;
+
+pub(crate) fn real_bin(p: &Path) -> Result<(), TrashError> {
     match trash::delete(p) {
         Ok(()) if p.exists() => Err(TrashError::StillThere),
         Ok(()) => Ok(()),

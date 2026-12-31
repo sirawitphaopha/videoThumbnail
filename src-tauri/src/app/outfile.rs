@@ -240,6 +240,12 @@ pub fn eta(t0: Instant, pct: f64) -> Option<f64> {
 
 /// ลบไฟล์ชั่วคราวตอนหลุดขอบเขต
 pub struct TempFile(PathBuf);
+impl TempFile {
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
 impl Drop for TempFile {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.0);

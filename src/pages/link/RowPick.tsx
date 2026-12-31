@@ -94,9 +94,11 @@ export default function RowPick(p: RowProps) {
           {r.error}
           {r.conflict && (
             <span className="row8" style={{ marginTop: 6 }}>
-              <button type="button" className={ghost} {...dis} data-link-use onClick={g(() => p.onResolve("use"))}>
-                ใช้ไฟล์ที่มีอยู่
-              </button>
+              {!r.conflictWrongWay && (
+                <button type="button" className={ghost} {...dis} data-link-use onClick={g(() => p.onResolve("use"))}>
+                  ใช้ไฟล์ที่มีอยู่
+                </button>
+              )}
               <button type="button" className={ghost} {...dis} data-link-toapp onClick={g(() => p.onResolve("app"))}>
                 เก็บในโปรแกรมแทน
               </button>

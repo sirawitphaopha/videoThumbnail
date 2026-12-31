@@ -38,6 +38,8 @@ export type LinkJob = {
   resume: boolean;
   /** กำลังอ่านรูปเพื่อจับคู่อัตโนมัติ · ตารางตรวจผลกับหน้าแรกปิดการแก้และการวางรูประหว่างนี้ (AUDIT 12 พ.ย. 2569 ข้อ 10) */
   reading: boolean;
+  /** รูปที่ต้องถอดก่อนถึงรู้ขนาด (HEIC) อ่านไปแล้วกี่รูป · ไม่มีรูปแบบนั้นเป็น null (BUGS ข้อ 1507) */
+  readCount: { done: number; total: number } | null;
 };
 
 const EMPTY: LinkReplyData = { rows: [], imageFolders: [], loose: [], scope: "nocover", waiting: 0 };
@@ -52,6 +54,7 @@ let job: LinkJob = {
   overRow: null,
   resume: false,
   reading: false,
+  readCount: null,
 };
 const subs = new Set<() => void>();
 
@@ -127,6 +130,9 @@ if (inApp) {
   listen<LinkImage>("link-thumb", (e) => {
     thumbQ.set(e.payload.path, e.payload);
     if (!thumbT) thumbT = window.setTimeout(flushThumbs, 80);
+  });
+  listen<{ done: number; total: number }>("link-reading", (e) => {
+    if (job.reading) setLinkJob({ readCount: e.payload });
   });
   listen<LinkProgress>("link-progress", (e) => {
     if (job.run.state === "working") setLinkJob({ run: { state: "working", progress: e.payload } });

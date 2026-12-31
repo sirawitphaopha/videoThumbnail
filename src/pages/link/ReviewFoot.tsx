@@ -17,6 +17,7 @@ export default function ReviewFoot(p: {
   const { ticked, left, busyWhy } = p;
   const job = useLinkJob();
   const { run } = job;
+  const parked = job.reply.parked ?? 0;
   const working = run.state === "working";
   const reading = job.reading && !working;
   // กดหยุดแล้วบอกว่ารับคำสั่ง ปุ่มกดซ้ำไม่ได้จนงานจบ (AUDIT ข้อ 70)
@@ -50,7 +51,14 @@ export default function ReviewFoot(p: {
       ) : (
         <span className="small" style={{ flex: 1, minWidth: 0 }} title="รูปต้นฉบับไม่ถูกแก้ ไฟล์หนังไม่ถูกแตะ" data-link-count>
           บันทึกแล้ว <span className="nw">{COUNT(p.saved)} คู่</span> รอยืนยัน <span className="nw">{COUNT(p.waiting)} คู่</span>{" "}
-          และติ๊กไว้ <span className="nw">{COUNT(ticked)} คู่</span> ปิดโปรแกรมแล้วกลับมาทำต่อได้
+          และติ๊กไว้ <span className="nw">{COUNT(ticked)} คู่</span>{" "}
+          {parked > 0 ? (
+            <span className="nw" data-link-parked title="หนังของคู่พวกนี้ไม่อยู่บนชั้นตอนนี้ เรื่องกลับมาแล้วคู่กับค่าครอปกลับมาเอง">
+              พักไว้ {COUNT(parked)} คู่รอหนังกลับมา
+            </span>
+          ) : (
+            "ปิดโปรแกรมแล้วกลับมาทำต่อได้"
+          )}
         </span>
       )}
       <span className="row8" style={{ flexWrap: "nowrap" }}>

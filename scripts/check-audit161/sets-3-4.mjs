@@ -223,7 +223,7 @@ T[80] = async (p, check) => {
     p,
     "/src/pages/av/useAvSummary.ts",
     `
-    const t = (convert, extra = {}) => ({ duration: 1000, channels: 6, rate: 48000, bytes: 500e6, bitrate: null, convert, ...extra });
+    const t = (convert, extra = {}) => ({ duration: 1000, codec: "pcm_s24le", bits: 24, channels: 6, rate: 48000, bytes: 500e6, bitrate: null, convert, ...extra });
     return { flac: m.convBytes(t({ codec: "flac", channels: 2, rate: 48000, p: {} })), opus: m.convBytes(t({ codec: "opus", p: { bitrate: 160 } })),
       nob: m.convBytes(t({ codec: "aac", p: {} })), speed: m.convBytes(t({ codec: "opus", speed: [25, 24], p: { bitrate: 160 } })),
       none: m.convBytes(t(null)), raw: m.rawBytes(t(null, { bytes: null, bitrate: 640000 })) };`,
@@ -274,7 +274,7 @@ T[82] = async (p, check) => {
   const src = await SRC("src/pages/av/useAvSummary.ts");
   check(
     "82 ปกนอนใน MP4 ไม่นับเป็นของเปลี่ยนในแถบสรุป",
-    src.includes(`(output !== "mp4" && covers.cover_land.mode !== "keep")`) && src.includes("|| coverCounts ||"),
+    src.includes(`(output !== "mp4" && covers.cover_land.mode !== "keep")`) && /\|\|\s*coverCounts \|\|/.test(src),
   );
   await clickText(p, "MKV (แนะนำ)");
   await wait(p, 300);

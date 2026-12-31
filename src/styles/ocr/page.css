@@ -463,6 +463,26 @@
   min-width: 0;
   text-align: left;
 }
+/* ตัวอักษรที่ตัวช่วยอ่านต่างจากตัวหลัก (HelperText.tsx) */
+.ocr-diff {
+  color: var(--txt);
+  font-weight: 600;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ocr-diff mark {
+  background: var(--warn);
+  color: #3a2a08;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.ocr-diff del {
+  color: var(--bad-ink);
+  background: var(--bad-soft);
+  border-radius: 3px;
+  padding: 0 2px;
+}
 .ocr-otherl {
   white-space: nowrap;
   flex: none;

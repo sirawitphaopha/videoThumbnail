@@ -407,6 +407,10 @@ pub fn font_info(path: String) -> Result<FontFile, String> {
 #[path = "fonts_tests.rs"]
 mod tests;
 
+/// เก็บฟอนต์ที่ซับใช้ไว้ข้างไฟล์ซับ (BUGS ข้อ 1509)
+#[path = "fonts_collect.rs"]
+pub mod collect;
+
 /// อ่านไฟล์ฟอนต์ (แยกไฟล์ BUGS ข้อ 977.6)
 #[path = "fonts_read.rs"]
 mod read;

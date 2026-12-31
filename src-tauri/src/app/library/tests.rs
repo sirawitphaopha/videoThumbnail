@@ -57,7 +57,7 @@ fn scan_result_keeps_checks_finished_during_scan() {
         mv("b", "unchecked", None),
         mv("c", "changed", Some(50)),
     ];
-    keep_newer_checks(&mut scanned, &before, &now);
+    keep_changes_made_during_scan(&mut scanned, &before, &now);
     assert_eq!(scanned[1].status, "bad", "ผลตรวจที่เสร็จระหว่างอ่านต้องไม่โดนทับ");
     assert_eq!(scanned[1].sha256.as_deref(), Some("h200"));
     assert_eq!(
@@ -89,7 +89,7 @@ fn scan_result_keeps_own_edits_made_during_scan() {
             ..mv("b", 2500, "บี")
         },
     ];
-    keep_newer_checks(&mut scanned, &before, &now);
+    keep_changes_made_during_scan(&mut scanned, &before, &now);
     assert_eq!(
         (scanned[0].size, scanned[0].sha256.as_deref()),
         (1100, Some("ใหม่")),
@@ -412,4 +412,48 @@ fn failed_own_edit_is_not_marked_ok() {
         ("bad".to_string(), false),
         "เสียหายคงเสียหาย"
     );
+}
+
+/// กดดาวระหว่างอ่านโฟลเดอร์ ได้ทั้งดาวใหม่และข้อมูลไฟล์ที่เพิ่งอ่าน (BUGS ข้อ 1505)
+#[test]
+fn stars_given_during_scan_keep_fresh_file_facts() {
+    let mv = |id: &str, size: u64, rating: u8| Movie {
+        id: id.into(),
+        path: format!(
+            r"D:\หนัง\{}.mkv",
+            if id == "เลขใหม่" {
+                "ข"
+            } else {
+                id
+            }
+        ),
+        size,
+        rating,
+        ..Default::default()
+    };
+    let before = vec![mv("ก", 1000, 0), mv("ข", 1000, 0)];
+    let now = vec![mv("ก", 1000, 5), mv("ข", 1000, 4)];
+    // ไฟล์ ก เปลี่ยนนอกโปรแกรม · ข ถูกรวมเสียงแล้วเลขประจำไฟล์เปลี่ยน
+    let mut scanned = vec![mv("ก", 2500, 0), mv("เลขใหม่", 3000, 0)];
+    keep_changes_made_during_scan(&mut scanned, &before, &now);
+    assert_eq!((scanned[0].size, scanned[0].rating), (2500, 5));
+    assert_eq!(
+        (scanned[1].id.as_str(), scanned[1].size, scanned[1].rating),
+        ("เลขใหม่", 3000, 4)
+    );
+}
+
+/// ตรวจเสร็จกับกดดาวในรอบอ่านเดียวกัน ต้องได้ทั้งสองอย่าง
+#[test]
+fn a_check_and_a_star_during_the_same_scan_both_stay() {
+    let mv = |rating: u8, at: Option<i64>| Movie {
+        id: "ก".into(),
+        rating,
+        check: at.map(|at| serde_json::json!({ "at": at })),
+        ..Default::default()
+    };
+    let mut scanned = vec![mv(0, None)];
+    keep_changes_made_during_scan(&mut scanned, &[mv(0, None)], &[mv(3, Some(200))]);
+    assert_eq!(scanned[0].rating, 3);
+    assert!(scanned[0].check.is_some());
 }

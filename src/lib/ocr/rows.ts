@@ -1,6 +1,7 @@
 /* บรรทัดของงาน OCR เปิดซับรูป ตั้งค่า แก้ข้อความ คำที่จำไว้ ชื่อเขียนสองแบบ
    แยกจาก ocrJob.ts ตอนแบ่งไฟล์ (BUGS ข้อ 841) เนื้อโค้ดเดิม */
 import { ocrApi, type OcrCfg, type OcrReason, type OcrSource } from "../api";
+import { takeKept } from "./keep";
 import { CFG_KEY, PROMPT_KEY, type OcrRow, j, patchRow, set } from "./state";
 
 // ---------------------------------------------------------------- เปิดซับรูป
@@ -26,6 +27,8 @@ export async function openSource(path: string, ff = 0) {
     ff,
     kind: null,
     rows: [],
+    total: 0,
+    restored: null,
     opening: true,
     openPercent: 0,
     openError: null,
@@ -39,7 +42,19 @@ export async function openSource(path: string, ff = 0) {
   try {
     const src = await ocrApi.source(path, ff);
     if (j.path !== path || j.ff !== ff) return;
-    set({ kind: src.kind, rows: rowsOf(src), opening: false, openPercent: 100 });
+    const fresh = rowsOf(src);
+    const kept = await takeKept(path, ff, fresh);
+    if (j.path !== path || j.ff !== ff) return;
+    const rows = kept?.rows ?? fresh;
+    set({
+      kind: src.kind,
+      rows,
+      total: fresh.length,
+      restored: kept && { n: rows.filter((r) => r.state === "done").length, at: kept.at },
+      opening: false,
+      openPercent: 100,
+    });
+    if (kept) void refreshNames();
   } catch (e) {
     if (j.path === path && j.ff === ff) set({ opening: false, openError: String(e) });
   }

@@ -23,7 +23,19 @@ import type { CropChoice } from "../components/CropDialog";
 /** แถวในตารางแทร็ก · key ไม่ซ้ำตลอดหน้า · base = ค่าตอนเปิดไฟล์ ใช้ดูว่าแก้อะไรไปแล้ว */
 export type AvTrack = MergeTrack & {
   key: string;
-  base: Pick<MergeTrack, "lang" | "name" | "default" | "delay" | "keep">;
+  base: Pick<
+    MergeTrack,
+    | "lang"
+    | "name"
+    | "default"
+    | "delay"
+    | "keep"
+    | "forced"
+    | "hearingImpaired"
+    | "visualImpaired"
+    | "commentary"
+    | "original"
+  >;
   /** ไฟล์ที่เพิ่ม · ดีเลย์มาจากชื่อไฟล์ */
   delayFromName?: number | null;
   longerBy?: number | null;
@@ -119,7 +131,7 @@ export function trackFrom(t: MergeTrack, extra: Partial<AvTrack> = {}): AvTrack 
   return {
     ...t,
     key: nextKey(),
-    base: { lang: t.lang, name: t.name, default: t.default, delay: t.delay, keep: t.keep },
+    base: { ...t },
     ...extra,
   };
 }

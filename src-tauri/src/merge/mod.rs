@@ -91,6 +91,13 @@ pub use args::*;
 pub mod inspect;
 pub use inspect::*;
 
+pub mod film_fonts;
+#[cfg(test)]
+use film_fonts::missing_fonts;
+
+mod verify_length;
+use verify_length::cut_short;
+
 mod tracks;
 pub use tracks::*;
 

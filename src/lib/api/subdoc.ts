@@ -5,7 +5,8 @@ import { forgetSubText } from "./subs";
 /* ตัวอ่านเขียนซับของหน้าแก้ซับ (แผนหน้าแก้ซับ ขั้น 1 · subdoc.rs) · เวลาเป็นมิลลิวินาทีตามไฟล์
    raw กับ pre คือข้อความเดิมจากไฟล์ ส่งกลับไปตามเดิมห้ามแก้ ฝั่ง Rust ใช้เทียบว่าบรรทัดไหนไม่ได้แก้ แล้วเขียนข้อความเดิมกลับทุกไบต์ */
 export type SubRaw = { t: string; e: string };
-export type SubEnc = { charset: "UTF-8" | "UTF-16LE" | "UTF-16BE" | "TIS-620" | "Windows-1252"; bom: boolean };
+/** charset ชื่อรหัสแบบ WHATWG หรือ TIS-620 */
+export type SubEnc = { charset: string; bom: boolean };
 export type SubStyle = { id: number; fields: string[]; pre: SubRaw[]; raw: SubRaw[] };
 export type SubEvent = {
   id: number;
@@ -120,6 +121,9 @@ export const subDocApi = {
     }),
   convert: (doc: SubDoc, to: "srt" | "ass", playRes?: [number, number]) =>
     call<{ doc: SubDoc; lost: SubLost[] }>("subdoc_convert", { doc, to, playRes: playRes ?? null }),
+  /** คัดลอกฟอนต์ที่ซับ ASS ใช้ไปโฟลเดอร์ fonts ข้างไฟล์ซับ · lost ฟอนต์ที่หาไฟล์ไม่เจอ */
+  collectFonts: (path: string, movie: string | null) =>
+    call<{ files: number; lost: string[] }>("sub_fonts_collect", { path, movie }),
   freeName: (path: string) => call<string>("subdoc_free_name", { path }),
   render: (doc: SubDoc) => call<string>("subdoc_render", { doc }),
   /** ขนาดกับเวลาแก้ของไฟล์ · หาไม่เจอ [0, 0] (เทียบหนังก่อนใส่ซับกลับ R3) */

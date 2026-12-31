@@ -109,51 +109,30 @@ pub async fn link_confirm(app: AppHandle, which: String) -> Result<ConfirmResult
                     title: row.title.clone(),
                 },
             );
-            let Some(m) = lib
-                .movies
-                .lock_strict()?
-                .iter()
-                .find(|m| &m.id == id)
-                .cloned()
-            else {
-                continue;
-            };
             let how = row.store_override.clone().unwrap_or_else(|| mode.clone());
-            let result = apply_row(&env, &m, &row, &how);
-            let mut d = store.data.lock_strict()?;
-            let Some(r) = d.rows.iter_mut().find(|r| &r.id == id) else {
-                continue;
-            };
-            match result {
-                Ok(covers) => {
-                    r.status = "saved".into();
-                    r.ticked = false;
-                    r.error = None;
-                    r.conflict = None;
-                    r.store_override = None;
-                    r.prev = None;
-                    drop(d);
-                    let mut gone = vec![];
-                    let up = lib.update_movie(id, |x| gone = merge_covers(x, covers));
-                    if let Some(up) = up {
-                        let _ = app.emit("movie-updated", &up);
-                    }
-                    // จดคลังก่อนเอาของเก่าออก ไฟดับตรงกลางคลังจะไม่ชี้ไฟล์ที่ลงถังขยะไปแล้ว
-                    lib.save()?;
-                    for g in &gone {
-                        if let Some(n) = remove_cover(g) {
-                            notes.push(n);
-                        }
-                    }
+            let result = confirm_one(&env, &lib, &row, &how);
+            match &result {
+                Ok((up, _)) => {
+                    let _ = app.emit("movie-updated", up);
                     done += 1;
                 }
-                Err(e) => {
-                    r.error = Some(e.msg);
-                    r.conflict = e.conflict;
-                    r.ticked = true;
-                    drop(d);
-                    failed += 1;
+                Err(_) => failed += 1,
+            }
+            {
+                let mut d = store.data.lock_strict()?;
+                // เลขของแถวเปลี่ยนตามหนังได้ระหว่างเขียนรูป หาจากที่อยู่ด้วย
+                if let Some(r) = d
+                    .rows
+                    .iter_mut()
+                    .find(|r| &r.id == id || r.movie.eq_ignore_ascii_case(&row.movie))
+                {
+                    settle_row(r, result.as_ref().err());
                 }
+            }
+            if let Ok((_, gone)) = result {
+                // จดคลังก่อนเอาของเก่าออก ไฟดับตรงกลางคลังจะไม่ชี้ไฟล์ที่ลงถังขยะไปแล้ว
+                lib.save()?;
+                notes.extend(gone.iter().filter_map(remove_cover));
             }
             // จดทุกคู่ โปรแกรมดับกลางทางคู่ที่ทำแล้วไม่กลับไปรออีก
             store.save()?;
@@ -212,6 +191,9 @@ pub async fn link_resolve(app: AppHandle, id: String, how: String) -> Result<Lin
             .find(|r| r.id == id)
             .and_then(|r| r.conflict.clone())
             .ok_or("แถวนี้ไม่มีชื่อชน")?;
+        if how == "use" && wrong_way(Path::new(&conflict)) {
+            return Err("ไฟล์ที่มีอยู่เป็นรูปคนละแนวกับช่องนี้ ใช้แทนไม่ได้  เลือกเก็บในโปรแกรมแทน".into());
+        }
         let existing = if how == "use" {
             Some(pick_of(&d, &conflict)?)
         } else {
@@ -232,6 +214,7 @@ pub async fn link_resolve(app: AppHandle, id: String, how: String) -> Result<Lin
                 r.store_override = Some("app".into());
             }
             r.conflict = None;
+            r.conflict_wrong_way = false;
             r.error = None;
         }
         store.save()?;

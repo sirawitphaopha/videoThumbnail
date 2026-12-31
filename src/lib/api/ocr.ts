@@ -3,6 +3,7 @@
 import type { SubDoc } from "./subdoc";
 import { forgetSubImages, type SubImgTime } from "./subs";
 import { call } from "./core";
+import type { OcrKept } from "../ocr/keep";
 
 /* ---------- OCR ซับรูป (แผน OCR ขั้น 1 กับขั้น 10 · ocrsrc.rs ocrjob.rs suspect.rs) ---------- */
 /** ภาพหนึ่งบรรทัดของ OCR · an ตำแหน่งแบบ ASS 1–9 (2 คือกลางล่าง) */
@@ -290,6 +291,13 @@ export const ocrApi = {
   vobsubRecolor: (path: string, ff: number, colors: [number, number, number, number][] | null) =>
     call<SubImgTime[]>("ocr_vobsub_recolor", { path, ff, colors }).finally(() => forgetSubImages(path, ff)),
   /** ลบภาพลำดับที่ระบุออกจากงาน OCR */
+  /** ผล OCR ที่ทำค้างไว้ของซับนี้ (ocrwork.rs · เนื้อในอยู่ lib/ocr/keep.ts) */
+  workSave: (path: string, ff: number, work: OcrKept) =>
+    call<void>("ocr_work_save", { path, ff, work: JSON.stringify(work) }),
+  workLoad: async (path: string, ff: number) => {
+    const work = await call<string | null>("ocr_work_load", { path, ff });
+    return work == null ? null : (JSON.parse(work) as OcrKept);
+  },
   removeItems: (idx: number[]) => call<void>("ocr_remove_items", { idx }),
   exportFormats: () => call<OcrExpFormat[]>("ocr_export_formats"),
   exportPreview: (req: OcrExpReq) => call<string>("ocr_export_preview", { req }),

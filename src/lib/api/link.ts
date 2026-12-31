@@ -35,6 +35,8 @@ export type LinkRow = {
   error: string | null;
   prev: unknown | null;
   conflict: string | null;
+  /** ไฟล์ที่ชนเป็นรูปคนละแนวกับช่อง ใช้แทนไม่ได้ */
+  conflictWrongWay?: boolean;
   storeOverride: string | null;
   touched?: boolean;
 };
@@ -44,6 +46,8 @@ export type LinkReplyData = {
   loose: string[];
   scope: "nocover" | "all";
   waiting: number;
+  /** คู่ที่พักไว้รอหนังกลับขึ้นชั้น */
+  parked?: number;
 };
 export type LinkImage = {
   path: string;

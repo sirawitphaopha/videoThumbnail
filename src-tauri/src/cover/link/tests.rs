@@ -925,6 +925,54 @@ fn migrate_app_to_beside_copy_keeps_cover() {
     }
 }
 
+/// ย้ายที่เก็บครบทุกคู่ จับคู่อย่างเดียว ในโปรแกรม ข้างหนัง ข้างหนังพร้อมสำเนา · ปกต้องไม่หายไม่ว่าย้ายสำเร็จหรือไม่ (รายงานตรวจรวมข้อ 78)
+#[test]
+fn every_pair_of_stores_keeps_the_cover() {
+    let ways = [
+        ("link", false),
+        ("app", false),
+        ("beside", false),
+        ("beside", true),
+    ];
+    for (from, had_copy) in ways {
+        for (to, want_copy) in ways {
+            for gone_src in [false, true] {
+                let way = format!("{from}{had_copy}-{to}{want_copy}-{gone_src}");
+                if (from, had_copy) == (to, want_copy) || (from == "link" && gone_src) {
+                    continue;
+                }
+                let Some(l) = lab(&way) else { return };
+                let env = |also_app| WriteEnv {
+                    also_app,
+                    ..l.env()
+                };
+                let mut m = l.mv();
+                let cov = apply_row(&env(had_copy), &m, &l.row(), from).unwrap();
+                merge_covers(&mut m, cov);
+                if gone_src {
+                    fs::remove_file(&l.tall).unwrap();
+                    fs::remove_file(&l.wide).unwrap();
+                }
+                let (bad, _, notes) = migrate_mem(&env(want_copy), &mut m, to, want_copy);
+                covers_alive(&m);
+                if gone_src && to == "link" {
+                    // ไม่มีรูปต้นฉบับให้ชี้ ไฟล์ปกที่โปรแกรมทำไว้คือตัวสุดท้าย
+                    assert!(m.linked.iter().all(|c| c.file.is_some()), "{way} {notes:?}");
+                    continue;
+                }
+                assert!(!bad, "{way} {notes:?}");
+                assert!(
+                    m.linked
+                        .iter()
+                        .all(|c| c.store == to && c.app_copy.is_some() == want_copy),
+                    "{way} {:?}",
+                    m.linked
+                );
+            }
+        }
+    }
+}
+
 /// ต้นเหตุเดียวกับข้อ 1 ทางที่ลบถาวร · เขียนข้างไฟล์หนังไม่ได้ ห้ามลบไฟล์ในโปรแกรมที่มีอยู่ก่อนแล้ว
 /// และช่องหลังล้ม การเก็บกวาดห้ามลบไฟล์ที่ปกเดิมใช้เป็นสำเนาในโปรแกรม
 #[test]

@@ -28,7 +28,7 @@ use crate::app::store::SettingsStore;
 pub const MERGE_GAP: f64 = 5.0;
 
 /// ความยาวที่หัวไฟล์บอกเชื่อได้เฉพาะชนิดนี้ · TS M2TS MPG VOB บอกแบบประมาณ ห้ามใช้ตัดสินว่าขาดท้าย (TECH-REVIEW ข้อ 13)
-const RELIABLE_LENGTH: [&str; 7] = ["mkv", "webm", "mp4", "mov", "m4v", "avi", "flv"];
+const RELIABLE_LENGTH: [&str; 4] = ["mkv", "mp4", "avi", "flv"];
 
 /// ภาพเสียงจบก่อนความยาวที่หัวไฟล์บอกเกินนี้ (วินาที) = ขาดท้าย
 const TAIL_TOLERANCE: f64 = 2.0;

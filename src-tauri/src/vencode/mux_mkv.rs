@@ -11,6 +11,7 @@ use super::source::{PROBE_TIMEOUT, TrackTag};
 use super::tracks::AudioOut;
 use crate::app::frameserver::is_script;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
+use crate::subtitle::fonts::mime_of;
 
 fn millis(shift: f64) -> i64 {
     (shift * 1000.0).round() as i64
@@ -72,6 +73,21 @@ impl MkvIds {
     fn wanted(&self, w: &Work) -> impl Iterator<Item = &(u64, u64)> {
         let images = self.images.iter().filter(|_| w.spec.cover);
         images.chain(self.files.iter().filter(|_| w.spec.fonts))
+    }
+
+    /// เลขของซับ ASS ที่ผู้ใช้เอาไปทั้งสไตล์
+    pub fn styled_subs(&self, w: &Work) -> Vec<u64> {
+        let kept = |stream: u64| {
+            w.tracks.subs.iter().any(|s| {
+                s.src.stream == stream
+                    && s.codec == "copy"
+                    && matches!(s.src.codec.as_str(), "ass" | "ssa")
+            })
+        };
+        let all = w.src.subs.iter().zip(&self.subs);
+        all.filter(|(s, _)| kept(s.stream))
+            .map(|(_, id)| *id)
+            .collect()
     }
 
     pub fn attached_bytes(&self, w: &Work) -> u64 {
@@ -180,6 +196,10 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
         a.extend(["--attachment-name".into(), format!("cover.{ext}")]);
         a.extend(["--attachment-mime-type".into(), (*mime).into()]);
         a.extend(["--attach-file".into(), path.to_string_lossy().to_string()]);
+    }
+    for font in &p.extras.fonts {
+        a.extend(["--attachment-mime-type".into(), mime_of(font).into()]);
+        a.extend(["--attach-file".into(), font.to_string_lossy().to_string()]);
     }
     a.extend(["--track-order".into(), order.join(",")]);
     a

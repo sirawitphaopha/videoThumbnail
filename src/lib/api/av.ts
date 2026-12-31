@@ -280,6 +280,9 @@ export const mergeApi = {
   addFile: (path: string, movieDuration: number | null, view?: boolean) =>
     call<AddedFile>("merge_add_file", { path, movieDuration, view: view ?? null }),
   /** ฟอนต์ที่ซับเรียกแต่หนังยังไม่มี ทั้งที่หาเจอในเครื่องและหาไม่เจอ (ใส่ซับกลับเข้าหนัง BUGS ข้อ 114) */
+  /** ฟอนต์ที่ขาดของซับ ASS ในหนัง ทีละแทร็ก · whole อ่านซับทั้งเรื่อง ไม่ใช่แค่หัว */
+  filmFonts: (movie: string, whole: boolean) =>
+    call<{ tid: number; fonts: FontHit[] }[]>("merge_film_fonts", { movie, whole }),
   remuxFonts: (movie: string, text: string) => call<FontHit[]>("remux_fonts", { movie, text }),
   /** ไม่สำเร็จ promise ล้มพร้อม ApplyProblem · ความคืบหน้ามาทางเหตุการณ์ merge-progress */
   apply: (req: MergeReq) => call<MergeResult>("merge_apply", { req }),

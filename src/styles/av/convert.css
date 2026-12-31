@@ -516,6 +516,19 @@
 .fontrow:first-of-type {
   border-top: 0;
 }
+/* ป้ายของแทร็ก ช่องติ๊กอยู่กลางบรรทัดเดียวกับข้อความ */
+.avfield[data-flags] .chk {
+  align-items: center;
+}
+/* หน้าต่างถามเมื่อหาฟอนต์ของซับไม่เจอ (FontAsk.tsx) */
+.fontask {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.fontask > div + div:last-child {
+  margin-top: 6px;
+}
 .fontrow .chk {
   align-items: center;
 }

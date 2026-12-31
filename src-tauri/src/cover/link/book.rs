@@ -1,0 +1,97 @@
+//! จดปกที่เพิ่งเขียนลงคลัง และเอาไฟล์ออกให้หมดเมื่อคลังไม่รับ (BUGS ข้อ 1505 · รายงานตรวจรวมข้อ 63)
+//! เลขประจำไฟล์ของหนังเปลี่ยนได้ระหว่างเขียนรูป เช่นงานรวมเสียงจบแล้วคลังอ่านใหม่ จึงหาจากที่อยู่ซ้ำเมื่อเลขไม่เจอ
+use super::*;
+use crate::app::lock::LockExt;
+
+/// หนังของแถว ตามเลขก่อน แล้วค่อยที่อยู่ · ใช้ตัวนี้ทุกที่ที่ต้องหาหนังจากแถวหรืองานที่เริ่มไว้ก่อนหน้า
+pub(crate) fn find_movie<'a>(movies: &'a [Movie], id: &str, path: &str) -> Option<&'a Movie> {
+    movies.iter().find(|m| m.id == id).or_else(|| {
+        movies
+            .iter()
+            .find(|m| !path.is_empty() && m.path.eq_ignore_ascii_case(path))
+    })
+}
+
+/// ใส่ปกที่เขียนเสร็จลงคลัง ได้หนังที่จดแล้วกับปกเก่าที่ถูกแทน · หนังไม่อยู่ในคลังแล้ว คืนปกมาให้เอาไฟล์ออก
+pub(crate) fn book(
+    lib: &LibraryStore,
+    id: &str,
+    path: &str,
+    covers: Vec<LinkedCover>,
+) -> Result<(Movie, Vec<LinkedCover>), Vec<LinkedCover>> {
+    let Ok(mut movies) = lib.movies.lock_strict() else {
+        return Err(covers);
+    };
+    let Some(now) = find_movie(&movies, id, path).map(|m| m.id.clone()) else {
+        return Err(covers);
+    };
+    let Some(m) = movies.iter_mut().find(|m| m.id == now) else {
+        return Err(covers);
+    };
+    let gone = merge_covers(m, covers);
+    Ok((m.clone(), gone))
+}
+
+/// เอาไฟล์ของปกที่เพิ่งเขียนรอบนี้ออก · ไฟล์ที่ปกเดิมของหนังใช้อยู่ช่องไหนก็ตามห้ามลบ
+/// ไฟล์ในโปรแกรมชื่อตามค่า hash ไฟล์หลักใหม่อาจเป็นสำเนาเดิม (AUDIT 12 พ.ย. 2569 ข้อ 1)
+pub(crate) fn undo_written(before: &[LinkedCover], written: &[LinkedCover]) {
+    let in_use = |p: &str| before.iter().any(|o| uses(o, p));
+    for c in written {
+        let main = c.file.as_deref().filter(|_| c.owned);
+        for f in main.into_iter().chain(c.app_copy.as_deref()) {
+            if !in_use(f) {
+                let _ = fs::remove_file(f);
+            }
+        }
+        let same_thumb = |o: &LinkedCover| same_file(Path::new(&o.thumb), Path::new(&c.thumb));
+        if !before.iter().any(same_thumb) {
+            let _ = fs::remove_file(&c.thumb);
+        }
+    }
+}
+
+/// เขียนปกของหนึ่งแถวแล้วจดลงคลัง ได้หนังที่จดแล้วกับปกเก่าที่ถูกแทน
+/// หนังหายจากคลังก่อนหรือระหว่างเขียนรูป นับว่าไม่สำเร็จและไม่ทิ้งไฟล์ค้าง · เดิมขึ้นว่าบันทึกแล้วทั้งที่ชั้นวางไม่มีปก (BUGS ข้อ 1505)
+pub(crate) fn confirm_one(
+    env: &WriteEnv,
+    lib: &LibraryStore,
+    row: &Row,
+    how: &str,
+) -> Result<(Movie, Vec<LinkedCover>), CoverProblem> {
+    let gone_away = || CoverProblem {
+        msg: "หนังเรื่องนี้ไม่อยู่บนชั้นแล้ว จึงยังไม่ได้ใส่ปก  รอเรื่องกลับขึ้นชั้นแล้วกดยืนยันอีกครั้ง".into(),
+        conflict: None,
+    };
+    let m = find_movie(&lib.movies.lock_peek(), &row.id, &row.movie)
+        .cloned()
+        .ok_or_else(gone_away)?;
+    let covers = apply_row(env, &m, row, how)?;
+    book(lib, &m.id, &m.path, covers).map_err(|written| {
+        undo_written(&m.linked, &written);
+        gone_away()
+    })
+}
+
+/// ผลยืนยันลงแถว · สำเร็จปิดแถว ไม่สำเร็จค้างไว้พร้อมเหตุผล
+pub(crate) fn settle_row(r: &mut Row, problem: Option<&CoverProblem>) {
+    if let Some(e) = problem {
+        r.error = Some(e.msg.clone());
+        r.conflict.clone_from(&e.conflict);
+        r.conflict_wrong_way = e
+            .conflict
+            .as_deref()
+            .is_some_and(|f| wrong_way(Path::new(f)));
+        r.ticked = true;
+    } else {
+        r.status = "saved".into();
+        r.ticked = false;
+        r.error = None;
+        r.conflict = None;
+        r.store_override = None;
+        r.prev = None;
+    }
+}
+
+#[cfg(test)]
+#[path = "book_tests.rs"]
+mod tests;

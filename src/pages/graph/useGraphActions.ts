@@ -109,7 +109,7 @@ export function useGraphActions(c: G3) {
     const o = settings?.graphImg ?? GRAPH_IMG_DEFAULT;
     const vName = VIEWS.find(([k]) => k === view)?.[1] ?? "กราฟเสียง",
       base = fileName.replace(/\.[^.]+$/, "");
-    const where = await imgTarget(path, imgName(base, vName, o), o);
+    const where = await imgTarget(path, imgName(path, [base], vName, o), o);
     if (!where) return;
     setSaving(true);
     try {

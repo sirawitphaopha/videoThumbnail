@@ -18,6 +18,17 @@ import { IbEye } from "../../components/icons";
 import { COUNT, baseName, isImagePath } from "./linkUtil";
 import ReviewTable from "./ReviewTable";
 
+/** อ่านไปแล้วกี่รูป เฉพาะรูปที่ต้องถอดก่อนถึงรู้ขนาด (HEIC) · รูปชนิดอื่นอ่านเสร็จในพริบตา ไม่ขึ้นตัวเลข */
+function ReadCount() {
+  const n = useLinkJob().readCount;
+  if (!n) return null;
+  return (
+    <span className="nw" data-link-readcount>
+      {COUNT(n.done)} จาก {COUNT(n.total)} รูป
+    </span>
+  );
+}
+
 export default function LinkPage() {
   const job = useLinkJob();
   const toast = useToast();
@@ -25,7 +36,7 @@ export default function LinkPage() {
   const [summary, setSummary] = useState<AutoSummary | null>(null);
   // กำลังอ่านรูปอยู่ในสถานะกลาง ตารางตรวจผลเห็นด้วย (AUDIT ข้อ 10)
   const reading = job.reading;
-  const setReading = (v: boolean) => setLinkJob({ reading: v });
+  const setReading = (v: boolean) => setLinkJob({ reading: v, readCount: null });
   const [summarySec, setSummarySec] = useState(0);
   const { movies } = useLibrary();
   // ไม่นับเรื่องที่ไดรฟ์ถอดออกอยู่ ตัวจับคู่ฝั่ง Rust ข้ามเรื่องพวกนี้ (AUDIT ข้อ 75)
@@ -229,7 +240,9 @@ export default function LinkPage() {
             })}
           >
             {reading ? (
-              <b>กำลังอ่านรูปเพื่อจับคู่ อ่านเสร็จแล้วค่อยเพิ่มรูปอีก</b>
+              <b>
+                กำลังอ่านรูปเพื่อจับคู่ <ReadCount /> อ่านเสร็จแล้วค่อยเพิ่มรูปอีก
+              </b>
             ) : over ? (
               <b>ปล่อยเมาส์เพื่อเพิ่มรูป</b>
             ) : badDrop ? (
@@ -331,7 +344,9 @@ export default function LinkPage() {
           <div className="stat info" data-link-reading>
             <CardIcon kind="info" />
             <div>
-              <b>กำลังอ่านรูปและเทียบชื่อ…</b>
+              <b>
+                กำลังอ่านรูปและเทียบชื่อ <ReadCount />…
+              </b>
             </div>
           </div>
         )}

@@ -178,6 +178,9 @@ fn mp4_args(job: &ApplyJob, kept: &[&StreamInfo]) -> Vec<OsString> {
             .iter()
             .map(OsString::from),
     );
+    a.extend(crate::app::streams::mp4_tags(
+        kept.iter().map(|s| s.codec.as_str()),
+    ));
     a.push(format!("-disposition:v:{nvideo}").into());
     a.push("attached_pic".into());
     a.extend(

@@ -70,3 +70,30 @@ fn check_flag_uses_running_guard() {
             && !src.contains("RUNNING.store(false")
     );
 }
+
+/// ไฟล์ดีที่ตั้งนามสกุลผิดต้องไม่ขึ้นว่าเสีย และบอกว่าข้างในเป็นอะไร (BUGS ข้อ 1506)
+#[test]
+fn a_good_file_with_the_wrong_name_is_not_broken() {
+    let dir = crate::app::testkit::TempDir::new("wrong-name");
+    let mp4 = |name: &str| {
+        let mut b = vec![0, 0, 0, 16];
+        b.extend(b"ftypisom\0\0\0\0");
+        b.extend([0, 0, 0, 8]);
+        b.extend(b"moov");
+        let f = dir.path().join(name);
+        std::fs::write(&f, b).unwrap();
+        f
+    };
+    let (odd, right) = (mp4("หนัง.mkv"), mp4("หนัง.mov"));
+    assert_eq!(structure(&odd).unwrap(), Structure::Complete);
+    assert!(wrong_name(&odd).unwrap().contains("ข้างในซึ่งเป็น MP4"));
+    assert_eq!(wrong_name(&right), None, "mov กับ mp4 ข้างในแบบเดียวกัน");
+    let junk = dir.path().join("ขยะ.mkv");
+    std::fs::write(&junk, [7u8; 400]).unwrap();
+    assert!(matches!(structure(&junk).unwrap(), Structure::Broken(_)));
+    let o = quick(&odd, None, false, &|_| {}, &|| false)
+        .unwrap()
+        .unwrap();
+    assert_eq!(o.result, "ok");
+    assert!(o.summary.contains(".mkv ไม่ตรง"), "{}", o.summary);
+}

@@ -1,4 +1,17 @@
 {
+  "src-tauri/src/subtitle/fonts.rs": {
+    "say": [
+      "อ่านว่าซับ ASS ใช้ฟอนต์อะไรบ้าง ตัวหนาหรือเอียง แล้วหาไฟล์ฟอนต์จากข้างซับและในเครื่อง"
+    ],
+    "words": 1521,
+    "kids": 1
+  },
+  "src-tauri/src/subtitle/fonts_collect.rs": {
+    "say": [
+      "คัดลอกฟอนต์ที่ซับ ASS ใช้ไปไว้ในโฟลเดอร์ fonts ข้างไฟล์ซับ ไม่ทับไฟล์ที่มีอยู่"
+    ],
+    "words": 503
+  },
   "src-tauri/src/subtitle/imgconv/mod.rs": {
     "say": [
       "แปลงซับรูปข้ามชนิด PGS VobSub และ BDN XML แล้วตรวจผลก่อนวางเข้าที่"

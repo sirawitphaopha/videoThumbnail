@@ -25,7 +25,9 @@ use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 
 // ---------- คำสั่งที่หน้าจอเรียก ----------
 
-static OVERVIEWS: OnceLock<Mutex<MemCache>> = OnceLock::new();
+static OVERVIEWS: OnceLock<Mutex<MemCache<Overview>>> = OnceLock::new();
+/// ข้อมูลแทร็กของไฟล์ที่ดูอยู่ · ซูมหรือเลื่อนแต่ละครั้งไม่ต้องเปิด ffprobe ใหม่ (BUGS ข้อ 1507 · รายงานตรวจรวมข้อ 109)
+static INFOS: OnceLock<Mutex<MemCache<GInfo>>> = OnceLock::new();
 /// เลขรอบของภาพรวม · ภาพรวมอันใหม่หรือปุ่มหยุดเพิ่มเลข อันที่อ่านอยู่หยุดเอง อ่านได้ทีละอัน ไม่ซ้อนกัน
 static OVERVIEW_GEN: AtomicU64 = AtomicU64::new(0);
 static WINDOW_GEN: AtomicU64 = AtomicU64::new(0);
@@ -75,6 +77,18 @@ pub fn graph_dev_forget() {
         .get_or_init(Default::default)
         .lock_or_recover()
         .clear();
+}
+
+/// ข้อมูลแทร็ก อ่านครั้งเดียวต่อไฟล์ · ไฟล์เปลี่ยนขนาดหรือเวลาแก้ไขแล้วอ่านใหม่เอง
+fn known_info(tools: &Path, p: &Path) -> Result<Arc<GInfo>, String> {
+    let key = cache_key(p, 0);
+    let memo = INFOS.get_or_init(Default::default);
+    if let Some(g) = memo.lock_or_recover().get(&key) {
+        return Ok(g);
+    }
+    let g = Arc::new(info(tools, p)?);
+    memo.lock_or_recover().insert(key, g.clone());
+    Ok(g)
 }
 
 fn track_of(g: &GInfo, track: usize) -> Result<GTrack, String> {
@@ -145,7 +159,7 @@ pub async fn graph_overview(
     let res = tauri::async_runtime::spawn_blocking(move || {
         let _guard = jobs.start();
         let p = Path::new(&path);
-        let g = info(&tools, p)?;
+        let g = known_info(&tools, p)?;
         let t = track_of(&g, track)?;
         let on = |pct: f64| {
             let _ = app2.emit(
@@ -199,7 +213,7 @@ pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Windo
     let my_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         let p = Path::new(&req.path);
-        let g = info(&tools, p)?;
+        let g = known_info(&tools, p)?;
         let t = track_of(&g, req.track)?;
         let stop = || WINDOW_GEN.load(Ordering::SeqCst) != my_gen;
         window_read(&tools, p, &t, &req, &stop)
@@ -227,7 +241,7 @@ pub async fn graph_psd(app: AppHandle, req: PsdReq) -> Result<Option<Psd>, Strin
     let my_gen = WINDOW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         let p = Path::new(&req.path);
-        let g = info(&tools, p)?;
+        let g = known_info(&tools, p)?;
         let t = track_of(&g, req.track)?;
         let stop = || WINDOW_GEN.load(Ordering::SeqCst) != my_gen;
         psd(&tools, p, &t, &req, &stop)

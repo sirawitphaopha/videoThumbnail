@@ -58,6 +58,9 @@ pub(super) fn rms_db(sq: f64, n: u64) -> f32 {
     }
 }
 
+/// หน้าต่าง FFT ของภาพรวม
+const N_FFT: usize = 1024;
+
 /// อ่านทั้งไฟล์ครั้งเดียว · on ได้ 0–100
 pub fn overview(
     tools: &Path,
@@ -70,7 +73,10 @@ pub fn overview(
     let ch = track.names.len();
     let total = (duration * track.rate as f64).max(1.0);
     let (cols, spec_cols, spec_bins) = (1200usize, 800usize, 256usize);
-    let mut an = Analyzer::new(ch, track.rate, total, cols, 1024, spec_cols, 4);
+    // หนึ่งคอลัมน์ของหนังสองชั่วโมงยาวเก้าวินาที คิดทุกช่วงต่อกัน เสียงสั้น ๆ กลางคอลัมน์ไม่หาย (BUGS ข้อ 1509 · รายงานตรวจรวมข้อ 164)
+    // เดิมสุ่มสี่จุดต่อคอลัมน์ เห็นเสียงแค่หนึ่งในร้อยของเรื่อง
+    let per_col = ((total / spec_cols as f64 / N_FFT as f64).ceil() as usize).max(4);
+    let mut an = Analyzer::new(ch, track.rate, total, cols, N_FFT, spec_cols, per_col);
     // ความดังวัดในโปรแกรมไปพร้อมกัน ไม่ให้ ffmpeg วัด (ตัววัดของ ffmpeg ช้ากว่าการถอดเสียง 20 เท่า BUGS ข้อ 145)
     let mut r128 = crate::audio::loudness::R128::new(&track.names, track.rate);
     let mut last = Instant::now();

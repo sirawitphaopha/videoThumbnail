@@ -115,7 +115,13 @@ export function useCmpSave(pg: K2) {
       vName = CMP_VIEWS.find(([k]) => k === tab)?.[1] ?? "กราฟเสียง";
     const where = await imgTarget(
       files[0],
-      imgName(base(files[0]) + " เทียบ " + base(files[1]) + (n > 2 ? " และอีก " + (n - 2) + " ไฟล์" : ""), vName, o),
+      imgName(
+        files[0] ?? "",
+        files.slice(0, 2).map(base),
+        vName,
+        o,
+        ([a, b]) => a + " เทียบ " + b + (n > 2 ? " และอีก " + (n - 2) + " ไฟล์" : ""),
+      ),
       o,
     );
     if (!where) return;
@@ -128,7 +134,8 @@ export function useCmpSave(pg: K2) {
         for (let i = 0; i < n; i++) {
           const end = Math.min(t1, S[i].ov?.duration ?? t1);
           if (end <= t0) continue;
-          const w = await graphApi.window(files[i], trOf(files[i]), t0, end, cols, 512, false, true);
+          // รูปคลื่นไม่ใช้ภาพความถี่ แบบเดียวกับหน้าหลัก (BUGS ข้อ 1507)
+          const w = await graphApi.window(files[i], trOf(files[i]), t0, end, cols, 512, false, true, tab === "wave");
           if (!w) throw new Error("การอ่านถูกยกเลิก");
           got[files[i]] = w;
         }

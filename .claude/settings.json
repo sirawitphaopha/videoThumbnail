@@ -37,6 +37,12 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/test-order-guard.mjs\"",
             "timeout": 20,
             "statusMessage": "ตรวจว่าพี่กันสั่งให้รันเทสหรือยัง"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/hooks/docs-review-guard.mjs\"",
+            "timeout": 30,
+            "statusMessage": "ตรวจทานเอกสารก่อน commit"
           }
         ]
       },

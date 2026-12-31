@@ -6,7 +6,7 @@ import { getSubPrefs } from "../../lib/subPrefs";
 import { isAss } from "../../lib/subText";
 import { seek, vidKeys } from "../../lib/vidFrames";
 import Dialog from "../Dialog";
-import { CardIcon, J, Keep, Phr, Seg, Skel } from "../ui";
+import { CardIcon, J, Keep, Phr, Seg, Skel, Switch } from "../ui";
 import { IbSave, IcFolder } from "../icons";
 import { shownText } from "./SubVideo";
 import FontDialog from "./FontDialog";
@@ -36,6 +36,8 @@ export default function SeDialogs({ pg }: { pg: SeOpen }) {
     pgs,
     remux,
     saveNew,
+    fontsToo,
+    setFontsToo,
     saving,
     setAsk,
     setAutoList,
@@ -247,6 +249,15 @@ export default function SeDialogs({ pg }: { pg: SeOpen }) {
                 เปลี่ยนที่เก็บ
               </button>
             </div>
+            {(ask.to === "ass" || ask.to === "ssa") && (
+              <div className="se-erow">
+                <span className="se-f">ฟอนต์</span>
+                <Switch on={fontsToo} onChange={setFontsToo} label="เก็บฟอนต์ที่ซับใช้ไว้ข้างไฟล์" />
+                <span className="small" data-se-fonts>
+                  <Phr>คัดลอกฟอนต์ที่ซับใช้ไว้ในโฟลเดอร์ fonts ข้างไฟล์ เปิดเครื่องอื่นแล้วหน้าตาซับเหมือนเดิม</Phr>
+                </span>
+              </div>
+            )}
             {ask.to === "srt" && isAss(doc) && (
               <div className="stat warn" style={{ margin: 0 }} data-se-lost>
                 <CardIcon kind="warn" />

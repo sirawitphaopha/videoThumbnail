@@ -145,16 +145,28 @@
   line-height: 1.55;
 }
 
+/* ส่วนข้อความของการ์ดที่มีปุ่มต่อท้าย กินที่ที่เหลือ */
+.stat > .grow {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- หน้าต่างซ้อน ---------- */
+/* เริ่มใต้แถบชื่อ เปิดหน้าต่างซ้อนอยู่ยังย่อ ลาก ปิดโปรแกรมได้ (BUGS ข้อ 1508 · รายงานตรวจรวมข้อ 141) */
 .dlg-back {
   position: fixed;
-  inset: 0;
+  inset: var(--titlebar-h) 0 0;
   z-index: var(--z-panel);
   background: rgba(60, 25, 40, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
+}
+/* ปุ่มของหน้าที่อยู่บนแถบชื่อ กดไม่ได้ระหว่างมีหน้าต่างซ้อน เหมือนของที่อยู่ใต้ฉาก · ที่ว่างของแถบยังลากหน้าต่างได้ */
+body[data-dialog-open] .titlebar .ttl-slot > * {
+  opacity: 0.45;
+  pointer-events: none;
 }
 .dlg-back.confirm {
   z-index: var(--z-confirm);
@@ -171,7 +183,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - var(--titlebar-h) - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
   animation: pop-in 0.14s ease-out;

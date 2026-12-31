@@ -147,7 +147,7 @@
   padding: 16px;
 }
 .dlg:has([data-codec-panel]) {
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - var(--titlebar-h) - 32px);
 }
 /* ชื่อไฟล์บนหัวหน้าต่าง สีหลักของโทน (พี่กันสั่ง "เปลี่ยนสีชื่อไฟล์") */
 .dlg h4 .cpfile {

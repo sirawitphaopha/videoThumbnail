@@ -107,7 +107,7 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
             {
                 // ตรวจไฟล์เสร็จระหว่างอ่านโฟลเดอร์ (ขั้น 6) ผลตรวจในคลังใหม่กว่าสำเนาตอนเริ่มอ่าน ห้ามโดนรายการที่อ่านเสร็จทับ
                 let mut cur = lib.movies.lock_strict()?;
-                keep_newer_checks(&mut movies, &before, &cur);
+                keep_changes_made_during_scan(&mut movies, &before, &cur);
                 cur.clone_from(&movies);
             }
             lib.folders.lock_strict()?.clone_from(&r.folders);

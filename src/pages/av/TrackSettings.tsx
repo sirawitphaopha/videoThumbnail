@@ -13,6 +13,7 @@ import { langName } from "../../lib/langs";
 import { IcSearch } from "../../components/icons";
 import { BUSY, DelayBox, KIND_WORD, rowText } from "./parts";
 import { patch, setMain, setDelay } from "./trackOps";
+import { TrackFlags } from "./TrackFlags";
 import type { AvCtx } from "./avCtx";
 import { tip } from "../../lib/tips";
 
@@ -122,6 +123,7 @@ export function trackDetail(pg: AvCtx) {
           </span>
         </div>
       )}
+      <TrackFlags t={selected} output={output} why={lockWhy} />
       {/* แปลงเสียงในส่วนตั้งค่าแทร็ก (BUGS ข้อ 34 พี่กัน "ให้มัน แปลไฟล์ได้ ก็ดีนะ ที่จุดนี้เลย" ยืนยัน 12 พ.ย. 2569 "แปลงไฟล์เสียง เข้าไจถูกละ")
           ปุ่มเดียวกับปุ่มแปลงในแถว เปิดแผงตั้งค่าเสียงตัวเดียวกัน ค่าตรงกันสองที่ · แทร็กซับกับภาพไม่มีหัวข้อนี้ */}
       {selected.kind === "audio" &&

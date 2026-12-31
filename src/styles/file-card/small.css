@@ -3,7 +3,7 @@
 @media (max-width: 1899px), (max-height: 999px) {
   .dlg:has([data-fcard]:not(.full)) {
     width: min(100%, clamp(1160px, 94vw, 1500px));
-    height: clamp(592px, 100vh - 64px, 860px);
+    height: clamp(592px, 100vh - var(--titlebar-h) - 64px, 860px);
   }
   /* พอวางวันที่ รุ่น และป้ายวันนี้ในแถวเดียว */
   .dlg:has([data-fcard]) {

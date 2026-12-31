@@ -11,7 +11,34 @@ export const KIND_EXT: Record<SubDoc["kind"], string> = { ass: "ass", ssa: "ssa"
 /** เผื่อหน้า เผื่อท้าย ms (Audio/Lead/IN OUT ของ Aegisub) */
 export const LEAD_IN = 100,
   LEAD_OUT = 350;
-export const CHARSETS = ["UTF-8", "TIS-620", "Windows-1252", "UTF-16LE", "UTF-16BE"] as const;
+export const CHARSETS = [
+  "UTF-8",
+  "TIS-620",
+  "Windows-1252",
+  "UTF-16LE",
+  "UTF-16BE",
+  "Shift_JIS",
+  "EUC-JP",
+  "GBK",
+  "gb18030",
+  "Big5",
+  "EUC-KR",
+] as const;
+/** ภาษาของรหัสที่ชื่อไม่บอก */
+const CHARSET_OF: Record<string, string> = {
+  "TIS-620": "ไทย",
+  "Windows-1252": "ยุโรป",
+  Shift_JIS: "ญี่ปุ่น",
+  "EUC-JP": "ญี่ปุ่น",
+  GBK: "จีนตัวย่อ",
+  gb18030: "จีนตัวย่อ",
+  Big5: "จีนตัวเต็ม",
+  "EUC-KR": "เกาหลี",
+};
+export const charsetLabel = (c: string) => (CHARSET_OF[c] ? `${c} ${CHARSET_OF[c]}` : c);
+/** รายการให้เลือก · รหัสที่โปรแกรมเดาได้แต่ไม่อยู่ในรายการ ต่อท้ายให้ ช่องเลือกจะได้ไม่ว่าง (BUGS ข้อ 1509) */
+export const charsetsFor = (now: string): string[] =>
+  CHARSETS.some((c) => c === now) ? [...CHARSETS] : [...CHARSETS, now];
 /** สิ่งที่หายตอนบันทึกเป็น SRT เป็นประโยค (subdoc.rs to_srt ส่งคีย์มา) */
 export const LOST: Record<string, string> = {
   comment: "บรรทัดความคิดเห็น",

@@ -10,6 +10,9 @@ use crate::app::lock::LockExt;
 pub struct LinkFile {
     pub version: u32,
     pub rows: Vec<Row>,
+    /// คู่รอยืนยันของหนังที่หลุดจากคลังชั่วคราว เรื่องกลับมาแล้วคืนแถวพร้อมค่าครอป (BUGS ข้อ 1505 · รายงานตรวจรวมข้อ 67)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parked: Vec<Row>,
     /// โฟลเดอร์รูปที่เลือกไว้ เพิ่มได้เรื่อย ๆ
     pub image_folders: Vec<String>,
     /// รูปที่ลากมาทีละรูป ไม่ได้มาทั้งโฟลเดอร์

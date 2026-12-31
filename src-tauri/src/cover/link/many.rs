@@ -120,11 +120,18 @@ pub(crate) fn put_all(
     let (mut out, mut gone, mut before) = (vec![], vec![], vec![]);
     for (p, covers) in list.iter().zip(made) {
         let res = covers.and_then(|covers| {
-            lib.update_movie(&p.id, |m| {
-                before.push((m.id.clone(), m.linked.clone()));
-                gone.extend(merge_covers(m, covers));
-            })
-            .ok_or_else(|| "หาหนังในคลังไม่เจอ".to_string())
+            let had = find_movie(&lib.movies.lock_peek(), &p.id, "").map(|m| m.linked.clone());
+            match book(lib, &p.id, "", covers) {
+                Ok((m, old)) => {
+                    before.push((m.id.clone(), had.unwrap_or_default()));
+                    gone.extend(old);
+                    Ok(m)
+                }
+                Err(written) => {
+                    undo_written(&had.unwrap_or_default(), &written);
+                    Err("หาหนังในคลังไม่เจอ".to_string())
+                }
+            }
         });
         out.push((p.id.clone(), res));
     }

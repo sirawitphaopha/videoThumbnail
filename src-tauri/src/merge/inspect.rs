@@ -88,54 +88,6 @@ pub fn inspect(tools: &Path, p: &Path) -> Result<MergeMovie, String> {
     })
 }
 
-/// ฟอนต์ที่ซับซึ่งจะใส่กลับเข้าหนังเรียก แต่ยังไม่มีในไฟล์แนบของหนัง (BUGS ข้อ 114 · ผู้ช่วยตรวจทาน R6)
-/// ชื่อฟอนต์ในหนังอ่านจากไฟล์ฟอนต์ที่ดึงออกมาจริง (subshot movie_fonts) ไม่ใช่จากชื่อไฟล์แนบ · หาไฟล์ข้างหนังก่อน แล้วฟอนต์ของผู้ใช้ แล้วของ Windows
-/// คืนทุกชื่อที่ยังไม่มี ทั้งที่หาเจอ (file มีค่า) และหาไม่เจอ ให้หน้าจอบอกก่อนกด
-pub fn missing_fonts(
-    tools: &Path,
-    work: &Path,
-    movie: &Path,
-    sub_text: &str,
-) -> Vec<crate::subtitle::fonts::FontHit> {
-    // ทุกแบบที่ซับใช้ ชื่อ หนา เอียง · หนังมีแค่ตัวปกติ แต่ซับใช้ตัวหนา ตัวหนายังนับว่าขาด (AUDIT-2026-12-12 ข้อ 24 · BUGS ข้อ 447.2)
-    let wanted = crate::subtitle::fonts::ass_font_wants(sub_text);
-    if wanted.is_empty() {
-        return vec![];
-    }
-    let mut have: Vec<crate::subtitle::fonts::Face> = vec![];
-    if let Some(dir) = crate::subtitle::subshot::movie_fonts(tools, work, movie) {
-        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-            if e.file_name() == ".ok" {
-                continue;
-            }
-            have.extend(crate::subtitle::fonts::font_faces(&e.path()));
-        }
-    }
-    let missing: Vec<crate::subtitle::fonts::FontWant> = wanted
-        .into_iter()
-        .filter(|w| !have.iter().any(|f| w.matches(f)))
-        .collect();
-    if missing.is_empty() {
-        return vec![];
-    }
-    crate::subtitle::fonts::find_styled(movie, &missing)
-}
-
-#[tauri::command]
-pub async fn remux_fonts(
-    app: AppHandle,
-    movie: String,
-    text: String,
-) -> Result<Vec<crate::subtitle::fonts::FontHit>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let (tools, work) = tools_of(&app)?;
-        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        Ok(missing_fonts(&tools, &work, Path::new(&movie), &text))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
 #[tauri::command]
 pub async fn merge_inspect(app: AppHandle, path: String) -> Result<MergeMovie, String> {
     tauri::async_runtime::spawn_blocking(move || {

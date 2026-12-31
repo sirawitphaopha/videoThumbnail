@@ -390,6 +390,9 @@ pub fn mp4_args(
             .iter()
             .map(OsString::from),
     );
+    a.extend(crate::app::streams::mp4_tags(
+        kept.iter().map(|t| t.codec.as_str()),
+    ));
     for (i, t) in kept.iter().enumerate() {
         a.push(format!("-metadata:s:{i}").into());
         a.push(

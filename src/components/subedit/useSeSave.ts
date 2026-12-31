@@ -1,12 +1,15 @@
 /* บันทึก บันทึกเป็นชนิดอื่น ไปบรรทัด เพิ่ม ลบ และแปลงเป็น ASS
    แยกจาก SubEditor.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 5) เนื้อโค้ดยกมาทั้งก้อน */
 import { getSubPrefs } from "../../lib/subPrefs";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pickSave, subDocApi, type SubDoc } from "../../lib/api";
 import { deleteEvents, edit, getSubEdit, markSaved, openDoc, setSaver, type SaveResult } from "../../lib/subEdit";
 import { flushPad } from "./PadView";
 import { Ask, KIND_EXT, nameOf } from "./editorParts";
 import type { E3 } from "./seCtx";
+
+/** จำว่าเปิดเก็บฟอนต์ไว้ข้างซับ */
+const FONTS_KEY = "ms.se.fonts";
 
 /** ซับใหม่ที่ยังไม่เคยบันทึกที่อื่น · ชื่อ ซับภาพใหม่ คือซับภาพ (subtitle/subdoc/newdoc.rs) */
 export function isNewSub(path: string | undefined | null): "text" | "image" | null {
@@ -16,6 +19,21 @@ export function isNewSub(path: string | undefined | null): "text" | "image" | nu
 
 export function useSeSave(c: E3) {
   const { base, key, p, sameKind, save, setAsk, setRemux, setSave, setPgs, st } = c;
+  const [fontsToo, setFontsState] = useState(() => localStorage.getItem(FONTS_KEY) === "1");
+  const setFontsToo = (on: boolean) => {
+    localStorage.setItem(FONTS_KEY, on ? "1" : "0");
+    setFontsState(on);
+  };
+  /** เก็บฟอนต์ไว้ข้างซับที่เพิ่งบันทึก คืนข้อความต่อท้ายผล · เก็บไม่ได้ไม่ทำให้การบันทึกซับล้ม */
+  const keepFonts = async (path: string): Promise<string> => {
+    try {
+      const r = await subDocApi.collectFonts(path, p.video ?? null);
+      const lost = r.lost.length ? ` หาฟอนต์ ${r.lost.join(" และ ")} ไม่เจอ` : "";
+      return (r.files ? ` เก็บฟอนต์ ${r.files} ไฟล์ไว้ในโฟลเดอร์ fonts` : "") + lost;
+    } catch (e) {
+      return ` แต่เก็บฟอนต์ไม่ได้ ${String(e)}`;
+    }
+  };
   const openSaveAs = (to: SubDoc["kind"]) => {
     const d = getSubEdit().doc;
     if (!d) return;
@@ -59,9 +77,10 @@ export function useSeSave(c: E3) {
         const nd = await subDocApi.open(r.path, false, 0, 0);
         openDoc(nd, { name: nameOf(r.path), movie: p.video, key, base: r.path.replace(/\.[^.\\/]+$/, "") });
       }
+      const fonts = fontsToo && (to === "ass" || to === "ssa") ? await keepFonts(r.path) : "";
       setSave({
         s: "done",
-        note: `บันทึกเป็น ${nameOf(r.path)}${r.badChar ? ` ด้วย UTF-8 เพราะรหัสเดิมเก็บตัว ${r.badChar} ไม่ได้` : ""}`,
+        note: `บันทึกเป็น ${nameOf(r.path)}${r.badChar ? ` ด้วย UTF-8 เพราะรหัสเดิมเก็บตัว ${r.badChar} ไม่ได้` : ""}${fonts}`,
       });
     } catch (e) {
       const m = String(e);
@@ -171,5 +190,5 @@ export function useSeSave(c: E3) {
   };
 
   // ---------------------------------------------------------------- คำสั่งของบรรทัด (ขั้น 6)
-  return { doSave, saveRef, openSaveAs, saveNew, browse, onDelete, onToAss };
+  return { doSave, saveRef, fontsToo, setFontsToo, openSaveAs, saveNew, browse, onDelete, onToAss };
 }

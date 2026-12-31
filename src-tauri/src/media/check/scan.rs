@@ -14,6 +14,18 @@ pub struct Outcome {
     pub sha256: Option<String>,
 }
 
+impl Outcome {
+    /// ไฟล์ไม่เสียแต่นามสกุลไม่ตรงกับข้างใน บอกต่อท้ายผล
+    pub(crate) fn naming(mut self, path: &Path) -> Self {
+        if self.result != "bad"
+            && let Some(why) = wrong_name(path)
+        {
+            self.summary.push_str(&why);
+        }
+        self
+    }
+}
+
 fn bad(summary: String, spans: Vec<Value>) -> Outcome {
     Outcome {
         result: "bad",
@@ -62,6 +74,17 @@ pub fn quick(
 
 /// ตรวจแบบเร็วตามสวิตช์ในหน้าตั้งค่า (opts)
 pub fn quick_with(
+    path: &Path,
+    stored: Option<&str>,
+    full_ok: bool,
+    opts: Opts,
+    on: &dyn Fn(f64),
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Outcome>, String> {
+    Ok(quick_core(path, stored, full_ok, opts, on, stop)?.map(|o| o.naming(path)))
+}
+
+fn quick_core(
     path: &Path,
     stored: Option<&str>,
     full_ok: bool,

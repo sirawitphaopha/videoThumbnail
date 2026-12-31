@@ -531,9 +531,11 @@
   max-height: 300px;
   overscroll-behavior: contain;
 }
+/* แยกเส้นของแต่ละช่อง เส้นใต้หัวที่ตรึงไว้จึงตามหัวไปตอนเลื่อน แบบรวมเส้นวาดที่ตัวตาราง เลื่อนแล้วหาย (BUGS ข้อ 1508 · รายงานตรวจรวมข้อ 157) */
 .sgrid table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13.5px;
 }
 .sgrid th {

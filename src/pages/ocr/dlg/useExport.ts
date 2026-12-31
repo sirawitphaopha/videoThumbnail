@@ -118,6 +118,8 @@ function useExpBase({ open, onClose, rows, canvas, base, source }: ExportDialogP
   const tops = rows.filter((r) => r.state === "done" && r.text.trim() && hasTop(r)).map((r) => r.item.n);
   const unread = rows.filter((r) => r.state !== "done").length;
   const empty = rows.filter((r) => r.state === "done" && !r.text.trim()).length;
+  // ภาพที่ชื่อไฟล์ไม่บอกเวลา ทุกบรรทัดจะกองอยู่ที่วินาทีแรก (BUGS ข้อ 1509)
+  const untimed = rows.filter((r) => r.state === "done" && r.text.trim() && r.item.start === 0 && !r.item.end).length;
   const lines = countLines(
     rows.filter((r) => r.state === "done"),
     cfg.top,
@@ -145,6 +147,7 @@ function useExpBase({ open, onClose, rows, canvas, base, source }: ExportDialogP
     cfg,
     unread,
     empty,
+    untimed,
     prev,
   };
 }
@@ -176,6 +179,7 @@ export function useExport(props: ExportDialogProps) {
     cfg,
     unread,
     empty,
+    untimed,
     prev,
   } = pg;
 
@@ -267,6 +271,7 @@ export function useExport(props: ExportDialogProps) {
     tops,
     cfg,
     unread,
+    untimed,
     empty,
     run,
     reveal,

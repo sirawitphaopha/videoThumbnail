@@ -1,6 +1,8 @@
 // แผงเลือกสีใช้ร่วม แยกจากหน้าครอป (สีขอบเอง) ไปใช้กับสีกำหนดเองของหน้ากราฟเสียงด้วย (BUGS ข้อ 41 พี่กัน "เราก็ทำระบบสีแบบกำหนดเองไว้เลเล้วนี่นะ ที่ตอนครอปรูป")
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEscClose } from "../lib/popup";
+import { visibleTop } from "../lib/popupFit";
+import { useLatestRef } from "../lib/useLatestRef";
 import { IbTick, IcClose, IcCopy, IcPaste, IcPlus } from "./icons";
 import { infoApi } from "../lib/api";
 
@@ -85,6 +87,10 @@ function keepSaved(v: string[]) {
   }
 }
 
+/** ต้องขยับเท่าไหร่ถึงจะอยู่ระหว่าง lo กับ hi · ยาวกว่าที่ว่าง ยึดต้น */
+const inside = (at: number, size: number, lo: number, hi: number) =>
+  Math.round(Math.max(lo, Math.min(at, hi - size)) - at);
+
 /* กล่องเลือกสีขนาดเดียวทั้งโปรแกรม แก้ที่เดียวทุกที่เปลี่ยนตาม (พี่กันสั่ง 12 พ.ย. 2569 "ให้ popup เลือกสี มันขนาดเท่ากันทั้งโปรแกรม เเก้ 1 ที ทุกที่เปลี่ยนหมด")
    เดิมหน้าครอปใช้แบบเล็กและแบบเตี้ย (short) หน้ากราฟใช้แบบใหญ่ · ตอนนี้ทุกที่ใช้ขนาดของ [data-colorpick] ใน app.css */
 export function PadCustom(p: {
@@ -119,7 +125,7 @@ export function PadCustom(p: {
     setSaved(n);
     keepSaved(n);
   };
-  const [lift, setLift] = useState(0);
+  const [shift, setShift] = useState({ x: 0, y: 0 });
   const wrap = useRef<HTMLSpanElement>(null),
     panel = useRef<HTMLDivElement>(null);
   // หน้ากราฟส่ง onCancel คืนชุดสีเดิมทั้งชุด ไม่ใช่แค่สี · onOk ให้กดตกลงแล้วใช้สีนี้แม้ยังไม่ได้แตะสี (พี่กันทัก "เรายัไม่เลือกสีอะไรเลย เเล้วกดตกลง มันไม่เปลี่ยนสี")
@@ -137,31 +143,41 @@ export function PadCustom(p: {
     setHsl(rgbHsl(hexRgb(p.pad)));
     setHexText(null);
     setSaved(loadSaved());
-    setLift(0); // กางใหม่วัดใหม่จากตำแหน่งเดิม
+    setShift({ x: 0, y: 0 }); // กางใหม่วัดใหม่จากตำแหน่งเดิม
     p.onOpen?.();
     setOpen(true);
   };
   useEscClose(open, cancel);
-  /* กล่องขนาดเดียวทั้งโปรแกรมแล้ว ในหน้าครอปที่จอเล็กล้นขอบล่างหน้าต่างครอปราว 7 จุด (หน้าต่างครอปเกิดแถบเลื่อน) · วัดจริงตอนกาง ล้นเท่าไหร่ขยับขึ้นเท่านั้น
-     ขอบที่ห้ามเกินคือกรอบหน้าต่างที่กล่องอยู่ (.dlg) ไม่มีก็ขอบจอ */
+  /* กางแล้ววัดกรอบจริง ล้นขอบไหนขยับเข้ามาเท่านั้น ทั้งบน ล่าง ซ้าย ขวา (BUGS ข้อ 1508 · เดิมดูแค่ขอบล่าง ปุ่มชิดขวาหรือหน้าต่างเตี้ยแล้วหลุดจอ)
+     ขอบที่ห้ามเกินคือกรอบหน้าต่างที่กล่องอยู่ (.dlg) ไม่มีก็ใต้แถบชื่อถึงขอบจอ · ที่ไม่พอจริง ๆ ยึดขอบบนซ้าย หัวกล่องต้องเห็นเสมอ */
   useLayoutEffect(() => {
     if (!open) return;
-    const el = panel.current;
-    if (!el) return;
-    const box = el.closest(".dlg")?.getBoundingClientRect();
-    const limit = (box ? box.bottom : window.innerHeight) - 8;
-    const over = el.getBoundingClientRect().bottom - lift - limit;
-    const next = over > 0 ? -Math.ceil(over) : 0;
-    if (next !== lift) setLift(next);
-  }, [open, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+    const fit = () => {
+      const el = panel.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const d = el.closest(".dlg")?.getBoundingClientRect();
+      const top = Math.max(d?.top ?? 0, visibleTop()) + 8;
+      const next = {
+        x: inside(r.left - shift.x, r.width, (d?.left ?? 0) + 8, (d?.right ?? window.innerWidth) - 8),
+        y: inside(r.top - shift.y, r.height, top, (d?.bottom ?? window.innerHeight) - 8),
+      };
+      if (next.x !== shift.x || next.y !== shift.y) setShift(next);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open, tab, shift]);
+  // กดข้างนอกเหมือนกด Esc คืนสีเดิม เก็บสีเฉพาะตอนกดตกลง (BUGS ข้อ 1508 · เดิมค้างสีที่ลากผ่านครั้งสุดท้าย)
+  const leave = useLatestRef(cancel);
   useEffect(() => {
     if (!open) return;
     const out = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+      if (!wrap.current?.contains(e.target as Node)) leave.current();
     };
     document.addEventListener("pointerdown", out);
     return () => document.removeEventListener("pointerdown", out);
-  }, [open]);
+  }, [open, leave]);
   const rgb = hexRgb(p.pad);
   const setHslAll = (n: { h: number; s: number; l: number }) => {
     setHsl(n);
@@ -232,7 +248,7 @@ export function PadCustom(p: {
             left: 0,
             top: "calc(100% + 6px)",
             ...p.panelStyle,
-            ...(lift ? { marginTop: lift } : {}),
+            translate: `${shift.x}px ${shift.y}px`,
           }}
           data-pad-rgb
         >

@@ -81,6 +81,34 @@ fn is_existing_art(movie: &Path, orient: &str, pick: &Pick, target: &Path, w: u3
         )
 }
 
+/// ไฟล์ชื่อ -poster ที่เป็นรูปแนวนอน หรือ -landscape ที่เป็นแนวตั้ง · อ่านขนาดไม่ได้ถือว่าใช้ได้ ให้ตอนยืนยันตัดสิน
+pub(crate) fn wrong_way(art: &Path) -> bool {
+    let wide_name = art
+        .file_stem()
+        .is_some_and(|s| s.to_string_lossy().to_lowercase().ends_with("-landscape"));
+    let (w, h) = header_size(art);
+    w > 0 && (w > h) != wide_name
+}
+
+/// ข้อความตอนชื่อไฟล์ปกชนกับไฟล์ที่โปรแกรมไม่ได้ทำ
+fn taken(target: &Path) -> CoverProblem {
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    let why = if wrong_way(target) {
+        let (is, slot) = if name.to_lowercase().contains("-landscape.") {
+            ("แนวตั้ง", "ปกนอน")
+        } else {
+            ("แนวนอน", "ปกตั้ง")
+        };
+        format!("มีไฟล์ {name} อยู่แล้ว เป็นรูป{is}จึงใช้เป็น{slot}ไม่ได้ และไม่ใช่ไฟล์ที่โปรแกรมทำ จึงไม่เขียนทับ")
+    } else {
+        format!("มีไฟล์ {name} อยู่แล้ว และไม่ใช่ไฟล์ที่โปรแกรมทำ จึงไม่เขียนทับ")
+    };
+    CoverProblem {
+        msg: why,
+        conflict: Some(target.to_string_lossy().to_string()),
+    }
+}
+
 /// ชนิดไฟล์ของปกที่เขียน ตามรูปต้นทาง ไม่แปลงข้ามชนิดให้เสียคุณภาพ (BUGS ข้อ 203.76 พี่กันว่า "ใครมันตั้งให้เลือกนามสกุลPNG เเต่ได้ jpg วะ" · "MKV รอรับเเค่ jpg รึไง")
 /// ต้นทางไม่เสียคุณภาพ (PNG TIFF BMP WebP) ออก PNG · ต้นทาง JPG ออก JPG · ชนิดอื่นที่แนบใน MKV ตรง ๆ ไม่ได้ (HEIC AVIF GIF) ใช้ค่าตั้ง รูปโปสเตอร์ที่แนบ
 /// เดิมใช้ค่าตั้งทุกรูป ค่าตั้งต้น JPG รูป PNG ที่แคปจากเฟรมจึงกลายเป็น JPG
@@ -126,14 +154,7 @@ fn conflict_of(
     if mine {
         return None;
     }
-    let name = target
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    Some(CoverProblem {
-        msg: format!("มีไฟล์ {name} อยู่แล้ว และไม่ใช่ไฟล์ที่โปรแกรมทำ จึงไม่เขียนทับ"),
-        conflict: Some(target.to_string_lossy().to_string()),
-    })
+    Some(taken(&target))
 }
 
 /// ไฟล์ของปกในโฟลเดอร์ของโปรแกรม ชื่อตามค่า hash ของไบต์รูป
@@ -174,14 +195,7 @@ pub(crate) fn place_bytes(
                         && o.sha256 == file_sha(&target)
                 });
                 if !mine {
-                    let name = target
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_default();
-                    return Err(CoverProblem {
-                        msg: format!("มีไฟล์ {name} อยู่แล้ว และไม่ใช่ไฟล์ที่โปรแกรมทำ จึงไม่เขียนทับ"),
-                        conflict: Some(target.to_string_lossy().to_string()),
-                    });
+                    return Err(taken(&target));
                 }
                 replace_own(&target, bytes)
                     .map_err(|e| fail(format!("เขียนรูปข้างไฟล์หนังไม่ได้: {e}")))?;
@@ -354,26 +368,7 @@ pub fn apply_row(
         match write_cover(env, &m.id, movie, orient, pick, store, old) {
             Ok(c) => out.push(c),
             Err(e) => {
-                for c in &out {
-                    // ไฟล์ที่ปกเดิมใช้อยู่ช่องไหนก็ตามห้ามลบ · ไฟล์ในโปรแกรมชื่อตามค่า hash ไฟล์หลักใหม่อาจเป็นสำเนาเดิม (AUDIT 12 พ.ย. 2569 ข้อ 1)
-                    let in_old = |p: &str| m.linked.iter().any(|o| uses(o, p));
-                    if c.owned
-                        && !c.file.as_deref().is_some_and(in_old)
-                        && let Some(f) = &c.file
-                    {
-                        let _ = fs::remove_file(f);
-                    }
-                    if let Some(f) = c.app_copy.as_deref().filter(|f| !in_old(f)) {
-                        let _ = fs::remove_file(f);
-                    }
-                    if !m
-                        .linked
-                        .iter()
-                        .any(|o| same_file(Path::new(&o.thumb), Path::new(&c.thumb)))
-                    {
-                        let _ = fs::remove_file(&c.thumb);
-                    }
-                }
+                undo_written(&m.linked, &out);
                 return Err(e);
             }
         }

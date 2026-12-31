@@ -25,6 +25,59 @@ pub(crate) fn ext_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// ชนิดของไฟล์จากหัวไฟล์จริง ไม่ดูนามสกุล · ไม่รู้จักคืน None
+fn sniff(f: &mut File) -> std::io::Result<Option<&'static str>> {
+    let h = read_at(f, 0, 200)?;
+    let has = |at: usize, word: &[u8]| h.get(at..at + word.len()) == Some(word);
+    let boxed = [&b"ftyp"[..], b"moov", b"mdat", b"free", b"skip", b"wide"];
+    Ok(if has(0, &[0x1A, 0x45, 0xDF, 0xA3]) {
+        Some("mkv")
+    } else if boxed.iter().any(|w| has(4, w)) {
+        Some("mp4")
+    } else if has(0, b"RIFF") && has(8, b"AVI ") {
+        Some("avi")
+    } else if has(0, b"FLV") {
+        Some("flv")
+    } else if has(0, &[0x47]) && has(188, &[0x47]) {
+        Some("ts")
+    } else if has(4, &[0x47]) && has(196, &[0x47]) {
+        Some("m2ts")
+    } else if has(0, &[0, 0, 1, 0xBA]) {
+        Some("mpg")
+    } else if has(0, &[0x30, 0x26, 0xB2, 0x75]) {
+        Some("wmv")
+    } else {
+        None
+    })
+}
+
+/// นามสกุลที่ข้างในเป็นแบบเดียวกัน ใช้ชื่อเดียว
+fn family(ext: &str) -> &str {
+    match ext {
+        "webm" => "mkv",
+        "mov" | "m4v" => "mp4",
+        "mpeg" | "vob" => "mpg",
+        x => x,
+    }
+}
+
+/// ชนิดที่ใช้เลือกวิธีตรวจ มาจากเนื้อไฟล์ก่อน หัวไฟล์อ่านไม่รู้เรื่องค่อยใช้นามสกุล
+/// เดิมดูนามสกุลอย่างเดียว MP4 ที่ชื่อลงท้าย .mkv ขึ้นว่าโครงไฟล์เสียทั้งที่เล่นได้ (BUGS ข้อ 1506 · รายงานตรวจรวมข้อ 125)
+pub(crate) fn kind_of(path: &Path) -> String {
+    let real = File::open(path)
+        .and_then(|mut f| sniff(&mut f))
+        .ok()
+        .flatten();
+    real.map_or_else(|| family(&ext_of(path)).to_string(), Into::into)
+}
+
+/// คำบอกว่านามสกุลไม่ตรงกับข้างใน ต่อท้ายผลตรวจ · ไฟล์ไม่เสีย แต่บางโปรแกรมเปิดไม่ได้จนกว่าจะแก้ชื่อ
+pub(crate) fn wrong_name(path: &Path) -> Option<String> {
+    let (ext, kind) = (ext_of(path), kind_of(path));
+    (family(&ext) != kind)
+        .then(|| format!("  นามสกุล .{ext} ไม่ตรงกับข้างในซึ่งเป็น {}", kind.to_uppercase()))
+}
+
 /// อ่านโครงไฟล์ตามชนิด · อ่านแค่หัวกับหัวกล่อง ไม่อ่านทั้งไฟล์
 #[cfg(test)]
 pub fn structure(path: &Path) -> Result<Structure, String> {
@@ -38,9 +91,9 @@ pub fn structure_with(path: &Path, mkv: bool) -> Result<Structure, String> {
         .metadata()
         .map_err(|e| format!("อ่านขนาดไฟล์ไม่ได้: {e}"))?
         .len();
-    let r = match ext_of(path).as_str() {
+    let r = match kind_of(path).as_str() {
         // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
-        "mkv" | "webm" => ebml(&mut f, size).map(|s| match s {
+        "mkv" => ebml(&mut f, size).map(|s| match s {
             Structure::Complete | Structure::Unknown(_) if mkv => {
                 match super::mkvcheck::check(path, false, &|| false)
                     .ok()
@@ -53,7 +106,7 @@ pub fn structure_with(path: &Path, mkv: bool) -> Result<Structure, String> {
             }
             other => other,
         }),
-        "mp4" | "mov" | "m4v" => boxes(&mut f, size),
+        "mp4" => boxes(&mut f, size),
         "avi" => riff(&mut f, size),
         "flv" => flv(&mut f, size),
         _ => Ok(Structure::Unknown(UNKNOWN_TS)),

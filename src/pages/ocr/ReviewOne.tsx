@@ -1,4 +1,5 @@
 /* ตรวจทานแบบทีละจุดของหน้า OCR (แยกจาก OcrTable.tsx BUGS ข้อ 1194) */
+import HelperText from "./HelperText";
 import { useEffect } from "react";
 import { type OcrRow, rowReasons, setRowOk, setRowText, useOcrJob } from "../../lib/ocrJob";
 import type { OcrReason, SubImg } from "../../lib/api";
@@ -94,7 +95,9 @@ export function ReviewOne({
           </div>
           <div className="ocr-onerow">
             <span className="ocr-onelbl">ตัวช่วยตรวจ</span>
-            <div className="ocr-onechk">{helper ? helper.text : (r.line?.helpers[0]?.[1] ?? "—")}</div>
+            <div className="ocr-onechk">
+              {helper ? <HelperText main={r.text} helper={helper.text} /> : (r.line?.helpers[0]?.[1] ?? "—")}
+            </div>
           </div>
           <div className="ocr-onerow">
             <span className="ocr-onelbl">เหตุที่สงสัย</span>

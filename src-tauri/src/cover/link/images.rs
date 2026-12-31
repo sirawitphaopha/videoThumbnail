@@ -106,7 +106,13 @@ pub(crate) fn make_src_thumb(
     };
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let out = dir.join(format!("{}-{w}x{h}.jpg", thumb_key(path)));
-    fs::write(&out, pi::encode(&small, "jpg", 85)?).map_err(|e| e.to_string())?;
+    // เขียนชื่อชั่วคราวแล้วย้ายเข้าชื่อจริง ตัวทำภาพเล็กเบื้องหลังกับงานจับคู่ทำรูปเดียวกันพร้อมกันได้ ไม่มีใครอ่านเจอไฟล์ครึ่งเดียว
+    let temp = dir.join(format!("{}.partial", pi::unique()));
+    fs::write(&temp, pi::encode(&small, "jpg", 85)?).map_err(|e| e.to_string())?;
+    fs::rename(&temp, &out).map_err(|e| {
+        let _ = fs::remove_file(&temp);
+        e.to_string()
+    })?;
     Ok((out, w, h))
 }
 

@@ -6,8 +6,9 @@ import { getAv, resetAv, setAv, trackFrom } from "../../lib/avJob";
 import type { C2 } from "./avCtx";
 
 export function useAvRun(c: C2) {
-  const { blocked, fontFiles, original, output, setMovieErr, settings, vtts, working } = c;
+  const { blocked, fontFiles, lostFonts, original, output, setMovieErr, settings, vtts, working } = c;
   const [askVtt, setAskVtt] = useState(false);
+  const [askFonts, setAskFonts] = useState(false);
   const [askDelete, setAskDelete] = useState<0 | 1 | 2>(0);
   const [askStop, setAskStop] = useState(false);
   const start = async () => {
@@ -37,11 +38,16 @@ export function useAvRun(c: C2) {
       setAv({ run: { state: "failed", problem } });
     }
   };
-  /** ทุกทางที่เริ่มงานผ่านตัวนี้ · ① มีซับ VTT บอกก่อนว่าจะแปลงเป็น SRT ② ตั้งลบไฟล์เดิม ยืนยัน 2 ขั้น (แบบหน้าใส่โปสเตอร์) */
-  const pressStart = (stepVttDone = false) => {
+  /** ทุกทางที่เริ่มงานผ่านตัวนี้ · ① มีซับ VTT บอกก่อนว่าจะแปลงเป็น SRT ② หาฟอนต์ของซับไม่เจอ ถามก่อน ③ ตั้งลบไฟล์เดิม ยืนยัน 2 ขั้น (แบบหน้าใส่โปสเตอร์)
+      passed คือถามผ่านไปแล้วกี่ข้อ */
+  const pressStart = (passed = 0) => {
     if (blocked || working) return;
-    if (vtts.length && !stepVttDone) {
+    if (vtts.length && passed < 1) {
       setAskVtt(true);
+      return;
+    }
+    if (lostFonts.length && passed < 2) {
+      setAskFonts(true);
       return;
     }
     if (original === "trash") {
@@ -76,5 +82,18 @@ export function useAvRun(c: C2) {
     mergeApi.coverDrop(null).catch(() => {});
     posterApi.clear("cover").catch(() => {});
   };
-  return { askVtt, setAskVtt, askDelete, setAskDelete, askStop, setAskStop, start, pressStart, resetEdits, clearAll };
+  return {
+    askVtt,
+    setAskVtt,
+    askFonts,
+    setAskFonts,
+    askDelete,
+    setAskDelete,
+    askStop,
+    setAskStop,
+    start,
+    pressStart,
+    resetEdits,
+    clearAll,
+  };
 }

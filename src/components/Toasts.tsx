@@ -5,6 +5,7 @@
    🔴 ปิดเองได้เสมอ */
 import { CodeText } from "./JavCode";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { addToast } from "../lib/toastList";
 import { IcClose } from "./icons";
 import { Phr, StatIcon } from "./ui";
 
@@ -25,7 +26,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
   const push = useCallback<Push>(
     (t) => {
       const id = next.current++;
-      setList((l) => [...l.filter((x) => !t.key || x.key !== t.key).slice(-3), { ...t, id }]);
+      setList((l) => addToast(l, { ...t, id }));
       if (t.kind === "ok" || t.ms) setTimeout(() => remove(id), t.ms ?? 1500);
     },
     [remove],

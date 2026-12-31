@@ -33,32 +33,55 @@ pub struct LinkReply {
     pub loose: Vec<String>,
     pub scope: String,
     pub waiting: usize,
+    /// คู่ที่พักไว้รอหนังกลับขึ้นชั้น
+    pub parked: usize,
 }
 
-/// หนังที่ถูกเปลี่ยนชื่อหรือย้าย แถวตามชื่อใหม่ · หนังที่หายจากคลังแล้ว แถวหายด้วย
-fn refresh_rows(data: &mut LinkFile, movies: &[Movie]) {
-    // เลขประจำไฟล์เปลี่ยนได้โดยที่เป็นเรื่องเดิม (รวมเสียงเข้าไฟล์ได้ไฟล์ใหม่ชื่อเดิม) หาจากที่อยู่ก่อนทิ้งแถว
-    data.rows.retain_mut(|r| {
-        match movies.iter().find(|m| m.id == r.id).or_else(|| {
-            movies
-                .iter()
-                .find(|m| m.path.eq_ignore_ascii_case(&r.movie))
-        }) {
-            Some(m) => {
-                r.id = m.id.clone();
-                if r.movie != m.path {
-                    let t = movie_title(Path::new(&m.path));
-                    if !t.pretty.is_empty() {
-                        r.title = t.pretty;
-                    }
-                    r.movie = m.path.clone();
-                }
-                r.has_cover = m.has_cover;
-                true
-            }
-            None => false,
+/// คู่ที่พักไว้เก็บได้เท่านี้ เกินแล้วตัวเก่าสุดหลุด ไฟล์คู่รอยืนยันไม่โตไม่มีที่สิ้นสุด
+const PARKED_MAX: usize = 1000;
+
+/// แถวตามหนังที่ถูกเปลี่ยนชื่อ ย้าย หรือเลขเปลี่ยน
+fn follow(r: &mut Row, m: &Movie) {
+    r.id.clone_from(&m.id);
+    if r.movie != m.path {
+        let t = movie_title(Path::new(&m.path));
+        if !t.pretty.is_empty() {
+            r.title = t.pretty;
         }
-    });
+        r.movie.clone_from(&m.path);
+    }
+    r.has_cover = m.has_cover;
+}
+
+/// แถวตามคลังตอนนี้ · หนังหายจากคลัง คู่ที่รอยืนยันพักไว้ก่อน เรื่องกลับมาคืนให้ · แถวที่ไม่มีอะไรให้ยืนยันหายไปกับหนัง
+/// เดิมทิ้งทุกแถว เอาโฟลเดอร์ออกแล้วใส่กลับ คู่ที่ครอปไว้หายหมดโดยไม่มีอะไรบอก
+pub(crate) fn refresh_rows(data: &mut LinkFile, movies: &[Movie]) {
+    let mut rows = Vec::with_capacity(data.rows.len());
+    for mut r in std::mem::take(&mut data.rows) {
+        if let Some(m) = find_movie(movies, &r.id, &r.movie) {
+            follow(&mut r, m);
+            rows.push(r);
+        } else if is_waiting(&r) {
+            data.parked.retain(|p| p.id != r.id);
+            data.parked.push(r);
+        }
+    }
+    let over = data.parked.len().saturating_sub(PARKED_MAX);
+    data.parked.drain(..over);
+    for mut p in std::mem::take(&mut data.parked) {
+        let Some(m) = find_movie(movies, &p.id, &p.movie) else {
+            data.parked.push(p);
+            continue;
+        };
+        follow(&mut p, m);
+        // จับคู่ใหม่ไปแล้วระหว่างที่พัก ใช้ของใหม่
+        match rows.iter_mut().find(|r| r.id == p.id) {
+            Some(r) if r.has_image() || r.status == "saved" => {}
+            Some(r) => *r = p,
+            None => rows.push(p),
+        }
+    }
+    data.rows = rows;
 }
 
 pub(crate) fn reply(store: &LinkStore, movies: &[Movie]) -> LinkReply {
@@ -72,6 +95,7 @@ pub(crate) fn reply(store: &LinkStore, movies: &[Movie]) -> LinkReply {
         loose: d.loose.clone(),
         scope: d.scope.clone(),
         waiting,
+        parked: d.parked.len(),
     }
 }
 
@@ -228,14 +252,9 @@ pub async fn link_auto(app: AppHandle, scope: String) -> Result<AutoSummary, Str
         let mut images = list_images(&folders, &loose, &d.thumbs);
         images.retain(|i| !own.contains(&i.path.to_lowercase()));
         // HEIC อ่านขนาดจากหัวไฟล์ไม่ได้ ถอดเลย ไม่งั้นบอกแนวไม่ได้
-        for i in images.iter_mut().filter(|i| i.width == 0) {
-            if let Ok((t, w, h)) = make_src_thumb(&d.tools, &d.work, &d.thumbs, Path::new(&i.path))
-            {
-                i.width = w;
-                i.height = h;
-                i.thumb = Some(t.to_string_lossy().to_string());
-            }
-        }
+        measure_unread(&d, &mut images, &|done, total| {
+            let _ = app.emit("link-reading", ReadProgress { done, total });
+        });
         let counts = dir_counts(movies.iter().map(|m| m.path.as_str()));
         let kept: HashSet<&str> = keep.iter().map(|r| r.id.as_str()).collect();
         let shelf: Vec<Title> = movies

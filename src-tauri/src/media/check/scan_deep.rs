@@ -63,7 +63,19 @@ pub fn deep_with(
     on: &dyn Fn(f64),
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<Outcome>, String> {
+    Ok(deep_core(tools, path, length, opts, on, stop)?.map(|o| o.naming(path)))
+}
+
+fn deep_core(
+    tools: &Path,
+    path: &Path,
+    length: Option<f64>,
+    opts: Opts,
+    on: &dyn Fn(f64),
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Outcome>, String> {
     let s = structure_with(path, opts.mkv)?;
+    let kind = kind_of(path);
     let total = length.filter(|d| d.is_finite() && *d > 0.0);
     let mark0 = file_mark(path);
     let Some(rough) = rough_pass(tools, path, total, opts.crc, &|p| on(p * 0.70), stop)? else {
@@ -73,7 +85,7 @@ pub fn deep_with(
     if rough.io.is_some() || !path.is_file() || file_mark(path) != mark0 {
         return Err(IO_FAIL.into());
     }
-    let short_tail = RELIABLE_LENGTH.contains(&ext_of(path).as_str())
+    let short_tail = RELIABLE_LENGTH.contains(&kind.as_str())
         && total.is_some_and(|d| rough.last < d - TAIL_TOLERANCE);
     // ffmpeg ตายกลางเรื่อง นับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นว่าไม่พบที่เสีย (AUDIT-2026-12-12 ข้อ 4)
     let died = rough.died.clone();
@@ -135,7 +147,7 @@ pub fn deep_with(
         .map(|s| json!({ "from": s.start, "to": s.end, "what": spot_what(s) }))
         .collect();
     // CRC-32 ของ Cluster ที่ตัวเขียนจดไว้ไม่ตรง ข้อมูลช่วงนั้นเพี้ยนแม้ถอดผ่าน (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) · ไม่รู้นาทีคิดจากตำแหน่งไบต์
-    let crc_bad = if opts.mkv && matches!(ext_of(path).as_str(), "mkv" | "webm") {
+    let crc_bad = if opts.mkv && kind == "mkv" {
         match super::mkvcheck::check_with(path, true, &|p| on(75.0 + p * 0.13), stop)? {
             Some(r) => r
                 .crc_bad

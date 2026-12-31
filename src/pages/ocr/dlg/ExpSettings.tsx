@@ -66,13 +66,25 @@ function ExpFormat({ pg }: { pg: ExportDialogPg }) {
 
 /** ซับที่อยู่บนจอ กับภาพที่ไม่ถูกส่งออก */
 function ExpNotes({ pg }: { pg: ExportDialogPg }) {
-  const { tops, cfg, setCfg, unread, empty } = pg;
+  const { tops, cfg, setCfg, unread, empty, untimed } = pg;
   return (
     <>
+      {untimed > 1 && (
+        <div className="stat warn" data-ocr-exp-untimed>
+          <CardIcon kind="warn" />
+          <div className="grow">
+            <b>{`มี ${untimed.toLocaleString("en-US")} ภาพที่ไม่รู้เวลา`}</b>
+            <Phr>
+              ชื่อไฟล์ภาพไม่ได้บอกเวลา ซับเหล่านี้จะเริ่มที่ 00:00:00 ทุกบรรทัด ต้องตั้งเวลาเองในหน้าแก้ซับ หรือตั้งชื่อภาพแบบ ชื่อ_1000-to-2500
+              (มิลลิวินาที) แล้วเปิดใหม่
+            </Phr>
+          </div>
+        </div>
+      )}
       {tops.length > 0 && (
         <div className="stat warn ocr-posw" data-ocr-exp-top>
           <CardIcon kind="warn" />
-          <div style={{ flex: 1 }}>
+          <div className="grow">
             <b>{`มี ${tops.length.toLocaleString("en-US")} ภาพที่ซับอยู่บนจอ`}</b>
             <Phr>{`ภาพ ${listNums(tops)} มีข้อความอยู่บนจอ เลือกว่าจะเก็บไว้อย่างไร`}</Phr>
             <div className="ocr-posopts">
@@ -94,7 +106,7 @@ function ExpNotes({ pg }: { pg: ExportDialogPg }) {
       {(unread > 0 || empty > 0) && (
         <div className="stat info" data-ocr-exp-skip>
           <CardIcon kind="info" />
-          <div style={{ flex: 1 }}>
+          <div className="grow">
             <Phr>
               {[
                 unread ? `ยังไม่ได้อ่าน ${unread.toLocaleString("en-US")} ภาพ` : "",

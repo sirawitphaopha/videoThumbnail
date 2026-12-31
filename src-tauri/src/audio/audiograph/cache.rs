@@ -7,7 +7,7 @@ use super::*;
 เดิมจำไว้ในหน่วยความจำอย่างเดียว ปิดโปรแกรมแล้วต้องอ่านใหม่ (หนัง 20 นาที 5.1 ราว 14 วินาที)
 ไฟล์ละหนึ่งไฟล์ในโฟลเดอร์ graphcache ของโปรแกรม ชื่อจาก hash ของที่อยู่ แทร็ก ขนาด เวลาแก้ไฟล์ · ไฟล์หนังเปลี่ยนแล้วชื่อไม่ตรง ไม่ใช้ผลเก่า
 รวมกันเกิน 300 MB ลบอันที่ไม่ได้ใช้นานที่สุดก่อน · หน้าตั้งค่าบอกขนาดและล้างได้ */
-const CACHE_VER: u32 = 2;
+const CACHE_VER: u32 = 3;
 pub(crate) const CACHE_LIMIT: u64 = 300 * 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
@@ -121,20 +121,28 @@ pub(crate) fn cache_info_in(dir: &Path) -> CacheInfo {
 (AUDIT ข้อ 110 · เดิมใส่เพิ่มทุกไฟล์ที่เปิดไม่มีวันลบ ไล่ดูเพลงทั้งอัลบั้มแล้วแรมโตหลายร้อย MB) */
 pub(crate) const MEM_LIMIT: usize = 20;
 
-#[derive(Default)]
-pub(crate) struct MemCache {
-    map: HashMap<String, Arc<Overview>>,
+pub(crate) struct MemCache<T> {
+    map: HashMap<String, Arc<T>>,
     /// อันที่ใช้ล่าสุดอยู่ท้าย
     order: std::collections::VecDeque<String>,
 }
 
-impl MemCache {
-    pub(crate) fn get(&mut self, key: &str) -> Option<Arc<Overview>> {
+impl<T> Default for MemCache<T> {
+    fn default() -> Self {
+        Self {
+            map: HashMap::new(),
+            order: std::collections::VecDeque::new(),
+        }
+    }
+}
+
+impl<T> MemCache<T> {
+    pub(crate) fn get(&mut self, key: &str) -> Option<Arc<T>> {
         let o = self.map.get(key)?.clone();
         self.touch(key);
         Some(o)
     }
-    pub(crate) fn insert(&mut self, key: String, o: Arc<Overview>) {
+    pub(crate) fn insert(&mut self, key: String, o: Arc<T>) {
         self.touch(&key);
         self.map.insert(key, o);
         while self.order.len() > MEM_LIMIT {

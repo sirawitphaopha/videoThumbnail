@@ -196,7 +196,9 @@ pub(super) fn mp4_cover(
                 )
                 .is_ok_and(|r| tool_succeeded("mkvextract", &r.status));
                 guards.push(scopeguard(out.clone()));
-                ok.then_some(Mp4Cover::File(out))
+                ok.then(|| mp4_picture(tools, out, guards))
+                    .flatten()
+                    .map(Mp4Cover::File)
             } else {
                 // หนัง MP4 MOV ที่มีปกฝังอยู่แล้ว ใช้สตรีมรูปปกของ ffprobe
                 attached_pic_index(tools, movie).map(Mp4Cover::Stream)
@@ -220,6 +222,30 @@ pub(super) fn mp4_cover(
     )
 }
 
+/// MP4 เก็บปกได้แค่ JPEG กับ PNG
+fn mp4_takes(name: &str) -> bool {
+    let ext = crate::cover::poster_image::ext_of(Path::new(name));
+    crate::cover::poster_image::ATTACHABLE.contains(&ext.as_str())
+}
+
+/// รูปปกเดิมในชนิดที่ MP4 รับ · WebP GIF BMP แปลงเป็น JPEG คุณภาพสูงสุดภาพเดียว เดิมส่งตรงแล้วงานรวมล้มทั้งงาน (BUGS ข้อ 1505 · รายงานตรวจรวมข้อ 87)
+/// แปลงไม่ได้คืน None ผู้เรียกบอกว่าดึงปกไม่ได้และไม่ทำต่อ
+fn mp4_picture(tools: &Path, raw: PathBuf, guards: &mut Vec<TempFile>) -> Option<PathBuf> {
+    if mp4_takes(&raw.to_string_lossy()) {
+        return Some(raw);
+    }
+    let out = raw.with_extension("jpg");
+    guards.push(scopeguard(out.clone()));
+    let words = |s: &'static str| s.split(' ').map(OsString::from);
+    let args = words("-v error -nostdin -y -i")
+        .chain([raw.into_os_string()])
+        .chain(words("-frames:v 1 -q:v 1 -qmin 1 -pix_fmt yuvj444p"))
+        .chain([out.clone().into_os_string()]);
+    run_tool_timeout(tools, "ffmpeg", args, Duration::from_secs(60))
+        .is_ok_and(|r| tool_succeeded("ffmpeg", &r.status) && out.is_file())
+        .then_some(out)
+}
+
 /// ข้อความเตือนของ MP4 ปกนอน ไฟล์แนบ ฟอนต์ ป้ายภาษาต้นฉบับ และซับหลัก
 pub(super) fn mp4_notes(
     req: &MergeReq,
@@ -235,6 +261,16 @@ pub(super) fn mp4_notes(
             .any(|a| cover_slot(&a.name) == Some("cover_land"))
     {
         notes.push("MP4 เก็บรูปปกได้รูปเดียว ใช้ปกตั้ง ปกนอนไม่ได้ใส่".into());
+    }
+    if req.covers.portrait == "keep"
+        && let Some(a) = kept_atts
+            .iter()
+            .find(|a| cover_slot(&a.name) == Some("cover") && !mp4_takes(&a.name))
+    {
+        notes.push(format!(
+            "MP4 เก็บปกได้เฉพาะ JPEG กับ PNG ปกเดิม {} จึงแปลงเป็น JPEG",
+            a.name
+        ));
     }
     if kept_atts.iter().any(|a| cover_slot(&a.name).is_none())
         || !other_names.is_empty()

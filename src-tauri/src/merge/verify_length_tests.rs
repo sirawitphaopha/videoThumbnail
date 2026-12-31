@@ -1,0 +1,74 @@
+use super::*;
+use crate::app::testkit::{TempDir, tools};
+
+/// หนังภาพ 6 วินาที เสียงยาวตามที่สั่ง
+fn film(dir: &TempDir, name: &str, sound: &str) -> PathBuf {
+    let out = dir.path().join(name);
+    let mut args: Vec<OsString> = [
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=s=320x180:r=24:d=6",
+        "-f",
+        "lavfi",
+        "-i",
+    ]
+    .map(Into::into)
+    .into();
+    args.push(format!("sine=f=440:d={sound}").into());
+    args.extend(["-c:v", "libx264", "-c:a", "flac"].map(Into::into));
+    args.push(out.clone().into());
+    let made = run_tool_timeout(&tools(), "ffmpeg", &args, Duration::from_secs(60)).unwrap();
+    assert!(tool_succeeded("ffmpeg", &made.status), "{made:?}");
+    out
+}
+
+fn check(src: &Path, made: &Path, edit: impl Fn(&mut Track)) -> Vec<String> {
+    let mut tracks = probe_source(&tools(), src, true).unwrap();
+    tracks.iter_mut().for_each(edit);
+    let kept: Vec<&Track> = tracks.iter().collect();
+    cut_short(
+        &tools(),
+        made,
+        &kept,
+        &ffprobe_json(&tools(), made).unwrap(),
+    )
+}
+
+/// เสียงขาดกลางเรื่องทั้งที่ทั้งไฟล์ยังยาวเท่าเดิม ต้องบอกว่าแทร็กไหน (BUGS ข้อ 1509)
+#[test]
+fn a_track_that_ends_early_is_named() {
+    let dir = TempDir::new("verify-length");
+    let (whole, short) = (film(&dir, "ครบ.mkv", "6"), film(&dir, "ขาด.mkv", "2"));
+    let why = check(&whole, &short, |_| {});
+    assert_eq!(why.len(), 1, "{why:?}");
+    assert!(why[0].starts_with("แทร็กที่ 2 "), "{why:?}");
+    assert!(check(&whole, &whole, |_| {}).is_empty());
+}
+
+/// หัวไฟล์จดความยาวผิด แต่เสียงจริงเท่ากัน ห้ามทิ้งไฟล์ใหม่ที่ดี · เลื่อนให้มาเร็วขึ้นก็ไม่ใช่ขาด
+#[test]
+fn a_wrong_header_or_a_delay_is_not_a_short_track() {
+    let dir = TempDir::new("verify-length-ok");
+    let film = film(&dir, "หนัง.mkv", "6");
+    assert!(check(&film, &film, |t| t.duration = Some(900.0)).is_empty());
+    let early = dir.path().join("เลื่อน.mkv");
+    let args: Vec<OsString> = vec![
+        "-o".into(),
+        early.clone().into(),
+        "--sync".into(),
+        "1:-3000".into(),
+        film.clone().into(),
+    ];
+    let made = run_tool_timeout(&tools(), "mkvmerge", &args, Duration::from_secs(60)).unwrap();
+    assert!(tool_succeeded("mkvmerge", &made.status), "{made:?}");
+    let moved = |t: &mut Track| {
+        if t.kind == "audio" {
+            t.delay = -3000;
+        }
+    };
+    assert_eq!(check(&film, &early, moved), Vec::<String>::new());
+}

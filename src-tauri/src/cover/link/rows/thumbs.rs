@@ -120,6 +120,43 @@ pub(super) fn start_thumbs(app: &AppHandle) {
     });
 }
 
+#[derive(Serialize, Clone)]
+pub(super) struct ReadProgress {
+    pub(super) done: usize,
+    pub(super) total: usize,
+}
+
+/// รูปที่หัวไฟล์ไม่บอกขนาด (HEIC) ถอดทีละหลายรูปพร้อมกันแล้วบอกว่าถึงไหน
+/// เดิมถอดทีละรูปไม่บอกอะไร รูปจากมือถือหลายร้อยรูปการ์ดค้างหลายนาที (BUGS ข้อ 1507 · รายงานตรวจรวมข้อ 65)
+pub(super) fn measure_unread(d: &Dirs, images: &mut [ImgIn], on: &(dyn Fn(usize, usize) + Sync)) {
+    let todo: Vec<&mut ImgIn> = images.iter_mut().filter(|i| i.width == 0).collect();
+    let total = todo.len();
+    if total == 0 {
+        return;
+    }
+    let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 6));
+    let (queue, done) = (Mutex::new(todo), std::sync::atomic::AtomicUsize::new(0));
+    on(0, total);
+    std::thread::scope(|sc| {
+        for _ in 0..workers {
+            sc.spawn(|| {
+                loop {
+                    let Some(i) = queue.lock_or_recover().pop() else {
+                        break;
+                    };
+                    if let Ok((t, w, h)) =
+                        make_src_thumb(&d.tools, &d.work, &d.thumbs, Path::new(&i.path))
+                    {
+                        (i.width, i.height) = (w, h);
+                        i.thumb = Some(t.to_string_lossy().to_string());
+                    }
+                    on(done.fetch_add(1, Ordering::SeqCst) + 1, total);
+                }
+            });
+        }
+    });
+}
+
 /// ไฟล์ปกที่โปรแกรมทำเอง ตัวเล็กทั้งหมด
 pub(super) fn own_files(movies: &[Movie]) -> HashSet<String> {
     movies

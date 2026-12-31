@@ -134,7 +134,7 @@ fn trash_never_deletes_a_long_path_for_good() {
     };
     for whole in [240, 259] {
         let short = file(whole);
-        crate::app::trash::to_trash(&short).expect("ส่งลงถังขยะ");
+        crate::app::trash::real_bin(&short).expect("ส่งลงถังขยะ");
         let mut found = trash::os_limited::list().expect("อ่านถังขยะ");
         found.retain(|x| x.original_path() == short);
         assert_eq!(found.len(), 1, "ยาว {whole} ไม่อยู่ในถังขยะ");

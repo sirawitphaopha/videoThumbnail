@@ -5,6 +5,7 @@ import { IbBack, IcMix } from "../../components/icons";
 import { Phr } from "../../components/ui";
 import AvAskDelete from "./AvAskDelete";
 import AvToolDialogs from "./AvToolDialogs";
+import FontAsk from "./FontAsk";
 import { baseName } from "./parts";
 import { StopDialog } from "./RunCard";
 import type { AvCtx } from "./avCtx";
@@ -30,7 +31,7 @@ export default function AvDialogs({ pg }: { pg: AvCtx }) {
               className="btn btn-main btn-sm"
               onClick={() => {
                 setAskVtt(false);
-                pressStart(true);
+                pressStart(1);
               }}
               data-vtt-ok
             >
@@ -54,6 +55,7 @@ export default function AvDialogs({ pg }: { pg: AvCtx }) {
           </div>
         </div>
       </Dialog>
+      <FontAsk pg={pg} />
       <AvAskDelete pg={pg} />
       <StopDialog
         open={askStop && !(run.state === "working" && run.progress?.final)}

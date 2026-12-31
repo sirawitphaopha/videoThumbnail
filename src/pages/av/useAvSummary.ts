@@ -5,6 +5,7 @@ import { type AvTrack } from "../../lib/avJob";
 import { spaceShort, useFree } from "../../lib/drives";
 import { alters, pipeBits } from "../../components/codec/codecCalc";
 import { baseName } from "./parts";
+import { flagsChanged } from "./TrackFlags";
 import type { C1 } from "./avCtx";
 
 export function useAvSummary(c: C1) {
@@ -34,7 +35,8 @@ export function useAvSummary(c: C1) {
           t.name !== t.base.name ||
           t.default !== t.base.default ||
           t.delay !== t.base.delay ||
-          t.keep !== t.base.keep,
+          t.keep !== t.base.keep ||
+          flagsChanged(t),
       ) ||
       tracks.some((t) => t.keep && !!t.convert) ||
       movieOrder !== origOrder ||
@@ -93,6 +95,8 @@ export function useAvSummary(c: C1) {
     });
   })();
   const fontFiles = [...new Set(fontRows.filter((r) => r.on).map((r) => r.file!))];
+  // MP4 ฝังฟอนต์ไม่ได้อยู่แล้ว ไม่ถาม
+  const lostFonts = output === "mkv" ? fontRows.filter((r) => !r.file).map((r) => r.name) : [];
   const fontBytes = fontFiles.reduce((s, f) => s + (fontRows.find((r) => r.file === f)?.size ?? 0), 0);
   // ไฟล์ใหม่เขียนในโฟลเดอร์ของหนัง · สูตรเดียวกับที่ merge.rs เช็กตอนเริ่ม ขนาดหนังเต็ม บวกไฟล์ที่เพิ่ม บวกฟอนต์ บวกเผื่อ 64 MB ไม่พอขึ้นเตือนข้างปุ่มก่อนกด (BUGS ข้อ 94)
   const mergeFree = useFree(movie?.path);
@@ -126,6 +130,7 @@ export function useAvSummary(c: C1) {
     estimate,
     fontRows,
     fontFiles,
+    lostFonts,
     fontBytes,
     mergeFree,
     mergeShort,

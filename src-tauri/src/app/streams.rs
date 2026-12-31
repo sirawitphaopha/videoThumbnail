@@ -63,6 +63,16 @@ pub fn mp4_fit(kind: &str, codec: &str) -> (&'static str, Option<String>) {
     }
 }
 
+/// ป้ายชนิดภาพของแต่ละสตรีมใน MP4 ตามลำดับที่ใส่ · HEVC ที่มาจาก MKV ffmpeg ติดป้าย hev1 ให้ เครื่อง Apple กับ QuickTime ไม่เปิด
+/// ใช้ทุกทางที่ทำ MP4 โดยไม่แปลงภาพ รวมเสียงกับซับ และใส่โปสเตอร์ (BUGS ข้อ 1505 · รายงานตรวจรวมข้อ 88)
+pub fn mp4_tags<'a>(codecs: impl Iterator<Item = &'a str>) -> Vec<std::ffi::OsString> {
+    codecs
+        .enumerate()
+        .filter(|(_, c)| *c == "hevc")
+        .flat_map(|(i, _)| [format!("-tag:{i}").into(), "hvc1".into()])
+        .collect()
+}
+
 pub fn ffprobe_json(tools: &Path, file: &Path) -> Result<Value, String> {
     let out = run_tool_timeout(
         tools,

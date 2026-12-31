@@ -5,12 +5,16 @@
 import { listen } from "@tauri-apps/api/event";
 import { inApp, ocrApi, type OcrTeachAnswer, type OcrTeachReq } from "./api";
 import { setOcrCfg, setPromptUnknown, setRowText, saveWord, forgetWord, refreshNames } from "./ocr/rows";
+import { startOcrKeep } from "./ocr/keep";
 import { type OcrWordAnswer, j, patchRow, set, getOcrJob, ocrElapsed } from "./ocr/state";
 
 /* แบ่งเป็น ocr/state.ts (ที่เก็บกลาง) ocr/rows.ts (บรรทัดกับค่าตั้ง) ไฟล์นี้เดินงานอ่านกับรอคำตอบจากหน้าต่าง (BUGS ข้อ 841) */
 export * from "./ocr/rows";
+export { dropKept } from "./ocr/keep";
 export { getOcrJob, ocrElapsed, useOcrJob } from "./ocr/state";
 export type { OcrRow } from "./ocr/state";
+
+if (inApp) startOcrKeep();
 
 // ---------------------------------------------------------------- คำตอบจากหน้าต่าง
 
