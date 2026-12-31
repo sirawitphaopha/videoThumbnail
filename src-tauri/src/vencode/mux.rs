@@ -16,6 +16,7 @@ use super::timing::first_shown;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 use crate::merge::film_fonts::{Depth, film_fonts};
+use crate::vencode::choice::RateMode;
 use crate::vencode::text::size_of;
 
 /// ของทุกชิ้นที่จะรวม
@@ -59,6 +60,16 @@ impl Extras {
     }
 }
 
+/// ฟอนต์ที่ฝังเพิ่มเองกินขนาดไฟล์ที่ตั้งไว้ได้ไม่เกินหนึ่งในยี่สิบ · ไม่ได้ตั้งขนาดไม่จำกัด
+fn font_room(w: &Work) -> f64 {
+    let rate = &w.spec.video.rate;
+    if rate.mode == RateMode::Size {
+        rate.size_mb * 1e6 / 20.0
+    } else {
+        f64::INFINITY
+    }
+}
+
 /// ฟอนต์ที่ต้องฝังเพิ่ม เครื่องอื่นที่ไม่มีฟอนต์นี้จะได้เห็นซับหน้าตาเดียวกัน
 /// หาไม่ได้ไม่ทำให้งานล้ม บอกในผลว่าฟอนต์ไหนไม่ได้ไปด้วย
 fn lacking_fonts(w: &Work, own: &MkvIds) -> Vec<PathBuf> {
@@ -81,6 +92,16 @@ fn lacking_fonts(w: &Work, own: &MkvIds) -> Vec<PathBuf> {
             None if !lost.contains(&hit.name) => lost.push(hit.name),
             _ => {}
         }
+    }
+    // ตั้งขนาดไฟล์ไว้ ฟอนต์ใหญ่กินที่ของภาพ ฟอนต์จีนญี่ปุ่นตัวเดียวถึง 20 MB (BUGS ข้อ 1511)
+    let bytes: u64 = files.iter().map(|p| size_of(p)).sum();
+    if bytes as f64 > font_room(w) {
+        w.note(format!(
+            "ไม่ได้ฝังฟอนต์ที่ซับ ASS ใช้เพิ่ม {} ไฟล์ ขนาดรวม {:.1} MB กินขนาดไฟล์ที่ตั้งไว้มากเกินไป",
+            files.len(),
+            bytes as f64 / 1e6
+        ));
+        files.clear();
     }
     if !files.is_empty() {
         w.note(format!(

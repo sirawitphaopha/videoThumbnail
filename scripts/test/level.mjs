@@ -87,7 +87,8 @@ const commitSteps = () => {
 /** ที่เทสรุ่นเพิ่มจากเทสคอมมิต */
 const auditSteps = () => {
   step("cargo audit", just("audit"));
-  step("npm audit", [process.platform === "win32" ? "npm.cmd" : "npm", "audit"]);
+  // Node รุ่นใหม่ไม่ยอมเปิดไฟล์ .cmd ตรง ๆ ต้องผ่าน cmd.exe (BUGS ข้อ 1511 · เดิมขั้นนี้ไม่เคยได้เช็กจริง)
+  step("npm audit", process.platform === "win32" ? ["cmd.exe", "/c", "npm", "audit"] : ["npm", "audit"]);
 };
 
 /** รันตัวตรวจหน้าจอ เปิดโปรแกรมให้เอง สำรองข้อมูลจริงก่อน และคืนตอนจบ */

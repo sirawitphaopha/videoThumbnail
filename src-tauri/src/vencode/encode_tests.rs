@@ -269,7 +269,13 @@ fn a_size_limit_is_never_passed() {
         j.spec.video.rate.passes = passes;
         j.spec.audio.mode = "convert".into();
         j.spec.audio.spec = aac(96);
-        let (r, _) = made(&j);
+        let (r, made) = made(&j);
+        // ซับ ASS ของต้นฉบับใช้ Arial 1 MB ฝังแล้วเกินขนาดที่ตั้ง ต้องไม่ฝังและบอกในผล (BUGS ข้อ 1511)
+        if container == "mkv" {
+            assert_eq!(made.fonts, 1);
+            let told = |n: &String| n.starts_with("ไม่ได้ฝังฟอนต์");
+            assert!(r.notes.iter().any(told), "{:?}", r.notes);
+        }
         let limit = mb * 1e6;
         assert!(r.size as f64 <= limit, "{container} {} เกิน {limit}", r.size);
         assert!(

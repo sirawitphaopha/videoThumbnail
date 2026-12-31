@@ -94,6 +94,7 @@ fn a_film_that_cannot_be_split_still_comes_out() {
     let dir = TempDir::new("venc-split-long");
     let src = film(&dir);
     let out = TempDir::new("venc-split-long-out");
+    let work = TempDir::new("venc-split-long-work");
     let block = |_: Step| {
         let all = listing(out.path());
         if let Some(scratch) = all.iter().find(|n| n.contains(".partial-")) {
@@ -102,7 +103,7 @@ fn a_film_that_cannot_be_split_still_comes_out() {
     };
     let cx = Ctx {
         tools: &tools(),
-        work: out.path(),
+        work: work.path(),
         user_encoders: out.path(),
         priority: "normal",
         expect: None,

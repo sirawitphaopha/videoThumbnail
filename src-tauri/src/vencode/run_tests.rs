@@ -141,8 +141,9 @@ fn a_cut_keeps_exactly_the_frames_asked_for() {
     assert_eq!(r.frames, 24);
     assert_eq!(frame_hashes(Path::new(&r.path)), frame_hashes(&src)[12..36]);
     assert_eq!(
+        // ฟอนต์ที่สองคือ Arial ที่ซับ ASS ใช้แต่ต้นฉบับไม่ได้แนบมา
         (info.audio.len(), info.subs.len(), info.fonts, info.cover),
-        (2, 2, 1, true)
+        (2, 2, 2, true)
     );
     assert!(
         (info.duration - 1.0).abs() < 0.1,
