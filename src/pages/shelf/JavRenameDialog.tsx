@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Dialog from "../../components/Dialog";
 import ThaiInput from "../../components/ThaiInput";
 import { IbRevert, IbTick, IbUndo, IcClose } from "../../components/icons";
-import { useToast } from "../../components/Toasts";
+import { seen, useSay } from "../../components/Say";
 import { javApi, type Movie, type RenameBatch, type RenamePreview } from "../../lib/api";
 import JavRenameHistory from "./JavRenameHistory";
 import { useLibrary } from "../../lib/library";
@@ -21,7 +21,7 @@ const PRESETS = [
 export default function JavRenameDialog(p: { open: boolean; onClose: () => void; movies: Movie[] }) {
   const { settings } = useSettings();
   const { scan } = useLibrary();
-  const toast = useToast();
+  const { say, said } = useSay();
   const [pattern, setPattern] = useState(settings?.javRenamePattern || PRESETS[0]);
   const [rows, setRows] = useState<RenamePreview[]>([]);
   const [busy, setBusy] = useState(false);
@@ -44,18 +44,21 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     setBusy(true);
     try {
       const n = await javApi.renameUndo(id);
-      toast({ kind: "ok", title: `คืนชื่อเดิมแล้ว ${n} ไฟล์` });
+      say({ kind: "ok", title: `คืนชื่อเดิมแล้ว ${n} ไฟล์` });
       scan();
-      if (!showHist) p.onClose();
+      if (!showHist) {
+        await seen();
+        p.onClose();
+      }
     } catch (e) {
-      toast({ kind: "bad", title: "ย้อนกลับไม่ครบ", detail: String(e) });
+      say({ kind: "bad", title: "ย้อนกลับไม่ครบ", detail: String(e) });
     } finally {
       setBusy(false);
       void loadHist();
     }
   };
   const openLog = () => {
-    void javApi.renameOpenLog().catch((e) => toast({ kind: "bad", title: "เปิดไฟล์บันทึกไม่ได้", detail: String(e) }));
+    void javApi.renameOpenLog().catch((e) => say({ kind: "bad", title: "เปิดไฟล์บันทึกไม่ได้", detail: String(e) }));
   };
   const nameMode = settings?.javNameMode ?? "romaji";
 
@@ -81,15 +84,16 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     setBusy(true);
     try {
       const n = await javApi.renameApply(ready.map((r) => ({ moviePath: r.moviePath, newStem: r.newStem })));
-      toast({
+      say({
         kind: "ok",
         title: `เปลี่ยนชื่อไฟล์แล้ว ${n} เรื่อง`,
         detail: "ย้ายไฟล์ข้างเคียงและจดลงบันทึกการใช้งานแล้ว เปิดหน้าต่างนี้อีกครั้งกดย้อนกลับได้",
       });
       scan();
+      await seen();
       p.onClose();
     } catch (e) {
-      toast({ kind: "bad", title: "เปลี่ยนชื่อไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "เปลี่ยนชื่อไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -103,6 +107,7 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
       width={1600}
       height="calc(100vh - 48px)"
       title="ตั้งชื่อไฟล์ตามแพตเทิร์น (Safe Renamer)"
+      said={said}
       actions={
         <>
           <button

@@ -107,9 +107,39 @@
 .galhead {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   flex: none;
   border-bottom: 1px solid var(--line);
+  container: galhead / inline-size;
+}
+.galrow + .galrow {
+  border-top: 1px solid var(--line);
+}
+.galhead .seg button.none,
+.galhead .seg button.none:hover {
+  color: var(--txt3);
+  background-color: transparent;
+  cursor: default;
+}
+.galhead .seg button.none:hover {
+  background-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+}
+.galtip {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+}
+.galword {
+  flex: none;
+  align-self: center;
+  padding-left: 10px;
+  font-size: 13px;
+  color: var(--txt3);
+}
+/* จอแคบ ปุ่มแบบหน้าเหลือไอคอน ชื่ออยู่ตอนชี้ */
+@container galhead (max-width: 1150px) {
+  .gallay {
+    display: none;
+  }
 }
 .galrow {
   display: flex;
@@ -156,7 +186,8 @@
   display: block;
   width: 30px;
   aspect-ratio: 2 / 3;
-  object-fit: cover;
+  /* เห็นปกเต็มใบ ไม่ตัดขอบ */
+  object-fit: contain;
   flex: none;
   border-radius: 0;
 }

@@ -2,9 +2,10 @@
    แถบบน ที่อยู่โฟลเดอร์ ค้นหา เรียง อ่านโฟลเดอร์ใหม่ · หัวชั้น ภาพปก/ตาราง เล็ก/กลาง/ใหญ่ การแสดงผล
    ชั้นไม้ แถวละกี่เรื่องคิดจากความกว้างจริง · ตารางกดหัวคอลัมน์เรียง · แผงรายละเอียด การ์ดสถานะทุกแบบ ปุ่ม 6 ปุ่ม
    ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง เปิดเล่นไม่ได้ · กำลังอ่านมีโครงจาง ปกขึ้นทีละเรื่อง */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { requestSettingsSec } from "../../lib/drives";
+import { DoneBar, type BatchDone } from "./JavBatchBar";
 import JavBatchDialog from "./JavBatchDialog";
 import { FetchBtns, LibraryActs } from "./JavFilterActs";
 import { JavFilterBar, type JavBarProps } from "./JavFilterBar";
@@ -15,6 +16,7 @@ import ShelfNotices from "./ShelfNotices";
 import ShelfStatusBar from "./ShelfStatusBar";
 import ShelfTop from "./ShelfTop";
 import { shelfView } from "./shelfView";
+import { breaksDays } from "./todoSort";
 import { useWide } from "./useWide";
 import { useShelfPage, type ShelfProps } from "./useShelfPage";
 import YearRail from "./YearRail";
@@ -42,10 +44,10 @@ export default function ShelfPage(p: ShelfProps) {
     setImportingNfo,
     batchMovies,
     setBatchMovies,
+    openBatch,
     renameMovies,
     setRenameMovies,
     scopeFolders,
-    toast,
     query,
     ttl,
     view,
@@ -65,6 +67,11 @@ export default function ShelfPage(p: ShelfProps) {
     low,
     reading,
   } = sh;
+  const [jobSlot, setJobSlot] = useState<HTMLElement | null>(null),
+    /** ผลงานล่าสุดของทั้งคลัง บันทึกผลดึงกับนำเข้า .nfo */
+    [saved, setSaved] = useState<BatchDone | null>(null);
+  const closeBatch = useCallback(() => setBatchMovies(null), [setBatchMovies]),
+    closeSaved = useCallback(() => setSaved(null), []);
   // จอใหญ่ตัวกรองอยู่แถวเดียวกับปุ่มมุมมอง งานทั้งคลังอยู่แถบชื่อ ข้างบนจึงเหลือสองแถว (BUGS ข้อ 1409)
   const wide = useWide(),
     hasBar = adult && scopeFolders.length > 0,
@@ -88,17 +95,14 @@ export default function ShelfPage(p: ShelfProps) {
         </>
       ),
       movies: movies,
-      grid: view === "grid",
+      dayWhy: view !== "grid" ? "ใช้ได้ในมุมมองภาพปก" : breaksDays(sh.sort) ? "การเรียงแบบที่เลือกอยู่ไม่แบ่งตามวัน" : "",
       onShot: view === "spine" && list.length ? () => sh.setShot(true) : undefined,
       filter: javFilter,
       onChange: setJavFilter,
       importing: importingNfo,
       pick,
       shown: list.length,
-      onOpenBatch: () =>
-        setBatchMovies(
-          pick.on ? { list: pick.picked, picked: true } : { list: list.length ? list : movies, picked: false },
-        ),
+      onOpenBatch: () => (pick.on ? openBatch(pick.picked, true) : openBatch(list.length ? list : movies, false)),
       onOpenRename: () => setRenameMovies(list.length ? list : movies),
       onImportAll: async () => {
         setImportingNfo(true);
@@ -111,9 +115,10 @@ export default function ShelfPage(p: ShelfProps) {
           }
         }
         setImportingNfo(false);
-        toast({
-          kind: ok > 0 ? "ok" : "info",
+        setSaved({
+          ok: ok > 0,
           title: ok > 0 ? `นำเข้า .nfo แล้ว ${ok} เรื่อง` : "ไม่พบไฟล์ .nfo ในโฟลเดอร์",
+          detail: "",
         });
       },
     };
@@ -153,6 +158,7 @@ export default function ShelfPage(p: ShelfProps) {
         filters={wide && hasBar ? <JavFilterBar {...bar} wide /> : undefined}
       />
       {hasBar && !wide && <JavFilterBar {...bar} wide={false} />}
+      <div ref={setJobSlot}>{adult && saved && <DoneBar d={saved} onClose={closeSaved} />}</div>
       {/* คลังหนังผู้ใหญ่ แผงรายละเอียดทับบนคลัง คลังไม่ต้องจัดแถวใหม่ตอนเปิดปิด (BUGS ข้อ 1023) */}
       <div className={"content" + (adult ? " over" : "")}>
         {byDay && <YearRail wrap={wrapRef} />}
@@ -180,7 +186,13 @@ export default function ShelfPage(p: ShelfProps) {
           open
           movies={batchMovies.list}
           picked={batchMovies.picked}
-          onClose={() => setBatchMovies(null)}
+          ask={batchMovies.ask}
+          slot={jobSlot}
+          onClose={closeBatch}
+          onSaved={(d) => {
+            closeBatch();
+            setSaved(d);
+          }}
           onSettings={() => {
             requestSettingsSec("adult");
             onPage("settings");

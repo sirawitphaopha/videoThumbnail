@@ -1,0 +1,153 @@
+/* ฉากที่ดูจากคลังภาพ (pages/gallery/GalPlayer.tsx BUGS ข้อ 1480 1485.1) · หน้าตาเดียวกับตัวดูรูป พื้นมืดทั้งโทนสว่างและมืด
+   วิดีโออยู่กลางจอขนาดจริง ใหญ่กว่าจอย่อให้พอดี · --video กับ --ratio มาจากขนาดวิดีโอ · ปุ่มทุกปุ่มอยู่นอกภาพ */
+.galv-view {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+  background: rgb(10 8 10 / 0.95);
+  color: white;
+  font-size: 14px;
+  outline: none;
+}
+.galv-view > .sp-stage {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(var(--video), 100vw - 140px, (100vh - 180px) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  background: black;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.6);
+}
+.galv-view.full {
+  background: black;
+}
+.galv-view.full > .sp-stage {
+  inset: 0 0 66px;
+  width: auto;
+  aspect-ratio: auto;
+}
+.galv-view.full > :is(.galv-name, .galv-top, .galv-step) {
+  display: none;
+}
+.galv-name {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  max-width: 55vw;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.galv-top,
+.galv-bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 14px;
+  background: rgb(36 18 26 / 0.92);
+}
+.galv-top {
+  right: 18px;
+  top: 14px;
+  padding: 5px;
+}
+.galv-bar {
+  inset: auto 0 22px;
+  margin: auto;
+  width: min(760px, 100vw - 40px);
+  box-sizing: border-box;
+  padding: 7px 12px;
+  border: 1px solid rgb(255 214 226 / 0.18);
+}
+.galv-view.full > .galv-bar {
+  bottom: 6px;
+  width: min(1100px, 100vw - 40px);
+}
+.galv-bar time {
+  flex: none;
+  margin: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.galv-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.12);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.galv-btn:hover {
+  background: rgb(255 255 255 / 0.26);
+}
+.galv-btn.on {
+  background: var(--accent);
+}
+.galv-btn.on:hover {
+  background: color-mix(in srgb, var(--accent) 80%, white);
+}
+/* ปุ่มไปชิ้นก่อนหน้ากับถัดไป ชิดขอบจอแบบตัวดูรูป */
+.galv-step {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 64px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.86);
+  color: var(--accent);
+  cursor: pointer;
+}
+.galv-step.prev {
+  left: 10px;
+}
+.galv-step.next {
+  right: 10px;
+}
+.galv-step:hover {
+  background: white;
+}
+.galv-step[aria-disabled] {
+  background: rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.4);
+  cursor: default;
+}
+.galv-step[aria-disabled]:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+.galv-view button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.galv-line {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.galv-line:hover {
+  accent-color: color-mix(in srgb, var(--accent) 70%, white);
+}
+.galv-sound {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 140px;
+}

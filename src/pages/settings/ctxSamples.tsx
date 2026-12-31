@@ -386,7 +386,13 @@ function Sample({ id, m, m2 }: { id: string; m: Movie; m2: Movie }) {
           posMs={100000}
           playing={false}
           speed={1}
-          scene={{ list: { items: SCENES, broken: null, failed: null }, startMs: 0, keepWhy: null, grabWhy: null }}
+          scene={{
+            list: { items: SCENES, broken: null, failed: null },
+            startMs: 0,
+            marked: true,
+            keepWhy: null,
+            grabWhy: null,
+          }}
           songs={{ op: "1:02 ถึง 2:32", ed: "21:30 ถึง 23:00", editWhy: null, againWhy: null }}
           onChapter={noop}
           saveFi={fi}

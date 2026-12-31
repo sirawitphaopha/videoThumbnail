@@ -41,6 +41,7 @@ export default function ShelfTop({ p, sh, acts }: { p: ShelfProps; sh: ShelfStat
         onStar={setStar}
         showStar={movies.length > 0}
         sorts={adult ? JAV_SORTS : SORTS}
+        todo={adult ? { movies, jav: sh.jav.map } : undefined}
       />
     </div>
   );

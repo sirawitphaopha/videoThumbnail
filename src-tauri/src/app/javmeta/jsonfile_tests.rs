@@ -97,3 +97,19 @@ fn missing_main_with_broken_backup_is_error() {
     );
     let _ = fs::remove_dir_all(&d);
 }
+
+/// ไม่มีอะไรเปลี่ยน ไฟล์กับสำรองต้องไม่ถูกเขียน (BUGS ข้อ 1444)
+#[test]
+fn nothing_changed_writes_nothing() {
+    let d = dir("same");
+    let p = d.join("reg.json");
+    assert!(update_if::<BTreeMap<String, u32>>(&p, |_| false).is_ok());
+    assert!(!p.exists(), "ไม่เปลี่ยนแล้วห้ามสร้างไฟล์");
+    let put = |m: &mut BTreeMap<String, u32>| {
+        m.insert("a".into(), 1);
+        true
+    };
+    assert!(update_if(&p, put).is_ok());
+    assert!(load::<BTreeMap<String, u32>>(&p).is_ok_and(|l| l.data.get("a") == Some(&1)));
+    let _ = fs::remove_dir_all(&d);
+}

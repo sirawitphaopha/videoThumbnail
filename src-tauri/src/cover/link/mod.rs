@@ -136,6 +136,8 @@ pub mod rows;
 pub use rows::*;
 mod manual;
 pub use manual::*;
+mod many;
+pub(crate) use many::*;
 
 mod images;
 pub use images::*;

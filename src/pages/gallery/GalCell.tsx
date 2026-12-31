@@ -2,11 +2,11 @@
    ใช้คลาสเดียวกับแท็บเฟรมที่ชอบของหน้าเฟรม (.gcell .gimg .gcap) ภาพมุมเหลี่ยม · ป้ายอยู่ใต้ภาพ ไม่ลอยทับภาพ
    (BUGS ข้อ 203.19 "เอาหัวใจเเละปุ่มเขียวออก มันบัง ไปหาที่ใส่ ใต้รูปภาพก็ได้") */
 import { memo, useEffect, useState } from "react";
-import { IbSave, IcLike, LIKE_PINK } from "../../components/icons";
+import { IbPlay, IbSave, IcLike, LIKE_PINK } from "../../components/icons";
 import { IcLost } from "../../components/icons/scene";
 import { clock1, longText } from "../../lib/scene/scale";
 import { clock } from "../framegrab/grabCalc";
-import { isCut, isGone, type GalItem, type GalScene, type GalShot } from "./galleryCalc";
+import { isCut, isGone, kindOf, type GalItem, type GalScene, type GalShot } from "./galleryCalc";
 import { sceneFrames, sceneMs, secondsText } from "./galleryFacts";
 import { KIND_ICON, SIDES } from "./galleryIcons";
 import type { Mark } from "./galleryOrigin";
@@ -79,7 +79,7 @@ function Moving({ it }: { it: GalItem }) {
   useEffect(() => {
     if (!scene) return;
     let live = true;
-    sceneReel(scene, "cell").then(
+    sceneReel(scene).then(
       (url) => live && setReel(url),
       () => live && setBad(true),
     );
@@ -193,30 +193,43 @@ function ShotCap({ it, withName }: { it: GalShot; withName: boolean }) {
 }
 
 function SceneCap({ it, withName }: { it: GalScene; withName: boolean }) {
-  const s = it.scene,
-    from = clock1(s.from * 1000),
+  const { scene: s, pin } = it,
+    // หมุดบอกเวลาที่ปัก ไม่ใช่เวลาที่เริ่มเล่นก่อนถึงหมุด
+    from = clock1((pin?.at ?? s.from) * 1000),
     cut = isCut(s),
-    Icon = KIND_ICON.scene;
+    Icon = KIND_ICON[kindOf(it)],
+    long = longText(sceneFrames(it), sceneMs(it));
   return (
     <>
       <span className="gcap">
         <Heart on={it.liked} />
         <span className="galmk">
-          <span
-            className={cut ? undefined : "galmk-off"}
-            title={cut ? "ตัดเป็นไฟล์แล้ว" : "ยังไม่ได้ตัดเป็นไฟล์"}
-            data-gal-cut={cut ? "yes" : "no"}
-          >
-            <IbSave size={13} stroke={cut ? "seagreen" : undefined} />
-          </span>
+          {!pin && (
+            <span
+              className={cut ? undefined : "galmk-off"}
+              title={cut ? "ตัดเป็นไฟล์แล้ว" : "ยังไม่ได้ตัดเป็นไฟล์"}
+              data-gal-cut={cut ? "yes" : "no"}
+            >
+              <IbSave size={13} stroke={cut ? "seagreen" : undefined} />
+            </span>
+          )}
         </span>
         <b className="galname">{withName ? shortName(it.m.name) : s.name || `ฉากที่ ${from}`}</b>
         <span>{from}</span>
       </span>
       <span className="galsub">
-        <span className="galtype">
+        {!isGone(it) && (
+          <span className="galplay" title="วิดีโอ กดแล้วเล่น" data-gal-video>
+            <IbPlay size={12} />
+          </span>
+        )}
+        <span
+          className={"galtype" + (pin ? " pin" : "")}
+          title={pin ? "ปักไว้ว่าเสร็จตรงนี้ ไม่ใช่ฉากที่ครอบไว้" : undefined}
+          data-gal-pin={pin ? "1" : undefined}
+        >
           <Icon size={12} />
-          ฉาก {longText(sceneFrames(it), sceneMs(it))}
+          {pin ? "หมุดเสร็จ" : `ฉาก ${long}`}
         </span>
         {isGone(it) ? (
           <span className="galend galgone" title={`หาไฟล์หนังไม่เจอ ${it.m.path}`} data-gal-gone>
@@ -224,7 +237,9 @@ function SceneCap({ it, withName }: { it: GalScene; withName: boolean }) {
             ไม่เจอไฟล์
           </span>
         ) : (
-          <span className="galend">{cut ? "ตัดเป็นไฟล์แล้ว" : "ยังไม่ได้ตัด"}</span>
+          <span className="galend">
+            {pin ? (pin.end === null ? "จุดเดียว" : long) : cut ? "ตัดเป็นไฟล์แล้ว" : "ยังไม่ได้ตัด"}
+          </span>
         )}
       </span>
     </>

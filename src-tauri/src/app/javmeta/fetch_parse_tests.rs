@@ -1,6 +1,6 @@
 //! เทสแกะข้อมูลจากหน้าเว็บและ JSON ของแต่ละเว็บ หน้าเพี้ยนไม่พัง เรื่องไม่ตรงไม่เอา · แบ่งจาก audit_tests.rs ตามเรื่อง (BUGS ข้อ 748)
+use super::JavMeta;
 use super::fetch_json::parse_fanza_json;
-use super::{Actress, JavMeta};
 
 /// FANZA ตอบหลายเรื่อง เอาเรื่องที่รหัสตรง ไม่ใช่เรื่องแรก · ไม่มีเรื่องที่ตรงคืนข้อผิดพลาด (AUDIT-2026-12-12 ข้อ 11 · BUGS ข้อ 443.1)
 #[test]
@@ -42,50 +42,19 @@ fn mgstage_page_code_is_checked() {
     );
 }
 
-/// เรื่องที่ยังไม่ออกหรือยังไม่มีนักแสดงไม่จำลงแคช · วันที่วันนี้ถูกรูปแบบ (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
+/// ข้อ 1453 ดึงได้แล้วจำทุกเรื่อง ไม่มีนักแสดง ไม่มีวันออก หรือยังไม่ออกก็จำ · เว้นปกแทนที่ Now Printing · วันที่วันนี้ถูกรูปแบบ
 #[test]
-fn incomplete_meta_is_not_cached() {
+fn every_fetched_meta_is_cached() {
     use super::fetch::{cache_ok, today_ymd};
-    let a = vec![Actress {
-        name: "A".into(),
+    assert!(cache_ok(&JavMeta::default()), "ช่องว่างทั้งหมดก็จำ");
+    assert!(cache_ok(&JavMeta {
+        release_date: "2999-01-10".into(),
         ..Default::default()
-    }];
-    let full = JavMeta {
-        release_date: "2024-07-02".into(),
-        actresses: a.clone(),
+    }));
+    assert!(!cache_ok(&JavMeta {
+        cover_url: "https://pics.example/now_printing.jpg".into(),
         ..Default::default()
-    };
-    assert!(cache_ok(&full, "2026-12-12"));
-    assert!(
-        !cache_ok(
-            &JavMeta {
-                release_date: "2027-01-10".into(),
-                ..full.clone()
-            },
-            "2026-12-12"
-        ),
-        "ยังไม่ออก"
-    );
-    assert!(
-        !cache_ok(
-            &JavMeta {
-                release_date: String::new(),
-                ..full.clone()
-            },
-            "2026-12-12"
-        ),
-        "ไม่มีวันออก"
-    );
-    assert!(
-        !cache_ok(
-            &JavMeta {
-                actresses: vec![],
-                ..full
-            },
-            "2026-12-12"
-        ),
-        "ยังไม่มีนักแสดง"
-    );
+    }));
     let t = today_ymd();
     assert!(
         t.len() == 10 && t.as_bytes()[4] == b'-' && t.as_str() > "2024-01-01",

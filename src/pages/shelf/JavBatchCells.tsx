@@ -15,7 +15,7 @@ import { CoverWait, InfoWait } from "./JavBatchWait";
 import { methodOf, TallPreview } from "../settings/coverParts";
 import { coverUrl, waitWhy } from "../settings/coverState";
 import CoverSetup from "../settings/CoverSetup";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { actressLabel } from "../../lib/javMeta";
 import { studioName } from "../../lib/studioNames";
 import FitValue from "./FitValue";
@@ -58,7 +58,7 @@ export function codeChanged(x: Row, v: string, confidence: Row["confidence"] = "
 }
 
 export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispatch<SetStateAction<Row[]>> }) {
-  const toast = useToast();
+  const { say, said } = useSay();
   // คลิกขวาที่ช่องรหัส เมนูกลางของโปรแกรม คัดลอก วาง แกะใหม่ (BUGS ข้อ 584.8 พี่กัน "รหัสที่แกะได้ ต้องแก้ไขได้ คลิกขวาคัดลอกได้")
   // โปรแกรมปิดเมนูคลิกขวาของเบราว์เซอร์ทั้งโปรแกรม (BUGS ข้อ 203.78) ช่องนี้จึงต้องมีเมนูของตัวเอง
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
@@ -110,6 +110,7 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
             </span>
           ))}
       </div>
+      {said}
       {ctx && (
         <CtxMenu
           menu="javCode"
@@ -126,8 +127,8 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
                 why: r.code.trim() ? null : "ช่องรหัสว่าง",
                 run: () =>
                   void copyText(r.code.trim()).then(
-                    () => toast({ kind: "ok", title: "คัดลอกรหัสแล้ว", detail: r.code.trim() }),
-                    (e) => toast({ kind: "bad", title: "คัดลอกไม่ได้", detail: String(e) }),
+                    () => say({ kind: "ok", title: "คัดลอกรหัสแล้ว", detail: r.code.trim() }),
+                    (e) => say({ kind: "bad", title: "คัดลอกไม่ได้", detail: String(e) }),
                   ),
               },
               {
@@ -139,9 +140,9 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
                     (s) => {
                       const v = s.trim().split(/\s+/)[0] ?? "";
                       if (v) setCode(v.toUpperCase());
-                      else toast({ kind: "warn", title: "คลิปบอร์ดว่าง" });
+                      else say({ kind: "warn", title: "คลิปบอร์ดว่าง" });
                     },
-                    (e) => toast({ kind: "bad", title: "อ่านคลิปบอร์ดไม่ได้", detail: String(e) }),
+                    (e) => say({ kind: "bad", title: "อ่านคลิปบอร์ดไม่ได้", detail: String(e) }),
                   ),
               },
               {
@@ -151,7 +152,7 @@ export function CodeCell({ r, i, setRows }: { r: Row; i: number; setRows: Dispat
                 run: () =>
                   void javApi.parseCode(r.movie.name + "." + r.movie.ext).then((p) => {
                     if (p.code) setCode(p.code, p.confidence);
-                    else toast({ kind: "warn", title: "แกะรหัสจากชื่อไฟล์ไม่ได้" });
+                    else say({ kind: "warn", title: "แกะรหัสจากชื่อไฟล์ไม่ได้" });
                   }),
               },
             ],
@@ -192,6 +193,11 @@ export function InfoCell({
         )
       ) : r.meta ? (
         <>
+          {r.warn && (
+            <div className="small jbatch-hold" data-jav-rowwarn>
+              {r.warn}
+            </div>
+          )}
           {/* ชื่อเรื่องญี่ปุ่นบรรทัดแรก ชื่ออังกฤษใต้ลงมา อยู่ในช่องข้อมูลเลย ไม่แยกแถวที่สองที่ล้นขวา (BUGS ข้อ 580.7 พี่กันถาม "ชื่อญี่ปุ่นอยุ่ไหน" · เดิมแถวที่สองข้อ 378) */}
           {r.meta.titleOrig && (
             <div className="jinfo-ja" lang="ja" title={r.meta.titleOrig} data-jav-title-ja>

@@ -2,10 +2,12 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::AppHandle;
 
-use super::fetch::cache_dir;
+use super::covers::edit_all;
+use super::fetch::{cache_dir, safe_key};
 use crate::app::actlog;
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
@@ -80,6 +82,44 @@ pub async fn jav_cache_clear(app: AppHandle) -> Result<usize, String> {
     };
     actlog::note("ล้างแคชข้อมูลหนังผู้ใหญ่", &msg);
     Ok(removed)
+}
+
+/// ลบคำตอบที่จำไว้ของรหัสพวกนี้ เฉพาะที่เขียนตั้งแต่ since · ของเก่ากว่านั้นมาจากรอบก่อน ไม่ลบ · คืนจำนวนที่ลบ
+pub(crate) fn drop_in(dir: &Path, codes: &[String], since: SystemTime) -> Result<usize, String> {
+    let mut gone = 0usize;
+    for code in codes.iter().filter(|c| !c.trim().is_empty()) {
+        let file = dir.join(format!("{}.json", safe_key(code.trim())));
+        let fresh = fs::metadata(&file)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t >= since);
+        if fresh {
+            fs::remove_file(&file).map_err(|e| format!("ลบข้อมูลที่ดึงมาของ {code} ไม่ได้ {e}"))?;
+            gone = gone.saturating_add(1);
+        }
+    }
+    Ok(gone)
+}
+
+/// ยกเลิกการดึง ทิ้งข้อมูลที่ดึงมาในรอบนี้และยังไม่ได้บันทึก (BUGS ข้อ 1448)
+/// covers คือรหัสที่ก่อนรอบนี้ยังไม่มีปกในทะเบียน · จับคู่หรือยืนยันไปแล้วไม่แตะ · since เวลาเริ่มรอบ มิลลิวินาทีตั้งแต่ปี 1970
+#[tauri::command]
+pub async fn jav_fetch_drop(
+    app: AppHandle,
+    codes: Vec<String>,
+    covers: Vec<String>,
+    since: u64,
+) -> Result<usize, String> {
+    let dir = cache_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let gone = drop_in(&dir, &codes, UNIX_EPOCH + Duration::from_millis(since))?;
+        edit_all(&app, |all| {
+            super::covers_store::drop_fresh(all, &covers, since / 1000)
+        })?;
+        actlog::note("ยกเลิกการดึง", &format!("ทิ้งข้อมูลที่ดึงมา {gone} เรื่อง"));
+        Ok(gone)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

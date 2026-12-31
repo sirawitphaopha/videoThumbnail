@@ -25,7 +25,7 @@ import { useMpvFollow } from "./useMpvFollow";
 import { useSimImage } from "./useSimImage";
 import { keyFrom } from "./keyJump";
 import { seekPlayer } from "./playerClock";
-import { markAt, type Side } from "./sceneMarkCalc";
+import { dropMark, markAt, type Side } from "./sceneMarkCalc";
 import { getSpeed } from "./speed";
 import { getWatchPrefs, mpvPrefs } from "../../lib/watchPrefs";
 
@@ -190,7 +190,7 @@ export function useWatch(active: boolean) {
   const simImg = useSimImage(w, frame);
 
   // oxlint-disable-next-line react/refs -- opening เปลี่ยนพร้อมกับ opened ทุกครั้ง หน้าจึงวาดใหม่ได้ค่าล่าสุดเสมอ
-  const { ready, seekMs, seekFrame, toggle, step, skip, toKey, pause, mark } = watchActions({
+  const { ready, seekMs, seekFrame, toggle, step, skip, toKey, pause, mark, unmark } = watchActions({
     w,
     fr,
     count,
@@ -218,6 +218,7 @@ export function useWatch(active: boolean) {
     toKey,
     pause,
     mark,
+    unmark,
   };
 }
 export type WatchCtx = ReturnType<typeof useWatch>;
@@ -269,7 +270,8 @@ function watchActions({ w, fr, count, durMs, frame, opened, opening }: WatchActI
   };
   /** ตั้งจุดเริ่มหรือจุดจบของฉากที่เฟรมนี้ ไม่เปิดโหมดเลือกช่วง เส้นเวลายังกดไปที่อื่นได้ระหว่างหาจุดจบ (BUGS ข้อ 1112) */
   const mark = (side: Side, n = frame) => {
-    if (fr && count) setWatch(markAt(getWatch(), side, n));
+    if (fr && count) setWatch({ ...markAt(getWatch(), side, n), picked: null });
   };
-  return { ready, seekMs, seekFrame, toggle, step, skip, toKey, pause, mark };
+  const unmark = (side: Side) => setWatch(dropMark(getWatch(), side));
+  return { ready, seekMs, seekFrame, toggle, step, skip, toKey, pause, mark, unmark };
 }

@@ -11,8 +11,9 @@ export function useWatchNav(page: Page, setPage: (p: Page) => void) {
   const open = (path: string, id: string | null, ms = 0, play = false, shelf = false, fromStart = false) => {
     fromShelf.current = shelf;
     fromPage.current = page;
-    watchOpen(path, id, ms, play, fromStart);
+    // ไปหน้าก่อนแล้วค่อยเปิด มาจากหน้าติดแท็กจะได้ไม่ไปเปิดในที่ของหน้านั้น (BUGS ข้อ 1474)
     setPage("watch");
+    watchOpen(path, id, ms, play, fromStart);
   };
   const closed = () => {
     if (!fromShelf.current) return;

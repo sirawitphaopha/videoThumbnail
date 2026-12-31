@@ -5,7 +5,7 @@
 import { useState } from "react";
 import Dialog from "../../components/Dialog";
 import { IcDownload } from "../../components/icons";
-import { useToast } from "../../components/Toasts";
+import { seen } from "../../components/Say";
 import { PROFILES_CHANGED, useActressProfiles } from "../../lib/actressProfiles";
 import { thumbUrl, type JavMeta } from "../../lib/api";
 import { getActressPhoto, reloadJavMeta } from "../../lib/javMeta";
@@ -46,9 +46,8 @@ export function FetchAllProfiles(p: { names: string[]; javMap: Record<string, Ja
 }
 
 function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClose: () => void }) {
-  const toast = useToast();
   const { settings, update } = useSettings();
-  const { rows, setRows, set, running, run, halt } = useBulkRun(() =>
+  const { rows, setRows, set, running, run, halt, say, said } = useBulkRun(() =>
     p.names.map<Row>((n) => {
       const want = namesOf(n, p.javMap)[0] ?? n;
       return { name: n, want, old: oldNamesOf(n, p.javMap, want), state: "wait", go: true, pick: false };
@@ -61,7 +60,7 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
   const save = async () => {
     // ค่าตั้งยังโหลดไม่เสร็จ บันทึกแล้วรูปกับคนที่ชอบของทุกคนถูกเขียนเป็นค่าว่าง ไม่ทำ (BUGS ข้อ 584.239 841.1)
     if (!settings) {
-      toast({ kind: "bad", title: "ยังบันทึกประวัติไม่ได้", detail: "โปรแกรมกำลังโหลดค่าตั้ง รอสักครู่แล้วกดบันทึกอีกครั้ง" });
+      say({ kind: "bad", title: "ยังบันทึกประวัติไม่ได้", detail: "โปรแกรมกำลังโหลดค่าตั้ง รอสักครู่แล้วกดบันทึกอีกครั้ง" });
       return;
     }
     setSaving(true);
@@ -71,7 +70,7 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
       if (films) await reloadJavMeta();
       window.dispatchEvent(new Event(PROFILES_CHANGED));
       window.dispatchEvent(new Event("jav-actress-photos-changed"));
-      toast({
+      say({
         kind: "ok",
         title: `บันทึกประวัติแล้ว ${picked.length} คน`,
         detail:
@@ -82,9 +81,10 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
             .filter(Boolean)
             .join("  ") || undefined,
       });
+      await seen();
       p.onClose();
     } catch (e) {
-      toast({ kind: "bad", title: "บันทึกประวัติไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "บันทึกประวัติไม่สำเร็จ", detail: String(e) });
     } finally {
       setSaving(false);
     }
@@ -108,6 +108,7 @@ function BulkDialog(p: { names: string[]; javMap: Record<string, JavMeta>; onClo
       open
       onClose={close}
       title={`ดึงประวัตินักแสดง ${rows.length} คน`}
+      said={said}
       width={860}
       height="min(720px, 88vh)"
       splitActions

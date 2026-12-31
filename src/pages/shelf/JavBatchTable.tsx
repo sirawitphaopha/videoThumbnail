@@ -1,11 +1,11 @@
 /* ตารางของหน้าต่างดึงข้อมูลจากรหัส วาดเฉพาะแถวใกล้จอ เลื่อนตามเรื่องที่กำลังดึง (แถวอยู่ JavBatchRow.tsx)
    เดิมวาดครบทุกแถว คลัง 1,833 เรื่องได้เก้าหมื่นชิ้น เปิดแล้วจอค้างสิบวินาที ดึงและบันทึกแต่ละเรื่องก็วาดใหม่ทั้งตาราง (BUGS ข้อ 1421 1424) */
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { holdRow, nearHeight, useNearRows } from "../../lib/nearRows";
 import { kb } from "../../lib/popup";
 import { BatchRow, Cbx, type RowActs } from "./JavBatchRow";
 import { RowsWait } from "./JavBatchWait";
-import { flipAll, flipTo } from "./javBatchCalc";
+import { flipAll, flipTo, within } from "./javBatchCalc";
 import type { Row } from "./useJavBatch";
 
 /** ความสูงแถวก่อนวัดของจริง ปกสูง 162 กับขอบบนล่าง */
@@ -41,9 +41,17 @@ function useFollow(table: React.RefObject<HTMLTableElement | null>, at: number |
   }, [table, at]);
 }
 
+/** เลขแถวที่ขึ้นจอ ไม่ได้ค้นอยู่คือทุกแถว */
+const useSeen = (shown: number[] | null, count: number) =>
+  useMemo(() => shown ?? Array.from({ length: count }, (_, i) => i), [shown, count]);
+
 export function BatchTable(
   p: Omit<RowActs, "onPick"> & {
     rows: Row[];
+    /** ดึงหรือบันทึกอยู่ ช่องบนหัวตารางกดไม่ได้ */
+    locked: boolean;
+    /** เลขแถวที่ตรงกับคำค้น ว่างคือไม่ได้ค้นอยู่ */
+    shown: number[] | null;
     /** จำนวนเรื่องที่กำลังแกะรหัส ตารางยังไม่มีแถว */
     waiting: number;
     /** แถวที่กำลังดึงตอนดึงหลายเรื่อง */
@@ -53,20 +61,30 @@ export function BatchTable(
   },
 ) {
   const { rows, setRows } = p,
+    // แถวบนจอเป็นแถวไหนของตารางเต็ม
+    seen = useSeen(p.shown, rows.length),
+    where = (i: number | null | undefined) => {
+      const k = i == null ? -1 : seen.indexOf(i);
+      return k < 0 ? null : k;
+    },
     table = useRef<HTMLTableElement>(null),
     last = useRef<number | null>(null),
-    [a, b] = useNearRows(table, rows.length, Math.ceil(window.innerHeight / ROW_H) + 1, bodyRows);
+    [a, b] = useNearRows(table, seen.length, Math.ceil(window.innerHeight / ROW_H) + 1, bodyRows);
   useLayoutEffect(() => {
     if (table.current) nearHeight(table.current, bodyRows(table.current));
-  }, [rows.length]);
-  useFollow(table, p.at);
-  useEffect(() => (p.jump ? showRow(table.current, p.jump.i) : undefined), [p.jump]);
-  const all = rows.length > 0 && rows.every((r) => r.checked),
-    some = !all && rows.some((r) => r.checked);
+  }, [seen.length]);
+  useFollow(table, where(p.at));
+  // jump เปลี่ยนเมื่อกดเลือกเท่านั้น พิมพ์ค้นทีหลังไม่ต้องเลื่อนซ้ำ
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => (p.jump ? showRow(table.current, where(p.jump.i) ?? -1) : undefined), [p.jump]);
+  const picked = seen.filter((i) => rows[i]?.checked).length,
+    all = picked > 0 && picked === seen.length,
+    some = !all && picked > 0;
   const onPick = (i: number, range: boolean) => {
-    const from = range ? last.current : null;
+    const from = range ? where(last.current) : null,
+      at = where(i);
     last.current = i;
-    setRows((prev) => flipTo(prev, i, from));
+    if (at !== null) setRows((prev) => within(prev, seen, (l) => flipTo(l, at, from)));
   };
   const acts = { ...p, onPick };
   return (
@@ -87,10 +105,18 @@ export function BatchTable(
             <th>
               <span
                 className="chk"
+                // กดโดนตอนดึงอยู่ ที่เลือกไว้หายหมด เรื่องที่ได้แล้วไม่ถูกบันทึก (BUGS ข้อ 1454)
+                aria-disabled={p.locked || undefined}
                 aria-checked={all ? true : some ? "mixed" : false}
                 aria-label="เลือกทุกเรื่อง"
-                title={all || some ? "เอาออกจากที่เลือกทุกเรื่อง" : "เลือกทุกเรื่องที่ยังไม่มีข้อมูล"}
-                {...kb(() => setRows(flipAll))}
+                title={
+                  p.locked
+                    ? "กำลังทำงาน หยุดชั่วคราวหรือรอให้เสร็จก่อน"
+                    : all || some
+                      ? "เอาออกจากที่เลือกทุกเรื่อง"
+                      : "เลือกทุกเรื่องที่ยังไม่มีข้อมูล"
+                }
+                {...kb(() => !p.locked && setRows((prev) => within(prev, seen, flipAll)))}
                 role="checkbox"
                 data-jav-allpick
               >
@@ -106,9 +132,10 @@ export function BatchTable(
         </thead>
         <tbody>
           {p.waiting > 0 && <RowsWait n={p.waiting} />}
-          {rows.map((r, i) => (
-            <BatchRow key={r.movie.id} i={i} near={i >= a && i < b ? { r, acts } : null} />
-          ))}
+          {seen.map((i, k) => {
+            const r = rows[i];
+            return r && <BatchRow key={r.movie.id} i={i} near={k >= a && k < b ? { r, acts } : null} />;
+          })}
         </tbody>
       </table>
     </div>

@@ -122,6 +122,43 @@ try {
     ปกติ: plain.slice(0, 5),
     ตั้งจุดกับเร่งความเร็ว: full.slice(0, 5),
   });
+  // กดเริ่มฉากหรือจบฉากแล้วเอาออกได้ด้วยปุ่มเดิม อีกจุดไม่หาย (BUGS ข้อ 1456)
+  const marks = () =>
+    js(
+      "(()=>{const w=window.__watch(),on=(s)=>document.querySelector(s).classList.contains('on');return JSON.stringify({จุด:w.range?'ครบ':(w.edge?.side??'ไม่มี'),สี:[on('[data-ws-in]'),on('[data-ws-out]')]})})()",
+    ).then(JSON.parse);
+  const tried = [];
+  const kept = () =>
+      js(
+        "window.__TAURI_INTERNALS__.invoke('scene_list',{movie:null,path:window.__watch().movie}).then((r)=>r.items.length)",
+      ),
+    had = await kept();
+  for (const side of ["in", "in", "out", "out", "in", "out"]) {
+    await press(`[data-ws-${side}]`);
+    await sleep(150);
+    tried.push(await marks());
+  }
+  check(
+    "ปุ่มเริ่มฉากกับจบฉากกดซ้ำแล้วเอาจุดนั้นออก ปุ่มติดสีตรงกับจุดที่ตั้งไว้",
+    tried.map((x) => x.จุด).join(" ") === "a ไม่มี b ไม่มี a ไม่มี" &&
+      tried.every(({ จุด, สี }) => สี[0] === (จุด === "a") && สี[1] === (จุด === "b")),
+    tried,
+  );
+  // ครบสองจุดเก็บเป็นฉากให้เลย เลิกทำแล้วฉากหาย (BUGS ข้อ 1471)
+  const auto = await kept(),
+    held = await js("!!window.__watch().picked");
+  await press("[data-ws-undo]");
+  check(
+    "กดเริ่มฉากกับจบฉากครบแล้วเก็บเป็นฉากให้เลย ช่วงยังเลือกอยู่ เลิกทำแล้วหาย",
+    auto === had + 1 && held && (await kept()) === had,
+    {
+      ก่อน: had,
+      หลังครบ: auto,
+      หลังเลิกทำ: await kept(),
+      เลือกอยู่: held,
+    },
+  );
+  await js("import('/src/lib/watchJob.ts').then((m)=>m.setRange(null))");
   const vol0 = await js("window.__watch().volume"),
     box = await c.box("[data-vframe]");
   const wheel = async (deltaY) => {

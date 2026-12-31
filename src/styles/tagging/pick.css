@@ -1,4 +1,8 @@
 /* รายชื่อหนังให้เลือกมาติดแท็ก (BUGS ข้อ 1229) */
+/* สูงเท่าปุ่มข้าง ๆ (BUGS ข้อ 1488) */
+.tg-bar .search {
+  height: 32px;
+}
 .tg-list {
   flex: 1;
   min-height: 0;

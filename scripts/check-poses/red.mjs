@@ -27,10 +27,10 @@ export const redCases = [
   {
     name: "กดหมุดแล้วไปตรงหมุด",
     file: "src/lib/tagging/pins.ts",
-    from: "from: Math.max(0, at - LEAD_SEC)",
-    to: "from: Math.max(0, at)",
+    from: "Math.min(at, end ?? at) - LEAD_SEC",
+    to: "Math.min(at, end ?? at)",
     scene: "แถวท่าในหน้าดูหนัง",
-    want: "กดหมุดแล้วไปก่อนหนึ่งนาที",
+    want: "กดหมุดแล้วไปก่อน 30 วินาที",
   },
   {
     name: "สมุดท่าอ่านไม่ได้แล้วเงียบ",

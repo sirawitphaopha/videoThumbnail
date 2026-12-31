@@ -19,7 +19,6 @@ import { GalHead, GalList, GalListSkel, GalSkel } from "./GalleryParts";
 import { useHoverPlay } from "./galleryPlay";
 import { thumbOf } from "./galleryThumbs";
 import GalInfoDialog from "./GalInfoDialog";
-import GalKinds from "./GalKinds";
 import GalRows from "./GalRows";
 import GalViewer, { type GalBig, type GalMenu } from "./GalViewer";
 import { rereadShots } from "./savedShots";
@@ -112,25 +111,25 @@ export default function GalleryPage({ adult, onPage, ...go }: GalleryProps) {
   const side = v.layout === "side";
   return (
     <div className={"galpage" + (side ? " galside" : "")} data-gallery={v.layout} data-adult={adult || undefined}>
-      <GalKinds
-        kind={v.kind}
-        onKind={v.setKind}
-        counts={data.ready ? v.counts : null}
-        words={v.words}
-        tags={v.tags}
-        onTag={v.flipTag}
-        onClearTags={v.clearTags}
-        one={data.ready ? v.one : null}
-      />
-      {/* หัวหน้าพาดเต็มความกว้างเหนือรายชื่อเรื่องกับภาพ แถวเดียว (BUGS ข้อ 203.18) */}
+      {/* หัวหน้าพาดเต็มความกว้างเหนือรายชื่อเรื่องกับภาพ (BUGS ข้อ 203.18) */}
       <GalHead
         adult={adult}
         title={v.title}
         sub={v.sub}
         layout={v.layout}
         onLayout={v.setLayout}
-        filter={v.filter}
-        onFilter={v.setFilter}
+        kind={v.kind}
+        onKind={v.setKind}
+        counts={data.ready ? v.counts : null}
+        narrow={{
+          filter: v.filter,
+          onFilter: v.setFilter,
+          words: v.words,
+          tags: v.tags,
+          onTag: v.flipTag,
+          onClear: v.clear,
+          one: data.ready ? v.one : null,
+        }}
         q={v.q}
         onQ={v.setQ}
         swapLabel={v.swapLabel}

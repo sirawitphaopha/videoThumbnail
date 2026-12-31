@@ -19,6 +19,34 @@ export function markAt({ range, edge }: Marks, side: Side, n: number): Marks {
   return other === null ? alone : { range: { a: Math.min(n, other), b: Math.max(n, other) }, edge: null };
 }
 
+/** ข้างนี้ตั้งจุดไว้แล้วไหม */
+export const hasMark = ({ range, edge }: Marks, side: Side) => !!range || edge?.side === side;
+
+/** เอาจุดข้างนี้ออก อีกข้างที่ตั้งไว้ยังอยู่ (BUGS ข้อ 1456) */
+export function dropMark({ range, edge }: Marks, side: Side): Marks {
+  if (range) return { range: null, edge: side === "a" ? { side: "b", n: range.b } : { side: "a", n: range.a } };
+  return { range: null, edge: edge?.side === side ? null : edge };
+}
+
+/** ช่วงที่เลือกค้างไว้ ใช้เมื่อไม่ได้ตั้งจุดใหม่ */
+type Held = Marks & { picked?: Range | null };
+/** ช่วงที่จะเก็บ รวมปลาย · ตั้งไว้จุดเดียว อีกปลายคือภาพที่เห็น · ไม่ได้ตั้งจุดใช้ช่วงที่เลือกค้างไว้ · ภาพยังอยู่ตรงจุดที่ตั้ง คืน null (BUGS ข้อ 1463 1467) */
+export function rangeTo({ range, edge, picked }: Held, frame: number): Range | null {
+  if (range) return range;
+  if (!edge) return picked ?? null;
+  if (edge.n === frame) return null;
+  return { a: Math.min(edge.n, frame), b: Math.max(edge.n, frame) };
+}
+/** หนังออกไปจากช่วงที่เลือกค้างไว้แล้ว เผื่อ slack เฟรมสองข้าง · เลิกเลือกให้ ไม่งั้นปุ่มท่ายังกดได้กับช่วงที่ไม่ได้ดูอยู่ (BUGS ข้อ 1476) */
+export const strayed = ({ range, edge, picked }: Held, frame: number, slack: number) =>
+  !!picked && !range && !edge && (frame < picked.a - slack || frame > picked.b + slack);
+
+/** ยังเก็บไม่ได้เพราะอะไร */
+export function keepWhy(marks: Held, frame: number): string | null {
+  if (rangeTo(marks, frame)) return null;
+  return marks.edge ? "เล่นหนังไปจนฉากจบก่อน แล้วค่อยเก็บ" : "กดเริ่มฉากตอนฉากเริ่ม หรือเลือกฉากที่เก็บไว้ก่อน";
+}
+
 /** ความยาวเป็นคำ · ไม่ถึงนาทีบอกทศนิยมหนึ่งตำแหน่ง · ไม่ถึงวินาทีบอกสองตำแหน่ง ฉากเฟรมเดียวจึงไม่อ่านว่ายาวศูนย์ */
 export function lengthText(ms: number): string {
   if (ms < 1000) return `${(ms / 1000).toFixed(2)} วินาที`;
@@ -30,6 +58,11 @@ export function lengthText(ms: number): string {
 export function spanText(from: number, to: number): string {
   const [a, b] = [clock(from, false), clock(to, false)];
   return a === b ? `${clock(from)} ถึง ${clock(to)}` : `${a} ถึง ${b}`;
+}
+
+/** ช่วงที่จะแตกเฟรม · ช่วงที่เลือกค้างไว้ใช้ได้ถ้าไม่ยาวเกิน ยาวเกินไม่เอา ให้ถามช่วงใหม่ */
+export function grabRange(fr: Framerate | null, { range, picked }: Held): Range | null {
+  return range ?? (fr && picked && spanMs(fr, picked) <= MAX_SPAN_MS ? picked : null);
 }
 
 /** เหตุผลที่แตกเฟรมช่วงนี้ไม่ได้ · แตกได้หรือยังไม่มีช่วงคืน null */

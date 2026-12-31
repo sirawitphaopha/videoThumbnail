@@ -8,6 +8,9 @@ import { searchByName } from "../../lib/thaiSearch";
 import { sortMovies, sortByRelease } from "./common";
 import { withCover } from "./ShelfGrid";
 import { sortByCode, sortByStudio } from "./studioSort";
+import { sortByFetched } from "./todoSort";
+import { useSame } from "../../lib/useSame";
+import { useTodoSort } from "./useTodoSort";
 import { useShelfCodes } from "../../lib/javGuess";
 import { soundMatch } from "../../lib/phonetic";
 import { canonName } from "../../lib/actressAlias";
@@ -30,6 +33,8 @@ type Args = {
   /** ค่าตั้งแท็ก ใช้เป็นตัวบอกให้กรองใหม่เมื่อแก้แท็ก */
   javTags?: unknown;
   sort: string;
+  /** เลขเปลี่ยนคือกดเรียงใหม่หรือกลับเข้าหน้านี้ */
+  turn: number;
   reminder: number;
   orient: "tall" | "wide";
 };
@@ -69,6 +74,7 @@ export function useJavShelf({
   javFavs,
   javTags,
   sort,
+  turn,
   reminder,
   orient,
 }: Args) {
@@ -125,19 +131,25 @@ export function useJavShelf({
         words && marks.words.length ? javFiltered.filter((m) => passWords(wordsOf(words, m), marks)) : javFiltered,
       [javFiltered, words, marks],
     );
-  const byCode = adult && (sort === "name-asc" || sort === "name-desc"),
+  const todo = useTodoSort(adult ? sort : "", turn, inScope, jav),
+    byCode = adult && (sort === "name-asc" || sort === "name-desc"),
     codeOf = useShelfCodes(inScope, jav, byCode);
-  const covered = useMemo(() => {
+  const next = useMemo(() => {
     // เรียงตามวันออกใช้ได้เฉพาะคลังหนังผู้ใหญ่ ชั้นวางปกติไม่มีวันออก กลับไปเรียงตามชื่อแบบเดิม
     const sorted =
       adult && (sort === "release" || sort === "release-asc")
         ? sortByRelease(marked, (m) => jav[m.id]?.releaseDate ?? "", sort === "release-asc")
         : adult && sort === "studio"
           ? sortByStudio(marked, inScope, jav)
-          : byCode
-            ? sortByCode(marked, codeOf, sort === "name-asc")
-            : sortMovies(marked, sort, reminder);
+          : adult && sort === "fetched"
+            ? sortByFetched(marked, jav)
+            : todo
+              ? todo(marked)
+              : byCode
+                ? sortByCode(marked, codeOf, sort === "name-asc")
+                : sortMovies(marked, sort, reminder);
     return sorted.map((m) => withCover(m, orient));
-  }, [marked, sort, reminder, orient, adult, jav, inScope, byCode, codeOf]);
-  return { found, covered };
+  }, [marked, sort, reminder, orient, adult, jav, inScope, byCode, codeOf, todo]);
+  // จัดใหม่แล้วลำดับเท่าเดิม ใช้รายการเดิม ชั้นไม่ต้องวาดใหม่
+  return { found, covered: useSame(next) };
 }

@@ -21,6 +21,7 @@ export default function JavWebDialog(p: JavWebProps) {
         kind="work"
         width={640}
         title="เปิดเว็บหาข้อมูล"
+        said={w.said}
         actions={
           <>
             <button

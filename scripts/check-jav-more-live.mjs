@@ -90,14 +90,18 @@ try {
           rows = [...m.querySelectorAll("[role=option]")].map((o) => o.getBoundingClientRect()).filter((o) => o.top >= q.top && o.bottom <= q.bottom),
           hit = rows.filter((o) => m.contains(document.elementFromPoint(o.left + 20, (o.top + o.bottom) / 2))).length;
         const near = Math.min(Math.abs(q.top - r.bottom), Math.abs(r.top - q.bottom));
-        const out = { เห็น: rows.length, กดได้: hit, ทั้งหมด: m.querySelectorAll("[role=option]").length, ห่างช่อง: Math.round(near),
+        const out = { เห็น: rows.length, กดได้: hit, ทั้งหมด: m.querySelectorAll("[role=option]").length, มีช่องค้น: !!m.querySelector(".ddsearch"), ห่างช่อง: Math.round(near),
           ล้นจอ: q.bottom > innerHeight || q.right > innerWidth || q.top < 0, สูง: Math.round(q.height) };
         b.click();
         await new Promise((f) => setTimeout(f, 200));
         return out;
       })()`);
       const ok =
-        got.กดได้ === got.เห็น && got.เห็น >= Math.min(got.ทั้งหมด, 5) && got.ห่างช่อง <= 10 && !got.ล้นจอ && got.สูง <= 442;
+        got.กดได้ === got.เห็น &&
+        got.เห็น >= Math.min(got.ทั้งหมด, 5) &&
+        got.ห่างช่อง <= 10 &&
+        !got.ล้นจอ &&
+        (!got.มีช่องค้น || got.สูง <= 442); // รายการสั้นที่ไม่มีช่องค้น เช่น ปี กางได้เท่าที่จอมี (BUGS ข้อ 1442)
       check(`จอ ${width} ${name} รายการกางครบ กดได้`, ok, got);
     }
     // กดด้วยเมาส์จริง ต้องกรองจริงและแผงยังเปิดอยู่

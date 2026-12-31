@@ -84,7 +84,7 @@ export const redCases = [
     from: "<span onPointerDown={hold}>",
     to: "<span>",
     scene: "หมุดฉากเสร็จ 1280",
-    want: "ดูแล้วเริ่มก่อนหมุดหนึ่งนาที",
+    want: "ดูแล้วเริ่มก่อนหมุด 30 วินาที",
   },
   {
     name: "ทำ GIF แล้วหนังยังเล่นต่อ",
@@ -136,7 +136,7 @@ export const redCases = [
   },
   {
     name: "แถบเลื่อนทับปุ่มการกระทำ",
-    file: "src/pages/tagging/ActPick.tsx",
+    file: "src/components/tagmenu/ActPick.tsx",
     from: 'className="tg-acts"',
     to: 'className="tg-acts" style={{ paddingRight: 0 }}',
     scene: "การกระทำซ้อนท่าได้",

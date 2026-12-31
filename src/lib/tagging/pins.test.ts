@@ -6,9 +6,10 @@ const EMPTY: TagBody = { spans: [], pins: [], cuts: null, done: false };
 const male = (at: number) => ({ who: "male", how: "face", at, frame: at * 24 }) as const;
 
 describe("หมุดฉากเสร็จ", () => {
-  it("เริ่มดูก่อนหมุดหนึ่งนาที จบหลังหมุดสิบห้าวินาทีถ้ายังไม่ตั้ง", () => {
-    expect(pinRange({ at: 600, end: null }, 7200)).toEqual({ from: 540, to: 615 });
-    expect(pinRange({ at: 600, end: 640 }, 7200)).toEqual({ from: 540, to: 640 });
+  it("เริ่มดูก่อนหมุดสามสิบวินาที จบหลังหมุดสิบห้าวินาทีถ้ายังไม่ตั้ง", () => {
+    expect(pinRange({ at: 600, end: null }, 7200)).toEqual({ from: 570, to: 615 });
+    expect(pinRange({ at: 600, end: 640 }, 7200)).toEqual({ from: 570, to: 640 });
+    expect(pinRange({ at: 600, end: 560 }, 7200)).toEqual({ from: 530, to: 560 });
     expect(pinRange({ at: 20, end: null }, 25)).toEqual({ from: 0, to: 25 });
     expect(pinRange({ at: 20, end: null }, 0)).toEqual({ from: 0, to: 35 });
   });
@@ -28,7 +29,7 @@ describe("หมุดฉากเสร็จ", () => {
     expect(addPin(EMPTY, { ...male(5), who: "female" }, "a").pins[0]!.how).toBeNull();
     expect(pinName({ who: "male", how: null })).toBe("ผู้ชายเสร็จ");
     expect(pinName({ who: "male", how: "many" })).toBe("ผู้ชายเสร็จหลายคน");
-    expect(pinName({ who: "male", how: "body" })).toBe("ผู้ชายเสร็จที่ตัว");
+    expect(pinName({ who: "male", how: "body" })).toBe("ผู้ชายเสร็จตัว");
     expect(pinName({ who: "swallow", how: null })).toBe("กลืนน้ำ");
   });
   it("แก้และลบเฉพาะหมุดนั้น", () => {
@@ -38,7 +39,7 @@ describe("หมุดฉากเสร็จ", () => {
     expect(dropPin(two, "a").pins.map((p) => p.id)).toEqual(["b"]);
   });
   it("จุดจบอยู่ก่อนจุดที่เริ่มดูไม่ได้", () => {
-    expect(endWhy({ at: 600 }, 560)).toBeNull();
-    expect(endWhy({ at: 600 }, 540)).toMatch(/หลังจุดที่เริ่มดู/);
+    expect(endWhy({ at: 600 }, 580)).toBeNull();
+    expect(endWhy({ at: 600 }, 570)).toMatch(/หลังจุดที่เริ่มดู/);
   });
 });

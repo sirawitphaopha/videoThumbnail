@@ -24,6 +24,12 @@
     ],
     "words": 354
   },
+  "src/pages/encode/pick.ts": {
+    "say": [
+      "กล่องเลือกไฟล์ โฟลเดอร์ และตั้งชื่อไฟล์ ของหน้า encode"
+    ],
+    "words": 429
+  },
   "src/pages/encode/segment/DropAsk.tsx": {
     "say": [
       "หน้าต่างถามยืนยันก่อนลบท่อนที่แปลงค้างไว้"

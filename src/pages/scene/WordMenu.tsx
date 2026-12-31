@@ -11,12 +11,15 @@ type MenuProps = {
   label: string;
   /** กว้างตายตัว ชิดขอบขวาของปุ่ม */
   width?: number;
+  /** สูงได้มากสุด */
+  most?: number;
   /** ชิดขอบซ้ายของปุ่มแทน */
   fromLeft?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
-export default function WordMenu({ from, label, width, fromLeft, onClose, children }: MenuProps) {
+export default function WordMenu({ from, label, width: wish, most = 420, fromLeft, onClose, children }: MenuProps) {
+  const width = wish && Math.min(wish, window.innerWidth - 16);
   const panel = useRef<HTMLDivElement>(null),
     place = useDropPlacement(true, from, panel),
     // เปิดแล้วจึงมีเมนูนี้ ปุ่มอยู่บนจอแล้วเสมอ
@@ -44,7 +47,7 @@ export default function WordMenu({ from, label, width, fromLeft, onClose, childr
       style={{
         left,
         width: width ?? at?.width,
-        maxHeight: Math.min(place.max, 420),
+        maxHeight: Math.min(place.max, most),
         ...(place.up ? { bottom: at ? window.innerHeight - at.top + 6 : 0 } : { top: at ? at.bottom + 6 : 0 }),
       }}
       // ช่องพิมพ์ไม่เสียโฟกัสตอนกดเลือก

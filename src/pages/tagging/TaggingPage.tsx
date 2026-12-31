@@ -6,6 +6,7 @@ import "../../styles/scene.css";
 import "../../styles/tagging.css";
 import type { TagReq } from "../../lib/encodeBus";
 import { usePageActive } from "../../lib/pageActive";
+import { SeatCtx } from "../../lib/watchJob";
 import AnimWindow, { type AnimReq } from "../scene/anim/AnimWindow";
 import { useAnimWarm } from "../scene/anim/warmAnim";
 import FilmBoard, { type Start } from "./FilmBoard";
@@ -38,7 +39,7 @@ export default function TaggingPage({ req, onConsumed, onShelf, onGallery }: Pag
     if (active) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-nav]")?.blur();
   }, [active]);
   return film ? (
-    <>
+    <SeatCtx.Provider value="tagging">
       <FilmBoard
         key={film.path}
         film={film}
@@ -56,7 +57,7 @@ export default function TaggingPage({ req, onConsumed, onShelf, onGallery }: Pag
           }}
         />
       )}
-    </>
+    </SeatCtx.Provider>
   ) : (
     <PickFilm
       st={st}

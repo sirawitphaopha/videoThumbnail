@@ -217,3 +217,7 @@ body:has([data-onviewer]) .mm {
   padding: 2px 0;
   font-size: 13px;
 }
+/* เมนูเรียงกว้างเท่าปุ่มพอดี ไม่มีข้อไหนมีไอคอน ช่องไอคอนที่ว่างไว้ทำให้ชื่อโดนตัด (BUGS ข้อ 1441.6) */
+[data-shelfsortmenu] .mm-ic {
+  display: none;
+}

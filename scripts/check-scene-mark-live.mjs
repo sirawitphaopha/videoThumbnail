@@ -52,9 +52,9 @@ async function mark({ title, first, pairs }, path) {
     await L.seek(path, movie, a);
     await c.click("[data-ws-in]");
     await L.seek(path, movie, b);
-    await c.click("[data-ws-out]");
+    // ครบสองจุดเก็บเป็นฉากให้เลย ไม่ต้องกดปุ่มเก็บ (BUGS ข้อ 1471)
     const before = (await L.scenesOf(path)).length;
-    await c.click("[data-ws-keep]");
+    await c.click("[data-ws-out]");
     if (!check(`${name} จำได้`, await until(async () => (await L.scenesOf(path)).length > before, 4000, 60))) continue;
     const scene = (await L.scenesOf(path)).find((s) => s.frames[0] === a && s.frames[1] === b);
     if (
@@ -166,7 +166,6 @@ try {
   await c.click("[data-ws-in]");
   await L.seek(film, movie, 44);
   await c.click("[data-ws-out]");
-  await c.click("[data-ws-keep]");
   // แถบของฉากที่จำก่อนหน้าอยู่ได้หกวินาที กดเร็วไปเป็นการเลิกทำของเรื่องก่อน
   await until(async () => (await L.scenesOf(film)).length === 4, 3000, 60);
   await until(() => t.has("[data-ws-undo]"), 3000, 40);

@@ -96,7 +96,7 @@ function Card({ pin, show, saves, why, onClose, pg, frameAt }: CardProps) {
         <CardRow
           id="play"
           icon={<IbPlayLine size={15} />}
-          title="เริ่มก่อนหมุดหนึ่งนาที"
+          title="เริ่มก่อนหมุด 30 วินาที"
           onRun={() => {
             onClose();
             show.watch(pin);

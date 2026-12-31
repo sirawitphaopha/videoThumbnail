@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { IbPencil, IcDownload, IcFile, IcLink, IcRefresh } from "../../components/icons";
 import SiteDialog from "../../components/sites/SiteDialog";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import type { JavMeta, Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import { studioBoth, studioKey, studioName } from "../../lib/studioNames";
@@ -31,7 +31,7 @@ type CardProps = {
 
 export function JavDetailCard(p: CardProps) {
   const { map, importNfo, exportNfo } = useJavMeta();
-  const toast = useToast();
+  const { say, said } = useSay();
   const meta = map[p.m.id];
   const [editOpen, setEditOpen] = useState(false);
   /** รหัสที่เปิดหน้าต่างเทียบทุกเว็บอยู่ (BUGS ข้อ 1042) */
@@ -44,10 +44,10 @@ export function JavDetailCard(p: CardProps) {
     setBusy(true);
     try {
       const got = await importNfo(p.m.id, p.m.path);
-      if (got) toast({ kind: "ok", title: "อ่าน .nfo แล้ว", detail: got.code || p.m.name });
-      else toast({ kind: "info", title: "ไม่พบไฟล์ .nfo", detail: "ไม่มีไฟล์ .nfo ชื่อเดียวกันข้างไฟล์หนัง" });
+      if (got) say({ kind: "ok", title: "อ่าน .nfo แล้ว", detail: got.code || p.m.name });
+      else say({ kind: "info", title: "ไม่พบไฟล์ .nfo", detail: "ไม่มีไฟล์ .nfo ชื่อเดียวกันข้างไฟล์หนัง" });
     } catch (e) {
-      toast({ kind: "bad", title: "อ่าน .nfo ไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "อ่าน .nfo ไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -57,9 +57,9 @@ export function JavDetailCard(p: CardProps) {
     setBusy(true);
     try {
       const out = await exportNfo(p.m.id, p.m.path);
-      toast({ kind: "ok", title: "ส่งออก .nfo แล้ว", detail: out });
+      say({ kind: "ok", title: "ส่งออก .nfo แล้ว", detail: out });
     } catch (e) {
-      toast({ kind: "bad", title: "ส่งออก .nfo ไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ส่งออก .nfo ไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -98,6 +98,7 @@ export function JavDetailCard(p: CardProps) {
         {meta && <MakerChips meta={meta} p={p} />}
         {/* แท็กในกรอบของตัวเอง (BUGS ข้อ 584.159) รวมกลุ่ม ความหมาย ใส่เอง ซ่อนเฉพาะเรื่อง แนะนำจากชื่อเรื่องญี่ปุ่น คลิกขวาจัดการ (ข้อ 584.145 584.149) */}
         {meta && <JavTagChips meta={meta} active={p.active?.tag} onFilterTag={p.onFilterTag} />}
+        {said}
         <div className="javcard-acts">
           {p.onOpenBatch && (
             <button

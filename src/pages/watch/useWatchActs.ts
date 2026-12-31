@@ -1,16 +1,15 @@
 /* งานของเมนูคลิกขวากับปุ่มแตกเฟรมในหน้าดูหนัง แยกจาก WatchPage.tsx ตามตัวเฝ้าขนาดไฟล์ (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173)
    แตกเฟรม ไปหน้าเฟรม ตั้งช่วงไว้แล้วแตกเลย ไม่งั้นถามช่วงเวลาก่อน */
 import { useEffect, useRef, useState } from "react";
-import { useToast } from "../../components/Toasts";
 import { api, grabApi, nextGrabJob, type PlayerInfo } from "../../lib/api";
 import type { GrabReq } from "../../lib/grabJob";
 import { askRename } from "../../lib/renameAsk";
 import { seekOf } from "../../lib/vidFrames";
-import { getWatch, watchClose } from "../../lib/watchJob";
+import { getWatch, setRange, watchClose } from "../../lib/watchJob";
 import { copyFrame, itemOf, saveFrames, setLike } from "../framegrab/grabActions";
 import { clock, rangeAround, type Range } from "../framegrab/grabCalc";
 import type { CoverImage } from "../poster/PosterPage";
-import { grabWhy } from "./sceneMarkCalc";
+import { grabRange, grabWhy, type Side } from "./sceneMarkCalc";
 import { openSubFile } from "./tracks";
 import type { SceneKeep } from "./useSceneKeep";
 import type { SongDesk } from "./useSongs";
@@ -32,6 +31,7 @@ export function useWatchActs({
   go,
   onGrab,
   scene,
+  mark,
   songs,
   pick,
   leaveFull,
@@ -41,13 +41,15 @@ export function useWatchActs({
   go: WatchGo;
   onGrab: (r: GrabReq) => void;
   scene: SceneKeep;
+  /** ตั้งจุดฉากที่เฟรมนี้ ครบสองจุดแล้วเก็บให้เลย */
+  mark: (side: Side, n?: number) => void;
   songs: SongDesk;
   pick: () => void;
   leaveFull: () => void;
   showInfo: () => void;
 }) {
   const { w, fr, frame } = pg,
-    toast = useToast();
+    toast = scene.tell;
   /** ช่วงที่หน้าต่างเลือกช่วงเปิดขึ้นมาถาม */
   const [ask, setAsk] = useState<Range | null>(null);
   const gm = w.movie && w.table ? { movie: w.movie, id: w.id, table: w.table } : null;
@@ -65,7 +67,7 @@ export function useWatchActs({
       at เฟรมที่คลิกขวา หนังเล่นต่อระหว่างเปิดเมนู ช่วงต้องอยู่รอบเฟรมที่คลิก ไม่ใช่ตำแหน่งที่เล่นไปถึงแล้ว (BUGS ข้อ 175.47) */
   const grab = (cut = false, at = frame) => {
     if (!w.movie) return;
-    const { range } = getWatch(),
+    const range = grabRange(fr, getWatch()),
       why = cut ? null : grabWhy(fr, range);
     if (why) return scene.say({ kind: "info", text: why });
     pg.pause();
@@ -112,14 +114,15 @@ export function useWatchActs({
     infoPop: showInfo,
     av: () => go.onAv(path),
     subPage: () => go.onSubPage(path),
+    clearMarks: () => setRange(null),
     keepScene: scene.keep,
     songOp: () => songs.open("op"),
     songEd: () => songs.open("ed"),
     songAgain: songs.again,
   });
   const onFrame = (gm: { movie: string; id: string | null; table: NonNullable<typeof w.table> }, at: number) => ({
-    markIn: () => pg.mark("a", at),
-    markOut: () => pg.mark("b", at),
+    markIn: () => mark("a", at),
+    markOut: () => mark("b", at),
     grab: () => grab(false, at),
     grabScene: () => grab(true, at),
     save: () => void saveFrames(gm, [itemOf(gm.table, at)], toast),
@@ -145,8 +148,6 @@ export function useWatchActs({
       return toast({
         kind: "info",
         title: gm ? "คลิกขวาที่ภาพอีกครั้ง" : "ข้อนี้ยังไม่พร้อม ลองอีกครั้งในอีกสักครู่",
-        key: "watch-wait-table",
-        ms: 3000,
       });
     const jobs: Partial<Record<WatchAct, () => void>> = onFrame(gm, at);
     jobs[a]?.();

@@ -36,8 +36,17 @@ const cols = () =>
   );
 const good = (m, wide) => m.n > 0 && m.ตัด <= 2 && m.บีบ <= 2 && m.ล้น === 0 && (!wide || m.นอน > 0);
 const s0 = (await inv("get_settings")).settings,
-  keep = { coverOrient: s0.coverOrient ?? "tall", viewMode: s0.viewMode ?? "grid", coverSize: s0.coverSize ?? "m" };
+  keep = {
+    coverOrient: s0.coverOrient ?? "tall",
+    viewMode: s0.viewMode ?? "grid",
+    coverSize: s0.coverSize ?? "m",
+    sort: s0.sort,
+  };
 try {
+  // เรียงแบบไม่มีปกก่อนไว้ แถวบนไม่มีรูปให้วัดสักแถว ตรวจตามชื่อแล้วคืนแบบเดิม (BUGS ข้อ 1447)
+  await inv("set_settings", { patch: { sort: "name-asc" } });
+  await js("location.reload()").catch(() => {});
+  await sleep(5000);
   for (const [orient, name] of [
     ["tall", "ปกตั้ง"],
     ["wide", "ปกนอน"],

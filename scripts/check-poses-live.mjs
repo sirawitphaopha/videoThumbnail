@@ -1,22 +1,24 @@
-// เมนูท่า คลังภาพ แดชบอร์ด และแถวท่าในหน้าดูหนัง ในโปรแกรมจริง กับหนังห้องสีที่สร้างเอง (BUGS ข้อ 1232)
-// ใช้: node scripts/check-poses-live.mjs จากแท็บ Terminal · เปิดโปรแกรมโหมดพัฒนาก่อน (scripts/dev-app.ps1) · หนังเทสสร้างด้วย make-test-media.mjs --only=tagging
+// เมนูท่า คลังภาพ แดชบอร์ด และแถวท่าในหน้าดูหนัง ในโปรแกรมจริง กับท่อนหนังจริงสิบนาที (lib/real-film.mjs) ห้ามใช้วิดีโอสีล้วน (BUGS ข้อ 1232)
+// ใช้: node scripts/check-poses-live.mjs จากแท็บ Terminal · เปิดโปรแกรมโหมดพัฒนาก่อน (scripts/dev-app.ps1) · ท่อนหนังตัดด้วย lib/real-film.mjs --cut
 // นับก่อนกับหลังติดแท็กหนังเทส ต่างกันเท่าที่ติดพอดี ของที่พี่กันติดไว้จึงไม่ทำให้ตัวเลขเพี้ยน · คืนคลัง ค่าตั้ง สมุดท่า และแท็กให้
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DATA, sleep } from "./check-encode-live/guard.mjs";
 import { openLive, rescan } from "./check-scene/live.mjs";
-import { taggingMedia } from "./make-test-media/tagging-files.mjs";
+import { FILM } from "./lib/real-film.mjs";
 
 const SHOTS = "test-media/ผลเทส/แท็กฉาก/ภาพ-จริง",
   TAGS = join(DATA, "scene-tags");
-if (!existsSync(taggingMedia("long"))) {
-  console.log("✗ ยังไม่มีหนังเทส รัน node scripts/make-test-media.mjs --only=tagging ก่อน");
+if (!existsSync(FILM)) {
+  console.log("✗ ยังไม่มีท่อนหนังจริง ตัดด้วย node scripts/lib/real-film.mjs --cut <ไฟล์ .ts> <เริ่มวินาทีที่>");
   process.exit(1);
 }
 const L = await openLive("poses", SHOTS),
   { c, t, invoke, until, check, TEMP } = L,
   dir = join(TEMP, "หนังผู้ใหญ่"),
-  file = join(dir, "TAGP-001 สองชั่วโมง.mkv"),
+  file = join(dir, "TAGP-001 ท่อนจริง.ts"),
+  /** เฟรมต่อวินาทีของท่อนหนังจริง */
+  FPS = 30,
   POSE = "Lotus",
   shot = (name) => c.shot(join(SHOTS, `${name}.png`)),
   num = (css) =>
@@ -29,7 +31,7 @@ const L = await openLive("poses", SHOTS),
     name,
     from,
     to,
-    frames: [from * 24, to * 24 - 1],
+    frames: [Math.round(from * FPS), Math.round(to * FPS) - 1],
     liked: false,
     cast: [],
     ...more,
@@ -43,7 +45,7 @@ let book = null;
 
 try {
   mkdirSync(dir, { recursive: true });
-  copyFileSync(taggingMedia("long"), file);
+  copyFileSync(FILM, file);
   const { settings } = await invoke("get_settings");
   await invoke("set_settings", {
     patch: { folders: [...settings.folders, dir], adultFolders: [...(settings.adultFolders ?? []), dir] },
@@ -64,8 +66,8 @@ try {
 
   await save({
     ...EMPTY,
-    spans: [span("L1", POSE, 600, 700, { liked: true }), span("L2", "Cowgirl", 700, 800), span("L3", POSE, 1500, 1600)],
-    pins: [{ id: "P1", who: "male", how: "face", at: 1560, frame: 1560 * 24, end: null, liked: false }],
+    spans: [span("L1", POSE, 60, 120, { liked: true }), span("L2", "Cowgirl", 120, 200), span("L3", POSE, 400, 460)],
+    pins: [{ id: "P1", who: "male", how: "face", at: 440, frame: Math.round(440 * FPS), end: null, liked: false }],
     done: true,
   });
   check(
@@ -141,7 +143,7 @@ try {
   await c.click('[data-ws-pose-bar="Cowgirl"]');
   check(
     "กดช่วงแล้วหนังไปต้นช่วงนั้น",
-    await until(async () => Math.abs((await invoke("mpv_state")).t - 700) < 1.5, 15_000),
+    await until(async () => Math.abs((await invoke("mpv_state")).t - 120) < 1.5, 15_000),
     await invoke("mpv_state"),
   );
 } catch (e) {

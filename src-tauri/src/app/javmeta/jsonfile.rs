@@ -74,12 +74,25 @@ pub fn update<T: DeserializeOwned + Serialize + Default>(
     path: &Path,
     change: impl FnOnce(&mut T),
 ) -> Result<(), String> {
+    update_if(path, |data| {
+        change(data);
+        true
+    })
+}
+
+/// แบบเดียวกับ update · change คืน false คือไม่มีอะไรเปลี่ยน ไม่เขียนไฟล์
+pub fn update_if<T: DeserializeOwned + Serialize + Default>(
+    path: &Path,
+    change: impl FnOnce(&mut T) -> bool,
+) -> Result<(), String> {
     let Loaded { mut data, ok } = load::<T>(path)?;
     if !ok {
         // ไฟล์หลักอ่านไม่ได้ ใช้ไฟล์สำรอง จดไว้ให้รู้ (Gemini ชี้ BUGS ข้อ 560)
         crate::app::actlog::note("กู้ทะเบียนจากไฟล์สำรอง", &path.display().to_string());
     }
-    change(&mut data);
+    if !change(&mut data) {
+        return Ok(());
+    }
     let bytes = serde_json::to_vec_pretty(&data).map_err(|e| e.to_string())?;
     write_atomic(path, &bytes, ok).map_err(|e| {
         format!(

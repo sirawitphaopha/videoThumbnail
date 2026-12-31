@@ -4,7 +4,7 @@
 //   node scripts/test/level.mjs file [--since=<commit>]   ใส่ --since รวมไฟล์ที่ commit หลังจาก commit นั้นแตะด้วย
 //     --only=<ไฟล์รายชื่อ> เฉพาะไฟล์ในรายชื่อ ใช้ตอนหลายแชทแก้พร้อมกัน ใช้กับเทสไฟล์เท่านั้น
 //   node scripts/test/level.mjs page [หน้า…]           ไม่ใส่หน้า เลือกจากไฟล์ที่แก้
-//   node scripts/test/level.mjs commit | release
+//   node scripts/test/level.mjs commit | release        ย้อนตั้งแต่รันเทสคอมมิตครั้งล่าสุดเอง ไม่ต้องใส่ --since
 // ระดับใหญ่กว่ารันทุกอย่างของระดับที่เล็กกว่าด้วย · ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว (BUGS ข้อ 929 929.1)
 //   node scripts/test/level.mjs deep [pages install code libs map mutants | failed]
 //   เติม --plan บอกว่าจะรันอะไรและใช้เวลาเท่าไหร่ ยังไม่รัน
@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
-import { ROOT, editedFiles, git } from "../lib/edited-files.mjs";
+import { ROOT, editedFiles, git, lastCommitTest } from "../lib/edited-files.mjs";
 import { takeTurn } from "../lib/heavy-turn.mjs";
 import { begin, finish } from "../lib/tested-state.mjs";
 import { OUT, backup, openApp, processOpen, resetSettings, settle } from "./app.mjs";
@@ -24,7 +24,9 @@ import { withVite } from "./vite.mjs";
 
 const [level, ...rest] = process.argv.slice(2);
 // --since=<commit> เทสไฟล์ที่แตะตั้งแต่ commit นั้น ส่งต่อให้ทุกขั้นผ่าน EDIT_BASE (lib/edited-files.mjs · BUGS ข้อ 970)
-const since = rest.find((a) => a.startsWith("--since="))?.slice(8);
+// เทสคอมมิตขึ้นไป ย้อนทุกไฟล์ที่เปลี่ยนตั้งแต่รันเทสคอมมิตครั้งล่าสุดให้เอง มีกี่ commit คั่นก็รวมหมด (BUGS ข้อ 1502)
+const BACK = ["commit", "release", "deep"].includes(level),
+  since = rest.find((a) => a.startsWith("--since="))?.slice(8) ?? (BACK ? lastCommitTest() : null);
 if (since) process.env.EDIT_BASE = since;
 // --only=<ไฟล์รายชื่อ> เทสไฟล์เฉพาะที่อยู่ในรายชื่อ ส่งต่อทุกขั้นผ่าน EDIT_ONLY (BUGS ข้อ 1048)
 const only = rest.find((a) => a.startsWith("--only="))?.slice(7);
@@ -286,6 +288,10 @@ if (!(level in levels)) {
 }
 // ถือคิวงานหนักตลอดทั้งชุด งานคอมไพล์อื่นรอจนเทสจบ เทสก่อน commit ขึ้นไปได้คิวก่อน (BUGS ข้อ 1158)
 if (!plan) await takeTurn(`เทส ${level}`, { first: level !== "file" });
+if (BACK && since) {
+  const between = git("rev-list", "--count", `${since}..HEAD`)[0];
+  console.log(`ย้อนเทสตั้งแต่ครั้งล่าสุด ${since} · ${between} commit กับงานที่ยังไม่ commit · ${editedFiles(["."]).length} ไฟล์`);
+}
 const usual = readTimes()[`ระดับ ${level}`]?.seconds;
 if (usual && !want.length) console.log(`รอบก่อนระดับนี้ใช้ ${Math.ceil(usual / 60)} นาที`);
 await levels[level]();

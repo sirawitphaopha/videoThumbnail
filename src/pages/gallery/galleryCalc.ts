@@ -2,6 +2,7 @@
    รวมหัวใจ ภาพที่บันทึก ภาพเคลื่อนไหว และฉากที่จำไว้ กรอง ค้นชื่อเรื่อง เรียง แบ่งกลุ่มตามเรื่องหรือตามวันที่เก็บ
    ฟังก์ชันล้วน ไม่แตะหน้าจอ */
 import type { Movie, SavedOut, SavedScene } from "../../lib/api";
+import type { PinSpot } from "../../lib/poses/asScene";
 import { mainPose } from "../../lib/scene/adultTags";
 import { searchByName } from "../../lib/thaiSearch";
 import { likeItems } from "../framegrab/LikesTab";
@@ -9,7 +10,7 @@ import { oneEach, together, type Mark } from "./galleryOrigin";
 
 export type GalKind = "still" | "anim" | "scene";
 /** เรื่องของชิ้นนี้ · ฉากของไฟล์ที่ไม่อยู่บนชั้นมีแค่ชื่อกับที่อยู่ */
-export type GalMovie = Pick<Movie, "path" | "name"> & Partial<Pick<Movie, "id" | "missing" | "thumb">>;
+export type GalMovie = Pick<Movie, "path" | "name"> & Partial<Pick<Movie, "id" | "missing" | "thumb" | "linked">>;
 /** at เวลาที่เก็บ มิลลิวินาทีนับจาก 1970 ไม่มี = เก็บก่อนโปรแกรมจดวันที่ */
 type Common = { key: string; liked: boolean; at: number | null };
 /** ภาพนิ่งหรือภาพเคลื่อนไหว · ms เวลาในหนัง -1 คือรู้แค่เลขเฟรม */
@@ -23,7 +24,14 @@ export type GalShot = Common & {
   mark?: Mark;
 };
 /** quiet ช่วงท่าทั่วไปจากหน้าติดแท็ก มีหลักหมื่น ขึ้นเมื่อเลือกแท็กหรือท่าของมันเท่านั้น (BUGS ข้อ 1232) */
-export type GalScene = Common & { kind: "scene"; m: GalMovie; scene: SavedScene; quiet?: boolean };
+export type GalScene = Common & {
+  kind: "scene";
+  m: GalMovie;
+  scene: SavedScene;
+  quiet?: boolean;
+  /** หมุดฉากเสร็จ ไม่ใช่ฉากที่ครอบไว้ (BUGS ข้อ 1479) */
+  pin?: PinSpot;
+};
 export type GalItem = GalShot | GalScene;
 
 export type GalFilter = "all" | "like" | "saved";
@@ -81,10 +89,13 @@ export function passFilter(it: GalItem, f: GalFilter): boolean {
   return it.kind === "scene" ? isCut(it.scene) : !!it.saved?.exists;
 }
 
-export type KindCounts = Record<GalKind | "all", number>;
+/** ชนิดบนปุ่ม หมุดฉากเสร็จแยกจากฉาก */
+export type ShownKind = GalKind | "pin";
+export const kindOf = (it: GalItem): ShownKind => (it.kind === "scene" && it.pin ? "pin" : it.kind);
+export type KindCounts = Record<ShownKind | "all", number>;
 export function kindCounts(items: GalItem[]): KindCounts {
-  const c: KindCounts = { all: items.length, still: 0, anim: 0, scene: 0 };
-  for (const it of items) c[it.kind]++;
+  const c: KindCounts = { all: items.length, still: 0, anim: 0, scene: 0, pin: 0 };
+  for (const it of items) c[kindOf(it)]++;
   return c;
 }
 
@@ -129,17 +140,25 @@ export function sortItems(items: GalItem[], s: GalSort): GalItem[] {
 
 /** บรรทัดใต้ชื่อเรื่อง · ภาพเคลื่อนไหวเป็นไฟล์ที่บันทึกแล้ว นับรวมในบันทึกแล้ว และกดหัวใจไม่ได้ */
 export function countText(items: GalItem[]): string {
-  const { still, anim, scene } = kindCounts(items),
+  const { still, anim, scene, pin } = kindCounts(items),
     of = (f: GalFilter) => n2(items.filter((x) => passFilter(x, f)).length);
-  return [still && `หัวใจ ${of("like")}`, still + anim && `บันทึกแล้ว ${of("saved")}`, scene && `ฉาก ${n2(scene)}`]
+  return [
+    still && `หัวใจ ${of("like")}`,
+    still + anim && `บันทึกแล้ว ${of("saved")}`,
+    scene && `ฉาก ${n2(scene)}`,
+    pin && `หมุด ${n2(pin)}`,
+  ]
     .filter(Boolean)
     .join(" ");
 }
-/** จำนวนทั้งกลุ่ม ฉากไม่ใช่ภาพ จึงนับแยก */
+/** จำนวนทั้งกลุ่ม ฉากกับหมุดไม่ใช่ภาพ จึงนับแยก */
 export function sizeText(items: GalItem[]): string {
-  const { scene, all } = kindCounts(items);
-  if (!scene) return `${n2(all)} ภาพ`;
-  return scene === all ? `${n2(scene)} ฉาก` : `${n2(all - scene)} ภาพ ${n2(scene)} ฉาก`;
+  const { scene, pin, all } = kindCounts(items),
+    pics = all - scene - pin;
+  return (
+    [pics && `${n2(pics)} ภาพ`, scene && `${n2(scene)} ฉาก`, pin && `${n2(pin)} หมุด`].filter(Boolean).join(" ") ||
+    "0 ภาพ"
+  );
 }
 
 /** กลุ่มตามเรื่อง · เรื่องที่มีภาพเก็บล่าสุดขึ้นก่อน ไม่มีวันที่เรียงตามชื่อ */
@@ -204,7 +223,7 @@ export function searchItems(items: GalItem[], q: string): { items: GalItem[]; sw
   };
 }
 
-export type KindPick = GalKind | "all";
+export type KindPick = ShownKind | "all";
 /** ตัวกรองที่เลือกอยู่ */
 export type Picks = {
   filter: GalFilter;
@@ -214,7 +233,8 @@ export type Picks = {
   /** เฟรมละภาพเดียว */
   one?: boolean;
 };
-/** ของที่ผ่านตัวกรองทั้งหมด กับจำนวนบนปุ่ม · จำนวนบนปุ่มชนิดนับหลังหัวใจกับคำค้น กดปุ่มไหนได้เท่าที่ปุ่มนั้นบอก */
+/** ของที่ผ่านตัวกรองทั้งหมด · count จำนวนบนปุ่ม นับหลังหัวใจกับคำค้น กดปุ่มไหนได้เท่าที่ปุ่มนั้นบอก
+    film เลือกเรื่องเดียวอยู่ นับเฉพาะเรื่องนั้น ให้ตรงกับภาพที่เห็น (BUGS ข้อ 1481) */
 export function pickItems(all: GalItem[], { filter, kind, tags, q, one }: Picks, order: GalSort) {
   const { items: every, swapLabel } = searchItems(
       all.filter((x) => passFilter(x, filter)),
@@ -222,14 +242,20 @@ export function pickItems(all: GalItem[], { filter, kind, tags, q, one }: Picks,
     ),
     found = every.filter((x) => x.kind !== "scene" || !x.quiet || (tags.length > 0 && passTags(x, tags))),
     items = one ? oneEach(found) : found,
-    shown = items.filter((x) => (kind === "all" || x.kind === kind) && passTags(x, tags));
+    shown = items.filter((x) => (kind === "all" || kindOf(x) === kind) && passTags(x, tags));
   return {
     swapLabel,
     shown,
     hidden: found.length - items.length,
-    counts: kindCounts(items),
-    words: tagCounts(all, every, tags),
     movies: byMovie(shown, order),
+    count: (film: string | null) => {
+      const here = (x: GalItem) => film === null || homeOf(x).path === film,
+        words = tagCounts(all, every.filter(here), tags);
+      return {
+        counts: kindCounts(items.filter(here)),
+        words: film === null ? words : words.filter((w) => w.n > 0 || tags.includes(w.tag)),
+      };
+    },
   };
 }
 

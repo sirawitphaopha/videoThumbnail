@@ -7,9 +7,9 @@ import { Keep } from "../../components/ui";
 import type { FilmTags, PinHow, PinWho } from "../../lib/api";
 import { clock1 } from "../../lib/scene/scale";
 import type { Frames } from "../../lib/scene/strip";
-import { addPin, PIN_HOW, PIN_WHO, pinName } from "../../lib/tagging/pins";
+import { addPin, pinName } from "../../lib/tagging/pins";
 import type { PlayPg } from "../scene/linePg";
-import WordMenu from "../scene/WordMenu";
+import PinMenu from "../../components/tagmenu/PinMenu";
 import { usePinPlay } from "./usePinPlay";
 import type { PlayRange } from "./usePlayRange";
 import type { Saves } from "./useSaves";
@@ -96,43 +96,13 @@ export default function PinTools(p: PinProps) {
         </Keep>
       </button>
       {at !== null && (
-        <WordMenu from={box} label="ฉากเสร็จแบบไหน" width={300} onClose={close}>
-          {/* นับจากเฟรมแรกแบบเดียวกับเวลาข้างปุ่มเล่น */}
-          <div className="sp-mhead">{fresh ? `ช่วง ${ms(fresh.r.a)} ถึง ${ms(fresh.r.b)}` : `ปักหมุดที่ ${ms(at)}`}</div>
-          <p className="tg-pinwho">{PIN_WHO[0]!.name}</p>
-          <div className="sp-mwords">
-            {PIN_HOW.map((h) => (
-              <button
-                key={h.value}
-                type="button"
-                role="option"
-                aria-selected={false}
-                className="sp-word"
-                title={pinName({ who: "male", how: h.value })}
-                onClick={() => add("male", h.value)}
-                data-tg-pinhow={h.value}
-              >
-                {h.name}
-              </button>
-            ))}
-          </div>
-          <div className="sp-mwords tg-pinrest">
-            {PIN_WHO.slice(1).map((w) => (
-              <button
-                key={w.value}
-                type="button"
-                role="option"
-                aria-selected={false}
-                className="sp-word"
-                title={w.means}
-                onClick={() => add(w.value, null)}
-                data-tg-pinhow={w.value}
-              >
-                {w.name}
-              </button>
-            ))}
-          </div>
-        </WordMenu>
+        <PinMenu
+          from={box}
+          // นับจากเฟรมแรกแบบเดียวกับเวลาข้างปุ่มเล่น
+          head={fresh ? `ช่วง ${ms(fresh.r.a)} ถึง ${ms(fresh.r.b)}` : `ปักหมุดที่ ${ms(at)}`}
+          onPick={add}
+          onClose={close}
+        />
       )}
     </span>
   );

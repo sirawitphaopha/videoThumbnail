@@ -1,5 +1,6 @@
 /* กล่องเลือกไฟล์ของหน้า encode (BUGS ข้อ 1069) · รุ่นทดสอบ ตัวตรวจส่งรายการผ่าน window.__encPick แทนการเปิดกล่องของ Windows */
 import { MOVIE_EXT, inApp } from "../../lib/api";
+import { open, save } from "../../lib/api/dialogs";
 
 const forTest = (): string[] | undefined =>
   import.meta.env.DEV ? (window as unknown as { __encPick?: string[] }).__encPick : undefined;
@@ -8,7 +9,6 @@ async function ask(options: Record<string, unknown>): Promise<string[]> {
   const given = forTest();
   if (given) return given;
   if (!inApp) return [];
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r: unknown = await open(options);
   return Array.isArray(r) ? (r as string[]) : typeof r === "string" ? [r] : [];
 }
@@ -65,7 +65,6 @@ async function askSave(options: Record<string, unknown>): Promise<string | null>
   const given = forTest();
   if (given) return given[0] ?? null;
   if (!inApp) return null;
-  const { save } = await import("@tauri-apps/plugin-dialog");
   const r: unknown = await save(options);
   return typeof r === "string" ? r : null;
 }

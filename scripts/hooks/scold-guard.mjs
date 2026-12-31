@@ -4,7 +4,7 @@
 //   start   เริ่ม session หรือหลังระบบย่อบทสนทนา สั่งให้อ่านสกิลใหม่
 //   prompt  พี่กันส่งข้อความ มีคำด่า แทรกขั้นตอนให้เห็นก่อนตอบ
 //   post    ใช้เครื่องมือเสร็จ ดูข้อความที่พี่กันแทรกระหว่างทำงาน และจำว่าอ่านสกิลแล้ว
-//   stop    ก่อนจบคำตอบ ยังไม่อ่านสกิลหรือยังไม่จด ไม่ให้จบ
+//   stop    ไม่ทำอะไร เดิมไม่ให้จบคำตอบจนกว่าจะจด ทำให้ตอบซ้ำสี่รอบ พี่กันสั่งเลิก 31 ธ.ค. 2569 "มึงตอบแค่ 1 ครั้ง" ห้ามเอากลับมา
 //   skip "<เหตุผล>"  คำที่จับได้ไม่ใช่คำด่าจริง เช่น อยู่ในบทแปล · ต้องบอกพี่กันว่าข้ามเพราะอะไร
 import { existsSync, openSync, readFileSync, readSync, closeSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -132,7 +132,8 @@ const steps = (me) => `ก่อนทำอย่างอื่น ทำค�
 ${me.readAt > 0 ? "" : readStep()}2. จดลง ${join(SKILL, LOG)} แบบเต็ม คำพี่กันทุกคำ ลำดับเหตุการณ์ ผิดอะไร เสียหายยังไง เปลี่ยนอะไร แล้วคัดลอกลง .claude/skills ของโปรเจกต์
 3. ตอบพี่กันว่าทำอะไรผิด พร้อมส่งไฟล์บันทึกและบอกเลขบรรทัด ในข้อความเดียวกัน
 4. กำลังทำงานที่สั่งไว้อยู่ ทำต่อ ไม่ได้อยู่กลางงาน จบข้อความแล้วรอ
-"ตอบแค่นี้เหรอ" แปลว่ายังไม่ได้จดบันทึกคำด่า`;
+"ตอบแค่นี้เหรอ" แปลว่ายังไม่ได้จดบันทึกคำด่า
+พี่กันสั่งหยุดอยู่ ไม่ต้องจด ไม่ต้องทำอะไร ตอบครั้งเดียวแล้วรอ`;
 const add = (event, text) =>
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } }));
 
@@ -150,6 +151,7 @@ function main() {
     console.log(`ข้ามแล้ว บอกพี่กันด้วยว่า ${why}`);
     return;
   }
+  if (mode === "stop") return;
   let d = {};
   try {
     d = JSON.parse(readFileSync(0, "utf8"));
@@ -189,26 +191,6 @@ function main() {
       add("PostToolUse", `พี่กันแทรกข้อความเข้ามา "${scold(last.text)}"\n${steps(me)}`);
     }
     return;
-  }
-  if (mode === "stop") {
-    const last = said(d.transcript_path)
-      .filter((x) => scold(x.text))
-      .at(-1);
-    if (!last || last.at <= (me.skipAt ?? 0)) return;
-    const miss = [];
-    if (!(me.readAt > 0)) miss.push("ยังไม่ได้เปิดอ่านสกิลตั้งแต่เริ่มงานหรือหลังย่อบทสนทนา");
-    if (logAt(d.cwd) < last.at) miss.push("ยังไม่ได้จดบันทึกคำด่าหลังข้อความนี้");
-    if (!miss.length) return;
-    // กันวนไม่จบ ข้อความเดียวกันห้ามจบได้สามรอบ
-    const n = me.blockFor === last.at ? (me.blocks ?? 0) : 0;
-    if (n >= 3) return;
-    save(id, { blockFor: last.at, blocks: n + 1 });
-    process.stdout.write(
-      JSON.stringify({
-        decision: "block",
-        reason: `ยังจบคำตอบไม่ได้ พี่กันพิมพ์ "${scold(last.text)}" ${miss.join(" และ ")}\n${steps(me)}\nถ้าคำที่จับได้ไม่ใช่คำด่าจริง เช่น อยู่ในบทแปล สั่ง node ~/.claude/hooks/scold-guard.mjs skip "<เหตุผล>" แล้วบอกพี่กัน`,
-      }),
-    );
   }
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1].replaceAll("/", "\\")) main();

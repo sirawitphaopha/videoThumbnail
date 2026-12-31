@@ -426,6 +426,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex: none;
   min-height: 32px;
   margin-bottom: 8px;
 }
@@ -485,4 +486,31 @@
 }
 .jpick .qnum input {
   width: 48px;
+}
+/* แถวเลือกอยู่ติดช่องค้นหา ปุ่มทางขวาชิดขวา · รหัสที่ไม่มีในตารางยาวแล้วตัด ชี้เห็นครบ (BUGS ข้อ 1447) */
+.jbatch-top > .search {
+  flex: none;
+  height: 32px;
+}
+.jbatch-top > .small {
+  flex: 1;
+  min-width: 0;
+}
+.jpick > * {
+  flex: none;
+}
+.jpick > .jpick-lost {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.75;
+  color: var(--warn-ink);
+}
+
+/* ช่องเลือกบนหัวตารางตอนดึงอยู่ จางและชี้แล้วบอกเหตุผล (BUGS ข้อ 1454) */
+.jbatch-tbl .chk[aria-disabled] {
+  cursor: default;
+  opacity: 0.45;
 }

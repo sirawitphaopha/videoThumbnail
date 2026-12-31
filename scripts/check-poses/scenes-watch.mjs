@@ -9,7 +9,11 @@ export const watchScenes = [
     await t.page.waitForSelector("[data-tg-map] [data-tg-cell]");
     await t.one("[data-tg-cell]").click();
     await t.page.waitForSelector("[data-tg-dock]");
+    const path = await t.eva(() => window.__watch().movie);
     await t.one('[data-nav="watch"]').click();
+    // เรื่องของหน้าติดแท็กไม่ตามมาหน้าดูหนัง (BUGS ข้อ 1474) เปิดเองเหมือนกดจากชั้น
+    t.check("หน้าดูหนังไม่เปิดเรื่องของหน้าติดแท็ก", await t.until((p) => window.__watch().movie !== p, path));
+    await t.eva((p) => window.__watchOpen(p, "a2", 0), path);
     await t.page.waitForSelector("[data-ws-poses]", { state: "visible" });
     const lane = await t.eva(() => ({
       poses: [...document.querySelectorAll("[data-ws-pose-bar]")].map((e) => e.dataset.wsPoseBar),
@@ -28,7 +32,7 @@ export const watchScenes = [
     await t.one('[data-ws-pose-bar="Doggy Style"]').click();
     t.check("กดแล้วไปต้นช่วง", await t.until(() => Math.abs(window.__tag.player.t - 600) < 0.5, null));
     await t.one("[data-ws-pin]").click();
-    t.check("กดหมุดแล้วไปก่อนหนึ่งนาที", await t.until((at) => Math.abs(window.__tag.player.t - at) < 0.5, PIN.at - 60));
+    t.check("กดหมุดแล้วไปก่อน 30 วินาที", await t.until((at) => Math.abs(window.__tag.player.t - at) < 0.5, PIN.at - 30));
   }),
   page("ตั้งรูปของท่าในหน้าตั้งค่า", "settings", async (t) => {
     await t.page.locator('[data-setnav="adult"]').click();

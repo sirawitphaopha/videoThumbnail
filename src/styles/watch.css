@@ -338,8 +338,10 @@ html[data-full] [data-pageslot="watch"] {
   margin-left: -1px;
   border: 0;
   border-radius: 0;
-  box-shadow: none;
   background: var(--accent);
+  /* อยู่บนแถบช่วงกับหัวใจเสมอ ขอบขาวให้เห็นเส้นบนทุกสี (BUGS ข้อ 1465) */
+  z-index: 4;
+  box-shadow: 0 0 0 1px var(--win);
 }
 .wtl.mpc .wtl-chap {
   top: 3px;

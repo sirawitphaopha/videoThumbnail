@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeRules } from "../../lib/adultScope";
 import type { Movie, SavedOut, SavedScene } from "../../lib/api";
-import { groupsOf, itemsOf, linesOf, pickItems, type GalItem, type Picks } from "./galleryCalc";
+import { groupsOf, itemsOf, linesOf, pickItems, sizeText, type GalItem, type Picks } from "./galleryCalc";
 import { scenesAt, sceneScope, shelfOf } from "./galleryHome";
 import { reelPlan } from "./galleryReel";
 import { webpReel } from "./webpReel";
@@ -88,20 +88,35 @@ describe("ชนิดกับตัวกรอง", () => {
   });
   it("จำนวนทุกชนิดรวมกันเท่าทั้งหมด และกดปุ่มไหนได้เท่าที่ปุ่มบอก", () => {
     for (const filter of ["all", "like", "saved"] as const) {
-      const { counts } = pickItems(items, { ...ALL, filter }, "new");
-      expect(counts.still + counts.anim + counts.scene).toBe(counts.all);
+      const { counts } = pickItems(items, { ...ALL, filter }, "new").count(null);
+      expect(counts.still + counts.anim + counts.scene + counts.pin).toBe(counts.all);
       for (const kind of ["all", "still", "anim", "scene"] as const)
         expect(pickItems(items, { ...ALL, filter, kind }, "new").shown).toHaveLength(counts[kind]);
     }
   });
   it("หลายแท็กเหลือฉากที่มีครบ ท่านับเป็นแท็ก และจำนวนข้างแท็กบอกว่ากดแล้วเหลือเท่าไหร่", () => {
-    const { shown, words } = pickItems(items, { ...ALL, kind: "scene", tags: ["ทะเล", "แรก"] }, "new");
+    const { shown, count } = pickItems(items, { ...ALL, kind: "scene", tags: ["ทะเล", "แรก"] }, "new"),
+      { words } = count(null);
     expect(shown.map((x) => x.key)).toEqual(["scene|s1"]);
     expect(words).toEqual([
       { tag: "ทะเล", n: 1 },
       { tag: "ยืน", n: 0 },
       { tag: "แรก", n: 1 },
     ]);
+  });
+  it("เลือกเรื่องเดียวอยู่ ตัวเลขบนปุ่มนับเฉพาะเรื่องนั้น (BUGS ข้อ 1481)", () => {
+    const { count } = pickItems(items, ALL, "new"),
+      mine = count(m.path);
+    expect(count(null).counts).toMatchObject({ all: 5, still: 2, anim: 1, scene: 2 });
+    expect(mine.counts).toMatchObject({ all: 3, still: 2, anim: 1, scene: 0 });
+    expect(mine.words).toEqual([]);
+  });
+  it("หมุดฉากเสร็จแยกจากฉาก (BUGS ข้อ 1479)", () => {
+    const pin: GalItem = { ...scenes[0]!, key: "หมุด", pin: { at: 50, end: null } },
+      { count, shown } = pickItems([...items, pin], { ...ALL, kind: "pin" }, "new");
+    expect(shown.map((x) => x.key)).toEqual(["หมุด"]);
+    expect(count(null).counts).toMatchObject({ scene: 2, pin: 1 });
+    expect(sizeText([...scenes, pin])).toBe("2 ฉาก 1 หมุด");
   });
   it("เรื่องที่เลือกหลุดจากผลค้น ใช้ทุกเรื่อง", () => {
     const { shown, movies } = pickItems(items, ALL, "new");
@@ -118,12 +133,12 @@ describe("ชนิดกับตัวกรอง", () => {
 
 describe("ภาพเคลื่อนไหวของฉาก", () => {
   it("เวลาอยู่ในฉากและตรงจุดเริ่มเฟรม ฉากสั้นกว่าสิบเฟรมไม่ขอซ้ำ", () => {
-    const { times } = reelPlan({ from: 10, to: 20, frames: [240, 479] }, "cell");
+    const { times } = reelPlan({ from: 10, to: 20, frames: [240, 479] });
     expect(times).toHaveLength(10);
     expect(times[0]).toBe(10);
     for (const t of times) expect(Math.abs(t * 24 - Math.round(t * 24))).toBeLessThan(1e-6);
     expect(Math.max(...times)).toBeLessThan(20);
-    expect(reelPlan({ from: 1, to: 1.125, frames: [24, 26] }, "cell").times).toHaveLength(3);
+    expect(reelPlan({ from: 1, to: 1.125, frames: [24, 26] }).times).toHaveLength(3);
   });
   it("รวมไฟล์ WebP ได้ขนาดไฟล์ จำนวนเฟรม และเวลาตรงตามแบบไฟล์", () => {
     const put = (s: string) => [...s].map((c) => c.charCodeAt(0));

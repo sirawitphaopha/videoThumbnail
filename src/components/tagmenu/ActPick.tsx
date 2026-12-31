@@ -1,8 +1,9 @@
-/* การกระทำในช่วงที่เลือก (BUGS ข้อ 1230 · แผนใหญ่ข้อ 1.65) · ซ้อนท่าได้ หลายอย่างในช่วงเดียวกันได้ กดซ้ำเอาออก
+/* การกระทำในช่วงที่เลือก ชิ้นกลางของทุกหน้าที่ติดได้ (BUGS ข้อ 1230 1473 · แผนใหญ่ข้อ 1.65) · ซ้อนท่าได้ หลายอย่างในช่วงเดียวกันได้ กดซ้ำเอาออก
    เรื่องเสร็จไม่อยู่ในนี้ เป็นหมุดเวลาเดียว ไม่ใช่ช่วง (ข้อ 1.81) */
 import { memo } from "react";
-import { IbTick, IcPlus } from "../../components/icons";
+import { IbTick, IcPlus } from "../icons";
 import { ACTIONS } from "../../lib/scene/adultTags";
+import "../../styles/tagmenu.css";
 
 const PINS = new Set(["Male Orgasm", "Female Orgasm"]),
   GROUPS = ACTIONS.filter((g) => g.group !== "จบฉาก")

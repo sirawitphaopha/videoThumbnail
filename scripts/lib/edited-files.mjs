@@ -21,6 +21,17 @@ export const git = (...a) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+/** commit ล่าสุดที่รันเทสคอมมิต รายงานเทสอยู่ใน commit เดียวกับงานเสมอ · เทสรุ่นกับเทสลึกครอบเทสคอมมิตด้วย (BUGS ข้อ 1502) */
+export const lastCommitTest = () =>
+  git(
+    "log",
+    "-1",
+    "--diff-filter=A",
+    "--format=%h",
+    "--",
+    ...["เทสคอมมิต", "เทสรุ่น", "เทสลึก"].map((x) => `:(glob)docs/REPORT-*${x}*`),
+  )[0] ?? null;
+
 const here = (list) => [...new Set(list)].filter((f) => existsSync(join(ROOT, f))).sort();
 const fresh = (globs) => git("ls-files", "--others", "--exclude-standard", "--", ...globs);
 // EDIT_BASE เทียบกับ commit ที่บอก นับไฟล์ที่ commit หลังจากนั้นแตะด้วย ใช้ตรวจ commit ที่ยังไม่เคยรันเทส ไม่ตั้งเทียบกับ commit ล่าสุดแบบเดิม (BUGS ข้อ 970)

@@ -1,7 +1,7 @@
 /* งานของแผงประวัตินักแสดง ดึงประวัติคนเดียว เก็บรูปโปรไฟล์ และลบประวัติที่บันทึกไว้
    แยกจาก JavActressProfile.tsx ตอนแบ่งไฟล์ (BUGS ข้อ 841) เนื้อโค้ดเดิม */
 import { useEffect, useState } from "react";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { PROFILES_CHANGED } from "../../lib/actressProfiles";
 import { javApi, type ActressProfile } from "../../lib/api";
 import { readProfile, sendScan } from "../../lib/profileFetch";
@@ -9,12 +9,13 @@ import { openProfileReview } from "../../lib/profileReview";
 
 /** want ชื่อที่ใช้ค้นบนเว็บ · old ชื่อเก่าไว้ค้นต่อเมื่อไม่เจอ */
 export function useActressFetch(name: string, want: string, prof: ActressProfile | null, old: string[] = []) {
-  const toast = useToast();
+  const { say, hush, said } = useSay();
   // ปุ่มดึงของคนเดียว ขั้นตอนเดียวกับดึงรวม (สแกน ข้ามผลค้นหา) แล้วขึ้นหน้าต่างตรวจทีละคน ไม่เปิดหน้าต่างรวม
   // (BUGS ข้อ 584.210 พี่กัน "ก็ทำให้มันเหมือนกันสิวะ" · 584.210.2 "จะขึ้นหน้าต่างรวใทำไม มันดึงคนเดียว") · เดิมเปิดหน้าเว็บแล้วรอผู้ใช้กดอ่านเอง (ข้อ 584.128)
   const [busy, setBusy] = useState(false);
   const fetchNow = async () => {
     if (busy) return;
+    hush();
     setBusy(true);
     let keepWeb = false;
     try {
@@ -22,31 +23,28 @@ export function useActressFetch(name: string, want: string, prof: ActressProfile
       if (s.kind === "profile" && s.profile) openProfileReview(name, s.profile);
       else if (s.kind === "many") {
         keepWeb = true;
-        toast({
+        say({
           kind: "info",
           title: "เจอหลายคนชื่อคล้ายกัน",
           detail: `${s.candidates
             .slice(0, 5)
             .map((c) => c.name)
             .join(", ")} เลือกคนในหน้าต่างเว็บ แล้วกดอ่านประวัตินักแสดงที่แถบบน`,
-          ms: 9000,
         });
       } else {
         keepWeb = true;
-        toast({
+        say({
           kind: "info",
           title: "ไม่เจอคนนี้บน minnano-av",
           detail: "ลองค้นชื่ออื่นในหน้าต่างเว็บ แล้วกดอ่านประวัตินักแสดงที่แถบบน",
-          ms: 8000,
         });
       }
     } catch (e) {
       keepWeb = true;
-      toast({
+      say({
         kind: "info",
         title: /Cloudflare|ไม่ใช่หน้า minnano/.test(String(e)) ? "ติดด่านของ minnano-av" : "ดึงประวัติไม่สำเร็จ",
         detail: /Cloudflare|ไม่ใช่หน้า minnano/.test(String(e)) ? "ผ่านด่านในหน้าต่างเว็บก่อน แล้วกดดึงประวัติอีกครั้ง" : String(e),
-        ms: 8000,
       });
     } finally {
       sendScan(null);
@@ -86,14 +84,14 @@ export function useActressFetch(name: string, want: string, prof: ActressProfile
     if (!prof?.photo) return;
     try {
       const got = (await javApi.actressPhotoFetch(name, [prof.photo])).all;
-      toast({
+      say({
         kind: got.length ? "ok" : "info",
         title: got.length ? "เก็บรูปจาก minnano-av แล้ว" : "มีรูปนี้อยู่แล้ว",
         detail: "ดูได้ที่แถบรูปทั้งหมด",
       });
       window.dispatchEvent(new Event("jav-actress-photos-changed"));
     } catch (e) {
-      toast({ kind: "bad", title: "เก็บรูปไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "เก็บรูปไม่สำเร็จ", detail: String(e) });
     }
   };
 
@@ -101,11 +99,11 @@ export function useActressFetch(name: string, want: string, prof: ActressProfile
     try {
       await javApi.actressProfileRemove(name);
       window.dispatchEvent(new Event(PROFILES_CHANGED));
-      toast({ kind: "ok", title: `ลบประวัติของ ${name} แล้ว`, detail: "รูปยังอยู่ กดดึงประวัติเพื่อดึงใหม่" });
+      say({ kind: "ok", title: `ลบประวัติของ ${name} แล้ว`, detail: "รูปยังอยู่ กดดึงประวัติเพื่อดึงใหม่" });
     } catch (e) {
-      toast({ kind: "bad", title: "ลบประวัติไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ลบประวัติไม่สำเร็จ", detail: String(e) });
     }
   };
 
-  return { busy, fetchNow, photoTodo, takePhoto, removeProf };
+  return { busy, fetchNow, photoTodo, takePhoto, removeProf, said };
 }

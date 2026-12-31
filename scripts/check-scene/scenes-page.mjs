@@ -84,7 +84,7 @@ async function details(t) {
   t.same("ทุกช่องลงครบ", [kept.name, kept.note, kept.liked, kept.tags], ["ฉากใหม่", "บรรทัดหนึ่ง\nบรรทัดสอง", true, ["ทะเล"]]);
 }
 
-/** คลังผู้ใหญ่มีรายการท่าให้เลือก คลังทั่วไปไม่มี */
+/** ปุ่มท่า การกระทำ และเสร็จ มีทุกคลัง (BUGS ข้อ 1458.1) */
 async function grown(t) {
   await pick(t, "bare");
   const said = await t.text(SP.page);
@@ -94,7 +94,11 @@ async function grown(t) {
 
 async function plain(t) {
   await pick(t, "bare");
-  t.same("คลังทั่วไปไม่มีช่องท่า", await t.count("[data-sp-pose], [data-sp-pose-add]"), 0);
+  t.same(
+    "คลังทั่วไปมีปุ่มท่าเหมือนกัน ยังไม่ได้ติดอะไร",
+    [await t.count("[data-sp-pose-add]"), await t.count("[data-sp-pose]")],
+    [1, 0],
+  );
 }
 
 async function removing(t) {

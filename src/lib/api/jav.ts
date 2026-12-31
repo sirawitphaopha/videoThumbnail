@@ -302,6 +302,9 @@ export const javApi = {
   actressProfileStep: (want: string) => call<ProfileStep>("jav_actress_profile_step", { want }),
   actressPhotoPending: (name: string, urls: string[]) =>
     call<number | null>("jav_actress_photo_pending", { name, urls }).then((x) => x ?? 0),
+  /** ยกเลิกการดึง ทิ้งคำตอบที่จำไว้กับปกที่เตรียมในรอบนี้ (BUGS ข้อ 1448) */
+  fetchDrop: (codes: string[], covers: string[], since: number) =>
+    call<number>("jav_fetch_drop", { codes, covers, since }),
   cacheClear: () => call<number>("jav_cache_clear"),
   cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
   prefixList: () => call<PrefixRow[]>("jav_prefix_list"),
@@ -356,6 +359,12 @@ export const javApi = {
   jacketHelp: (path: string, hasSpine: boolean | null, fresh = false) =>
     call<JacketHelp>("jav_jacket_help", { path, hasSpine, fresh }),
   coverLink: (code: string) => call<CoverRec>("jav_cover_link", { code }),
+  /** บันทึกข้อมูลหลายเรื่องและจับคู่ปกของรหัสที่ส่ง เขียนลงดิสก์ครั้งเดียว · failed รหัสที่จับคู่ปกไม่สำเร็จพร้อมเหตุผล (BUGS ข้อ 1441.4) */
+  batchSave: (metas: JavMeta[], codes: string[]) =>
+    call<{ saved: JavMeta[]; covers: CoverRec[]; failed: { code: string; why: string }[] }>("jav_batch_save", {
+      metas,
+      codes,
+    }),
   /** รูปที่โหลดไว้เองในโฟลเดอร์ที่ตั้ง ตามรหัสเรื่อง (BUGS ข้อ 411) */
   localCovers: () => call<Record<string, { path: string; vsChosen: ImgCompare | null }[]>>("jav_local_covers"),
   coverExportPng: (code: string) => call<string>("jav_cover_export_png", { code }),

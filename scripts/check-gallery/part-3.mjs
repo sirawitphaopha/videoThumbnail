@@ -14,8 +14,8 @@ const fit = await p.evaluate(() =>
   })),
 );
 check(
-  "203.18 203.20 หัวหน้าแถวเดียว สูง 30 จุด ไม่ล้นที่จอ 1280 × 800",
-  fit.length === 1 && fit[0].sw <= fit[0].cw && fit[0].h === 30,
+  "203.18 1481.1 หัวหน้าสองแถว แถวละ 30 จุด ไม่ล้นที่จอ 1280 × 800",
+  fit.length === 2 && fit.every((r) => r.sw <= r.cw && r.h === 30),
   JSON.stringify(fit),
 );
 const line = await p.$eval(
@@ -111,7 +111,7 @@ const ic = await p.evaluate(() => ({
 }));
 check(
   "203.33 ทุกปุ่มกรอง ปุ่มแบบหน้า และตัวเรียงมีไอคอน",
-  ic.btn.length === 6 && ic.btn.every(Boolean) && ic.dd,
+  ic.btn.length === 9 && ic.btn.every(Boolean) && ic.dd,
   JSON.stringify(ic),
 );
 // บรรทัดใต้ภาพช่องคงที่ ไอคอนบันทึกสีเขียว (203.34 203.37)
@@ -215,7 +215,9 @@ await sleep(200);
 // ปลายขวาช่องค้นหาตรงขอบไฮไลต์ปุ่มแถวล่าง (203.43)
 const endR = await p.evaluate(() => {
   const s = document.querySelector("[data-gal-bar] .search")?.getBoundingClientRect().right ?? 0;
-  const b = [...document.querySelectorAll("[data-gal-head] .seg button")].map((x) => x.getBoundingClientRect().right);
+  const b = [...document.querySelectorAll("[data-gal-head] .seg button, [data-gal-sortgrp]")].map(
+    (x) => x.getBoundingClientRect().right,
+  );
   return { s: Math.round(s * 10) / 10, near: Math.min(...b.map((r) => Math.abs(r - s))) };
 });
 check("203.43 ปลายขวาช่องค้นหาตรงขอบปุ่มแถวล่าง (ต่างไม่เกิน 1 จุด)", endR.near <= 1, JSON.stringify(endR));

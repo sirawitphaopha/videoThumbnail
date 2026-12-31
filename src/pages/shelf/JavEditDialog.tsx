@@ -7,7 +7,7 @@ import { useJavEdit, type JavEditProps } from "./useJavEdit";
 
 export default function JavEditDialog(p: JavEditProps) {
   const e = useJavEdit(p);
-  const { busy, setAskDel, setDelPick, readNfo, submit } = e;
+  const { busy, said, setAskDel, setDelPick, readNfo, submit } = e;
   return (
     <>
       {/* หน้าต่างกว้าง 960 ชื่อเรื่องกับเรื่องย่อยาวอ่านได้ในช่อง (BUGS ข้อ 582 พี่กันทัก "ปุ่มแก้ไข popup จะเเคบไปไหน" · เดิมกว้าง 440) */}
@@ -17,6 +17,7 @@ export default function JavEditDialog(p: JavEditProps) {
         kind="work"
         width={960}
         title="แก้ไขข้อมูลหนังผู้ใหญ่"
+        said={said}
         actions={
           <>
             {/* ระหว่างบันทึกหรืออ่าน ปุ่มจางและบอกเหตุผล (BUGS ข้อ 369.6) */}

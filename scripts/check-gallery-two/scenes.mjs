@@ -53,6 +53,8 @@ const want = (t, adult) => t.eva((a) => window.__gal.want(a), adult);
 /** จำนวนบนปุ่มทุกชนิด รอจนอ่านครบ */
 async function numbers(t, adult) {
   const need = await want(t, adult);
+  // ตัวเลขบนปุ่มนับเฉพาะเรื่องที่เลือก เลือกทุกเรื่องก่อนเทียบทั้งคลัง (BUGS ข้อ 1481)
+  await t.one('[data-gal-item=""]').click();
   const read = async () =>
     Object.fromEntries(
       await Promise.all(["still", "anim", "scene", "all"].map(async (k) => [k, number(await t.text(GAL.kind(k)))])),
@@ -180,7 +182,7 @@ async function tagging(t) {
   await t.one(GAL.kind("scene")).click();
   await t.one(GAL.tag("ทะเล")).click();
   await t.drawn();
-  t.same("กดแท็กแล้วเห็นฉากจากทุกเรื่องของคลังนี้", await t.count(GAL.item("scene")), 4);
+  t.same("ดูทุกเรื่องอยู่ กดแท็กแล้วเห็นฉากจากทุกเรื่อง", await t.count(GAL.item("scene")), 4);
   await t.one(GAL.tag("แรก")).click();
   await t.drawn();
   t.same("สองแท็กพร้อมกัน เหลือฉากที่มีครบ", await t.count(GAL.item("scene")), 1);

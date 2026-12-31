@@ -24,9 +24,11 @@ export default class KeepRow extends Component<Props> {
     return hit ? { card: hit.card, top: hit.r.top } : null;
   }
   componentDidUpdate(_was: Props, _state: unknown, mark: Mark) {
+    // จำนวนต่อแถวเท่าเดิมไม่มีอะไรต้องเลื่อน ออกก่อนหากล่องเลื่อน การหาบังคับให้คิดสไตล์ทั้งหน้าใหม่ (BUGS ข้อ 1447)
+    if (!mark?.card.isConnected) return;
     const root = this.props.root.current,
       sc = root && scrollerOf(root);
-    if (!mark?.card.isConnected || !sc) return;
+    if (!sc) return;
     const d = mark.card.getBoundingClientRect().top - mark.top;
     if (Math.abs(d) > 1) scrollQuiet(sc, sc.scrollTop + d);
   }

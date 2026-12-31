@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { scopeOf, scopeRules, type Scope } from "../../lib/adultScope";
 import { useTaggedFilms } from "../../lib/filmTags";
 import { useLibrary } from "../../lib/library";
-import { scenesOfFilm } from "../../lib/poses/asScene";
+import { withTagged } from "../../lib/poses/asScene";
 import { useSavedScenes } from "../../lib/savedScenes";
 import { useSettings } from "../../lib/settings";
 import type { GalItem } from "./galleryCalc";
@@ -40,7 +40,8 @@ export function useGalleryData(active: boolean, adult: boolean) {
     scenes = useSavedScenes(EVERY),
     // อ่านไม่ได้หรือยังไม่มา ขึ้นเท่าที่มี ของเดิมไม่ต้องรอ
     { films } = useTaggedFilms(),
-    tagged = useMemo(() => (adult && films ? films.flatMap(scenesOfFilm) : NONE), [adult, films]);
+    // ช่วงที่เก็บเป็นฉากและติดแท็กไว้ด้วย ขึ้นภาพเดียว (BUGS ข้อ 1478)
+    kept = useMemo(() => withTagged(scenes.items ?? NONE, (adult && films) || NONE), [scenes.items, adult, films]);
   const shots = useSavedShots(have, active),
     asked = !!(scenes.items || scenes.broken || scenes.failed),
     known = loaded && !!rules && asked,
@@ -51,11 +52,8 @@ export function useGalleryData(active: boolean, adult: boolean) {
   const ready = all || (known && full && have.some(shotsRead));
   const marked = useOrigins(have, mine, scenes.items, adult);
   const items = useMemo<GalItem[]>(
-    () =>
-      ready && rules
-        ? [...marked(shotsOf), ...scenesAt(home, [...(scenes.items ?? NONE), ...tagged], shelfOf(movies), rules)]
-        : NONE,
-    [ready, rules, marked, home, movies, scenes.items, tagged, shots], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (ready && rules ? [...marked(shotsOf), ...scenesAt(home, kept, shelfOf(movies), rules)] : NONE),
+    [ready, rules, marked, home, movies, kept, shots], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return {
     items,

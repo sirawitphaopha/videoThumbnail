@@ -7,6 +7,7 @@ import { nearMoved, useNearRows } from "../../lib/nearRows";
 import { scrollQuiet } from "../../components/ovbar/ovCalc";
 import { framesIn } from "../../lib/scene/joinCalc";
 import { longText } from "../../lib/scene/scale";
+import { labelWords } from "../../lib/tagging/labels";
 import { NOT_YET, SCENE_READY } from "../../lib/scene/ready";
 import SideTabs from "./find/SideTabs";
 import TagPlayer from "./find/TagPlayer";
@@ -53,6 +54,9 @@ function Scenes({ pg }: { pg: ScenePg }) {
     tick = useSame((s: SavedScene) => join.tick(s.id)),
     openList = useSame((l: SceneList) => pg.openJoin(l)),
     removeList = useSame((l: SceneList) => void pg.removeList(l)),
+    { labelsOf, label } = pg.labels,
+    /** ฉากที่ยังไม่ได้ตั้งชื่อ เรียกด้วยสิ่งที่ติดไว้ */
+    called = new Map(items.map((s) => [s.id, labelWords(labelsOf(s), label)])),
     lists = useMemo(
       () => (SCENE_READY.join ? <SceneLists side={side} onOpen={openList} onRemove={removeList} /> : null),
       [side, openList, removeList],
@@ -66,6 +70,7 @@ function Scenes({ pg }: { pg: ScenePg }) {
       ) : items.length ? (
         <List
           items={items}
+          called={called}
           on={cur?.id}
           ticked={join.ticked}
           table={pg.stage.w.table}
@@ -109,6 +114,7 @@ export function Trouble({ broken, failed, onAgain }: { broken: string | null; fa
 
 type ListProps = {
   items: SavedScene[];
+  called: ReadonlyMap<string, string>;
   on?: string;
   ticked: string[];
   table: VidTable | null;
@@ -118,7 +124,7 @@ type ListProps = {
   above: React.ReactNode;
 };
 /** เล่นหนังหรือลากอยู่ รายชื่อไม่ถูกวาดใหม่ */
-const List = memo(function List({ items, on, ticked, table, onPick, onTick, above }: ListProps) {
+const List = memo(function List({ items, called, on, ticked, table, onPick, onTick, above }: ListProps) {
   const root = useRef<HTMLDivElement>(null),
     [a, b] = useNearRows(root, items.length, 16, (r) => r.children),
     // แถวไกลจอใช้ชิ้นเดิมทุกรอบ React ข้ามให้ เลื่อนเร็ว ๆ แล้วไม่สร้างใหม่ห้าร้อยแถว
@@ -145,6 +151,7 @@ const List = memo(function List({ items, on, ticked, table, onPick, onTick, abov
             <SceneRow
               key={s.id}
               s={s}
+              called={called.get(s.id) ?? ""}
               on={s.id === on}
               no={ticked.indexOf(s.id) + 1}
               table={table}

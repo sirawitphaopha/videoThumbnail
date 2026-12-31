@@ -19,8 +19,7 @@ export default function ShelfDetail({ p, sh, selected }: { p: ShelfProps; sh: Sh
     onGrab,
     setSel,
   } = p;
-  const { settings, scanning, javFilter, setJavFilter, setBatchMovies, setRenameMovies, reminder, play, reveal, mm } =
-    sh;
+  const { settings, scanning, javFilter, setJavFilter, openBatch, setRenameMovies, reminder, play, reveal, mm } = sh;
   return (
     <Detail
       m={selected}
@@ -38,7 +37,7 @@ export default function ShelfDetail({ p, sh, selected }: { p: ShelfProps; sh: Sh
       }
       onFilterTag={adult ? (tag) => setJavFilter((f) => ({ ...f, tag: f.tag === tag ? "" : tag })) : undefined}
       javActive={adult ? javFilter : undefined}
-      onOpenBatch={adult ? () => setBatchMovies({ list: [selected], picked: true }) : undefined}
+      onOpenBatch={adult ? () => openBatch([selected], true) : undefined}
       onOpenRename={adult ? () => setRenameMovies([selected]) : undefined}
       showFrames={settings?.showFrames ?? false}
       scanning={scanning}

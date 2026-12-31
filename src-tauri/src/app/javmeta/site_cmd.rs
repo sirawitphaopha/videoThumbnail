@@ -8,7 +8,7 @@ use tauri::{AppHandle, State};
 
 use super::page_tap::Page;
 use super::site_store::{self, Body, SiteBook, SitePage, dir_of};
-use super::{AskedSite, JavMeta, JavMetaStore, merge, names, uncensor};
+use super::{AskedSite, JavMeta, JavMetaStore, merge, names, site_list, uncensor};
 use crate::app::actlog;
 
 /// เก็บผลของทุกเว็บในรอบดึง · เก็บไม่ได้ไม่ทำให้การดึงล้ม จดเหตุผลลงบันทึกการใช้งาน
@@ -43,18 +43,11 @@ async fn on_disk<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
-/// ทุกเรื่องที่เก็บแยกเว็บไว้ · เรื่องย่อตัดออก ตารางไม่ใช้
+/// ทุกเรื่องที่เก็บแยกเว็บไว้ `Vec<SiteBook>` ที่แปลงเป็น JSON แล้ว · เรื่องย่อตัดออก ตารางไม่ใช้
 #[tauri::command]
-pub async fn jav_site_list(app: AppHandle) -> Result<Vec<SiteBook>, String> {
+pub async fn jav_site_list(app: AppHandle) -> Result<tauri::ipc::Response, String> {
     let dir = dir_of(&app)?;
-    on_disk(move || {
-        let mut all = site_store::list(&dir);
-        for r in all.iter_mut().flat_map(|b| b.sites.values_mut()) {
-            r.meta.plot.clear();
-        }
-        Ok(all)
-    })
-    .await
+    on_disk(move || Ok(tauri::ipc::Response::new(site_list::json(&dir)))).await
 }
 
 /// ทุกเว็บของรหัสเดียว ใช้หลังดึงใหม่

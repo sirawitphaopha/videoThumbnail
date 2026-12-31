@@ -168,10 +168,10 @@ try {
   await sleep(300);
   await c.click('[data-tg-pindo="play"]');
   check(
-    "ดูหมุดแล้วเริ่มก่อนหนึ่งนาที",
+    "ดูหมุดแล้วเริ่มก่อน 30 วินาที",
     await until(async () => {
       const p = await player(),
-        from = Math.max(0, pin.at - 60);
+        from = Math.max(0, pin.at - 30);
       return !p.paused && !p.seeking && p.t >= from - 0.05 && p.t < from + 4;
     }, 15_000),
     [await player(), pin.at],

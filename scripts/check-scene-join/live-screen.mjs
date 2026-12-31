@@ -98,9 +98,11 @@ export async function screenCases({ c, t, invoke, check, until, films, watch, al
       );
     if (!on && seen.some((x) => x.on)) break;
     await invoke("mpv_dev_shot", { path: shot });
-    if (await until(async () => existsSync(shot), 1500, 15)) seen.push({ on, number: readFrames(shot)[0] ?? null });
+    if (await until(async () => existsSync(shot), 1500, 15)) seen.push({ on, shot });
     await sleep(20);
   }
+  // อ่านเลขเฟรมหลังเล่นจบ อ่านทีละใบระหว่างเล่นแล้วฉากสั้นถ่ายได้ภาพเดียว (BUGS ข้อ 1498)
+  for (const x of seen) x.number = readFrames(x.shot)[0] ?? null;
   const playing = seen.filter((x) => x.on),
     order = playing.map((x) => x.on).filter((id, i, l) => id !== l[i - 1]);
   check("เล่นครบสามฉากตามลำดับ", order.join() === ids.join(), order);

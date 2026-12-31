@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import CropDialog, { type CropChoice } from "../../components/CropDialog";
 import { LoadPill } from "../../components/ui";
-import { useToast } from "../../components/Toasts";
+import { SayBox, useSay } from "../../components/Say";
 import { javApi, pickFile, posterApi, type JavMeta, type Movie, type PosterInfo } from "../../lib/api";
 import { withActressPhoto } from "../../lib/javMeta";
 import { useSettings } from "../../lib/settings";
@@ -28,7 +28,7 @@ export default function JavActressCrop(p: {
   onStaged?: (path: string) => void;
 }) {
   const { settings, update } = useSettings();
-  const toast = useToast();
+  const { say, said, hush } = useSay();
   const [info, setInfo] = useState<PosterInfo | null>(null);
   const [busy, setBusy] = useState(true);
 
@@ -40,8 +40,7 @@ export default function JavActressCrop(p: {
       const opened = await posterApi.open(path, "link");
       setInfo(opened);
     } catch (e) {
-      toast({ kind: "bad", title: "เปิดรูปไม่สำเร็จ", detail: String(e) });
-      p.onClose();
+      say({ kind: "bad", title: "เปิดรูปไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -62,32 +61,34 @@ export default function JavActressCrop(p: {
         p.onStaged(saved);
       } else {
         await update({ javActressPhotos: withActressPhoto(settings?.javActressPhotos, p.actressName, saved) });
-        toast({ kind: "ok", title: `บันทึกรูปของ ${p.actressName} แล้ว` });
       }
       p.onClose();
     } catch (e) {
-      toast({ kind: "bad", title: "บันทึกรูปนักแสดงไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "บันทึกรูปนักแสดงไม่สำเร็จ", detail: String(e) });
       setBusy(false);
     }
   };
 
   if (busy && !info) return <LoadPill text="กำลังเปิดหน้าต่างปรับรูป…" />;
-  if (!info) return null;
+  if (!info) return <SayBox said={said} title="ปรับรูปนักแสดง" onClose={p.onClose} />;
 
   return (
-    <CropDialog
-      key={info.path}
-      info={info}
-      start={null}
-      target="link"
-      defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"}
-      defaultQuality={settings?.jpgQuality ?? 90}
-      onCancel={p.onClose}
-      onUse={(c) => void onUse(c)}
-      onPickImage={async () => {
-        const picked = await pickFile("image");
-        if (picked) void openImg(picked);
-      }}
-    />
+    <>
+      <CropDialog
+        key={info.path}
+        info={info}
+        start={null}
+        target="link"
+        defaultFormat={(settings?.posterFormat ?? "jpg") as "jpg" | "png"}
+        defaultQuality={settings?.jpgQuality ?? 90}
+        onCancel={p.onClose}
+        onUse={(c) => void onUse(c)}
+        onPickImage={async () => {
+          const picked = await pickFile("image");
+          if (picked) void openImg(picked);
+        }}
+      />
+      <SayBox said={said} title="ปรับรูปนักแสดง" onClose={hush} />
+    </>
   );
 }

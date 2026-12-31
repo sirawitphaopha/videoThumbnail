@@ -15,7 +15,7 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
   const all = useActressProfiles();
   const prof = all[p.name.trim()] ?? null;
   const want = namesOf(p.name, p.javMap)[0] ?? p.name;
-  const { busy, fetchNow, photoTodo, takePhoto, removeProf } = useActressFetch(
+  const { busy, fetchNow, photoTodo, takePhoto, removeProf, said } = useActressFetch(
     p.name,
     want,
     prof,
@@ -56,6 +56,7 @@ export default function JavActressProfile(p: { name: string; javMap: Record<stri
           </button>
         )}
       </div>
+      {said}
       <Dialog
         open={askDel}
         onClose={() => setAskDel(false)}

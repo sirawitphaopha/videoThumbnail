@@ -14,11 +14,14 @@ export default function SetAdultFolders({ pg, tabs }: { pg: SetOpen; tabs: React
   const folders = s.adultFolders ?? [];
   // นับเรื่องที่อยู่ใต้โฟลเดอร์นี้และอยู่คลังหนังผู้ใหญ่จริง (BUGS ข้อ 365.1 · เดิมเทียบ root โฟลเดอร์ที่อยู่ข้างในโฟลเดอร์ปกตินับได้ 0)
   const rules = useMemo(() => scopeRules(s), [s]);
+  // เตรียมที่อยู่ครั้งเดียวต่อคลังหนึ่งชุด เดิมทุกโฟลเดอร์แปลงที่อยู่ของทั้งคลังใหม่ทุกครั้งที่หน้านี้วาด (BUGS ข้อ 1450)
+  const paths = useMemo(
+    () => movies.filter((m) => scopeOf(m, rules) === "adult").map((m) => m.path.replace(/\//g, "\\").toLowerCase()),
+    [movies, rules],
+  );
   const countIn = (f: string) => {
     const k = f.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase() + "\\";
-    return movies.filter(
-      (m) => m.path.replace(/\//g, "\\").toLowerCase().startsWith(k) && scopeOf(m, rules) === "adult",
-    ).length;
+    return paths.filter((x) => x.startsWith(k)).length;
   };
 
   const addFolder = async () => {

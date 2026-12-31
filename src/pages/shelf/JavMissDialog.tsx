@@ -37,7 +37,13 @@ export default function JavMissDialog({ b }: { b: JavBatch }) {
     setEditing(null);
     close();
   };
-  const why = b.running ? "กำลังดึงข้อมูล รอให้เสร็จก่อน" : ready.length ? undefined : "ยังไม่มีเรื่องที่แก้ชื่อหรือยืนยันรหัสแล้ว";
+  const why = b.running
+    ? "กำลังดึงข้อมูล รอให้เสร็จก่อน"
+    : b.paused
+      ? "หยุดชั่วคราวอยู่ ดึงต่อหรือยกเลิกก่อน"
+      : ready.length
+        ? undefined
+        : "ยังไม่มีเรื่องที่แก้ชื่อหรือยืนยันรหัสแล้ว";
   return (
     <Dialog
       open
@@ -59,7 +65,7 @@ export default function JavMissDialog({ b }: { b: JavBatch }) {
             onClick={() => {
               if (why) return;
               shut();
-              void b.fetchAll(new Set(ready.map((r) => r.movie.id)));
+              b.fetchAll(new Set(ready.map((r) => r.movie.id)));
             }}
             data-jav-miss-fetch
           >

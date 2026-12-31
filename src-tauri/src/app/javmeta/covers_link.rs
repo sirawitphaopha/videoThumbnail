@@ -185,6 +185,7 @@ pub(super) async fn link(app: AppHandle, code: String) -> Result<CoverRec, Strin
         ));
     }
     rec.linked = true;
+    rec.ready.clear();
     (rec.by_user, rec.ask_over, rec.kept) = (is_manual(&rec), false, false);
     if !rec.spine_done {
         let r = rec.clone();

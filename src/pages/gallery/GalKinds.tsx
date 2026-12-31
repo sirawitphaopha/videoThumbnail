@@ -1,13 +1,16 @@
-/* แถวบนสุดของคลังภาพ เลือกชนิด ภาพนิ่ง ภาพเคลื่อนไหว ฉาก กับแท็กของฉาก (BUGS ข้อ 1113)
+/* ปุ่มเลือกดูของคลังภาพ แถวแรกเลือกชนิด แถวสองกรองด้วยหัวใจ บันทึกแล้ว และแท็ก (BUGS ข้อ 1113 1481)
+   มีปุ่มทั้งหมดปุ่มเดียว · ตัวเลขบนปุ่มนับเฉพาะเรื่องที่เลือกอยู่ ตรงกับภาพที่เห็น
    แถวสูงคงที่ แท็กเรียงแถวเดียว ที่วางไม่หมดอยู่ในแผงแท็กทั้งหมด หน้าจึงไม่ขยับตามจำนวนแท็ก */
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { IcClose, IcFilter, IcGallery } from "../../components/icons";
+import { IbSave, IcClose, IcFilter, IcGallery, IcLike } from "../../components/icons";
 import { IcDedup } from "../../components/icons/encode";
 import { IcTag } from "../../components/icons/guide";
+import InfoTip from "../../components/InfoTip";
 import { useClickOutside, useEscClose } from "../../lib/popup";
 import { useDropPlacement } from "../../lib/popupFit";
-import type { KindCounts, KindPick, TagCount } from "./galleryCalc";
+import { tip } from "../../lib/tips";
+import type { GalFilter, KindCounts, KindPick, TagCount } from "./galleryCalc";
 import { KIND_ICON } from "./galleryIcons";
 
 const n2 = (v: number) => v.toLocaleString("en-US");
@@ -16,62 +19,117 @@ const KINDS: { kind: KindPick; name: string; Icon: typeof IcGallery }[] = [
   { kind: "still", name: "ภาพนิ่ง", Icon: KIND_ICON.still },
   { kind: "anim", name: "ภาพเคลื่อนไหว", Icon: KIND_ICON.anim },
   { kind: "scene", name: "ฉาก", Icon: KIND_ICON.scene },
+  { kind: "pin", name: "หมุดเสร็จ", Icon: KIND_ICON.pin },
 ];
+const KIND_ICONS = KINDS.slice(1).map(({ kind, Icon }) => <Icon key={kind} size={14} />);
 
 type KindsProps = {
+  adult: boolean;
   kind: KindPick;
   onKind: (k: KindPick) => void;
   /** null คือยังอ่านรายการอยู่ */
   counts: KindCounts | null;
-  words: TagCount[];
-  tags: string[];
-  onTag: (tag: string) => void;
-  onClearTags: () => void;
-  /** เฟรมละภาพเดียว · null ไม่มีเฟรมไหนมีภาพจากหลายไฟล์ */
-  one: { on: boolean; hidden: number; flip: () => void } | null;
 };
-export default function GalKinds({ kind, onKind, counts, words, tags, onTag, onClearTags, one }: KindsProps) {
+export function KindSeg({ adult, kind, onKind, counts }: KindsProps) {
+  // หมุดเสร็จมีในคลังภาพผู้ใหญ่อย่างเดียว
+  const kinds = adult ? KINDS : KINDS.filter((k) => k.kind !== "pin");
   return (
-    <div className="galhead" data-gal-kinds>
-      <div className="galrow">
-        <div className="seg" role="group" aria-label="ชนิดของในคลัง">
-          {KINDS.map(({ kind: k, name, Icon }) => (
+    <>
+      <div className="seg" role="group" aria-label="ชนิดของในคลัง" data-gal-kinds>
+        {kinds.map(({ kind: k, name, Icon }) => {
+          const none = !!counts && !counts[k] && k !== kind && k !== "all";
+          return (
             <button
               key={k}
               type="button"
-              className={k === kind ? "on" : ""}
+              className={(k === kind ? "on" : "") + (none ? " none" : "")}
               aria-pressed={k === kind}
-              onClick={() => onKind(k)}
+              aria-disabled={none || undefined}
+              title={none ? `ไม่มี${name}ให้ดู` : undefined}
+              onClick={() => !none && onKind(k)}
               data-gal-kind={k}
             >
               <Icon size={14} />
               {name}
               {counts ? <span className="galnum">{n2(counts[k])}</span> : <span className="skel galnumskel" />}
             </button>
-          ))}
-        </div>
-        {one && (
-          <button
-            type="button"
-            className={"galmore" + (one.on ? " on" : "")}
-            aria-pressed={one.on}
-            title={one.on ? "กดเพื่อดูครบทุกภาพ" : "เฟรมที่มีภาพจากหลายไฟล์ เหลือภาพของต้นฉบับภาพเดียว"}
-            onClick={one.flip}
-            data-gal-one
-          >
-            <IcDedup size={14} />
-            เฟรมละภาพเดียว
-            {one.on && <span className="galnum">ซ่อนไป {n2(one.hidden)} ภาพ</span>}
-          </button>
-        )}
-        {!!words.length && <Tags words={words} tags={tags} onTag={onTag} onClear={onClearTags} />}
+          );
+        })}
       </div>
+      {adult && (
+        <span className="galtip">
+          <InfoTip title="ในคลังภาพมีอะไรบ้าง" tip={tip("GalKinds.KINDS")} icons={KIND_ICONS} />
+        </span>
+      )}
+    </>
+  );
+}
+
+const ONLY: { value: GalFilter; name: string; Icon: typeof IcLike; off: string; on: string }[] = [
+  { value: "like", name: "เฉพาะหัวใจ", Icon: IcLike, off: "เหลือเฉพาะที่กดหัวใจไว้", on: "กดเพื่อกลับไปดูทั้งหมด" },
+  { value: "saved", name: "เฉพาะที่บันทึกแล้ว", Icon: IbSave, off: "เหลือเฉพาะที่บันทึกหรือตัดเป็นไฟล์แล้ว", on: "กดเพื่อกลับไปดูทั้งหมด" },
+];
+export type NarrowProps = {
+  filter: GalFilter;
+  onFilter: (v: GalFilter) => void;
+  words: TagCount[];
+  tags: string[];
+  onTag: (tag: string) => void;
+  /** null ไม่ได้กรองอะไรอยู่ */
+  onClear: (() => void) | null;
+  /** เฟรมละภาพเดียว · null ไม่มีเฟรมไหนมีภาพจากหลายไฟล์ */
+  one: { on: boolean; hidden: number; flip: () => void } | null;
+};
+/** แถวกรอง กดแล้วเปิด กดซ้ำแล้วปิด */
+export function NarrowRow({ filter, onFilter, words, tags, onTag, onClear, one }: NarrowProps) {
+  return (
+    <div className="galrow" data-gal-narrow>
+      <div className="seg" role="group" aria-label="กรองภาพ">
+        {ONLY.map(({ value, name, Icon, off, on: undo }) => {
+          const on = filter === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              className={on ? "on" : ""}
+              aria-pressed={on}
+              title={on ? undo : off}
+              onClick={() => onFilter(on ? "all" : value)}
+              data-gal-only={value}
+            >
+              <Icon size={14} />
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      {one && (
+        <button
+          type="button"
+          className={"galmore" + (one.on ? " on" : "")}
+          aria-pressed={one.on}
+          title={one.on ? "กดเพื่อดูครบทุกภาพ" : "เฟรมที่มีภาพจากหลายไฟล์ เหลือภาพของต้นฉบับภาพเดียว"}
+          onClick={one.flip}
+          data-gal-one
+        >
+          <IcDedup size={14} />
+          เฟรมละภาพเดียว
+          {one.on && <span className="galnum">ซ่อนไป {n2(one.hidden)} ภาพ</span>}
+        </button>
+      )}
+      {!!words.length && <Tags words={words} tags={tags} onTag={onTag} />}
+      {onClear && (
+        <button type="button" className="galmore" title="เลิกกรองทั้งแถวนี้" onClick={onClear} data-gal-tag-clear>
+          <IcClose size={13} />
+          ล้างตัวกรอง
+        </button>
+      )}
     </div>
   );
 }
 
-type TagsProps = { words: TagCount[]; tags: string[]; onTag: (tag: string) => void; onClear: () => void };
-function Tags({ words, tags, onTag, onClear }: TagsProps) {
+type TagsProps = { words: TagCount[]; tags: string[]; onTag: (tag: string) => void };
+function Tags({ words, tags, onTag }: TagsProps) {
   const strip = useRef<HTMLDivElement>(null),
     more = useRef<HTMLButtonElement>(null),
     [open, setOpen] = useState(false),
@@ -83,6 +141,7 @@ function Tags({ words, tags, onTag, onClear }: TagsProps) {
   return (
     <>
       <span className="galbreak" />
+      <span className="galword">แท็ก</span>
       <div ref={strip} className="galtags" role="group" aria-label="แท็กของฉาก">
         {row.map((w, i) => (
           <Tag key={w.tag} w={w} on={tags.includes(w.tag)} hidden={i >= fit} onTag={onTag} />
@@ -101,12 +160,6 @@ function Tags({ words, tags, onTag, onClear }: TagsProps) {
         >
           <IcFilter size={13} />
           แท็กทั้งหมด <span className="galnum">{n2(words.length)}</span>
-        </button>
-      )}
-      {!!tags.length && (
-        <button type="button" className="galmore" title="เลิกกรองแท็กทุกคำ" onClick={onClear} data-gal-tag-clear>
-          <IcClose size={13} />
-          ล้างแท็ก
         </button>
       )}
       {open && fit < row.length && (
@@ -152,7 +205,7 @@ function Tag({ w, on, hidden, onTag }: { w: TagCount; on: boolean; hidden?: bool
       className={"galtag" + (on ? " on" : "") + (none ? " none" : "")}
       aria-pressed={on}
       aria-disabled={none || undefined}
-      title={none ? "ไม่มีฉากที่มีแท็กนี้คู่กับที่เลือกอยู่" : on ? "กดเพื่อเลิกกรองแท็กนี้" : "ดูฉากที่มีแท็กนี้จากทุกเรื่อง"}
+      title={none ? "ไม่มีฉากที่มีแท็กนี้คู่กับที่เลือกอยู่" : on ? "กดเพื่อเลิกกรองแท็กนี้" : "เหลือเฉพาะที่มีแท็กนี้"}
       tabIndex={hidden ? -1 : undefined}
       aria-hidden={hidden || undefined}
       onClick={() => !none && onTag(w.tag)}

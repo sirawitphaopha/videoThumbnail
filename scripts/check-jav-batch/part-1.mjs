@@ -230,28 +230,29 @@ const measure = (p) =>
   const s1 = await fetchBtn();
   check("ปุ่มบอกเรื่องที่ 1 จาก 8 กับเวลาที่ผ่านไป", /^ดึงเรื่องที่ 1 จาก 8 ผ่านไป 0:0\d$/.test(s1.t), s1.t);
   check(
-    "ระหว่างดึงมีปุ่มหยุดดึงแทนปุ่มปิด",
-    await p.evaluate(() => !!document.querySelector("[data-jav-stop]") && !document.querySelector("[data-jav-close]")),
+    "ระหว่างดึงมีปุ่มหยุดชั่วคราวแทนปุ่มปิด",
+    await p.evaluate(() => !!document.querySelector("[data-jav-pause]") && !document.querySelector("[data-jav-close]")),
   );
   await p.waitForTimeout(1700);
   const s2 = await fetchBtn();
-  check("ดึงไปแล้วบอกเวลาที่เหลือ", /^ดึงเรื่องที่ [3] จาก 8 ผ่านไป 0:0\d เหลือไม่ถึงนาที$/.test(s2.t), s2.t);
+  check("ดึงไปแล้วบอกเวลาที่เหลือ", /^ดึงเรื่องที่ [2-5] จาก 8 ผ่านไป 0:0\d เหลือไม่ถึงนาที$/.test(s2.t), s2.t);
   check("ปุ่มกว้างคงที่ตอนตัวเลขเปลี่ยน", Math.abs(s1.w - s2.w) <= 1, [s1.w, s2.w]);
   const s3 = await p.evaluate(async () => {
     const n = window.__fetches.length;
-    document.querySelector("[data-jav-stop]").click();
+    document.querySelector("[data-jav-pause]").click();
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const x = document.querySelector("[data-jav-stop] .keep > span");
     window.__atStop = n;
-    return x?.textContent.trim();
+    return document.querySelector("[data-jav-fetch]").textContent.trim();
   });
-  check("กดหยุดแล้วขึ้น กำลังหยุด… รอเรื่องที่ดึงอยู่", s3 === "กำลังหยุด…", s3);
+  // หยุดทันที เรื่องที่ค้างอยู่ดึงใหม่ตอนกดดึงต่อ (BUGS ข้อ 1448)
+  check("กดหยุดชั่วคราวแล้วขึ้น ดึงต่อ ทันที", /^ดึงต่อ เรื่องที่ \d จาก 8$/.test(s3), s3);
   await p.waitForTimeout(1500);
-  const [fetched, atStop] = await p.evaluate(() => [window.__fetches.length, window.__atStop]);
-  check("หยุดหลังเรื่องที่กำลังดึง ไม่เริ่มเรื่องใหม่หลังกด ไม่ดึงครบ 8 เรื่อง", fetched === atStop && fetched < 8, { fetched, atStop });
+  const [asked, atStop] = await p.evaluate(() => [window.__fetches.length, window.__atStop]),
+    fetched = asked - 1;
+  check("หยุดแล้วไม่เริ่มเรื่องใหม่ ไม่ดึงครบ 8 เรื่อง", asked === atStop && asked < 8, { fetched, atStop });
   const after = await p.evaluate(() => ({
     close: !!document.querySelector("[data-jav-close] svg"),
-    stop: !!document.querySelector("[data-jav-stop]"),
+    stop: !!document.querySelector("[data-jav-pause]"),
     confirm: document.querySelector("[data-jav-confirm]")?.textContent.trim(),
   }));
   check(

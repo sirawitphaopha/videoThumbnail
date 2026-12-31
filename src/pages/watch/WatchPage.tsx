@@ -3,7 +3,6 @@
    จำฉากที่ชอบ useSceneKeep.ts (BUGS ข้อ 1112) · ข้ามเพลงเปิดเพลงปิด useSongs.ts (BUGS ข้อ 1185) */
 import { useState } from "react";
 import { useFrameSave } from "../../components/saveMenu";
-import { useToast } from "../../components/Toasts";
 import { inApp, playerApi, type PlayerInfo } from "../../lib/api";
 import { useFullscreen } from "../../lib/fullscreen";
 import type { GrabReq } from "../../lib/grabJob";
@@ -12,25 +11,27 @@ import { hk } from "../../lib/keymap";
 import { useLibrary } from "../../lib/library";
 import { usePageActive, usePageActiveRef } from "../../lib/pageActive";
 import { useSavedScenes } from "../../lib/savedScenes";
-import { scenesOf, sceneStep } from "../../lib/sceneJob";
 import { firstMs, getWatch, setRangeMode } from "../../lib/watchJob";
 import { itemOf, saveFrames } from "../framegrab/grabActions";
 import RangeDialog from "../framegrab/RangeDialog";
 import "../../styles/watch.css";
 import "../../styles/watch/scene.css";
 import "../../styles/watch/poses.css";
+import "../../styles/tagging/pins.css";
+import "../../styles/scene/words.css";
+import "../../styles/watch/quick.css";
 import "../../styles/watch/song.css";
 import MiPop from "./MiPop";
 import { PlayerBar } from "./PlayerBar";
-import { grabWhy } from "./sceneMarkCalc";
-import SceneNoteBar from "./SceneNoteBar";
+import { grabRange, grabWhy, keepWhy, type Side } from "./sceneMarkCalc";
 import SongBar from "./SongBar";
 import { songRows } from "./songCalc";
 import { useNextFile } from "./nextFile";
 import { setSpeed, stepSpeed, useSpeed } from "./speed";
 import { refreshTracks } from "./tracks";
 import { useChapters } from "./useChapters";
-import { keepWhy, useSceneKeep } from "./useSceneKeep";
+import { useSceneJump } from "./useFilmSpots";
+import { useSceneKeep } from "./useSceneKeep";
 import { useSongs } from "./useSongs";
 import { useWatch } from "./useWatch";
 import { useWatchActs, type WatchGo } from "./useWatchActs";
@@ -49,7 +50,6 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   const pg = useWatch(active);
   const { w, fr, frame, durMs, movieRec } = pg;
   const { movies } = useLibrary();
-  const toast = useToast();
   // ข้อบันทึกภาพตัวกลาง เลือกชนิดแล้วจำเป็นค่าตั้งก่อนบันทึก (components/saveMenu.tsx BUGS ข้อ 203.49)
   const fsave = useFrameSave();
   const [full, setFull] = useFullscreen();
@@ -61,17 +61,27 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
   const speed = useSpeed();
   const [infoPop, setInfoPop] = useState(false);
   const stage = useFrameFit(w.table);
-  const barOn = useFullBar(full, !!menu, active && !!w.movie, () => setFull(false));
   const { open, pick } = useWatchOpen(movies);
   const next = useNextFile(w.movie),
     toNext = () => {
-      if (next) open(next, null);
+      if (next) open(next.path, null);
     };
   const saved = useSavedScenes(w.movie ? { movie: movieRec?.id, path: w.movie } : null);
   const scene = useSceneKeep(movieRec?.id ?? null);
+  const barOn = useFullBar(full, { menuOpen: !!menu, telling: !!scene.note }, active && !!w.movie, () =>
+    setFull(false),
+  );
+  const { jump, saved: savedCount } = useSceneJump(pg, saved.items, scene);
   const songs = useSongs(pg, active, scene.say);
+  /** ครบทั้งเริ่มและจบ เก็บเป็นฉากให้เลย ไม่ต้องกดอะไรอีก (BUGS ข้อ 1471) */
+  const mark = (side: Side, n?: number) => {
+    const half = !!getWatch().edge;
+    pg.mark(side, n);
+    if (half && getWatch().range) scene.keep();
+  };
   const { gm, ask, setAsk, grab, act, outside, close } = useWatchActs({
     pg,
+    mark,
     go,
     onGrab,
     scene,
@@ -94,11 +104,6 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
         .catch(() => setPlayers([]));
   };
 
-  const cutJump = (d: 1 | -1) => {
-    if (!w.table) return;
-    const n = sceneStep(scenesOf(w.table).list, frame, d);
-    if (n != null) pg.seekFrame(n);
-  };
   useHotkeys(
     [
       hk("watch.play", () => pg.toggle()),
@@ -113,8 +118,9 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       hk("watch.slower", () => setSpeed(stepSpeed(speed, -1))),
       hk("watch.speed-reset", () => setSpeed(1)),
       hk("watch.next-file", toNext),
-      hk("watch.mark-in", () => pg.mark("a")),
-      hk("watch.mark-out", () => pg.mark("b")),
+      // กดค้างไว้นับครั้งเดียว ไม่งั้นรอบซ้ำตั้งจุดของฉากถัดไปต่อทันที
+      hk("watch.mark-in", (e) => !e.repeat && mark("a")),
+      hk("watch.mark-out", (e) => !e.repeat && mark("b")),
       // กดค้างไว้นับครั้งเดียว ไม่งั้นรอบซ้ำขึ้นว่ายังไม่ได้ตั้งจุด ทับแถบที่มีปุ่มเลิกทำ
       hk("watch.scene-keep", (e) => {
         if (!e.repeat) scene.keep();
@@ -122,8 +128,8 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       hk("watch.range", () => setRangeMode(!getWatch().rangeMode)),
       hk("watch.grab", () => grab()),
       hk("watch.full", () => setFull(!full)),
-      hk("watch.scene-next", () => cutJump(1)),
-      hk("watch.scene-prev", () => cutJump(-1)),
+      hk("watch.scene-next", () => jump(1)),
+      hk("watch.scene-prev", () => jump(-1)),
     ],
     activeRef,
   );
@@ -151,16 +157,18 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
       </WatchFrame>
       <div className="wsc-notes">
         <SongBar desk={songs} />
-        {scene.note && <SceneNoteBar key={scene.note.key} note={scene.note} onClose={scene.hush} />}
       </div>
       {durMs > 0 && (
         <PlayerBar
           pg={pg}
           scenes={saved.items}
+          savedCount={savedCount}
+          onJump={jump}
+          onMark={mark}
           full={full}
           onFull={() => setFull(!full)}
           onGrab={() => grab()}
-          onKeep={scene.keep}
+          scene={scene}
           next={next}
           onNext={toNext}
         />
@@ -193,7 +201,13 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
           tracks={w.tracks}
           bounds={stage.frame.current?.getBoundingClientRect() ?? null}
           chapters={table ? chs.map((c) => ({ ms: firstMs(table, c.start - table.start), title: c.title })) : []}
-          scene={{ list: saved, startMs: firstMs(table, 0), keepWhy: keepWhy(w), grabWhy: grabWhy(fr, w.range) }}
+          scene={{
+            list: saved,
+            startMs: firstMs(table, 0),
+            marked: !!(w.range || w.edge || w.picked),
+            keepWhy: keepWhy(w, frame),
+            grabWhy: grabWhy(fr, grabRange(fr, w)),
+          }}
           songs={songRows(songs.songs, songs.lines, !!table)}
           saveFi={fsave.fi}
           onSaveAs={(f, q) => {
@@ -201,7 +215,7 @@ export default function WatchPage({ onGrab, go }: { onGrab: (r: GrabReq) => void
             if (gm && at >= 0)
               void fsave
                 .prepare(gm.movie, gm.id, f, q)
-                .then(() => saveFrames(gm, [itemOf(gm.table, at)], toast, undefined, f));
+                .then(() => saveFrames(gm, [itemOf(gm.table, at)], scene.tell, undefined, f));
           }}
           posMs={w.posMs}
           playing={w.playing}

@@ -403,7 +403,7 @@ pub(super) fn prepare(
     let extra = covers_same::settle(&dir, &key, &mut rec, &covers_same::Outside::read(app));
     save_rec(app, &rec)?;
     covers_same::remove(&extra);
-    super::spine_pics::ahead(app, std::slice::from_ref(&rec));
+    super::covers_many::ahead(app, &rec);
     actlog::note(
         "เตรียมปกหนังผู้ใหญ่",
         &format!(

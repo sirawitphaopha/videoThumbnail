@@ -27,7 +27,16 @@ const inside = (s: string) => /[（(](.+?)[）)]/.exec(s)?.[1] ?? "";
 const samePerson = (a: Actress, kanji: string, id: number) =>
   (!!a.dmmId && a.dmmId === id) || (!!kanji && keyOf(a.kanji) === kanji);
 
-type Star = Person & { id: number; key: string };
+type Star = Person & { id: number; key: string; /** ทุกอย่างของคนนี้ที่ป้ายขึ้นอยู่ด้วย */ whole: string };
+/** ป้ายที่คิดแล้วในรอบนี้ คนเดิมชื่อเดิมไม่คิดซ้ำทุกเรื่องทุกเว็บ (BUGS ข้อ 1489)
+    ใช้รอบเดียวแล้วทิ้ง พจนานุกรมคันจิแก้ได้ จำข้ามรอบแล้วได้ป้ายเก่า */
+export type Seen = Map<string, ReturnType<typeof nameTag>>;
+function tagOf(web: Actress, star: Star, seen: Seen) {
+  const key = [web.romaji || web.name, ...web.aliases, star.whole].join("\n");
+  let got = seen.get(key);
+  if (got === undefined) seen.set(key, (got = nameTag(web, star)));
+  return got;
+}
 /** คนที่เล่นเรื่องนี้ จากเว็บที่ให้คำอ่าน */
 function starsOf(book: SiteBook, known: Known): Star[] {
   const out: Star[] = [];
@@ -38,19 +47,21 @@ function starsOf(book: SiteBook, known: Known): Star[] {
       if (out.some((s) => samePerson(a, s.key, s.id))) continue;
       // ชื่อเดิมที่เว็บเขียนในวงเล็บ 美谷朱音（美谷朱里）
       const old = inside(a.kanji) ? [{ name: inside(a.kanji), kana: inside(a.kana), roman: "", note: "" }] : [];
-      out.push({ kanji: a.kanji, kana: a.kana, known: [...(known.get(key) ?? []), ...old], id: a.dmmId ?? 0, key });
+      const names = [...(known.get(key) ?? []), ...old],
+        whole = [a.kanji, a.kana, ...names.flatMap((n) => [n.name, n.kana, n.roman])].join("|");
+      out.push({ kanji: a.kanji, kana: a.kana, known: names, id: a.dmmId ?? 0, key, whole });
     }
   return out;
 }
 
 /** ป้ายของทุกคนที่เว็บนี้เขียน เรียงตามลำดับในเว็บ · มีชื่อโรมันแต่บอกไม่ได้ว่าเป็นใครได้ unknown (BUGS ข้อ 1035.7) */
-function tagSite(cast: Actress[], stars: Star[]): (NameTag | null)[] {
+function tagSite(cast: Actress[], stars: Star[], seen: Seen): (NameTag | null)[] {
   const tags: (NameTag | null)[] = cast.map(() => null);
   const free = new Set(stars);
   // ลบตัวที่จับคู่แล้วระหว่างไล่ได้ Set ไม่ข้ามตัวถัดไป
   const left = new Set(cast.keys());
   const settle = (i: number, star: Star) => {
-    const got = nameTag(cast[i]!, star);
+    const got = tagOf(cast[i]!, star, seen);
     tags[i] = got === "same" ? null : got;
     free.delete(star);
     left.delete(i);
@@ -61,7 +72,7 @@ function tagSite(cast: Actress[], stars: Star[]): (NameTag | null)[] {
   }
   for (const want of PROVEN)
     for (const i of left) {
-      const star = [...free].find((s) => nameTag(cast[i]!, s) === want);
+      const star = [...free].find((s) => tagOf(cast[i]!, s, seen) === want);
       if (star) settle(i, star);
     }
   // เหลือฝั่งละคนเดียว เป็นคนเดียวกันแน่หรือเว็บเขียนคนอื่นมา ทั้งสองแบบควรติดป้าย · เหลือหลายคนจับคู่ไม่ได้
@@ -70,12 +81,12 @@ function tagSite(cast: Actress[], stars: Star[]): (NameTag | null)[] {
   return tags;
 }
 
-/** ป้ายของทุกเว็บในเรื่องหนึ่ง */
+/** ป้ายของทุกเว็บในเรื่องหนึ่ง · คิดหลายเรื่องในรอบเดียวส่ง seen ตัวเดียวกัน */
 export type CastTags = Record<string, (NameTag | null)[]>;
-export function castTags(book: SiteBook | null, known: Known): CastTags {
+export function castTags(book: SiteBook | null, known: Known, seen: Seen = new Map()): CastTags {
   if (!book) return {};
   const stars = starsOf(book, known);
-  return Object.fromEntries(Object.entries(book.sites).map(([s, x]) => [s, tagSite(x.meta.actresses, stars)]));
+  return Object.fromEntries(Object.entries(book.sites).map(([s, x]) => [s, tagSite(x.meta.actresses, stars, seen)]));
 }
 
 /** ป้ายหนักสุดในช่อง ใช้เป็นสีของช่อง */

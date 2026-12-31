@@ -5,6 +5,7 @@ import { useToast } from "../../components/Toasts";
 import { api, type Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import { useLibrary } from "../../lib/library";
+import { usePageActive } from "../../lib/pageActive";
 import { useLinkJob } from "../../lib/linkJob";
 import { useSettings } from "../../lib/settings";
 import { useByDay } from "../../lib/shelfDays";
@@ -16,6 +17,7 @@ import { isHiddenMovie, useHiddenFolders } from "./FolderMenu";
 import { NO_JAV_FILTER, type JavFilter } from "./JavFilterBar";
 import { useLowDrives } from "./ShelfNotices";
 import { useJavShelf } from "./useJavShelf";
+import { breaksDays } from "./todoSort";
 import { useCenterOnView, useKeepSel } from "./useKeepSel";
 import { useMovieMenu } from "./useMovieMenu";
 import { useScopeMovies } from "./useScopeMovies";
@@ -66,7 +68,10 @@ export function useShelfPage(p: ShelfProps) {
   const [onlyImages, setOnlyImages] = useState(false);
   const [importingNfo, setImportingNfo] = useState(false);
   /** เรื่องที่ส่งเข้าหน้าต่างดึงข้อมูล · picked ผู้ใช้ชี้เรื่องมาเอง เลือกไว้ให้ครบทุกเรื่อง */
-  const [batchMovies, setBatchMovies] = useState<{ list: Movie[]; picked: boolean } | null>(null);
+  const [batchMovies, setBatchMovies] = useState<{ list: Movie[]; picked: boolean; ask: number } | null>(null);
+  /** ดึงอยู่หรือมีผลรอยืนยัน กลับไปหน้าต่างเดิม ไม่เริ่มงานซ้อน (BUGS ข้อ 1441.1) */
+  const openBatch = (list: Movie[], picked: boolean) =>
+    setBatchMovies((cur) => (cur ? { ...cur, ask: cur.ask + 1 } : { list, picked, ask: 0 }));
   const [renameMovies, setRenameMovies] = useState<Movie[] | null>(null);
   /** หน้าต่างบันทึกชั้นสันกล่องเป็นรูป เปิดอยู่ไหม */
   const [shot, setShot] = useState(false);
@@ -83,7 +88,18 @@ export function useShelfPage(p: ShelfProps) {
   // สันกล่องจำการเรียงของตัวเอง เปิดมาครั้งแรกเรียงตามค่าย (BUGS ข้อ 1385)
   const spine = view === "spine",
     sort = (spine ? settings?.spineSort : settings?.sort) ?? (spine ? "studio" : "name-asc");
-  const setSort = (v: string) => update(spine ? { spineSort: v } : { sort: v });
+  // กดเรียงอีกครั้งแม้แบบเดิม หรือกลับเข้าหน้านี้ คือเรียงใหม่ ระหว่างนั้นการ์ดอยู่ที่เดิม (BUGS ข้อ 1441.6 · useTodoSort.ts)
+  const [turn, setTurn] = useState(0),
+    active = usePageActive(),
+    [seen, setSeen] = useState(active);
+  if (seen !== active) {
+    setSeen(active);
+    if (active) setTurn(turn + 1);
+  }
+  const setSort = (v: string) => {
+    setTurn(turn + 1);
+    void update(spine ? { spineSort: v } : { sort: v });
+  };
   const size = settings?.coverSize ?? "m";
   // สลับภาพปกกับตารางแล้วเลื่อนกลับบนสุด ของข้างในคนละแบบ ระยะเลื่อนเดิมไม่มีความหมาย (เดิมหัวชั้นโดนตัดครึ่ง)
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -98,7 +114,7 @@ export function useShelfPage(p: ShelfProps) {
     api.revealMovie(m.path).catch((e) => toast({ kind: "bad", title: "เปิดโฟลเดอร์ไม่ได้", detail: String(e) }));
   const mm = useMovieMenu({
     adult,
-    onJavBatch: (list) => setBatchMovies({ list, picked: true }),
+    onJavBatch: (list) => openBatch(list, true),
     onJavRename: (m) => setRenameMovies([m]),
     movies,
     scanning,
@@ -142,10 +158,11 @@ export function useShelfPage(p: ShelfProps) {
     javFavs,
     javTags: settings?.javTags,
     sort,
+    turn,
     reminder,
     orient,
   });
-  const byDay = useByDay() && adult && view === "grid";
+  const byDay = useByDay() && adult && view === "grid" && !breaksDays(sort);
   const { filter, setFilter, star, setStar, counts, list, wave } = useShelfList({
     covered,
     jav: jav.map,
@@ -194,6 +211,7 @@ export function useShelfPage(p: ShelfProps) {
     setImportingNfo,
     batchMovies,
     setBatchMovies,
+    openBatch,
     shot,
     setShot,
     renameMovies,

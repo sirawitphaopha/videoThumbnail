@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { aliasKey } from "../../lib/actressAlias";
 import type { TagSpan } from "../../lib/api";
-import { mainPose, POSE_KINDS, POSES, poseOf } from "../../lib/scene/adultTags";
+import { mainPose, partsOf, poseOf } from "../../lib/scene/adultTags";
 import type { Edge, Frames } from "../../lib/scene/strip";
 import { autoCast, flipCast } from "../../lib/tagging/cast";
 import { asSpan } from "../../lib/tagging/drafts";
@@ -33,17 +33,6 @@ const NEW_MS = 5_000;
 /** บอกว่าตัดช่วงไหนไปนานเท่านี้ */
 const NOTE_MS = 6_000;
 const newId = () => crypto.randomUUID();
-
-/** ท่าหลัก แบบย่อย และชนิดของชื่อที่เก็บ */
-export function partsOf(name: string) {
-  const [main = "", ...rest] = name.split("/"),
-    forms = POSES.find((p) => p.name === main)?.forms ?? [];
-  return {
-    main,
-    form: rest.find((x) => forms.some((f) => f.name === x)),
-    kind: rest.find((x) => POSE_KINDS.some((k) => k.name === x)),
-  };
-}
 
 /** ทุกคำสั่งใน impl ข้างล่าง เพิ่มคำสั่งแล้วเติมชื่อที่นี่ด้วย */
 const CALLS = [

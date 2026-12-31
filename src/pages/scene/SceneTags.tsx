@@ -1,13 +1,16 @@
 /* แท็กกับท่าของฉาก (BUGS ข้อ 1112) · คำที่ใช้บ่อยขึ้นก่อน แล้วตามด้วยรายการตั้งต้นของคลังหนังผู้ใหญ่
-   สองคลังไม่ปนกัน หนังทั่วไปเห็นเฉพาะคำที่เคยใช้กับหนังทั่วไป และไม่มีแถวท่า */
+   สองคลังไม่ปนกัน หนังทั่วไปเห็นเฉพาะคำที่เคยใช้กับหนังทั่วไป · ท่า การกระทำ และเสร็จใช้เมนูกลาง (BUGS ข้อ 1473) */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { IcClose, IcPlus } from "../../components/icons";
 import { IcTag } from "../../components/icons/guide";
 import { IcPose } from "../../components/icons/scene";
 import ThaiInput from "../../components/ThaiInput";
 import { sceneApi, type SavedScene, type SceneWord } from "../../lib/api";
-import { ACTIONS } from "../../lib/scene/adultTags";
-import PoseMenu from "./PoseMenu";
+import TagMenu from "../../components/tagmenu/TagMenu";
+import { ACTIONS, mainPose } from "../../lib/scene/adultTags";
+import { clock1 } from "../../lib/scene/scale";
+import { pinName } from "../../lib/tagging/pins";
+import { firstMs } from "../../lib/watchJob";
 import type { ScenePg } from "./useScenePage";
 import WordMenu from "./WordMenu";
 
@@ -16,11 +19,10 @@ const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase();
 
 export default function SceneTags({ pg, s }: { pg: ScenePg; s: SavedScene }) {
   const { set } = pg,
-    [open, setOpen] = useState<"tag" | "pose" | null>(null),
+    [open, setOpen] = useState<"tag" | null>(null),
     [words, setWords] = useState<Words>({ tags: [], poses: [] }),
     // เมนูกว้างเท่าทั้งแถว ช่องพิมพ์เหลือแคบได้เมื่อมีแท็กหลายคำ
-    tags = useRef<HTMLDivElement>(null),
-    poses = useRef<HTMLDivElement>(null);
+    tags = useRef<HTMLDivElement>(null);
   // ถามใหม่ทุกครั้งที่กาง จำนวนที่ใช้เปลี่ยนตามแท็กที่เพิ่งใส่
   useEffect(() => {
     if (!open) return;
@@ -34,12 +36,9 @@ export default function SceneTags({ pg, s }: { pg: ScenePg; s: SavedScene }) {
     };
   }, [open, s.adult]);
   const put = (tag: string) => {
-      const t = tag.trim();
-      if (t && !s.tags.some((x) => same(x, t))) void set.change(s, { tags: [...s.tags, t] }, "เพิ่มแท็ก");
-    },
-    pose = (p: string) => {
-      if (!s.poses.includes(p)) void set.change(s, { poses: [...s.poses, p] }, "เพิ่มท่า");
-    };
+    const t = tag.trim();
+    if (t && !s.tags.some((x) => same(x, t))) void set.change(s, { tags: [...s.tags, t] }, "เพิ่มแท็ก");
+  };
   return (
     <>
       <div className="sp-tags" ref={tags}>
@@ -61,36 +60,69 @@ export default function SceneTags({ pg, s }: { pg: ScenePg; s: SavedScene }) {
           onPut={put}
         />
       </div>
-      {s.adult && (
-        <div className="sp-tags" ref={poses}>
-          {s.poses.map((p) => (
-            <Chip
-              key={p}
-              text={p.replaceAll("/", " / ")}
-              pose
-              mark={{ "data-sp-pose": p }}
-              onDrop={() => void set.change(s, { poses: s.poses.filter((x) => x !== p) }, "เอาท่าออก")}
-            />
-          ))}
-          <button
-            type="button"
-            className={"sp-more" + (s.poses.length ? " tiny" : "")}
-            aria-label="เพิ่มท่า"
-            title="เพิ่มท่า"
-            aria-expanded={open === "pose"}
-            onClick={() => setOpen(open === "pose" ? null : "pose")}
-            data-sp-pose-add
-          >
-            <IcPose size={14} />
-            {/* มีท่าแล้วเหลือไอคอน แถวจะได้ไม่ตกบรรทัด */}
-            {!s.poses.length && "เพิ่มท่า"}
-          </button>
-          {open === "pose" && (
-            <PoseMenu from={poses} used={words.poses} have={s.poses} onPick={pose} onClose={() => setOpen(null)} />
-          )}
-        </div>
-      )}
+      <Labels pg={pg} s={s} />
     </>
+  );
+}
+
+/** ท่า การกระทำ และเสร็จของฉากนี้ ชุดเดียวกับที่เก็บจากหน้าดูหนังและหน้าติดแท็ก (BUGS ข้อ 1472) */
+function Labels({ pg, s }: { pg: ScenePg; s: SavedScene }) {
+  const { set, labels: film } = pg,
+    [open, setOpen] = useState(false),
+    from = useRef<HTMLDivElement>(null),
+    has = film.labelsOf(s),
+    on = film.menuFor(s, (p) => void pg.tag(p)),
+    none = !has.pose && !has.acts.length && !has.pins.length && !s.poses.length,
+    ms = (sec: number) => clock1(firstMs(pg.stage.w.table, sec));
+  return (
+    <div className="sp-tags" ref={from} data-sp-labels>
+      {has.pose && (
+        <Chip
+          text={film.label(has.pose.name)}
+          pose
+          mark={{ "data-sp-pose": has.pose.name }}
+          onDrop={() => on.pose(mainPose(has.pose!.name))}
+        />
+      )}
+      {has.acts.map((a) => (
+        <Chip key={a.id} text={a.name} pose mark={{ "data-sp-act": a.name }} onDrop={() => on.act(a.name)} />
+      ))}
+      {has.pins.map((p) => (
+        <Chip key={p.id} text={pinName(p)} pose mark={{ "data-sp-pin": p.id }} onDrop={() => on.pin(p.who, p.how)} />
+      ))}
+      {s.poses.map((p) => (
+        <Chip
+          key={p}
+          text={film.label(p)}
+          pose
+          mark={{ "data-sp-pose": p }}
+          onDrop={() => void set.change(s, { poses: s.poses.filter((x) => x !== p) }, "เอาท่าออก")}
+        />
+      ))}
+      <button
+        type="button"
+        className={"sp-more" + (none ? "" : " tiny")}
+        aria-label="เลือกท่า การกระทำ และเสร็จ"
+        title="เลือกท่า การกระทำ และเสร็จของฉากนี้"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        data-sp-pose-add
+      >
+        <IcPose size={14} />
+        {/* ติดแล้วเหลือไอคอน แถวจะได้ไม่ตกบรรทัด */}
+        {none && "ท่า การกระทำ เสร็จ"}
+      </button>
+      {open && (
+        <TagMenu
+          from={from}
+          head={`ของฉาก ${ms(s.from)} ถึง ${ms(s.to)}`}
+          has={has}
+          why={film.why}
+          on={on}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 

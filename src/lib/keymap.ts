@@ -143,7 +143,7 @@ export const ACTIONS: KeyAction[] = [
   { id: "watch.faster", group: "watch", label: "เล่นเร็วขึ้นหนึ่งเท่าตัว", keys: ["Ctrl+ArrowUp"] },
   { id: "watch.slower", group: "watch", label: "เล่นช้าลงหนึ่งเท่าตัว", keys: ["Ctrl+ArrowDown"] },
   { id: "watch.speed-reset", group: "watch", label: "กลับไปความเร็วปกติ", keys: ["Ctrl+KeyR"] },
-  { id: "watch.next-file", group: "watch", label: "ดูหนังเรื่องถัดไปในโฟลเดอร์", keys: ["KeyN"] },
+  { id: "watch.next-file", group: "watch", label: "ดูหนังเรื่องถัดไป", keys: ["KeyN"] },
   { id: "watch.mark-in", group: "watch", label: "ตั้งจุดเริ่มของฉากหรือช่วง", keys: ["KeyI"] },
   { id: "watch.mark-out", group: "watch", label: "ตั้งจุดจบของฉากหรือช่วง", keys: ["KeyO"] },
   // อยู่ติดกับ I และ O กดต่อกันได้มือเดียว (BUGS ข้อ 1112 แคลร์ตั้งคีย์)

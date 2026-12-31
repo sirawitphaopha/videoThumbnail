@@ -42,11 +42,26 @@ pub(super) fn edit_all(
 ) -> Result<(), String> {
     let path = list_file(app)?;
     let _one = LOCK.lock_or_recover();
-    let mut all = super::jsonfile::load::<BTreeMap<String, CoverRec>>(&path)?.data;
-    if !change(&mut all) {
-        return Ok(());
+    super::jsonfile::update_if::<BTreeMap<String, CoverRec>>(&path, change)
+}
+
+/// เอาปกที่เตรียมไว้ตั้งแต่ since (วินาที) ออกจากทะเบียน ตอนยกเลิกการดึง · จับคู่หรือคนยืนยันแล้วคงไว้ · คืนว่ามีอะไรเปลี่ยนไหม
+pub(super) fn drop_fresh(
+    all: &mut BTreeMap<String, CoverRec>,
+    codes: &[String],
+    since: u64,
+) -> bool {
+    let before = all.len();
+    for code in codes {
+        let key = code.trim().to_ascii_uppercase();
+        if all
+            .get(&key)
+            .is_some_and(|r| r.at >= since && !r.linked && !r.confirmed)
+        {
+            all.remove(&key);
+        }
     }
-    super::jsonfile::update::<BTreeMap<String, CoverRec>>(&path, |now| *now = all)
+    all.len() != before
 }
 
 /// เก็บสันกับผลของเครตต่อใบที่หาได้ · ระหว่างหาคนเปลี่ยนปกหรือกรอบไปแล้ว ไม่เก็บ
@@ -66,3 +81,7 @@ pub(super) fn set_spine(app: &AppHandle, seen: &CoverRec, spine: Option<Spine>) 
         }
     });
 }
+
+#[cfg(test)]
+#[path = "covers_store_tests.rs"]
+mod tests;

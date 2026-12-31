@@ -151,6 +151,13 @@ export function useJavMeta() {
     return saved;
   };
 
+  /** ใส่ข้อมูลหลายเรื่องที่บันทึกแล้ว หน้าจอคิดใหม่รอบเดียว */
+  const putMany = (list: JavMeta[]) => {
+    state = { ...state, ...Object.fromEntries(list.map((m) => [m.movieId, m])) };
+    notify();
+    if (list.some((m) => !knownStudio(m.studio))) refreshStudios();
+  };
+
   const remove = async (movieId: string) => {
     const ok = await javApi.remove(movieId);
     if (ok) {
@@ -178,5 +185,5 @@ export function useJavMeta() {
     notify();
   };
 
-  return { map: state, save, remove, importNfo, exportNfo, put };
+  return { map: state, save, putMany, remove, importNfo, exportNfo, put };
 }

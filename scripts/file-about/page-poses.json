@@ -1,0 +1,14 @@
+{
+  "src/pages/poses/PoseDetail.tsx": {
+    "say": [
+      "รายละเอียดของท่าหนึ่งท่า ทุกฉากของท่านี้ข้ามเรื่อง"
+    ],
+    "words": 988
+  },
+  "src/pages/poses/pickPoseArt.ts": {
+    "say": [
+      "กล่องเลือกภาพวาดของท่า"
+    ],
+    "words": 78
+  }
+}

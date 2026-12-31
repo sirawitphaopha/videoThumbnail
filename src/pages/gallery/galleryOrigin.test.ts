@@ -156,7 +156,8 @@ describe("รวมกลุ่มและเหลือเฟรมละภ�
     expect(names(group!.items)).toEqual([...SIX, "ต้นฉบับ", "แปลงเก่า"]);
   });
   it("เหลือเฟรมละภาพเดียว บอกว่าซ่อนกี่ภาพ เลขบนปุ่มชนิดเท่าที่เห็น", () => {
-    const { shown, hidden, counts } = pickItems(items, { ...ALL, one: true }, "time");
+    const { shown, hidden, count } = pickItems(items, { ...ALL, one: true }, "time"),
+      { counts } = count(null);
     expect(names(shown).sort()).toEqual(["ต้นฉบับ", "ต้นฉบับ", "แปลงเก่า"]);
     expect([hidden, counts.still]).toEqual([5, 3]);
     expect(pickItems(items, ALL, "time").hidden).toBe(0);

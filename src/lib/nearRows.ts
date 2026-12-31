@@ -76,6 +76,10 @@ function spanOf(rows: ArrayLike<Element>, sc: HTMLElement, pad: number): Range {
   const b = sc.getBoundingClientRect();
   return [firstBelow(rows, b.top - pad), Math.min(rows.length, firstBelow(rows, b.bottom + pad) + 1)];
 }
+/** วาดเกินช่วงที่ควรมากไปแล้ว ต้องพับเก็บ · จำนวนต่อแถวสลับไปมา (หน้าต่างถูกเปลี่ยนขนาด) ช่วงโตรอบละแถวแล้วไม่เคยหด
+    ปล่อยไว้ทั้งคืนชั้นวาดครบ 1,842 ปก (BUGS ข้อ 1441.2) · เผื่อครึ่งเท่ากันไม่ให้พับแล้วกางสลับกัน */
+const loose = (has: Range, want: Range): boolean => has[1] - has[0] > 1.5 * (want[1] - want[0]);
+
 /** ช่วงแถวที่ต้องวาด [จาก, ถึง) · rows คืนกล่องแถวทั้งหมดตามลำดับ · first จำนวนแถวที่วาดรอบแรกก่อนรู้ขนาดจริง
     per จำนวนชิ้นต่อแถว เปลี่ยนแล้วเลขแถวหมายถึงคนละชิ้น แปลงช่วงเดิมให้ครอบชิ้นเดิม ไม่งั้นอยู่กลางรายการแล้วของที่เห็นอยู่ถูกทิ้งแล้วสร้างใหม่ (BUGS ข้อ 1012.3) */
 export function useNearRows(
@@ -123,7 +127,7 @@ export function useNearRows(
       else put(see);
     }
     // เลื่อนติดกันทุกเฟรม ไม่ยกเลิกรอบเผื่อที่สั่งไว้ ไม่งั้นไม่ได้ทำสักที
-    if (has(span(h * 0.35)) || grow.current) return;
+    if (grow.current || (has(span(h * 0.35)) && !loose(now.current, span(h)))) return;
     grow.current = requestAnimationFrame(() => {
       grow.current = 0;
       const l = root.current && rows(root.current);

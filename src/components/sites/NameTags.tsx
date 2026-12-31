@@ -2,17 +2,21 @@
 import { useMemo } from "react";
 import { useActressProfiles } from "../../lib/actressProfiles";
 import type { SiteBook } from "../../lib/api";
-import { castTags, knownNames, tagLabel, type CastTags } from "../../lib/castTags";
+import { castTags, knownNames, tagLabel, type CastTags, type Seen } from "../../lib/castTags";
 import { NAME_TAGS, type NameTag } from "../../lib/nameTag";
 import { tip } from "../../lib/tips";
 import InfoTip from "../InfoTip";
 
 type Coded = { code: string; book: SiteBook | null };
 /** ป้ายของทุกเรื่องที่ส่งมา หาด้วยรหัส · ประวัติ minnano-av บอกว่าใครเคยใช้ชื่ออะไร */
+/** ป้ายชื่อของทุกเรื่องใน rows · คิดแพง คลังพันกว่าเรื่องราวครึ่งวินาที ส่ง null เมื่อหน้านั้นไม่ได้ใช้ (BUGS ข้อ 1489) */
 export function useCastTags(rows: Coded[] | null): Map<string, CastTags> {
   const profiles = useActressProfiles();
   const known = useMemo(() => knownNames(profiles), [profiles]);
-  return useMemo(() => new Map((rows ?? []).map((r) => [r.code, castTags(r.book, known)])), [rows, known]);
+  return useMemo(() => {
+    const seen: Seen = new Map();
+    return new Map((rows ?? []).map((r) => [r.code, castTags(r.book, known, seen)]));
+  }, [rows, known]);
 }
 
 export const hasTag = (tags: CastTags | undefined, want: NameTag) =>

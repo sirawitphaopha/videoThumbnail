@@ -9,6 +9,8 @@ import SceneCover from "./SceneCover";
 
 type RowProps = {
   s: SavedScene;
+  /** ท่า การกระทำ และเสร็จที่ติดไว้ ใช้แทนชื่อที่ยังไม่ได้ตั้ง */
+  called: string;
   on: boolean;
   /** ลำดับที่เลือกไว้รวม 0 คือไม่ได้เลือก */
   no: number;
@@ -16,7 +18,7 @@ type RowProps = {
   onPick: (s: SavedScene) => void;
   onTick: (s: SavedScene) => void;
 };
-export default memo(function SceneRow({ s, on, no, table, onPick, onTick }: RowProps) {
+export default memo(function SceneRow({ s, called, on, no, table, onPick, onTick }: RowProps) {
   const from = clock1(firstMs(table, s.from)),
     name = s.name || `ฉากที่ ${from}`,
     files = s.files ?? [],
@@ -37,8 +39,8 @@ export default memo(function SceneRow({ s, on, no, table, onPick, onTick }: RowP
       <button type="button" className="sp-pick" aria-current={on || undefined} onClick={() => onPick(s)}>
         <SceneCover s={s} />
         <span className="sp-words">
-          <b className={s.name ? "" : "none"} title={s.name || undefined}>
-            <span data-elip>{s.name || "ยังไม่ได้ตั้งชื่อ"}</span>
+          <b className={s.name || called ? "" : "none"} title={s.name || called || undefined}>
+            <span data-elip>{s.name || called || "ยังไม่ได้ตั้งชื่อ"}</span>
             {s.liked && <IcLike size={12} fill stroke={LIKE_PINK} />}
           </b>
           <small>

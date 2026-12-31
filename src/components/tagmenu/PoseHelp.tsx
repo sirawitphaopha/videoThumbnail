@@ -1,7 +1,7 @@
 /* ตัวช่วยดูท่า ผู้หญิงอยู่ยังไง แล้วดูต่ออีกจุด (BUGS ข้อ 1230 · แผนใหญ่ข้อ 1.57 3.18) · จบที่ปุ่มท่าที่กดได้เหมือนในตาราง */
 import { useState } from "react";
-import { IbBack, IbNext, IcClose, IcInfo, IcUnknown } from "../../components/icons";
-import InfoTip from "../../components/InfoTip";
+import { IbBack, IbNext, IcClose, IcInfo, IcUnknown } from "../icons";
+import InfoTip from "../InfoTip";
 import { POSES } from "../../lib/scene/adultTags";
 import { CAMERA_NOTE, GUIDE } from "../../lib/tagging/poseGuide";
 import { tip } from "../../lib/tips";

@@ -83,6 +83,8 @@ export function mock({ metas, books, page }) {
   const OTHER = pic(700, 471, "#5a7fb5");
   window.__fxOver = {
     jav_meta_list: () => [...M.values()],
+    // หน้าดูหนังแกะรหัสของทั้งคลังตอนเปิดโปรแกรม (BUGS ข้อ 1457)
+    jav_parse_codes: ({ filenames }) => filenames.map(() => ({ code: "" })),
     // 藤田こずえ เปลี่ยนชื่อเป็น 岩佐めい
     jav_actress_profiles: () => ({
       "Fujita Kozue": {

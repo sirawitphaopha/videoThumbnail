@@ -5,7 +5,7 @@ import { IbPlay, IbStop, IcLike, LIKE_PINK } from "../../../components/icons";
 import { IcTag } from "../../../components/icons/guide";
 import { IcPose } from "../../../components/icons/scene";
 import { useTaggedFilms } from "../../../lib/filmTags";
-import { scenesOfFilm } from "../../../lib/poses/asScene";
+import { withTagged } from "../../../lib/poses/asScene";
 import { useSavedScenes } from "../../../lib/savedScenes";
 import { filmsIn, tagGroups, type SceneTagGroup } from "../../../lib/scene/tagCalc";
 import { framesIn } from "../../../lib/scene/joinCalc";
@@ -25,7 +25,7 @@ function useGroups(side: Side, loved: boolean) {
     // ช่วงท่ากับฉากเสร็จจากหน้าติดแท็กเล่นต่อกันได้เหมือนฉากที่จำเอง (BUGS ข้อ 1232) อ่านไม่ได้ก็ยังเล่นฉากที่จำเองได้
     { films } = useTaggedFilms(),
     groups = useMemo(() => {
-      const mine = items && side.sure ? side.mine([...items, ...(films ?? []).flatMap(scenesOfFilm)]) : null;
+      const mine = items && side.sure ? side.mine(withTagged(items, films ?? [])) : null;
       return mine && tagGroups(loved ? mine.filter((s) => s.liked) : mine);
     }, [items, films, side, loved]);
   return { groups, ...asked };

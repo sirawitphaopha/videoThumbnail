@@ -27,60 +27,45 @@ export function keepManual(manual: JavMeta, got: JavMeta): JavMeta {
   };
 }
 
-/** บันทึกข้อมูลทุกแถวที่เลือก แล้วจับคู่ปกเรื่องที่ระบบมั่นใจ · คืนจำนวนที่บันทึก จับคู่ และรหัสที่รอจับคู่เอง (BUGS ข้อ 761) */
-export async function saveRows(
-  picked: Row[],
-  save: (m: JavMeta) => Promise<unknown>,
-  /** เริ่มเรื่องที่เท่าไหร่ */
-  onStep: (n: number) => void,
-): Promise<{ ok: number; linked: number; review: string[] }> {
-  let ok = 0,
-    linked = 0;
-  const review: string[] = [];
-  const linkedCodes = new Set<string>();
-  for (const [k, r] of picked.entries()) {
+/** แยกแถวที่เลือกเป็นข้อมูลที่จะบันทึก รหัสที่จับคู่ปกได้เลย และรหัสที่รอคนจับคู่เอง (BUGS ข้อ 761)
+    มั่นใจจับคู่ปกทันที แบบจับคู่อย่างเดียว ไม่เขียนไฟล์ · ไม่มั่นใจ หรือปกเดิมในเครื่องเป็นคนละรูป รอคนจับคู่เอง */
+export function toSave(picked: Row[], now: string): { metas: JavMeta[]; link: string[]; review: string[] } {
+  const metas: JavMeta[] = [],
+    link = new Set<string>(),
+    review = new Set<string>();
+  for (const r of picked) {
     if (!r.meta) continue;
-    onStep(k + 1);
-    try {
-      // ป้ายเวอร์ชันจากชื่อไฟล์เก็บเป็นแท็ก กรองได้ (BUGS ข้อ 374 "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ")
-      const extra = r.tags.map((t) => EDITION_LABEL[t] ?? t).filter((t) => !r.meta!.tags.includes(t));
-      // ข้อมูลเดิมแก้เองไว้ และรหัสยังตรงกัน เติมเฉพาะช่องที่ว่าง ไม่ทับทั้งเรื่อง
-      const base =
-        r.manual && r.meta !== r.manual && sameCode(r.manual.code, r.code) ? keepManual(r.manual, r.meta) : r.meta;
-      await save({
-        ...base,
-        tags: [...extra.filter((t) => !base.tags.includes(t)), ...base.tags],
-        code: r.code.trim().toUpperCase() || base.code,
-        updatedAt: new Date().toISOString(),
-      });
-      ok++;
-    } catch {
-      /* ข้ามรายการที่พัง */
-    }
-    // มั่นใจจับคู่ปกทันที แบบจับคู่อย่างเดียว ไม่เขียนไฟล์ · ไม่มั่นใจ หรือปกเดิมในเครื่องเป็นคนละรูป ไม่จับคู่ รอคนจับคู่เอง
+    // ข้อมูลเดิมแก้เองไว้ และรหัสยังตรงกัน เติมเฉพาะช่องที่ว่าง ไม่ทับทั้งเรื่อง
+    const base =
+      r.manual && r.meta !== r.manual && sameCode(r.manual.code, r.code) ? keepManual(r.manual, r.meta) : r.meta;
+    // ป้ายเวอร์ชันจากชื่อไฟล์เก็บเป็นแท็ก กรองได้ (BUGS ข้อ 374 "สำคัญคือสิ่งที่บอกว่าอันเซ็นแหละ")
+    const extra = r.tags.map((t) => EDITION_LABEL[t] ?? t).filter((t) => !base.tags.includes(t));
+    metas.push({
+      ...base,
+      tags: [...extra, ...base.tags],
+      code: r.code.trim().toUpperCase() || base.code,
+      updatedAt: now,
+    });
     const c = r.cover;
-    if (c && !c.nowPrinting && (c.digital || c.dvd)) {
-      if (!c.linked && !canPair(c)) {
-        if (!review.includes(c.code)) {
-          review.push(c.code);
-          // รอจับคู่ ชั้นไม่ค้างปกที่ระบบเคยจับคู่ให้ (BUGS ข้อ 797)
-          await javApi.coverOffShelf(c.code).catch(() => 0);
-        }
-        continue;
-      }
-      // จับคู่ครั้งเดียวต่อรหัส ฝั่งโปรแกรมจับคู่ให้ทุกไฟล์ของรหัสนั้นแล้ว
-      if (linkedCodes.has(c.code)) {
-        linked++;
-        continue;
-      }
-      try {
-        await javApi.coverLink(c.code);
-        linkedCodes.add(c.code);
-        linked++;
-      } catch {
-        review.push(c.code);
-      }
-    }
+    if (!c || c.nowPrinting || !(c.digital || c.dvd)) continue;
+    // จับคู่ครั้งเดียวต่อรหัส ฝั่งโปรแกรมจับคู่ให้ทุกไฟล์ของรหัสนั้นแล้ว
+    (c.linked || canPair(c) ? link : review).add(c.code);
   }
-  return { ok, linked, review };
+  return { metas, link: [...link], review: [...review] };
+}
+
+export type SaveResult = {
+  saved: JavMeta[];
+  linked: number;
+  review: string[];
+  failed: { code: string; why: string }[];
+};
+
+/** บันทึกทุกแถวที่เลือกในคำสั่งเดียว · บันทึกข้อมูลไม่ได้โยนข้อผิดพลาด ไม่มีเรื่องไหนถูกบันทึก */
+export async function saveRows(picked: Row[]): Promise<SaveResult> {
+  const { metas, link, review } = toSave(picked, new Date().toISOString());
+  const got = await javApi.batchSave(metas, link);
+  // รอจับคู่ ชั้นไม่ค้างปกที่ระบบเคยจับคู่ให้ (BUGS ข้อ 797)
+  for (const code of review) await javApi.coverOffShelf(code).catch(() => 0);
+  return { saved: got.saved, linked: got.covers.length, review, failed: got.failed };
 }

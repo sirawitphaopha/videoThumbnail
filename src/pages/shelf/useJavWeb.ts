@@ -9,7 +9,7 @@ import {
   type WebToolsDo,
   type WebToolsState,
 } from "../../lib/webTools";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { isNetOffline, useJavMeta } from "../../lib/javMeta";
 import { isRoman } from "../../lib/roman";
@@ -62,7 +62,7 @@ function useWebToolsLink(state: WebToolsState, onDo: (d: WebToolsDo) => void, on
 
 export function useJavWeb(p: JavWebProps) {
   const { map, save } = useJavMeta();
-  const toast = useToast();
+  const { say, said } = useSay();
   const [site, setSite] = useState<Site>(p.initialSite ?? "javbus");
   const [code, setCode] = useState(p.initialCode || p.m.name);
   const [busy, setBusy] = useState(false);
@@ -94,22 +94,21 @@ export function useJavWeb(p: JavWebProps) {
         if (res) {
           setSniping(false);
           setPick(res);
-          toast({ kind: "ok", title: "จับข้อมูลในกรอบที่ลากแล้ว", key: "jav-web-pick" });
+          say({ kind: "ok", title: "จับข้อมูลในกรอบที่ลากแล้ว" });
         }
       } catch {
         /* รอรอบถัดไป */
       }
     }, 300);
     return () => window.clearInterval(t);
-  }, [sniping, toast]);
+  }, [sniping, say]);
 
   const openWeb = async () => {
     if (isNetOffline()) {
-      toast({
+      say({
         kind: "warn",
         title: "คอมพิวเตอร์ไม่ได้เชื่อมต่ออินเทอร์เน็ต",
         detail: "กรุณาเชื่อมต่อ Wi-Fi หรือสาย LAN ก่อนเปิดเว็บ",
-        key: "jav-web-offline",
       });
       return;
     }
@@ -118,7 +117,7 @@ export function useJavWeb(p: JavWebProps) {
       await javApi.webOpen(site, code.trim(), p.m.id);
       setOpened(true);
     } catch (e) {
-      toast({ kind: "bad", title: "เปิดหน้าต่างเว็บไม่ได้", detail: String(e), key: "jav-web-open" });
+      say({ kind: "bad", title: "เปิดหน้าต่างเว็บไม่ได้", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -151,14 +150,14 @@ export function useJavWeb(p: JavWebProps) {
       });
       if (!fields.length) {
         const none = p.castOnly ? "ไม่พบชื่อนักแสดงจาก R18 หรือหน้าเว็บ" : "ไม่พบข้อมูลใหม่จากหน้านี้";
-        toast({ kind: "info", title: none, key: "jav-web-grab", ms: 4000 });
+        say({ kind: "info", title: none });
         setMsg({ kind: "info", text: none });
         return;
       }
       setMsg(null);
       setPreview({ got, old, fields, on: fields });
     } catch (e) {
-      toast({ kind: "warn", title: "ยังอ่านข้อมูลไม่ได้", detail: String(e), key: "jav-web-grab", ms: 6000 });
+      say({ kind: "warn", title: "ยังอ่านข้อมูลไม่ได้", detail: String(e) });
       setMsg({ kind: "warn", text: "ยังอ่านข้อมูลไม่ได้ " + String(e) });
     } finally {
       setBusy(false);
@@ -187,12 +186,6 @@ export function useJavWeb(p: JavWebProps) {
       next.source = p.castOnly ? pv.old?.source || pv.got.source || "WebView" : pv.got.source || "WebView";
       next.updatedAt = new Date().toISOString();
       const saved = await save(next);
-      toast({
-        kind: "ok",
-        title: p.castOnly ? "บันทึกชื่อนักแสดงแล้ว" : `บันทึก ${saved.code} แล้ว`,
-        detail: p.castOnly ? `${saved.actresses.length} คน` : `ดึงจาก ${saved.source}`,
-        key: "jav-web-grab",
-      });
       setAskOver(false);
       setR18Note("");
       setPreview(null);
@@ -200,7 +193,7 @@ export function useJavWeb(p: JavWebProps) {
       void javApi.webClose();
       p.onClose();
     } catch (e) {
-      toast({ kind: "bad", title: "บันทึกข้อมูลไม่สำเร็จ", detail: String(e), key: "jav-web-grab" });
+      say({ kind: "bad", title: "บันทึกข้อมูลไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -220,14 +213,13 @@ export function useJavWeb(p: JavWebProps) {
     try {
       await javApi.webRegionStart();
       setSniping(true);
-      toast({
+      say({
         kind: "info",
         title: "ลากกรอบบนหน้าต่างเว็บได้เลย",
         detail: "ลากคลุมส่วนที่ต้องการดึงข้อมูลแล้วปล่อยเมาส์",
-        key: "jav-web-region",
       });
     } catch (e) {
-      toast({ kind: "bad", title: "เริ่มลากกรอบไม่ได้", detail: String(e), key: "jav-web-region" });
+      say({ kind: "bad", title: "เริ่มลากกรอบไม่ได้", detail: String(e) });
     }
   };
 
@@ -251,7 +243,7 @@ export function useJavWeb(p: JavWebProps) {
     p.onSaved?.(next);
     setPick(null);
     setMsg({ kind: "ok", text: "บันทึกส่วนที่เลือกแล้ว" });
-    toast({ kind: "ok", title: "บันทึกส่วนที่เลือกแล้ว", key: "jav-web-apply" });
+    say({ kind: "ok", title: "บันทึกส่วนที่เลือกแล้ว" });
   };
 
   const state: WebToolsState = opened ? { code: code.trim().toUpperCase(), busy, sniping, msg, pick } : null;
@@ -285,6 +277,7 @@ export function useJavWeb(p: JavWebProps) {
   };
   return {
     p,
+    said,
     site,
     setSite,
     code,

@@ -50,6 +50,8 @@ const isJa = (s: string) => /[぀-ヿ㐀-鿿]/.test(s);
 let cfg: JavTags = EMPTY_TAGS;
 let raw: unknown = undefined;
 let idx: Map<string, TagGroup> | null = null;
+/** แท็กที่ขึ้นของแต่ละเรื่อง จำไว้ตามก้อนข้อมูล แถบกรองกับช่องค้นหาถามทั้งคลังซ้ำทุกครั้งที่คลังเปลี่ยน (BUGS ข้อ 1447) */
+let shown = new WeakMap<string[], { code: string; names: string[] }>();
 
 /** ค่าตั้งแท็กจาก settings.tsx ทุกรอบที่วาด · ค่าเดิม (ตัวเดิม) ไม่คำนวณดัชนีใหม่ */
 export function setTagConfig(t: Partial<JavTags> | undefined) {
@@ -63,6 +65,7 @@ export function setTagConfig(t: Partial<JavTags> | undefined) {
     qualityShown: t?.qualityShown,
   };
   idx = null;
+  shown = new WeakMap();
 }
 export const tagConfig = () => cfg;
 
@@ -115,10 +118,15 @@ export function tagViews(tags: string[] | undefined, code: string | undefined): 
 }
 
 /** แท็กที่ขึ้นในตัวกรองและนับ ไม่รวมที่ซ่อนทั้งคลังหรือซ่อนเฉพาะเรื่อง */
-export const shownTags = (tags: string[] | undefined, code: string | undefined) =>
-  tagViews(tags, code)
+export function shownTags(tags: string[] | undefined, code: string | undefined): string[] {
+  const kept = tags && shown.get(tags);
+  if (kept && kept.code === (code ?? "")) return kept.names;
+  const names = tagViews(tags, code)
     .filter((v) => !v.hidden && !v.off)
     .map((v) => v.name);
+  if (tags) shown.set(tags, { code: code ?? "", names });
+  return names;
+}
 
 /** แท็กที่แนะนำจากชื่อเรื่องญี่ปุ่น · คำตั้งแต่สองตัวอักษร คำตัวเดียวตรงมั่วเกิน · คำญี่ปุ่นของกลุ่มกับคำแนะนำ เจอในชื่อเรื่องแต่เรื่องยังไม่มีแท็กนั้น · ไม่ใช้ชื่ออังกฤษ (พี่กัน "เเต่ต้องดูจากชื่อญี่ปุ่น") */
 export function suggestTags(titleOrig: string | undefined, have: TagView[]): TagGroup[] {

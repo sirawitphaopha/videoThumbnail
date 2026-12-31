@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 export const NAMES = {
   file: "เทสไฟล์",
   commit: "เทสคอมมิต",
+  back: "เทสคอมมิตย้อนหลัง",
   night: "เทสคอมมิตตอนนอน",
   allnight: "งานทั้งคืน",
   release: "เทสรุ่น",
@@ -35,6 +36,8 @@ const EVERY = [...SINGLE, "installer"];
 const GRANTS = {
   file: ["file"],
   commit: ["commit", "file", "rust"],
+  // สั่งย้อนเทสของที่ commit ไปแล้ว commit จึงไม่ทำให้คำสั่งจบ (BUGS ข้อ 1501)
+  back: ["commit", "file", "rust"],
   // สั่งเทสคอมมิตตอนจะนอน ใช้ได้หลายรอบทั้งคืน ไม่หมดตอน commit แต่ไม่ปล่อยเทสรุ่น เทสลึก ตัวติดตั้ง (BUGS ข้อ 976 พี่กัน "ยกเว้นถ้าเป็นการสั่งงานตอนนอน")
   night: ["commit", "file", "rust"],
   // พิมพ์คำว่า ทั้งคืน ปลดล็อกทุกระดับ (BUGS ข้อ 1070.1 พี่กัน "แก้ hook ถ้าทั้งคืน ปลดล็อคทั้งหมด")
@@ -46,7 +49,7 @@ const GRANTS = {
   install: ["install", "installer"],
   ...Object.fromEntries(SINGLE.slice(1).map((k) => [k, [k]])),
 };
-const HOURS = { file: 2, commit: 6, night: 16, allnight: 16, release: 12, deep: 16, installer: 6 };
+const HOURS = { file: 2, commit: 6, back: 6, night: 16, allnight: 16, release: 12, deep: 16, installer: 6 };
 const hours = (id) => HOURS[id] ?? 12;
 
 /* ---------- คำสั่งที่แคลร์จะรัน ---------- */
@@ -156,6 +159,7 @@ const WORDS = [
   ["deep", String.raw`(?:เทสลึก|เทสทั้งหมด|เทสเต็ม|(?:ตรวจ|เทส)โค้ดทั้ง(?:โปรเจกต์|โปรเจค|หมด))`],
   ["release", String.raw`(?:เทสรุ่น|(?:commit|คอมมิต|คอมมิท)${VER}|ขยับรุ่น${VER})`],
   ["file", String.raw`เทส\s*ไฟล์?ล?`],
+  ["back", String.raw`ย้อน(?:หลัง)?\s*เทส\s*(?:commit|คอมมิต|คอมมิท)|เทส\s*(?:commit|คอมมิต|คอมมิท)\s*(?:ย้อนหลัง|ก่อนหน้า)`],
   ["commit", String.raw`(?:เทส\s*)?(?:commit|คอมมิต|คอมมิท)`],
 ];
 /** ถาม เล่า หรือสมมุติ ทั้งบรรทัดไม่ใช่คำสั่ง */
@@ -163,6 +167,8 @@ const TALK =
   /ไหม|มั้ย|มั๊ย|มะ\s*$|ทำไม|ตอนไหน|เมื่อไหร่|เมื่อไร|อันไหน|ตอไหน|ไหนบอก|อะไร|ยังไง|เหรอ|หรอ|เหรแอ|รึ|หรือ|ใช่มะ|ยัง(?:นะ|วะ)?\s*$|\?|สมมุ?ติ|สมมุต|แปลว่า|คือ|ถ้าเราสั่ง|เราต้องบอก|ต้องสั่ง|จนกว่า|ไว้ก่อน|ถึงไหน|แอนไหน|ไหน\s*$|ต้องบอก|ถ้าทั้งคืน|กฎบอก|ย้ายไป|มันไม่ใช่|อยู่เลย|ทีหลัง/;
 /** คำที่บอกว่าไม่เอา อยู่ติดหน้าชื่อเทส ห้ามเฉพาะตัวนั้น */
 const DENY = /(?:ไม่|อย่า|ห้าม|ยกเลิก|เลิก|เว้น)(?:\s|เพิ่ง|พึ่ง|ต้อง|รัน|ให้|เอา|ได้|สั่ง|ทำ|เคย|แค่|มี|สร้าง|เท|ส)*$/;
+/** พูดถึงกฎหรือตัวตรวจของเทสนั้น ไม่ใช่สั่งให้เทส (BUGS ข้อ 1502) */
+const ABOUT = /(?:ความหมาย|ตัวตรวจ|ตัวบังคับ|ตัวเทส|กฎ|กฏ|สกิล|hook|นิยาม|คำว่า)\s*(?:ของ|เรื่อง)?\s*$/;
 /** คำว่า commit เฉย ๆ พูดถึงบ่อย ต้องอยู่ต้นหรือท้ายท่อน หรือมีคำสั่งกำกับ */
 const DO = /เลย|ได้|ด้วย|ก่อน|ที\s*$|นะ|สั่ง|รัน|ไป|ให้|ตามสกิล|รอบ|^\s*(?:commit|คอมมิต|คอมมิท)/;
 
@@ -186,6 +192,7 @@ function asked(line, no) {
         before = rest.slice(0, at);
       const ok =
         !DENY.test(before) &&
+        !ABOUT.test(before) &&
         (id !== "commit" || ((DO.test(line) || hit.startsWith("เทส")) && !/แชท|รหัส|ข้อความ\s*$/.test(before)));
       if (ok) ids.push(id);
       // commit เฉย ๆ กับเทสคอมมิตคนละเรื่อง ไม่เอาแค่เทส ยัง commit ได้
@@ -205,7 +212,11 @@ export function ordersIn(text) {
     no = new Set();
   let stop = false;
   for (const raw of t.split("\n")) {
-    const l = raw.trim().toLowerCase();
+    // เข้าใจไหม ท้ายประโยค คือย้ำคำสั่ง ไม่ใช่ถาม (BUGS ข้อ 1501)
+    const l = raw
+      .trim()
+      .toLowerCase()
+      .replace(/\s*เข้าใจ(?:ไหม|มั้ย|มั๊ย|ปะ|นะ)\s*$/, "");
     if (!l || l.startsWith(">")) continue;
     if (/หยุด/.test(l) && !/ไหม|ทำไม|ตอนไหน|อย่าหยุด|ห้ามหยุด|ไม่(ได้|เคย|ต้อง)/.test(l)) {
       stop = true;
@@ -293,7 +304,8 @@ export function liveOrders(path, now = Date.now()) {
     for (const m of out.reverse()) {
       if (now - m.at > LONGEST) return { orders, refused };
       const ids = ordersIn(m.text);
-      if (ids[0] === "stop") return { orders, refused: new Set([...refused, "stop"]) };
+      // หยุดที่เก่ากว่าคำสั่งล่าสุด ไม่ล้มคำสั่งนั้น (BUGS ข้อ 1501)
+      if (ids[0] === "stop") return { orders, refused: orders.length ? refused : new Set([...refused, "stop"]) };
       for (const id of ids) if (!refused.has(id)) orders.push({ id, at: m.at });
       for (const id of ids.no) if (!orders.some((o) => GRANTS[o.id].includes(id))) refused.add(id);
     }
@@ -322,6 +334,7 @@ export function allowed(need, order, { now = Date.now(), committed = 0 } = {}) {
     SINGLE.includes(order.id) ||
     order.id === "deep" ||
     order.id === "night" ||
+    order.id === "back" ||
     order.id === "allnight" ||
     order.id === "installer" ||
     order.id === "file" ||

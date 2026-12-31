@@ -14,7 +14,7 @@ import {
   IcWide,
   LIKE_PINK,
 } from "../../components/icons";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { api, type Movie } from "../../lib/api";
 import { useLibrary } from "../../lib/library";
 import { actressLabel, useJavMeta } from "../../lib/javMeta";
@@ -36,7 +36,7 @@ export default function JavActressesPage(p: { onOpenMovie: (id: string) => void;
   const { settings, update } = useSettings();
   const { movies: allMovies } = useLibrary();
   const jav = useJavMeta();
-  const toast = useToast();
+  const { say, said } = useSay();
 
   const [query, setQuery] = useState("");
   const [selActress, setSelActress] = useState<string | null>(peekPendingActress);
@@ -109,7 +109,7 @@ export default function JavActressesPage(p: { onOpenMovie: (id: string) => void;
 
   const play = (m: Movie) =>
     api.playMovie(m.path).catch((e) => {
-      toast({ kind: "bad", title: "เปิดเล่นไม่ได้", detail: String(e) });
+      say({ kind: "bad", title: "เปิดเล่นไม่ได้", detail: String(e) });
       if (String(e).includes("หาโปรแกรมเล่นหนัง")) p.onPage("settings");
     });
 
@@ -145,6 +145,7 @@ export default function JavActressesPage(p: { onOpenMovie: (id: string) => void;
   return (
     <>
       {ttl && createPortal(top, ttl)}
+      {said}
       <div className="topbar shelfhead solo">
         <div style={{ display: "flex", alignItems: selActress ? "stretch" : "center", gap: 8, alignSelf: "stretch" }}>
           {selActress ? (

@@ -102,6 +102,10 @@
         "name-gap-live",
         "actress-rename-live",
         "shelf-scan-live",
+        "shelf-sort-live",
+        "near-shrink-live",
+        "jav-background-live",
+        "jav-find-live",
         "jav-sites",
         "jav-sites-live",
         "jav-tags",
@@ -401,6 +405,7 @@
         "src-tauri/src/intro"
       ],
       "checks": [
+        "quick-tags-live",
         "scene-mark",
         "scene-mark-live",
         "skip-song",

@@ -21,6 +21,15 @@ import {
     ภาพปก ตาราง แผงขวา ใช้ thumb กับ coverAspect ของเรื่องที่ผ่านตรงนี้แล้ว จึงสลับพร้อมกันทุกที่
     (พี่กัน 7 พ.ย. 2569 *"ทำระบบที่ดูรูปแบบเเนวตั้ง หรือเเนวนอนได้ ยกเว้นเรื่องนั้นๆมีเเค่เเนวเดียวมันจะเเสดงเเค่เเนวนั้น"*) */
 export function withCover(m: Movie, orient: "tall" | "wide"): Movie {
+  const kept = covered[orient].get(m);
+  if (kept) return kept;
+  const made = dress(m, orient);
+  covered[orient].set(m, made);
+  return made;
+}
+/** เรื่องเดิมได้ก้อนเดิม การ์ดที่ไม่มีอะไรเปลี่ยนไม่ต้องสร้างใหม่ทุกครั้งที่คลังเปลี่ยนหรือกลับเข้าหน้า (BUGS ข้อ 1447) */
+const covered = { tall: new WeakMap<Movie, Movie>(), wide: new WeakMap<Movie, Movie>() };
+function dress(m: Movie, orient: "tall" | "wide"): Movie {
   const fileCover = !!m.thumb;
   // ปกจับคู่แสดงแบบเดียวกับปกในไฟล์ สลับปกตั้งปกนอนตาม · เรื่องที่มีทั้งสองปก เลือกได้ทีละเรื่อง ค่าตั้งต้นปกจับคู่ (แคลร์ตั้ง · พี่กันตอบ *"เลือกได้"*)
   const linked = m.linked ?? [];

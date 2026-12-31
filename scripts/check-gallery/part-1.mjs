@@ -242,12 +242,15 @@ const segClick = (group, label) =>
         ?.click(),
     { group, label },
   );
-await segClick("กรองภาพ", "หัวใจ");
-await sleep(200);
+/** ปุ่มกรองเปิดปิดในตัว กดซ้ำคือเลิก (BUGS ข้อ 1481) */
+const only = async (what) => {
+  await p.click(`[data-gal-only="${what}"]`);
+  await sleep(200);
+};
+await only("like");
 cs = await cells();
 check("กรองหัวใจ เหลือ 5 ภาพที่กดหัวใจ", cs.length === 5 && !cs.includes(`${A.path}|1500`), `${cs.length} ภาพ`);
-await segClick("กรองภาพ", "บันทึกแล้ว");
-await sleep(200);
+await only("saved");
 cs = await cells();
 check(
   "กรองบันทึกแล้ว เหลือ 2 ภาพที่ไฟล์ยังอยู่ ไม่นับไฟล์หาย",
@@ -258,8 +261,7 @@ check(
   "กรองบันทึกแล้ว รายชื่อด้านซ้ายเหลือเฉพาะเรื่องที่มีภาพผ่านตัวกรอง",
   (await p.$$("[data-gal-list] [data-gal-item]")).length === 2,
 );
-await segClick("กรองภาพ", "ทั้งหมด");
-await sleep(200);
+await only("saved");
 
 // ---------- ช่องค้น ----------
 const nameB = B.name.replace(/\s*\(\d{4}\)$/, "");
@@ -325,6 +327,7 @@ await shot("2-แบบแยกตามเรื่อง");
 check("จำแบบที่เลือกไว้ในเครื่อง", (await p.evaluate(() => localStorage.getItem("ms.galLayout"))) === "stack");
 
 export {
+  only,
   createRequire,
   mkdirSync,
   require,

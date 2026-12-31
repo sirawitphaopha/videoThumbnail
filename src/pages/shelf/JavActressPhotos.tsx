@@ -3,7 +3,7 @@
    รูปเก็บเป็นไฟล์ในเครื่อง (actress_photos.rs) รูปที่ใช้อยู่เก็บในค่าตั้ง javActressPhotos */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IbTrash, IcClose, IcDownload } from "../../components/icons";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { javApi, thumbUrl, type JavMeta } from "../../lib/api";
 import { isWebPhoto, photoUrlsOf, siteOfPhoto } from "../../lib/actressPhotos";
 import { useActressProfiles } from "../../lib/actressProfiles";
@@ -19,7 +19,7 @@ export default function JavActressPhotos(p: {
   tools?: React.ReactNode;
 }) {
   const { settings, update } = useSettings();
-  const toast = useToast();
+  const { say, said } = useSay();
   const photos = settings?.javActressPhotos ?? {};
   const chosen = getActressPhoto(photos, p.name) ?? null;
   const [all, setAll] = useState<string[]>([]);
@@ -62,7 +62,7 @@ export default function JavActressPhotos(p: {
       }
       reload();
     } catch (e) {
-      toast({ kind: "bad", title: "ลบรูปไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ลบรูปไม่สำเร็จ", detail: String(e) });
     }
   };
 
@@ -71,6 +71,7 @@ export default function JavActressPhotos(p: {
   const unuse = () => void update({ javActressPhotos: withActressPhoto(photos, p.name, null) });
   return (
     <div className="javact-photos" data-jav-act-photos>
+      {said}
       {/* ปุ่มรูปทุกปุ่มแถวเดียวใต้รูปใหญ่ หัวรูปทั้งหมดอยู่บรรทัดของตัวเองเหนือรูปเล็ก (BUGS ข้อ 584.220) */}
       <div className="javact-photo-tools" data-jav-act-photo-tools>
         {p.tools}

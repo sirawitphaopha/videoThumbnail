@@ -71,13 +71,6 @@
   color: var(--txt2);
   cursor: default;
 }
-/* แถบบอกผลขึ้นเหนือแถบแก้ ไม่ทับกัน */
-.wsc-notes:has(.wsg-edit) .wsc-note {
-  bottom: 122px;
-}
 [data-watch].wfull.wbar-on .wsg-edit {
   bottom: 98px;
-}
-[data-watch].wfull.wbar-on .wsc-notes:has(.wsg-edit) .wsc-note {
-  bottom: 206px;
 }

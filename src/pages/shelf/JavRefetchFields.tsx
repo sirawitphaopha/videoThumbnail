@@ -4,7 +4,7 @@
    คำสั่ง jav_fetch_one ไม่เขียนคลัง คืนข้อมูลกลับมาอย่างเดียว */
 import { useState } from "react";
 import { javApi, type JavMeta } from "../../lib/api";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { IcRefresh } from "../../components/icons";
 
 export type RefetchField =
@@ -29,7 +29,7 @@ export default function JavRefetchFields(p: {
   code: string;
   onGot: (meta: JavMeta, fields: RefetchField[]) => void;
 }) {
-  const toast = useToast();
+  const { say, said } = useSay();
   const [pick, setPick] = useState<RefetchField[]>([]);
   const [busy, setBusy] = useState(false);
   const code = p.code.trim();
@@ -42,9 +42,9 @@ export default function JavRefetchFields(p: {
       // ดึงใหม่จากเว็บ ไม่ใช้แคช
       const got = await javApi.fetchOne(p.movieId, code, true);
       p.onGot(got, pick);
-      toast({ kind: "ok", title: "ดึงทับช่องที่เลือกแล้ว", detail: "ตรวจในฟอร์มแล้วกดบันทึก" });
+      say({ kind: "ok", title: "ดึงทับช่องที่เลือกแล้ว", detail: "ตรวจในฟอร์มแล้วกดบันทึก" });
     } catch (e) {
-      toast({ kind: "bad", title: "ดึงข้อมูลไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ดึงข้อมูลไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -81,6 +81,7 @@ export default function JavRefetchFields(p: {
           {busy ? "กำลังดึง…" : "ดึงทับ"}
         </button>
       </div>
+      {said}
     </div>
   );
 }

@@ -185,6 +185,20 @@
   min-width: 0;
 }
 
+/* ชิ้นนี้เป็นวิดีโอ (BUGS ข้อ 1484) อยู่ใต้ภาพ ไม่ทับภาพ */
+.galplay {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+.galplay svg {
+  fill: currentColor;
+}
+.galtype.pin {
+  color: mediumvioletred;
+}
+
 /* จำนวนบนปุ่มชนิดกับแท็ก */
 .galnum {
   color: var(--txt3);

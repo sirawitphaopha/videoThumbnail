@@ -219,7 +219,7 @@ const quiet = () => () => {};
 /** หน้าที่ซ่อนอยู่ไม่ถามใหม่ เปิดกลับมาจึงถาม */
 export function useFilmTags(path: string, movie: string | null) {
   const store = useMemo(() => shared(path, movie), [path, movie]),
-    view = useSyncExternalStore(usePageActive() ? store.sub : quiet, store.now);
+    view = useSyncExternalStore(usePageActive() && path ? store.sub : quiet, store.now);
   return { ...view, edit: store.edit, undoLast: store.undo, redoLast: store.redo, reload: store.load };
 }
 export type FilmTagSet = ReturnType<typeof useFilmTags>;

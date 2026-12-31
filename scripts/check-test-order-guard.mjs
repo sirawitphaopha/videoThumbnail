@@ -330,6 +330,17 @@ try {
     call([human("เทสตัวติดตั้งด้วย", -60), human("รัน mutant ให้ที", -30)], "node scripts/check-install.mjs"),
     "ผ่าน",
   );
+  same(
+    "คำว่าหยุดของเรื่องอื่นที่เก่ากว่าคำสั่ง ไม่ล้มคำสั่งใหม่ (BUGS ข้อ 1501)",
+    call([human("หยุดดึงก่อน", -90), human("เทสคอมมิตเลย", -30)], "just test-commit"),
+    "ผ่าน",
+  );
+  const back = "ไม่ต้อง\ncommit เลย\nเเละย้อนเทสคอมมิตก่อนหน้า ย้ำว่าเทสครั้งเดียว อย่ามาเทสทุกคอมมิต เข้าใจไหม\nตอบก่อน";
+  same("สั่งย้อนเทสหนึ่งรอบ อ่านว่าสั่ง (BUGS ข้อ 1501)", call([human(back, -60)], "just test-commit"), "ผ่าน");
+  for (const x of ["เเละไปเเก้ความหมายของเทสคอมมิตด้วย", "ไปแก้ตัวตรวจเทสคอมมิตด้่วย", "ไปตั้งกฎเทสคอมมิตเลย"])
+    same(`${x} ไม่ใช่สั่งให้เทส (BUGS ข้อ 1502)`, call([human(x, -60)], "just test-commit"), "ask");
+  same("แก้ครบแล้วเทสคอมมิตเลย ยังเป็นคำสั่ง", call([human("แก้ครบแล้วเทสคอมมิตเลย", -60)], "just test-commit"), "ผ่าน");
+  same("ห้ามย้อนเทส ไม่ปล่อย", call([human("ไม่ต้องย้อนเทสคอมมิต", -60)], "just test-commit"), "ask");
   same("ไม่มีบันทึกบทสนทนา กันไว้ก่อน", call([], "just test-commit"), "ask");
   same("เทสไฟล์ต้องรอพี่กันสั่ง (BUGS ข้อ 933)", call([], "just test-file"), "ask");
   same("พิมพ์เทสไฟล์แล้วรันได้", call([human("เทสไฟล์", -60)], "just test-file"), "ผ่าน");
@@ -348,6 +359,13 @@ same(
   ),
   [],
 );
+
+{
+  // commit แล้วคำสั่งธรรมดาจบ แต่คำสั่งย้อนเทสยังใช้ได้ (BUGS ข้อ 1501)
+  const at = Date.now() - 3600e3;
+  same("ย้อนเทสหลัง commit แล้วยังรันได้", allowed("commit", { id: "back", at }, { committed: at + 1000 }), true);
+  same("ย้อนเทสไม่ปล่อยเทสลึก", allowed("deep", { id: "back", at }, { committed: at + 1000 }), false);
+}
 
 const ok = results.filter(Boolean).length;
 console.log(`\nผ่าน ${ok} จาก ${results.length} ข้อ`);

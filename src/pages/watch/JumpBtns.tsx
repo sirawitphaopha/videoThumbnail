@@ -4,7 +4,7 @@ import { IbToEnd } from "../../components/icons";
 import { IcFaster, IcSkip, IcSlower } from "../../components/icons/watch";
 import { keyLabel } from "../../lib/keymap";
 import { useWatchPrefs } from "../../lib/watchPrefs";
-import { nameOf } from "./nextFile";
+import type { NextFilm } from "./nextFile";
 import { setSpeed, speedLabel, stepSpeed, useSpeed } from "./speed";
 import type { WatchCtx } from "./useWatch";
 
@@ -70,9 +70,9 @@ export function SpeedNow() {
   );
 }
 
-/** ดูหนังเรื่องถัดไปในโฟลเดอร์เดียวกัน (BUGS ข้อ 1264) · next ยังอ่านโฟลเดอร์ไม่เสร็จเป็น undefined ไม่มีเป็น null */
-export function NextBtn({ next, onNext }: { next: string | null | undefined; onNext: () => void }) {
-  const why = next === undefined ? "กำลังดูรายชื่อหนังในโฟลเดอร์" : next === null ? "เรื่องนี้เป็นเรื่องสุดท้ายในโฟลเดอร์" : undefined;
+/** ดูหนังเรื่องถัดไป (BUGS ข้อ 1264 1457) · next ยังหาไม่เสร็จเป็น undefined ไม่มีเป็น null */
+export function NextBtn({ next, onNext }: { next: NextFilm | null | undefined; onNext: () => void }) {
+  const why = next === undefined ? "กำลังหาเรื่องถัดไป" : next === null ? "เรื่องนี้เป็นเรื่องสุดท้ายแล้ว" : undefined;
   return (
     <button
       type="button"
@@ -80,7 +80,7 @@ export function NextBtn({ next, onNext }: { next: string | null | undefined; onN
       aria-disabled={!!why || undefined}
       onClick={onNext}
       aria-label="ดูหนังเรื่องถัดไป"
-      title={why ?? `${withKey("ดูหนังเรื่องถัดไป", "watch.next-file")} ${nameOf(next ?? "")}`}
+      title={why ?? `${withKey("ดูหนังเรื่องถัดไป", "watch.next-file")} ${next?.name ?? ""}`}
       data-wnextfile={next ? "1" : "0"}
     >
       <IbToEnd size={15} />

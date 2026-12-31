@@ -51,8 +51,8 @@ export const NAME_W = 200;
 export type ShelfPick = ReturnType<ReturnType<typeof useMovieMenu>["pickOf"]>;
 export type JavBarProps = {
   movies: Movie[];
-  /** มุมมองภาพปก การแบ่งตามวันใช้กับมุมมองนี้ */
-  grid: boolean;
+  /** เหตุผลที่แบ่งตามวันวางขายไม่ได้ตอนนี้ ว่างคือใช้ได้ */
+  dayWhy: string;
   /** ปุ่มหน้าตาชั้นกับสีกล่อง มีเฉพาะมุมมองสันกล่อง (BUGS ข้อ 1411) */
   spineTools?: ReactNode;
   /** บันทึกชั้นเป็นรูป มีเฉพาะมุมมองสันกล่อง (BUGS ข้อ 1399) */

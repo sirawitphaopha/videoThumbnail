@@ -104,6 +104,11 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
         if (wait <= 0) flush();
         else timer ||= window.setTimeout(flush, wait);
       }),
+      // บันทึกผลดึงหลายเรื่อง มาทีเดียวทั้งก้อน ชั้นวาดใหม่รอบเดียว (BUGS ข้อ 1441.4)
+      listen<Movie[]>("movies-updated", (e) => {
+        waiting.push(...e.payload);
+        if (waiting.length) flush();
+      }),
       listen("scan-started", () => {
         seen.current = 0;
         reading = true;

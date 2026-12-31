@@ -3,7 +3,7 @@ import { useState } from "react";
 import Dialog from "../../components/Dialog";
 import InfoTip from "../../components/InfoTip";
 import ThaiInput from "../../components/ThaiInput";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { IbSwap, IbTick, IcClose } from "../../components/icons";
 import {
   nameProblems,
@@ -43,7 +43,7 @@ export default function JavActressRename(p: {
   all: Actress[];
   onClose: () => void;
 }) {
-  const toast = useToast();
+  const { say, said } = useSay();
   const { settings, update } = useSettings();
   const [n, setN] = useState(p.names.start);
   const [busy, setBusy] = useState(false);
@@ -58,7 +58,7 @@ export default function JavActressRename(p: {
     if (busy || why) return;
     setBusy(true);
     try {
-      const { films, patch } = await saveNames(p.names.old, next, {
+      const { patch } = await saveNames(p.names.old, next, {
         aliases: settings?.javActressAliases,
         photos: settings?.javActressPhotos,
         favs: settings?.javFavActresses,
@@ -66,11 +66,10 @@ export default function JavActressRename(p: {
       if (patch && !(await update(patch))) throw new Error("แก้ชื่อในข้อมูลหนังแล้ว แต่ย้ายรูปที่เลือกไว้ไม่สำเร็จ");
       await reloadJavMeta();
       actressRenamed(next.roman);
-      toast({ kind: "ok", title: `แก้ชื่อเป็น ${next.roman} แล้ว`, detail: `เปลี่ยนใน ${films} เรื่อง` });
       p.onClose();
     } catch (e) {
       setBusy(false);
-      toast({ kind: "bad", title: "แก้ชื่อไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "แก้ชื่อไม่สำเร็จ", detail: String(e) });
     }
   };
 
@@ -81,6 +80,7 @@ export default function JavActressRename(p: {
       kind="work"
       width={520}
       title="แก้ชื่อนักแสดง"
+      said={said}
       actions={
         <>
           <button

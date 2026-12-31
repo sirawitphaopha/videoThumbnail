@@ -606,3 +606,24 @@ fn rename_cuts_at_word_boundary() {
         "{s}"
     );
 }
+
+/// บันทึกหลายเรื่องเขียนครั้งเดียว เรื่องไหนไม่มีรหัสอ้างอิง ไม่บันทึกสักเรื่อง (BUGS ข้อ 1441.4)
+#[test]
+fn many_are_saved_together_or_not_at_all() {
+    let dir = std::env::temp_dir().join(format!("medikammer-meta-many-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("jav_meta.json");
+    let store = JavMetaStore::load(path.clone());
+    let meta = |id: &str| JavMeta {
+        movie_id: id.into(),
+        code: "abc-1".into(),
+        ..Default::default()
+    };
+    assert!(store.upsert_many(vec![meta("m1"), meta(" ")]).is_err());
+    assert!(store.list().is_empty());
+    let saved = store.upsert_many(vec![meta("m1"), meta("m2")]).unwrap();
+    assert_eq!(saved[0].code, "ABC-1", "จัดรหัสเหมือนบันทึกทีละเรื่อง");
+    let again = JavMetaStore::load(path);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(again.list().len(), 2);
+}

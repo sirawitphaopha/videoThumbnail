@@ -138,14 +138,12 @@ export default function JavMore({
             {/* แบ่งคลังเป็นช่วงตามวันวางขาย ค่าเดียวกับสวิตช์ในหน้าตั้งค่า (BUGS ข้อ 1024) */}
             <button
               type="button"
-              className={"btn btn-sm " + (!p.grid ? "btn-wait" : byDay ? "btn-main" : "btn-ghost")}
+              className={"btn btn-sm " + (p.dayWhy ? "btn-wait" : byDay ? "btn-main" : "btn-ghost")}
               aria-pressed={byDay}
-              aria-disabled={!p.grid || undefined}
-              title={
-                !p.grid ? "ใช้ได้ในมุมมองภาพปก" : byDay ? "กดเพื่อเลิกแบ่งตามวัน กลับไปเรียงต่อกันทั้งคลัง" : "แบ่งคลังเป็นช่วงตามวันวางขาย"
-              }
+              aria-disabled={!!p.dayWhy || undefined}
+              title={p.dayWhy || (byDay ? "กดเพื่อเลิกแบ่งตามวัน กลับไปเรียงต่อกันทั้งคลัง" : "แบ่งคลังเป็นช่วงตามวันวางขาย")}
               onClick={() => {
-                if (p.grid) setByDay(!byDay);
+                if (!p.dayWhy) setByDay(!byDay);
               }}
               data-jav-byday
             >

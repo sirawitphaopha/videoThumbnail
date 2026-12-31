@@ -26,7 +26,7 @@ export const SceneLane = memo(function SceneLane({
   scenes: SavedScene[];
   startMs: number;
   durMs: number;
-  onGo: (ms: number) => void;
+  onGo: (from: number, to: number) => void;
 }) {
   const lane = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -62,7 +62,7 @@ export const SceneLane = memo(function SceneLane({
       onMouseLeave={() => setOver(null)}
       onClick={(e) => {
         const to = byId.get(idAt(e) ?? "");
-        if (to) onGo(to.from);
+        if (to) onGo(to.from, to.to);
       }}
       data-wtlown
     >

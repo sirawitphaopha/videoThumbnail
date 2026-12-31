@@ -9,7 +9,7 @@ import { useLibrary } from "../../lib/library";
 import { actressIs } from "../../lib/actressAlias";
 import { Cbx, PhotoCard, type Row } from "./JavActressPhotoCard";
 import JavActressCrop, { resolveMovieCoverPath } from "./JavActressCrop";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { kb } from "../../lib/popup";
 import { javApi, pickFile, type JavMeta } from "../../lib/api";
 import { fetchActressPhotos, photoUrlsOf } from "../../lib/actressPhotos";
@@ -22,7 +22,7 @@ export default function JavActressPhotoDialog(p: {
   onClose: () => void;
 }) {
   const { settings, update } = useSettings();
-  const toast = useToast();
+  const { say, said } = useSay();
   const photos = settings?.javActressPhotos ?? {};
   const [rows, setRows] = useState<Row[]>(() =>
     p.names.map((name) => {
@@ -115,7 +115,7 @@ export default function JavActressPhotoDialog(p: {
       }
     }
     setProg(null);
-    toast({
+    say({
       kind: bad || broken ? "warn" : "ok",
       title: `ดึงรูปได้ ${got} รูป เลือกให้คนที่ยังไม่มีรูป ${used} คน`,
       detail: (bad ? `ไม่สำเร็จ ${bad} คน · ` : "") + (broken ? `ลิงก์พัง ${broken} ลิงก์ · ` : "") + "กดบันทึกเพื่อใช้รูปที่เลือก",
@@ -138,7 +138,7 @@ export default function JavActressPhotoDialog(p: {
         return;
       }
     }
-    toast({ kind: "warn", title: `หาปกของหนังที่มี ${name} ไม่เจอ` });
+    say({ kind: "warn", title: `หาปกของหนังที่มี ${name} ไม่เจอ` });
   };
   const choose = (name: string, path: string) => setDraft((d) => ({ ...d, [name]: path }));
   const chosenOf = (name: string) => draft[name] ?? getActressPhoto(settings?.javActressPhotos, name) ?? null;
@@ -151,7 +151,7 @@ export default function JavActressPhotoDialog(p: {
     setDraft({});
     setAdded([]);
     setBase(Object.fromEntries(rows.map((r) => [r.name, r.all.length])));
-    toast({ kind: "ok", title: "บันทึกรูปนักแสดงแล้ว", detail: `ตั้งรูปที่ใช้ ${n} คน เก็บรูปใหม่ ${f} รูป` });
+    say({ kind: "ok", title: "บันทึกรูปนักแสดงแล้ว", detail: `ตั้งรูปที่ใช้ ${n} คน เก็บรูปใหม่ ${f} รูป` });
   };
   // ปิดโดยไม่บันทึก ไฟล์ที่ได้มารอบนี้ย้ายลงถังขยะ รูปที่ใช้อยู่เดิมไม่เปลี่ยน
   const discard = async () => {
@@ -193,6 +193,7 @@ export default function JavActressPhotoDialog(p: {
       width={1240}
       height="calc(100vh - 48px)"
       title="ดึงรูปนักแสดง"
+      said={said}
       actions={
         <>
           <button

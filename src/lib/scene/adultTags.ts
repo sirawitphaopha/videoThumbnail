@@ -23,3 +23,14 @@ export function poseWords(pose: string, shown?: string): string {
     forms = POSES.find((p) => p.name === main)?.forms;
   return (rest.some((r) => forms?.some((f) => f.name === r)) ? rest : [shown ?? main, ...rest]).join(" ");
 }
+
+/** ท่าหลัก แบบย่อย และชนิดของชื่อที่เก็บ */
+export function partsOf(name: string) {
+  const [main = "", ...rest] = name.split("/"),
+    forms = POSES.find((p) => p.name === main)?.forms ?? [];
+  return {
+    main,
+    form: rest.find((x) => forms.some((f) => f.name === x)),
+    kind: rest.find((x) => POSE_KINDS.some((k) => k.name === x)),
+  };
+}

@@ -1,9 +1,10 @@
 /* ส่วนของหน้าคลังภาพ หัวหน้า รายชื่อเรื่องด้านซ้าย หัวกลุ่ม โครงจาง (BUGS ข้อ 202.2 · มอคอัป docs/mockups/gallery-pick.html)
-   ช่องภาพอยู่ GalCell.tsx แถวของช่องอยู่ GalRows.tsx แถวชนิดกับแท็กอยู่ GalKinds.tsx */
+   ช่องภาพอยู่ GalCell.tsx แถวของช่องอยู่ GalRows.tsx ปุ่มชนิดกับแถวกรองอยู่ GalKinds.tsx */
 import { memo, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import CoverPeek from "../../components/CoverPeek";
 import Dropdown from "../../components/Dropdown";
-import { IbRows, IbSave, IbSwap, IbTable, IcAdult, IcClock, IcFrames, IcGallery, IcLike } from "../../components/icons";
+import { IbRows, IbSwap, IbTable, IcAdult, IcClock, IcFrames, IcGallery } from "../../components/icons";
 import InfoTip from "../../components/InfoTip";
 import SearchBox from "../../components/SearchBox";
 import { Seg } from "../../components/ui";
@@ -15,12 +16,14 @@ import {
   countText,
   NO_DATE,
   sizeText,
-  type GalFilter,
   type GalGroup,
   type GalLayout,
   type GalMovie,
   type GalSort,
+  type KindCounts,
+  type KindPick,
 } from "./galleryCalc";
+import { KindSeg, NarrowRow, type NarrowProps } from "./GalKinds";
 
 type Option<T> = { value: T; label: ReactNode };
 // ไอคอนหน้าปุ่มทุกปุ่มของหัวหน้า (BUGS ข้อ 203.33 "ใส่ icon เท่าที่ได้") ข้อความคงเดิม
@@ -30,7 +33,7 @@ const LAYOUTS: Option<GalLayout>[] = [
     label: (
       <>
         <IbRows size={14} />
-        รายชื่อเรื่อง
+        <span className="gallay">รายชื่อเรื่อง</span>
       </>
     ),
   },
@@ -39,7 +42,7 @@ const LAYOUTS: Option<GalLayout>[] = [
     label: (
       <>
         <IbTable size={14} />
-        แยกตามเรื่อง
+        <span className="gallay">แยกตามเรื่อง</span>
       </>
     ),
   },
@@ -48,36 +51,7 @@ const LAYOUTS: Option<GalLayout>[] = [
     label: (
       <>
         <IcClock size={14} />
-        ตามวันที่เก็บ
-      </>
-    ),
-  },
-];
-const FILTERS: Option<GalFilter>[] = [
-  {
-    value: "all",
-    label: (
-      <>
-        <IcGallery size={14} />
-        ทั้งหมด
-      </>
-    ),
-  },
-  {
-    value: "like",
-    label: (
-      <>
-        <IcLike size={14} />
-        หัวใจ
-      </>
-    ),
-  },
-  {
-    value: "saved",
-    label: (
-      <>
-        <IbSave size={14} />
-        บันทึกแล้ว
+        <span className="gallay">ตามวันที่เก็บ</span>
       </>
     ),
   },
@@ -107,12 +81,13 @@ function useBarAlign(
       // ปลายขวาตรงขอบไฮไลต์ของปุ่มแถวล่างที่อยู่ขวาสุดแต่ไม่เลยขอบแถบ (BUGS ข้อ 203.43 "ปลายปุ่มค้นหา ยังไม่ตรงเเนวกับกรอบไฮไลต์เลย")
       // วัดขอบจากช่องบนแถบชื่อ (คงที่) ไม่ใช่ตัวแถบที่ยื่นตามค่าที่ตั้ง ไม่งั้นวัดวนกันเองแล้วค้างที่ไม่ยื่น (BUGS ข้อ 203.43)
       const edge = slot.getBoundingClientRect().right,
-        // ยื่นเลยขอบแถบได้ 10 จุด ไฮไลต์ปุ่มแยกตามเรื่องจบ 1139 แถบจบ 1134
-        ends = [...row.querySelectorAll<HTMLElement>(".seg button")]
-          .map((b) => b.getBoundingClientRect().right)
-          .filter((r) => r <= edge + 10),
+        at = sort.getBoundingClientRect(),
+        // ยื่นเลยขอบแถบได้ 10 จุด ไฮไลต์ปุ่มแยกตามเรื่องจบ 1139 แถบจบ 1134 · ปุ่มชนิดอยู่ซ้ายของตัวเรียง ไม่นับ (BUGS ข้อ 1494)
+        ends = [at, ...[...row.querySelectorAll(".seg button")].map((b) => b.getBoundingClientRect())]
+          .filter((r) => r.left >= at.left && r.right <= edge + 10)
+          .map((r) => r.right),
         end = ends.length ? Math.max(...ends) : edge - 8,
-        width = Math.round(end - sort.getBoundingClientRect().left);
+        width = Math.round(end - at.left);
       top.style.setProperty("--gal-pr", `${Math.round(edge - end)}px`);
       if (width > 120) top.style.setProperty("--gal-sw", `${width}px`);
     };
@@ -132,8 +107,10 @@ type HeadProps = {
   sub: string;
   layout: GalLayout;
   onLayout: (v: GalLayout) => void;
-  filter: GalFilter;
-  onFilter: (v: GalFilter) => void;
+  kind: KindPick;
+  onKind: (k: KindPick) => void;
+  counts: KindCounts | null;
+  narrow: NarrowProps;
   q: string;
   onQ: (v: string) => void;
   swapLabel: string;
@@ -182,8 +159,8 @@ export function GalHead(p: HeadProps) {
           slot,
         )}
       <div className="galrow">
-        {/* แถวเตี้ยเหลือตัวกรอง ตัวเรียง ปุ่มแบบหน้า (BUGS ข้อ 203.18 203.20) */}
-        <Seg label="กรองภาพ" options={FILTERS} value={p.filter} onChange={p.onFilter} />
+        {/* แถวแรก ดูชนิดไหน เรียงยังไง หน้าแบบไหน · แถวสองกรองให้แคบลง (BUGS ข้อ 1481 1481.1) */}
+        <KindSeg adult={p.adult} kind={p.kind} onKind={p.onKind} counts={p.counts} />
         <span className="galspace" />
         <div className="gdiv" data-gal-sortgrp>
           <Dropdown
@@ -197,12 +174,16 @@ export function GalHead(p: HeadProps) {
         </div>
         <Seg label="แบบหน้า" options={LAYOUTS} value={p.layout} onChange={p.onLayout} />
       </div>
+      <NarrowRow {...p.narrow} />
     </div>
   );
 }
 
+/** ปกในไฟล์ก่อน ไม่มีใช้ปกที่จับคู่ไว้ ปกตั้งก่อนเพราะช่องเป็นแนวตั้ง (BUGS ข้อ 1483) */
 function Poster({ m }: { m: GalMovie }) {
-  const src = thumbUrl(m.thumb ?? null);
+  const { linked } = m,
+    pair = linked?.find((c) => c.orient === "tall") ?? linked?.[0],
+    src = thumbUrl(m.thumb ?? pair?.thumb ?? null);
   if (src) return <img className="galposter" src={src} alt="" draggable={false} />;
   return <span className="galposter galnopost" />;
 }
@@ -238,10 +219,25 @@ const listRows = (root: HTMLElement) => root.children;
 type ListProps = { groups: GalGroup[]; sel: string; onSel: (k: string) => void };
 export const GalList = memo(function GalList({ groups, sel, onSel }: ListProps) {
   const root = useRef<HTMLDivElement>(null),
-    [a, b] = useNearRows(root, groups.length + 1, 20, listRows);
+    [a, b] = useNearRows(root, groups.length + 1, 20, listRows),
+    /** ปกใหญ่ข้างแถวที่ชี้ ตัวเดียวกับรายการเปิดล่าสุด (BUGS ข้อ 1486) */
+    [peek, setPeek] = useState<{ src: string; anchor: DOMRect } | null>(null);
+  const over = (e: React.MouseEvent) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>(".galitem"),
+      src = row?.querySelector("img")?.src;
+    if (!row || !src) setPeek(null);
+    else if (peek?.src !== src) setPeek({ src, anchor: row.getBoundingClientRect() });
+  };
   const all = groups.flatMap((g) => g.items);
   return (
-    <aside className="gallist" data-gal-list>
+    <aside
+      className="gallist"
+      onMouseOver={over}
+      onMouseLeave={() => setPeek(null)}
+      onWheel={() => setPeek(null)}
+      data-gal-list
+    >
+      {peek && <CoverPeek src={peek.src} anchor={peek.anchor} right />}
       <div ref={root} className="galnames">
         {!!all.length && (
           <button

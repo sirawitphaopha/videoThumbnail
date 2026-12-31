@@ -2,6 +2,7 @@
    เวลาทุกค่าเป็นวินาที · เวลาในไฟล์ + offset = เวลาในต้นฉบับ ไฟล์ที่ตัดหัวเรื่องออกได้ offset เป็นบวก */
 import { call, inApp } from "./core";
 import { MOVIE_EXT } from "./files";
+import { open } from "./dialogs";
 
 export type CompareKind = "original" | "encoded" | "cut" | "other";
 /** known รู้จากที่จดไว้ · matched หาให้จากหน้าตาภาพ · manual เลื่อนเอง · none ยังไม่ได้จับ */
@@ -80,7 +81,6 @@ export const compareApi = {
 /** เลือกไฟล์ที่จะเทียบ ยกเลิกได้รายการว่าง */
 export async function pickCompareFiles(): Promise<string[]> {
   if (!inApp) return [];
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const got = await open({
     multiple: true,
     title: "เลือกไฟล์หนังที่จะเทียบ",

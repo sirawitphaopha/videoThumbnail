@@ -1,15 +1,19 @@
-/* ปุ่มท่าหลัก 17 ท่า (BUGS ข้อ 1230 · แผนใหญ่ข้อ 1.80) · มีช่วงที่เลือกแล้วกดได้ช่วงของท่านั้นทันที
+/* ปุ่มท่าทุกท่า รวมท่าที่ผู้ใช้เพิ่มเอง ชิ้นกลางของทุกหน้าที่ติดท่าได้ (BUGS ข้อ 1230 1473 · แผนใหญ่ข้อ 1.80)
    แผงกว้างคำอธิบายอยู่ใต้ชื่อทุกปุ่ม แผงแคบขึ้นช่องท้ายตารางตอนชี้หรือกด Tab ไปถึง */
 import { memo, useState } from "react";
-import { PoseIcon } from "../../components/icons/poses";
-import { IcUnknown } from "../../components/icons";
-import InfoTip from "../../components/InfoTip";
-import { POSES } from "../../lib/scene/adultTags";
+import { PoseIcon } from "../icons/poses";
+import { IcUnknown } from "../icons";
+import InfoTip from "../InfoTip";
+import { usePoseBook } from "../../lib/poses/poseBook";
 import { poseColor } from "../../lib/tagging/poseColors";
 import { tip } from "../../lib/tips";
+import "../../styles/tagmenu.css";
+import PoseHelp from "./PoseHelp";
 
 type BtnProps = {
   name: string;
+  /** ชื่อที่ผู้ใช้ตั้งเอง ไม่ตั้งใช้ชื่อเดิม */
+  text?: string;
   means: string;
   on: boolean;
   /** กดไม่ได้เพราะอะไร */
@@ -17,7 +21,7 @@ type BtnProps = {
   onPick: (name: string) => void;
 };
 /** ปุ่มท่า ใช้ทั้งตารางท่ากับตัวช่วยดูท่า */
-export const PoseBtn = memo(function PoseBtn({ name, means, on, why, onPick }: BtnProps) {
+export const PoseBtn = memo(function PoseBtn({ name, text, means, on, why, onPick }: BtnProps) {
   return (
     <button
       type="button"
@@ -33,7 +37,7 @@ export const PoseBtn = memo(function PoseBtn({ name, means, on, why, onPick }: B
         <PoseIcon pose={name} size={14} />
       </i>
       <span>
-        <b>{name}</b>
+        <b>{text ?? name}</b>
         <small>{means}</small>
       </span>
     </button>
@@ -45,13 +49,23 @@ type PickProps = {
   now: string | null;
   why: string | null;
   onPick: (name: string) => void;
-  onHelp: () => void;
   /** กล่อง ⓘ อยู่ท้ายตาราง แผงกว้างมีหัวข้อให้วางอยู่แล้ว */
   about: boolean;
 };
-export default memo(function PosePick({ now, why, onPick, onHelp, about }: PickProps) {
-  const [aim, setAim] = useState<string | null>(null),
-    said = POSES.find((p) => p.name === (aim ?? now))?.means,
+/** ตารางท่า กับตัวช่วยดูท่าที่ขึ้นแทนตาราง */
+export default memo(function PosePick(p: PickProps) {
+  const [help, setHelp] = useState(false);
+  return help ? (
+    <PoseHelp now={p.now} why={p.why} onPick={p.onPick} onClose={() => setHelp(false)} />
+  ) : (
+    <Table {...p} onHelp={() => setHelp(true)} />
+  );
+});
+
+function Table({ now, why, onPick, onHelp, about }: PickProps & { onHelp: () => void }) {
+  const { list, label } = usePoseBook(),
+    [aim, setAim] = useState<string | null>(null),
+    said = list.find((p) => p.name === (aim ?? now))?.means,
     seek = (e: React.SyntheticEvent) =>
       setAim((e.target as HTMLElement).closest<HTMLElement>("[data-tg-pose]")?.dataset.tgPose ?? null);
   return (
@@ -63,8 +77,16 @@ export default memo(function PosePick({ now, why, onPick, onHelp, about }: PickP
       onBlur={() => setAim(null)}
       data-tg-poses
     >
-      {POSES.map((p) => (
-        <PoseBtn key={p.name} name={p.name} means={p.means} on={now === p.name} why={why} onPick={onPick} />
+      {list.map((p) => (
+        <PoseBtn
+          key={p.name}
+          name={p.name}
+          text={label(p.name)}
+          means={p.means}
+          on={now === p.name}
+          why={why}
+          onPick={onPick}
+        />
       ))}
       <button type="button" className="tg-ask" onClick={onHelp} title="ตอบสองคำถามแล้วเหลือท่าให้เลือกไม่กี่ท่า" data-tg-help>
         <IcUnknown size={14} />
@@ -76,4 +98,4 @@ export default memo(function PosePick({ now, why, onPick, onHelp, about }: PickP
       </div>
     </div>
   );
-});
+}

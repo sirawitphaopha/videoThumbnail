@@ -50,7 +50,12 @@ export function useScenes(of: ScenesOf | null) {
   const done = useCallback((text: string) => setNote({ at: Date.now(), text }), []);
 
   const change = useCallback(
-    async (s: SavedScene, to: SceneChange, label: string) => {
+    async (
+      s: SavedScene,
+      to: SceneChange,
+      label: string,
+      also?: { go: () => Promise<unknown>; back: () => Promise<unknown> },
+    ) => {
       const before = beforeOf(s, to),
         got = await run(s.id, to, "บันทึกฉากไม่ได้ คืนค่าเดิมให้แล้ว", async () => {
           const next = await sceneApi.set(s.id, to);
@@ -58,7 +63,14 @@ export function useScenes(of: ScenesOf | null) {
           return next;
         });
       if (!got) return;
-      remember({ label, back: async () => patchScene(await sceneApi.set(s.id, before)) });
+      await also?.go();
+      remember({
+        label,
+        back: async () => {
+          patchScene(await sceneApi.set(s.id, before));
+          await also?.back();
+        },
+      });
       done("บันทึกแล้ว");
     },
     [run, done],
@@ -109,6 +121,6 @@ export function useScenes(of: ScenesOf | null) {
     }
   }, [done, toast]);
 
-  return { items, broken, failed, reload, saving: pending.length > 0, note, change, add, remove, undo };
+  return { items, broken, failed, reload, saving: pending.length > 0, note, change, add, remove, undo, done };
 }
 export type SceneSet = ReturnType<typeof useScenes>;

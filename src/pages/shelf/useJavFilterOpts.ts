@@ -1,10 +1,11 @@
 /* ตัวเลือกพร้อมจำนวนเรื่องของแถบกรองคลังหนังผู้ใหญ่ นักแสดง สตูดิโอ ป้าย ซีรีส์ แท็ก ปี
    แยกจาก JavFilterBar.tsx และจำผลไว้ (BUGS ข้อ 1012.1) เดิมนับใหม่ทั้งคลังทุกครั้งที่กดเข้าเมนูหรือกดเลือกหนัง ทั้งที่ไม่มีอะไรเปลี่ยน */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { DdOption } from "../../components/Dropdown";
 import { aliasRules } from "../../lib/actressAlias";
 import type { JavMeta, Movie } from "../../lib/api";
 import { actressLabel, isFavActress } from "../../lib/javMeta";
+import { useLibrary } from "../../lib/library";
 import { studioBoth, studioName } from "../../lib/studioNames";
 import { useSame } from "../../lib/useSame";
 import { catLabel, catOrder, groupOf, shownTags } from "../../lib/tagGroups";
@@ -122,7 +123,11 @@ function buildOpts({ metas, mode, favs, sortBy }: Omit<Args, "movies" | "map"> &
 export function useJavFilterOpts({ movies, map, mode, favs, sortBy }: Args, tags: unknown): Opts {
   const rules = aliasRules();
   // ตัวเลือกมาจากข้อมูลที่ดึงไว้เท่านั้น หนังใหม่ที่ยังไม่มีข้อมูลเข้าคลังมาไม่ต้องนับใหม่ (BUGS ข้อ 1424.2)
-  const metas = useSame(movies.flatMap((m) => map[m.id] ?? []));
+  const now = useSame(movies.flatMap((m) => map[m.id] ?? []));
+  // ระหว่างอ่านโฟลเดอร์หนังเข้ามาวินาทีละหลายก้อน นับใหม่ทั้งคลังทุกก้อนกินเวลาจอมากที่สุด อ่านจบแล้วค่อยนับทีเดียว (BUGS ข้อ 1450)
+  const { scanning } = useLibrary();
+  const [metas, setMetas] = useState(now);
+  if (!scanning && metas !== now) setMetas(now);
   return useMemo(
     () => buildOpts({ metas, mode, favs, sortBy }),
     [metas, mode, favs, sortBy, tags, rules], // eslint-disable-line react-hooks/exhaustive-deps

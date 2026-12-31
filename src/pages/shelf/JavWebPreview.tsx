@@ -17,6 +17,7 @@ export default function JavWebPreview({ w }: { w: JavWebCtx }) {
         kind="work"
         width={960}
         title={p.castOnly ? "ตรวจชื่อนักแสดงที่อ่านจากเว็บ" : "ตรวจข้อมูลที่อ่านจากเว็บ"}
+        said={w.said}
         actions={
           <>
             <button

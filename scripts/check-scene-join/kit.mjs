@@ -128,6 +128,11 @@ export async function openCut(t, id) {
 /** ติ๊กฉากที่ยังไม่ได้ติ๊กตามลำดับ */
 export async function tick(t, ids) {
   for (const id of ids) {
+    // แถวไกลจอเป็นกล่องเปล่า เลื่อนไปหาก่อนแบบคนใช้ (lib/nearRows.ts)
+    for (let y = 0; y < 4000 && !(await t.count(SP.row(id))); y += 80) {
+      await t.eva((y) => (document.querySelector("[data-sp-list]").scrollTop = y), y);
+      await t.drawn();
+    }
     const box = t.one(`${SP.row(id)} [data-sp-check]`);
     if ((await box.getAttribute("aria-pressed")) !== "true") await box.click();
   }

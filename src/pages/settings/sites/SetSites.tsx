@@ -1,6 +1,6 @@
 /* หน้าตั้งค่า หัวข้อ "เทียบข้อมูลจากเว็บ" ตารางรวมของทั้งคลัง กดแถวเปิดหน้าต่างเทียบของเรื่องนั้น
    (BUGS ข้อ 987 พี่กัน "มันเทียบทุกเรื่ออง เเละเป็นแม่แบบตารางเลย กรอง เรียง ได้ด้วย" · 987.5 เลือกรวมแบบภาพรวมกับแบบทีละช่อง) */
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Dialog from "../../../components/Dialog";
 import SearchBox from "../../../components/SearchBox";
 import SiteDialog from "../../../components/sites/SiteDialog";
@@ -10,8 +10,10 @@ import { siteName } from "../../../components/sites/useSiteDialog";
 import { IcClose, IcFolder, IbSave, IbTrash } from "../../../components/icons";
 import { Skel } from "../../../components/ui";
 import { graphApi, javSiteApi, pickSave } from "../../../lib/api";
-import { tagLabel, type CastTags } from "../../../lib/castTags";
+import { useActressProfiles } from "../../../lib/actressProfiles";
+import { castTags, knownNames, tagLabel, type Seen } from "../../../lib/castTags";
 import { fmtSize } from "../../../lib/format";
+import { whenHandsOff } from "../../../lib/handsOff";
 import { useJavMeta } from "../../../lib/javMeta";
 import type { NameTag } from "../../../lib/nameTag";
 import { loadSiteBooks, useSiteBooks } from "../../../lib/siteBooks";
@@ -57,7 +59,13 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
   const tag = view === "actresses" ? look.tag : null;
 
   const all = useMemo(() => (books ? siteRows(Object.values(map), books, siteName) : null), [map, books]);
-  const tags = useCastTags(all);
+  // ภาพรวมไม่ใช้ป้ายชื่อ ตารางขึ้นก่อน แล้วค่อยคิดตอนมือหยุด กดช่องนักแสดงก่อนนั้นคิดทันที (BUGS ข้อ 1489)
+  const [ahead, setAhead] = useState(false),
+    drawn = on && !!all;
+  useEffect(() => {
+    if (drawn && !ahead) return whenHandsOff(300, () => setAhead(true));
+  }, [drawn, ahead]);
+  const tags = useCastTags(ahead || view === "actresses" ? all : null);
   const hay = useMemo(() => new Map((all ?? []).map((r) => [r.code, siteHay(r)])), [all]);
   const counts = useMemo(
     () => Object.fromEntries(KEEPS.map((k) => [k.id, (all ?? []).filter((r) => keepRow(r, k.id, view)).length])),
@@ -116,7 +124,7 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
               <IcFolder size={15} />
               เปิดโฟลเดอร์ที่เก็บ
             </button>
-            <CsvButton rows={rows} tags={tags} toast={pg.toast} />
+            <CsvButton rows={rows} toast={pg.toast} />
           </span>
         </h3>
         <div className="jcmp-tools">
@@ -191,13 +199,16 @@ export default function SetSites({ pg }: { pg: SetOpen }) {
   );
 }
 
-function CsvButton(p: { rows: SiteRow[]; tags: Map<string, CastTags>; toast: SetOpen["toast"] }) {
-  const { rows, toast } = p;
-  const tagOf = (code: string, site: string) =>
-    (p.tags.get(code)?.[site] ?? []).flatMap((t) => (t ? [tagLabel(t)] : [])).join(" ");
+function CsvButton({ rows, toast }: { rows: SiteRow[]; toast: SetOpen["toast"] }) {
+  const profiles = useActressProfiles();
   const save = async () => {
     const where = await pickSave("เทียบข้อมูลจากเว็บ.csv", "csv", "ตาราง CSV");
     if (!where) return;
+    const known = knownNames(profiles),
+      seen: Seen = new Map(),
+      tags = new Map(rows.map((r) => [r.code, castTags(r.book, known, seen)])),
+      tagOf = (code: string, site: string) =>
+        (tags.get(code)?.[site] ?? []).flatMap((t) => (t ? [tagLabel(t)] : [])).join(" ");
     try {
       const saved = await graphApi.save(where, null, siteCsv(rows, tagOf), true);
       toast({ kind: "ok", title: `บันทึกตาราง ${rows.length.toLocaleString()} เรื่องแล้ว`, detail: saved });

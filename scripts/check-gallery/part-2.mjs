@@ -1,7 +1,23 @@
 // part-2 · ส่วนหนึ่งของ check-gallery.mjs บรรทัด 328 ถึง 657 ของไฟล์เดิม (แบ่งไฟล์ BUGS ข้อ 936)
 // มี แบบตามวันที่เก็บ · กลับแบบรายชื่อ เลือกเรื่อง A ไม่มีหัวกลุ่มซ้ำ · กดภาพดูเต็มจอ · คลิกขวา · ข้อบันทึกภาพกางเมนูย่อยชนิดไฟล์ (203.36) กดแล้วเลือก บันทึกเป็น PNG · ไฟล์หนังหาย
 // ไฟล์หลักนำเข้าส่วนต่าง ๆ ตามลำดับเดิม ทำงานเหมือนตอนอยู่ไฟล์เดียว
-import { A, B, cells, check, clearLog, goNav, log, navOn, p, segClick, shot, sleep, txt, until } from "./part-1.mjs";
+import {
+  A,
+  B,
+  cells,
+  check,
+  clearLog,
+  goNav,
+  log,
+  navOn,
+  only,
+  p,
+  segClick,
+  shot,
+  sleep,
+  txt,
+  until,
+} from "./part-1.mjs";
 
 // ---------- แบบตามวันที่เก็บ ----------
 await segClick("แบบหน้า", "ตามวันที่เก็บ");
@@ -50,9 +66,9 @@ check(
 );
 // ล้างรายการที่หน้าจำไว้ แล้วสลับตัวกรองให้หน้าอ่านรายการใหม่
 await p.evaluate(() => window.__galForget());
-await segClick("กรองภาพ", "หัวใจ");
+await only("like");
 await sleep(100);
-await segClick("กรองภาพ", "ทั้งหมด");
+await only("like");
 await until(() => p.$('[data-gal-group="เมื่อวาน"]'), 5000);
 await until(() => p.$('[data-gal-group="วันนี้"]'), 5000);
 const dg2 = await p.$$eval("[data-gal-group]", (xs) =>
@@ -85,9 +101,9 @@ await p.evaluate(
   },
   { A, B },
 );
-await segClick("กรองภาพ", "หัวใจ");
+await only("like");
 await sleep(100);
-await segClick("กรองภาพ", "ทั้งหมด");
+await only("like");
 await sleep(600);
 
 // ---------- กลับแบบรายชื่อ เลือกเรื่อง A ไม่มีหัวกลุ่มซ้ำ ----------
@@ -302,7 +318,7 @@ await p.evaluate(() => {
   window.__delay.grab_saved = 1500;
   window.__galForget();
 });
-await segClick("กรองภาพ", "หัวใจ");
+await only("like");
 await sleep(250);
 const sk = await p.$("[data-gal-skel]");
 const skCells = await p.$$eval("[data-gal-skel] .gcell", (xs) => xs.length).catch(() => 0);
@@ -330,7 +346,7 @@ check("อ่านเสร็จ โครงจางหายแล้วภ
 await p.evaluate(() => {
   window.__delay.grab_saved = 0;
 });
-await segClick("กรองภาพ", "ทั้งหมด");
+await only("like");
 await sleep(200);
 
 export {

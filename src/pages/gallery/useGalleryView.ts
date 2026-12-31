@@ -53,9 +53,10 @@ function emptyWhy(all: GalItem[], { filter, kind, tags, q }: Picks, adult: boole
   if (!all.length) return `ยังไม่มีภาพในคลัง${adult ? "ภาพผู้ใหญ่" : ""} กดหัวใจหรือบันทึกเฟรมจากหน้าเฟรมหรือหน้าดูหนัง แล้วภาพจะมาอยู่ที่นี่`;
   if (q.trim()) return `ไม่เจอเรื่องที่ชื่อมีคำว่า ${q.trim()}`;
   if (tags.length) return "ไม่มีฉากที่มีครบทุกแท็กที่เลือก";
-  if (kind !== "all" && filter !== "all") return "ไม่มีชิ้นไหนตรงกับตัวกรองทั้งสองแถวที่เลือกไว้";
+  if (kind !== "all" && filter !== "all") return "ไม่มีชิ้นไหนตรงกับชนิดและตัวกรองที่เลือกไว้";
   if (kind === "anim") return "ยังไม่มีภาพเคลื่อนไหว ทำได้จากฉากที่จำไว้ในหน้าฉาก";
   if (kind === "scene") return "ยังไม่มีฉาก จำฉากได้จากหน้าดูหนัง แล้วฉากจะมาอยู่ที่นี่";
+  if (kind === "pin") return "ยังไม่มีหมุดเสร็จ ปักได้จากปุ่มเสร็จในหน้าดูหนัง";
   if (kind === "still" || filter === "all") return "ยังไม่มีภาพนิ่ง";
   return filter === "like" ? "ยังไม่มีเฟรมที่กดหัวใจ" : "ยังไม่มีภาพที่บันทึกเป็นไฟล์";
 }
@@ -73,13 +74,12 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
   /** แท็กเป็นของฉาก ไปดูชนิดอื่นแล้วล้าง */
   const setKind = (k: KindPick) => {
     setKindRaw(k);
-    if (k !== "scene") setTags([]);
+    if (k === "still" || k === "anim") setTags([]);
   };
-  /** กดแท็กแล้วเห็นฉากจากทุกเรื่องของคลังนี้ */
+  /** กดแท็กแล้วเหลือเฉพาะที่มีแท็กนั้น อยู่เรื่องเดิม (BUGS ข้อ 1481) */
   const flipTag = (tag: string) => {
     setTags(tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag]);
-    setKindRaw("scene");
-    setSel("");
+    if (kind === "still" || kind === "anim") setKindRaw("all");
   };
 
   /** มาจากเมนูท่า เห็นเฉพาะคำนี้ จากทุกเรื่อง */
@@ -87,14 +87,14 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     setFilter("all");
     setQ("");
     setTags([tag]);
-    setKindRaw("scene");
+    setKindRaw("all");
     setSel("");
   };
 
   // ยังอ่านรายการอยู่ ปุ่มเรียงขึ้นตามที่เลือกไว้ ไม่เปลี่ยนคำตอนอ่านเสร็จ
   const sortWhy = useMemo(() => (!ready || hasDates(items) ? undefined : NO_DATES), [items, ready]),
     order: GalSort = sortWhy ? "time" : sort;
-  const { swapLabel, counts, words, shown, hidden, movies } = useMemo(
+  const { swapLabel, count, shown, hidden, movies } = useMemo(
       () => pickItems(items, { filter, kind, tags, q, one }, order),
       [items, filter, kind, tags, q, one, order],
     ),
@@ -103,9 +103,12 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     () => groupsOf(shown, movies, layout, order, sel),
     [shown, movies, layout, order, sel],
   );
+  const film = pick?.key ?? null,
+    { counts, words } = useMemo(() => count(film), [count, film]);
 
   const name = adult ? "คลังภาพผู้ใหญ่" : "คลังภาพ";
   const showAll = () => {
+    setTags([]);
     setFilter("all");
     setKind("all");
     setQ("");
@@ -121,7 +124,14 @@ export function useGalleryView(items: GalItem[], ready: boolean, adult: boolean)
     tags,
     flipTag,
     onlyTag,
-    clearTags: () => setTags([]),
+    /** ล้างหัวใจ บันทึกแล้ว และแท็ก · null ไม่ได้กรองอะไรอยู่ */
+    clear:
+      filter === "all" && !tags.length
+        ? null
+        : () => {
+            setFilter("all");
+            setTags([]);
+          },
     /** เฟรมละภาพเดียว · null ไม่มีเฟรมไหนมีภาพจากหลายไฟล์ */
     one: twins ? { on: one, hidden, flip: () => setOne(!one) } : null,
     q,

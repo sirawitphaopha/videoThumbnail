@@ -1,7 +1,7 @@
 /* ชื่อเรื่องกับปุ่มของหน้าติดแท็ก อยู่บนแถบชื่อโปรแกรมแบบเดียวกับหน้าดูหนังและหน้าฉาก (BUGS ข้อ 1229) */
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { IcFile } from "../../components/icons";
+import { IbBack } from "../../components/icons";
 import { IcTag } from "../../components/icons/guide";
 import { IcAllDone } from "../../components/icons/scene";
 import InfoTip from "../../components/InfoTip";
@@ -69,9 +69,15 @@ export default function TagTop({ film, rec, tags, length, locked, saves, onOther
         <Keep all={["กำลังบันทึก", "ติดครบแล้ว"]}>{busy ? "กำลังบันทึก" : "ติดครบแล้ว"}</Keep>
       </button>
       <InfoTip title="ติดครบแล้ว" tip={tip("tagging.DONE")} />
-      <button type="button" className="btn btn-ghost btn-sm" title="กลับไปรายชื่อหนัง" onClick={onOther} data-tg-other>
-        <IcFile size={15} />
-        เปลี่ยนเรื่อง
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        title="ปิดเรื่องนี้ กลับไปรายชื่อหนัง แท็กที่ติดไว้ยังอยู่"
+        onClick={onOther}
+        data-tg-other
+      >
+        <IbBack size={15} />
+        กลับหน้าเลือกเรื่อง
       </button>
     </div>,
     slot,

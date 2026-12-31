@@ -1,5 +1,5 @@
 /* เรื่องที่เปิดอยู่ในหน้าติดแท็ก วางแถบเครื่องมือ แผนที่ภาพ และจอเล่น (BUGS ข้อ 1229)
-   กดช่องแล้วจึงเปิดตัวเล่น ก่อนหน้านั้นหน้าดูหนังยังอยู่เรื่องเดิม */
+   กดช่องแล้วจึงเปิดตัวเล่น · หน้านี้จำเรื่องของมันเอง หน้าดูหนังยังอยู่เรื่องเดิม (SeatCtx BUGS ข้อ 1474) */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Movie } from "../../lib/api";
 import { useFilmTags, useTaggedFilms } from "../../lib/filmTags";

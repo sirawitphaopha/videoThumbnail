@@ -15,10 +15,10 @@ export const markCases = [
   {
     name: "ช่วงยาวแล้วไม่กันแตกเฟรม",
     file: CALC,
-    from: "if (ms <= MAX_SPAN_MS) return null;",
-    to: "if (ms <= MAX_SPAN_MS * 99) return null;",
+    from: "spanMs(fr, picked) <= MAX_SPAN_MS ? picked",
+    to: "spanMs(fr, picked) <= MAX_SPAN_MS * 99 ? picked",
     scene: "ฉากยาว",
-    want: "แตกเฟรมกดไม่ได้",
+    want: "แตกเฟรมถามช่วงใหม่",
   },
   {
     name: "เวลาจบเป็นของเฟรมสุดท้าย ฉากขาดหนึ่งเฟรม",
@@ -31,7 +31,7 @@ export const markCases = [
   {
     name: "จำแล้วไม่ล้างจุด",
     file: KEEP,
-    from: "    setRange(null);\n    const asked",
+    from: "    pickRange(range);\n    const asked",
     to: "    const asked",
     scene: "ตั้งจุดแล้วจำ",
     want: "จำแล้วล้างจุด",
@@ -47,7 +47,7 @@ export const markCases = [
   {
     name: "จำไม่ได้แล้วเงียบ",
     file: KEEP,
-    from: `say({ kind: "bad", text: "จำฉากไม่สำเร็จ ฉากนี้ยังไม่ได้บันทึก", detail: String(e) });`,
+    from: `say({ kind: "bad", text: "เก็บฉากไม่สำเร็จ ฉากนี้ยังไม่ได้บันทึก", detail: String(e) });`,
     to: "",
     scene: "จำไม่สำเร็จ",
     want: "บอกเหตุผล",
@@ -55,16 +55,16 @@ export const markCases = [
   {
     name: "จำไม่ได้แล้วจุดที่ตั้งหาย",
     file: KEEP,
-    from: `      putBack(range);\n      say({ kind: "bad", text: "จำฉาก`,
-    to: `      say({ kind: "bad", text: "จำฉาก`,
+    from: `      putBack();\n      say({ kind: "bad", text: "เก็บฉาก`,
+    to: `      say({ kind: "bad", text: "เก็บฉาก`,
     scene: "จำไม่สำเร็จ",
     want: "ยังอยู่ให้ลองใหม่",
   },
   {
     name: "กดแถบฉากแล้วไปท้ายฉาก",
     file: LANE,
-    from: "if (to) onGo(to.from);",
-    to: "if (to) onGo(to.to);",
+    from: "onGo(to.from, to.to);",
+    to: "onGo(to.to, to.to);",
     scene: "แถบบนเส้นเวลา",
     want: "ไปต้นฉาก",
   },
@@ -106,13 +106,5 @@ export const markCases = [
     css: `[data-ws-keep] { margin-right: -900px !important; margin-left: 900px !important; }`,
     scene: "หน้าตา 1280",
     want: "ไม่ล้นขอบ",
-  },
-  {
-    name: "เลือกท่าแล้วไม่บันทึก",
-    file: "src/pages/watch/useSceneKeep.ts",
-    from: "sceneApi.set(scene.id, { poses })",
-    to: "sceneApi.set(scene.id, {})",
-    scene: "เลือกท่า",
-    want: "บันทึกท่า",
   },
 ];

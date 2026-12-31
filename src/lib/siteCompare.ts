@@ -87,10 +87,21 @@ function sameCast(a: Actress[], b: Actress[]): Same {
   }
   return out;
 }
+/** ชื่อนักแสดงของทุกเว็บในเรื่องหนึ่ง กับชื่อเรื่องที่ตัดแล้ว · เรื่องเดียวกันเทียบหลายเว็บ คิดครั้งเดียว (BUGS ข้อ 1489) */
+const bared = new WeakMap<Actress[][], { names: string[]; titles: Map<string, string> }>();
 /** ชื่อเรื่องที่บางเว็บต่อชื่อนักแสดงไว้ท้าย ตัดชื่อออกก่อนเทียบ */
 function bareTitle(title: string, casts: Actress[][]): string {
-  let t = plain(title);
-  for (const a of casts.flat()) for (const n of a.kanji.split(/[（）()]/)) if (n.trim()) t = t.replace(plain(n), "");
+  let known = bared.get(casts);
+  if (!known) {
+    const names = casts.flat().flatMap((a) => a.kanji.split(/[（）()]/).filter((n) => n.trim()));
+    known = { names: names.map(plain), titles: new Map() };
+    bared.set(casts, known);
+  }
+  let t = known.titles.get(title);
+  if (t === undefined) {
+    t = known.names.reduce((s, n) => s.replace(n, ""), plain(title));
+    known.titles.set(title, t);
+  }
   return t;
 }
 

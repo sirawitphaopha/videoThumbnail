@@ -2,7 +2,7 @@
    แยกจาก JavProfileBulk.tsx ตอนแบ่งไฟล์ (BUGS ข้อ 841) เนื้อโค้ดเดิม */
 import { useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { javApi } from "../../lib/api";
 import { judgeName } from "../../lib/kana";
 import { readProfile, sendScan } from "../../lib/profileFetch";
@@ -11,7 +11,7 @@ import { EMPTY, SURE, canFetch, flip, type Row } from "./profileBulkRows";
 import { aliasRomans } from "./profileFields";
 
 export function useBulkRun(first: () => Row[]) {
-  const toast = useToast();
+  const { say, hush, said } = useSay();
   const [rows, setRows] = useState<Row[]>(first);
   const [running, setRunning] = useState(false);
   const stop = useRef(false);
@@ -30,6 +30,7 @@ export function useBulkRun(first: () => Row[]) {
   // only = ดึงใหม่เฉพาะแถวนั้น ไม่สนสถานะกับช่องติ๊ก (BUGS ข้อ 584.204)
   // url = หน้าของคนที่ผู้ใช้เลือกเองตอนเจอหลายคน (BUGS ข้อ 911.1)
   const run = async (only?: number, url?: string) => {
+    hush();
     stop.current = false;
     setRunning(true);
     let blocked = false;
@@ -69,7 +70,7 @@ export function useBulkRun(first: () => Row[]) {
         set(i, { state: "err", msg: String(e) });
         // ติดด่าน หยุดทั้งชุด ผ่านด่านแล้วกดเริ่มต่อ คนที่ทำไปแล้วไม่ทำซ้ำ
         if (/Cloudflare|ไม่ใช่หน้า minnano/.test(String(e))) {
-          toast({ kind: "info", title: "ติดด่านของ minnano-av", detail: "ผ่านด่านในหน้าต่างเว็บก่อน แล้วกด ดึงต่อ", ms: 8000 });
+          say({ kind: "info", title: "ติดด่านของ minnano-av", detail: "ผ่านด่านในหน้าต่างเว็บก่อน แล้วกด ดึงต่อ" });
           blocked = true;
           break;
         }
@@ -86,5 +87,5 @@ export function useBulkRun(first: () => Row[]) {
     stop.current = true;
   };
 
-  return { rows, setRows, set, running, run, halt };
+  return { rows, setRows, set, running, run, halt, say, said };
 }

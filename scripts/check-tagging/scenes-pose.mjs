@@ -369,10 +369,10 @@ export const poseScenes = [
         await t.shot(`การ์ดหมุด-${size}`);
         await press(t, '[data-tg-pindo="play"]');
         t.check(
-          "ดูแล้วเริ่มก่อนหมุดหนึ่งนาที",
+          "ดูแล้วเริ่มก่อนหมุด 30 วินาที",
           await t.until(() => {
             const p = window.__tag.player;
-            return !p.paused && p.t >= 1139.9 && p.t < 1143;
+            return !p.paused && p.t >= 1169.9 && p.t < 1173;
           }),
         );
         t.same("ระหว่างดู ปุ่มเสร็จเป็นปุ่มจบตรงนี้", await t.count('[data-tg-finish="end"]'), 1);

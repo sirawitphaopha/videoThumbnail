@@ -10,8 +10,10 @@ import { forget, remember } from "../../lib/scene/history";
 import { dropList, saveList } from "../../lib/scene/lists";
 import { clock1 } from "../../lib/scene/scale";
 import { moveEdge, type Edge, type Frames } from "../../lib/scene/strip";
+import { moveLabels, type Plan, type Where } from "../../lib/tagging/labels";
 import { firstMs, getWatch } from "../../lib/watchJob";
 import type { GrabReq } from "../../lib/grabJob";
+import { useRangeTags } from "../tagging/useRangeTags";
 import { useAnimReq } from "./anim/useAnimReq";
 import type { SideTab } from "./find/SideTabs";
 import { lineScene } from "./find/lineScene";
@@ -40,6 +42,7 @@ export function useScenePage(
   onConsumed: () => void,
   onGrab: (r: GrabReq) => void,
 ) {
+  const toast = useToast();
   const which = useSubject(active, req, onConsumed),
     { subject, wantRef } = which,
     path = subject?.path ?? null,
@@ -64,6 +67,7 @@ export function useScenePage(
     range = cur ? framesOf(cur) : draft,
     // เลือกหนังจากไฟล์ไม่ได้บอกเลขเรื่อง หาจากชั้นด้วยที่อยู่
     movieId = subject?.movie ?? stage.movieRec?.id ?? null,
+    labels = useRangeTags(path ?? "", movieId),
     making = useAnimReq(subject, movieId, stage.pause),
     ask = useSceneAsk(items, stage.pause, setRemoved),
     join = useSideJoins(items, side.adult),
@@ -105,6 +109,7 @@ export function useScenePage(
       view,
       wantRef,
       reload: set.reload,
+      chosen: !!cur,
       setSel,
       setDraft,
       onAnim: making.openAnim,
@@ -156,7 +161,21 @@ export function useScenePage(
     count,
     setSel,
     setDraft,
+    moveTags: (from, to) => labels.edit("เลื่อนที่ติดไว้ตามฉาก", (b) => moveLabels(b, from, to, () => crypto.randomUUID())),
   });
+  /** ติดหรือเอาออกจากเมนูกลาง ปุ่มเลิกทำของหน้านี้ย้อนได้ */
+  const tag = async (p: Plan) => {
+    const r = await labels.edit(p.label, p.to);
+    if (r.end === "failed" || r.end === "stale")
+      return toast({
+        kind: "bad",
+        title: "บันทึกไม่ได้ คืนค่าเดิมให้แล้ว",
+        detail: r.end === "failed" ? String(r.why) : "ถูกแก้จากหน้าอื่นไปแล้ว กดใหม่อีกครั้งได้เลย",
+        key: "scene-save",
+      });
+    if (r.end === "ok") remember({ label: p.label, back: labels.undoLast });
+    set.done(p.good);
+  };
   const { drop, toggle, split } = sceneActs({
     stage,
     set,
@@ -218,6 +237,8 @@ export function useScenePage(
     setRange,
     mark,
     keep,
+    labels,
+    tag,
     drop,
     removed,
     split,
@@ -272,15 +293,19 @@ type RangeIn = {
   count: number;
   setSel: (id: string | null) => void;
   setDraft: (r: Frames | null) => void;
+  /** ท่า การกระทำ และเสร็จของฉากเลื่อนตามขอบฉาก */
+  moveTags: (from: Where, to: Where) => Promise<unknown>;
 };
 /** แก้ช่วงบนเส้นเวลา ตั้งปลายจากเฟรมที่เห็น จำเป็นฉากใหม่ · ไม่มี hook เรียกตอนวาดได้ */
-function rangeActs({ stage, set, subject, movieId, cur, range, ready, count, setSel, setDraft }: RangeIn) {
+function rangeActs({ stage, set, subject, movieId, cur, range, ready, count, setSel, setDraft, moveTags }: RangeIn) {
   const { fr, frame, w } = stage;
   /** ใช้ช่วงนี้ ฉากที่เลือกบันทึกเลย ช่วงใหม่รอกดจำ */
   const setRange = (r: Frames, label: string) => {
     if (!cur) setDraft(r);
-    else if (fr && (r.a !== cur.frames[0] || r.b !== cur.frames[1] + 1))
-      void set.change(cur, timesOf(r, fr, w.table), label);
+    else if (fr && (r.a !== cur.frames[0] || r.b !== cur.frames[1] + 1)) {
+      const to = timesOf(r, fr, w.table);
+      void set.change(cur, to, label, { go: () => moveTags(cur, to), back: () => moveTags(to, cur) });
+    }
   };
   /** ใช้เฟรมที่เห็นเป็นปลาย · อยู่นอกฉากที่เลือกคือเริ่มช่วงใหม่ ไม่ไปแก้ฉากเดิมจนเหลือเฟรมเดียว */
   const mark = (edge: Edge) => {

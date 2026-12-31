@@ -21,6 +21,7 @@ pub mod covers_keep;
 pub mod covers_learn;
 mod covers_link;
 pub mod covers_local;
+pub mod covers_many;
 pub mod covers_over;
 mod covers_prepare;
 mod covers_same;
@@ -75,6 +76,7 @@ pub mod rename;
 pub mod rename_history;
 pub mod site_cmd;
 pub mod site_health;
+mod site_list;
 mod site_rest;
 mod site_store;
 pub mod spine_pics;
@@ -275,7 +277,8 @@ impl JavMetaStore {
         Ok(())
     }
 
-    pub fn upsert(&self, mut meta: JavMeta) -> Result<JavMeta, String> {
+    /// จัดข้อมูลหนึ่งเรื่องให้พร้อมเก็บ รหัสตัวใหญ่ ชื่อค่ายสะอาด ชื่อคุนเรตรงกับโรมัน
+    fn tidy(mut meta: JavMeta) -> Result<JavMeta, String> {
         meta.movie_id = meta.movie_id.trim().to_string();
         if meta.movie_id.is_empty() {
             return Err("ไม่มีรหัสอ้างอิงเรื่อง (movieId)".into());
@@ -297,6 +300,32 @@ impl JavMetaStore {
                 .map(|d| d.as_millis().to_string())
                 .unwrap_or_default();
         }
+        Ok(meta)
+    }
+
+    /// บันทึกหลายเรื่อง เขียนลงดิสก์ครั้งเดียว · เขียนไม่สำเร็จคืนของเดิมทั้งคลัง (BUGS ข้อ 1441.4)
+    pub fn upsert_many(&self, metas: Vec<JavMeta>) -> Result<Vec<JavMeta>, String> {
+        let metas = metas
+            .into_iter()
+            .map(Self::tidy)
+            .collect::<Result<Vec<_>, _>>()?;
+        if metas.is_empty() {
+            return Ok(metas);
+        }
+        let mut g = self.items.lock_or_recover();
+        let before = g.map.clone();
+        for m in &metas {
+            g.map.insert(m.movie_id.clone(), m.clone());
+        }
+        if let Err(e) = self.save(&mut g) {
+            g.map = before;
+            return Err(e);
+        }
+        Ok(metas)
+    }
+
+    pub fn upsert(&self, meta: JavMeta) -> Result<JavMeta, String> {
+        let meta = Self::tidy(meta)?;
         let mut g = self.items.lock_or_recover();
         let prev = g.map.insert(meta.movie_id.clone(), meta.clone());
         // เขียนไม่สำเร็จ คืนของเดิมในหน่วยความจำ หน้าจอไม่เห็นของที่ไม่ได้ลงดิสก์ (Gemini ชี้ BUGS ข้อ 567)

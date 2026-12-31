@@ -40,16 +40,23 @@ export function useFrameFit(table: VidTable | null) {
 
 /** เต็มจอแล้วแถบล่างซ่อน เมาส์ถึงขอบล่างแถบขึ้นทับบนภาพ ภาพไม่ย่อ ออกจากแถบแล้วหายทันที แบบ MPC-HC (BUGS ข้อ 701)
     เปิดเมนูหรือดรอปดาวน์ค้างอยู่แถบไม่ซ่อน (BUGS ข้อ 175.52 "ฟูลสกรีนบ้านเธอมีเเถบข้างล่าง มันควรหายไปไหม")
-    menuOpen เมนูคลิกขวาบนภาพเปิดอยู่ · here หน้านี้เปิดหนังอยู่ · leave ออกจากเต็มจอ */
-export function useFullBar(full: boolean, menuOpen: boolean, here: boolean, leave: () => void) {
+    menuOpen เมนูคลิกขวาบนภาพเปิดอยู่ · telling มีข้อความบอกผลในแถบ แถบขึ้นจนข้อความหาย กดคีย์ลัดตอนเต็มจอจึงรู้ผล (BUGS ข้อ 1459) · here หน้านี้เปิดหนังอยู่ · leave ออกจากเต็มจอ */
+export function useFullBar(
+  full: boolean,
+  { menuOpen, telling }: { menuOpen: boolean; telling: boolean },
+  here: boolean,
+  leave: () => void,
+) {
   const [barOn, setBarOn] = useState(false),
-    menu = useRef(menuOpen);
+    menu = useRef(menuOpen),
+    shown = full && (barOn || telling);
   useLayoutEffect(() => {
     menu.current = menuOpen;
   });
   useEffect(() => {
     if (!full) return;
-    const busy = () => !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip)");
+    const busy = () =>
+      !!document.querySelector("[data-watch] .wbar :is([role=listbox], [role=menu], .infotip), body > [data-sp-menu]");
     const mv = (e: MouseEvent) => {
       // กดปุ่มเมาส์ค้างอยู่ คือกำลังลากเส้นเวลาหรือความดัง แถบอยู่จนปล่อย
       if (e.buttons) return;
@@ -77,7 +84,7 @@ export function useFullBar(full: boolean, menuOpen: boolean, here: boolean, leav
   // แถบขึ้นหรือหาย เจาะหรือปิดช่องในภาพของ mpv ก่อนจอวาด แถบกับภาพจึงเปลี่ยนพร้อมกัน
   useLayoutEffect(() => {
     nudgeMpv();
-  }, [full, barOn]);
+  }, [full, shown]);
   // ปิดหนังหรือออกจากหน้านี้ทั้งที่เต็มจออยู่ ออกจากเต็มจอด้วย ไม่งั้นเมนูซ้ายกับแถบชื่อหายไปทั้งโปรแกรม (BUGS ข้อ 702)
   const fullHere = useRef(false);
   useEffect(() => {
@@ -88,5 +95,5 @@ export function useFullBar(full: boolean, menuOpen: boolean, here: boolean, leav
     if (full && fullHere.current) leave();
     fullHere.current = false;
   }, [full, here]); // eslint-disable-line react-hooks/exhaustive-deps
-  return full && barOn;
+  return shown;
 }

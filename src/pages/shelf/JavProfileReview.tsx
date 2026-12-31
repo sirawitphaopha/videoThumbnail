@@ -7,7 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import Dialog from "../../components/Dialog";
 import Dropdown from "../../components/Dropdown";
 import { IbSave, IcClose } from "../../components/icons";
-import { useToast } from "../../components/Toasts";
+import { SayBox, seen, useSay } from "../../components/Say";
 import { PROFILES_CHANGED } from "../../lib/actressProfiles";
 import { javApi, type ActressProfile } from "../../lib/api";
 import { actressLabel, reloadJavMeta, useJavMeta } from "../../lib/javMeta";
@@ -22,7 +22,7 @@ import { saveProfile } from "./profileSave";
 export default function JavProfileReview() {
   // ทดสอบเว็บดึงข้อมูลวันละครั้งเบื้องหลัง วางคู่กันที่ App ทำงานได้ทุกหน้า (BUGS ข้อ 584.130)
   useDailySiteHealth();
-  const toast = useToast();
+  const { say, said, hush } = useSay();
   const jav = useJavMeta();
   const { settings, update } = useSettings();
   const [got, setGot] = useState<ActressProfile | null>(null);
@@ -72,7 +72,7 @@ export default function JavProfileReview() {
         setSaved(await javApi.actressProfiles().catch(() => ({})));
         setGot(p);
       } catch (e) {
-        toast({ kind: "bad", title: "อ่านประวัติจากหน้าต่างเว็บไม่สำเร็จ", detail: String(e) });
+        say({ kind: "bad", title: "อ่านประวัติจากหน้าต่างเว็บไม่สำเร็จ", detail: String(e) });
       }
     };
     const un = listen(EV_PROFILE_READ, () => void open());
@@ -93,19 +93,19 @@ export default function JavProfileReview() {
       void un.then((f) => f());
       window.removeEventListener(PROFILE_REVIEW, onWin);
     };
-  }, [names, toast]);
+  }, [names, say]);
 
   // ติ๊กเปลี่ยนเมื่อไหร่ส่งกลับทันที ปิดหน้าต่างแล้วค่าอยู่ในแถวของหน้าต่างดึงรวม
   useEffect(() => {
     if (got && view) onPick.current?.({ keys: [...on], photo: photoOn });
   }, [on, photoOn, got, view]);
 
-  if (!got) return null;
+  if (!got) return <SayBox said={said} title="ประวัตินักแสดง" onClose={hush} />;
   const rows = KEYS.filter((k) => show(got, k));
   const save = async () => {
     // ค่าตั้งยังโหลดไม่เสร็จ บันทึกแล้วรูปกับคนที่ชอบของทุกคนถูกเขียนเป็นค่าว่าง ไม่ทำ (BUGS ข้อ 584.239 841.1)
     if (!settings) {
-      toast({ kind: "bad", title: "ยังบันทึกประวัติไม่ได้", detail: "โปรแกรมกำลังโหลดค่าตั้ง รอสักครู่แล้วกดบันทึกอีกครั้ง" });
+      say({ kind: "bad", title: "ยังบันทึกประวัติไม่ได้", detail: "โปรแกรมกำลังโหลดค่าตั้ง รอสักครู่แล้วกดบันทึกอีกครั้ง" });
       return;
     }
     try {
@@ -114,16 +114,17 @@ export default function JavProfileReview() {
       if (films) await reloadJavMeta();
       window.dispatchEvent(new Event(PROFILES_CHANGED));
       window.dispatchEvent(new Event("jav-actress-photos-changed"));
-      toast({
+      say({
         kind: "ok",
         title: `บันทึกประวัติของ ${key} แล้ว`,
         detail: [`${on.size} ช่อง`, photoMsg, swapped ? `เรียงชื่อนามสกุลก่อน แก้ ${films} เรื่อง` : ""]
           .filter(Boolean)
           .join("  "),
       });
+      await seen();
       setGot(null);
     } catch (e) {
-      toast({ kind: "bad", title: "บันทึกประวัติไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "บันทึกประวัติไม่สำเร็จ", detail: String(e) });
     }
   };
   const picks = on.size + (photoOn && got.photo ? 1 : 0);
@@ -134,6 +135,7 @@ export default function JavProfileReview() {
       onClose={() => setGot(null)}
       title={`ประวัติจาก minnano-av ${got.kanji}${got.roman ? ` (${got.roman})` : ""}`}
       width={560}
+      said={said}
       actions={
         view ? (
           <button type="button" className="btn btn-ghost" onClick={() => setGot(null)} data-profile-close>

@@ -1,37 +1,20 @@
-/* ภาพเคลื่อนไหวของฉากที่ยังไม่มีไฟล์ รวมจากภาพเล็กของหนัง (BUGS ข้อ 1113) · ในช่องสิบภาพ เต็มจอละเอียดกว่า
-   ได้เป็นภาพไฟล์เดียว ช่องภาพกับตัวดูเต็มจอจึงเล่นได้เหมือนไฟล์ GIF ไม่ต้องเปิดตัวเล่นหนัง */
+/* ภาพเคลื่อนไหวของฉากที่ยังไม่มีไฟล์ รวมจากภาพเล็กของหนังสิบภาพ ขึ้นตอนชี้ช่อง (BUGS ข้อ 1113)
+   ได้เป็นภาพไฟล์เดียว เล่นได้เหมือนไฟล์ GIF ไม่ต้องเปิดตัวเล่นหนัง · ขยายดูเล่นจากไฟล์หนัง (GalPlayer.tsx) */
 import { sceneApi, thumbUrl, type SavedScene } from "../../lib/api";
 import { canvasOf, loadPicture } from "./pictures";
 import { webpReel } from "./webpReel";
 
-export type ReelSize = "cell" | "full";
-type Plan = {
-  /** สูงกี่จุด */ height: number;
-  /** ภาพต่อวินาทีของหนังที่อยากได้ กับจำนวนน้อยสุดมากสุด */ rate: number;
-  least: number;
-  most: number;
-  /** ภาพละกี่มิลลิวินาที ฉากยาวเล่นเร็วกว่าจริง */ fast: number;
-  slow: number;
-  /** จำไว้กี่ฉาก */ keep: number;
-};
-const PLAN: Record<ReelSize, Plan> = {
-  cell: { height: 216, rate: 0, least: 10, most: 10, fast: 200, slow: 500, keep: 40 },
-  full: { height: 720, rate: 6, least: 10, most: 60, fast: 40, slow: 700, keep: 3 },
-};
+/** ฉากละสิบภาพ สูงกี่จุด · fast slow ภาพละกี่มิลลิวินาที ฉากยาวเล่นเร็วกว่าจริง · keep จำไว้กี่ฉาก */
+const PLAN = { height: 216, count: 10, fast: 200, slow: 500, keep: 40 };
 
 /** เวลาเริ่มของเฟรมที่กระจายทั่วฉาก กับเวลาที่แสดงภาพละกี่มิลลิวินาที */
-export function reelPlan(
-  s: Pick<SavedScene, "from" | "to" | "frames">,
-  size: ReelSize,
-): { times: number[]; ms: number } {
-  const p = PLAN[size],
-    frames = s.frames[1] - s.frames[0] + 1,
+export function reelPlan(s: Pick<SavedScene, "from" | "to" | "frames">): { times: number[]; ms: number } {
+  const frames = s.frames[1] - s.frames[0] + 1,
     seconds = s.to - s.from,
-    want = Math.min(p.most, Math.max(p.least, Math.round(seconds * p.rate))),
-    count = Math.min(want, frames);
+    count = Math.min(PLAN.count, frames);
   return {
     times: Array.from({ length: count }, (_, i) => s.from + (Math.floor((i * frames) / count) / frames) * seconds),
-    ms: Math.min(p.slow, Math.max(p.fast, (seconds * 1000) / count)),
+    ms: Math.min(PLAN.slow, Math.max(PLAN.fast, (seconds * 1000) / count)),
   };
 }
 
@@ -42,10 +25,10 @@ async function webpOf(im: HTMLImageElement, height: number): Promise<Uint8Array>
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-async function make(s: SavedScene, size: ReelSize): Promise<string> {
-  const { times, ms } = reelPlan(s, size),
+async function make(s: SavedScene): Promise<string> {
+  const { times, ms } = reelPlan(s),
     // ชี้ช่องใหม่ คำขอของช่องเก่าถูกแทนที่
-    paths = await sceneApi.strip(s.file.path, times, PLAN[size].height, `gallery-${size}`),
+    paths = await sceneApi.strip(s.file.path, times, PLAN.height, "gallery-cell"),
     urls = paths.map(thumbUrl).filter((u): u is string => !!u);
   if (!urls.length) throw new Error("ดึงภาพของฉากไม่ได้");
   const pics = await Promise.all(urls.map(loadPicture)),
@@ -54,24 +37,23 @@ async function make(s: SavedScene, size: ReelSize): Promise<string> {
   return URL.createObjectURL(new Blob([webpReel(files, width, height, ms)], { type: "image/webp" }));
 }
 
-const kept: Record<ReelSize, Map<string, Promise<string>>> = { cell: new Map(), full: new Map() };
+const kept = new Map<string, Promise<string>>();
 /** ภาพเคลื่อนไหวของฉากนี้ จำไว้ตามช่วง · ทำไม่ได้ปฏิเสธพร้อมเหตุผลและลองใหม่ได้ */
-export function sceneReel(s: SavedScene, size: ReelSize): Promise<string> {
-  const map = kept[size],
-    key = `${s.file.path}|${s.frames.join("-")}`,
-    old = map.get(key);
+export function sceneReel(s: SavedScene): Promise<string> {
+  const key = `${s.file.path}|${s.frames.join("-")}`,
+    old = kept.get(key);
   if (old) {
     // ใช้ล่าสุดไว้ท้าย
-    map.delete(key);
-    map.set(key, old);
+    kept.delete(key);
+    kept.set(key, old);
     return old;
   }
-  const job = make(s, size);
-  map.set(key, job);
-  job.catch(() => map.get(key) === job && map.delete(key));
-  for (const [k, v] of map) {
-    if (map.size <= PLAN[size].keep) break;
-    map.delete(k);
+  const job = make(s);
+  kept.set(key, job);
+  job.catch(() => kept.get(key) === job && kept.delete(key));
+  for (const [k, v] of kept) {
+    if (kept.size <= PLAN.keep) break;
+    kept.delete(k);
     void v.then(URL.revokeObjectURL, () => {});
   }
   return job;

@@ -82,8 +82,9 @@
 .shelfhead-main > .shelffilterbox {
   flex: 1;
 }
+/* กว้างพอสำหรับเลขสี่หลักครบทุกช่อง คลังเกินพันเรื่องแล้วช่องท้ายเคยทับช่องนักแสดง (BUGS ข้อ 1442) */
 .merged .shelfhead-main > .shelffilterbox {
-  flex: 0 0 var(--tabs-w, 500px);
+  flex: 0 0 var(--tabs-w, 556px);
 }
 .merged .javbar.inline {
   flex: 1;

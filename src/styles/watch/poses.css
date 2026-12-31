@@ -1,13 +1,21 @@
 /* แถวท่าเหนือเส้นเวลาของหน้าดูหนัง (pages/watch/PoseLane.tsx BUGS ข้อ 1232) */
-[data-watch].wp > .wbar:has(.wps-lane) {
+[data-watch].wp > .wbar:has(.wps-lane.tall) {
   padding-top: 38px;
 }
 .wps-lane {
   position: absolute;
   left: 0;
   right: 0;
+  bottom: 100%;
+  height: 12px;
+  pointer-events: none;
+}
+.wps-lane.tall {
   bottom: calc(100% + 12px);
   height: 22px;
+}
+.wps-lane > button {
+  pointer-events: auto;
 }
 .wps-bar {
   position: absolute;
@@ -40,17 +48,34 @@
 }
 .wps-pin {
   position: absolute;
-  top: -5px;
-  height: 16px;
-  display: grid;
-  place-items: center;
+  bottom: -1px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: var(--btn-b);
   color: #fff;
   cursor: pointer;
   box-shadow: 0 0 0 1.5px var(--win);
+}
+/* ช่วงของฉากเสร็จ พาดบนเส้นเวลาใต้หมุด · กดทะลุไปที่เส้นเวลาได้ */
+.wps-span {
+  position: absolute;
+  top: calc(100% + 3px);
+  height: 16px;
+  background: var(--btn-b);
+  pointer-events: none;
+}
+.wps-lane.tall .wps-span {
+  top: calc(100% + 15px);
 }
 .wps-pin:hover {
   filter: brightness(1.12);
@@ -61,6 +86,9 @@
   aspect-ratio: 16 / 9;
 }
 /* ภาพตอนชี้เส้นเวลาขึ้นเหนือแถวท่า */
-[data-watch] .wbar:has(.wps-lane) .wtl-peek {
+.wps-lane.tall .wps-pin {
+  bottom: -13px;
+}
+[data-watch] .wbar:has(.wps-lane.tall) .wtl-peek {
   bottom: 63px;
 }

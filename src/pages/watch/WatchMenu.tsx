@@ -44,6 +44,7 @@ export { IcChapter, IcGoto, IcMarkIn, IcMarkOut, IcSpeaker, IcSpeed, IcSubBox } 
 export type WatchAct =
   | "markIn"
   | "markOut"
+  | "clearMarks"
   | "grab"
   | "grabScene"
   | "save"
@@ -69,6 +70,8 @@ type Scenes = {
   list: ScenesView;
   /** เวลาบนเส้นของวินาทีที่ศูนย์ในไฟล์ (มิลลิวินาที) */
   startMs: number;
+  /** ตั้งจุดเริ่มหรือจุดจบไว้แล้ว มีข้อล้างจุดให้กด */
+  marked: boolean;
   keepWhy: string | null;
   grabWhy: string | null;
 };
@@ -164,6 +167,7 @@ function sceneItems({ scene, posMs, onChapter }: MenuProps, it: Make): CtxItem[]
     // ไอคอนวงเล็บเปิดกับวงเล็บปิดตรงขีดเฟรม บอกจุดเริ่มกับจุดจบของช่วง (BUGS ข้อ 175.92 "ไหน icon")
     it("markIn", L("markIn"), <IcMarkIn />),
     it("markOut", L("markOut"), <IcMarkOut />),
+    ...(scene?.marked ? [it("clearMarks", L("clearMarks"), <IcClose size={15} />)] : []),
     it("keepScene", L("keepScene"), <IcSceneKeep />, scene?.keepWhy),
     {
       id: "scenes",

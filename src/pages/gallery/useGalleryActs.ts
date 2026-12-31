@@ -18,7 +18,6 @@ import { FORMATS, formatOfPath } from "../framegrab/saveFormats";
 import type { CoverImage } from "../poster/PosterPage";
 import type { SceneReq } from "../scene/ScenePage";
 import { isGone, type GalItem, type GalScene, type GalShot } from "./galleryCalc";
-import { sceneReel } from "./galleryReel";
 import { fileUrl, ssOf, tableOf, thumbOf, viewable } from "./galleryThumbs";
 
 /** แคชภาพเต็มแยกตามหน้าที่ใช้ คลังภาพสองคลังกับการ์ดเฟรมที่ชอบในแผงรายละเอียดใช้รอบของตัวเอง ปิดหน้าหนึ่งไม่ล้างแคชของอีกหน้า (BUGS ข้อ 203.57) */
@@ -93,7 +92,8 @@ export function useGalleryActs(o: GalleryGo & { refresh: (m: Movie) => void }, r
 
   /** ที่อยู่ภาพสำหรับดูเต็มจอ · ไฟล์ที่บันทึกที่เปิดได้ใช้ไฟล์นั้น ไม่งั้นถอดภาพเต็มจากหนัง · ฉากได้ภาพเคลื่อนไหววนไป */
   const bigSrc = async (it: GalItem) => {
-    if (it.kind === "scene") return sceneReel(it.scene, "full");
+    // ฉากเล่นจากไฟล์หนัง ภาพนี้ใช้ตอนหาไฟล์หนังไม่เจอ
+    if (it.kind === "scene") return thumbOf(it) ?? "";
     return fileUrl(it) ?? thumbUrl(await fullOf(it, run)) ?? "";
   };
   const bigWhy = (it: GalItem) => {

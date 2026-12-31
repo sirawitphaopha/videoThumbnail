@@ -3,12 +3,12 @@
    แยกจาก src/lib/api.ts ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 · แผนแบ่งไฟล์ขั้น 6.1) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน · ไฟล์อื่น import ผ่าน src/lib/api (index.ts ส่งต่อทุกชื่อ) */
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { inApp } from "./core";
+import { open, save } from "./dialogs";
 
 export const FONT_EXT = ["ttf", "otf", "ttc", "otc"];
 /** เลือกไฟล์ keyframe (ชนิดที่ Aegisub เปิดได้) · ยกเลิก = null */
 export async function pickKeyframes(): Promise<string | null> {
   if (!inApp) return null;
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: false,
     directory: false,
@@ -23,7 +23,6 @@ export async function pickKeyframes(): Promise<string | null> {
 /** เลือกไฟล์ฟอนต์ของซับ ASS (การ์ดฟอนต์ในหน้าเสียงและซับ) */
 export async function pickFonts(): Promise<string[]> {
   if (!inApp) return [];
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: true,
     directory: false,
@@ -122,7 +121,6 @@ export async function pickFile(kind: "movie" | "image" | "media" | "subtitle"): 
   // ตัวตรวจส่งรูปที่จะเลือกผ่าน window.__pickImage โดยไม่เปิดกล่องเลือกไฟล์ (เฉพาะรุ่นทดสอบ)
   const testImage = (window as unknown as { __pickImage?: string | null }).__pickImage;
   if (import.meta.env.DEV && kind === "image" && testImage !== undefined) return testImage;
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: false,
     directory: false,
@@ -149,7 +147,6 @@ export async function pickFile(kind: "movie" | "image" | "media" | "subtitle"): 
 /** เลือกไฟล์เสียงหลายไฟล์เข้าคิวแปลง (หน้ากราฟเสียง) · ไฟล์หนังก็ได้ แปลงแทร็กเสียงแรก · ยกเลิก = [] */
 export async function pickAudioFiles(): Promise<string[]> {
   if (!inApp) return [];
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: true,
     directory: false,
@@ -164,7 +161,6 @@ export async function pickMkvFiles(): Promise<string[]> {
   const w = window as unknown as { __extractFiles?: string[] };
   if (import.meta.env.DEV && w.__extractFiles) return w.__extractFiles;
   if (!inApp) return [];
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: true,
     directory: false,
@@ -177,7 +173,6 @@ export async function pickMkvFiles(): Promise<string[]> {
 /** เลือกไฟล์เสียงหรือซับหลายไฟล์ (หน้าเสียงและซับ) · ยกเลิก = [] */
 export async function pickAddFiles(): Promise<string[]> {
   if (!inApp) return [];
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: true,
     directory: false,
@@ -190,7 +185,6 @@ export async function pickAddFiles(): Promise<string[]> {
 /** กล่องบันทึกไฟล์ของ Windows · ยกเลิก = null */
 export async function pickSave(defaultName: string, ext: string, label: string): Promise<string | null> {
   if (!inApp) return null;
-  const { save } = await import("@tauri-apps/plugin-dialog");
   const r = await save({ defaultPath: defaultName, filters: [{ name: label, extensions: [ext] }] });
   return typeof r === "string" ? r : null;
 }
@@ -203,7 +197,6 @@ export function thumbUrl(path: string | null): string | null {
 /** เลือกโปรแกรมเล่นหนังเอง (หน้าตั้งค่า) · ยกเลิก = null */
 export async function pickExe(): Promise<string | null> {
   if (!inApp) return "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe";
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({
     multiple: false,
     directory: false,
@@ -216,7 +209,6 @@ export async function pickExe(): Promise<string | null> {
 /** กล่องเลือกโฟลเดอร์ของ Windows · ยกเลิก = null */
 export async function pickFolder(title: string): Promise<string | null> {
   if (!inApp) return "D:\\หนัง";
-  const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({ directory: true, multiple: false, title });
   return typeof r === "string" ? r : null;
 }

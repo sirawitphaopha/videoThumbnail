@@ -3,7 +3,7 @@
    ตั้งแล้ว ชื่อเดิมกลายเป็นชื่ออื่น ประวัติ รูป รูปที่เลือกใช้ คนที่ชอบ ย้ายตาม ข้อมูลเรื่องไม่แก้ · ตั้งชื่อเดิมกลับได้ด้วยวิธีเดียวกัน */
 import { useState } from "react";
 import { IbSwap, IbTick } from "../../components/icons";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { javApi, type ActressProfile, type JavMeta } from "../../lib/api";
 import { actressIs, aliasesOf } from "../../lib/actressAlias";
 import { aliasCandidates, type AliasItem, type AliasSrc } from "../../lib/aliasCompare";
@@ -37,7 +37,7 @@ export default function JavMainNames(p: {
   prof: ActressProfile | null;
   javMap: Record<string, JavMeta>;
 }) {
-  const toast = useToast();
+  const { say, said } = useSay();
   const { settings, update } = useSettings();
   const [busy, setBusy] = useState("");
   const inLib = aliasesOf(p.name).map((a) => a.name);
@@ -60,9 +60,9 @@ export default function JavMainNames(p: {
       window.dispatchEvent(new Event(PROFILES_CHANGED));
       window.dispatchEvent(new Event("jav-actress-photos-changed"));
       window.dispatchEvent(new CustomEvent(ACTRESS_SELECT, { detail: it.main }));
-      toast({ kind: "ok", title: `ชื่อหลักเป็น ${it.main} แล้ว`, detail: `${p.name} เป็นชื่ออื่น ย้ายรูป ${moved.length} รูป` });
+      say({ kind: "ok", title: `ชื่อหลักเป็น ${it.main} แล้ว`, detail: `${p.name} เป็นชื่ออื่น ย้ายรูป ${moved.length} รูป` });
     } catch (e) {
-      toast({ kind: "bad", title: "ตั้งชื่อหลักไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ตั้งชื่อหลักไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy("");
     }
@@ -74,6 +74,7 @@ export default function JavMainNames(p: {
       <div className="javact-mainnames-h">
         ชื่ออื่น {items.length} ชื่อ <span>ไม่มีป้ายคือชื่อจาก minnano-av กดตั้งเป็นชื่อหลักได้</span>
       </div>
+      {said}
       {items.map((it) => (
         <div key={it.main} className="javact-mainname" data-jav-main-name={it.main}>
           <span className="javact-mainname-n">

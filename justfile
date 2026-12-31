@@ -21,7 +21,7 @@ test-file *args:
 test-page *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs page {{args}}
 
-# เทสคอมมิต · ก่อน commit ทุกครั้ง ดูทั้งโปรเจกต์ ปิดโปรแกรมก่อน
+# เทสคอมมิต · ย้อนเทสทุกไฟล์ที่เปลี่ยนตั้งแต่รันเทสคอมมิตครั้งล่าสุด รอบเดียว เทสก่อนแล้วค่อย commit · ดูทั้งโปรเจกต์ ปิดโปรแกรมก่อน
 test-commit *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs commit {{args}}
 

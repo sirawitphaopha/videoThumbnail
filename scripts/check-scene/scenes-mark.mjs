@@ -42,19 +42,11 @@ async function marking(t) {
     ต้องอยู่: xAt(line, 240),
   });
   const half = await t.able(WS.keep);
-  t.check("มีแค่จุดเริ่ม จำฉากยังกดไม่ได้และบอกเหตุ", !half.on && half.why.length > 5, half);
+  t.check("มีแค่จุดเริ่มและยังอยู่ภาพเดิม จำฉากยังกดไม่ได้และบอกเหตุ", !half.on && half.why.length > 5, half);
   await t.shot("ตั้งจุดเริ่ม");
   await seek(t, 480);
   await t.one(WS.out).click();
-  t.check(
-    "ครบสองจุดแล้วจำฉากกดได้",
-    await t.until(() => {
-      const e = document.querySelector("[data-ws-keep]");
-      return e && e.getAttribute("aria-disabled") !== "true" && !e.disabled;
-    }),
-  );
-  await t.shot("ครบสองจุด");
-  await t.one(WS.keep).click();
+  // ครบสองจุดเก็บให้เลย ไม่ต้องกดปุ่มเก็บ (BUGS ข้อ 1471)
   const { path, frames, from, to } = await t.sent("scene_add");
   t.same("ส่งเฟรมเริ่มกับเฟรมจบที่ตั้ง", { path, frames }, { path: FILM.path, frames: [240, 480] });
   t.same(
@@ -62,13 +54,16 @@ async function marking(t) {
     [from, to].map((x) => Math.round(x * 1000)),
     [ms(240), ms(481)],
   );
-  const said = await t.text(WS.toast);
-  t.check("แถบบอกผลบอกเวลาเริ่มกับจบ", said.includes("0:10") && said.includes("0:20"), said);
+  const said = await t.eva(() => document.querySelector("[data-ws-toast] .wnote-t")?.title ?? "");
+  t.check("ชี้ข้อความบอกผลแล้วเห็นเวลาเริ่มกับจบ", said.includes("0:10") && said.includes("0:20"), said);
   await t.shot("จำแล้ว");
   t.check(
-    "จำแล้วล้างจุดพร้อมจำฉากถัดไป",
-    (await t.until(() => !document.querySelector("[data-ws-flag]"))) && !(await t.able(WS.keep)).on,
+    "จำแล้วล้างจุดพร้อมจำฉากถัดไป ช่วงเดิมยังเลือกค้างไว้",
+    (await t.until(() => !document.querySelector("[data-ws-flag]"))) &&
+      (await t.eva(() => window.__watch().picked?.a)) === 240,
   );
+  const done = await t.able(WS.keep);
+  t.check("เก็บแล้วปุ่มเก็บฉากกดไม่ได้และบอกเหตุ", !done.on && done.why.length > 5, done);
   t.check("ฉากใหม่ขึ้นบนเส้นเวลาทันที", await t.until(() => document.querySelectorAll("[data-ws-bar]").length === 1));
   await t.one(WS.undo).click();
   t.check(
@@ -82,12 +77,14 @@ async function keys(t) {
   await t.page.keyboard.press("o");
   await seek(t, 720);
   await t.page.keyboard.press("i");
-  const range = await t.eva(() => window.__watch().range);
-  t.same("ตั้งจบก่อนเริ่มด้วยคีย์ O แล้ว I สลับให้เอง", range && [range.a, range.b], [720, 960]);
+  t.same("ตั้งจบก่อนเริ่มด้วยคีย์ O แล้ว I สลับให้เอง", (await t.sent("scene_add")).frames, [720, 960]);
+  await seek(t, 1200);
+  await t.page.keyboard.press("i");
+  await seek(t, 1300);
   const key = /\(([^)]+)\)/.exec((await t.able(WS.keep)).why)?.[1];
   t.check("ปุ่มจำฉากบอกคีย์ลัด", !!key, await t.able(WS.keep));
   if (key) await t.page.keyboard.press(key.length === 1 ? key.toLowerCase() : key);
-  t.same("คีย์ลัดจำฉากได้", (await t.sent("scene_add")).frames, [720, 960]);
+  t.same("ตั้งจุดเริ่มอย่างเดียว คีย์ลัดเก็บถึงภาพที่เห็น", (await t.sent("scene_add", 2)).frames, [1200, 1300]);
 }
 
 async function longScene(t) {
@@ -95,10 +92,9 @@ async function longScene(t) {
   await t.page.keyboard.press("i");
   await seek(t, 3000);
   await t.page.keyboard.press("o");
-  const grab = await t.able("[data-wgrab]");
-  t.check("ช่วงยาวเกิน 10 วินาที แตกเฟรมกดไม่ได้และบอกเพดาน", !grab.on && grab.why.includes("10"), grab);
-  await t.one(WS.keep).click();
   t.same("จำฉากยาวสองนาทีได้เต็มช่วง", (await t.sent("scene_add")).frames, [100, 3000]);
+  const grab = await t.able("[data-wgrab]");
+  t.check("ช่วงยาวเกิน 10 วินาที แตกเฟรมถามช่วงใหม่ ไม่แตกทั้งช่วง", grab.on && grab.why.includes("ถามช่วงเวลา"), grab);
 }
 
 async function bars(t) {
@@ -161,7 +157,6 @@ async function hidden(t) {
   await t.page.keyboard.press("i");
   await seek(t, 300);
   await t.page.keyboard.press("o");
-  await t.one(WS.keep).click();
   t.same("ปิดแถบแล้วยังจำฉากได้", (await t.sent("scene_add")).frames, [240, 300]);
 }
 
@@ -237,7 +232,6 @@ async function failing(t) {
   await t.page.keyboard.press("i");
   await seek(t, 300);
   await t.page.keyboard.press("o");
-  await t.one(WS.keep).click();
   await t.sent("scene_add");
   t.check("จำไม่สำเร็จแล้วบอกเหตุผล", await t.until(() => document.body.innerText.includes("เขียนไฟล์ไม่ได้")));
   t.check("จุดที่ตั้งไว้ยังอยู่ให้ลองใหม่", await t.eva(() => !!window.__watch().range));
@@ -293,39 +287,6 @@ const slowTable = () => {
 };
 const noMarks = () => localStorage.setItem("movieShelf.watchPrefs", JSON.stringify({ sceneMarks: false }));
 
-/** จำฉากแล้วบอกท่าได้ตรงนั้น ไม่ต้องไปหน้าฉาก (BUGS ข้อ 1230) */
-async function posing(t) {
-  const keep = async (a, b) => {
-    await seek(t, a);
-    await t.one(WS.in).click();
-    await seek(t, b);
-    await t.one(WS.out).click();
-    await t.one(WS.keep).click();
-  };
-  await keep(240, 480);
-  await t.one("[data-ws-pose]").click();
-  const menu = await t.box("[data-sp-menu]"),
-    bar = await t.box(WS.toast);
-  t.check("เมนูท่าอยู่ในจอ ไม่ทับแถบบอกผล", menu.y >= 0 && menu.y + menu.height <= bar.y + 1, { menu, bar });
-  t.check("มีครบทุกท่า", (await t.count("[data-sp-menu] .sp-pose")) === 17);
-  await t.shot(`เลือกท่า-${t.width}-${t.tone ?? "สว่าง"}`);
-  await t.one('[data-sp-option="Lotus"]').click();
-  t.same("บันทึกท่าลงฉากที่เพิ่งจำ", (await t.sent("scene_set")).change, { poses: ["Lotus"] });
-  t.check("แถบบอกท่าที่เลือก", await t.until(() => /ท่า Lotus/.test(document.querySelector("[data-ws-toast]")?.innerText)));
-  await t.shot(`เลือกท่าแล้ว-${t.width}-${t.tone ?? "สว่าง"}`);
-  await t.one(WS.undo).click();
-  t.check("เลิกทำแล้วฉากหาย", await t.until(() => !window.__scene.list().length));
-}
-async function noPose(t) {
-  await seek(t, 240);
-  await t.one(WS.in).click();
-  await seek(t, 480);
-  await t.one(WS.out).click();
-  await t.one(WS.keep).click();
-  await t.one(WS.toast).waitFor();
-  t.same("หนังทั่วไปไม่มีปุ่มเลือกท่า", await t.count("[data-ws-pose]"), 0);
-}
-
 export const markScenes = [
   { name: "ตั้งจุดแล้วจำ", run: marking },
   { name: "คีย์ลัด", run: keys },
@@ -334,9 +295,6 @@ export const markScenes = [
   { name: "ปิดแถบ", sim: { scenes: kinds() }, before: noMarks, run: hidden },
   { name: "เมนูคลิกขวา", sim: { scenes: kinds() }, run: menu },
   { name: "เมนูยาว", many: 60, run: longMenu },
-  { name: "เลือกท่า", sim: { adult: true }, run: posing },
-  { name: "เลือกท่า 2K มืด", sim: { adult: true }, size: [2560, 1440], tone: "night", run: posing },
-  { name: "หนังทั่วไปไม่มีท่า", run: noPose },
   { name: "จำไม่สำเร็จ", sim: { fails: FAIL }, run: failing },
   { name: "รอตารางเฟรม", before: slowTable, run: waiting },
   { name: "หน้าตา 1280", sim: { scenes: kinds() }, run: layout },

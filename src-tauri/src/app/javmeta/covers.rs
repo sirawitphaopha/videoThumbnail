@@ -82,6 +82,9 @@ pub struct CoverRec {
     pub by_user: bool,
     pub ask_over: bool,
     pub kept: bool,
+    /// ภาพเล็กที่ทำไว้ตั้งแต่ตอนดึง กดบันทึกแล้วขึ้นชั้นได้เลย (covers_many.rs BUGS ข้อ 1444)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ready: Vec<super::covers_many::ReadyCover>,
 }
 
 pub(super) fn now() -> u64 {

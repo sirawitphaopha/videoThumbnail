@@ -1,6 +1,6 @@
 /* เปลี่ยนหน้าทั้งโปรแกรม หน้าไหนเปิดอยู่ ส่งไฟล์อะไรไปให้หน้าถัดไป ปุ่มกลับพาไปไหน · แยกจาก App.tsx (BUGS ข้อ 1038.3)
    ใช้ตัวเดียวใน App.tsx แล้วส่งก้อนที่คืนให้ components/AppPages.tsx */
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { Page } from "../components/Sidebar";
 import type { CheckReq } from "../pages/check/CheckPage";
 import { useGrabNav } from "../pages/framegrab/useGrabNav";
@@ -12,11 +12,17 @@ import { useSettings } from "./settings";
 import { usePageTrail } from "./usePageTrail";
 import { useMakeNav } from "./useMakeNav";
 import { useShelfCounts } from "./useShelfCounts";
+import { sitAt } from "./watchJob";
 
 export type AppNav = ReturnType<typeof useAppNav>;
 export function useAppNav() {
   const { settings } = useSettings();
-  const [page, setPage] = useState<Page>("shelf");
+  const [page, show] = useState<Page>("shelf");
+  /** ทุกทางที่เปลี่ยนหน้าผ่านตัวนี้ หน้าติดแท็กได้หนังของมันเอง หน้าอื่นได้หนังของหน้าดูหนัง (BUGS ข้อ 1474) */
+  const setPage = useCallback((to: Page) => {
+    sitAt(to === "tagging" ? "tagging" : "watch");
+    show(to);
+  }, []);
   const poster = usePosterNav(page, setPage);
   const trail = usePageTrail(page, setPage);
   /** หน้า encode ฉาก เทียบเฟรม */

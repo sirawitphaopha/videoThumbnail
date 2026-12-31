@@ -31,10 +31,12 @@ const picked = async () => {
 };
 const rowPick = (i) => `[data-jav-row="${i}"] [data-jav-pick]`;
 const shot = async (name) => SHOT && (await c.shot(`${SHOT}/${name}.png`, "[role=dialog]:has([data-jav-batch-wrap])"));
-/** ข้อมูลหนังทุกเรื่องในคลัง ไว้เทียบว่าของเดิมไม่เปลี่ยน */
+/** ลายนิ้วมือข้อมูลของหนังทุกเรื่องในคลัง ไว้เทียบว่าของเดิมไม่เปลี่ยน · ทั้งก้อนเกิน 4 MB สายขาด (BUGS ข้อ 1496) */
 const metas = () =>
   ev(
-    `window.__TAURI_INTERNALS__.invoke("jav_meta_list").then((l) => Object.fromEntries(l.map((m) => [m.movieId, JSON.stringify(m)])))`,
+    `(async () => { const l = await window.__TAURI_INTERNALS__.invoke("jav_meta_list"), out = {}; for (const m of l) {
+      const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(JSON.stringify(m)));
+      out[m.movieId] = btoa(String.fromCharCode(...new Uint8Array(h))); } return out; })()`,
   );
 /** ช่วงที่จอไม่ได้วาดนานสุด นับตั้งแต่เริ่มจับ */
 const watchGap = () =>
@@ -204,7 +206,7 @@ try {
     const t0 = Date.now(),
       work = await load(6000);
     await shot("กำลังดึง");
-    await until(`!document.querySelector("[data-jav-stop]")`, 60000, 200);
+    await until(`!document.querySelector("[data-jav-pause]")`, 60000, 200);
     const secs = (Date.now() - t0) / 1000,
       shown = await ev("clearInterval(window.__seenT); [...window.__seen]");
     check(

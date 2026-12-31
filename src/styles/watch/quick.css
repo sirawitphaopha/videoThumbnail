@@ -1,0 +1,262 @@
+/* ปุ่มเลือกฉาก ท่า และเสร็จในแถบล่างของหน้าดูหนัง กับรายการที่กาง (pages/watch/QuickTags.tsx BUGS ข้อ 1458) */
+/* ตั้งจุดแล้ว ปุ่มที่เก็บได้ขอบเข้มขึ้น เห็นว่าทำอะไรต่อ */
+.wqk-as {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--txt2);
+}
+.wqk.ready .wqk-as {
+  color: var(--accent-ink);
+}
+.wqk.ready .wqk-btn:not([aria-disabled="true"]) {
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+}
+.sp-short {
+  padding-top: 7px;
+}
+.sp-word.off,
+.sp-word.off:hover {
+  border: 1px solid var(--line);
+  background: var(--win);
+  color: var(--txt);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wqk-n {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+}
+.wqk-row {
+  --spot: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 9px;
+}
+.wqk-row > button {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--txt);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wqk-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  padding: 5px 8px;
+  line-height: 1.45;
+}
+.wqk-row > button:first-child:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.wqk-row.on > button:first-child {
+  background: var(--accent-soft);
+}
+.wqk-row span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wqk-row b {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wqk-row small {
+  font-size: 12px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+/* หลายอย่างในช่วงเดียวกัน ป้ายอยู่ใต้เวลา ตรงแนวกับตัวหนังสือ */
+.wqk-row:has(.wqk-item) {
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+}
+.wqk-items {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-left: 44px;
+}
+.wqk-items:empty {
+  display: none;
+}
+.wqk-row .wqk-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 3px 1px 9px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+}
+.wqk-item button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.wqk-item button:hover {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.wqk-ic {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--spot) 28%, var(--win));
+  color: var(--txt);
+}
+.wqk-ic.pin {
+  background: var(--btn-b);
+  color: white;
+}
+.wqk-row > .wqk-drop {
+  flex: none;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--txt2);
+}
+.wqk-row > .wqk-drop:hover {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.wqk-none {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.wqk-none span {
+  color: var(--txt2);
+}
+
+/* ขีดแบ่งกลุ่มปุ่มที่คนละงาน ตั้งจุดฉาก ติดท่ากับฉากเสร็จ แตกเฟรม และเสียงกับเต็มจอ (BUGS ข้อ 1460) */
+[data-watch] .wrow > .wgrp + .wgrp::before {
+  content: "";
+  align-self: center;
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin-right: 6px;
+  background: color-mix(in srgb, var(--txt2) 38%, var(--win));
+}
+/* แถวปุ่มแคบลงแล้วตัดของที่ดูจากที่อื่นได้ก่อน คำบนปุ่มฉาก เวลาเต็มของช่วง เฟรมตก คำบนปุ่มเลือกช่วง เลขเฟรม · ทุกปุ่มมีคำบอกตอนชี้
+   ต่อจากขั้นใน watch.css · ตรวจทุกความกว้างด้วย scripts/check-quick-tags-live.mjs */
+@container wbar (max-width: 2080px) {
+  [data-watch] .wrow .wsc-word {
+    display: none;
+  }
+  [data-watch] .wrow .wsc-btn {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+  /* เหลือแต่ไอคอน จำนวนเป็นเลขเล็กมุมปุ่ม */
+  [data-watch] .wrow .wqk-n {
+    position: absolute;
+    top: -6px;
+    right: -5px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: white;
+    font-size: 10.5px;
+    line-height: 16px;
+    text-align: center;
+  }
+}
+@container wbar (max-width: 1790px) {
+  [data-watch] .wrow .wrlong {
+    display: none;
+  }
+}
+@container wbar (max-width: 1640px) {
+  [data-watch] .wrow .wdrop {
+    display: none;
+  }
+}
+@container wbar (max-width: 1560px) {
+  [data-watch] .wrow .wword {
+    display: none;
+  }
+  [data-watch] .wrow .btn-sm:has(> .wword) {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+}
+@container wbar (max-width: 1360px) {
+  [data-watch] .wrow .wfno {
+    display: none;
+  }
+}
+/* จอเล็กเหลือแต่ไอคอน อยู่ครบทุกปุ่ม ไม่ซ่อนปุ่มไหน ยิ่งแคบไอคอนยิ่งชิดกัน */
+@container wbar (max-width: 1230px) {
+  [data-watch] .wrow .wgrp :is(.btn-icon, .btn-sm) {
+    width: 29px;
+    height: 32px;
+  }
+}
+@container wbar (max-width: 1082px) {
+  [data-watch] .wrow {
+    gap: 5px;
+  }
+  [data-watch] .wrow .wgrp {
+    gap: 2px;
+  }
+  [data-watch] .wrow .wgrp :is(.btn-icon, .btn-sm) {
+    width: 27px;
+  }
+  [data-watch] .wrow .gp-vol input.wvol {
+    width: 44px;
+  }
+}
+@container wbar (max-width: 982px) {
+  [data-watch] .wrow .wtime > :not(:first-child) {
+    display: none;
+  }
+}
+/* หน้าต่างเล็กสุดตอนเมนูซ้ายกางอยู่ ความยาวฉากดูได้ตอนชี้กากบาท ธงบนเส้นเวลาบอกจุดที่ตั้งแล้ว */
+@container wbar (max-width: 940px) {
+  [data-watch] .wrow .wrinfo {
+    display: none;
+  }
+}
+@container wbar (max-width: 830px) {
+  [data-watch] .wrow {
+    gap: 3px;
+  }
+  [data-watch] .wrow > .wgrp + .wgrp::before {
+    margin-right: 0;
+  }
+  [data-watch] .wrow .gp-vol input.wvol {
+    width: 28px;
+  }
+}

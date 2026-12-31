@@ -4,6 +4,8 @@ import { memo, useMemo, useRef, useState } from "react";
 import { IcChevronDown } from "../../components/icons";
 import { IcAct, IcPose } from "../../components/icons/scene";
 import InfoTip from "../../components/InfoTip";
+import ActPick from "../../components/tagmenu/ActPick";
+import PosePick from "../../components/tagmenu/PosePick";
 import type { TagSpan } from "../../lib/api";
 import { mainPose } from "../../lib/scene/adultTags";
 import type { Frames } from "../../lib/scene/strip";
@@ -11,9 +13,6 @@ import { framesIn, sameFrames } from "../../lib/tagging/spans";
 import { tip } from "../../lib/tips";
 import type { Framerate } from "../../lib/vidFrames";
 import { useSize } from "../scene/useStripBox";
-import ActPick from "./ActPick";
-import PoseHelp from "./PoseHelp";
-import PosePick from "./PosePick";
 import SpanBar from "./SpanBar";
 import { Cast, Forms } from "./SpanMore";
 import type { Star } from "./useFilmCast";
@@ -49,7 +48,6 @@ export default memo(function TagPanel({ spans, cur, range, fr, why, film, play, 
     // เห็นท่ากับการกระทำพร้อมกัน
     both = wide || height >= HIGH,
     [kept, setKept] = useState(actsKept),
-    [help, setHelp] = useState(false),
     open = kept ?? both,
     noPick = why ?? (range ? null : "เลือกช่วงก่อน ลากบนเส้นเวลาหรือแผนที่ภาพ หรือกดปุ่มเริ่มกับจบ"),
     now = cur?.kind === "pose" ? mainPose(cur.name) : null,
@@ -81,11 +79,7 @@ export default memo(function TagPanel({ spans, cur, range, fr, why, film, play, 
       <IcChevronDown size={14} />
     </button>
   );
-  const poses = help ? (
-      <PoseHelp now={now} why={noPick} onPick={acts.pose} onClose={() => setHelp(false)} />
-    ) : (
-      <PosePick now={now} why={noPick} onPick={acts.pose} onHelp={() => setHelp(true)} about={!both} />
-    ),
+  const poses = <PosePick now={now} why={noPick} onPick={acts.pose} about={!both} />,
     list = <ActPick have={have} why={noPick} onPick={acts.act} />;
   return (
     <aside

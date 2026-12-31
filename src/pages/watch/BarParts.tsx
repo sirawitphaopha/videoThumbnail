@@ -1,5 +1,5 @@
 /* กลุ่มปุ่มในแถบล่างของหน้าดูหนัง แยกจาก PlayerBar.tsx ตามตัวเฝ้าขนาดไฟล์ (BUGS ข้อ 1112 · กฎแบ่งไฟล์ ข้อ 173)
-   PlayGroup เล่น เดินทีละเฟรม เวลา ไปจุดเปลี่ยนฉาก · RangeInfo ช่วงที่ตั้งไว้ · SceneGroup ตั้งจุดกับจำฉาก
+   PlayGroup เล่น เดินทีละเฟรม เวลา ไปจุดเปลี่ยนฉาก · RangeInfo ช่วงที่ตั้งไว้ · SceneGroup ตั้งจุด (เก็บเป็นอะไรอยู่ QuickTags.tsx)
    RangeGroup เลือกช่วงกับแตกเฟรม · SoundGroup ความดังกับเต็มจอ */
 import InfoTip from "../../components/InfoTip";
 import {
@@ -14,6 +14,8 @@ import {
   IcExpand,
   IcFrames,
 } from "../../components/icons";
+import { IcPose } from "../../components/icons/scene";
+import { IcByList, IcFinish } from "../../components/icons/tagging";
 import { IcMarkIn, IcMarkOut, IcSceneKeep } from "../../components/icons/watch";
 import { FixedTime } from "../../components/ui";
 import type { Tip } from "../../lib/codecAdv";
@@ -23,9 +25,9 @@ import { useVolumeWheel } from "../../lib/useVolumeWheel";
 import type { Framerate } from "../../lib/vidFrames";
 import { setRange, setRangeMode, setVolume, type WatchSt } from "../../lib/watchJob";
 import { clock } from "../framegrab/grabCalc";
-import { grabWhy, lengthText, type Side } from "./sceneMarkCalc";
+import { grabRange, grabWhy, hasMark, lengthText, type Side } from "./sceneMarkCalc";
 import { NextBtn, SkipBtn, SpeedBtn, SpeedNow } from "./JumpBtns";
-import { keepWhy } from "./useSceneKeep";
+import type { NextFilm } from "./nextFile";
 import type { WatchCtx } from "./useWatch";
 
 const DROP_TIP: Tip = tip("PlayerBar.DROP_TIP");
@@ -35,6 +37,16 @@ const rangeTip = (): Tip =>
     markOut: keyLabel("watch.mark-out"),
     keep: keyLabel("watch.scene-keep"),
   });
+/** เรียงตามหัวข้อในกล่อง ไอคอนเดียวกับบนปุ่ม */
+const RANGE_ICONS = [
+  <IcMarkIn key="mark" />,
+  <IcSceneKeep key="keep" />,
+  <IcPose key="pose" size={15} />,
+  <IcFinish key="finish" size={15} />,
+  <IcByList key="list" size={15} />,
+  <IbRange key="range" />,
+  <IcFrames key="grab" size={15} />,
+];
 /** ชื่อปุ่มกับคีย์ลัดในวงเล็บ ไม่ได้ตั้งคีย์ไว้ไม่มีวงเล็บ */
 const withKey = (name: string, id: string) => (keyLabel(id) ? `${name} (${keyLabel(id)})` : name);
 /** กดด้วยเมาส์แล้วโฟกัสไม่ย้ายมาที่ปุ่ม ไม่งั้นกด Space หยุดหนังแล้วปุ่มนี้ทำงานซ้ำ จุดที่ตั้งไว้เลื่อน */
@@ -46,6 +58,7 @@ export function PlayGroup({
   durMs,
   noTable,
   precise,
+  saved,
   onJump,
   next,
   onNext,
@@ -54,14 +67,20 @@ export function PlayGroup({
   durMs: number;
   noTable?: string;
   precise: boolean;
+  /** เก็บไว้กี่ช่วง ยังไม่มีเลย ปุ่มไปตามจุดที่ภาพเปลี่ยน */
+  saved: number;
   onJump: (d: 1 | -1) => void;
-  /** หนังเรื่องถัดไปในโฟลเดอร์ (nextFile.ts) */
-  next: string | null | undefined;
+  /** หนังเรื่องถัดไป (nextFile.ts) */
+  next: NextFilm | null | undefined;
   onNext: () => void;
 }) {
   const { w, frame, ready, step, toggle } = pg,
     wait = ready ? undefined : "กำลังเปิดหนัง รอสักครู่",
     playName = w.playing ? "หยุดชั่วคราว" : "เล่น";
+  const stepTitle = (name: string, id: string) =>
+    noTable ??
+    withKey(name, id) +
+      (saved ? " ที่เก็บไว้" : ` เรื่องนี้ยังไม่ได้เก็บฉาก จึงไปตามจุดที่ภาพเปลี่ยนจาก${precise ? "การหาแบบละเอียด" : " keyframe"}`);
   return (
     <div className="wgrp">
       {/* ปุ่มเดินหนังทั้งหมดอยู่ด้วยกัน ปุ่มเล่นอยู่กลาง ยิ่งไกลยิ่งข้ามไกล (BUGS ข้อ 1258 "เอาไปใส่ด้วยกันสิ") */}
@@ -71,10 +90,7 @@ export function PlayGroup({
         aria-disabled={!!noTable || undefined}
         onClick={() => onJump(-1)}
         aria-label="ไปฉากก่อนหน้า"
-        title={
-          noTable ??
-          `${withKey("ไปฉากก่อนหน้า", "watch.scene-prev")} จุดเปลี่ยนฉากจาก${precise ? "การหาแบบละเอียด" : " keyframe ในตัวหนัง"}`
-        }
+        title={stepTitle("ไปฉากก่อนหน้า", "watch.scene-prev")}
         data-wscene="-1"
       >
         <IbJumpStart />
@@ -120,7 +136,7 @@ export function PlayGroup({
         aria-disabled={!!noTable || undefined}
         onClick={() => onJump(1)}
         aria-label="ไปฉากถัดไป"
-        title={noTable ?? withKey("ไปฉากถัดไป", "watch.scene-next")}
+        title={stepTitle("ไปฉากถัดไป", "watch.scene-next")}
         data-wscene="1"
       >
         <IbJumpEnd />
@@ -145,18 +161,28 @@ export function PlayGroup({
   );
 }
 
-/** ช่วงที่ตั้งไว้ หรือจุดเดียวที่ตั้งแล้วกับความยาวจนถึงภาพที่ดูอยู่ · อยู่ในแถวปุ่ม ไม่กินแถวของตัวเอง (BUGS ข้อ 175.56 "เอาคำบรรยายไปไว้ที่อื่น กินที่")
+/** ช่วงที่ตั้งไว้ ช่วงที่เลือกค้างไว้ หรือจุดเดียวที่ตั้งแล้วกับความยาวจนถึงภาพที่ดูอยู่ · อยู่ในแถวปุ่ม ไม่กินแถวของตัวเอง (BUGS ข้อ 175.56 "เอาคำบรรยายไปไว้ที่อื่น กินที่")
     แถวแคบเหลือแค่ความยาว (.wrlong ซ่อน) เวลาเต็มดูได้ตอนชี้ */
 export function RangeInfo({ w, fr }: { w: WatchSt; fr: Framerate }) {
-  const { range, edge, posMs } = w;
+  const { edge, posMs } = w,
+    held = !w.range && !edge ? w.picked : null,
+    range = w.range ?? held;
   if (!range && !edge) return null;
   const at = edge ? fr.timeAt(edge.side === "a" ? edge.n : edge.n + 1) : 0,
     [from, to] = range ? [fr.timeAt(range.a), fr.timeAt(range.b + 1)] : [Math.min(at, posMs), Math.max(at, posMs)],
-    where = range ? `ช่วง ${clock(from)} ถึง ${clock(to)}` : `ฉาก${edge?.side === "a" ? "เริ่ม" : "จบ"} ${clock(at)}`,
+    where = held
+      ? `เลือกอยู่ ${clock(from, false)} ถึง ${clock(to, false)}`
+      : range
+        ? `ช่วง ${clock(from)} ถึง ${clock(to)}`
+        : `ฉาก${edge?.side === "a" ? "เริ่ม" : "จบ"} ${clock(at)}`,
     long = `ยาว ${lengthText(to - from)}`;
   return (
     <span className="wrbox">
-      <span className="small wrinfo" title={`${where} ${long}`} data-wrangeinfo={range ? "1" : edge?.side}>
+      <span
+        className="small wrinfo"
+        title={`${where} ${long}`}
+        data-wrangeinfo={held ? "picked" : range ? "1" : edge?.side}
+      >
         <span className="wrlong">{where} </span>
         {long}
       </span>
@@ -165,8 +191,8 @@ export function RangeInfo({ w, fr }: { w: WatchSt; fr: Framerate }) {
         className="btn btn-ghost btn-icon wrclear"
         onMouseDown={keepFocus}
         onClick={() => setRange(null)}
-        aria-label="ล้างจุดเริ่มกับจุดจบ"
-        title="ล้างจุดเริ่มกับจุดจบที่ตั้งไว้"
+        aria-label={held ? "เลิกเลือกช่วงนี้" : "ล้างจุดเริ่มกับจุดจบ"}
+        title={held ? `เลิกเลือกช่วงนี้ ${long} ที่เก็บไว้ยังอยู่` : `ล้างจุดเริ่มกับจุดจบที่ตั้งไว้ ${long}`}
         data-ws-clear
       >
         <IcClose size={13} />
@@ -175,55 +201,50 @@ export function RangeInfo({ w, fr }: { w: WatchSt; fr: Framerate }) {
   );
 }
 
-/** เริ่มฉาก จบฉาก จำฉาก · แถวแคบเหลือแต่ไอคอน */
+/** เริ่มฉาก จบฉาก · จุดที่ตั้งไว้แล้วปุ่มติดสี กดซ้ำเอาออก คีย์ลัดยังย้ายจุด (BUGS ข้อ 1456) · แถวแคบเหลือแต่ไอคอน */
 export function SceneGroup({
   w,
   noTable,
   onMark,
-  onKeep,
+  onDrop,
 }: {
   w: WatchSt;
   noTable?: string;
   onMark: (side: Side) => void;
-  onKeep: () => void;
+  onDrop: (side: Side) => void;
 }) {
-  const why = noTable ?? keepWhy(w);
-  const markBtn = (side: Side, name: string, tail: string, icon: React.ReactNode, id: string) => (
-    <button
-      type="button"
-      className={"btn btn-ghost btn-sm wsc-btn wneed" + (w.edge?.side === side ? " on" : "")}
-      aria-disabled={!!noTable || undefined}
-      onMouseDown={keepFocus}
-      onClick={() => {
-        if (!noTable) onMark(side);
-      }}
-      aria-label={name}
-      title={noTable ?? `${withKey(name, id)} ${tail}`}
-      {...{ [side === "a" ? "data-ws-in" : "data-ws-out"]: "" }}
-    >
-      {icon}
-      <span className="wsc-word">{name}</span>
-    </button>
-  );
-  return (
-    <div className="wgrp">
-      {markBtn("a", "เริ่มฉาก", "ตรงภาพที่เห็นอยู่", <IcMarkIn />, "watch.mark-in")}
-      {markBtn("b", "จบฉาก", "ตรงภาพที่เห็นอยู่", <IcMarkOut />, "watch.mark-out")}
+  const markBtn = (side: Side, name: string, icon: React.ReactNode, id: string) => {
+    const on = hasMark(w, side),
+      point = side === "a" ? "จุดเริ่มฉาก" : "จุดจบฉาก",
+      move = keyLabel(id) ? ` หรือกด ${keyLabel(id)} เพื่อย้ายมาที่ภาพนี้` : "";
+    return (
       <button
         type="button"
-        className={`btn btn-sm wsc-btn ${why ? "btn-ghost" : "btn-main"}`}
-        aria-disabled={!!why || undefined}
+        className={"btn btn-ghost btn-sm wsc-btn wneed" + (on ? " on" : "")}
+        aria-disabled={!!noTable || undefined}
+        aria-pressed={on}
         onMouseDown={keepFocus}
         onClick={() => {
-          if (!why) onKeep();
+          if (!noTable) (on ? onDrop : onMark)(side);
         }}
-        aria-label="จำฉาก"
-        title={why ?? `${withKey("จำฉาก", "watch.scene-keep")} เก็บช่วงเวลานี้ไว้กลับมาดู`}
-        data-ws-keep
+        aria-label={name}
+        title={
+          noTable ??
+          (on
+            ? `กดอีกครั้งเพื่อเอา${point}ออก${move}`
+            : `${withKey(name, id)} ตรงภาพที่เห็นอยู่${w.edge && !on ? " แล้วเก็บเป็นฉากให้เลย" : ""}`)
+        }
+        {...{ [side === "a" ? "data-ws-in" : "data-ws-out"]: "" }}
       >
-        <IcSceneKeep />
-        <span className="wsc-word">จำฉาก</span>
+        {icon}
+        <span className="wsc-word">{name}</span>
       </button>
+    );
+  };
+  return (
+    <div className="wgrp">
+      {markBtn("a", "เริ่มฉาก", <IcMarkIn />, "watch.mark-in")}
+      {markBtn("b", "จบฉาก", <IcMarkOut />, "watch.mark-out")}
     </div>
   );
 }
@@ -239,9 +260,10 @@ export function RangeGroup({
   noTable?: string;
   onGrab: () => void;
 }) {
-  const why = grabWhy(fr, w.range);
+  const range = grabRange(fr, w),
+    why = grabWhy(fr, range);
   return (
-    <div className="wgrp">
+    <div className="wgrp wrange">
       <button
         type="button"
         className={"btn btn-ghost btn-sm wneed" + (w.rangeMode ? " on" : "")}
@@ -257,7 +279,6 @@ export function RangeGroup({
         <IbRange />
         <span className="wword">เลือกช่วง</span>
       </button>
-      <InfoTip title="จำฉากกับเลือกช่วง" tip={rangeTip()} />
       <button
         type="button"
         className="btn btn-ghost btn-sm wgrab"
@@ -266,12 +287,14 @@ export function RangeGroup({
           if (!why) onGrab();
         }}
         aria-label="แตกเฟรม"
-        title={why ?? (w.range ? "แตกทุกเฟรมในช่วงที่เลือกแล้วไปหน้าเฟรม" : "ยังไม่ได้เลือกช่วง กดแล้วโปรแกรมจะถามช่วงเวลาก่อน")}
+        title={why ?? (range ? "แตกทุกเฟรมในช่วงที่เลือกแล้วไปหน้าเฟรม" : "ยังไม่ได้เลือกช่วง กดแล้วโปรแกรมจะถามช่วงเวลาก่อน")}
         data-wgrab
       >
         <IcFrames size={15} />
         <span className="wword">แตกเฟรม</span>
       </button>
+      {/* ปุ่มเดียวอธิบายครบตั้งแต่เริ่มฉากถึงแตกเฟรม (BUGS ข้อ 1460) */}
+      <InfoTip title="ปุ่มฉากและแตกเฟรม" tip={rangeTip()} icons={RANGE_ICONS} />
     </div>
   );
 }

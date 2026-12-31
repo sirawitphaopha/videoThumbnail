@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, type RefObject } from "react";
 import type { SavedScene } from "../../lib/api";
 import { lineFrames, type LineSpan } from "../../lib/scene/lineCalc";
 import { around, type Frames } from "../../lib/scene/strip";
+import { getWatch } from "../../lib/watchJob";
 import { framesOf, sceneNear } from "./sceneCalc";
 import type { Want } from "./useSubject";
 import type { Stage } from "./useStage";
@@ -23,6 +24,8 @@ type ArrivalIn = {
   view: View;
   wantRef: RefObject<Want | null>;
   reload: () => Promise<void>;
+  /** มีฉากที่เลือกอยู่ */
+  chosen: boolean;
   setSel: (id: string | null) => void;
   setDraft: (r: Frames | null) => void;
   onAnim: (s: SavedScene) => void;
@@ -68,14 +71,17 @@ export function useArrival(p: ArrivalIn) {
   };
 
   // ไปดูหนังต่อแล้วกลับมาที่เวลาอื่น เลือกฉากที่ดูอยู่ใหม่ รวมฉากที่เพิ่งจำจากหน้านั้น
-  const left = useRef<number | null>(null),
+  const left = useRef<string | null>(null),
+    /** ภาพกับช่วงที่เลือกค้างไว้ เปลี่ยนอย่างไหนก็เลือกฉากใหม่ */
+    seen = `${frame} ${w.picked?.a} ${w.picked?.b}`,
     [, look] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!active) {
-      left.current = frame;
+      left.current = seen;
       return;
     }
-    if (left.current === null || left.current === frame || draft) return;
+    // ฉากที่เลือกไว้ถูกลบระหว่างไม่อยู่ เลือกใหม่แม้กลับมาที่ภาพเดิม (BUGS ข้อ 1492)
+    if (left.current === null || (left.current === seen && p.chosen) || draft) return;
     let live = true;
     void p.reload().then(() => {
       if (!live) return;
@@ -110,7 +116,9 @@ export function useArrival(p: ArrivalIn) {
       return;
     }
     if (want?.line && openLine(want.line)) return;
-    const s = sceneNear(items, frame);
+    // ช่วงที่เลือกค้างไว้จากหน้าดูหนังก่อน (BUGS ข้อ 1472)
+    const { picked } = getWatch(),
+      s = items.find((x) => x.frames[0] === picked?.a && x.frames[1] === picked.b) ?? sceneNear(items, frame);
     setSel(s?.id ?? null);
     if (!s) return view.all();
     const seen = around(framesOf(s), count),

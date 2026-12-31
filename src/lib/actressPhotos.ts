@@ -94,10 +94,14 @@ export async function pickCastPhotos(
   photos: Record<string, string> | undefined,
 ): Promise<Record<string, string> | null> {
   let next = photos;
-  for (const name of new Set(casts.map((a) => a.name.trim()).filter(Boolean))) {
-    if (getActressPhoto(next, name)) continue;
-    const [first] = await javApi.actressPhotoList(name).catch(() => [] as string[]);
-    if (first) next = withActressPhoto(next, name, first);
+  const names = [...new Set(casts.map((a) => a.name.trim()).filter(Boolean))].filter(
+    (n) => !getActressPhoto(photos, n),
+  );
+  const lists = await Promise.all(names.map((n) => javApi.actressPhotoList(n).catch(() => [] as string[])));
+  for (const [i, name] of names.entries()) {
+    const first = lists[i]?.[0];
+    // ชื่ออื่นของคนเดียวกันได้รูปไปแล้วในรอบนี้ ไม่ตั้งซ้ำ
+    if (first && !getActressPhoto(next, name)) next = withActressPhoto(next, name, first);
   }
   return next && next !== photos ? next : null;
 }

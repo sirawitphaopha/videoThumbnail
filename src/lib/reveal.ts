@@ -18,6 +18,19 @@ const DOWN = 110;
 /** ชั้นวาดการ์ดบนจอครบในไม่กี่รอบแรกหลังเลขเปลี่ยน การ์ดที่ตามมาในช่วงนี้นับรอบเดียวกัน */
 const WAVE_MS = 120;
 
+/** เรื่องที่เพิ่งได้ปก ให้ลอยขึ้นใหม่แม้เคยเห็นการ์ดแล้ว เล่นเฉพาะที่อยู่บนจอ (BUGS ข้อ 1441.4) */
+const again = new Set<string>();
+/** รอปกมาถึงได้นานเท่านี้ บันทึกหลายร้อยเรื่องที่ยังไม่ได้ย่อรูปใช้เวลาราวครึ่งนาที */
+const AGAIN_MS = 60_000;
+let forget = 0;
+export function raise(ids: string[]) {
+  for (const id of ids) again.add(id);
+  window.clearTimeout(forget);
+  forget = window.setTimeout(() => again.clear(), AGAIN_MS);
+}
+
+/** การ์ดมีรูปปกแล้ว ไม่ใช่กรอบว่าง */
+const filled = (b: HTMLElement) => !!b.querySelector("img");
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function rise(book: Element, delay: number) {
@@ -58,7 +71,11 @@ export function useReveal(root: RefObject<HTMLElement | null>, wave = 0) {
     // วัดครบทุกใบก่อนค่อยเขียน เขียนสลับวัดแล้วเบราว์เซอร์ต้องจัดหน้าใหม่ทุกใบ
     const fresh = Array.from(el.children as HTMLCollectionOf<HTMLElement>)
       .filter(
-        (b) => b.dataset.mid !== undefined && (!seen.current.has(b.dataset.mid) || (all && !b.getAnimations().length)),
+        (b) =>
+          b.dataset.mid !== undefined &&
+          (!seen.current.has(b.dataset.mid) ||
+            (all && !b.getAnimations().length) ||
+            (again.has(b.dataset.mid) && filled(b))),
       )
       .map((b) => ({ b, r: b.getBoundingClientRect() }));
     for (const { b, r } of fresh) {
@@ -68,12 +85,13 @@ export function useReveal(root: RefObject<HTMLElement | null>, wave = 0) {
       }
       seen.current.add(b.dataset.mid!);
       b.removeAttribute(WAIT);
-      if (quiet || r.bottom < ceil || !(all || moved > 0)) continue;
-      const step = far && !all ? 0 : Math.min(32, (SPREAD * r.width) / width);
+      const lift = all || again.delete(b.dataset.mid!);
+      if (quiet || r.bottom < ceil || !(lift || moved > 0)) continue;
+      const step = far && !lift ? 0 : Math.min(32, (SPREAD * r.width) / width);
       rise(
         b,
         step * Math.round((r.left - left) / r.width) +
-          (all ? DOWN * Math.max(0, Math.floor((r.top - ceil) / r.height)) : 0),
+          (lift ? DOWN * Math.max(0, Math.floor((r.top - ceil) / r.height)) : 0),
       );
     }
   };

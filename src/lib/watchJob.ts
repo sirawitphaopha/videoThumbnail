@@ -1,8 +1,9 @@
 /* ที่เก็บของหน้าดูหนัง (BUGS ข้อ 170 ขั้น 3 · ROADMAP 28.8 28.10 28.28.5)
    หนังที่เปิด ตารางเวลาเฟรม แทร็ก เวลาที่เล่นถึง โหมดเลือกช่วงกับช่วงที่เลือก · ระดับไฟล์ ไปหน้าอื่นแล้วกลับมาเรื่องเดิม ตำแหน่งเดิม
+   หน้าติดแท็กมีที่ของตัวเอง เปิดเรื่องไหนไม่ทับเรื่องของหน้าดูหนัง (Seat BUGS ข้อ 1474)
    การคุม mpv จริง (เปิด วางกรอบ ถามเวลา) อยู่ในหน้า src/pages/watch/useWatch.ts เพราะต้องรู้ตำแหน่งกรอบบนจอ
    ไม่หยุดการอ่านตารางของหน้าแก้ซับ (vid_table_stop หยุดทุกงานอ่านตาราง) เปลี่ยนเรื่องระหว่างอ่านแค่ไม่ใช้ผลเดิม */
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { inApp, vidApi, type VidTable, type WatchTrack } from "./api";
 import { Framerate } from "./vidFrames";
@@ -33,6 +34,8 @@ export type WatchSt = {
   range: Range | null;
   /** จุดเริ่มหรือจุดจบของฉากที่ตั้งไว้จุดเดียว รออีกจุด · ครบแล้วย้ายไปเป็น range (BUGS ข้อ 1112) */
   edge: Edge | null;
+  /** ช่วงที่เลือกค้างไว้ เพิ่งเก็บหรือกดจากรายการ เก็บเป็นอย่างอื่นต่อได้ จนล้างหรือตั้งจุดใหม่ (BUGS ข้อ 1467) */
+  picked: Range | null;
   /** ความดังแบบ mpv 0 ถึง 200 */
   volume: number;
   /** ภาพนิ่งตอนมีของทับกรอบ (mpvView.ts) */
@@ -45,7 +48,7 @@ export type WatchSt = {
   seekReq: number;
 };
 
-let st: WatchSt = {
+const EMPTY: WatchSt = {
   movie: null,
   id: null,
   table: null,
@@ -60,25 +63,60 @@ let st: WatchSt = {
   rangeMode: false,
   range: null,
   edge: null,
+  picked: null,
   volume: lsNum("watch-vol", 100),
   still: null,
   drop: 0,
   mpvErr: "",
   seekReq: 0,
 };
+/** ใครถือหนังของตัวเอง หน้าดูหนังกับหน้าฉากอยู่เรื่องเดียวกัน หน้าติดแท็กแยกเรื่องของมัน (BUGS ข้อ 1474)
+    gallery ฉากที่ขยายดูในคลังภาพ ดูแล้วไม่จำว่าดูถึงไหน ไม่ขึ้นรายการเปิดล่าสุด (ข้อ 1480) */
+export type Seat = "watch" | "tagging" | "gallery";
+/** หน้านี้อ่านหนังของใคร */
+export const SeatCtx = createContext<Seat>("watch");
+let st = EMPTY,
+  seat: Seat = "watch";
+/** หนังของที่ที่ไม่ได้อยู่บนจอ */
+const parked = new Map<Seat, WatchSt>();
 const subs = new Set<() => void>();
 export const setWatch = (p: Partial<WatchSt>) => {
   st = { ...st, ...p };
   subs.forEach((f) => f());
 };
+/** หนังของหน้าที่อยู่บนจอ */
 export const getWatch = () => st;
+/** มีหน้าไหนเปิดเรื่องนี้ค้างอยู่ไหม */
+export const watchHolds = (movie: string | null) => !!movie && [st, ...parked.values()].some((s) => s.movie === movie);
+
+/** ไปหน้าของใคร พักหนังของหน้าเดิมไว้ที่เวลาเดิม เรียกพร้อมกับเปลี่ยนหน้า (useAppNav.ts) */
+export function sitAt(next: Seat) {
+  if (next === seat) return;
+  keepResume();
+  if (seat !== "gallery") parked.set(seat, { ...st, playing: false, still: null, startMs: st.posMs });
+  st = { ...(parked.get(next) ?? EMPTY), volume: st.volume };
+  parked.delete(next);
+  seat = next;
+  // ออกไปตอนตารางเฟรมยังอ่านไม่เสร็จ คำตอบมาถึงตอนไม่อยู่ ขอใหม่
+  if (st.load === "busy") void loadTable();
+  subs.forEach((f) => f());
+}
 const follow = (f: () => void) => {
   subs.add(f);
   return () => subs.delete(f);
 };
 const rest = () => () => {};
+/** ปิดฉากที่ขยายดู กลับไปเป็นหนังของหน้าดูหนัง · ไปหน้าอื่นมาแล้ว หน้านั้นถือหนังอยู่ ไม่แตะ */
+export const leaveGallery = () => {
+  if (seat === "gallery") sitAt("watch");
+};
 /** หน้าที่ซ่อนอยู่ไม่ตามเวลาที่หนังเดิน เปิดหน้ากลับมาได้ค่าล่าสุด · หน้าดูหนังกับหน้าฉากเปิดหนังเรื่องเดียวกันค้างไว้ได้ทั้งคู่ */
-export const useWatchSt = () => useSyncExternalStore(usePageActive() ? follow : rest, getWatch);
+export function useWatchSt() {
+  const mine = useContext(SeatCtx);
+  return useSyncExternalStore(usePageActive() ? follow : rest, () =>
+    mine === seat ? st : (parked.get(mine) ?? EMPTY),
+  );
+}
 
 function lsNum(k: string, d: number) {
   try {
@@ -134,7 +172,7 @@ export function clearAutoPlay() {
 
 /** play เปิดแล้วเล่นเลย (กดดูหนังจากชั้นวาง) · ไม่ส่งคือเปิดแล้วหยุดไว้แบบเดิม (หน้าเฟรม คลังภาพ ดูตรงเฟรม) */
 export function watchOpen(movie: string, id: string | null = null, startMs = 0, play = false, fromStart = false) {
-  remember(movie);
+  if (seat !== "gallery") remember(movie);
   autoPlay = play;
   if (st.movie === movie && st.load !== "err") {
     // เรื่องเดิมที่ยังเปิดค้าง ไม่ได้สั่งเวลา และไม่ได้สั่งดูตั้งแต่ต้น ดูต่อจากที่ภาพอยู่ตอนนี้
@@ -152,8 +190,7 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
   if (!startMs && !fromStart) startMs = resumeAt(movie);
   const vp = getWatchPrefs().volume;
   if (vp >= 0) setWatch({ volume: vp });
-  // เปลี่ยนเรื่อง ลบภาพตัวอย่างของเรื่องเดิม หน้าเฟรมยังเปิดเรื่องนั้นอยู่ไม่ลบ (BUGS ข้อ 175.72)
-  dropTrick(st.movie, getGrab().movie === st.movie);
+  const was = st.movie;
   setWatch({
     movie,
     id,
@@ -168,16 +205,19 @@ export function watchOpen(movie: string, id: string | null = null, startMs = 0, 
     startMs,
     range: null,
     edge: null,
+    picked: null,
     still: null,
     drop: 0,
     mpvErr: "",
   });
+  // เปลี่ยนเรื่อง ลบภาพตัวอย่างของเรื่องเดิม หน้าอื่นยังเปิดเรื่องนั้นอยู่ไม่ลบ (BUGS ข้อ 175.72 1474)
+  dropTrick(was, getGrab().movie === was || watchHolds(was));
   void loadTable();
 }
 
 /** จำตำแหน่งที่ดูถึงของเรื่องที่เปิดอยู่ (BUGS ข้อ 256.1) */
 function keepResume() {
-  if (!st.movie) return;
+  if (!st.movie || seat === "gallery") return;
   // ตารางเฟรมยังไม่มาก็จำ ใช้ความยาวจากไฟล์แทน เดิมปิดก่อนอ่านเวลาครบแล้วไม่จำ (BUGS ข้อ 682.2)
   saveResume(st.movie, st.posMs, st.table ? (st.table.times[st.table.times.length - 1] ?? 0) : st.dur * 1000);
 }
@@ -189,8 +229,7 @@ if (inApp)
 
 export function watchClose() {
   keepResume();
-  // ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ หน้าเฟรมยังเปิดเรื่องเดียวกันอยู่ไม่ลบ (BUGS ข้อ 175.72 "ถ้าปิดหนังก็ลบเเคชไปเลย เปลือง")
-  dropTrick(st.movie, getGrab().movie === st.movie);
+  const was = st.movie;
   setWatch({
     movie: null,
     id: null,
@@ -203,10 +242,13 @@ export function watchClose() {
     startMs: 0,
     range: null,
     edge: null,
+    picked: null,
     still: null,
     drop: 0,
     mpvErr: "",
   });
+  // ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ หน้าอื่นยังเปิดเรื่องเดียวกันอยู่ไม่ลบ (BUGS ข้อ 175.72 "ถ้าปิดหนังก็ลบเเคชไปเลย เปลือง")
+  dropTrick(was, getGrab().movie === was || watchHolds(was));
 }
 
 async function loadTable() {
@@ -246,8 +288,10 @@ export function watchListen() {
 export function setRangeMode(v: boolean) {
   setWatch(v ? { rangeMode: true } : { rangeMode: false, range: null, edge: null });
 }
-/** ตั้งช่วงใหม่ทั้งช่วง หรือ null ล้างทั้งช่วงและจุดที่ตั้งค้างไว้ */
-export const setRange = (r: Range | null) => setWatch({ range: r, edge: null });
+/** ตั้งช่วงใหม่ทั้งช่วง หรือ null ล้างทั้งช่วง จุดที่ตั้งค้างไว้ และช่วงที่เลือกอยู่ */
+export const setRange = (r: Range | null) => setWatch({ range: r, edge: null, picked: null });
+/** เลือกช่วงที่เก็บไว้แล้วค้างไว้ จุดที่ตั้งอยู่ล้างออก */
+export const pickRange = (r: Range) => setWatch({ range: null, edge: null, picked: r });
 export function setVolume(v: number) {
   lsSet("watch-vol", String(v));
   setWatch({ volume: v });

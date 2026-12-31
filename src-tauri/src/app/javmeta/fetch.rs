@@ -78,10 +78,10 @@ pub(crate) fn today_ymd() -> String {
     crate::app::actlog::now_local().ymd()
 }
 
-/// ข้อมูลที่ควรจำไว้ · เรื่องที่ยังไม่ออก (วันออกยังไม่ถึงหรือไม่มีวันออก) หรือยังไม่มีนักแสดง ไม่จำ ดึงครั้งหน้าลองใหม่
-/// เดิมจำข้อมูลไม่ครบของเรื่องที่ยังไม่ออกไว้ตลอด (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
-pub(crate) fn cache_ok(m: &JavMeta, today: &str) -> bool {
-    !m.actresses.is_empty() && !m.release_date.trim().is_empty() && m.release_date.as_str() <= today
+/// ดึงได้แล้วจำทุกเรื่อง ช่องไหนว่างก็จำ อยากได้ใหม่กดดึงซ้ำ (BUGS ข้อ 1453 พี่กัน "ดึงมาเเล้วคือดึงมาเเล้ว")
+/// เว้นเรื่องที่ปกยังเป็นรูปแทนที่ Now Printing ดึงครั้งหน้าได้ลองปกจริง (BUGS ข้อ 375 · ROADMAP ข้อ 20.9.8)
+pub(crate) fn cache_ok(m: &JavMeta) -> bool {
+    !m.cover_url.contains("now_printing")
 }
 
 /// รหัสที่หน้าเว็บบอกต้องตรงกับที่ขอ ไม่งั้นถือว่าเว็บพาไปเรื่องอื่น (BUGS ข้อ 370.7)
@@ -164,9 +164,8 @@ pub async fn jav_fetch_one(
         }
         let code = &ask.code;
         let mut errs: Vec<String> = Vec::new();
-        // ปกชั่วคราว Now Printing ไม่จำข้อมูลไว้ ดึงครั้งหน้าจะได้ลองใหม่ (BUGS ข้อ 375 · ROADMAP ข้อ 20.9.8)
         let save_cache = |m: &JavMeta| {
-            if m.cover_url.contains("now_printing") || !cache_ok(m, &today_ymd()) {
+            if !cache_ok(m) {
                 return;
             }
             if let Ok(bytes) = serde_json::to_vec_pretty(m) {

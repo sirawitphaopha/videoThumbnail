@@ -17,7 +17,7 @@ import { useToast } from "../../components/Toasts";
 import type { SavedScene } from "../../lib/api";
 import { useTaggedFilms } from "../../lib/filmTags";
 import { showScenesOf } from "../../lib/galleryTag";
-import { scenesOfFilm } from "../../lib/poses/asScene";
+import { withTagged } from "../../lib/poses/asScene";
 import { bestFace } from "../../lib/poses/bestFace";
 import { editPoses, type usePoseBook } from "../../lib/poses/poseBook";
 import { useActressPoses } from "../../lib/poses/useActressPoses";
@@ -47,10 +47,7 @@ function useScenesOf(pose: string): SavedScene[] {
   const { films } = useTaggedFilms(),
     { items } = useSavedScenes(EVERY);
   return useMemo(
-    () =>
-      [...(items ?? []), ...(films ?? []).flatMap(scenesOfFilm)].filter(
-        (s) => s.adult && s.poses.some((p) => mainPose(p) === pose),
-      ),
+    () => withTagged(items ?? [], films ?? []).filter((s) => s.adult && s.poses.some((p) => mainPose(p) === pose)),
     [films, items, pose],
   );
 }

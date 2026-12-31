@@ -1,0 +1,356 @@
+/* ชิ้นของเมนูติดท่า การกระทำ และเสร็จ (components/tagmenu) ใช้ร่วมหน้าติดแท็ก หน้าดูหนัง และหน้าฉาก (BUGS ข้อ 1473)
+   --c คือสีของท่า มาจาก lib/tagging/poseColors.ts · .roomy กว้างพอให้คำอธิบายอยู่ใต้ชื่อท่า */
+.tg-poses {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 4px;
+}
+.tg-pose {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 27px;
+  padding: 0 7px 0 3px;
+  border: 1px solid color-mix(in srgb, var(--c) 34%, var(--win));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--c) 9%, var(--win));
+  color: var(--txt);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.tg-pose > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  background: var(--c);
+  color: white;
+}
+.tg-pose b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.tg-pose small {
+  display: none;
+}
+.tg-pose:hover {
+  background: color-mix(in srgb, var(--c) 26%, var(--win));
+  border: 1px solid var(--c);
+}
+.tg-pose.on {
+  background: var(--c);
+  border: 1px solid var(--c);
+  color: white;
+}
+.tg-pose.on:hover {
+  background: color-mix(in srgb, var(--c) 86%, black);
+}
+/* ยังไม่ได้เลือกช่วง จางในสีของตัวเอง */
+.tg-pose.off:not(.on) {
+  border: 1px solid color-mix(in srgb, var(--c) 16%, var(--win));
+  background: var(--win);
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.tg-pose.off:not(.on) > i {
+  background: color-mix(in srgb, var(--c) 42%, var(--win));
+}
+.tg-pose.off:not(.on):hover {
+  background: color-mix(in srgb, var(--c) 7%, var(--win));
+}
+.tg-ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--win));
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tg-ask:hover {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.tg-means {
+  grid-column: span 2;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: hidden;
+  padding-left: 4px;
+  height: 27px;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+
+/* ---------- แบบย่อย ชนิด การกระทำ ---------- */
+.tg-chips {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.tg-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--win);
+  color: var(--txt);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.tg-word:hover {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-word.on {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tg-word.on:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--win));
+}
+.tg-word.off:not(.on),
+.tg-word.off:not(.on):hover {
+  border: 1px solid var(--line);
+  background: var(--win);
+  color: var(--txt3);
+  cursor: not-allowed;
+}
+.tg-word.off:not(.on):hover {
+  background: var(--win2);
+}
+.tg-word > svg {
+  flex: none;
+  opacity: 0.6;
+}
+.tg-word.on > svg {
+  opacity: 1;
+}
+/* ที่ของแถบเลื่อน ไม่ทับปุ่มขวาสุด */
+.tg-acts {
+  padding-right: 12px;
+}
+.tg-acts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.tg-acts small {
+  flex: none;
+  width: 72px;
+  font-size: 12px;
+  color: var(--txt3);
+}
+.tg-acts .tg-word {
+  height: 23px;
+  padding: 0 8px 0 6px;
+  font-size: 12px;
+}
+/* กว้างพอให้คำอธิบายอยู่ใต้ชื่อทุกปุ่ม */
+.roomy .tg-poses {
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+}
+.roomy .tg-pose {
+  height: 42px;
+  gap: 8px;
+  padding: 0 8px 0 5px;
+}
+.roomy .tg-pose > i {
+  width: 30px;
+  height: 30px;
+}
+.roomy .tg-pose > span {
+  min-width: 0;
+}
+.roomy .tg-pose b {
+  font-size: 13px;
+  line-height: 18px;
+}
+.roomy .tg-pose small {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--txt2);
+}
+.roomy .tg-pose.on small {
+  color: white;
+}
+.roomy .tg-ask {
+  height: 42px;
+}
+.roomy .tg-means.bare {
+  display: none;
+}
+
+/* ---------- เสร็จ ---------- */
+.tg-pinwho {
+  margin: 0;
+  padding: 2px 6px 0;
+  font-size: 12.5px;
+  color: var(--txt2);
+}
+.tg-pinrest {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- ตัวช่วยดูท่า ---------- */
+.tg-hhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  color: var(--txt2);
+  white-space: nowrap;
+}
+.tg-hhead b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.tg-hhead > i {
+  flex: 1;
+}
+.tg-hhead .btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12.5px;
+}
+.tg-hows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tg-hows .tg-word {
+  height: 28px;
+  padding: 0 8px 0 12px;
+}
+.tg-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 5px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-looks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.tg-looks li > span {
+  overflow: hidden;
+}
+/* ปุ่มกว้างเท่ากันทุกข้อ คำตอบเรียงตรงกัน */
+.tg-looks .tg-pose {
+  flex: none;
+  width: 152px;
+}
+.roomy .tg-looks .tg-pose {
+  width: 214px;
+}
+.tg-camera {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--txt2);
+  text-align: start;
+}
+.tg-camera > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- เมนูที่กางจากปุ่ม ---------- */
+.tgm {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+  gap: 6px 18px;
+  padding: 4px 6px 6px;
+}
+/* ไม่มีเสร็จใต้ท่า การกระทำกว้างขึ้น สองฝั่งสูงใกล้กัน */
+.tgm.duo {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.tgm h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tgm h3 small {
+  margin-left: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt2);
+}
+.tgm .tg-chips {
+  margin-top: 8px;
+}
+.tgm .tg-pinwho {
+  padding: 0;
+}
+.tgm h3:not(:first-child) {
+  margin-top: 10px;
+}
+/* ในเมนูใหญ่มีที่ ผู้ชาย ผู้หญิง กลืนน้ำ เรียงแถวเดียว */
+.tgm .tg-pins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.tgm .sp-mwords {
+  padding: 0;
+}
+.tgm .tg-pins > .tg-pinrest {
+  margin: 0;
+  padding-left: 14px;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}

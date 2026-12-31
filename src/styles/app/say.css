@@ -1,0 +1,93 @@
+/* ข้อความผลงานติดปุ่ม (components/Say.tsx BUGS ข้อ 1441.3) กับแถบงานดึงบนหัวชั้น (JavBatchBar.tsx ข้อ 1441.1) */
+.say {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--win2);
+  font-size: 12.5px;
+  text-align: start;
+  animation: say-in 0.18s ease-out;
+}
+.say.ok {
+  animation:
+    say-in 0.18s ease-out,
+    say-out 0.3s ease-in 1.2s forwards;
+}
+.say.bad {
+  color: var(--bad-ink);
+}
+.say.warn {
+  color: var(--warn-ink);
+}
+.dlg-said {
+  margin-top: 12px;
+}
+.say-t {
+  flex: 1;
+  min-width: 0;
+}
+.say .x {
+  flex: none;
+}
+@keyframes say-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+@keyframes say-out {
+  to {
+    opacity: 0;
+  }
+}
+/* แถบกินที่ของตัวเองเหนือชั้น ไม่ทับปก */
+.javjob {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--win2);
+  font-size: 13px;
+}
+.javjob-t {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.javjob-sub {
+  color: var(--txt2);
+  font-variant-numeric: tabular-nums;
+}
+.javjob-bar {
+  flex: 1;
+  height: 6px;
+  min-width: 60px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.javjob-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.3s ease-out;
+}
+.javjob-acts {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .say,
+  .say.ok {
+    animation: none;
+  }
+  .javjob-bar i {
+    transition: none;
+  }
+}

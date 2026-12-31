@@ -59,9 +59,13 @@ const pictures = async (name, sel, frameOf, slack) => {
     เหมือนที่อื่นในเรื่อง: Math.max(...got.map((x) => x.alike)),
   });
 };
-/** เวลาแบบที่ขึ้นบนป้าย */
-const clock = (ms) =>
-  `${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}.${Math.floor((ms % 1000) / 100)}`;
+/** เวลาแบบที่ขึ้นบนป้าย เกินหนึ่งชั่วโมงมีหลักชั่วโมง */
+const clock = (ms) => {
+  const min = Math.floor(ms / 60_000),
+    two = (n) => String(n).padStart(2, "0"),
+    head = min < 60 ? `${min}` : `${Math.floor(min / 60)}:${two(min % 60)}`;
+  return `${head}:${two(Math.floor((ms % 60_000) / 1000))}.${Math.floor((ms % 1000) / 100)}`;
+};
 const fresh = () => js(`[...document.querySelectorAll("[data-tg-fresh]")].map((x)=>x.dataset.tgFresh).join(" ")`),
   tagged = () => js(`document.querySelectorAll("[data-tg-lanes] [data-tg-span]").length`),
   range = () =>

@@ -16,6 +16,8 @@ export default function Dialog(p: {
   onClose: () => void;
   title: React.ReactNode;
   children?: React.ReactNode;
+  /** ผลของปุ่มที่กด (useSay) อยู่ติดเหนือแถวปุ่ม */
+  said?: React.ReactNode;
   actions?: React.ReactNode;
   kind?: "work" | "menu";
   confirm?: boolean;
@@ -98,6 +100,7 @@ export default function Dialog(p: {
       >
         <h4>{p.title}</h4>
         {p.children}
+        {p.said && <div className="dlg-said">{p.said}</div>}
         {p.actions && <div className={"acts" + (p.splitActions ? " split" : "")}>{p.actions}</div>}
       </div>
     </div>

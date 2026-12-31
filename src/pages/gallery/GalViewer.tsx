@@ -1,12 +1,13 @@
 /* ภาพเต็มจอของคลังภาพ ลูกศรไปภาพก่อนหน้ากับถัดไป คลิกขวาขึ้นเมนูของภาพที่กำลังดู · แยกจาก GalleryPage.tsx
-   ภาพเคลื่อนไหวเล่นจากไฟล์ ฉากเล่นวนจากภาพเล็กของหนัง ตัวดูรูปเดิมเปิดได้เลยเพราะเป็นภาพไฟล์เดียว (galleryReel.ts BUGS ข้อ 1113) */
+   ภาพเคลื่อนไหวเล่นจากไฟล์ ฉากกับหมุดเล่นจากไฟล์หนังด้วยตัวเล่นจริง (GalPlayer.tsx BUGS ข้อ 1480) ไฟล์หนังหายเห็นหน้าปกแทน */
 import { useEffect } from "react";
 import FullView from "../../components/FullView";
 import type { MenuAction } from "../../components/ImageViewer";
 import { L } from "../../lib/ctxLabels";
 import { clock1 } from "../../lib/scene/scale";
 import { clock } from "../framegrab/grabCalc";
-import type { GalItem } from "./galleryCalc";
+import { isGone, type GalItem } from "./galleryCalc";
+import GalPlayer from "./GalPlayer";
 import type { FileFacts } from "./galleryInfo";
 import { thumbOf } from "./galleryThumbs";
 import type { GalleryActs } from "./useGalleryActs";
@@ -61,6 +62,21 @@ export default function GalViewer(p: {
     window.addEventListener("contextmenu", on, true);
     return () => window.removeEventListener("contextmenu", on, true);
   }, [cur, onMenu]);
+  const step = (by: 1 | -1) => (big.list[big.i + by] ? () => void p.onShow(big.list, big.i + by, null) : null);
+  if (cur?.kind === "scene" && !isGone(cur))
+    return (
+      <GalPlayer
+        it={cur}
+        name={nameOf(cur)}
+        onClose={onClose}
+        onPrev={step(-1)}
+        onNext={step(1)}
+        onWatch={() => {
+          onClose();
+          void acts.watchScene(cur);
+        }}
+      />
+    );
   if (!cur || !big.src) return null;
   const { facts } = big;
   return (
@@ -72,8 +88,7 @@ export default function GalViewer(p: {
       info={{
         name: nameOf(cur),
         ...(facts ? { sizeBytes: facts.bytes ?? undefined, format: facts.format, storage: facts.folder } : {}),
-        // ฉากไม่มีไฟล์ ขนาดที่ขึ้นเป็นของภาพตัวอย่าง
-        ...(cur.kind === "scene" ? { format: "ภาพตัวอย่างของฉาก" } : {}),
+        ...(cur.kind === "scene" ? { format: "หน้าปกของฉาก" } : {}),
         ...(cur.at ? { updatedAt: new Date(cur.at).toISOString() } : {}),
       }}
       hasPrev={big.i > 0}

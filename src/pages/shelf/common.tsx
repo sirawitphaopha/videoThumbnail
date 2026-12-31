@@ -7,7 +7,9 @@ import { type Movie } from "../../lib/api";
 import { highlightParts } from "../../lib/thaiSearch";
 import { kindOf, KIND_ORDER } from "../../lib/status";
 
-export const SORTS = [
+/** whole ชื่อที่อ่านจบในตัว ปุ่มไม่ต้องเติมคำว่าเรียงตาม */
+export type ShelfSort = { value: string; label: string; whole?: boolean };
+export const SORTS: ShelfSort[] = [
   { value: "name-asc", label: "ชื่อ ก–ฮ" },
   { value: "name-desc", label: "ชื่อ ฮ–ก" },
   { value: "year", label: "ปีที่ออกฉาย ใหม่ไปเก่า" },
@@ -17,14 +19,17 @@ export const SORTS = [
   { value: "rating", label: "ดาวมากไปน้อย" },
 ];
 /** ตัวเรียงตามวันออก เฉพาะคลังหนังผู้ใหญ่ ต่อท้ายเมนูเรียงของหน้านั้น (BUGS ข้อ 471.6 พี่กันสั่ง "ให้เรียงตามวันออกได้") */
-export const JAV_SORTS = [
+export const JAV_SORTS: ShelfSort[] = [
   // ใต้ปกขึ้นรหัส จึงเรียงตามรหัส ไม่ใช่ชื่อไฟล์ (BUGS ข้อ 1424.2)
   { value: "name-asc", label: "รหัส" },
   { value: "name-desc", label: "รหัส ท้ายขึ้นก่อน" },
-  ...SORTS.slice(2),
-  { value: "studio", label: "ค่าย" },
+  // เรื่องเข้าใหม่กับเรื่องเพิ่งดึงอยู่ใกล้หัวเมนู ใช้ดูหลังเอาหนังเข้าคลังหรือดึงข้อมูล (BUGS ข้อ 1441.6)
+  { value: "added", label: "เพิ่งเอาเข้าใหม่ก่อน", whole: true },
+  { value: "fetched", label: "เพิ่งดึงข้อมูลก่อน", whole: true },
   { value: "release", label: "วันออก ใหม่ไปเก่า" },
   { value: "release-asc", label: "วันออก เก่าไปใหม่" },
+  { value: "studio", label: "ค่าย" },
+  ...SORTS.slice(2).filter((x) => x.value !== "added"),
 ];
 export const SIZES = { s: { w: 100, gap: 14 }, m: { w: 140, gap: 18 }, l: { w: 180, gap: 20 } } as const;
 export const byName = (a: Movie, b: Movie) => a.name.localeCompare(b.name, "th");

@@ -1,6 +1,6 @@
 /* ค่าที่กรอกกับคำสั่งของหน้าต่างแก้ข้อมูลหนังผู้ใหญ่ (แยกจาก JavParts.tsx BUGS ข้อ 856) */
 import { useEffect, useRef, useState } from "react";
-import { useToast } from "../../components/Toasts";
+import { useSay } from "../../components/Say";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
 import { isRoman } from "../../lib/roman";
@@ -75,7 +75,7 @@ const FROM_WEB: Record<RefetchField, (keyof Form)[]> = {
 export type JavEditProps = { open: boolean; onClose: () => void; m: Movie; meta?: JavMeta };
 export function useJavEdit(p: JavEditProps) {
   const { map, save, remove, importNfo } = useJavMeta();
-  const toast = useToast();
+  const { say, said } = useSay();
   const [f, setF] = useState<Form>(EMPTY);
   const put = (k: keyof Form) => (v: string) => setF((cur) => ({ ...cur, [k]: v }));
   const [askDel, setAskDel] = useState(false);
@@ -109,12 +109,12 @@ export function useJavEdit(p: JavEditProps) {
       const r = await javApi.parseCode(p.m.name + "." + p.m.ext);
       if (r.code) {
         put("code")(r.code);
-        toast({ kind: "ok", title: "แกะรหัสได้", detail: r.code });
+        say({ kind: "ok", title: "แกะรหัสได้", detail: r.code });
       } else {
-        toast({ kind: "info", title: "แกะรหัสจากชื่อไฟล์ไม่เจอ", detail: p.m.name });
+        say({ kind: "info", title: "แกะรหัสจากชื่อไฟล์ไม่เจอ", detail: p.m.name });
       }
     } catch (e) {
-      toast({ kind: "bad", title: "แกะรหัสไม่ได้", detail: String(e) });
+      say({ kind: "bad", title: "แกะรหัสไม่ได้", detail: String(e) });
     }
   };
 
@@ -123,13 +123,12 @@ export function useJavEdit(p: JavEditProps) {
     try {
       const got = await importNfo(p.m.id, p.m.path);
       if (got) {
-        toast({ kind: "ok", title: "อ่านข้อมูลจาก .nfo แล้ว" });
         p.onClose();
       } else {
-        toast({ kind: "info", title: "ไม่พบไฟล์ .nfo ข้างไฟล์หนัง" });
+        say({ kind: "info", title: "ไม่พบไฟล์ .nfo ข้างไฟล์หนัง" });
       }
     } catch (e) {
-      toast({ kind: "bad", title: "อ่าน .nfo ไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "อ่าน .nfo ไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -177,10 +176,9 @@ export function useJavEdit(p: JavEditProps) {
         rating: f.rating.trim(),
         plot: f.plot.trim(),
       });
-      toast({ kind: "ok", title: "บันทึกข้อมูลแล้ว", detail: f.code.trim().toUpperCase() || p.m.name });
       p.onClose();
     } catch (e) {
-      toast({ kind: "bad", title: "บันทึกไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "บันทึกไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -192,13 +190,12 @@ export function useJavEdit(p: JavEditProps) {
     try {
       const ok = await remove(p.m.id);
       if (ok) {
-        toast({ kind: "ok", title: "ลบข้อมูลแล้ว", detail: p.m.name });
         p.onClose();
       } else {
-        toast({ kind: "info", title: "ไม่มีข้อมูลให้ลบ" });
+        say({ kind: "info", title: "ไม่มีข้อมูลให้ลบ" });
       }
     } catch (e) {
-      toast({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
@@ -219,16 +216,17 @@ export function useJavEdit(p: JavEditProps) {
       setF((was) => ({ ...was, ...Object.fromEntries(typed) }));
       keepTyped.current = true;
       await save(next);
-      toast({ kind: "ok", title: "ลบข้อมูลที่เลือกแล้ว", detail: `${delPick.length} ช่อง` });
+      say({ kind: "ok", title: "ลบข้อมูลที่เลือกแล้ว", detail: `${delPick.length} ช่อง` });
     } catch (e) {
       keepTyped.current = false;
-      toast({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
+      say({ kind: "bad", title: "ลบข้อมูลไม่สำเร็จ", detail: String(e) });
     } finally {
       setBusy(false);
     }
   };
   return {
     p,
+    said,
     f,
     put,
     busy,

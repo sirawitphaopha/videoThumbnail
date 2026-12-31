@@ -137,7 +137,7 @@ async function saveFails(t) {
   t.check("บันทึกไม่ได้บอกเหตุผล", said.includes("ไม่สำเร็จ") && said.includes("ดิสก์เต็ม"), said);
   t.same("ช่วงที่แก้ยังอยู่ให้กดใหม่", await t.count(Q.form), 1);
   const [form, note] = [await t.box(Q.form), await t.box(Q.toast)];
-  t.check("แถบบอกผลไม่ทับแถบแก้", note.y + note.height <= form.y, { form, note });
+  t.check("ข้อความบอกผลอยู่ในแถวปุ่มใต้ภาพ ไม่ทับแถบแก้", note.y >= form.y + form.height, { form, note });
   await t.shot("บันทึกไม่ได้");
   await t.one("[data-skip-cancel]").click();
   t.check("เลิกแก้แล้วปุ่มข้ามกลับมา", await t.until((q) => !!document.querySelector(q), Q.op));

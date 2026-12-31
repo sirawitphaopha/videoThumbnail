@@ -54,9 +54,13 @@ export function useCodeGuess(file: string | null): GuessedCode | null {
 export const useGuessedCode = (file: string | null) => useCodeGuess(file)?.code ?? "";
 
 /** รหัสของทุกเรื่องในคลังหนังผู้ใหญ่ จากข้อมูลที่ดึงไว้ก่อน ไม่มีค่อยแกะจากชื่อไฟล์ · แกะทั้งคลังทีเดียว การ์ดบนชั้นใช้ผลเดียวกัน
-    on เท็จไม่แกะ คืนข้อความว่างทุกเรื่อง (BUGS ข้อ 1424.2) */
-export function useShelfCodes(movies: Movie[], jav: Record<string, JavMeta>, on: boolean): (m: Movie) => string {
-  const [guessed, setGuessed] = useState<ReadonlyMap<string, string>>(new Map());
+    on เท็จไม่แกะ (BUGS ข้อ 1424.2) · คืน null จนกว่าจะแกะครั้งแรกเสร็จ (ข้อ 1441.6) */
+export function useKnownCodes(
+  movies: Movie[],
+  jav: Record<string, JavMeta>,
+  on: boolean,
+): ((m: Movie) => string) | null {
+  const [guessed, setGuessed] = useState<ReadonlyMap<string, string> | null>(null);
   useEffect(() => {
     if (!on) return;
     const files = movies.filter((m) => !jav[m.id]?.code).map((m) => `${m.name}.${m.ext}`),
@@ -67,11 +71,19 @@ export function useShelfCodes(movies: Movie[], jav: Record<string, JavMeta>, on:
         l.forEach((r, i) => cache.set(fresh[i]!, trust(r)));
         if (live) setGuessed(new Map(files.map((f) => [f, cache.get(f)?.code ?? ""])));
       },
-      () => {},
+      // แกะไม่ได้ ใช้เท่าที่มีจากข้อมูล ดีกว่ารอไม่จบ
+      () => live && setGuessed((was) => was ?? new Map()),
     );
     return () => {
       live = false;
     };
   }, [movies, jav, on]);
-  return useMemo(() => (m) => jav[m.id]?.code || guessed.get(`${m.name}.${m.ext}`) || "", [jav, guessed]);
+  return useMemo(() => guessed && ((m) => codeIn(jav, m) || guessed.get(`${m.name}.${m.ext}`) || ""), [jav, guessed]);
+}
+const codeIn = (jav: Record<string, JavMeta>, m: Movie) => jav[m.id]?.code ?? "";
+
+/** แบบไม่ต้องรอ ระหว่างแกะเรื่องที่ยังไม่มีข้อมูลได้ข้อความว่าง */
+export function useShelfCodes(movies: Movie[], jav: Record<string, JavMeta>, on: boolean): (m: Movie) => string {
+  const known = useKnownCodes(movies, jav, on);
+  return useMemo(() => known ?? ((m) => codeIn(jav, m)), [known, jav]);
 }

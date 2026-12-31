@@ -8,7 +8,7 @@ import { scenesOf } from "../../lib/sceneJob";
 import { seekOf } from "../../lib/vidFrames";
 import { countOf, DEFAULT_SPAN_MS, rangeAround, rangeOf, sceneRange, type Range } from "./grabCalc";
 import { dropTrick } from "../watch/peekCache";
-import { getWatch } from "../../lib/watchJob";
+import { watchHolds } from "../../lib/watchJob";
 
 /** ภาพเล็กกว้างเท่าช่องขนาดใหญ่สุดของตาราง (300 จุด) คูณความละเอียดจอราว 1.6 เท่า บีบ JPEG 50% ฝั่ง Rust (28.27.5) */
 export const THUMB_W = 480;
@@ -110,7 +110,7 @@ export async function extract(r: Range, keepView = false) {
     หยุดงานแตกภาพเล็กที่ค้าง คืนหน่วยความจำของภาพเล็ก คำตอบของงานเดิมที่มาถึงทีหลังไม่ใช้ (run เปลี่ยน) */
 export function closeGrab() {
   // ปิดหนังแล้วลบภาพตัวอย่างที่ถอดไว้ หน้าดูหนังยังเปิดเรื่องเดียวกันอยู่ไม่ลบ (BUGS ข้อ 175.72)
-  dropTrick(getGrab().movie, getWatch().movie === getGrab().movie);
+  dropTrick(getGrab().movie, watchHolds(getGrab().movie));
   if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
   run++;
   dropThumbs();
@@ -135,7 +135,7 @@ export function closeGrab() {
 /** รับคำขอจากหน้าดูหนังหรือชั้นวาง */
 async function handle(req: GrabReq) {
   const same = getGrab().movie === req.movie;
-  if (!same) dropTrick(getGrab().movie, getWatch().movie === getGrab().movie);
+  if (!same) dropTrick(getGrab().movie, watchHolds(getGrab().movie));
   if (!same) {
     if (thumbJob) void grabApi.thumbsStop(thumbJob).catch(() => {});
     run++;
