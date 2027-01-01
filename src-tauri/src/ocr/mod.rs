@@ -3,6 +3,7 @@
 //! ไฟล์อื่นเรียกผ่าน crate::ocr::<โมดูล> · คำสั่งที่หน้าจอเรียกลงทะเบียนในรายการคำสั่งของ lib.rs ด้วยที่อยู่เต็ม
 
 pub mod binocr;
+mod dbseen;
 pub mod nocr;
 pub mod nocr_lines;
 pub mod nocr_split;

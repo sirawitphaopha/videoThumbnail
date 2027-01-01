@@ -49,6 +49,14 @@ pub(super) fn check_space(
     Ok(())
 }
 
+fn heard_of<'a>(req: &'a ConvReq, f: &AudioFile) -> encode::loud::Heard<'a> {
+    encode::loud::Heard {
+        src: &req.path,
+        stream: f.stream,
+        channels: Some(f.channels),
+    }
+}
+
 /// ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ · แทร็กเงียบคืนข้อความบอก
 pub(super) fn measure_loud(
     c: &Ctx,
@@ -63,8 +71,7 @@ pub(super) fn measure_loud(
     let r = encode::loud::measure(
         &encode::dir_for(c.encs, c.tools, "ffmpeg"),
         spec_r,
-        &req.path,
-        f.stream,
+        heard_of(req, f),
         Some(secs),
         c.stop,
         &mut |p| (c.emit)(ph, p * 0.25, None),
@@ -101,7 +108,7 @@ pub(super) fn cmd_and_tool(
     let cmd = if spec_r.loud_measured.is_some() {
         format!(
             "{}\n{}",
-            encode::loud::measure_text(spec_r, &req.path, f.stream),
+            encode::loud::measure_text(spec_r, heard_of(req, f)),
             encode::text_of(&plan.steps)
         )
     } else {

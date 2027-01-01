@@ -60,7 +60,7 @@ pub(crate) fn produce(
     }
 
     // แปลงชนิดเสียงก่อนรวม (ช่วงที่นานสุด) · แยกไป convaudio.rs ตอนแตะงานรวมรอบ AUDIT 2026-12-12 ข้อ 52 (produce ยาวเกิน 200 บรรทัด)
-    tracks = convert_audio(job, tracks, movie_duration, notes, &mut guards)?;
+    tracks = convert_audio(job, tracks, movie_duration, mp4, notes, &mut guards)?;
 
     // รูปปกใหม่เขียนลงโฟลเดอร์ชั่วคราว
     let covers = write_new_covers(work, req, new_covers, &mut guards, untouched)?;

@@ -51,6 +51,7 @@ pub mod fetch_sites;
 mod fetch_sources;
 pub mod fetch_uncensored;
 pub mod fields;
+pub(crate) mod follow;
 pub(crate) mod home;
 pub mod home_cmd;
 pub mod jacket;
@@ -68,6 +69,7 @@ pub mod names_seed;
 mod names_split;
 pub mod net_country;
 pub mod nfo;
+pub mod nfo_import;
 pub mod pace;
 mod page_tap;
 pub mod prefix;
@@ -101,7 +103,6 @@ use tauri::{AppHandle, Manager, State};
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
-use crate::media::javcode::parse_code;
 
 /// ข้อมูลนักแสดง (เก็บทั้งชื่อหลัก โรมันจิ ญี่ปุ่น และชื่อรอง)
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 /* รวมหนังที่ทยอยอ่านเสร็จเข้ารายการ (BUGS ข้อ 1424.2) */
 import { expect, it } from "vitest";
 import type { Movie } from "./api";
-import { keepSame, mergeMovies } from "./libraryMerge";
+import { keepSame, mergeMovies, moveMovies } from "./libraryMerge";
 
 const film = (id: string, path: string, rating = 0) => ({ id, path, rating }) as Movie;
 const ids = (l: Movie[]) => l.map((m) => `${m.id}${m.rating}`).join(" ");
@@ -24,4 +24,10 @@ it("อ่านจบแล้วเปลี่ยนเรื่องเด�
     got = keepSame(was, [film("c", "3"), film("a", "1", 4)]);
   expect(ids(got)).toBe("c0 a4");
   expect(got[0]).toBe(was[2]);
+});
+it("ห่อใหม่แล้วเลขเปลี่ยน แทนใบเดิมที่เดิม เรื่องอื่นเป็นก้อนเดิม", () => {
+  const was = [film("a", "1", 4), film("b", "2")],
+    got = moveMovies(was, [{ was: "a", movie: film("x", "9", 4) }]);
+  expect(ids(got)).toBe("x4 b0");
+  expect(got[1]).toBe(was[1]);
 });

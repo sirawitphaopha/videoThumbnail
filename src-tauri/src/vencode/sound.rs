@@ -114,8 +114,13 @@ impl One<'_> {
         spec.src_float = self.track.codec.starts_with("pcm_f");
         self.show(0.0);
         if spec.loudnorm {
-            commands.push(loud::measure_text(&spec, &src, stream));
-            self.measure(&mut spec, &src, stream)?;
+            let heard = loud::Heard {
+                src: &src,
+                stream,
+                channels: Some(self.track.channels),
+            };
+            commands.push(loud::measure_text(&spec, heard));
+            self.measure(&mut spec, heard)?;
         }
         let made = self.encode(&spec, &src, stream, commands)?;
         let sound = self.settle(made, first + rest.shift + delay, commands)?;
@@ -123,12 +128,11 @@ impl One<'_> {
     }
 
     /// ความดังมาตรฐานวัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงจะปรับเท่ากันทั้งเรื่อง
-    fn measure(&self, spec: &mut AudioSpec, src: &str, stream: u64) -> Result<(), ApplyProblem> {
+    fn measure(&self, spec: &mut AudioSpec, heard: loud::Heard) -> Result<(), ApplyProblem> {
         let r = loud::measure(
             &encode::dir_for(self.encoders, self.w.cx.tools, "ffmpeg"),
             spec,
-            src,
-            stream,
+            heard,
             Some(self.w.secs),
             self.w.cx.stop,
             &mut |p| self.show(p / 100.0 * 0.4),

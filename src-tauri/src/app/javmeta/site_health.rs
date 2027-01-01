@@ -79,8 +79,10 @@ impl Drop for RunGuard {
     }
 }
 
+pub(super) const HEALTH: &str = "site_health.json";
+
 fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(cache_dir(app)?.join("site_health.json"))
+    Ok(cache_dir(app)?.join(HEALTH))
 }
 
 /// จัดข้อความผิดพลาดเป็นสถานะ

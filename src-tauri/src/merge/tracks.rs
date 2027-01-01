@@ -34,6 +34,8 @@ pub struct Track {
     pub text_descriptions: bool,
     pub original: bool,
     pub commentary: bool,
+    /// ป้ายพิเศษที่ติดมากับไฟล์ต้นทาง (ชื่อช่องของ mkvmerge) · เอาติ๊กออกแล้วต้องสั่งปิดเอง ไม่งั้น mkvmerge คัดลอกป้ายเดิมมาให้ (BUGS ข้อ 1518)
+    pub flags_was: Vec<String>,
     pub channels: Option<u64>,
     pub layout: Option<String>,
     pub rate: Option<u64>,
@@ -54,6 +56,10 @@ pub struct Track {
     pub charset: Option<String>,
     /// ดีเลย์ มิลลิวินาที
     pub delay: i64,
+    /// มิลลิวินาทีที่คงแทร็กนี้ไว้ที่เดิม เมื่อแทร็กที่เริ่มก่อนในไฟล์เดียวกันถูกแทนด้วยเสียงที่แปลง (convaudio.rs ตั้ง หน้าจอไม่ส่ง)
+    /// แยกจากดีเลย์ที่ผู้ใช้ตั้ง เพราะแค่หักล้างที่เครื่องมือรวมจะดึงแทร็กมาข้างหน้า ตัวตรวจความยาวไม่นับ (BUGS ข้อ 1518)
+    #[serde(skip)]
+    pub hold: i64,
     /// เอาไว้ในไฟล์ใหม่ไหม · false = เอาออก
     pub keep: bool,
     /// แทร็กในหนัง (true) หรือไฟล์ที่เพิ่ม (false)
@@ -67,6 +73,49 @@ pub struct Track {
     /// ขนาดเสียงหลังแปลงที่แผงตั้งค่าเสียงลองแปลงจริงได้ (ไบต์) · ไม่มี = ใช้สูตร (AUDIT 2026-12-12 ข้อ 56)
     pub conv_est: Option<u64>,
 }
+
+/// ป้ายพิเศษหนึ่งชนิด · ตารางเดียวใช้ทั้งอ่านจากไฟล์ ส่งให้ mkvmerge และตรวจไฟล์ใหม่
+pub(crate) struct TrackFlag {
+    pub(crate) on: fn(&Track) -> bool,
+    /// ตัวเลือกของ mkvmerge
+    pub(crate) opt: &'static str,
+    /// ชื่อช่องในผลอ่านของ mkvmerge -J
+    pub(crate) key: &'static str,
+    pub(crate) word: &'static str,
+}
+
+pub(crate) const TRACK_FLAGS: [TrackFlag; 5] = [
+    TrackFlag {
+        on: |t| t.hearing_impaired,
+        opt: "--hearing-impaired-flag",
+        key: "flag_hearing_impaired",
+        word: "ป้ายคนหูหนวก",
+    },
+    TrackFlag {
+        on: |t| t.visual_impaired,
+        opt: "--visual-impaired-flag",
+        key: "flag_visual_impaired",
+        word: "ป้ายคนตาบอด",
+    },
+    TrackFlag {
+        on: |t| t.text_descriptions,
+        opt: "--text-descriptions-flag",
+        key: "flag_text_descriptions",
+        word: "ป้ายคำบรรยายภาพ",
+    },
+    TrackFlag {
+        on: |t| t.original,
+        opt: "--original-flag",
+        key: "flag_original",
+        word: "ป้ายภาษาต้นฉบับ",
+    },
+    TrackFlag {
+        on: |t| t.commentary,
+        opt: "--commentary-flag",
+        key: "flag_commentary",
+        word: "ป้ายเสียงบรรยาย",
+    },
+];
 
 /// ffprobe codec_name จากรหัส codec ของ mkvmerge · ใช้ตอนจับคู่ ffprobe ไม่ได้
 fn codec_from_mkv(codec_id: &str, codec: &str) -> String {
@@ -234,6 +283,11 @@ pub fn probe_source(tools: &Path, file: &Path, in_movie: bool) -> Result<Vec<Tra
                 text_descriptions: fl("flag_text_descriptions"),
                 original: fl("flag_original"),
                 commentary: fl("flag_commentary"),
+                flags_was: TRACK_FLAGS
+                    .iter()
+                    .filter(|f| fl(f.key))
+                    .map(|f| f.key.to_string())
+                    .collect(),
                 channels: p["audio_channels"]
                     .as_u64()
                     .or_else(|| f["channels"].as_u64()),
@@ -262,6 +316,7 @@ pub fn probe_source(tools: &Path, file: &Path, in_movie: bool) -> Result<Vec<Tra
                 why,
                 charset: None,
                 delay: 0,
+                hold: 0,
                 keep: true,
                 in_movie,
                 codec,

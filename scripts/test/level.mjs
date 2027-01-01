@@ -4,6 +4,7 @@
 //   node scripts/test/level.mjs file [--since=<commit>]   ใส่ --since รวมไฟล์ที่ commit หลังจาก commit นั้นแตะด้วย
 //     --only=<ไฟล์รายชื่อ> เฉพาะไฟล์ในรายชื่อ ใช้ตอนหลายแชทแก้พร้อมกัน ใช้กับเทสไฟล์เท่านั้น
 //   node scripts/test/level.mjs page [หน้า…]           ไม่ใส่หน้า เลือกจากไฟล์ที่แก้
+//   node scripts/test/level.mjs release [--no-install]  เทสโค้ดผ่านแล้วสร้างและเทสตัวติดตั้งต่อ เว้นแต่พี่กันบอกว่าไม่ต้องสร้าง (BUGS ข้อ 1512.1)
 //   node scripts/test/level.mjs commit | release        ย้อนตั้งแต่รันเทสคอมมิตครั้งล่าสุดเอง ไม่ต้องใส่ --since
 // ระดับใหญ่กว่ารันทุกอย่างของระดับที่เล็กกว่าด้วย · ตัวตรวจหน้าจอทั้งชุดอยู่เทสลึกที่เดียว (BUGS ข้อ 929 929.1)
 //   node scripts/test/level.mjs deep [pages install code libs map mutants | failed]
@@ -32,6 +33,7 @@ if (since) process.env.EDIT_BASE = since;
 const only = rest.find((a) => a.startsWith("--only="))?.slice(7);
 if (only) process.env.EDIT_ONLY = only;
 const plan = rest.includes("--plan"),
+  noInstall = rest.includes("--no-install"),
   want = rest.filter((a) => !a.startsWith("--"));
 const started = Date.now();
 const dir = join(
@@ -89,6 +91,20 @@ const auditSteps = () => {
   step("cargo audit", just("audit"));
   // Node รุ่นใหม่ไม่ยอมเปิดไฟล์ .cmd ตรง ๆ ต้องผ่าน cmd.exe (BUGS ข้อ 1511 · เดิมขั้นนี้ไม่เคยได้เช็กจริง)
   step("npm audit", process.platform === "win32" ? ["cmd.exe", "/c", "npm", "audit"] : ["npm", "audit"]);
+};
+
+/** ติดตั้งลงโฟลเดอร์ทดสอบแบบเงียบ เปิด แล้วถอน ไม่แตะตัวที่พี่กันใช้ */
+const checkInstall = () =>
+  step(
+    "check-install ติดตั้งจริง เปิด แล้วถอน",
+    node("scripts/heavy-guard.mjs", "--", process.execPath, "scripts/check-install.mjs"),
+  );
+
+/** ท้ายเทสรุ่น ได้ไฟล์ติดตั้งที่ลองลงเครื่องจริงแล้ว · สร้างไม่ผ่านไม่มีอะไรให้เทส */
+const installerSteps = () => {
+  const make = ". ./dev.ps1 | Out-Null; node scripts/third-party.mjs; npm run tauri build; exit $LASTEXITCODE";
+  const shell = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", make];
+  if (step("สร้างตัวติดตั้ง", node("scripts/heavy-guard.mjs", "--", ...shell)) || plan) checkInstall();
 };
 
 /** รันตัวตรวจหน้าจอ เปิดโปรแกรมให้เอง สำรองข้อมูลจริงก่อน และคืนตอนจบ */
@@ -187,11 +203,14 @@ const levels = {
     const stamp = plan ? null : begin(ROOT);
     commitSteps();
     auditSteps();
-    if (plan) return;
-    const ok = steps.every((s) => s.ok),
-      moved = finish(ROOT, stamp, ok);
-    if (moved.length) note("โค้ดไม่เปลี่ยนระหว่างเทส", false, moved.slice(0, 5).join(" "));
-    else if (ok) console.log("✅ เทสรุ่นผ่านครบ สร้างตัวติดตั้งได้");
+    if (!plan) {
+      const ok = steps.every((s) => s.ok),
+        moved = finish(ROOT, stamp, ok);
+      if (moved.length) note("โค้ดไม่เปลี่ยนระหว่างเทส", false, moved.slice(0, 5).join(" "));
+      if (!ok || moved.length) return console.log("ยังไม่สร้างตัวติดตั้ง แก้ขั้นที่ตกก่อน");
+    }
+    if (noInstall) return console.log("ไม่สร้างตัวติดตั้งตามที่สั่ง");
+    installerSteps();
   },
   async deep() {
     if (want.includes("failed")) return pages(lastFailed(), "ไฟล์ที่ตกรอบก่อน");
@@ -216,12 +235,7 @@ const deep = {
     needClosed();
     await pages(MAP.built.checks, MAP.built.name, { built: true });
   },
-  install() {
-    step(
-      "check-install ติดตั้งจริง เปิด แล้วถอน",
-      node("scripts/heavy-guard.mjs", "--", process.execPath, "scripts/check-install.mjs"),
-    );
-  },
+  install: checkInstall,
   code() {
     step("oxlint ทั้งโปรเจกต์", just("lint-ui-all"));
     step("knip โค้ดหน้าจอที่ไม่มีใครเรียก", just("dead-ui"));
@@ -299,7 +313,7 @@ await levels[level]();
 const bad = steps.filter((s) => !s.ok);
 if (steps.length) {
   const seconds = (Date.now() - started) / 1000;
-  if (!want.length && !bad.length) saveTime(`ระดับ ${level}`, seconds);
+  if (!want.length && !bad.length && !noInstall) saveTime(`ระดับ ${level}`, seconds);
   console.log(
     `\n${bad.length ? `❌ ตก ${bad.length} จาก ${steps.length} ขั้น\n${bad.map((s) => `   ${s.name} · ${s.why}`).join("\n")}` : `✅ ผ่านครบ ${steps.length} ขั้น`} · ${Math.ceil(seconds / 60)} นาที`,
   );

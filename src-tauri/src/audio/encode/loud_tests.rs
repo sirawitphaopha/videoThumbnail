@@ -1,6 +1,22 @@
 //! เทสความดังมาตรฐานแบบวัดสองรอบ (BUGS ข้อ 438.4)
 use super::*;
 
+fn heard(src: &str, channels: u32) -> Heard<'_> {
+    Heard {
+        src,
+        stream: 0,
+        channels: Some(channels),
+    }
+}
+
+fn m_mkv() -> Heard<'static> {
+    Heard {
+        src: "M.mkv",
+        stream: 1,
+        channels: Some(6),
+    }
+}
+
 /// ข้อความท้ายของ ffmpeg 6.1 ตอนวัดเสียง sine 440 Hz 3 วินาที (ลองจริง 12 ธ.ค. 2569)
 const SAMPLE: &str = "size=N/A time=00:00:00.10 bitrate=N/A speed=0.941x    \n[Parsed_loudnorm_0 @ 0x55c1b98f4740] \n{\n\t\"input_i\" : \"-21.75\",\n\t\"input_tp\" : \"-18.06\",\n\t\"input_lra\" : \"0.00\",\n\t\"input_thresh\" : \"-31.75\",\n\t\"output_i\" : \"-22.95\",\n\t\"output_tp\" : \"-19.27\",\n\t\"output_lra\" : \"0.00\",\n\t\"output_thresh\" : \"-32.95\",\n\t\"normalization_type\" : \"dynamic\",\n\t\"target_offset\" : \"-0.05\"\n}\n";
 
@@ -75,7 +91,7 @@ fn measure_uses_same_pre_filters_and_build_uses_measured() {
         src_rate: Some(48000),
         ..Default::default()
     };
-    let a = measure_args(&s, "M.mkv", 1).join(" ");
+    let a = measure_args(&s, m_mkv()).join(" ");
     assert!(a.contains("-map 0:1 -vn -sn -dn -af rubberband=tempo=0.959040:pitch=0.959040,volume=-3dB,loudnorm=I=-23:TP=-1:print_format=json -f null -"), "{a}");
     assert!(
         a.contains("-progress pipe:1") && !a.contains("-v error"),
@@ -95,9 +111,9 @@ fn measure_uses_same_pre_filters_and_build_uses_measured() {
         .join(" ");
     assert!(b.contains("volume=-3dB,loudnorm=I=-23:TP=-1:LRA=7.00:measured_I=-30.00:measured_TP=-10.00:measured_LRA=5.00:measured_thresh=-40.00:offset=0.10:linear=true,aresample=48000"), "{b}");
     assert!(
-        measure_text(&s, "M.mkv", 1).starts_with("ffmpeg -hide_banner"),
+        measure_text(&s, m_mkv()).starts_with("ffmpeg -hide_banner"),
         "{}",
-        measure_text(&s, "M.mkv", 1)
+        measure_text(&s, m_mkv())
     );
 }
 
@@ -142,8 +158,7 @@ fn two_pass_hits_target_on_real_audio() {
     let m = match measure(
         &tools,
         &spec,
-        &src.to_string_lossy(),
-        0,
+        heard(&src.to_string_lossy(), 2),
         Some(60.0),
         &|| false,
         &mut |_| {},
@@ -164,8 +179,7 @@ fn two_pass_hits_target_on_real_audio() {
     let again = match measure(
         &tools,
         &spec,
-        &out.to_string_lossy(),
-        0,
+        heard(&out.to_string_lossy(), 2),
         Some(60.0),
         &|| false,
         &mut |_| {},
@@ -203,4 +217,106 @@ fn which_ffmpeg() -> Option<std::path::PathBuf> {
             .map(|d| d.join("ffmpeg"))
             .find(|f| f.exists())
     })
+}
+
+/// แปลงจริงทั้งสองรอบด้วยคำสั่งของโปรแกรม · ลดช่องพร้อมปรับความดัง ไฟล์ที่ได้ต้องดังตามที่จอบอก (BUGS ข้อ 1525)
+#[test]
+fn mixing_down_does_not_miss_the_target() {
+    let Some(ff) = which_ffmpeg() else {
+        eprintln!("ข้าม ไม่มี ffmpeg");
+        return;
+    };
+    let tools = ff.parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir = crate::app::testkit::TempDir::new("loud-mix");
+    let noise = dir.path().join("51.wav");
+    let run = |args: &[String]| {
+        let st = std::process::Command::new(&ff).args(args).status();
+        assert!(st.is_ok_and(|s| s.success()), "{args:?}");
+    };
+    // หกช่องคนละเสียง ดังไม่เท่ากัน
+    let six: Vec<String> = (0..6)
+        .map(|n| format!("anoisesrc=d=15:r=48000:a=0.{}:seed={}", n + 1, n + 1))
+        .collect();
+    let mut make: Vec<String> = ["-nostdin", "-y", "-v", "error"].map(String::from).into();
+    for one in &six {
+        make.extend(["-f".into(), "lavfi".into(), "-i".into(), one.clone()]);
+    }
+    make.extend([
+        "-filter_complex".into(),
+        "[0][1][2][3][4][5]amerge=inputs=6,aformat=channel_layouts=5.1".into(),
+        noise.to_string_lossy().to_string(),
+    ]);
+    run(&make);
+    let src = noise.to_string_lossy().to_string();
+    for (codec, channels, gives) in [
+        ("flac", Some(2), 2),
+        ("flac", None, 6),
+        ("mp3", None, 2),
+        ("ac3", None, 6),
+    ] {
+        let mut spec = EncodeSpec {
+            codec: codec.into(),
+            encoder: "ffmpeg".into(),
+            loudnorm: true,
+            channels,
+            src_rate: Some(48000),
+            ..Default::default()
+        };
+        let go = |spec: &EncodeSpec, h: Heard| match measure(
+            &tools,
+            spec,
+            h,
+            None,
+            &|| false,
+            &mut |_| {},
+        ) {
+            Ok(Measure::Done(Some(m))) => m,
+            _ => panic!("วัดไม่ได้ {codec}"),
+        };
+        spec.loud_measured = Some(go(&spec, heard(&src, 6)));
+        let out = dir.path().join(format!("{codec}-{gives}.{codec}"));
+        let out = out.to_string_lossy().to_string();
+        let plan = super::super::build(&spec, &src, 0, &out, Some(6), Some(16)).unwrap();
+        run(&plan.steps[0].args);
+        let plain = EncodeSpec::default();
+        let got = go(&plain, heard(&out, gives)).input_i;
+        assert!(
+            (got - TARGET_I).abs() < 1.0,
+            "{codec} {channels:?} ได้ {got} LUFS"
+        );
+    }
+}
+
+/// ไม่ปรับความดังและไม่ลดบิต คำสั่งเหมือนเดิมทุกตัว · ไม่เพิ่มช่องให้ต้นทางช่องเดียว
+#[test]
+fn mixing_moves_only_when_the_order_matters() {
+    let mut spec = EncodeSpec {
+        codec: "flac".into(),
+        encoder: "ffmpeg".into(),
+        channels: Some(2),
+        gain: -3.0,
+        ..Default::default()
+    };
+    let text = |spec: &EncodeSpec, from| {
+        super::super::build(spec, "M.mkv", 1, "O.flac", Some(from), Some(24))
+            .unwrap()
+            .text
+    };
+    let plain = text(&spec, 6);
+    assert!(
+        plain.contains("-ac 2") && !plain.contains("aformat"),
+        "{plain}"
+    );
+    spec.loudnorm = true;
+    let first = text(&spec, 6);
+    assert!(
+        first.contains("aformat=channel_layouts=stereo,volume=-3dB,loudnorm"),
+        "{first}"
+    );
+    assert!(!first.contains("-ac "), "{first}");
+    for from in [1, 2] {
+        assert!(!text(&spec, from).contains("aformat"), "ต้นทาง {from} ช่อง");
+        let m = measure_args(&spec, heard("M.mkv", from)).join(" ");
+        assert!(!m.contains("aformat"), "{m}");
+    }
 }

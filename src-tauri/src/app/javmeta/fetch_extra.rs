@@ -5,6 +5,8 @@
 
 use serde_json::Value;
 
+use crate::media::javcode::date_house;
+
 use super::fetch_html::{between, clean_text, norm_code, strip_tags};
 use super::fetch_json::jstr;
 use super::fields::{minutes_of, rating10};
@@ -199,7 +201,8 @@ pub fn ave_detail_links(html: &str) -> Vec<String> {
 }
 
 /// เลขสินค้าของ AVE ตรงกับรหัสที่ขอไหม · ตัด DL หน้าเลข (ฉบับดาวน์โหลด) · รหัสแบบวันที่ยอมให้มีชื่อค่ายนำหน้า (1pon_020125_001)
-pub fn ave_same(item: &str, code: &str) -> bool {
+/// ค่ายนำหน้าต้องเป็นค่ายเดียวกับที่ชื่อไฟล์บอก (house) เลขเดียวกันคนละค่ายเป็นคนละเรื่อง · ไม่รู้ค่ายไม่รับ (BUGS ข้อ 1518)
+pub fn ave_same(item: &str, code: &str, house: Option<&str>) -> bool {
     let i = norm_code(item);
     let i = i.strip_prefix("DL").unwrap_or(&i).to_string();
     let c = norm_code(code);
@@ -207,12 +210,25 @@ pub fn ave_same(item: &str, code: &str) -> bool {
         return false;
     }
     // เทียบท้ายเลขต้องไม่มีเลขอื่นติดหน้า 9010123001 ไม่ตรงกับ 010123001 (Gemini ชี้ BUGS ข้อ 550)
-    let tail_ok =
-        i.ends_with(&c) && !i[..i.len() - c.len()].ends_with(|x: char| x.is_ascii_digit());
+    // รหัสขีดกลางเป็นของ Caribbeancom ค่ายเดียว
+    let house = if code.contains('-') {
+        Some("Caribbeancom")
+    } else {
+        house
+    };
+    let tail_ok = i.strip_suffix(c.as_str()).is_some_and(|front| {
+        !front.ends_with(|x: char| x.is_ascii_digit())
+            && (front.is_empty() || house.is_some() && date_house(front) == house)
+    });
     i == c || (c.len() >= 9 && c.chars().all(|x| x.is_ascii_digit()) && tail_ok)
 }
 
-pub fn parse_ave(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
+pub fn parse_ave(
+    html: &str,
+    movie_id: &str,
+    code: &str,
+    house: Option<&str>,
+) -> Result<JavMeta, String> {
     // อ่านจากกล่อง product-info-block-rev ไปจนสุดหน้า ช่องแต่ละช่องเจอครั้งแรกในกล่องเสมอ (ขอบท้ายกล่องไม่มีตัวบอกแน่นอน)
     let info = html
         .find("product-info-block-rev")
@@ -223,7 +239,7 @@ pub fn parse_ave(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
     if item.is_empty() {
         return Err(format!("AVEntertainment ไม่มีเรื่อง {code}"));
     }
-    if !ave_same(&item, code) {
+    if !ave_same(&item, code, house) {
         return Err(format!("AVEntertainment พาไปเรื่อง {item} ไม่ใช่ {code}"));
     }
     // ช่องเป็น <span class="title">ชื่อช่อง</span> แล้ว <span class="value"> หรือ value-category

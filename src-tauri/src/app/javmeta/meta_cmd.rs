@@ -1,4 +1,4 @@
-//! คำสั่งของคลังข้อมูลหนังผู้ใหญ่ที่หน้าจอเรียก แกะรหัส อ่าน บันทึก ลบ นำเข้าและส่งออก .nfo
+//! คำสั่งของคลังข้อมูลหนังผู้ใหญ่ที่หน้าจอเรียก แกะรหัส อ่าน บันทึก ลบ และส่งออก .nfo · นำเข้า .nfo อยู่ nfo_import.rs
 //! แยกจาก mod.rs ให้ไฟล์นั้นต่ำกว่า 450 บรรทัด (BUGS ข้อ 931.9) · ที่อยู่ในรายการคำสั่งเป็น app::javmeta::meta_cmd::<ชื่อ>
 
 use super::*;
@@ -79,37 +79,6 @@ pub fn jav_meta_remove(
         actlog::note("ลบข้อมูลหนังผู้ใหญ่", movie_id);
     }
     Ok(ok)
-}
-
-/// อ่านไฟล์ .nfo ข้างไฟล์หนัง (ออฟไลน์ 100%) แล้วบันทึกลงคลัง
-#[tauri::command]
-pub fn jav_nfo_import(
-    store: State<'_, Arc<JavMetaStore>>,
-    movie_id: &str,
-    movie_path: &str,
-) -> Result<Option<JavMeta>, String> {
-    if movie_path.trim().is_empty() {
-        return Err("ไม่มีที่อยู่ไฟล์หนัง".into());
-    }
-    let nfo_path = nfo::nfo_path_for(Path::new(&movie_path));
-    if !nfo_path.is_file() {
-        return Ok(None);
-    }
-    let text = fs::read_to_string(&nfo_path)
-        .map_err(|e| format!("อ่านไฟล์ {} ไม่ได้ {e}", nfo_path.display()))?;
-    let mut meta = nfo::parse_nfo(&text, movie_id)?;
-    if meta.code.is_empty() {
-        let p = parse_code(movie_path);
-        if !p.code.is_empty() {
-            meta.code = p.code;
-        }
-    }
-    let saved = store.upsert(meta)?;
-    actlog::note(
-        "นำเข้า .nfo",
-        &format!("{} ← {}", saved.code, nfo_path.display()),
-    );
-    Ok(Some(saved))
 }
 
 /// ส่งออกข้อมูลของเรื่องเป็นไฟล์ .nfo ข้างไฟล์หนัง (เขียนผ่านไฟล์ชั่วคราวแล้วค่อยแทนที่)

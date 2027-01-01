@@ -247,6 +247,13 @@ pub(crate) fn apply(
             emit("กำลังจดค่า hash ใหม่", pct, None, None)
         });
     } else {
+        // ไฟล์เดิมย้ายออกแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ (moved.rs) จดขนาดกับค่า hash ใหม่ ไม่ให้ขึ้นว่าไฟล์ถูกเปลี่ยนหลังตรวจ (BUGS ข้อ 1518)
+        if original != "none" {
+            emit("กำลังจดข้อมูลไฟล์ใหม่", 100.0, None, None);
+            crate::app::library::refresh_own_edit(app, &target, false, &|pct| {
+                emit("กำลังจดค่า hash ใหม่", pct, None, None)
+            });
+        }
         let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
         let _ = crate::app::library::scan_library(app.clone(), lib);
     }

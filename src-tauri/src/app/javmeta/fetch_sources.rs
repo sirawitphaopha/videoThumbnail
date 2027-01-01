@@ -25,6 +25,8 @@ pub(super) struct Ask {
     pub code: String,
     pub movie_id: String,
     pub parsed: ParsedCode,
+    /// ค่ายของรหัสแบบวันที่ จากชื่อไฟล์หนัง (BUGS ข้อ 1518)
+    pub house: Option<&'static str>,
     /// รหัสภายในของ FANZA ที่เป็นไปได้ แบบมีเลขค่ายก่อน (BUGS ข้อ 373.1 471.3)
     pub cids: Vec<String>,
     /// รหัสภายในที่ r18.dev บอกตอนถามด้วยรหัสบนกล่อง · Jav321 ลองต่อเมื่อรหัสจากตารางไม่เจอ
@@ -67,7 +69,7 @@ impl Ask {
             self.proxy.as_str(),
         );
         // รหัสไม่เซ็นเซอร์ (FC2 Caribbeancom ตระกูล 1Pondo Tokyo-Hot) ลองเว็บของค่ายนั้นก่อน (BUGS ข้อ 471.3)
-        out.extend(fetch_more::first_sources(kind, code, id, proxy));
+        out.extend(fetch_more::first_sources(kind, code, id, proxy, self.house));
         let mgs = || -> Run<'_> {
             Box::new(move || pace::call("MGStage", || fetch_mgstage(code, id, proxy)))
         };
@@ -119,6 +121,7 @@ impl Ask {
             proxy,
             &self.cids,
             &self.r18_cid,
+            self.house,
         ));
         out
     }
@@ -155,7 +158,7 @@ impl Ask {
         if !self.fanza_key.0.is_empty() && !self.fanza_key.1.is_empty() {
             return self.fanza();
         }
-        Err(format!("FANZA ไม่มีเรื่องนี้ในร้านดิจิทัล ลอง {}", tried.join(" ")))
+        Err(super::fetch_fanza::not_sold(&tried))
     }
 
     /// รหัสภายในที่ r18.dev บอกเมื่อถามด้วยรหัสบนกล่อง · จำไว้ใน r18_cid ถามครั้งเดียว · ไม่มีคืนค่าว่าง

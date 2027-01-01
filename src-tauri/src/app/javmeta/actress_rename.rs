@@ -75,7 +75,7 @@ pub fn jav_actress_set_main(
     }
     let base = cache_dir(&app)?;
     jsonfile::update(
-        &base.join("actress_profiles.json"),
+        &base.join(super::actress_profile_cmd::PROFILES),
         |m: &mut BTreeMap<String, ActressProfile>| {
             move_profile(m, &old, &new);
         },
@@ -107,7 +107,7 @@ pub fn jav_actress_profile_remove(app: AppHandle, name: &str) -> Result<bool, St
     }
     let mut gone = false;
     jsonfile::update(
-        &cache_dir(&app)?.join("actress_profiles.json"),
+        &super::actress_profile_cmd::file_of(&app)?,
         |m: &mut BTreeMap<String, ActressProfile>| {
             gone = remove_profile(m, &name);
         },

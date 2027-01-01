@@ -186,3 +186,84 @@ fn edit_bundled_db_writes_user_copy() {
     );
     let _ = std::fs::remove_dir_all(d.user.parent().unwrap());
 }
+
+/// งานเปิดฐานชื่อ Thai ค้างไว้แบบว่าง แล้วเปลี่ยนชื่อฐานที่ฝึกมาเป็น Thai · สอนต่อหนึ่งตัว ของที่ฝึกไว้ต้องอยู่ครบ (BUGS ข้อ 1525)
+#[test]
+fn a_renamed_db_is_not_replaced_by_an_empty_one_in_memory() {
+    use crate::ocr::ocrjob::{OcrCfg, Session};
+    for (kind, ext) in [("own", "nocr"), ("nocr", "nocr"), ("binary", "db")] {
+        let d = dirs(&format!("rename-{kind}"));
+        let cfg = OcrCfg {
+            engine: kind.into(),
+            own_db: "Thai".into(),
+            nocr_db: "Thai".into(),
+            bin_db: "Thai".into(),
+            fix: false,
+            fallback: false,
+            ..Default::default()
+        };
+        let mut open = Session::with_items(vec![]);
+        open.ensure(&d, &cfg).unwrap();
+        db_new(&d, kind, "Thai-ฝึก").unwrap();
+        db_rename(&d, kind, "Thai-ฝึก", "Thai").unwrap();
+        let file = d.user.join(kind).join(format!("Thai.{ext}"));
+        let trained = std::fs::read(&file).unwrap();
+        // ฐานว่างที่ค้างอยู่บันทึกทับไม่ได้
+        let refused = match kind {
+            "own" => open.own.as_ref().unwrap().1.save(),
+            "nocr" => open.nocr.as_ref().unwrap().1.save(),
+            _ => open.bin.as_ref().unwrap().1.save(),
+        };
+        assert!(refused.unwrap_err().contains("ไม่บันทึกทับ"), "{kind}");
+        assert_eq!(std::fs::read(&file).unwrap(), trained, "{kind}");
+        // อ่านบรรทัดถัดไป โหลดฐานจริงขึ้นมาเอง แล้วบันทึกได้ตามปกติ ซ้ำกี่ครั้งก็ได้
+        open.ensure(&d, &cfg).unwrap();
+        for _ in 0..2 {
+            match kind {
+                "own" => open.own.as_ref().unwrap().1.save(),
+                "nocr" => open.nocr.as_ref().unwrap().1.save(),
+                _ => open.bin.as_ref().unwrap().1.save(),
+            }
+            .unwrap();
+        }
+        let _ = std::fs::remove_dir_all(d.user.parent().unwrap());
+    }
+}
+
+/// เปิดสวิตช์เอียงไว้ตามที่ตั้งมาให้ ฐานของตัวสอนเองต้องมีทั้งตัวตรงและตัวเอียง (BUGS ข้อ 1525)
+#[test]
+fn training_thai_always_learns_upright_letters() {
+    let d = dirs("own-styles");
+    let req = |italic| TrainReq {
+        kind: "own".into(),
+        name: format!("ไทย{italic}"),
+        base: String::new(),
+        overwrite: false,
+        fonts: vec!["Leelawadee UI".into()],
+        sizes: vec![40.0],
+        bold: false,
+        italic,
+        lines: 20,
+        chars: String::new(),
+        merged: String::new(),
+    };
+    let count = |italic| {
+        let last = std::cell::Cell::new(0.0);
+        train(&d, &req(italic), &|t| {
+            assert!(t.percent >= last.get() && t.percent < 100.0);
+            last.set(t.percent);
+        })
+        .unwrap();
+        let db = load_nocr(&d, "own", &format!("ไทย{italic}")).unwrap();
+        let all = || db.chars.iter().chain(&db.expanded);
+        (
+            all().filter(|c| !c.italic).count(),
+            all().filter(|c| c.italic).count(),
+        )
+    };
+    let (plain, none) = count(false);
+    assert!(plain > 50 && none == 0, "{plain} {none}");
+    let (upright, slanted) = count(true);
+    assert!(upright > 50 && slanted > 0, "ตรง {upright} เอียง {slanted}");
+    let _ = std::fs::remove_dir_all(d.user.parent().unwrap());
+}

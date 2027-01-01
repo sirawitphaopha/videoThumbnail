@@ -331,6 +331,7 @@ use tail::{
 // ตัวจับรหัสแบบพิเศษ แยกไป javcode_special.rs ตอนจัดบรรทัดทั้งโปรเจกต์ ไฟล์นี้เกิน 450 บรรทัด (BUGS ข้อ 977.5)
 #[path = "javcode_special.rs"]
 mod special;
+pub use special::date_house;
 use special::*;
 
 #[cfg(test)]

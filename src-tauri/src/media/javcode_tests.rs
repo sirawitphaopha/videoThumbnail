@@ -324,3 +324,27 @@ fn scute_site_number_is_not_the_shop_number() {
     assert!(same_code("S-CUTE-453", "s-cute-453"));
     assert!(same_code("SCUTE-453", "scute00453"));
 }
+
+/// ข้อ 1518 ชื่อค่ายในชื่อไฟล์ของรหัสแบบวันที่ · คำยาวไม่โดนคำสั้นแย่ง คำที่บังเอิญมีในชื่ออื่นไม่นับ
+#[test]
+fn date_code_house_comes_from_the_file_name() {
+    for (name, want) in [
+        ("010123_001-1pon-1080p", Some("1Pondo")),
+        ("1pondo022113_536@site.com", Some("1Pondo")),
+        ("010123_001-paco", Some("pacopacomama")),
+        ("pacopacomama-010123_001", Some("pacopacomama")),
+        ("caribpr 010120_001", Some("CaribbeancomPR")),
+        ("Caribbeancompr_010120_001", Some("CaribbeancomPR")),
+        ("carib-010123-001", Some("Caribbeancom")),
+        ("010123_01-10mu-720p", Some("10musume")),
+        ("010123_001", None),
+        ("Pacopaco Story 010123_001", None),
+    ] {
+        assert_eq!(super::date_house(name), want, "{name}");
+    }
+    // 10musume เลขท้ายสองหลัก รับเมื่อชื่อบอกค่าย หรือพิมพ์รหัสล้วน
+    assert_eq!(parse_code("010123_01-10mu-720p.mp4").code, "010123_01");
+    assert_eq!(parse_code("010123_01").code, "010123_01");
+    assert_ne!(parse_code("holiday 010123_01 backup.mp4").code, "010123_01");
+    assert_eq!(parse_code("010123_001-1pon.mp4").code, "010123_001");
+}

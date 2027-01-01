@@ -3,15 +3,15 @@
 use super::*;
 
 /// ตัวกรองก่อนความดังมาตรฐาน ติดป้ายช่อง แต่งเสียง ความเร็ว ความดัง · รอบวัดความดัง (loud::measure) ใช้ชุดเดียวกัน ค่าที่วัดได้จะตรงกับเสียงที่เข้า loudnorm จริง
-pub(super) fn pre_filters(spec: &EncodeSpec) -> Vec<String> {
-    let mut f = vec![];
+/// mix รวมช่องเสียงก่อนตัวอื่น (ดู mix_first)
+pub(super) fn pre_filters(spec: &EncodeSpec, mix: Option<&str>) -> Vec<String> {
+    let mut f: Vec<String> = mix
+        .map(|layout| format!("aformat=channel_layouts={layout}"))
+        .into_iter()
+        .collect();
     // ALAC เก็บ 8 ช่องได้แบบเดียวคือ 7.1 ลำโพงหน้าคู่กลาง (MPEG 7.1 B ของ Apple) · 7.1 ลำโพงข้างที่หนังใช้ refalac ล้ม ffmpeg ตัดเหลือ 6.1 เงียบ ๆ
     // ติดป้ายใหม่ตามลำดับเดิม ไม่ผสมเสียง ตัวอย่างเสียงทั้ง 8 ช่องตรงกับต้นทางทุกตัว (ลองจริง 11 พ.ย. 2569 · พี่กันสั่ง "แก้ด้วย อะไรที่เจอต้องแก้หมด")
     if spec.wide71 {
-        // ต้นทางเกิน 8 ช่อง ผสมลงเป็น 7.1 ก่อน (-ac ทำงานหลังตัวกรอง ตัวติดป้ายจะได้ช่องเกิน)
-        if spec.channels.is_some() {
-            f.push("aformat=channel_layouts=7.1".into());
-        }
         f.push("channelmap=channel_layout=7.1(wide)".into());
     }
     // ซ่อมกับลดซ่าดูรูปคลื่นเดิม ยืดเวลาแล้วรอยตัดของยอดคลื่นเพี้ยนไป
@@ -36,9 +36,45 @@ pub(super) fn pre_filters(spec: &EncodeSpec) -> Vec<String> {
     f
 }
 
-/// ตัวกรองเสียงของ ffmpeg ตามลำดับ ความเร็ว ความดัง ความดังมาตรฐาน ลดบิต
-pub(super) fn filters(spec: &EncodeSpec, dither16: bool) -> Vec<String> {
-    let mut f = pre_filters(spec);
+/// จำนวนช่องที่ต้องได้ ไม่มีคือเท่าต้นทาง
+fn channels_out(spec: &EncodeSpec, cap: Option<u32>) -> Option<u32> {
+    match (spec.channels, cap) {
+        (Some(c), Some(cap)) => Some(c.min(cap)),
+        (c, cap) => c.or(cap),
+    }
+}
+
+/// ผังช่องที่ต้องรวมให้เสร็จก่อนตัวกรองอื่น · -ac ของ ffmpeg ทำงานหลังตัวกรองทั้งชุด ความดังที่ปรับไว้กับ dither จึงเพี้ยน
+/// เดิมเสียง 5.1 ปรับความดังมาตรฐานพร้อมลดเป็นสองช่อง ได้ไฟล์เบากว่าที่จอบอก 5 ถึง 9 dB (BUGS ข้อ 1525)
+/// ชื่อผังเป็นชุดเดียวกับที่ -ac เลือกให้ ได้เสียงเหมือนกัน
+pub(super) fn mix_first(
+    spec: &EncodeSpec,
+    cap: Option<u32>,
+    dither16: bool,
+) -> Option<&'static str> {
+    if !(spec.loudnorm || dither16 || spec.wide71) {
+        return None;
+    }
+    let out = channels_out(spec, cap)?;
+    if spec.src_channels.is_some_and(|src| src <= out) {
+        return None;
+    }
+    Some(match out {
+        1 => "mono",
+        2 => "stereo",
+        3 => "2.1",
+        4 => "4.0",
+        5 => "5.0",
+        6 => "5.1",
+        7 => "6.1",
+        8 => "7.1",
+        _ => return None,
+    })
+}
+
+/// ตัวกรองเสียงของ ffmpeg ตามลำดับ รวมช่อง ความเร็ว ความดัง ความดังมาตรฐาน ลดบิต
+pub(super) fn filters(spec: &EncodeSpec, dither16: bool, mix: Option<&str>) -> Vec<String> {
+    let mut f = pre_filters(spec, mix);
     if spec.loudnorm {
         // วัดแล้ว = รอบสองแบบเส้นตรง (ปรับทั้งแทร็กเท่ากัน) · ยังไม่วัด = ผ่านเดียว (คำสั่งตัวอย่างในหน้าจอ ตัวลองขนาด)
         f.push(loud::filter(spec.loud_measured.as_ref()));
@@ -93,15 +129,11 @@ pub(super) fn ff_head(
         "-sn".into(),
         "-dn".into(),
     ]);
-    let ch = match (spec.channels, channels_cap) {
-        (Some(c), Some(cap)) => Some(c.min(cap)),
-        (Some(c), None) => Some(c),
-        (None, cap) => cap,
-    };
-    if let Some(c) = ch {
+    let mix = mix_first(spec, channels_cap, dither16);
+    if let (Some(c), None) = (channels_out(spec, channels_cap), mix) {
         a.extend(["-ac".into(), c.to_string()]);
     }
-    let f = filters(spec, dither16);
+    let f = filters(spec, dither16, mix);
     if !f.is_empty() {
         a.extend(["-af".into(), f.join(",")]);
     }

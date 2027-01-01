@@ -1,7 +1,7 @@
 //! ไฟล์แท็กทุกเรื่องในโฟลเดอร์ scene-tags อ่านขึ้นมาครั้งเดียวแล้วจำไว้ แก้เรื่องไหนเขียนเฉพาะไฟล์ของเรื่องนั้น (BUGS ข้อ 1229)
 //! 🔴 ไฟล์ที่อ่านไม่ได้ทั้งตัวหลักและตัวสำรองไม่ถือว่าว่าง จดไว้ว่าเสีย ไม่เขียนทับ · ลองอ่านใหม่ทุกครั้งที่เปิดเรื่องนั้น
 //! แก้บนสำเนาแล้วค่อยสลับเข้า เขียนไม่สำเร็จ ในหน่วยความจำกับในไฟล์ยังตรงกัน
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -9,9 +9,10 @@ use sha2::{Digest, Sha256};
 
 use super::body::Body;
 use super::book::Book;
-use super::same::{book_of, follow, note_place};
+use super::same::{book_of, follow, note_place, settle};
 use crate::app::actlog;
 use crate::app::javmeta::jsonfile;
+use crate::app::library::Movie;
 use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
 use crate::media::probe::hex;
@@ -182,17 +183,35 @@ impl Keep {
         pairs: &[(String, String)],
         id_of: impl Fn(&str) -> String,
     ) -> Result<bool, String> {
+        self.retell(|book| follow(book, pairs, &id_of))
+    }
+
+    /// คลังอ่านโฟลเดอร์เสร็จ · ไฟล์ที่ผู้ใช้เปลี่ยนชื่อเองได้ที่อยู่ตอนนี้ ก่อนที่ไฟล์ใหม่ในชื่อเดิมจะมาเปิดแท็ก (BUGS ข้อ 1525)
+    pub fn settled(&self, movies: &[Movie]) -> Result<bool, String> {
+        let now: HashMap<&str, &Movie> = movies
+            .iter()
+            .filter(|m| !m.missing)
+            .map(|m| (m.id.as_str(), m))
+            .collect();
+        self.retell(|book| settle(book, &|id| now.get(id).copied()))
+    }
+
+    /// แก้ที่จดไฟล์ของทุกเล่ม เขียนเฉพาะเล่มที่เปลี่ยน · เล่มหนึ่งเขียนไม่ได้เล่มอื่นยังได้ แล้วบอกเหตุแรก
+    fn retell(&self, change: impl Fn(&mut Book) -> bool) -> Result<bool, String> {
         let mut shelf = self.shelf.lock_strict()?;
         shelf.open(self)?;
-        let mut any = false;
+        let (mut any, mut failed) = (false, None);
         for kept in shelf.books.values_mut() {
             let mut next = kept.book.clone();
-            if follow(&mut next, pairs, &id_of) {
-                self.write(&next, kept.main_ok)?;
-                (kept.book, kept.main_ok, any) = (next, true, true);
+            if !change(&mut next) {
+                continue;
+            }
+            match self.write(&next, kept.main_ok) {
+                Ok(()) => (kept.book, kept.main_ok, any) = (next, true, true),
+                Err(why) => failed = failed.or(Some(why)),
             }
         }
-        Ok(any)
+        failed.map_or(Ok(any), Err)
     }
 
     fn write(&self, book: &Book, main_ok: bool) -> Result<(), String> {

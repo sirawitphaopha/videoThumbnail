@@ -77,3 +77,40 @@ fn follows_renames_made_by_the_program() {
     assert_eq!(one.files[0].movie.as_deref(), Some("id D:\\b.mkv"));
     assert!(!follow(&mut one, &pairs[..1], |_| String::new()));
 }
+
+/// ไฟล์ใหม่มาวางชื่อเดิม (เลขใหม่) จดเพิ่ม ไฟล์เก่าที่เปลี่ยนชื่อไปยังหาแท็กเจอจากเลข (BUGS ข้อ 1525)
+#[test]
+fn a_successor_at_the_same_path_does_not_push_the_old_file_out() {
+    let old = film(Some("1"), "D:\\ก.mkv", 10, 7200.0);
+    let mut books = [book("a", &old)];
+    let new = film(Some("2"), "D:\\ก.mkv", 99, 7200.0);
+    note_place(&mut books[0], &new);
+    let renamed = film(Some("1"), "D:\\ก เก่า.mkv", 10, 7200.0);
+    assert_eq!(found(&books, &renamed), Some("a"));
+    assert_eq!(found(&books, &new), Some("a"));
+    // จดซ้ำไม่งอกเพิ่ม
+    note_place(&mut books[0], &new);
+    note_place(&mut books[0], &renamed);
+    assert_eq!(books[0].files.len(), 2);
+}
+
+#[test]
+fn a_known_number_beats_a_book_that_only_shares_the_path() {
+    let by_path = film(Some("1"), "D:\\ก.mkv", 10, 7200.0);
+    let own = film(Some("2"), "D:\\เดิม.mkv", 99, 5000.0);
+    let books = [book("path", &by_path), book("own", &own)];
+    let now = film(Some("2"), "D:\\ก.mkv", 99, 5000.0);
+    assert_eq!(found(&books, &now), Some("own"));
+}
+
+/// โปรแกรมเปลี่ยนชื่อไฟล์ใหม่ ไฟล์เก่าที่เคยอยู่ชื่อนั้นไม่ถูกลากไปด้วย
+#[test]
+fn renaming_the_successor_leaves_the_old_file_alone() {
+    let mut one = book("a", &film(Some("1"), "D:\\ก.mkv", 10, 7200.0));
+    note_place(&mut one, &film(Some("2"), "D:\\ก.mkv", 99, 7200.0));
+    let pairs = [("D:\\ก.mkv".to_string(), "D:\\ข.mkv".to_string())];
+    assert!(follow(&mut one, &pairs, |_| "2".into()));
+    let ids: Vec<_> = one.files.iter().map(|p| p.movie.as_deref()).collect();
+    assert_eq!(ids, [Some("1"), Some("2")]);
+    assert_eq!(one.files[1].path, "D:\\ข.mkv");
+}

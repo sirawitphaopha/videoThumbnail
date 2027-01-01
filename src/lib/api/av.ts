@@ -26,6 +26,8 @@ export type MergeTrack = {
   textDescriptions?: boolean;
   original?: boolean;
   commentary?: boolean;
+  /** ป้ายพิเศษที่ติดมากับไฟล์ต้นทาง ส่งกลับไปตามเดิม ฝั่งโปรแกรมใช้รู้ว่าป้ายไหนถูกเอาออก (BUGS ข้อ 1518) */
+  flagsWas?: string[];
   channels: number | null;
   layout: string | null;
   rate: number | null;

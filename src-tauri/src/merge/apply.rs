@@ -107,16 +107,6 @@ pub(super) fn apply(
         let _ = std::fs::remove_file(&partial);
         return Err(cancelled(&untouched, None));
     }
-    // การจับคู่เก็บไว้กับเรื่องเดิม · ไฟล์ใหม่คนละชื่อ (เช่น MP4 เป็น MKV) การจับคู่ไม่ตามไป บอกในผล (ข้อ 13)
-    let old_pairs = {
-        let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
-        let k = src.to_string_lossy().to_lowercase();
-        lib.movies
-            .lock_peek()
-            .iter()
-            .find(|m| m.path.to_lowercase() == k)
-            .map_or(0, |m| m.pairs.len())
-    };
     // จากนี้ไฟล์เดิมจะถูกย้าย หยุดไม่ได้แล้ว บอกหน้าจอก่อนแตะไฟล์เดิม (AUDIT ข้อ 14)
     // เดิมปุ่มหยุดยังอยู่จนจบ กล่องยืนยันบอกว่าไฟล์เดิมไม่ถูกแตะ ทั้งที่ไฟล์เดิมย้ายไปแล้วและงานไม่หยุด
     emit_final("กำลังย้ายไฟล์ใหม่เข้าที่", 100.0);
@@ -133,18 +123,9 @@ pub(super) fn apply(
         &untouched,
         &mut notes,
     )?;
-    if old_pairs > 0
-        && !target
-            .to_string_lossy()
-            .eq_ignore_ascii_case(&src.to_string_lossy())
-    {
-        notes.push(format!("เรื่องเดิมจับคู่เสียงหรือซับไว้ {old_pairs} ไฟล์  ไฟล์ใหม่ชื่อนามสกุลต่างจากเดิม การจับคู่จึงไม่ตามไป แต่จับคู่ใหม่ได้ที่หน้านี้"));
-    }
-    // ไฟล์ใหม่ชื่อเดิม จดขนาดกับค่า hash ใหม่เป็นงานของโปรแกรมเอง ไม่ให้ชั้นวางขึ้นว่าไฟล์ถูกเปลี่ยนหลังตรวจ (ข้อ 14 · แบบหน้าใส่โปสเตอร์)
-    if target
-        .to_string_lossy()
-        .eq_ignore_ascii_case(&src.to_string_lossy())
-    {
+    // ไฟล์เดิมย้ายออกแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ ดาว ปก คู่เสียงกับซับตามมาครบแม้ชื่อหรือนามสกุลต่างจากเดิม (moved.rs · BUGS ข้อ 1518)
+    // จดขนาดกับค่า hash ใหม่เป็นงานของโปรแกรมเอง ไม่ให้ชั้นวางขึ้นว่าไฟล์ถูกเปลี่ยนหลังตรวจ (ข้อ 14 · แบบหน้าใส่โปสเตอร์)
+    if original != "none" {
         emit_final("กำลังจดข้อมูลไฟล์ใหม่", 100.0);
         crate::app::library::refresh_own_edit(app, &target, false, &|pct| {
             emit_final("กำลังจดค่า hash ใหม่", pct)

@@ -293,9 +293,22 @@ same(
   [],
 );
 
-const dry = (level) =>
-  spawnSync(process.execPath, ["scripts/test/level.mjs", level, "--plan"], { encoding: "utf8", windowsHide: true })
-    .stdout;
+const dry = (level, ...more) =>
+  spawnSync(process.execPath, ["scripts/test/level.mjs", level, "--plan", ...more], {
+    encoding: "utf8",
+    windowsHide: true,
+  }).stdout;
+const INSTALL = ["สร้างตัวติดตั้ง", "check-install"];
+same(
+  "เทสรุ่นสร้างและเทสตัวติดตั้งต่อท้าย เทสคอมมิตไม่สร้าง (BUGS ข้อ 1512.1)",
+  ["release", "commit"].map((l) => INSTALL.filter((w) => dry(l).includes(`จะรัน ${w}`))),
+  [INSTALL, []],
+);
+same(
+  "สั่งว่าไม่ต้องสร้างตัวติดตั้ง เทสรุ่นหยุดที่เทสโค้ด",
+  INSTALL.filter((w) => dry("release", "--no-install").includes(`จะรัน ${w}`)),
+  [],
+);
 const inFile = [
   "guard",
   "contract",

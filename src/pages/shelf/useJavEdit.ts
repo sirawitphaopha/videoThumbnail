@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSay } from "../../components/Say";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
+import { oneNfo } from "../../lib/nfoSay";
 import { isRoman } from "../../lib/roman";
 import type { RefetchField } from "./JavRefetchFields";
 
@@ -122,7 +123,10 @@ export function useJavEdit(p: JavEditProps) {
     setBusy(true);
     try {
       const got = await importNfo(p.m.id, p.m.path);
-      if (got) {
+      if (got && !got.fresh && !got.filled) {
+        // ไม่มีอะไรเปลี่ยน ไม่ปิดหน้าต่าง ไม่งั้นดูเหมือนนำเข้าแล้ว
+        say(oneNfo(got));
+      } else if (got) {
         p.onClose();
       } else {
         say({ kind: "info", title: "ไม่พบไฟล์ .nfo ข้างไฟล์หนัง" });

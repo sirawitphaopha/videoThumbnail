@@ -16,11 +16,38 @@ fn rle_matches_pgs_rules() {
 
 #[test]
 fn animated_tags_only_inside_braces() {
-    assert!(animated("{\\fad(200,200)}สวัสดี"));
-    assert!(animated("{\\k20}คา{\\kf30}รา"));
-    assert!(animated("{\\move(10,10,100,100)}x"));
-    assert!(!animated("{\\pos(10,10)\\b1}ตัวหนา"));
-    assert!(!animated("ข้อความ \\t( ที่ไม่ได้อยู่ในแท็ก"));
+    let moves = |text: &str| animated(&line(text, ""));
+    assert!(moves("{\\fad(200,200)}สวัสดี"));
+    assert!(moves("{\\k20}คา{\\kf30}รา"));
+    assert!(moves("{\\move(10,10,100,100)}x"));
+    assert!(!moves("{\\pos(10,10)\\b1}ตัวหนา"));
+    assert!(!moves("ข้อความ \\t( ที่ไม่ได้อยู่ในแท็ก"));
+}
+
+fn line(text: &str, effect: &str) -> crate::subtitle::subdoc::Event {
+    crate::subtitle::subdoc::Event {
+        text: text.into(),
+        effect: effect.into(),
+        ..Default::default()
+    }
+}
+
+/// ช่อง Effect ที่ libass เลื่อนให้เอง นับว่าเคลื่อนไหว และไม่ใช้ทางลัดของเฟดที่วาดภาพเดียว (BUGS ข้อ 1525)
+#[test]
+fn effects_that_slide_are_drawn_every_frame() {
+    let fade = "{\\fad(200,200)}ข่าว";
+    for effect in [
+        "Banner;12;0;30",
+        "Scroll up;100;600;20",
+        "Scroll down;0;0;5",
+    ] {
+        assert!(animated(&line("ข่าว", effect)), "{effect}");
+        assert_eq!(fade_of(&line(fade, effect)), None, "{effect}");
+    }
+    for effect in ["", "Karaoke", "แบนเนอร์", "Banner"] {
+        assert!(!animated(&line("ข่าว", effect)), "{effect}");
+        assert_eq!(fade_of(&line(fade, effect)), Some((200, 200)));
+    }
 }
 
 #[test]
@@ -1224,5 +1251,34 @@ fn export_skips_line_too_short_for_decoder() {
         prev = Some(s.1);
     }
     assert_eq!(pcs[0].3[7], EPOCH_START, "ชุดแรกที่เหลือเริ่ม epoch");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ส่งออกจริง บรรทัดที่วิ่งด้วยช่อง Effect ต้องมีในไฟล์และภาพตรงกับ libass ตลอดทาง (BUGS ข้อ 1525)
+#[test]
+fn a_banner_line_is_in_the_file() {
+    let dir = tmp("banner1525");
+    for (n, effect) in ["Banner;4;0;0", "Scroll up;100;700;4"].iter().enumerate() {
+        let mut doc = one_line_ass("ข่าวด่วน", 1280, 720);
+        doc.events[0].effect = (*effect).into();
+        let target = dir.join(format!("{n}.sup"));
+        let req = req_at(&target, 1280, 720);
+        let r = export(&tools(), &dir, &doc, &req, &|_, _, _| {}).unwrap();
+        let sets = raw_sets(&std::fs::read(&target).unwrap());
+        let shown = sets.iter().filter(|s| s.2 == 0x16 && s.3[10] > 0).count();
+        assert!(shown > 20, "{effect} มีภาพ {shown} ชุด {r:?}");
+        let sub = crate::subtitle::subshot::TmpSub::new(&dir, &doc).unwrap();
+        let vf = format!(
+            "[0:v]{}",
+            crate::subtitle::subshot::subs_filter(&sub.0, None, 1280, 720, false)
+        );
+        let sup: Vec<OsString> = vec!["-copyts".into(), "-i".into(), target.as_os_str().to_owned()];
+        for t in [2.0, 2.5] {
+            let real = frame(&[], &vf, 1280, 720, t);
+            let ours = frame(&sup, "[0:v][1:s]overlay", 1280, 720, t);
+            let m = mean_diff(&ours, &real);
+            assert!(m < 1.5, "{effect} ที่ {t} วินาที ต่างจาก libass เฉลี่ย {m:.2}");
+        }
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

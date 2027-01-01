@@ -6,7 +6,7 @@ fn song(by: By) -> Option<Song> {
     Some(Song { span: SONG, by })
 }
 /// ไฟล์ไม่เปลี่ยนหรือไม่มีใครตั้งเอง ไม่ต้องอ่านความยาวหนัง
-fn unasked() -> f64 {
+fn unasked() -> Option<f64> {
     panic!("ไม่ควรถามความยาวหนัง")
 }
 fn kept(stamp: &str, op: Option<Song>, ed: Option<Song>) -> Kept {
@@ -168,9 +168,24 @@ fn what_people_set_survives_a_new_cover_from_another_program() {
         ..kept("a", song(By::Sound), song(By::Hand))
     };
     shelf.put(film, mine).unwrap();
-    let now = shelf.get(film, "b", || 1420.52).unwrap();
+    let now = shelf.get(film, "b", || Some(1420.52)).unwrap();
     assert_eq!((now.op, now.ed), (None, song(By::Hand)));
     assert_eq!(now.stamp, "b");
-    let other = shelf.get(film, "b", || 1390.0).unwrap();
+    let other = shelf.get(film, "b", || Some(1390.0)).unwrap();
     assert_eq!((other.op, other.ed), (None, None), "คนละตอนที่ชื่อเดียวกัน");
+}
+
+#[test]
+fn an_unreadable_length_is_not_another_film() {
+    let dir = TempDir::new("intro-unreadable");
+    let shelf = Shelf(dir.path().to_path_buf());
+    let film = Path::new("D:\\ก\\01.mkv");
+    let mine = Kept {
+        long: 1420.5,
+        ..kept("a", None, song(By::Hand))
+    };
+    shelf.put(film, mine).unwrap();
+    assert!(shelf.get(film, "b", || None).is_err());
+    let back = shelf.get(film, "a", unasked).unwrap();
+    assert_eq!(back.ed, song(By::Hand));
 }

@@ -14,8 +14,10 @@ use super::actress_profile::{ActressProfile, parse_profile, same_person};
 use super::fetch::cache_dir;
 use super::jsonfile;
 
-fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(cache_dir(app)?.join("actress_profiles.json"))
+pub(super) const PROFILES: &str = "actress_profiles.json";
+
+pub(super) fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(cache_dir(app)?.join(PROFILES))
 }
 
 /// ประวัติที่ดึงไว้แล้วของทุกคน กุญแจเป็นชื่อบนการ์ดนักแสดง

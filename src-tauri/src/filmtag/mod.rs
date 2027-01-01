@@ -16,10 +16,23 @@ mod poses;
 mod same;
 mod set;
 
+use std::sync::Arc;
+
+use tauri::Manager;
+
 pub use set::TagSet;
 
 /// ไฟล์หนังที่เปลี่ยนชื่อ ย้าย หรือห่อใหม่จากในโปรแกรม แท็กตามไปก่อน แล้วผลของ AI ใช้คีย์ใหม่ของแท็ก
 pub fn followed(app: &tauri::AppHandle, pairs: &[(String, String)]) {
     cmds::followed(app, pairs);
     hint::followed(app, pairs);
+}
+
+/// คลังอ่านโฟลเดอร์เสร็จ ไฟล์ที่ผู้ใช้เปลี่ยนชื่อเองในคลังนี้ แท็กรู้ที่อยู่ตอนนี้ · ยังไม่เคยเปิดหน้าแท็กไม่ต้องทำ ตอนเปิดครั้งแรกตามให้เอง
+pub fn scanned(app: &tauri::AppHandle, movies: &[crate::app::library::Movie]) {
+    if let Some(desk) = app.try_state::<Arc<desk::Desk>>()
+        && desk.settle(movies)
+    {
+        desk::tell(app);
+    }
 }

@@ -203,7 +203,7 @@ pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
     let l = line.trim();
     // ffmpeg ย่อข้อความซ้ำเป็น Last message repeated N times ไม่มีป้ายตัวถอด เดิมนับเป็นเสียทั้งภาพและเสียง
     // ตรวจ CRC แล้วบรรทัดนี้ขึ้นบ่อย ข้อความแรกนับไปแล้ว จุดใกล้กันรวมเป็นจุดเดียวอยู่แล้ว (BUGS ข้อ 482.8)
-    if l.starts_with("Last message repeated") {
+    if l.starts_with("Last message repeated") || is_time_note(l) {
         return None;
     }
     // บรรทัดความคืบหน้าเป็น ชื่อ=ค่า ชื่อเป็นตัวเล็ก ตัวเลข ขีดล่าง · ค่ามีช่องว่างได้ เช่น speed= 100x (เคยนับเป็นข้อความผิดพลาด)
@@ -222,6 +222,10 @@ pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
     };
     // [in#0/matroska,webm @ …] ตัวแยกไฟล์ · [vist#0:0/h264 @ …] [aist#0:1/aac @ …] บอกชนิดตรง ๆ · [h264 @ …] ตัวถอดรหัส
     let name = ctx.rsplit('/').next().unwrap_or(ctx);
+    // ตัวเขียนทดสอบ (-f null) บ่นเรื่องลำดับเวลาของหนังที่เฟรมเรตไม่คงที่ ภาพถอดออกมาครบ ไม่ใช่ไฟล์เสีย (BUGS ข้อ 1525)
+    if name == "null" {
+        return None;
+    }
     if ctx.starts_with("aist#") {
         return Some((false, true));
     }

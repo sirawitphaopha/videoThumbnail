@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::find::{agreed, same_song};
-use super::keep::{By, Kept, Shelf, Song};
+use super::keep::{By, Kept, Shelf, Song, UNREADABLE};
 use super::listen::{Heard, Side};
 use super::series::neighbours;
 use crate::app::lock::LockExt;
@@ -32,8 +32,10 @@ pub trait World: Send + Sync + 'static {
     /// เพลงเปิดกับเพลงปิดจากชื่อบท
     fn chapters(&self, film: &Path) -> [Option<[f64; 2]>; 2];
     fn snap(&self, film: &Path, at: f64) -> f64;
-    /// หนังยาวกี่วินาที อ่านไม่ได้คือ 0
-    fn length(&self, film: &Path) -> f64;
+    /// หนังยาวกี่วินาที ไม่มีคืออ่านไม่ได้
+    fn length(&self, film: &Path) -> Option<f64>;
+    /// ไฟล์เปิดได้ตอนนี้ไหม
+    fn here(&self, film: &Path) -> bool;
     /// เรื่องนี้หาเสร็จหรือหาไม่ได้แล้ว
     fn tell(&self, film: &Path);
     /// เครื่องกำลังทำงานหนัก หรือกำลังย้ายที่เก็บข้อมูล
@@ -148,7 +150,8 @@ impl Desk {
         let long = self.world.length(film);
         self.change(film, |kept| {
             *slot(kept, side) = Some(Song { span, by });
-            kept.long = long;
+            // อ่านความยาวไม่ได้ ใช้ที่รู้จากครั้งก่อน ไม่ล้างเป็นไม่รู้
+            kept.long = long.unwrap_or(kept.long);
         })
     }
 
@@ -214,6 +217,10 @@ impl Desk {
 
     /// หาเพลงของตอนหนึ่ง จำผล แล้วต่อคิวตอนที่เหลือ
     pub(super) fn search(&self, film: &Path) -> Result<(), String> {
+        // ไดรฟ์ไม่ได้ต่อ เหลือเรื่องเดียวไม่มีอะไรให้เทียบ ห้ามจำว่าไม่มีเพลง
+        if !self.world.here(film) {
+            return Err(UNREADABLE.into());
+        }
         let all = self.world.episodes(film);
         let Some(me) = all.iter().position(|p| p == film) else {
             return Err("หาไฟล์ไม่เจอ".into());

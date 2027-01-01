@@ -118,28 +118,14 @@ pub struct FolderState {
 struct LibraryFile {
     version: u32,
     movies: Vec<Movie>,
-    parked: Vec<ParkedCovers>,
-}
-
-/// ปกจับคู่ของหนังที่หายจากชั้นวาง · เอาโฟลเดอร์ออกแล้วใส่กลับ โฟลเดอร์ย่อยอ่านไม่ได้ชั่วคราว ปกต้องกลับมาเอง
-/// เดิมตัวอ่านลบภาพเล็กกับสำเนาในโปรแกรมถาวร ขัดกฎของแผนที่ลบได้ลงถังขยะเท่านั้น (ผู้ช่วยตรวจขั้น 8)
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ParkedCovers {
-    pub id: String,
-    pub path: String,
-    pub linked: Vec<crate::cover::link::LinkedCover>,
-    pub cover_pick: String,
-    pub rating: u8,
-    /// หัวใจของเฟรม (BUGS ข้อ 170) กลับมาพร้อมเรื่อง
-    pub likes: Vec<crate::grab::FrameLike>,
-    pub frames_saved: Vec<crate::grab::SavedFrame>,
+    /// เรื่องที่ออกจากชั้น เก็บของที่คนตั้งกับประวัติไว้คืน (same_film.rs) · ไฟล์จากรุ่นก่อนมีแค่ปก ดาว หัวใจ อ่านได้เหมือนเดิม
+    parked: Vec<Movie>,
 }
 
 pub struct LibraryStore {
     path: PathBuf,
     pub movies: Mutex<Vec<Movie>>,
-    pub parked: Mutex<Vec<ParkedCovers>>,
+    pub parked: Mutex<Vec<Movie>>,
     pub folders: Mutex<Vec<FolderState>>,
     scanning: AtomicBool,
     /// บันทึกทีละทาง · ตรวจทั้งชุด (ทุก 2 วินาที) อ่านโฟลเดอร์ hash เปลี่ยนชื่อ บันทึกพร้อมกันได้
@@ -402,13 +388,15 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &d
     let mut m = read_one(&env, &f, &old.id, Some(old.clone()));
     let (status, rehash) = own_edit_status(&old, suspect);
     m.status = status;
-    m.check.clone_from(&old.check);
+    m.check = crate::media::check::carried(old.check.as_ref(), (old.size, old.mtime), path);
     m.sha256 = if rehash && old.sha256.is_some() {
         crate::app::outfile::sha256_file(path, on_hash).ok()
     } else {
         old.sha256.clone()
     };
-    lib.update_movie(&old.id, |x| *x = m.clone());
+    let Some(m) = lib.update_movie(&old.id, |x| *x = with_edits_since(m, x, &old)) else {
+        return;
+    };
     let _ = app.emit("movie-updated", &m);
     if let Err(e) = lib.save() {
         let _ = app.emit("library-error", e);
@@ -435,6 +423,10 @@ pub use encoded::*;
 /// ของจากคลังเดิมที่ตามมากับผลอ่านรอบใหม่ (แยกไฟล์ BUGS ข้อ 977.1)
 mod carry_over;
 pub use carry_over::*;
+
+/// เรื่องเดิมไหม แล้วพาของตามไป (BUGS ข้อ 1518)
+mod same_film;
+pub use same_film::*;
 
 /// สำเนาคลังหลายชั้น (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
 pub(crate) mod snapshots;

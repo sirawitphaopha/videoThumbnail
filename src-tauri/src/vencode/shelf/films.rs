@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use super::super::history::Encoded;
 use super::covers::Picture;
 use super::key;
-use crate::app::library::{Movie, ParkedCovers};
+use crate::app::library::Movie;
 use crate::cover::link::LinkedCover;
 
 /// หนึ่งเรื่องในคลัง เฉพาะที่ชั้นนี้ใช้
@@ -62,7 +62,7 @@ impl Films {
     }
 
     /// ลบหนังแล้วคลังย้ายปกจับคู่ไปจำไว้อีกที่ รอคืนตอนหนังกลับมา (BUGS ข้อ 1111)
-    pub fn with_gone(mut self, parked: &[ParkedCovers]) -> Self {
+    pub fn with_gone(mut self, parked: &[Movie]) -> Self {
         for p in parked {
             if let Some(cover) = linked_cover(&p.linked) {
                 self.gone.insert(p.id.clone(), cover.clone());

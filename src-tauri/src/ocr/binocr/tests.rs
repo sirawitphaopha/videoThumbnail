@@ -26,8 +26,7 @@ fn db_roundtrip() {
     let Some(db) = latin() else { return };
     let dir = std::env::temp_dir().join("movie-shelf-binocr-rt");
     let _ = std::fs::create_dir_all(&dir);
-    let mut copy = BinDb::load(&db.file).unwrap();
-    copy.file = dir.join("t.db");
+    let copy = BinDb::load(&db.file).unwrap().saved_at(&dir.join("t.db"));
     copy.save().unwrap();
     let back = BinDb::load(&copy.file).unwrap();
     assert_eq!(

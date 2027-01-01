@@ -46,6 +46,16 @@ pub(super) fn candidates(code: &str, from_table: &[String]) -> Vec<String> {
     out
 }
 
+/// ข้อความเมื่อ FANZA ไม่มีเรื่องนี้ บอกรหัสภายในที่ลองไปแล้ว · รหัสวันที่ของค่ายไม่เซ็นเซอร์ไม่มีรหัสภายในให้ลอง (BUGS ข้อ 1520)
+pub(super) fn not_sold(tried: &[String]) -> String {
+    let base = "FANZA ไม่มีเรื่องนี้ในร้านดิจิทัล";
+    if tried.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base} ลองรหัส {}", tried.join(" "))
+    }
+}
+
 /// รหัสที่ r18.dev บอก ลองทั้งตรงตัวกับแบบเติมศูนย์ห้าหลักท้ายรหัส · ตัดตัวที่ลองไปแล้ว
 pub(super) fn from_r18(cid: &str, tried: &[String]) -> Vec<String> {
     let digits = cid.len() - cid.trim_end_matches(|c: char| c.is_ascii_digit()).len();

@@ -10,7 +10,10 @@ use super::hint::Hints;
 use super::keep::Keep;
 use super::map::{Maps, Site};
 use super::poses::Poses;
+use crate::app::actlog;
 use crate::app::jobs::Jobs;
+use crate::app::library::{LibraryStore, Movie};
+use crate::app::lock::LockExt;
 use crate::app::tools::tools_dir;
 use crate::scene::{self, Sought};
 
@@ -38,14 +41,26 @@ impl Desk {
         let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
         let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
         let tags = data.join("scene-tags");
-        // เรียกพร้อมกันสองทาง ตัวที่มาทีหลังถูกทิ้ง ทุกคนได้ตัวเดียวกัน
-        app.manage(Arc::new(Self {
+        let desk = Arc::new(Self {
             hints: Hints::new(app, &tags, &local)?,
             keep: Keep::new(tags),
             maps: Arc::new(Maps::new(local.join("film-map"))),
             poses: Poses::new(&data),
-        }));
+        });
+        // ที่เปลี่ยนชื่อไว้ก่อนเปิดหน้าแท็กครั้งแรก
+        let library = app.state::<Arc<LibraryStore>>().inner().clone();
+        desk.settle(&library.movies.lock_peek());
+        // เรียกพร้อมกันสองทาง ตัวที่มาทีหลังถูกทิ้ง ทุกคนได้ตัวเดียวกัน
+        app.manage(desk);
         Ok(app.state::<Arc<Self>>().inner().clone())
+    }
+
+    /// คืนว่ามีที่อยู่ของเรื่องไหนเปลี่ยนไหม
+    pub fn settle(&self, movies: &[Movie]) -> bool {
+        self.keep.settled(movies).unwrap_or_else(|why| {
+            actlog::note("จดที่อยู่ใหม่ของแท็กไม่ได้", &why);
+            false
+        })
     }
 
     /// ทุกเรื่องที่ติดไว้ กับที่อยู่ตอนนี้

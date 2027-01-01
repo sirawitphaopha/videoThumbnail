@@ -122,7 +122,7 @@ fn second_ask_reuses_and_changed_cover_replaces() {
         "ใบเต็มกับใบย่ออย่างละใบ {:?}",
         room.files()
     );
-    // ล้างแคชแล้วขอใหม่ ได้รูปคืน
+    // ไฟล์หายแล้วขอใหม่ ได้รูปคืน
     fs::remove_file(&next[0].file).expect("ลบรูปพัก");
     let back = pics(
         &[CoverRec {
@@ -135,7 +135,7 @@ fn second_ask_reuses_and_changed_cover_replaces() {
         }],
         &room.out(),
     );
-    assert!(Path::new(&back.expect("หลังล้างแคช")[0].file).is_file());
+    assert!(Path::new(&back.expect("หลังไฟล์หาย")[0].file).is_file());
 }
 
 #[test]

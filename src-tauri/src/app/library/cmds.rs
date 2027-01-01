@@ -1,5 +1,6 @@
 //! คำสั่งที่หน้าจอเรียกกับคลังหนัง อ่านคลัง อ่านโฟลเดอร์เบื้องหลัง ให้คะแนนดาว
 //! แยกจาก library/mod.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R1 (BUGS ข้อ 977.1) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
+use super::same_film::follow_relocated;
 use super::*;
 
 #[derive(Serialize, Clone)]
@@ -95,6 +96,7 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
             }
         });
         let mut movies = r.movies;
+        let mut moved = r.moved;
         let saved = (|| {
             {
                 let mut p = lib.parked.lock_strict()?;
@@ -102,17 +104,24 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
                     p.retain(|o| o.id != x.id);
                     p.push(x);
                 }
-                restore_parked(&mut movies, &mut p);
+                moved.extend(restore_parked(&mut movies, &mut p));
+                p.retain(|x| worth_keeping(x, &folders));
             }
             {
                 // ตรวจไฟล์เสร็จระหว่างอ่านโฟลเดอร์ (ขั้น 6) ผลตรวจในคลังใหม่กว่าสำเนาตอนเริ่มอ่าน ห้ามโดนรายการที่อ่านเสร็จทับ
                 let mut cur = lib.movies.lock_strict()?;
+                follow_relocated(&mut movies, &before, &cur);
                 keep_changes_made_during_scan(&mut movies, &before, &cur);
                 cur.clone_from(&movies);
             }
             lib.folders.lock_strict()?.clone_from(&r.folders);
             lib.save()
         })();
+        // ระบบอื่นที่จำเลขเรื่องไว้เอง (ข้อมูลหนังผู้ใหญ่ ทะเบียนปก แท็ก ฉาก) ตามเรื่องที่ย้ายไป (BUGS ข้อ 1518)
+        crate::app::moved::films_found_again(&app, &moved);
+        crate::filmtag::scanned(&app, &movies);
+        let parked = lib.parked.lock_peek().clone();
+        crate::app::javmeta::follow::adopt(&app, &movies, &parked);
         lib.scanning.store(false, Ordering::SeqCst);
         let again = lib.take_rescan();
         let _ = app.emit(

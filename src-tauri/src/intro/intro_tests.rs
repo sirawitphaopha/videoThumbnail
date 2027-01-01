@@ -28,3 +28,11 @@ fn only_the_two_songs_have_names() {
     assert_eq!(side_of("ed"), Ok(Side::Tail));
     assert!(side_of("x").is_err());
 }
+
+/// ไฟล์ที่ไม่มีอยู่ ffprobe ตอบก้อนว่าง ต้องได้ว่าอ่านไม่ได้ ไม่ใช่ยาวศูนย์วินาที
+#[test]
+fn a_file_that_is_gone_has_no_length() {
+    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools");
+    let gone = std::env::temp_dir().join("medikammer-ไม่มีเรื่องนี้.mkv");
+    assert_eq!(length_of(&tools, &gone), None);
+}

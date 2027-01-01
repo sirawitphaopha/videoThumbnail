@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager};
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
-use crate::media::javcode::{parse_code, same_code};
+use crate::media::javcode::{ParsedCode, date_house, parse_code, same_code};
 
 // รายชื่อเว็บที่ถามกับตัวจับเวลาแต่ละเว็บอยู่ fetch_sources.rs
 use super::fetch_sources::{self, Ask, Steps};
@@ -41,6 +41,23 @@ pub(super) fn safe_key(code: &str) -> String {
             }
         })
         .collect()
+}
+
+/// ชื่อไฟล์คำตอบที่จำไว้ · รู้ค่ายแล้วแยกไฟล์ตามค่าย เลขวันที่เดียวกันของสองค่ายไม่ใช้คำตอบร่วมกัน (BUGS ข้อ 1518)
+pub(super) fn cache_name(code: &str, house: Option<&str>) -> String {
+    let key = safe_key(code);
+    house.map_or_else(|| format!("{key}.json"), |h| format!("{key}~{h}.json"))
+}
+
+/// ค่ายของหนังเรื่องนี้ จากชื่อไฟล์ในคลัง · เฉพาะรหัสแบบวันที่ขีดล่างซึ่งหลายค่ายใช้ร่วมกัน
+fn house_of(app: &AppHandle, movie_id: &str, parsed: &ParsedCode) -> Option<&'static str> {
+    if parsed.kind != "uncensored" || parsed.code.as_bytes().get(6) != Some(&b'_') {
+        return None;
+    }
+    let lib = app.state::<std::sync::Arc<crate::app::library::LibraryStore>>();
+    let movies = lib.movies.lock_peek();
+    let film = movies.iter().find(|m| m.id == movie_id)?;
+    date_house(&film.name)
 }
 
 /// ชื่อไฟล์รูปนักแสดง เก็บตัวอักษรเดิมทุกภาษา (คันจิ ไทย) ตัวที่ Windows ห้ามเป็น _ ต่อท้ายด้วยค่า hash ของชื่อเต็ม ชื่อต่างกันไม่ทับกัน
@@ -135,12 +152,14 @@ pub async fn jav_fetch_one(
         return Err("กรุณาระบุรหัสหนังก่อนดึงข้อมูล".into());
     }
     let cdir = cache_dir(&app)?;
-    let cfile = cdir.join(format!("{}.json", safe_key(&code)));
     let parsed = parse_code(&code);
+    let house = house_of(&app, &movie_id, &parsed);
+    let cfile = cdir.join(cache_name(&code, house));
     let ask = Ask {
         cids: fetch_sources::cids_of(&app, &code, parsed.dmm_cid.as_deref()),
         r18_cid: std::sync::Mutex::default(),
         parsed,
+        house,
         code,
         movie_id,
         proxy,

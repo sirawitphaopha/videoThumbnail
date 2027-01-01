@@ -349,6 +349,181 @@ fn replace_keeps_ietf_flags_and_new_fonts() {
     assert!(again.iter().all(|f| f.name != "Courier New"), "{again:?}");
 }
 
+/// เสียงแทร็กที่ audio (นับจากศูนย์) เริ่มหลังภาพกี่วินาที ดูจากแพ็กเก็ตแรก
+fn late(tl: &Path, file: &Path, audio: usize) -> f64 {
+    let first = |pick: &str| {
+        let args = [
+            "-v",
+            "error",
+            "-select_streams",
+            pick,
+            "-show_entries",
+            "packet=pts_time",
+            "-of",
+            "csv=p=0",
+        ];
+        let args: Vec<OsString> = args
+            .iter()
+            .map(OsString::from)
+            .chain([file.into()])
+            .collect();
+        let r = crate::app::tools::run_tool(tl, "ffprobe", &args).unwrap();
+        String::from_utf8_lossy(&r.stdout)
+            .split_whitespace()
+            .filter_map(|l| l.trim_matches(',').parse::<f64>().ok())
+            .reduce(f64::min)
+            .unwrap_or_else(|| panic!("{} ไม่มีแทร็ก {pick}", file.display()))
+    };
+    first(&format!("a:{audio}")) - first("v:0")
+}
+
+/// แปลงเสียงตอนรวม เสียงต้องเริ่มห่างจากภาพเท่าแทร็กเดิม ทุกชนิดเสียง ทุกชนิดไฟล์ ทั้ง MKV และ MP4 (BUGS ข้อ 1518)
+/// เดิมเสียงที่เริ่มช้าครึ่งวินาทีมาเริ่มพร้อมภาพ เหลื่อมทั้งเรื่อง แล้วขึ้นว่าตรวจผ่าน
+/// แบบเพิ่มคู่ เสียงเดิมอยู่แทร็กแรก เสียงที่แปลงอยู่แทร็กที่สอง วัดผิดแทร็กแล้วเทสผ่านทั้งที่โค้ดพัง
+#[test]
+fn converted_audio_keeps_its_distance_from_the_picture() {
+    use crate::app::testkit;
+    let dir = testkit::TempDir::new("audio-start");
+    let tl = testkit::tools();
+    let at = |n: &str| dir.path().join(n);
+    let tool = |name: &str, args: &[&str]| {
+        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        let r = crate::app::tools::run_tool(&tl, name, &args).unwrap();
+        assert!(
+            r.status.success(),
+            "{name} {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+    };
+    let text = |p: &Path| p.to_string_lossy().to_string();
+    let base = text(&testkit::movie(dir.path(), "ก.mkv"));
+    // เสียงช้ากว่าภาพ 0.5 วินาที · ภาพช้ากว่าเสียง 0.3 วินาที · ทั้งคู่เริ่มไม่ตรงศูนย์
+    for (name, video, audio) in [("ช้า", 0, 500), ("เร็ว", 300, 0), ("เลื่อนทั้งคู่", 400, 900)]
+    {
+        let mkv = text(&at(&format!("{name}.mkv")));
+        let (v, a) = (format!("0:{video}"), format!("1:{audio}"));
+        tool(
+            "mkvmerge",
+            &["-o", &mkv, "-S", "--sync", &v, "--sync", &a, &base],
+        );
+        for ext in ["ts", "mp4"] {
+            let to = text(&at(&format!("{name}.{ext}")));
+            tool(
+                "ffmpeg",
+                &[
+                    "-v", "error", "-y", "-i", &mkv, "-map", "0", "-c", "copy", &to,
+                ],
+            );
+        }
+    }
+    let mut cases: Vec<(String, &str, &str)> = ["flac", "ac3", "eac3", "aac", "mp3", "opus"]
+        .iter()
+        .map(|c| ("ช้า.mkv".to_string(), *c, "mkv"))
+        .collect();
+    for name in ["ช้า", "เร็ว", "เลื่อนทั้งคู่"] {
+        for ext in ["mkv", "ts", "mp4"] {
+            cases.push((format!("{name}.{ext}"), "ac3", "mkv"));
+            cases.push((format!("{name}.{ext}"), "aac", "mp4"));
+        }
+    }
+    let mut cases: Vec<_> = cases
+        .into_iter()
+        .map(|(f, c, o)| (f, c, o, false))
+        .collect();
+    cases.push(("ช้า.mkv".into(), "flac", "mkv", true));
+    cases.push(("เร็ว.mp4".into(), "aac", "mp4", true));
+    let mut wrong = vec![];
+    for (file, codec, output, pair) in cases {
+        let src = at(&file);
+        let want = late(&tl, &src, 0);
+        let mut tracks = inspect(&tl, &src).unwrap().tracks;
+        let t = tracks.iter_mut().find(|t| t.kind == "audio").unwrap();
+        t.convert = Some(crate::audio::encode::EncodeSpec {
+            codec: codec.into(),
+            ..Default::default()
+        });
+        t.pair = pair;
+        let out = at(&format!("ผล.{output}"));
+        let mut rq = req(&src, tracks, output);
+        rq.check_output = false;
+        let (res, _) = run(&rq, &HashMap::new(), &out, dir.path());
+        res.unwrap_or_else(|p| panic!("{file} {codec} {} {:?}", p.title, p.detail));
+        let got = late(&tl, &out, usize::from(pair));
+        // ตัวเข้ารหัสเติมช่วงนำของมันเองได้ไม่เกินหนึ่งเฟรมเสียง
+        if (got - want).abs() > 0.045 {
+            wrong.push(format!(
+                "{file} {codec} {output} เพิ่มคู่ {pair} เดิม {want:.3} ได้ {got:.3}"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// เอาป้ายพิเศษออกจากแทร็กในหนังแล้ว ไฟล์ใหม่ต้องไม่มีป้ายนั้น · mkvmerge คัดลอกป้ายเดิมให้เองถ้าไม่สั่งปิด (BUGS ข้อ 1518)
+#[test]
+fn unticked_special_flags_leave_the_new_file() {
+    use crate::app::testkit;
+    let dir = testkit::TempDir::new("flags-off");
+    let (tl, movie) = (testkit::tools(), testkit::movie(dir.path(), "ก.mkv"));
+    let set = [
+        "flag-hearing-impaired=1",
+        "flag-original=1",
+        "flag-commentary=1",
+    ];
+    let mut args: Vec<OsString> = vec![movie.clone().into(), "--edit".into(), "track:1".into()];
+    for s in set {
+        args.extend(["--set".into(), s.into()]);
+    }
+    let pe = crate::app::tools::run_tool(&tl, "mkvpropedit", &args).unwrap();
+    assert!(
+        pe.status.success(),
+        "{}",
+        String::from_utf8_lossy(&pe.stdout)
+    );
+    let mut tracks = inspect(&tl, &movie).unwrap().tracks;
+    assert!(tracks[0].hearing_impaired && tracks[0].original && tracks[0].commentary);
+    tracks[0].hearing_impaired = false;
+    tracks[0].original = false;
+    let out = dir.path().join("ใหม่.mkv");
+    let (res, _) = run(
+        &req(&movie, tracks, "mkv"),
+        &HashMap::new(),
+        &out,
+        dir.path(),
+    );
+    res.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    let got = &inspect(&tl, &out).unwrap().tracks[0];
+    assert_eq!(
+        (got.hearing_impaired, got.original, got.commentary),
+        (false, false, true),
+        "ที่เอาออกหายไป ที่ไม่ได้แตะยังอยู่"
+    );
+}
+
+/// ตัวตรวจไฟล์ใหม่ต้องเห็นป้ายที่ควรหายแต่ยังติดอยู่
+#[test]
+fn verify_sees_a_flag_that_should_be_gone() {
+    use crate::app::testkit;
+    let dir = testkit::TempDir::new("flags-seen");
+    let (tl, movie) = (testkit::tools(), testkit::movie(dir.path(), "ก.mkv"));
+    let args = ["--edit", "track:1", "--set", "flag-original=1"].map(OsString::from);
+    let args: Vec<OsString> = std::iter::once(movie.clone().into()).chain(args).collect();
+    assert!(
+        crate::app::tools::run_tool(&tl, "mkvpropedit", &args)
+            .unwrap()
+            .status
+            .success()
+    );
+    let mut tracks = inspect(&tl, &movie).unwrap().tracks;
+    assert!(verify_mkv(&tl, dir.path(), &movie, &tracks, &[], &[], None).is_ok());
+    tracks[0].original = false;
+    let why = verify_mkv(&tl, dir.path(), &movie, &tracks, &[], &[], None).unwrap_err();
+    assert!(
+        why.iter().any(|w| w.contains("ป้ายภาษาต้นฉบับยังติดอยู่")),
+        "{why:?}"
+    );
+}
+
 #[test]
 fn mkv_lang_uses_ietf_only_when_language_unchanged() {
     let mut t = Track {

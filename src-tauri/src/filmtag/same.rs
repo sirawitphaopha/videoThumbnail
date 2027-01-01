@@ -1,8 +1,10 @@
 //! ไฟล์นี้เป็นเรื่องไหนที่เคยติดแท็กไว้ (BUGS ข้อ 1229 · ข้อ 1.71)
 //! เลขเรื่องตรง ที่อยู่ตรง แล้วชื่อไฟล์กับขนาดตรงกัน ซึ่งคือไฟล์ที่ถูกย้าย · ไม่ตรงเลยจึงดูรหัสเรื่องเดียวกันที่ยาวเท่ากัน
+//! 🔴 ไฟล์ใหม่ที่มาอยู่ในชื่อเดิม ห้ามแทนที่จดของไฟล์เก่า ไฟล์เก่าที่ยังอยู่จะหาแท็กของตัวเองไม่เจอ (BUGS ข้อ 1525)
 use std::path::Path;
 
 use super::book::{Book, Place};
+use crate::app::library::Movie;
 use crate::media::javname::parse_name;
 use crate::scene::{Film, key};
 
@@ -14,9 +16,22 @@ fn name_of(path: &str) -> String {
     name.to_string_lossy().to_string()
 }
 
-/// ไฟล์เดิมที่อาจย้ายที่แล้ว
-pub fn is_place(place: &Place, film: &Film) -> bool {
-    (film.id.is_some() && place.movie == film.id) || key(&place.path) == key(&film.path)
+/// ไฟล์เดิมแน่ แม้เปลี่ยนชื่อแล้ว
+fn same_id(place: &Place, film: &Film) -> bool {
+    film.id.is_some() && place.movie == film.id
+}
+
+fn same_path(place: &Place, film: &Film) -> bool {
+    key(&place.path) == key(&film.path)
+}
+
+/// อยู่ที่เดียวกันแต่รู้ว่าเป็นคนละไฟล์
+fn is_successor(place: &Place, film: &Film) -> bool {
+    film.id.is_some() && place.movie.is_some() && place.movie != film.id
+}
+
+fn as_long(a: f64, b: f64) -> bool {
+    a > 0.0 && (a - b).abs() <= EVEN
 }
 
 fn moved_here(place: &Place, film: &Film) -> bool {
@@ -27,7 +42,7 @@ fn moved_here(place: &Place, film: &Film) -> bool {
 
 /// คนละไฟล์ของเรื่องเดียวกัน แผ่นเดียวกัน ยาวเท่ากัน · แผ่นที่หนึ่งกับสองของเรื่องที่แบ่งไฟล์ยาวเท่ากันพอดีได้ จึงดูเลขแผ่นด้วย
 fn twin(place: &Place, film: &Film) -> bool {
-    if place.duration <= 0.0 || (place.duration - film.duration).abs() > EVEN {
+    if !as_long(place.duration, film.duration) {
         return false;
     }
     let (a, b) = (
@@ -37,31 +52,34 @@ fn twin(place: &Place, film: &Film) -> bool {
     !a.parsed.code.is_empty() && a.parsed.code == b.parsed.code && a.disc == b.disc
 }
 
-/// เล่มของไฟล์นี้ ทางที่แน่กว่ามาก่อน
+/// เล่มของไฟล์นี้ ทางที่แน่กว่ามาก่อน · เล่มอื่นที่แค่ที่อยู่ตรงไม่ชนะเล่มที่เลขตรง
 pub fn book_of<'a>(mut books: impl Iterator<Item = &'a Book>, film: &Film) -> Option<&'a Book> {
-    let (mut moved, mut same) = (None, None);
+    let (mut here, mut moved, mut same) = (None, None, None);
     books
         .find(|book| {
             let any = |fits: fn(&Place, &Film) -> bool| book.files.iter().any(|p| fits(p, film));
-            if moved.is_none() && any(moved_here) {
-                moved = Some(*book);
+            for (found, fits) in [
+                (&mut here, same_path as fn(&Place, &Film) -> bool),
+                (&mut moved, moved_here),
+                (&mut same, twin),
+            ] {
+                if found.is_none() && any(fits) {
+                    *found = Some(*book);
+                }
             }
-            if same.is_none() && any(twin) {
-                same = Some(*book);
-            }
-            any(is_place)
+            any(same_id)
         })
+        .or(here)
         .or(moved)
         .or(same)
 }
 
-/// จดว่าไฟล์นี้เป็นของเล่มนี้ ไฟล์เดิมที่ย้ายได้ที่อยู่ใหม่
+/// จดว่าไฟล์นี้เป็นของเล่มนี้ ไฟล์เดิมที่ย้ายได้ที่อยู่ใหม่ · ไฟล์ใหม่ในชื่อเดิมจดเพิ่ม ไม่แทนไฟล์เก่า
 pub fn note_place(book: &mut Book, film: &Film) {
-    let spot = book
-        .files
-        .iter()
-        .position(|place| is_place(place, film))
-        .or_else(|| book.files.iter().position(|place| moved_here(place, film)));
+    let at = |fits: &dyn Fn(&Place) -> bool| book.files.iter().position(fits);
+    let spot = at(&|place| same_id(place, film))
+        .or_else(|| at(&|place| same_path(place, film) && !is_successor(place, film)))
+        .or_else(|| at(&|place| moved_here(place, film)));
     let rest = spot.map(|i| book.files[i].rest.clone()).unwrap_or_default();
     let place = Place {
         movie: film.id.clone(),
@@ -82,12 +100,30 @@ pub fn note_place(book: &mut Book, film: &Film) {
 pub fn follow(book: &mut Book, pairs: &[(String, String)], id_of: impl Fn(&str) -> String) -> bool {
     let mut changed = false;
     for (from, to) in pairs {
-        for place in &mut book.files {
-            if key(&place.path) == key(from) {
-                place.path.clone_from(to);
-                place.movie = place.movie.take().map(|_| id_of(to));
-                changed = true;
-            }
+        // ที่อยู่เดียวกันมีหลายไฟล์ได้ ตัวที่จดทีหลังคือไฟล์ที่อยู่ตรงนั้นจริง ตัวก่อนหน้าย้ายไปที่อื่นแล้ว
+        let last = |place: &&mut Place| key(&place.path) == key(from);
+        if let Some(place) = book.files.iter_mut().rev().find(last) {
+            place.path.clone_from(to);
+            place.movie = place.movie.take().map(|_| id_of(to));
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// ไฟล์ที่ผู้ใช้เปลี่ยนชื่อเองนอกโปรแกรม ตามไปที่อยู่ตอนนี้ก่อนที่ไฟล์อื่นจะมาใช้ชื่อเดิม · now เรื่องบนชั้นจากเลข
+/// ไดรฟ์ exFAT ใช้เลขไฟล์ซ้ำได้ ต้องขนาดหรือความยาวเท่าเดิมด้วย · คืนว่ามีอะไรเปลี่ยนไหม
+pub fn settle<'a>(book: &mut Book, now: &impl Fn(&str) -> Option<&'a Movie>) -> bool {
+    let mut changed = false;
+    for place in &mut book.files {
+        let Some(film) = place.movie.as_deref().and_then(now) else {
+            continue;
+        };
+        let long = film.duration.unwrap_or(0.0);
+        let same = place.size == film.size || as_long(place.duration, long);
+        if same && key(&place.path) != key(&film.path) {
+            place.path.clone_from(&film.path);
+            changed = true;
         }
     }
     changed

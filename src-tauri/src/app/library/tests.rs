@@ -457,3 +457,116 @@ fn a_check_and_a_star_during_the_same_scan_both_stay() {
     assert_eq!(scanned[0].rating, 3);
     assert!(scanned[0].check.is_some());
 }
+
+/// ให้ดาวกับจับคู่ปกระหว่างคิดค่า hash หลังเปลี่ยนปก ต้องไม่โดนสำเนาตอนเริ่มทับ (BUGS ข้อ 1518)
+#[test]
+fn stars_given_while_hashing_after_an_edit_stay() {
+    let was = Movie {
+        id: "a".into(),
+        status: "ok".into(),
+        sha256: Some("เก่า".into()),
+        check: Some(serde_json::json!({ "at": 10 })),
+        size: 100,
+        ..Default::default()
+    };
+    // ผลอ่านไฟล์หลังแก้ ค่า hash ใหม่ ขนาดใหม่
+    let read = Movie {
+        sha256: Some("ใหม่".into()),
+        size: 120,
+        ..was.clone()
+    };
+    let starred = Movie {
+        rating: 5,
+        cover_pick: "file".into(),
+        ..was.clone()
+    };
+    let got = with_edits_since(read.clone(), &starred, &was);
+    assert_eq!((got.rating, got.cover_pick.as_str()), (5, "file"));
+    assert_eq!((got.size, got.sha256.as_deref()), (120, Some("ใหม่")));
+    // ตรวจไฟล์เสร็จระหว่างนั้น ใช้ผลตรวจใหม่
+    let checked = Movie {
+        status: "bad".into(),
+        check: Some(serde_json::json!({ "at": 99 })),
+        sha256: Some("จากตัวตรวจ".into()),
+        ..was.clone()
+    };
+    let got = with_edits_since(read, &checked, &was);
+    assert_eq!(
+        (got.status.as_str(), got.sha256.as_deref()),
+        ("bad", Some("จากตัวตรวจ"))
+    );
+}
+
+/// ปิดสิทธิ์อ่านโฟลเดอร์ คืนสิทธิ์เองแม้เทสล้ม
+struct Locked(PathBuf);
+impl Locked {
+    fn icacls(dir: &Path, args: &[&str]) {
+        let r = std::process::Command::new("icacls")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stdout));
+    }
+    fn new(dir: &Path) -> Self {
+        Self::icacls(dir, &["/deny", "*S-1-1-0:(RD)"]);
+        Self(dir.to_path_buf())
+    }
+}
+impl Drop for Locked {
+    fn drop(&mut self) {
+        Self::icacls(&self.0, &["/remove:d", "*S-1-1-0"]);
+    }
+}
+
+/// โฟลเดอร์ย่อยอ่านไม่ได้ชั่วคราว หนังในนั้นขึ้นแบบจาง ประวัติอยู่ครบ ไม่ใช่ถูกนับว่าลบ (BUGS ข้อ 1518)
+#[test]
+fn films_in_an_unreadable_subfolder_stay_faded() {
+    let t = temp("อ่านไม่ได้");
+    let root = t.0.join("หนัง");
+    let (open, shut) = (root.join("เปิด"), root.join("ปิด"));
+    fs::create_dir_all(&open).unwrap();
+    fs::create_dir_all(&shut).unwrap();
+    let folders = vec![root.to_string_lossy().to_string()];
+    let old = |dir: &Path, id: &str| Movie {
+        id: id.into(),
+        path: dir.join("ก.mkv").to_string_lossy().to_string(),
+        root: folders[0].clone(),
+        status: "ok".into(),
+        sha256: Some("h".into()),
+        ..Default::default()
+    };
+    let existing = vec![
+        old(&open, "ลบแล้ว"),
+        old(&shut, "ยังอยู่"),
+        old(&root.join("ปิดคนละที่"), "ชื่อคล้าย"),
+    ];
+    let work = t.0.join("tmp");
+    let env = ScanEnv {
+        tools: &dev_tools(),
+        thumbs: &work,
+        work: &work,
+        folders: &folders,
+        originals: "",
+        workers: 1,
+        encodes: &Encodes::default(),
+    };
+    let _locked = Locked::new(&shut);
+    let r = scan_core(&env, existing, &|_, _, _| {});
+    let shown: Vec<(&str, bool, Option<&str>)> = r
+        .movies
+        .iter()
+        .map(|m| (m.id.as_str(), m.missing, m.sha256.as_deref()))
+        .collect();
+    assert_eq!(shown, [("ยังอยู่", true, Some("h"))]);
+    let mut parked: Vec<&str> = r.parked.iter().map(|m| m.id.as_str()).collect();
+    parked.sort_unstable();
+    assert_eq!(parked, ["ชื่อคล้าย", "ลบแล้ว"]);
+    assert!(
+        r.folders[0].ok
+            && r.folders[0]
+                .error
+                .as_deref()
+                .is_some_and(|e| e.contains("ปิด"))
+    );
+}

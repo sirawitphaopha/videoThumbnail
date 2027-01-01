@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, inApp, type FolderState, type LibraryReply, type Movie } from "./api";
 import { useSettings } from "./settings";
 import { useToast } from "../components/Toasts";
-import { keepSame, mergeMovies } from "./libraryMerge";
+import { keepSame, mergeMovies, moveMovies } from "./libraryMerge";
 
 export type ScanProgress = { done: number; total: number; last?: Movie };
 /** ระหว่างอ่านโฟลเดอร์ หนังขึ้นชั้นเป็นก้อนทุกเท่านี้ มิลลิวินาที */
@@ -108,6 +108,10 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
       listen<Movie[]>("movies-updated", (e) => {
         waiting.push(...e.payload);
         if (waiting.length) flush();
+      }),
+      // ห่อใหม่หรือเปลี่ยนชื่อจากในโปรแกรม เลขไฟล์เปลี่ยน (app/moved.rs)
+      listen<{ was: string; movie: Movie }[]>("movies-moved", (e) => {
+        setLib((l) => ({ ...l, movies: moveMovies(l.movies, e.payload) }));
       }),
       listen("scan-started", () => {
         seen.current = 0;

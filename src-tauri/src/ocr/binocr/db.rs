@@ -1,6 +1,7 @@
 //! ฐานของ Binary OCR กับการเทียบภาพ (แบ่งจาก mod.rs BUGS ข้อ 850)
 
 use super::*;
+use crate::ocr::dbseen::Seen;
 
 #[inline]
 pub(super) fn raw_alpha(b: &Bmp, i: usize) -> u8 {
@@ -63,6 +64,7 @@ pub(super) struct Order {
 /// ฐาน Binary OCR ไฟล์ .db (gzip) · ตาม BinaryOcrDb
 pub struct BinDb {
     pub file: PathBuf,
+    seen: Seen,
     pub images: Vec<BBmp>,
     pub expanded: Vec<BBmp>,
     pub(super) order: Mutex<Order>,
@@ -72,10 +74,25 @@ impl BinDb {
     pub fn empty(file: &Path) -> Self {
         BinDb {
             file: file.into(),
+            seen: Seen::now(file),
             images: vec![],
             expanded: vec![],
             order: Mutex::new(Order::default()),
         }
+    }
+
+    /// อ่านมาจากฐานอื่น แต่บันทึกลงไฟล์นี้
+    pub fn saved_at(self, file: &Path) -> Self {
+        Self {
+            file: file.into(),
+            seen: Seen::now(file),
+            ..self
+        }
+    }
+
+    /// ไฟล์ของฐานนี้ถูกสร้าง แทน หรือลบจากที่อื่นหลังเปิดมา
+    pub fn is_stale(&self) -> bool {
+        self.seen.is_stale(&self.file)
     }
 
     pub fn load(file: &Path) -> Result<Self, String> {
@@ -114,6 +131,7 @@ impl BinDb {
     }
 
     pub fn save(&self) -> Result<(), String> {
+        self.seen.check(&self.file)?;
         let mut raw = vec![];
         for i in &self.order.lock_or_recover().list {
             self.images[*i as usize].write(&mut raw);
@@ -132,7 +150,9 @@ impl BinDb {
         }
         let part = PathBuf::from(format!("{}.partial", self.file.display()));
         std::fs::write(&part, gz).map_err(|e| format!("เขียนไฟล์ฐาน Binary OCR ไม่ได้ {e}"))?;
-        crate::app::outfile::replace_often(&part, &self.file)
+        crate::app::outfile::replace_often(&part, &self.file)?;
+        self.seen.renew(&self.file);
+        Ok(())
     }
 
     /// ภาพในฐานที่ขนาดตรงนี้ ตามลำดับปัจจุบัน · ตาม GetCompareImagesBySize

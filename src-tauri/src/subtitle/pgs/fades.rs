@@ -13,7 +13,7 @@ pub(super) fn fades_of(doc: &SubDoc, pts: &[i64], frame_ms: f64) -> Vec<Fade> {
         .iter()
         .filter(|e| !e.comment && e.end > e.start)
         .filter_map(|e| {
-            let (fi, fo) = fade_of(&e.text)?;
+            let (fi, fo) = fade_of(e)?;
             if fi == 0 && fo == 0 {
                 return None;
             }

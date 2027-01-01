@@ -6,6 +6,7 @@ import SiteDialog from "../../components/sites/SiteDialog";
 import { useSay } from "../../components/Say";
 import type { JavMeta, Movie } from "../../lib/api";
 import { useJavMeta } from "../../lib/javMeta";
+import { oneNfo } from "../../lib/nfoSay";
 import { studioBoth, studioKey, studioName } from "../../lib/studioNames";
 import JavActressChips from "./JavActressChips";
 import JavEditDialog from "./JavEditDialog";
@@ -44,7 +45,7 @@ export function JavDetailCard(p: CardProps) {
     setBusy(true);
     try {
       const got = await importNfo(p.m.id, p.m.path);
-      if (got) say({ kind: "ok", title: "อ่าน .nfo แล้ว", detail: got.code || p.m.name });
+      if (got) say(oneNfo(got));
       else say({ kind: "info", title: "ไม่พบไฟล์ .nfo", detail: "ไม่มีไฟล์ .nfo ชื่อเดียวกันข้างไฟล์หนัง" });
     } catch (e) {
       say({ kind: "bad", title: "อ่าน .nfo ไม่สำเร็จ", detail: String(e) });

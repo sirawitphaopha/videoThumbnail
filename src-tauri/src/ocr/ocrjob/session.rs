@@ -218,21 +218,36 @@ impl Session {
         &self.items
     }
 
-    /// โหลดฐาน ตัวอ่าน และตัวแก้คำที่ค่าตั้งนี้ต้องใช้ · ชื่อฐานเปลี่ยน โหลดใหม่และเริ่มตัวอ่านใหม่
+    /// โหลดฐาน ตัวอ่าน และตัวแก้คำที่ค่าตั้งนี้ต้องใช้ · ชื่อฐานเปลี่ยน หรือไฟล์ของฐานเปลี่ยนจากที่อื่น โหลดใหม่และเริ่มตัวอ่านใหม่
     pub(crate) fn ensure(&mut self, d: &Dirs, cfg: &OcrCfg) -> Result<(), String> {
         let uses = |k: &str| cfg.engine == k || cfg.helpers.iter().any(|h| h == k);
         let fb = cfg.fallback && (cfg.engine == "nocr" || cfg.engine == "binary");
-        if (uses("nocr") || fb) && self.nocr.as_ref().is_none_or(|x| x.0 != cfg.nocr_db) {
+        if (uses("nocr") || fb)
+            && self
+                .nocr
+                .as_ref()
+                .is_none_or(|x| x.0 != cfg.nocr_db || x.1.is_stale())
+        {
             self.nocr = Some((cfg.nocr_db.clone(), load_nocr(d, "nocr", &cfg.nocr_db)?));
             self.nreader = NOcrReader::default();
             self.help_n = NOcrReader::default();
         }
-        if (uses("binary") || fb) && self.bin.as_ref().is_none_or(|x| x.0 != cfg.bin_db) {
+        if (uses("binary") || fb)
+            && self
+                .bin
+                .as_ref()
+                .is_none_or(|x| x.0 != cfg.bin_db || x.1.is_stale())
+        {
             self.bin = Some((cfg.bin_db.clone(), load_bin(d, &cfg.bin_db)?));
             self.breader = Some(BinReader::new(&cfg.bin_db));
             self.help_b = Some(BinReader::new(&cfg.bin_db));
         }
-        if uses("own") && self.own.as_ref().is_none_or(|x| x.0 != cfg.own_db) {
+        if uses("own")
+            && self
+                .own
+                .as_ref()
+                .is_none_or(|x| x.0 != cfg.own_db || x.1.is_stale())
+        {
             self.own = Some((cfg.own_db.clone(), load_nocr(d, "own", &cfg.own_db)?));
         }
         let key = format!("{}|{}|{}", cfg.lang3, cfg.dict, cfg.thai_seg);

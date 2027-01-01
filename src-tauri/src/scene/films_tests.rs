@@ -15,15 +15,15 @@ fn movie(id: &str, path: &str, size: u64) -> Movie {
     }
 }
 
-fn parked(id: &str, path: &str) -> ParkedCovers {
-    ParkedCovers {
+fn parked(id: &str, path: &str) -> Movie {
+    Movie {
         id: id.into(),
         path: path.into(),
-        ..ParkedCovers::default()
+        ..Movie::default()
     }
 }
 
-fn films(movies: &[Movie], parked: &[ParkedCovers]) -> Films {
+fn films(movies: &[Movie], parked: &[Movie]) -> Films {
     Films::of(movies, parked, &Settings::default())
 }
 

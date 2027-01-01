@@ -80,19 +80,15 @@ pub fn verify_mkv(
                 p["language_ietf"].as_str().unwrap_or("—")
             ));
         }
-        for (on, key, word) in [
-            (t.hearing_impaired, "flag_hearing_impaired", "ป้ายคนหูหนวก"),
-            (t.visual_impaired, "flag_visual_impaired", "ป้ายคนตาบอด"),
-            (
-                t.text_descriptions,
-                "flag_text_descriptions",
-                "ป้ายคำบรรยายภาพ",
-            ),
-            (t.original, "flag_original", "ป้ายภาษาต้นฉบับ"),
-            (t.commentary, "flag_commentary", "ป้ายเสียงบรรยาย"),
-        ] {
-            if on && !p[key].as_bool().unwrap_or(false) {
-                why.push(format!("แทร็กที่ {} {word}หาย", i + 1));
+        for f in &TRACK_FLAGS {
+            let want = (f.on)(t);
+            if p[f.key].as_bool().unwrap_or(false) != want {
+                let what = if want {
+                    "หาย"
+                } else {
+                    "ยังติดอยู่"
+                };
+                why.push(format!("แทร็กที่ {} {}{what}", i + 1, f.word));
             }
         }
     }

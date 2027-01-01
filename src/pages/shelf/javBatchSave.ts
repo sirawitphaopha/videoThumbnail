@@ -10,7 +10,7 @@ export const sameCode = (a: string, b: string) =>
 
 /** บันทึกทับข้อมูลที่แก้เอง · ช่องที่แก้เองไว้คงเดิม เติมเฉพาะช่องที่ว่างจากข้อมูลที่ดึงมา (AUDIT-2026-12-12 ข้อ 34 · BUGS ข้อ 450.7) */
 export function keepManual(manual: JavMeta, got: JavMeta): JavMeta {
-  const pick = (a: string, b: string) => (a.trim() ? a : b);
+  const pick = <T extends string | undefined>(a: T, b: T): T => (a?.trim() ? a : b);
   return {
     ...got,
     titleOrig: pick(manual.titleOrig, got.titleOrig),
@@ -23,7 +23,10 @@ export function keepManual(manual: JavMeta, got: JavMeta): JavMeta {
     actresses: manual.actresses.length ? manual.actresses : got.actresses,
     tags: manual.tags.length ? manual.tags : got.tags,
     coverUrl: pick(manual.coverUrl, got.coverUrl),
-    source: "manual",
+    plot: pick(manual.plot, got.plot),
+    runtime: pick(manual.runtime, got.runtime),
+    rating: pick(manual.rating, got.rating),
+    source: manual.source,
   };
 }
 

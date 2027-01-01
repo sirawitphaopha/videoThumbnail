@@ -5,6 +5,7 @@
 import { lazy, Suspense, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { requestSettingsSec } from "../../lib/drives";
+import { allNfo } from "../../lib/nfoSay";
 import { DoneBar, type BatchDone } from "./JavBatchBar";
 import JavBatchDialog from "./JavBatchDialog";
 import { FetchBtns, LibraryActs } from "./JavFilterActs";
@@ -106,20 +107,14 @@ export default function ShelfPage(p: ShelfProps) {
       onOpenRename: () => setRenameMovies(list.length ? list : movies),
       onImportAll: async () => {
         setImportingNfo(true);
-        let ok = 0;
-        for (const m of movies) {
-          try {
-            if (await jav.importNfo(m.id, m.path)) ok++;
-          } catch {
-            /* ข้ามเรื่องที่อ่านไม่ได้ */
-          }
+        try {
+          const r = allNfo(await jav.importAllNfo(movies));
+          setSaved({ ok: r.kind !== "warn", title: r.title, detail: r.detail });
+        } catch (e) {
+          setSaved({ ok: false, title: "นำเข้า .nfo ไม่สำเร็จ", detail: String(e) });
+        } finally {
+          setImportingNfo(false);
         }
-        setImportingNfo(false);
-        setSaved({
-          ok: ok > 0,
-          title: ok > 0 ? `นำเข้า .nfo แล้ว ${ok} เรื่อง` : "ไม่พบไฟล์ .nfo ในโฟลเดอร์",
-          detail: "",
-        });
       },
     };
   return (

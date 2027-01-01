@@ -290,14 +290,15 @@ export const ocrApi = {
   /** วาดภาพ VobSub ทั้งไฟล์ใหม่ด้วยสีสี่ช่อง (null ใช้จานสีของไฟล์) · ข้อความที่อ่านไว้ไม่หาย */
   vobsubRecolor: (path: string, ff: number, colors: [number, number, number, number][] | null) =>
     call<SubImgTime[]>("ocr_vobsub_recolor", { path, ff, colors }).finally(() => forgetSubImages(path, ff)),
-  /** ลบภาพลำดับที่ระบุออกจากงาน OCR */
-  /** ผล OCR ที่ทำค้างไว้ของซับนี้ (ocrwork.rs · เนื้อในอยู่ lib/ocr/keep.ts) */
+  /** ผล OCR ที่ทำค้างไว้ (ocrwork.rs · เนื้อในอยู่ lib/ocr/keep.ts) */
   workSave: (path: string, ff: number, work: OcrKept) =>
     call<void>("ocr_work_save", { path, ff, work: JSON.stringify(work) }),
+  /** ทุกงานที่อาจเป็นของซับนี้ ตรงที่สุดมาก่อน */
   workLoad: async (path: string, ff: number) => {
-    const work = await call<string | null>("ocr_work_load", { path, ff });
-    return work == null ? null : (JSON.parse(work) as OcrKept);
+    const works = await call<string[]>("ocr_work_load", { path, ff });
+    return works.map((work) => JSON.parse(work) as OcrKept);
   },
+  /** ลบภาพลำดับที่ระบุออกจากงาน OCR */
   removeItems: (idx: number[]) => call<void>("ocr_remove_items", { idx }),
   exportFormats: () => call<OcrExpFormat[]>("ocr_export_formats"),
   exportPreview: (req: OcrExpReq) => call<string>("ocr_export_preview", { req }),

@@ -1,6 +1,6 @@
 //! จุดเดียวที่บอกทั้งโปรแกรมว่าไฟล์หนังเปลี่ยนชื่อ ย้าย ห่อใหม่ หรือถูกแก้จากในโปรแกรม (BUGS ข้อ 1212 · AUDIT encode ข้อ 108)
 //! 🔴 ระบบใหม่ที่จำที่อยู่หรือเลขเรื่องของไฟล์ไว้เอง มาเติมที่นี่ งานที่ย้ายไฟล์เรียกแค่สองตัวนี้ ไม่ไล่บอกทีละระบบเอง
-//! ไฟล์ที่ผู้ใช้ย้ายใน Explorer ไม่ผ่านที่นี่ แต่ละระบบหาเองตอนอ่านโฟลเดอร์
+//! ไฟล์ที่ผู้ใช้ย้ายเองนอกโปรแกรม ตัวอ่านโฟลเดอร์จำได้ว่าเป็นเรื่องเดิมแล้วเรียก films_found_again (library/same_film.rs)
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
@@ -8,10 +8,12 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::actlog;
-use crate::app::library::{LibraryStore, id_of};
+use crate::app::javmeta::follow;
+use crate::app::library::{LibraryStore, Moved, Movie, id_of, relocate};
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::media::check::lookalike;
+use crate::ocr::ocrwork;
 use crate::vencode::{auto, queue, shelf};
 use crate::{filmtag, intro, scene};
 
@@ -23,17 +25,83 @@ pub fn files_moved(app: &AppHandle, pairs: &[Pair]) {
     if pairs.is_empty() {
         return;
     }
+    let ends = settled(pairs);
+    tell_places(app, pairs, &ends);
+    tell_ids(app, &new_ids(app, &ends));
+    relocate_films(app, &ends);
+}
+
+/// ตัวอ่านโฟลเดอร์เจอว่าเรื่องพวกนี้คือเรื่องเดิมที่ย้ายบ้านหรือได้เลขใหม่ เช่น คัดลอกทั้งคลังไปไดรฟ์ใหม่ · คลังตามไปแล้ว เหลือบอกระบบอื่น
+pub fn films_found_again(app: &AppHandle, moved: &[Moved]) {
+    let pairs: Vec<Pair> = moved
+        .iter()
+        .filter(|m| scene::key(&m.was_path) != scene::key(&m.path))
+        .map(|m| (m.was_path.clone(), m.path.clone()))
+        .collect();
+    if !pairs.is_empty() {
+        tell_places(app, &pairs, &pairs);
+    }
+    let ids = moved
+        .iter()
+        .filter(|m| m.was_id != m.id)
+        .map(|m| (m.was_id.clone(), m.id.clone()));
+    tell_ids(app, &ids.collect());
+}
+
+/// ระบบที่จำที่อยู่ไฟล์ · pairs ทุกต่อที่ย้าย ends ต้นทางกับปลายทางสุดท้าย
+fn tell_places(app: &AppHandle, pairs: &[Pair], ends: &[Pair]) {
     shelf::followed(app, pairs);
     queue::followed(app, pairs);
     auto::followed(app, pairs);
     scene::followed(app, pairs);
     filmtag::followed(app, pairs);
-    let ends = settled(pairs);
-    intro::followed(app, &ends);
-    let new_ids = new_ids(app, &ends);
-    if !new_ids.is_empty() {
-        lookalike::renumbered(app, &new_ids);
-        relabel(app, &new_ids);
+    intro::followed(app, ends);
+    ocrwork::followed(app, ends);
+}
+
+/// ระบบที่จำเลขเรื่อง
+fn tell_ids(app: &AppHandle, new_ids: &HashMap<String, String>) {
+    if new_ids.is_empty() {
+        return;
+    }
+    lookalike::renumbered(app, new_ids);
+    relabel(app, new_ids);
+    follow::renumbered(app, new_ids);
+}
+
+/// เรื่องหนึ่งที่ย้ายแล้ว เลขเดิมกับเรื่องตอนนี้ · หน้าจอแทนใบเดิม ไม่ขึ้นเป็นสองใบระหว่างรออ่านโฟลเดอร์
+#[derive(serde::Serialize, Clone)]
+struct Replaced {
+    was: String,
+    movie: Movie,
+}
+
+/// คลังหนัง · ทำหลังบอกระบบอื่น เพราะระหว่างนั้นยังต้องหาเลขเดิมจากที่อยู่เดิม
+fn relocate_films(app: &AppHandle, ends: &[Pair]) {
+    let lib = app.state::<Arc<LibraryStore>>();
+    let moves: Vec<Moved> = ends
+        .iter()
+        .map(|(from, to)| Moved {
+            was_id: String::new(),
+            was_path: from.clone(),
+            id: id_of(Path::new(to)),
+            path: to.clone(),
+        })
+        .collect();
+    let gone = match lib.movies.lock_strict() {
+        Ok(mut movies) => relocate(&mut movies, &moves),
+        Err(why) => return actlog::note("จดที่อยู่ใหม่ของหนังในคลังไม่ได้", &why),
+    };
+    if gone.is_empty() {
+        return;
+    }
+    let shown: Vec<Replaced> = gone
+        .into_iter()
+        .map(|(was, movie)| Replaced { was, movie })
+        .collect();
+    let _ = app.emit("movies-moved", &shown);
+    if let Err(why) = lib.save() {
+        let _ = app.emit("library-error", why);
     }
 }
 

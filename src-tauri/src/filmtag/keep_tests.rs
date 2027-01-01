@@ -174,3 +174,82 @@ fn nine_hundred_films_open_and_save_quickly() {
     assert!(read.as_millis() < 2000, "{read:?}");
     assert!(saved.as_millis() < 200, "{saved:?}");
 }
+
+fn on_shelf(id: &str, path: &str, size: u64, duration: f64) -> Movie {
+    Movie {
+        id: id.into(),
+        path: path.into(),
+        size,
+        duration: Some(duration),
+        ..Movie::default()
+    }
+}
+
+/// เก็บไฟล์เก่าไว้อีกชื่อ วางรุ่นใหม่ที่ยาวไม่เท่ากันในชื่อเดิม ติดแท็กรุ่นใหม่ · แท็กของไฟล์เก่าต้องอยู่ครบหลังเปิดโปรแกรมใหม่ (BUGS ข้อ 1525)
+#[test]
+fn tags_stay_with_the_old_file_when_a_new_one_takes_its_name() {
+    let dir = TempDir::new("filmtag-successor");
+    let keep = Keep::new(dir.path().into());
+    keep.save(&film("a"), 0, body(3)).unwrap();
+    let was = film("a").path;
+    let old = Film {
+        path: "D:\\หนัง\\a เก่า.mkv".into(),
+        ..film("a")
+    };
+    let new = Film {
+        path: was.clone(),
+        size: 900,
+        duration: 5000.0,
+        ..film("b")
+    };
+    // ใส่ปกไปแล้วขนาดเปลี่ยน ความยาวเท่าเดิมก็ยังรู้ว่าเป็นไฟล์เดิม
+    let shelf = [
+        on_shelf("a", &old.path, 777, 7200.0),
+        on_shelf("b", &was, 900, 5000.0),
+    ];
+    assert!(keep.settled(&shelf).unwrap());
+    assert!(!keep.settled(&shelf).unwrap(), "ไม่เปลี่ยนแล้วไม่เขียนซ้ำ");
+    let fresh = keep.open(&new).unwrap().book;
+    assert!(fresh.spans.is_empty(), "รุ่นใหม่ไม่ได้แท็กของรุ่นเก่า");
+    keep.save(&new, 0, body(1)).unwrap();
+    let again = Keep::new(dir.path().into());
+    assert_eq!(again.open(&old).unwrap().book.spans.len(), 3);
+    assert_eq!(again.open(&new).unwrap().book.spans.len(), 1);
+}
+
+/// คลังยังไม่ทันอ่านโฟลเดอร์ใหม่ บันทึกจากไฟล์ใหม่ก่อน ไฟล์เก่าก็ยังเปิดเจอแท็ก
+#[test]
+fn saving_from_the_new_file_first_still_leaves_the_old_one_its_tags() {
+    let dir = TempDir::new("filmtag-hurry");
+    let keep = Keep::new(dir.path().into());
+    keep.save(&film("a"), 0, body(3)).unwrap();
+    let new = Film {
+        path: film("a").path,
+        size: 900,
+        ..film("b")
+    };
+    keep.save(&new, 1, body(4)).unwrap();
+    let old = Film {
+        path: "D:\\หนัง\\a เก่า.mkv".into(),
+        ..film("a")
+    };
+    assert_eq!(keep.open(&old).unwrap().book.spans.len(), 4);
+}
+
+/// ไดรฟ์ที่ใช้เลขไฟล์ซ้ำ ไฟล์อื่นได้เลขเดียวกัน ไม่ถือว่าไฟล์เดิมเปลี่ยนชื่อ · เรื่องที่ไดรฟ์ถอดอยู่ไม่ขยับ
+#[test]
+fn a_reused_number_is_not_a_rename() {
+    let dir = TempDir::new("filmtag-reused");
+    let keep = Keep::new(dir.path().into());
+    keep.save(&film("a"), 0, body(1)).unwrap();
+    assert!(
+        !keep
+            .settled(&[on_shelf("a", "E:\\อื่น.mkv", 1, 60.0)])
+            .unwrap()
+    );
+    let away = Movie {
+        missing: true,
+        ..on_shelf("a", "E:\\ที่ใหม่.mkv", 500, 7200.0)
+    };
+    assert!(!keep.settled(&[away]).unwrap());
+}

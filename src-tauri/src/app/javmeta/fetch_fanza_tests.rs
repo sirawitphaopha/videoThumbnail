@@ -109,3 +109,10 @@ fn request_body_carries_the_inner_code() {
             .contains("nameRuby")
     );
 }
+
+#[test]
+fn not_sold_names_codes_only_when_some_were_tried() {
+    assert_eq!(not_sold(&[]), "FANZA ไม่มีเรื่องนี้ในร้านดิจิทัล");
+    let tried = ["ssis00001", "ssis001"].map(String::from);
+    assert!(not_sold(&tried).ends_with("ลองรหัส ssis00001 ssis001"));
+}

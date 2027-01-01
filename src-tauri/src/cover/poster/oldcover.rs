@@ -118,11 +118,13 @@ pub async fn poster_restore_old(
         .map_err(|e| e.to_string())?
 }
 
+/// 🔴 ถือ JobGuard ตลอดงาน รวมช่วงคิด hash ท้ายงาน · เดิมไม่ถือ ปิดโปรแกรมได้ทันทีโดยไม่ถาม mkvpropedit ถูกฆ่ากลางการเขียนไฟล์หนัง (BUGS ข้อ 1518)
 fn restore_old(app: &AppHandle, path: &str, id: &str) -> Result<String, String> {
     let st = app.state::<PosterState>();
     let Some(_running) = crate::app::lock::Running::take(&st.running) else {
         return Err("กำลังใส่โปสเตอร์อีกเรื่องอยู่ รอให้เสร็จก่อน".into());
     };
+    let job = app.state::<Arc<crate::app::jobs::Jobs>>().inner().start();
     let d = dirs(app)?;
     let at = keep_at(app, path)?;
     let e = load_strict(&at.root)?
@@ -130,7 +132,9 @@ fn restore_old(app: &AppHandle, path: &str, id: &str) -> Result<String, String> 
         .find(|x| x.id == id && belongs(x, path, at.movie.as_deref()))
         .ok_or("หาปกเดิมนี้ไม่เจอแล้ว")?;
     let file = PathBuf::from(path);
-    let (name, checked) = put_back(&at, &d, &file, &e)?;
+    // ตัวเฝ้าโฟลเดอร์ไม่นับการเขียนนี้เป็นไฟล์เปลี่ยนจากข้างนอก
+    let _own = crate::app::library::watch::own(&[&file]);
+    let (name, checked) = put_back(&job, &at, &d, &file, &e)?;
     crate::app::library::refresh_own_edit(app, &file, checked.is_err(), &|_| {});
     checked.map_err(|x| format!("คืนปกแล้วแต่ตรวจไม่ผ่าน {x} ควรตรวจไฟล์นี้"))?;
     Ok(name)

@@ -65,6 +65,19 @@ fn titles_pick_apart_and_other_fields_stay() {
     assert!(cur.updated_at.is_empty(), "ตัวบันทึกใส่เวลาใหม่ให้");
 }
 
+/// เรื่องที่แก้เอง เลือกค่าจากเว็บเพิ่มแล้วยังมีคำว่า manual คั่นด้วย " + " ตัวคุ้มครองฝั่งหน้าจออ่านแบบนี้ (src/lib/metaSource.ts · BUGS ข้อ 1518)
+#[test]
+fn a_hand_edited_film_keeps_its_mark() {
+    let p = picks(&[("titleOrig", "libredmm")]);
+    let new = picked(&book(), &p).unwrap();
+    let mut cur = JavMeta {
+        source: "manual".into(),
+        ..Default::default()
+    };
+    overlay(&mut cur, &new, &p);
+    assert_eq!(cur.source, "manual + libredmm");
+}
+
 /// เลือกนักแสดงจากเว็บที่ไม่ให้คานะกับเลข DMM ได้ของเว็บอื่นมาเติมให้คนเดียวกัน
 #[test]
 fn picked_cast_is_completed_from_other_sites() {

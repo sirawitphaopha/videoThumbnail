@@ -7,6 +7,7 @@ import { useSay } from "../../components/Say";
 import { keepCastPhotos } from "../../lib/actressPhotos";
 import { javApi, javSiteApi, type CodeConfidence, type CoverRec, type JavMeta, type Movie } from "../../lib/api";
 import { isNetOffline } from "../../lib/javMeta";
+import { isManual } from "../../lib/metaSource";
 import type { Step } from "./JavBatchCells";
 import { wantsFetch } from "./javBatchCalc";
 import { isSure, useJavMiss } from "./useJavMiss";
@@ -24,7 +25,7 @@ export type Row = {
   /** ปกที่ดึงมาพร้อมข้อมูล ครอปและเทียบแล้ว ยังไม่จับคู่ (BUGS ข้อ 369.7.1) */
   cover: CoverRec | null;
   coverBusy: boolean;
-  /** ข้อมูลเดิมที่แก้เองไว้ (source manual) · ดึงซ้ำแล้วบันทึก เติมเฉพาะช่องที่ว่าง ไม่ทับ (AUDIT-2026-12-12 ข้อ 34) */
+  /** ข้อมูลเดิมที่แก้เองไว้ (isManual) · ดึงซ้ำแล้วบันทึก เติมเฉพาะช่องที่ว่าง ไม่ทับ (AUDIT-2026-12-12 ข้อ 34) */
   manual?: JavMeta | null;
   /** ข้อมูลที่บันทึกไว้ก่อนเปิดหน้าต่าง */
   was?: JavMeta | null;
@@ -98,7 +99,7 @@ export function useJavBatch(p: {
           tags: parsed.tags ?? [],
           cover: null,
           coverBusy: false,
-          manual: existing?.source === "manual" ? existing : null,
+          manual: isManual(existing?.source) ? existing : null,
           was: existing,
         };
         // เลือกไว้เฉพาะเรื่องที่ยังไม่มีข้อมูล เรื่องที่ดึงแล้วกับตัวอย่างหนังติ๊กเองได้ (BUGS ข้อ 584.41 1397.6)

@@ -77,8 +77,23 @@ pub fn parse(stderr: &str) -> Option<LoudMeasured> {
     })
 }
 
+/// แทร็กที่จะวัด · channels ช่องของต้นทาง ใช้ตัดสินว่าต้องรวมช่องก่อนวัดไหม
+#[derive(Clone, Copy, Debug)]
+pub struct Heard<'a> {
+    pub src: &'a str,
+    pub stream: u64,
+    pub channels: Option<u32>,
+}
+
 /// คำสั่ง ffmpeg รอบวัด · ตัวกรองก่อนความดังมาตรฐานชุดเดียวกับรอบแปลง · ความคืบหน้าออกช่องผลปกติ JSON ออกช่องข้อผิดพลาด
-pub fn measure_args(spec: &EncodeSpec, src: &str, stream: u64) -> Vec<String> {
+pub fn measure_args(spec: &EncodeSpec, heard: Heard) -> Vec<String> {
+    let Heard {
+        src,
+        stream,
+        channels,
+    } = heard;
+    let spec = &super::build::settled(spec, channels);
+    let mix = super::filters::mix_first(spec, super::build::channels_cap(spec, channels), false);
     let mut a: Vec<String> = [
         "-hide_banner",
         "-nostdin",
@@ -98,7 +113,7 @@ pub fn measure_args(spec: &EncodeSpec, src: &str, stream: u64) -> Vec<String> {
         "-sn".into(),
         "-dn".into(),
     ]);
-    let mut f = pre_filters(spec);
+    let mut f = pre_filters(spec, mix);
     f.push(format!(
         "loudnorm=I={}:TP={}:print_format=json",
         TARGET_I, TARGET_TP
@@ -125,13 +140,12 @@ pub enum Measure {
 pub fn measure(
     tools: &Path,
     spec: &EncodeSpec,
-    src: &str,
-    stream: u64,
+    heard: Heard,
     total_secs: Option<f64>,
     stop: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(f64),
 ) -> Result<Measure, String> {
-    let args: Vec<OsString> = measure_args(spec, src, stream)
+    let args: Vec<OsString> = measure_args(spec, heard)
         .into_iter()
         .map(OsString::from)
         .collect();
@@ -166,10 +180,10 @@ pub fn measure(
 }
 
 /// คำสั่งรอบวัดแบบพิมพ์ใน Command Prompt ได้ · ผลแปลงแสดงคู่กับคำสั่งรอบแปลง
-pub fn measure_text(spec: &EncodeSpec, src: &str, stream: u64) -> String {
+pub fn measure_text(spec: &EncodeSpec, heard: Heard) -> String {
     super::text_of(&[super::Step {
         tool: "ffmpeg".into(),
-        args: measure_args(spec, src, stream),
+        args: measure_args(spec, heard),
     }])
 }
 

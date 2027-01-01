@@ -85,8 +85,15 @@ fn deep_core(
     if rough.io.is_some() || !path.is_file() || file_mark(path) != mark0 {
         return Err(IO_FAIL.into());
     }
-    let short_tail = RELIABLE_LENGTH.contains(&kind.as_str())
-        && total.is_some_and(|d| rough.last < d - TAIL_TOLERANCE);
+    // ถอดได้สั้นกว่าหัวไฟล์ ดูก่อนว่าขาดจริงหรือแค่ซับยาวเลยภาพ (ends.rs)
+    let missing = total
+        .filter(|d| RELIABLE_LENGTH.contains(&kind.as_str()) && rough.last < d - TAIL_TOLERANCE)
+        .and_then(|d| should_reach(tools, path, d, rough.last, stop));
+    if stop() {
+        return Ok(None);
+    }
+    let short_tail = missing.is_some();
+    let total = missing.or(total);
     // ffmpeg ตายกลางเรื่อง นับเหมือนไฟล์ขาดตรงที่ถอดได้ถึง ไม่ขึ้นว่าไม่พบที่เสีย (AUDIT-2026-12-12 ข้อ 4)
     let died = rough.died.clone();
     let truncated = short_tail || matches!(s, Structure::Truncated(_)) || died.is_some();

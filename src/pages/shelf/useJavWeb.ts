@@ -12,6 +12,7 @@ import {
 import { useSay } from "../../components/Say";
 import { javApi, type JavMeta, type Movie } from "../../lib/api";
 import { isNetOffline, useJavMeta } from "../../lib/javMeta";
+import { addSite } from "../../lib/metaSource";
 import { isRoman } from "../../lib/roman";
 import {
   GRAB_FIELDS,
@@ -183,7 +184,9 @@ export function useJavWeb(p: JavWebProps) {
         covers: pv.got.covers,
       };
       const next = withFields(base, pv.got, pv.on);
-      next.source = p.castOnly ? pv.old?.source || pv.got.source || "WebView" : pv.got.source || "WebView";
+      next.source = p.castOnly
+        ? pv.old?.source || pv.got.source || "WebView"
+        : addSite(pv.old?.source, pv.got.source || "WebView");
       next.updatedAt = new Date().toISOString();
       const saved = await save(next);
       setAskOver(false);

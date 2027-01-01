@@ -36,7 +36,7 @@ pub fn estimate(
     let anim_at = |t: i64| {
         d.events
             .iter()
-            .any(|e| !e.comment && e.start <= t && t < e.end && animated(&e.text))
+            .any(|e| !e.comment && e.start <= t && t < e.end && animated(e))
     };
     let seconv = req.engine == "seconv";
     // SeConv ไม่วาดเอฟเฟกต์ เลือกเฉพาะจุดเริ่มของบรรทัด
@@ -96,7 +96,7 @@ pub fn estimate(
         .iter()
         .filter(|e| !e.comment && e.end > e.start)
         .filter_map(|e| {
-            fade_of(&e.text)
+            fade_of(e)
                 .filter(|f| f.0 > 0 || f.1 > 0)
                 .map(|(fi, fo)| (e.start, e.end, fi, fo))
         })

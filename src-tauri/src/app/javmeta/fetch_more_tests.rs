@@ -41,7 +41,8 @@ fn late_sites_by_code_kind() {
             "m",
             "",
             &cids,
-            &std::sync::Mutex::default()
+            &std::sync::Mutex::default(),
+            None
         )
         .iter()
         .map(|(n, _)| *n)
@@ -55,7 +56,8 @@ fn late_sites_by_code_kind() {
             "m",
             "",
             &[],
-            &std::sync::Mutex::default()
+            &std::sync::Mutex::default(),
+            None
         )
         .iter()
         .map(|(n, _)| *n)
@@ -104,4 +106,40 @@ fn libre_ask_same_code_retry_stops() {
     let r = super::libre_ask("ABC-001", "m", &mut fetch, &|| {});
     assert!(r.is_err_and(|e| e.contains("ไม่มีเรื่อง")));
     assert_eq!(asked, 1, "ถามครั้งเดียว");
+}
+
+/// ค่ายตระกูล 1Pondo ใช้เลขเดียวกันคนละเรื่อง · รู้ค่ายถามค่ายเดียว ไม่รู้แล้วเจอสองค่ายไม่เลือกให้เอง (BUGS ข้อ 1518)
+#[test]
+fn a_shared_date_code_never_takes_another_house() {
+    // ค่ายที่มีเลขนี้ตอบชื่อค่ายกลับมา จดด้วยว่าถามใครไปบ้าง
+    let run = |code: &str, house: Option<&str>, have: &[&str]| {
+        let asked = std::cell::RefCell::new(vec![]);
+        let got = from_house(code, house, &|site, _| {
+            asked.borrow_mut().push(site);
+            if have.contains(&site) {
+                Ok(JavMeta {
+                    source: site.into(),
+                    ..Default::default()
+                })
+            } else {
+                Err("ไม่มีเรื่อง".into())
+            }
+        });
+        (got.map(|m| m.source), asked.into_inner())
+    };
+    let both = ["1Pondo", "CaribbeancomPR"];
+    let (got, asked) = run("010120_001", Some("CaribbeancomPR"), &both);
+    assert_eq!(
+        (got, asked),
+        (Ok("CaribbeancomPR".into()), vec!["CaribbeancomPR"])
+    );
+    let (got, _) = run("010120_001", Some("pacopacomama"), &both);
+    assert!(got.is_err(), "ค่ายที่ชื่อไฟล์บอกไม่มีเรื่องนี้ ไม่ไปหยิบของค่ายอื่น");
+    let (got, asked) = run("010120_001", None, &both);
+    assert!(got.is_err_and(|e| e.contains("1Pondo กับ CaribbeancomPR")));
+    assert_eq!(asked, ["1Pondo", "pacopacomama", "CaribbeancomPR"]);
+    let (got, _) = run("010120_001", None, &["pacopacomama"]);
+    assert_eq!(got, Ok("pacopacomama".into()), "มีค่ายเดียวไม่กำกวม");
+    let (got, asked) = run("010120_01", None, &["10musume"]);
+    assert_eq!((got, asked), (Ok("10musume".into()), vec!["10musume"]));
 }

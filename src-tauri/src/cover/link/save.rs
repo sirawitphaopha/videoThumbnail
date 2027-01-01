@@ -427,11 +427,16 @@ pub fn rename_beside(m: &mut Movie, new_movie: &Path) {
             .extension()
             .map_or_else(|| "jpg".into(), |e| e.to_string_lossy().to_string());
         let new = beside_target(new_movie, &c.orient, &ext);
-        // ไฟล์ที่ผู้ใช้แก้เองแล้วไม่ใช่ของโปรแกรมอีกต่อไป ไม่เปลี่ยนชื่อให้
-        if !same_file(&old, &new)
-            && file_sha(&old) == c.sha256
-            && crate::cover::rename::move_no_replace(&old, &new).is_ok()
-        {
+        if same_file(&old, &new) {
+            continue;
+        }
+        // ไฟล์ที่ผู้ใช้แก้เองแล้วไม่ใช่ของโปรแกรมอีกต่อไป ไม่เปลี่ยนชื่อให้ · ตัวตั้งชื่อตามรหัสย้ายไฟล์ไปก่อนแล้ว แค่จดที่ใหม่
+        let moved = if old.exists() {
+            file_sha(&old) == c.sha256 && crate::cover::rename::move_no_replace(&old, &new).is_ok()
+        } else {
+            c.sha256.is_some() && file_sha(&new) == c.sha256
+        };
+        if moved {
             c.file = Some(new.to_string_lossy().to_string());
         }
     }

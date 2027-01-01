@@ -36,10 +36,12 @@ pub fn db_new(d: &Dirs, kind: &str, name: &str) -> Result<(), String> {
     let (_, user) = db_paths(d, kind, name);
     ensure_parent(&user)?;
     if kind == "binary" {
-        crate::ocr::binocr::BinDb::empty(&user).save()
+        crate::ocr::binocr::BinDb::empty(&user).save()?;
     } else {
-        crate::ocr::nocr::NOcrDb::empty(&user).save()
+        crate::ocr::nocr::NOcrDb::empty(&user).save()?;
     }
+    forget_db(kind, name);
+    Ok(())
 }
 
 /// เปลี่ยนชื่อฐานของผู้ใช้ · ฐานที่แนบมาเปลี่ยนไม่ได้ ชื่อใหม่ซ้ำไม่เปลี่ยน แบบ RenamePressed
@@ -62,7 +64,9 @@ pub fn db_rename(d: &Dirs, kind: &str, from: &str, to: &str) -> Result<(), Strin
     // ย้ายแบบไม่ทับ · std::fs::rename บน Windows ทับไฟล์ปลายทางที่มีอยู่ (ผู้ช่วยตรวจทาน R14)
     crate::cover::rename::move_no_replace(&old, &new)
         .map_err(|p| format!("เปลี่ยนชื่อฐานไม่ได้ {}", p.title))?;
+    // ชื่อใหม่อาจเปิดค้างเป็นฐานว่างอยู่ในงาน OCR (BUGS ข้อ 1525)
     forget_db(kind, from);
+    forget_db(kind, to);
     Ok(())
 }
 

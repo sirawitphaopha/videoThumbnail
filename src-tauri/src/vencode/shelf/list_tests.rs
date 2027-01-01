@@ -3,7 +3,7 @@ use std::time::Duration;
 use super::super::covers::{Kept, KeptCover, KeptFilm, encoded_id};
 use super::super::presence::{Presence, RealDisk};
 use super::*;
-use crate::app::library::{Movie, ParkedCovers};
+use crate::app::library::Movie;
 use crate::app::testkit::TempDir;
 use crate::cover::link::LinkedCover;
 use crate::vencode::history;
@@ -130,17 +130,17 @@ fn link(orient: &str) -> LinkedCover {
 fn a_deleted_source_still_lends_its_linked_cover() {
     let mut e = encoded("1", "D:\\ก.mkv", "E:\\ก.mkv");
     e.movie = Some("m1".into());
-    let shown = |movies: &[Movie], parked: &[ParkedCovers]| {
+    let shown = |movies: &[Movie], parked: &[Movie]| {
         Films::of(movies)
             .with_gone(parked)
             .cover_for(&e)
             .map(|c| c.path)
     };
-    let gone = |id: &str, path: &str, linked: Vec<LinkedCover>| ParkedCovers {
+    let gone = |id: &str, path: &str, linked: Vec<LinkedCover>| Movie {
         id: id.into(),
         path: path.into(),
         linked,
-        ..ParkedCovers::default()
+        ..Movie::default()
     };
     let both = || vec![link("wide"), link("tall")];
     let tall = Some("tall.jpg".to_string());

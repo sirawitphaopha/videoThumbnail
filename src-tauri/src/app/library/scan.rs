@@ -1,5 +1,6 @@
 //! ไล่หาไฟล์หนังในโฟลเดอร์ อ่านข้อมูลทีละเรื่อง คืนปกที่จำไว้
 //! แยกจาก library/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
+use super::same_film::{park, still_here, take_people};
 use super::*;
 use crate::app::lock::LockExt;
 use crate::app::tools::timed_out;
@@ -37,48 +38,80 @@ fn same_path(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
-/// เดินทุกโฟลเดอร์ย่อยของ root เก็บไฟล์หนังที่รับ
-fn walk(
-    dir: &Path,
-    root: &str,
-    skip: &[PathBuf],
-    out: &mut Vec<Found>,
-    unread: &mut BTreeMap<String, usize>,
-) {
-    let Ok(rd) = fs::read_dir(dir) else { return };
-    for e in rd.flatten() {
-        let p = e.path();
-        let name = e.file_name().to_string_lossy().to_string();
-        let Ok(ft) = e.file_type() else { continue };
-        if ft.is_dir() {
-            if is_skipped_dir(&name) || skip.iter().any(|s| same_path(s, &p)) {
+/// เดินหาไฟล์หนังใต้โฟลเดอร์หนึ่งของชั้น
+struct Walk<'a> {
+    root: &'a str,
+    skip: &'a [PathBuf],
+    out: Vec<Found>,
+    /// ไฟล์วิดีโอที่ยังเปิดไม่ได้ นามสกุลกับจำนวน
+    unread: BTreeMap<String, usize>,
+    /// ที่ที่อ่านไม่ได้ตอนนี้ สิทธิ์ไม่พอหรือไดรฟ์สะดุด · หนังที่เคยอยู่ในนั้นไม่ใช่ถูกลบ (BUGS ข้อ 1518)
+    blind: Vec<PathBuf>,
+}
+
+impl Walk<'_> {
+    fn dir(&mut self, dir: &Path) {
+        let list = match fs::read_dir(dir) {
+            Ok(list) => list,
+            // โฟลเดอร์เพิ่งถูกลบระหว่างเดิน ไม่ใช่อ่านไม่ได้ · ทั้งไดรฟ์หายไปเช็กซ้ำที่ walk_roots
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+            Err(_) => return self.blind.push(dir.to_path_buf()),
+        };
+        for e in list {
+            let Ok(e) = e else {
+                self.blind.push(dir.to_path_buf());
                 continue;
-            }
-            walk(&p, root, skip, out, unread);
-        } else if ft.is_file() {
-            let ext = p
-                .extension()
-                .map(|x| x.to_string_lossy().to_lowercase())
-                .unwrap_or_default();
-            if !ACCEPTED.contains(&ext.as_str()) {
-                if UNREADABLE.contains(&ext.as_str()) {
-                    *unread.entry(ext).or_default() += 1;
+            };
+            let p = e.path();
+            let Ok(ft) = e.file_type() else {
+                self.blind.push(p);
+                continue;
+            };
+            if ft.is_dir() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !is_skipped_dir(&name) && !self.skip.iter().any(|s| same_path(s, &p)) {
+                    self.dir(&p);
                 }
-                continue;
+            } else if ft.is_file() {
+                self.file(p, &e);
             }
-            let Ok(md) = e.metadata() else { continue };
-            out.push(Found {
+        }
+    }
+
+    fn file(&mut self, p: PathBuf, e: &fs::DirEntry) {
+        let ext = p
+            .extension()
+            .map(|x| x.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if !ACCEPTED.contains(&ext.as_str()) {
+            if UNREADABLE.contains(&ext.as_str()) {
+                *self.unread.entry(ext).or_default() += 1;
+            }
+            return;
+        }
+        match e.metadata() {
+            Ok(md) => self.out.push(Found {
                 path: p,
-                root: root.to_string(),
+                root: self.root.to_string(),
                 size: md.len(),
                 mtime: mtime_of(&md),
                 tag: None,
-            });
+            }),
+            Err(_) => self.blind.push(p),
         }
     }
 }
 
-fn split_name(p: &Path) -> (String, String) {
+/// อยู่ใต้ที่ที่อ่านไม่ได้ไหม
+fn under(path: &str, blind: &[String]) -> bool {
+    let path = path.to_lowercase();
+    blind.iter().any(|b| {
+        path.strip_prefix(b.as_str())
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['\\', '/']))
+    })
+}
+
+pub(crate) fn split_name(p: &Path) -> (String, String) {
     let ext = p
         .extension()
         .map(|x| x.to_string_lossy().to_lowercase())
@@ -104,8 +137,10 @@ pub struct ScanEnv<'a> {
 pub struct ScanResult {
     pub movies: Vec<Movie>,
     pub folders: Vec<FolderState>,
-    /// ปกจับคู่ของหนังที่หายรอบนี้ เก็บไว้คืนให้เมื่อเรื่องนั้นกลับมา
-    pub parked: Vec<ParkedCovers>,
+    /// หนังที่หายจากชั้นรอบนี้ เก็บไว้คืนให้เมื่อเรื่องนั้นกลับมา
+    pub parked: Vec<Movie>,
+    /// เรื่องเดิมที่เลขเปลี่ยน เพราะมีไฟล์ใหม่ทับที่เดิม หรือเปลี่ยนแค่นามสกุล
+    pub moved: Vec<Moved>,
 }
 
 /// ที่อยู่ไฟล์ไม่รวมนามสกุล ตัวเล็ก · ไฟล์ปกข้างหนังตั้งชื่อตามนี้
@@ -129,17 +164,27 @@ pub(crate) fn unchanged(m: &Movie, size: u64, mtime: i64) -> bool {
         && m.thumb2.as_deref().is_none_or(probe::thumb_is_current)
 }
 
-/// ไล่ทุกโฟลเดอร์ในชั้น เก็บไฟล์หนังที่เจอกับสถานะของแต่ละโฟลเดอร์ · ข้ามโฟลเดอร์เก็บไฟล์เดิมที่ตั้งไว้
-/// แยกจาก scan_core ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) เนื้อโค้ดเดิม
-fn walk_roots(env: &ScanEnv) -> (Vec<Found>, Vec<FolderState>) {
+/// ไล่ทุกโฟลเดอร์ในชั้น เก็บไฟล์หนังที่เจอ สถานะของแต่ละโฟลเดอร์ และที่ที่อ่านไม่ได้ (ตัวเล็ก) · ข้ามโฟลเดอร์เก็บไฟล์เดิมที่ตั้งไว้
+/// แยกจาก scan_core ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980)
+fn walk_roots(env: &ScanEnv) -> (Vec<Found>, Vec<FolderState>, Vec<String>) {
     let mut skip: Vec<PathBuf> = vec![];
     if !env.originals.trim().is_empty() {
         skip.push(PathBuf::from(env.originals));
     }
-    let mut found: Vec<Found> = vec![];
-    let mut folders: Vec<FolderState> = vec![];
+    let (mut found, mut folders, mut blind) = (vec![], vec![], vec![]);
     for root in env.folders {
         let rp = Path::new(root);
+        let mut w = Walk {
+            root,
+            skip: &skip,
+            out: vec![],
+            unread: BTreeMap::new(),
+            blind: vec![],
+        };
+        if rp.is_dir() {
+            w.dir(rp);
+        }
+        // ถามซ้ำหลังเดินจบ · เดิมถามครั้งเดียวก่อนเดิน ไดรฟ์หลุดกลางทาง หนังที่ยังเดินไม่ถึงถูกนับว่าถูกลบ ประวัติหาย (BUGS ข้อ 1518)
         if !rp.is_dir() {
             folders.push(FolderState {
                 path: root.clone(),
@@ -150,18 +195,23 @@ fn walk_roots(env: &ScanEnv) -> (Vec<Found>, Vec<FolderState>) {
             });
             continue;
         }
-        let before = found.len();
-        let mut skipped = BTreeMap::new();
-        walk(rp, root, &skip, &mut found, &mut skipped);
         folders.push(FolderState {
             path: root.clone(),
             ok: true,
-            count: found.len() - before,
-            error: None,
-            skipped,
+            count: w.out.len(),
+            error: w.blind.first().map(|b| {
+                format!(
+                    "อ่านไม่ได้ {} แห่ง หนังในนั้นยังอยู่บนชั้นแบบจาง เช่น {}",
+                    w.blind.len(),
+                    b.display()
+                )
+            }),
+            skipped: w.unread,
         });
+        found.append(&mut w.out);
+        blind.extend(w.blind.iter().map(|b| b.to_string_lossy().to_lowercase()));
     }
-    (found, folders)
+    (found, folders, blind)
 }
 
 /// อ่านทุกโฟลเดอร์ เทียบกับคลังเดิม คืนคลังใหม่ · `on_movie` ถูกเรียกทุกครั้งที่หนังเรื่องหนึ่งอ่านเสร็จ (ปกขึ้นทีละเรื่อง)
@@ -170,7 +220,7 @@ pub fn scan_core(
     existing: Vec<Movie>,
     on_movie: &(dyn Fn(&Movie, usize, usize) + Sync),
 ) -> ScanResult {
-    let (found, mut folders) = walk_roots(env);
+    let (found, mut folders, blind) = walk_roots(env);
     let found = env.encodes.sort(found, &existing);
     let missing_roots: HashSet<&str> = folders
         .iter()
@@ -187,20 +237,36 @@ pub fn scan_core(
         .map(|m| (m.path.to_lowercase(), m.id.clone()))
         .collect();
 
+    let found: Vec<(Found, String)> = found
+        .into_iter()
+        .map(|f| {
+            let id = id_of(&f.path);
+            (f, id)
+        })
+        .collect();
+    let taken = still_here(&by_id, &by_path, &found);
+
     let total = found.len();
     let mut keep: Vec<Movie> = vec![];
     let mut todo: VecDeque<(Found, String, Option<Movie>)> = VecDeque::new();
     let mut seen: HashSet<String> = HashSet::new();
-    for f in found {
-        let fid = id_of(&f.path);
+    let mut moved: Vec<Moved> = vec![];
+    for (f, fid) in found {
         if !seen.insert(fid.clone()) {
             continue; // ฮาร์ดลิงก์ไฟล์เดียวกัน ขึ้นชั้นครั้งเดียว
         }
         let old = by_id.get(&fid).cloned().or_else(|| {
-            by_path
-                .get(&f.path.to_string_lossy().to_lowercase())
-                .and_then(|id| by_id.get(id).cloned())
+            let id = by_path.get(&f.path.to_string_lossy().to_lowercase())?;
+            by_id.get(id).filter(|_| !taken.contains(id)).cloned()
         });
+        if let Some(o) = old.as_ref().filter(|o| o.id != fid) {
+            moved.push(Moved {
+                was_id: o.id.clone(),
+                was_path: o.path.clone(),
+                id: fid.clone(),
+                path: f.path.to_string_lossy().to_string(),
+            });
+        }
         let (name, ext) = split_name(&f.path);
         match old {
             Some(mut m) if unchanged(&m, f.size, f.mtime) => {
@@ -265,18 +331,26 @@ pub fn scan_core(
         .map(|t| t.to_lowercase())
         .collect();
     let paths_now: HashSet<String> = movies.iter().map(|m| m.path.to_lowercase()).collect();
-    let mut parked: Vec<ParkedCovers> = vec![];
+    let mut parked: Vec<Movie> = vec![];
+    // เรื่องใหม่ที่ชื่อเดิมคนละนามสกุล (รวมเข้าไฟล์จาก MP4 ได้ MKV จากโปรแกรมอื่น) ของที่คนตั้งตามไป
+    let mut by_stem: HashMap<String, usize> = movies
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| !old_ids.contains(&n.id))
+        .map(|(i, n)| (stem_key(&n.path), i))
+        .collect();
 
     // หนังในคลังที่ไม่เจอรอบนี้
     // หนังที่หายจากคลังรอบนี้ ภาพเล็กของมันลบทิ้ง
-    for m in existing {
+    for mut m in existing {
         if present.contains(&m.id) {
             continue;
         }
         if (wanted_roots.contains(m.root.as_str()) && missing_roots.contains(m.root.as_str()))
             || env.encodes.waits_for(&m)
+            || under(&m.path, &blind)
         {
-            // ไดรฟ์ถอดออก · ยังอยู่บนชั้นแบบจาง
+            // ไดรฟ์ถอดออก หรือโฟลเดอร์ย่อยอ่านไม่ได้ตอนนี้ · ยังอยู่บนชั้นแบบจาง
             movies.push(Movie { missing: true, ..m });
         } else {
             // ไฟล์ถูกลบหรือย้ายออกไป หรือโฟลเดอร์ถูกเอาออกจากชั้น
@@ -285,59 +359,24 @@ pub fn scan_core(
                     let _ = fs::remove_file(t);
                 }
             }
-            // เรื่องเดิมที่อยู่เดิม เลขเปลี่ยน คลังใหม่รับปกไปแล้ว ไม่ต้องทำอะไร
+            // เรื่องเดิมที่อยู่เดิม เลขเปลี่ยน (รวมเสียงเข้าไฟล์) คลังใหม่รับไปทั้งเรื่องแล้วจาก by_path
             if paths_now.contains(&m.path.to_lowercase()) {
-                // รวมเข้าไฟล์แล้วเลขประจำไฟล์เปลี่ยน ที่อยู่เดิม คะแนนตามเรื่องใหม่
-                if let Some(n) = movies
-                    .iter_mut()
-                    .find(|n| n.rating == 0 && n.path.eq_ignore_ascii_case(&m.path))
-                {
-                    n.rating = m.rating;
-                }
-                // หัวใจของเฟรมตามเรื่องใหม่ที่อยู่เดิมด้วย (BUGS ข้อ 170 · ห่อเป็น MKV แล้วเลขประจำไฟล์เปลี่ยน)
-                if let Some(n) = movies
-                    .iter_mut()
-                    .find(|n| n.likes.is_empty() && n.path.eq_ignore_ascii_case(&m.path))
-                {
-                    n.likes.clone_from(&m.likes);
-                    n.frames_saved.clone_from(&m.frames_saved);
-                }
                 continue;
             }
-            if m.linked.is_empty()
-                && m.rating == 0
-                && m.likes.is_empty()
-                && m.frames_saved.is_empty()
+            if let Some(n) = by_stem
+                .remove(&stem_key(&m.path))
+                .and_then(|i| movies.get_mut(i))
             {
-                continue;
-            }
-            // ชื่อเดิมคนละนามสกุล (รวมเข้าไฟล์จาก MP4 ได้ MKV) ปกตามเรื่องใหม่ · ไฟล์ปกข้างหนังตั้งชื่อตามนี้อยู่แล้ว
-            let key = stem_key(&m.path);
-            if let Some(n) = movies.iter_mut().find(|n| {
-                n.linked.is_empty() && !old_ids.contains(&n.id) && stem_key(&n.path) == key
-            }) {
-                n.linked = m.linked;
-                n.cover_pick = m.cover_pick;
-                if n.rating == 0 {
-                    n.rating = m.rating;
-                }
-                if n.likes.is_empty() {
-                    n.likes = m.likes;
-                }
-                if n.frames_saved.is_empty() {
-                    n.frames_saved = m.frames_saved;
-                }
+                take_people(n, &mut m);
+                moved.push(Moved {
+                    was_id: m.id,
+                    was_path: m.path,
+                    id: n.id.clone(),
+                    path: n.path.clone(),
+                });
             } else {
                 // หายจริง · ไม่ลบอะไร เก็บไว้คืนให้เมื่อเรื่องนั้นกลับมา
-                parked.push(ParkedCovers {
-                    id: m.id,
-                    path: m.path,
-                    linked: m.linked,
-                    cover_pick: m.cover_pick,
-                    rating: m.rating,
-                    likes: m.likes,
-                    frames_saved: m.frames_saved,
-                });
+                parked.push(park(m));
             }
         }
     }
@@ -348,6 +387,7 @@ pub fn scan_core(
         movies,
         folders,
         parked,
+        moved,
     }
 }
 

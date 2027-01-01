@@ -85,6 +85,7 @@ fn is_baseline_mark(t: &str) -> bool {
 /// ฐานตัวอักษรของ nOCR
 pub struct NOcrDb {
     pub file: PathBuf,
+    seen: crate::ocr::dbseen::Seen,
     pub chars: Vec<NChar>,
     pub expanded: Vec<NChar>,
     cache: Mutex<HashMap<CacheKey, CachePair>>,

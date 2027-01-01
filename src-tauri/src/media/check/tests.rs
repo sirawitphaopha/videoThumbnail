@@ -767,3 +767,42 @@ fn structure_edge_cases() {
         Ok(Structure::Truncated(None))
     ));
 }
+
+/// บรรทัดจริงที่ ffmpeg พิมพ์กับหนังเฟรมเรตไม่คงที่ ภาพถอดครบ ไม่ใช่ไฟล์เสีย · ข้อความเสียจริงยังนับเหมือนเดิม (BUGS ข้อ 1525)
+#[test]
+fn notes_about_timing_are_not_damage() {
+    for note in [
+        "[null @ 000001bf882477c0] Application provided invalid, non monotonically increasing dts to muxer in stream 0: 57 >= 57",
+        "[out#0/null @ 000001bf] Timestamps are unset in a packet for stream 0",
+        "pts (83) < dts (84) in stream 0",
+    ] {
+        assert_eq!(error_kind(note), None, "{note}");
+    }
+    assert_eq!(
+        error_kind("[h264 @ 0x1] corrupt decoded frame"),
+        Some((true, false))
+    );
+    assert_eq!(
+        error_kind("[aac @ 0x1] channel element 0.0 is not allocated"),
+        Some((false, true))
+    );
+}
+
+/// รู้ว่าเสีย ใส่ปกแล้วตรวจแบบเร็ว ต้องยังแดง · ไฟล์ถูกแทนจากข้างนอกก่อนใส่ปก ผลเดิมไม่ใช่ของไฟล์นี้แล้ว (BUGS ข้อ 1525)
+#[test]
+fn a_bad_film_stays_bad_after_the_program_edits_it() {
+    let dir = crate::app::testkit::TempDir::new("check-carried");
+    let film = dir.path().join("หนัง.mkv");
+    std::fs::write(&film, b"with a new cover").unwrap();
+    let after = file_mark(&film);
+    let bad = json!({ "mode": "full", "result": "bad", "spans": [[1800, 1802]], "fileSize": 1000, "fileMtime": 50 });
+    let now = carried(Some(&bad), (1000, 50), &film).unwrap();
+    assert!(keep_deep_bad("bad", Some(&now), "quick", "ok", after));
+    assert_eq!(now["spans"], bad["spans"]);
+    // แก้อีกครั้งก็ยังตาม
+    let again = carried(Some(&now), after, &film).unwrap();
+    assert!(keep_deep_bad("bad", Some(&again), "quick", "ok", after));
+    let other = carried(Some(&bad), (1000, 99), &film).unwrap();
+    assert!(!keep_deep_bad("bad", Some(&other), "quick", "ok", after));
+    assert_eq!(carried(None, (1000, 50), &film), None);
+}

@@ -39,25 +39,21 @@ pub fn db_paths(d: &Dirs, kind: &str, name: &str) -> (PathBuf, PathBuf) {
 pub(crate) fn load_nocr(d: &Dirs, kind: &str, name: &str) -> Result<NOcrDb, String> {
     check_name(name)?;
     let (from, to) = db_paths(d, kind, name);
-    let mut db = if from.is_file() {
-        NOcrDb::load(&from)?
+    Ok(if from.is_file() {
+        NOcrDb::load(&from)?.saved_at(&to)
     } else {
         NOcrDb::empty(&to)
-    };
-    db.file = to;
-    Ok(db)
+    })
 }
 
 pub(crate) fn load_bin(d: &Dirs, name: &str) -> Result<BinDb, String> {
     check_name(name)?;
     let (from, to) = db_paths(d, "binary", name);
-    let mut db = if from.is_file() {
-        BinDb::load(&from)?
+    Ok(if from.is_file() {
+        BinDb::load(&from)?.saved_at(&to)
     } else {
         BinDb::empty(&to)
-    };
-    db.file = to;
-    Ok(db)
+    })
 }
 
 pub(crate) fn ensure_parent(f: &Path) -> Result<(), String> {

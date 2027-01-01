@@ -6,7 +6,7 @@ import { missKind, notFound } from "./javMiss";
 import type { Row } from "./useJavBatch";
 
 const GONE =
-  "ดึงข้อมูล HUNX-976 ไม่สำเร็จ (FANZA: FANZA ไม่มีเรื่องนี้ในร้านดิจิทัล ลอง hunx00976 · JavLibrary: curl: (22) The requested URL returned error: 403 (พักแล้วลองซ้ำหนึ่งรอบ)) · ใช้เวลา FANZA 2.9 วินาที";
+  "ดึงข้อมูล HUNX-976 ไม่สำเร็จ (FANZA: FANZA ไม่มีเรื่องนี้ในร้านดิจิทัล ลองรหัส hunx00976 · JavLibrary: curl: (22) The requested URL returned error: 403 (พักแล้วลองซ้ำหนึ่งรอบ)) · ใช้เวลา FANZA 2.9 วินาที";
 const SHUT =
   "ดึงข้อมูล ABP-440 ไม่สำเร็จ (MGStage: MGStage บล็อก IP นอกญี่ปุ่น (ตั้ง Proxy ญี่ปุ่นในตั้งค่าได้)) · ใช้เวลา MGStage 0.4 วินาที";
 const row = (p: Partial<Row>) => ({ code: "HUNX-976", confidence: "exact", meta: null, err: "", ...p }) as Row;

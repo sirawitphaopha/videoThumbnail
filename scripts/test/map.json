@@ -42,7 +42,8 @@
         "audit-456",
         "openwith-real",
         "players",
-        "rename-watch-real"
+        "rename-watch-real",
+        "film-moved-real"
       ]
     },
     {
@@ -355,7 +356,7 @@
       "id": "ocr",
       "name": "อ่านซับภาพ OCR",
       "files": ["src/pages/ocr/", "src/lib/(ocr|paddle)", "src-tauri/src/ocr/"],
-      "checks": ["ocr", "ocr-ram-real", "sub-ocr-switch", "audit-461"]
+      "checks": ["ocr", "ocr-ram-real", "ocr-keep-real", "sub-ocr-switch", "audit-461"]
     },
     {
       "id": "framegrab",
@@ -512,6 +513,7 @@
       "audit146-158-real",
       "audit161",
       "audit32-real",
+      "audit-merged-real",
       "encode-values",
       "bugs1",
       "bugs162",
@@ -544,7 +546,8 @@
       "keep-open-guard",
       "thai-reply-guard",
       "real-screen-guard",
-      "docs-review-guard"
+      "docs-review-guard",
+      "bug-hunt-guard"
     ]
   },
   "elsewhere": {

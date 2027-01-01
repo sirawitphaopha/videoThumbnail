@@ -18,13 +18,47 @@ use crate::app::lock::LockExt;
 /// ตัวดึงของเว็บหนึ่ง · Send Sync เพื่อถามหลายเว็บพร้อมกันได้ (BUGS ข้อ 941 ข้อ 1.5 ในแผน)
 pub(super) type Run<'a> = Box<dyn Fn() -> Result<JavMeta, String> + Send + Sync + 'a>;
 
-/// รหัสแบบวันที่ 6 หลัก ตามด้วยตัวคั่นที่ให้ แล้วเลข 3 หลัก
+/// รหัสแบบวันที่ 6 หลัก ตามด้วยตัวคั่นที่ให้ แล้วเลข 3 หลัก · 10musume ใช้ 2 หลัก
 fn date_code(code: &str, sep: char) -> bool {
     let b: Vec<char> = code.chars().collect();
-    b.len() == 10
+    (b.len() == 10 || two_digit(code))
         && b[..6].iter().all(char::is_ascii_digit)
         && b[6] == sep
         && b[7..].iter().all(char::is_ascii_digit)
+}
+
+/// 010123_01 ของ 10musume ค่ายเดียวในตระกูลที่เลขท้ายสองหลัก
+fn two_digit(code: &str) -> bool {
+    code.len() == 9 && code.as_bytes().get(6) == Some(&b'_')
+}
+
+/// ค่ายตระกูล 1Pondo ใช้เลขวันที่แบบเดียวกัน เลขเดียวกันเป็นคนละเรื่อง · ชื่อไฟล์บอกค่าย ถามค่ายนั้นค่ายเดียว
+/// ไม่บอกค่าย ถามครบทุกค่าย มีมากกว่าหนึ่งค่ายที่มีเลขนี้ ไม่เลือกให้เอง (BUGS ข้อ 1518 · เดิมเอาค่ายแรกที่ตอบ ได้ชื่อเรื่อง นักแสดง และปกของอีกเรื่อง)
+fn from_house(
+    code: &str,
+    house: Option<&str>,
+    ask: &dyn Fn(&'static str, &'static str) -> Result<JavMeta, String>,
+) -> Result<JavMeta, String> {
+    let fits = |site: &str| (site == "10musume") == two_digit(code);
+    let told = house.filter(|h| D2PASS.iter().any(|(site, _)| site == h) && fits(h));
+    let (mut found, mut why) = (vec![], vec![]);
+    for (site, host) in D2PASS {
+        if !fits(site) || told.is_some_and(|h| h != site) {
+            continue;
+        }
+        match ask(site, host) {
+            Ok(m) => found.push((site, m)),
+            Err(e) => why.push(format!("{site} {e}")),
+        }
+    }
+    if found.len() > 1 {
+        let sites: Vec<&str> = found.iter().map(|(site, _)| *site).collect();
+        return Err(format!(
+            "เลข {code} มีทั้งที่ {} เป็นคนละเรื่องกัน ใส่ชื่อค่ายในชื่อไฟล์ก่อนแล้วดึงใหม่ เช่น {code}-1pon",
+            sites.join(" กับ ")
+        ));
+    }
+    found.pop().map(|(_, m)| m).ok_or_else(|| why.join(" · "))
 }
 
 /// รหัส Tokyo-Hot รุ่นเก่า n1000 k0456
@@ -86,6 +120,7 @@ pub(super) fn first_sources<'a>(
     code: &'a str,
     movie_id: &'a str,
     proxy: &'a str,
+    house: Option<&'static str>,
 ) -> Vec<(&'static str, Run<'a>)> {
     let mut out: Vec<(&'static str, Run<'a>)> = vec![];
     for name in first_site_names(kind, code) {
@@ -106,19 +141,12 @@ pub(super) fn first_sources<'a>(
             }),
             "Caribbeancom" => Box::new(move || caribbeancom(code, movie_id, proxy)),
             "1Pondo" => Box::new(move || {
-                // รหัสขีดล่างใช้ร่วมกันหลายค่ายในตระกูลเดียวกัน ไล่ทีละค่ายจนเจอ
-                let mut why = vec![];
-                for (site, host) in D2PASS {
+                from_house(code, house, &|site, host| {
                     let url =
                         format!("https://{host}/dyn/phpauto/movie_details/movie_id/{code}.json");
-                    match pace::call(site, || get(&url, proxy))
+                    pace::call(site, || get(&url, proxy))
                         .and_then(|t| parse_d2pass_json(&t, movie_id, code, site))
-                    {
-                        Ok(m) => return Ok(m),
-                        Err(e) => why.push(format!("{site} {e}")),
-                    }
-                }
-                Err(why.join(" · "))
+                })
             }),
             "Heydouga" => Box::new(move || {
                 let url = fetch_heydouga::page_url(code)
@@ -173,6 +201,7 @@ pub(super) fn late_sources<'a>(
     proxy: &'a str,
     cids: &'a [String],
     r18_cid: &'a std::sync::Mutex<String>,
+    house: Option<&'static str>,
 ) -> Vec<(&'static str, Run<'a>)> {
     let mut out: Vec<(&'static str, Run<'a>)> = vec![];
     for name in late_site_names(kind) {
@@ -220,7 +249,7 @@ pub(super) fn late_sources<'a>(
                     let mut why = vec![];
                     // ผลค้นหายาวลองแค่ 5 ลิงก์แรก ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
                     for pro in links.into_iter().take(5) {
-                        match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code)) {
+                        match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code, house)) {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(e),
                     }

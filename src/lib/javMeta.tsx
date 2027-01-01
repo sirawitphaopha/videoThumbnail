@@ -1,5 +1,6 @@
 /* สถานะกลางของข้อมูลหนังผู้ใหญ่ (AppData/jav_meta.json) ใช้ร่วมกันระหว่างชั้นวาง แผงรายละเอียด และหน้าต่างแก้ข้อมูล */
 import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { javApi, pickSave, type Actress, type JavMeta } from "./api";
 import { aliasTable, aliasKey, canonActress, romajiOf, setAliasMeta, setAliasProfiles } from "./actressAlias";
 import { PROFILES_CHANGED } from "./actressProfiles";
@@ -34,6 +35,8 @@ function listenProfiles() {
   if (listening) return;
   listening = true;
   window.addEventListener(PROFILES_CHANGED, () => void readProfiles().then(notify));
+  // ห่อไฟล์ใหม่หรือย้ายไดรฟ์ ข้อมูลไปอยู่กับเลขใหม่แล้ว (javmeta/follow.rs · BUGS ข้อ 1518)
+  void listen("jav-meta-moved", () => void reloadJavMeta()).catch(() => {});
 }
 
 async function ensureLoaded() {
@@ -172,9 +175,15 @@ export function useJavMeta() {
   const importNfo = async (movieId: string, moviePath: string) => {
     const got = await javApi.nfoImport(movieId, moviePath);
     if (got) {
-      state = { ...state, [got.movieId]: got };
+      state = { ...state, [got.meta.movieId]: got.meta };
       notify();
     }
+    return got;
+  };
+
+  const importAllNfo = async (movies: { id: string; path: string }[]) => {
+    const got = await javApi.nfoImportAll(movies.map((m) => ({ movieId: m.id, path: m.path })));
+    if (got.metas.length) putMany(got.metas);
     return got;
   };
 
@@ -185,5 +194,5 @@ export function useJavMeta() {
     notify();
   };
 
-  return { map: state, save, putMany, remove, importNfo, exportNfo, put };
+  return { map: state, save, putMany, remove, importNfo, importAllNfo, exportNfo, put };
 }

@@ -14,7 +14,7 @@ fn cover() -> LinkedCover {
 /// หนังหายแล้วกลับมา คะแนนคืนเอง · เรื่องที่ให้คะแนนใหม่ไปแล้ว ไม่โดนทับ
 #[test]
 fn parked_rating_comes_back() {
-    let mut parked = vec![ParkedCovers {
+    let mut parked = vec![Movie {
         id: "9".into(),
         path: "D:\\A.mkv".into(),
         rating: 4,
@@ -28,7 +28,7 @@ fn parked_rating_comes_back() {
     restore_parked(&mut movies, &mut parked);
     assert_eq!(movies[0].rating, 4);
     assert!(parked.is_empty());
-    let mut parked = vec![ParkedCovers {
+    let mut parked = vec![Movie {
         id: "9".into(),
         path: "D:\\A.mkv".into(),
         rating: 4,
@@ -50,7 +50,7 @@ fn parked_rating_comes_back() {
 /// เอาโฟลเดอร์ออกแล้วใส่กลับ ปกกลับมาเอง ตามเลขประจำไฟล์หรือที่อยู่
 #[test]
 fn parked_covers_come_back() {
-    let mut parked = vec![ParkedCovers {
+    let mut parked = vec![Movie {
         id: "9".into(),
         path: "D:\\A.mkv".into(),
         linked: vec![cover()],
@@ -70,16 +70,15 @@ fn parked_covers_come_back() {
             ..Default::default()
         },
     ];
-    assert_eq!(
-        restore_parked(&mut movies, &mut parked),
-        vec!["9".to_string()]
-    );
+    let back = restore_parked(&mut movies, &mut parked);
+    assert_eq!(back.len(), 1);
+    assert_eq!(back[0].id, "9");
     assert!(parked.is_empty());
     assert!(movies[0].linked.is_empty());
     assert_eq!(movies[1].linked.len(), 1);
     assert_eq!(movies[1].cover_pick, "file");
     // เลขเปลี่ยน หาจากที่อยู่
-    let mut parked = vec![ParkedCovers {
+    let mut parked = vec![Movie {
         id: "9".into(),
         path: "D:\\A.mkv".into(),
         linked: vec![cover()],
@@ -102,7 +101,7 @@ fn parked_likes_come_back() {
         ms: 5005,
         at: None,
     };
-    let mut parked = vec![ParkedCovers {
+    let mut parked = vec![Movie {
         id: "9".into(),
         path: "D:\\A.mkv".into(),
         likes: vec![like.clone()],
@@ -116,7 +115,7 @@ fn parked_likes_come_back() {
     restore_parked(&mut movies, &mut parked);
     assert_eq!(movies[0].likes, vec![like.clone()]);
     assert!(parked.is_empty());
-    let mut parked = vec![ParkedCovers {
+    let mut parked = vec![Movie {
         id: "9".into(),
         path: "D:\\A.mkv".into(),
         linked: vec![cover()],

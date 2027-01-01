@@ -15,6 +15,8 @@ struct Fake {
     shut: AtomicBool,
     told: Mutex<Vec<PathBuf>>,
     bad: Option<usize>,
+    /// ไดรฟ์ถอดอยู่ ลายของไฟล์เปลี่ยน ความยาวอ่านไม่ได้ เห็นแค่เรื่องที่ถาม
+    away: AtomicBool,
 }
 fn film(n: usize) -> PathBuf {
     PathBuf::from(format!("D:\\ก\\{n}.mkv"))
@@ -37,11 +39,15 @@ fn secs(s: f64) -> usize {
 }
 
 impl World for Arc<Fake> {
-    fn episodes(&self, _: &Path) -> Vec<PathBuf> {
+    fn episodes(&self, asked: &Path) -> Vec<PathBuf> {
+        if !self.here(asked) {
+            return vec![asked.to_path_buf()];
+        }
         (1..=self.count).map(film).collect()
     }
     fn stamp(&self, film: &Path) -> String {
-        film.display().to_string()
+        let body = if self.here(film) { "9|t" } else { "0|None" };
+        format!("{}|{body}", film.display())
     }
     fn hear(&self, film: &Path, side: Side) -> Result<Heard, String> {
         self.reads.fetch_add(1, Ordering::SeqCst);
@@ -64,8 +70,11 @@ impl World for Arc<Fake> {
     fn chapters(&self, _: &Path) -> [Option<[f64; 2]>; 2] {
         [self.named.then_some([5.0, 95.0]), None]
     }
-    fn length(&self, _: &Path) -> f64 {
-        1420.0
+    fn length(&self, film: &Path) -> Option<f64> {
+        self.here(film).then_some(1420.0)
+    }
+    fn here(&self, _: &Path) -> bool {
+        !self.away.load(Ordering::SeqCst)
     }
     fn snap(&self, _: &Path, at: f64) -> f64 {
         self.snaps.fetch_add(1, Ordering::SeqCst);
@@ -230,4 +239,44 @@ fn heavy_work_makes_the_rest_wait_and_stop_empties_the_line() {
     std::thread::sleep(Duration::from_millis(400));
     fake.shut.store(true, Ordering::SeqCst);
     assert_eq!(fake.told.lock().unwrap().len(), 1, "เลิกแล้วไม่ทำต่อ");
+}
+
+/// เปิดเรื่องที่ตั้งเพลงเองไว้ตอนไดรฟ์ไม่ได้ต่อ ทั้งเรื่องเดี่ยวและทั้งซีซัน · ต่อกลับแล้วของเดิมต้องอยู่ครบ (BUGS ข้อ 1525)
+#[test]
+fn a_missing_drive_never_erases_what_people_set() {
+    for count in [1, 4] {
+        let dir = TempDir::new("intro-away");
+        let (desk, fake) = desk(&dir, many(count));
+        let mine = Some([30.0, 120.0]);
+        desk.set(&film(1), Side::Head, mine).unwrap();
+        fake.away.store(true, Ordering::SeqCst);
+        let why = desk.ask(&film(1), false).unwrap_err();
+        assert!(why.contains("ไดรฟ์"), "{why}");
+        assert!(desk.search(&film(1)).is_err());
+        assert!(desk.set(&film(1), Side::Tail, None).is_err());
+        assert!(desk.forget(&film(1), Side::Head).is_err());
+        fake.away.store(false, Ordering::SeqCst);
+        let op = desk.ask(&film(1), false).unwrap().op.unwrap();
+        assert_eq!((op.span, op.by), (mine, By::Hand), "{count} ตอน");
+    }
+}
+
+/// เรื่องที่ยังไม่เคยหา ไดรฟ์ไม่ได้ต่อแล้วไม่จำว่าไม่มีเพลง ต่อกลับมาหาได้ตามปกติ
+#[test]
+fn nothing_is_remembered_about_a_film_that_is_not_there() {
+    let dir = TempDir::new("intro-unseen");
+    let (desk, fake) = desk(&dir, many(4));
+    fake.away.store(true, Ordering::SeqCst);
+    assert!(desk.search(&film(2)).is_err());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    fake.away.store(false, Ordering::SeqCst);
+    desk.search(&film(2)).unwrap();
+    assert!(
+        desk.ask(&film(2), false)
+            .unwrap()
+            .op
+            .unwrap()
+            .span
+            .is_some()
+    );
 }

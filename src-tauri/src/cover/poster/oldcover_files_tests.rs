@@ -8,6 +8,7 @@ struct Lab {
     d: Dirs,
     at: KeepAt,
     movie: PathBuf,
+    job: crate::app::jobs::JobGuard,
 }
 
 fn lab(keep: usize) -> Lab {
@@ -26,6 +27,7 @@ fn lab(keep: usize) -> Lab {
         },
         dir,
         movie,
+        job: Arc::new(crate::app::jobs::Jobs::default()).start(),
     }
 }
 
@@ -126,7 +128,7 @@ fn put_back_swaps_and_keeps_the_current_cover() {
     attach(&l.movie, "cover.jpg", "image/jpeg", &new);
     attach(&l.movie, "ฟอนต์.ttf", "font/ttf", b"font");
     let e = l.list().remove(0);
-    let (name, checked) = put_back(&l.at, &l.d, &l.movie, &e).unwrap();
+    let (name, checked) = put_back(&l.job, &l.at, &l.d, &l.movie, &e).unwrap();
     assert_eq!((name.as_str(), checked), ("cover.jpg", Ok(())));
     assert_eq!(attached(&l.movie, "cover.jpg"), Some(old), "ได้ปกเดิมคืน");
     assert_eq!(attached(&l.movie, "ฟอนต์.ttf"), Some(b"font".to_vec()));
@@ -146,14 +148,14 @@ fn put_back_refuses_when_picture_is_gone_or_movie_is_open() {
     {
         let _held = fs::File::open(&l.movie).unwrap();
         assert!(
-            put_back(&l.at, &l.d, &l.movie, &e)
+            put_back(&l.job, &l.at, &l.d, &l.movie, &e)
                 .unwrap_err()
                 .contains("ถูกเปิดอยู่")
         );
     }
     fs::remove_file(l.at.root.join(&e.file)).unwrap();
     assert!(
-        put_back(&l.at, &l.d, &l.movie, &e)
+        put_back(&l.job, &l.at, &l.d, &l.movie, &e)
             .unwrap_err()
             .contains("หายไปแล้ว")
     );

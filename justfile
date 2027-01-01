@@ -25,7 +25,7 @@ test-page *args:
 test-commit *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs commit {{args}}
 
-# เทสรุ่น · ก่อน commit ที่มีเลขรุ่น เทสคอมมิตบวกหน้าที่แก้ในรุ่นนั้นกับช่องโหว่ห้องสมุด ผ่านแล้วถึงสร้างตัวติดตั้งได้
+# เทสรุ่น · ก่อน commit ที่มีเลขรุ่น เทสคอมมิตบวกช่องโหว่ห้องสมุด ผ่านแล้วสร้างและเทสตัวติดตั้งต่อ · พี่กันบอกไม่ต้องสร้าง ใส่ --no-install
 test-release *args:
     $env:JUST = '{{just_executable()}}'; node scripts/test/level.mjs release {{args}}
 

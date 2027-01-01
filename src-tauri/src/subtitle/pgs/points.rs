@@ -1,6 +1,7 @@
 //! หาจุดที่ภาพซับเปลี่ยน (แบ่งจาก mod.rs BUGS ข้อ 850)
 
 use super::*;
+use crate::subtitle::subdoc::Event;
 
 /// ส่วนแท็ก {…} ของบรรทัด รวมเป็นข้อความเดียว ตัวพิมพ์เล็ก
 pub(super) fn tags_of(text: &str) -> String {
@@ -20,9 +21,20 @@ pub(super) fn tags_of(text: &str) -> String {
     out
 }
 
-/// บรรทัดที่ภาพเปลี่ยนระหว่างบรรทัด ต้องวาดทุกเฟรม · \move \fad \fade \t คาราโอเกะ \k \kf \ko \K
-pub fn animated(text: &str) -> bool {
-    let t = tags_of(text);
+/// ช่อง Effect ที่ libass เลื่อนข้อความให้เองทุกเฟรม สะกดตามที่ libass รับเท่านั้น
+/// เดิมดูแค่แท็กในข้อความ วาดภาพเดียวตอนเริ่มซึ่งข้อความยังอยู่นอกจอ ทั้งบรรทัดหายจากไฟล์ (BUGS ข้อ 1525)
+fn slides(e: &Event) -> bool {
+    ["Banner;", "Scroll up;", "Scroll down;"]
+        .iter()
+        .any(|k| e.effect.starts_with(k))
+}
+
+/// บรรทัดที่ภาพเปลี่ยนระหว่างบรรทัด ต้องวาดทุกเฟรม · \move \fad \fade \t คาราโอเกะ \k \kf \ko \K และช่อง Effect ที่เลื่อน
+pub fn animated(e: &Event) -> bool {
+    if slides(e) {
+        return true;
+    }
+    let t = tags_of(&e.text);
     if ["\\move(", "\\fad(", "\\fade(", "\\t("]
         .iter()
         .any(|k| t.contains(k))
@@ -34,8 +46,11 @@ pub fn animated(text: &str) -> bool {
 }
 
 /// บรรทัดที่เคลื่อนไหวด้วย \fad(เข้า,ออก) อย่างเดียว คืน (เฟดเข้า, เฟดออก) ms · มีเอฟเฟกต์อื่นหรือ \fade แบบเจ็ดค่าได้ None (BUGS ข้อ 126)
-pub fn fade_of(text: &str) -> Option<(i64, i64)> {
-    let t = tags_of(text);
+pub fn fade_of(e: &Event) -> Option<(i64, i64)> {
+    if slides(e) {
+        return None;
+    }
+    let t = tags_of(&e.text);
     if ["\\move(", "\\fade(", "\\t("].iter().any(|k| t.contains(k)) {
         return None;
     }
@@ -59,7 +74,7 @@ pub fn change_points(doc: &SubDoc, frame_ms: f64) -> Vec<i64> {
     for e in doc.events.iter().filter(|e| !e.comment && e.end > e.start) {
         p.push(e.start.max(0));
         p.push(e.end.max(0));
-        if frame_ms > 0.0 && animated(&e.text) {
+        if frame_ms > 0.0 && animated(e) {
             let mut k = (e.start as f64 / frame_ms).ceil() as i64;
             loop {
                 // ปัดลงแบบตัวเล่น (ตัวกรอง subtitles ของ ffmpeg กับ mpv ใช้เวลาเฟรมปัดลงเป็นมิลลิวินาที) ปัดใกล้สุดแล้วครึ่งหนึ่งของเฟรมเลยเวลาเฟรม ภาพขึ้นช้าหนึ่งเฟรม

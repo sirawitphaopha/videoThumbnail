@@ -43,7 +43,11 @@ export default function SetAdultStore({ on, toast }: { on: boolean; toast: SetOp
           style={BTN_W}
           className={"btn btn-sm " + (cache && cache.files === 0 ? "btn-wait" : "btn-ghost")}
           aria-disabled={(cache && cache.files === 0) || undefined}
-          title={cache && cache.files === 0 ? "แคชว่างอยู่" : "ลบข้อมูลที่จำไว้ ดึงครั้งหน้าจะถามเว็บใหม่ ปกที่จับคู่แล้วไม่หาย"}
+          title={
+            cache && cache.files === 0
+              ? "แคชว่างอยู่"
+              : "ลบข้อมูลที่จำไว้ ดึงครั้งหน้าจะถามเว็บใหม่ ปกที่จับคู่แล้ว รูปสันกล่อง และประวัตินักแสดงไม่หาย"
+          }
           data-jav-cache
           onClick={() => {
             if (cache && cache.files === 0) return;

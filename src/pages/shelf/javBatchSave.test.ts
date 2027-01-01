@@ -14,6 +14,9 @@ const EMPTY = {
   series: "",
   director: "",
   coverUrl: "",
+  plot: "",
+  runtime: "",
+  rating: "",
 };
 const meta = (code: string, o: Partial<JavMeta> = {}) =>
   ({ ...EMPTY, movieId: code, code, tags: [], actresses: [], ...o }) as unknown as JavMeta;
@@ -65,6 +68,12 @@ describe("แยกแถวก่อนบันทึก", () => {
       "t",
     ).metas;
     expect(m).toMatchObject({ code: "A-1", titleOrig: "ชื่อที่แก้เอง", tags: ["ป้ายใหม่"], updatedAt: "t" });
+  });
+  it("แก้เองแล้วเลือกค่าจากเว็บเพิ่ม ยังเป็นเรื่องที่แก้เอง ทุกช่องที่มีอยู่คงเดิม (BUGS ข้อ 1518)", () => {
+    const manual = meta("A-1", { titleOrig: "ชื่อที่แก้เอง", plot: "เรื่องย่อที่เลือก", source: "manual + FANZA" });
+    const got = meta("A-1", { titleOrig: "จากเว็บ", plot: "จากเว็บ", runtime: "120", source: "JavDB" });
+    const [m] = toSave([row("A-1", { manual, meta: got })], "t").metas;
+    expect(m).toMatchObject({ titleOrig: "ชื่อที่แก้เอง", plot: "เรื่องย่อที่เลือก", runtime: "120", source: "manual + FANZA" });
   });
   it("นับเฉพาะผลใหม่ที่ยังไม่บันทึก ข้อมูลเดิมไม่นับ", () => {
     const old = meta("A-1");

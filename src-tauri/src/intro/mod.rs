@@ -85,8 +85,11 @@ impl World for Live {
     fn snap(&self, film: &Path, at: f64) -> f64 {
         listen::snap(&self.tools, film, at)
     }
-    fn length(&self, film: &Path) -> f64 {
+    fn length(&self, film: &Path) -> Option<f64> {
         length_of(&self.tools, film)
+    }
+    fn here(&self, film: &Path) -> bool {
+        std::fs::File::open(film).is_ok()
     }
     fn tell(&self, film: &Path) {
         let _ = self.app.emit("intro-found", film.to_string_lossy());
@@ -100,8 +103,10 @@ impl World for Live {
     }
 }
 
-fn length_of(tools: &Path, film: &Path) -> f64 {
-    head_of(tools, film, listen::PATIENCE).map_or(0.0, |h| h.duration)
+/// ไฟล์ที่เปิดไม่ได้ ffprobe ตอบก้อนว่าง ได้ความยาว 0 ไม่ใช่ข้อผิดพลาด
+fn length_of(tools: &Path, film: &Path) -> Option<f64> {
+    let head = head_of(tools, film, listen::PATIENCE).ok()?;
+    (head.duration > 0.0).then_some(head.duration)
 }
 
 /// ตัวเดียวทั้งโปรแกรม เธรดเริ่มเมื่อเปิดดูหนังครั้งแรก
@@ -158,7 +163,7 @@ pub fn followed(app: &AppHandle, pairs: &[Pair]) {
 /// เพลงเปิดที่รู้แล้ว ไม่สั่งหา ไม่รู้คืน None · ตัวหาหนังซ้ำใช้ข้ามช่วงที่ทุกตอนเหมือนกัน
 pub fn known_opening(app: &AppHandle, film: &Path) -> Option<[f64; 2]> {
     let local = app.path().app_local_data_dir().ok()?;
-    let long = || tools_dir(app).map_or(0.0, |tools| length_of(&tools, film));
+    let long = || length_of(&tools_dir(app).ok()?, film);
     let kept = keep::Shelf(local.join("intro")).get(film, &print_of(film), long);
     kept.ok()?.op?.span
 }

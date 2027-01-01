@@ -23,6 +23,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::app::library::LibraryStore;
 use crate::app::store::SettingsStore;
+use crate::app::tool_reason::is_time_note;
 
 /// จุดเสียต่อกันห่างไม่เกินนี้ (วินาที) นับเป็นช่วงเดียว (TECH-REVIEW ข้อ 13)
 pub const MERGE_GAP: f64 = 5.0;
@@ -145,6 +146,20 @@ fn file_mark(path: &Path) -> (u64, i64) {
                 .map_or(0, |d| d.as_secs() as i64),
         )
     })
+}
+
+/// โปรแกรมเพิ่งเขียนไฟล์นี้เอง (ใส่ปก รวมเสียงกับซับ) ผลตรวจยังเป็นของไฟล์นี้ จดขนาดกับเวลาใหม่ให้
+/// เดิมไม่จด ตรวจแบบเร็วครั้งต่อไปนึกว่าเป็นคนละไฟล์ หนังที่รู้ว่าเสียกลายเป็นเขียว (BUGS ข้อ 1525)
+/// before ขนาดกับเวลาก่อนเขียน · ผลตรวจที่ไม่ใช่ของไฟล์ก่อนเขียน ไม่แตะ
+pub fn carried(check: Option<&Value>, before: (u64, i64), path: &Path) -> Option<Value> {
+    let mut check = check?.clone();
+    if check["fileSize"].as_u64() == Some(before.0) && check["fileMtime"].as_i64() == Some(before.1)
+    {
+        let now = file_mark(path);
+        check["fileSize"] = json!(now.0);
+        check["fileMtime"] = json!(now.1);
+    }
+    Some(check)
 }
 
 /// ตรวจแบบเร็วรอบนี้ไม่เจอที่เสีย แต่ตรวจละเอียดครั้งก่อนเจอที่เสีย และไฟล์ยังเป็นไฟล์เดิม ต้องคงผลเสียหายไว้
@@ -391,6 +406,8 @@ pub mod lookalike;
 /// เปิดเล่นที่นาที (แยกไฟล์ BUGS ข้อ 977.5)
 pub mod play;
 pub use play::*;
+mod ends;
+use ends::should_reach;
 mod exact;
 pub(crate) use exact::*;
 

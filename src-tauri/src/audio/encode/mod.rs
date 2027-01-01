@@ -46,6 +46,9 @@ pub struct EncodeSpec {
     /// ALAC 8 ช่อง ติดป้ายช่องเป็น 7.1(wide) ก่อนส่ง (build ตั้งเอง หน้าจอไม่ส่ง)
     #[serde(skip)]
     pub wide71: bool,
+    /// ช่องของต้นทาง (settled ตั้งเอง หน้าจอไม่ส่ง) · ใช้ดูว่าต้องลดช่องจริงไหม
+    #[serde(skip)]
+    pub src_channels: Option<u32>,
     /// ผลวัดความดังรอบแรกของทั้งแทร็ก · คนเรียกวัดด้วย loud::measure ก่อนสร้างคำสั่ง (หน้าจอไม่ส่ง) · ไม่มี = loudnorm แบบผ่านเดียว
     #[serde(skip)]
     pub loud_measured: Option<loud::LoudMeasured>,

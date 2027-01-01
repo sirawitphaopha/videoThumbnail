@@ -14,11 +14,101 @@ pub(crate) struct ConvJob<'a> {
     pub untouched: &'a str,
 }
 
+fn seconds(v: &Value) -> Option<f64> {
+    v.as_str()?.parse().ok()
+}
+
+/// เวลาที่ไฟล์ใหม่นับเป็นศูนย์ เทียบเวลาในไฟล์ต้นทาง (วินาที)
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+struct Origin {
+    /// จุดเริ่มถ้าใส่แทร็กเดิมทุกแทร็กโดยไม่แปลง
+    base: f64,
+    /// แทร็กที่เริ่มก่อนเพื่อนถูกแทนด้วยเสียงที่แปลง เครื่องมือรวมจะดึงแทร็กที่เหลือมาข้างหน้าเท่านี้ ต้องเลื่อนคืน
+    pulled: f64,
+}
+
+fn start_of(probe: &Value, stream: u64) -> Option<f64> {
+    let streams = probe["streams"].as_array()?;
+    let s = streams
+        .iter()
+        .find(|s| s["index"].as_u64() == Some(stream))?;
+    seconds(&s["start_time"])
+}
+
+/// kept แทร็กที่ใส่ไฟล์ใหม่ตรง ๆ · gone แทร็กที่ถูกแทนด้วยเสียงที่แปลง
+/// จุดเริ่มต่างกันตามเครื่องมือกับชนิดไฟล์ (ลองกับไฟล์จริง 1 ม.ค. 2570 BUGS ข้อ 1518)
+/// mkvmerge คงเวลาของ MKV ไว้ตามเดิม · MP4 นับจากแทร็กแรกที่ยังเก็บไว้ · ที่เหลือนับจากแทร็กแรกของไฟล์
+/// ffmpeg นับจากแทร็กแรกของไฟล์ · ยกเว้น TS MPG OGM ที่เวลาในไฟล์ไม่ต่อเนื่องได้ นับจากแทร็กแรกที่ยังเก็บไว้
+fn origin(probe: &Value, kept: &[u64], gone: &[u64], mp4_out: bool) -> Origin {
+    let kind = probe["format"]["format_name"].as_str().unwrap_or("");
+    let by_kept = if mp4_out {
+        kind.contains("mpeg") || kind == "ogg"
+    } else {
+        kind.contains("mp4")
+    };
+    if by_kept {
+        let first = |list: &[u64]| {
+            list.iter()
+                .filter_map(|i| start_of(probe, *i))
+                .reduce(f64::min)
+        };
+        let (left, out) = (first(kept), first(gone));
+        let base = left.into_iter().chain(out).reduce(f64::min).unwrap_or(0.0);
+        return Origin {
+            base,
+            pulled: left.map_or(0.0, |l| l - base),
+        };
+    }
+    let whole = || seconds(&probe["format"]["start_time"]).unwrap_or(0.0);
+    Origin {
+        base: if !mp4_out && kind.contains("matroska") {
+            0.0
+        } else {
+            whole()
+        },
+        pulled: 0.0,
+    }
+}
+
+/// ไฟล์เสียงที่แปลงแล้ว เครื่องมือรวมวางให้เริ่มที่วินาทีเท่าไหร่เอง · mkvmerge คงเวลาเริ่มของ Opus กับ MKA ที่เหลือวางที่ศูนย์ทั้งหมด
+fn start_kept(tools: &Path, file: &Path, mp4_out: bool) -> Result<f64, String> {
+    let keeps = file.extension().is_some_and(|e| e == "opus" || e == "mka");
+    if mp4_out || !keeps {
+        return Ok(0.0);
+    }
+    Ok(seconds(&ffprobe_json(tools, file)?["streams"][0]["start_time"]).unwrap_or(0.0))
+}
+
+/// จุดเริ่มของทุกไฟล์ต้นทางที่มีเสียงให้แปลง กับผลอ่านไฟล์นั้น
+fn origins(
+    tools: &Path,
+    tracks: &[Track],
+    mp4_out: bool,
+) -> Result<HashMap<String, (Value, Origin)>, String> {
+    let converts = |t: &Track| t.keep && t.kind == "audio" && t.convert.is_some();
+    let replaced = |t: &Track| converts(t) && !(t.in_movie && t.pair);
+    let mut out = HashMap::new();
+    for t in tracks.iter().filter(|t| converts(t)) {
+        if out.contains_key(&t.src) {
+            continue;
+        }
+        let of = |pick: &dyn Fn(&Track) -> bool| -> Vec<u64> {
+            let mine = tracks.iter().filter(|x| x.src == t.src && x.keep);
+            mine.filter(|x| pick(x)).filter_map(|x| x.ff).collect()
+        };
+        let probe = ffprobe_json(tools, Path::new(&t.src))?;
+        let o = origin(&probe, &of(&|x| !replaced(x)), &of(&replaced), mp4_out);
+        out.insert(t.src.clone(), (probe, o));
+    }
+    Ok(out)
+}
+
 /// แปลงเสียงทุกแทร็กที่ตั้งแปลง คืนรายการแทร็กใหม่ · แทร็กในหนังแบบเพิ่มคู่ เก็บแทร็กเดิมไว้ แทร็กใหม่ต่อท้ายแทร็กเดิม · แบบแทนที่และไฟล์ที่เพิ่ม ใช้แทร็กใหม่แทน
 pub(crate) fn convert_audio(
     job: &ConvJob,
     tracks: Vec<Track>,
     movie_duration: Option<f64>,
+    mp4_out: bool,
     notes: &mut Vec<String>,
     guards: &mut Vec<TempFile>,
 ) -> Result<Vec<Track>, ApplyProblem> {
@@ -50,6 +140,8 @@ pub(crate) fn convert_audio(
         let encs = crate::audio::encode::status(tools, &user);
         let mut n = 0;
         let mut list = vec![];
+        let origins = origins(tools, &tracks, mp4_out)
+            .map_err(|e| fail("tool", "อ่านเวลาเริ่มของเสียงไม่ได้", vec![e, untouched.into()]))?;
         for t in tracks {
             let Some(spec) = t.convert.clone().filter(|_| t.keep && t.kind == "audio") else {
                 list.push(t);
@@ -74,8 +166,11 @@ pub(crate) fn convert_audio(
                 let r = crate::audio::encode::loud::measure(
                     &crate::audio::encode::dir_for(&encs, tools, "ffmpeg"),
                     &spec,
-                    &t.src,
-                    t.ff.unwrap_or(t.tid),
+                    crate::audio::encode::loud::Heard {
+                        src: &t.src,
+                        stream: t.ff.unwrap_or(t.tid),
+                        channels: t.channels.map(|c| c as u32),
+                    },
                     t.duration.or(movie_duration).map(|d| d * sk),
                     stop,
                     &mut |p| emit(&ph, p, None, Some("แปลงเสียง")),
@@ -133,7 +228,18 @@ pub(crate) fn convert_audio(
                     return Err(fail("tool", "แปลงเสียงไม่สำเร็จ", vec![m, untouched.into()]));
                 }
             }
+            // ไฟล์ที่แปลงแล้วไม่มีเวลาเริ่มของแทร็กเดิมติดมา เดิมเสียงที่เริ่มช้ากว่าภาพมาเริ่มพร้อมภาพ เหลื่อมทั้งเรื่องโดยตัวตรวจไม่เห็น (BUGS ข้อ 1518)
+            let stretch = spec
+                .speed
+                .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
+            let gap = origins.get(&t.src).map_or(0.0, |(probe, o)| {
+                start_of(probe, t.ff.unwrap_or(t.tid)).map_or(0.0, |own| own - o.base)
+            });
+            let kept = start_kept(tools, &out, mp4_out)
+                .map_err(|e| fail("tool", "อ่านเวลาเริ่มของเสียงไม่ได้", vec![e, untouched.into()]))?;
+            let shift = gap * stretch - kept;
             let mut nt = t.clone();
+            nt.delay += (shift * 1000.0).round() as i64;
             nt.src = out.to_string_lossy().to_string();
             nt.tid = 0;
             nt.ff = Some(0);
@@ -159,6 +265,11 @@ pub(crate) fn convert_audio(
                 notes.push(format!("แปลงเสียงเป็น {ft}"));
             }
             list.push(nt);
+        }
+        for t in &mut list {
+            if let Some((_, o)) = origins.get(&t.src) {
+                t.hold = (o.pulled * 1000.0).round() as i64;
+            }
         }
         Ok(list)
     }

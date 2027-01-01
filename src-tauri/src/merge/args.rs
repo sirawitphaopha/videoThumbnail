@@ -227,23 +227,18 @@ pub fn mkv_args(
             a.push(format!("{}:{}", t.tid, flag(t.default)).into());
             a.push("--forced-display-flag".into());
             a.push(format!("{}:{}", t.tid, flag(t.forced)).into());
-            // ป้ายพิเศษ ส่งเฉพาะที่เปิด · แทร็กในหนัง mkvmerge คัดลอกป้ายเดิมให้อยู่แล้ว ส่งซ้ำให้แน่ใจ
-            // แทร็กซับที่แก้แล้วใส่กลับมาจากไฟล์ชั่วคราว ไม่มีป้ายเดิม ต้องส่งเอง (BUGS ข้อ 114)
-            for (on, opt) in [
-                (t.hearing_impaired, "--hearing-impaired-flag"),
-                (t.visual_impaired, "--visual-impaired-flag"),
-                (t.text_descriptions, "--text-descriptions-flag"),
-                (t.original, "--original-flag"),
-                (t.commentary, "--commentary-flag"),
-            ] {
-                if on {
-                    a.push(opt.into());
-                    a.push(format!("{}:1", t.tid).into());
+            // ป้ายพิเศษ ส่งเมื่อเปิดอยู่ หรือเมื่อไฟล์ต้นทางมีป้ายนี้แล้วผู้ใช้เอาออก · ที่ไฟล์ไม่เคยบอกและไม่ได้ติ๊ก ไม่ส่ง
+            // ไม่เขียนลงไฟล์แทนผู้ใช้ว่า ไม่ใช่ภาษาต้นฉบับ (BUGS ข้อ 114 1518)
+            for f in &TRACK_FLAGS {
+                let on = (f.on)(t);
+                if on || t.flags_was.iter().any(|k| k == f.key) {
+                    a.push(f.opt.into());
+                    a.push(format!("{}:{}", t.tid, flag(on)).into());
                 }
             }
-            if t.delay != 0 {
+            if t.delay + t.hold != 0 {
                 a.push("--sync".into());
-                a.push(format!("{}:{}", t.tid, t.delay).into());
+                a.push(format!("{}:{}", t.tid, t.delay + t.hold).into());
             }
             if let Some(cs) = &t.charset {
                 a.push("--sub-charset".into());
@@ -321,7 +316,7 @@ pub fn mp4_args(
     let key = |t: &Track| {
         (
             t.src.clone(),
-            t.delay,
+            t.delay + t.hold,
             if t.in_movie {
                 None
             } else {

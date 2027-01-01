@@ -71,11 +71,20 @@ const AVE: &str = r#"<div class="section-title"> <h3>シリーズ例 Vol.1 : 女
 #[test]
 fn ave_search_detail_and_match() {
     assert_eq!(ave_detail_links(AVE_LIST), vec!["8608", "9001"]);
-    assert!(ave_same("DLSKY-300", "SKY-300"));
-    assert!(ave_same("DL1pon_020125_001", "020125_001"));
-    assert!(!ave_same("DLSKY-300", "SKY-30"));
-    assert!(!ave_same("DLSKY-3000", "SKY-300"));
-    let m = parse_ave(AVE, "m2", "SKY-300").unwrap_or_default();
+    assert!(ave_same("DLSKY-300", "SKY-300", None));
+    // เลขวันที่ใช้ร่วมกันหลายค่าย ต้องเป็นค่ายที่ชื่อไฟล์บอก (BUGS ข้อ 1518)
+    assert!(ave_same("DL1pon_020125_001", "020125_001", Some("1Pondo")));
+    assert!(!ave_same(
+        "DL1pon_020125_001",
+        "020125_001",
+        Some("pacopacomama")
+    ));
+    assert!(!ave_same("DL1pon_020125_001", "020125_001", None));
+    assert!(ave_same("DLcarib_020125_001", "020125-001", None));
+    assert!(!ave_same("DL1pon_020125_001", "020125-001", None));
+    assert!(!ave_same("DLSKY-300", "SKY-30", None));
+    assert!(!ave_same("DLSKY-3000", "SKY-300", None));
+    let m = parse_ave(AVE, "m2", "SKY-300", None).unwrap_or_default();
     assert_eq!(m.title_orig, "シリーズ例 Vol.1");
     assert_eq!(m.plot, "説明文です");
     assert_eq!(
@@ -97,11 +106,11 @@ fn ave_search_detail_and_match() {
         "https://imgs02.aventertainments.com/vodimages/xlarge/sky-300.webp"
     );
     assert_eq!(m.source, "AVEntertainment");
-    assert!(parse_ave(AVE, "m2", "SKY-301").is_err());
-    assert!(parse_ave("<html>404</html>", "m2", "SKY-300").is_err());
+    assert!(parse_ave(AVE, "m2", "SKY-301", None).is_err());
+    assert!(parse_ave("<html>404</html>", "m2", "SKY-300", None).is_err());
     // เรื่องย่อเป็นขีดสองตัวคือไม่มี
     assert_eq!(
-        parse_ave(&AVE.replace("説明文です", "--"), "m2", "SKY-300")
+        parse_ave(&AVE.replace("説明文です", "--"), "m2", "SKY-300", None)
             .unwrap_or_default()
             .plot,
         ""
@@ -119,8 +128,8 @@ fn extra_parsers_tighter_matching() {
         parse_libredmm(r#"{"detail":"Queued"}"#, "m", "ABC-001"),
         Ok(Libre::Pending)
     ));
-    assert!(!ave_same("9010123001", "010123-001"));
-    assert!(ave_same("DL010123001", "010123-001"));
+    assert!(!ave_same("9010123001", "010123-001", None));
+    assert!(ave_same("DL010123001", "010123-001", None));
 }
 
 /// libredmm ให้คำอ่าน (ruby) กับเลขนักแสดง DMM ต้องเก็บไว้ เดิมทิ้งทั้งคู่ คานะหาย 1,127 จาก 1,127 ครั้ง (BUGS ข้อ 965 966)

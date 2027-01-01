@@ -242,6 +242,10 @@ export type RenamePreview = {
   trimmed?: boolean;
 };
 
+/** ผลนำเข้า .nfo ของเรื่องเดียว · filled จำนวนช่องที่เติม fresh เรื่องที่ยังไม่เคยมีข้อมูล (BUGS ข้อ 1518) */
+export type NfoImport = { meta: JavMeta; filled: number; fresh: boolean };
+/** ผลนำเข้า .nfo ทั้งคลัง · metas เฉพาะเรื่องที่เปลี่ยน same ครบอยู่แล้ว bad อ่านไม่ได้พร้อมเหตุผล */
+export type NfoAll = { metas: JavMeta[]; fresh: number; filled: number; same: number; bad: string[] };
 /** หนึ่งชุดในประวัติการเปลี่ยนชื่อ · files คือไฟล์ที่ยังย้อนได้ รวมไฟล์ข้างเคียง */
 export type RenameBatch = { id: string; at: string; files: number; firstFrom: string; firstTo: string };
 export const javApi = {
@@ -251,7 +255,8 @@ export const javApi = {
   list: () => call<JavMeta[]>("jav_meta_list"),
   save: (meta: JavMeta) => call<JavMeta>("jav_meta_save", { meta }),
   remove: (movieId: string) => call<boolean>("jav_meta_remove", { movieId }),
-  nfoImport: (movieId: string, moviePath: string) => call<JavMeta | null>("jav_nfo_import", { movieId, moviePath }),
+  nfoImport: (movieId: string, moviePath: string) => call<NfoImport | null>("jav_nfo_import", { movieId, moviePath }),
+  nfoImportAll: (movies: { movieId: string; path: string }[]) => call<NfoAll>("jav_nfo_import_all", { movies }),
   nfoExport: (movieId: string, moviePath: string) => call<string>("jav_nfo_export", { movieId, moviePath }),
   /** quick = ถาม r18.dev เว็บเดียว ใช้กับชื่อใต้รูปที่ดึงเบื้องหลังในหน้าดึงล่าสุด (AUDIT-2026-12-12 ข้อ 37) */
   // ชื่อนักแสดงผ่านตัวแปลงรุ่นที่เลือกในหน้าตั้งค่า รุ่นฝั่ง Rust ตัวดึงจัดให้แล้ว (BUGS ข้อ 954)

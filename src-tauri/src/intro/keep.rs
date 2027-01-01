@@ -12,6 +12,7 @@ use crate::audio::audiograph::cache_file;
 const VERSION: u32 = 2;
 /// ยาวต่างกันไม่เกินนี้คือหนังตัวเดิม วินาที
 const SAME: f64 = 0.05;
+pub const UNREADABLE: &str = "อ่านไฟล์หนังไม่ได้ ไดรฟ์อาจถอดออกอยู่ ช่วงเพลงที่ตั้งไว้ยังอยู่ครบ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,7 +95,13 @@ impl Shelf {
     }
 
     /// ไฟล์หนังเปลี่ยนไปแล้วได้เฉพาะที่คนตั้งเอง ถ้าหนังยังยาวเท่าเดิม · long ถามความยาวตอนนี้ ถามเมื่อจำเป็นเท่านั้น
-    pub fn get(&self, film: &Path, stamp: &str, long: impl Fn() -> f64) -> Result<Kept, String> {
+    /// 🔴 อ่านความยาวไม่ได้ไม่ใช่หนังคนละเรื่อง บอกว่าอ่านไม่ได้ · เดิมได้ของว่าง ไดรฟ์ไม่ได้ต่อแล้วช่วงที่ตั้งเองถูกเขียนทับ (BUGS ข้อ 1525)
+    pub fn get(
+        &self,
+        film: &Path,
+        stamp: &str,
+        long: impl Fn() -> Option<f64>,
+    ) -> Result<Kept, String> {
         let fresh = Kept {
             stamp: stamp.into(),
             ..Kept::default()
@@ -106,7 +113,11 @@ impl Shelf {
             return Ok(fresh);
         };
         if kept.stamp != stamp {
-            if kept.long <= 0.0 || (long() - kept.long).abs() > SAME {
+            if kept.long <= 0.0 {
+                return Ok(fresh);
+            }
+            let now = long().ok_or(UNREADABLE)?;
+            if (now - kept.long).abs() > SAME {
                 return Ok(fresh);
             }
             kept.only_hand();

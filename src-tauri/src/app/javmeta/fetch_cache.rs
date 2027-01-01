@@ -17,22 +17,30 @@ pub struct CacheInfo {
     pub bytes: u64,
 }
 
-/// โฟลเดอร์ที่เป็นแคช ข้อมูลที่ดึงมา ปก ปกเล็กหน้าดึงล่าสุด (BUGS ข้อ 561) รูปสันของชั้นกล่องดีวีดี (ข้อ 1382) · ไม่ไล่ลงโฟลเดอร์อื่น
+/// โฟลเดอร์ที่เป็นแคช ข้อมูลที่ดึงมา ปก ปกเล็กหน้าดึงล่าสุด (BUGS ข้อ 561) · ไม่ไล่ลงโฟลเดอร์อื่น
 /// 🔴 ห้ามรวม actresses รูปนักแสดงที่ครอปไว้เป็นของถาวร ไม่ใช่แคช (พี่กันย้ำ BUGS ข้อ 549.1) · ที่เก็บของหน้าต่างเว็บก็ไม่แตะ
-fn subs(dir: &Path) -> [PathBuf; 4] {
-    [
-        dir.to_path_buf(),
-        dir.join("covers"),
-        dir.join("latest"),
-        dir.join("spines"),
-    ]
+/// 🔴 ห้ามรวม spines รูปสันของชั้นกล่องดีวีดีเป็นของในคลัง ถึงตัดใหม่จากปกได้ก็ไม่ลบ (พี่กันสั่ง BUGS ข้อ 1520) เปลี่ยนปกแล้ว spine_pics.rs ลบใบเก่าเอง
+fn subs(dir: &Path) -> [PathBuf; 3] {
+    [dir.to_path_buf(), dir.join("covers"), dir.join("latest")]
+}
+
+/// 🔴 ทะเบียนที่ผู้ใช้กรอกหรือสะสมมา อยู่โฟลเดอร์เดียวกับแคชแต่ดึงใหม่ไม่ได้ ห้ามนับและห้ามลบ รวมไฟล์สำรองของมัน (BUGS ข้อ 1518)
+/// เพิ่มทะเบียนใหม่ในโฟลเดอร์แคช ต้องมาใส่ชื่อที่นี่ มีเทสไล่ดูโค้ดให้
+const LASTING: [&str; 2] = [
+    super::actress_profile_cmd::PROFILES,
+    super::site_health::HEALTH,
+];
+
+fn is_lasting(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy();
+    LASTING.iter().any(|keep| name.starts_with(keep))
 }
 
 fn files_in(dir: &Path) -> impl Iterator<Item = fs::DirEntry> {
     subs(dir)
         .into_iter()
         .flat_map(|sub| fs::read_dir(sub).into_iter().flatten().flatten())
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()) && !is_lasting(&e.file_name()))
 }
 
 /// นับไฟล์กับขนาดรวมของแคชในโฟลเดอร์นี้
@@ -68,7 +76,7 @@ pub async fn jav_cache_info(app: AppHandle) -> Result<CacheInfo, String> {
         .map_err(|e| e.to_string())
 }
 
-/// ล้างแคชข้อมูลกับรูปปกที่ดึงมาในเครื่อง (รูปนักแสดงไม่ลบ) · ไฟล์ที่ลบไม่ได้ (ถูกเปิดค้าง) จดลงบันทึกการใช้งาน
+/// ล้างแคชข้อมูลกับรูปปกที่ดึงมาในเครื่อง (รูปนักแสดงกับรูปสันกล่องไม่ลบ) · ไฟล์ที่ลบไม่ได้ (ถูกเปิดค้าง) จดลงบันทึกการใช้งาน
 #[tauri::command]
 pub async fn jav_cache_clear(app: AppHandle) -> Result<usize, String> {
     let dir = cache_dir(&app)?;
@@ -88,13 +96,23 @@ pub async fn jav_cache_clear(app: AppHandle) -> Result<usize, String> {
 pub(crate) fn drop_in(dir: &Path, codes: &[String], since: SystemTime) -> Result<usize, String> {
     let mut gone = 0usize;
     for code in codes.iter().filter(|c| !c.trim().is_empty()) {
-        let file = dir.join(format!("{}.json", safe_key(code.trim())));
-        let fresh = fs::metadata(&file)
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| t >= since);
-        if fresh {
-            fs::remove_file(&file).map_err(|e| format!("ลบข้อมูลที่ดึงมาของ {code} ไม่ได้ {e}"))?;
-            gone = gone.saturating_add(1);
+        let key = safe_key(code.trim());
+        // ชื่อไฟล์มีชื่อค่ายต่อท้ายได้ (fetch.rs cache_name)
+        let mine = |e: &fs::DirEntry| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let stem = name.strip_suffix(".json").unwrap_or("");
+            stem.split('~').next() == Some(key.as_str())
+        };
+        let files = fs::read_dir(dir).map_err(|e| format!("เปิดโฟลเดอร์แคชไม่ได้ {e}"))?;
+        for e in files.flatten().filter(mine) {
+            let fresh = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .is_ok_and(|t| t >= since);
+            if fresh {
+                fs::remove_file(e.path()).map_err(|e| format!("ลบข้อมูลที่ดึงมาของ {code} ไม่ได้ {e}"))?;
+                gone = gone.saturating_add(1);
+            }
         }
     }
     Ok(gone)

@@ -1,52 +1,6 @@
-//! ของจากคลังเดิมที่ต้องตามมากับผลอ่านโฟลเดอร์รอบใหม่ ปกจับคู่ที่จำไว้ ผลตรวจที่เสร็จระหว่างอ่าน สถานะหลังโปรแกรมแก้ไฟล์เอง
+//! ของที่เปลี่ยนในคลังระหว่างงานยาว ต้องไม่โดนสำเนาเก่าทับ ตอนอ่านโฟลเดอร์กับตอนโปรแกรมแก้ไฟล์เอง · ตัดสินว่าเป็นเรื่องเดิมไหมอยู่ same_film.rs
 //! แยกจาก library/scan.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R1 (BUGS ข้อ 977.1) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
-
-/// คืนปกจับคู่ให้เรื่องที่กลับมา ตามเลขประจำไฟล์หรือที่อยู่ · คืนรายการเรื่องที่ได้คืน
-pub fn restore_parked(movies: &mut [Movie], parked: &mut Vec<ParkedCovers>) -> Vec<String> {
-    let mut back = vec![];
-    for m in movies
-        .iter_mut()
-        .filter(|m| m.linked.is_empty() || m.likes.is_empty())
-    {
-        if let Some(i) = parked
-            .iter()
-            .position(|p| p.id == m.id || p.path.eq_ignore_ascii_case(&m.path))
-        {
-            // เรื่องที่มีปกจับคู่อยู่แล้ว ไม่แตะปกที่จำไว้ (เดิมไม่หยิบเลย) หยิบเฉพาะหัวใจกับรายการภาพที่บันทึก (BUGS ข้อ 170)
-            if !m.linked.is_empty() {
-                let p = &mut parked[i];
-                let mut got = false;
-                if m.likes.is_empty() && !p.likes.is_empty() {
-                    m.likes = std::mem::take(&mut p.likes);
-                    got = true;
-                }
-                if m.frames_saved.is_empty() && !p.frames_saved.is_empty() {
-                    m.frames_saved = std::mem::take(&mut p.frames_saved);
-                    got = true;
-                }
-                if got {
-                    back.push(m.id.clone());
-                }
-                continue;
-            }
-            let p = parked.remove(i);
-            m.linked = p.linked;
-            m.cover_pick = p.cover_pick;
-            if m.rating == 0 {
-                m.rating = p.rating;
-            }
-            if m.likes.is_empty() {
-                m.likes = p.likes;
-            }
-            if m.frames_saved.is_empty() {
-                m.frames_saved = p.frames_saved;
-            }
-            back.push(m.id.clone());
-        }
-    }
-    back
-}
 
 /// เวลาที่ตรวจครั้งล่าสุด · ไม่เคยตรวจ = 0
 fn check_at(m: &Movie) -> i64 {
@@ -108,6 +62,18 @@ pub fn keep_changes_made_during_scan(scanned: &mut [Movie], before: &[Movie], no
             }
         }
     }
+}
+
+/// จดผลอ่านไฟล์ใหม่หลังโปรแกรมแก้ไฟล์เอง · was คือเรื่องนี้ตอนเริ่ม now คือตอนนี้ในคลัง
+/// คิดค่า hash นานเป็นนาที ระหว่างนั้นคนให้ดาว กดหัวใจ จับคู่ปก หรือตรวจไฟล์เสร็จได้ เดิมโดนสำเนาตอนเริ่มทับเงียบ ๆ (BUGS ข้อ 1518)
+pub(super) fn with_edits_since(mut read: Movie, now: &Movie, was: &Movie) -> Movie {
+    take_edits(&mut read, now, was);
+    if check_at(now) > check_at(was) {
+        read.status.clone_from(&now.status);
+        read.check.clone_from(&now.check);
+        read.sha256.clone_from(&now.sha256);
+    }
+    read
 }
 
 /// สถานะหลังโปรแกรมแก้ไฟล์เอง กับควรคิดค่า hash ใหม่ไหม

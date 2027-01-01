@@ -1,15 +1,31 @@
 //! เปิด บันทึก เพิ่ม ลบตัวอักษรในฐาน nOCR (แบ่งจาก mod.rs BUGS ข้อ 850)
 
 use super::*;
+use crate::ocr::dbseen::Seen;
 
 impl NOcrDb {
     pub fn empty(file: &Path) -> Self {
         NOcrDb {
             file: file.into(),
+            seen: Seen::now(file),
             chars: vec![],
             expanded: vec![],
             cache: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// อ่านมาจากฐานอื่น แต่บันทึกลงไฟล์นี้
+    pub fn saved_at(self, file: &Path) -> Self {
+        Self {
+            file: file.into(),
+            seen: Seen::now(file),
+            ..self
+        }
+    }
+
+    /// ไฟล์ของฐานนี้ถูกสร้าง แทน หรือลบจากที่อื่นหลังเปิดมา
+    pub fn is_stale(&self) -> bool {
+        self.seen.is_stale(&self.file)
     }
 
     /// เปิดไฟล์ฐาน · ไม่มีไฟล์ได้ฐานว่าง · ตาม LoadOcrCharacters
@@ -41,6 +57,7 @@ impl NOcrDb {
 
     /// บันทึกลงชื่อชั่วคราวแล้วย้ายทับไฟล์เดิม (ไฟล์เดิมลงถังขยะ) · ตาม Save
     pub fn save(&self) -> Result<(), String> {
+        self.seen.check(&self.file)?;
         let mut raw = b"V2".to_vec();
         // ตัวที่เปิดฐานแล้วใช้ไม่ได้ (ใหญ่เกิน 1920 × 1080) ไม่บันทึก · ใช้ได้ในรอบนี้แต่ไม่ทำให้ฐานเสีย (ผู้ช่วยตรวจทาน R3)
         for c in self
@@ -60,6 +77,7 @@ impl NOcrDb {
         let part = PathBuf::from(format!("{}.partial", self.file.display()));
         std::fs::write(&part, gz).map_err(|e| format!("เขียนไฟล์ฐาน nOCR ไม่ได้ {e}"))?;
         crate::app::outfile::replace_often(&part, &self.file)?;
+        self.seen.renew(&self.file);
         self.cache.lock_or_recover().clear();
         Ok(())
     }

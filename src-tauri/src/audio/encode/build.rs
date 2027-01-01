@@ -2,16 +2,8 @@
 //! แยกจาก audio/encode/mod.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R7 (BUGS ข้อ 977.7) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
 
-/// แปลงค่าในการ์ดเป็นขั้นตอนจริง · out = ไฟล์ปลายทางในโฟลเดอร์ชั่วคราว · src_channels = ช่องของต้นทาง (MP3 รับได้ 2 ช่อง)
-/// src_bits = ความลึกบิตของต้นทาง (ffprobe) · ต้นทาง 16 บิตแปลงแบบไม่เสียคุณภาพตามต้นฉบับ ได้ 16 บิต ไม่ขยายเป็น 24
-pub fn build(
-    spec: &EncodeSpec,
-    src: &str,
-    stream: u64,
-    out: &str,
-    src_channels: Option<u32>,
-    src_bits: Option<u32>,
-) -> Result<Plan, String> {
+/// ค่าในการ์ดหลังปรับตามที่ต้นทางกับชนิดไฟล์รับได้ · รอบวัดความดังกับรอบแปลงต้องใช้ชุดเดียวกัน (BUGS ข้อ 1525)
+pub(super) fn settled(spec: &EncodeSpec, src_channels: Option<u32>) -> EncodeSpec {
     // ลดช่องได้ ไม่เพิ่ม · ตั้งทีเดียวทั้งคิวลดเป็น 2.0 แล้วไฟล์ช่องเดียวเคยกลายเป็นสเตอริโอปลอม (ผู้ช่วยตรวจขั้น 10 ข้อ 18)
     let mut capped = spec.clone();
     if let (Some(c), Some(sc)) = (capped.channels, src_channels)
@@ -38,7 +30,32 @@ pub fn build(
     }
     capped.wide71 =
         capped.codec == "alac" && capped.channels.unwrap_or(src_channels.unwrap_or(2)) == 8;
-    let spec = &capped;
+    capped.src_channels = src_channels;
+    capped
+}
+
+/// ชนิดนี้เก็บได้กี่ช่อง ไม่มีคือเก็บได้ทุกช่องของต้นทาง · MP3 เก็บได้สูงสุด 2 ช่อง AC-3 กับ E-AC-3 6 ช่อง
+pub(super) fn channels_cap(spec: &EncodeSpec, src_channels: Option<u32>) -> Option<u32> {
+    let most = match spec.codec.as_str() {
+        "mp3" if spec.s("stereo", "Joint stereo") == "Mono" => 1,
+        "mp3" => 2,
+        "ac3" | "eac3" => 6,
+        _ => return None,
+    };
+    Some(most.min(src_channels.unwrap_or(most.max(2)).max(1)))
+}
+
+/// แปลงค่าในการ์ดเป็นขั้นตอนจริง · out = ไฟล์ปลายทางในโฟลเดอร์ชั่วคราว · src_channels = ช่องของต้นทาง (MP3 รับได้ 2 ช่อง)
+/// src_bits = ความลึกบิตของต้นทาง (ffprobe) · ต้นทาง 16 บิตแปลงแบบไม่เสียคุณภาพตามต้นฉบับ ได้ 16 บิต ไม่ขยายเป็น 24
+pub fn build(
+    spec: &EncodeSpec,
+    src: &str,
+    stream: u64,
+    out: &str,
+    src_channels: Option<u32>,
+    src_bits: Option<u32>,
+) -> Result<Plan, String> {
+    let spec = &settled(spec, src_channels);
     // ความลึกบิต ใส่ dither เฉพาะตอนลดบิตจริง · ต้นทาง 16 บิตที่แต่งเสียงแล้วส่ง 24 บิต · ต้นทาง 32 บิตส่ง 32 หรือบอกว่าลดเป็น 24 (depth.rs)
     let depth = depth::plan(spec, src_bits);
     let native = depth::native(spec);
@@ -148,15 +165,7 @@ fn lossy(
             )
         }
         ("mp3", true, _) => {
-            // MP3 เก็บได้สูงสุด 2 ช่อง ffmpeg รวม 5.1 เป็น 2 ช่องก่อน
-            let mono = spec.s("stereo", "Joint stereo") == "Mono";
-            let mut ff = ff_head(
-                src,
-                stream,
-                spec,
-                false,
-                Some(if mono { 1 } else { 2 }.min(src_channels.unwrap_or(2).max(1))),
-            );
+            let mut ff = ff_head(src, stream, spec, false, channels_cap(spec, src_channels));
             // lame รับเสียงดิบ 16 บิต
             ff.extend([
                 "-c:a".into(),
@@ -207,14 +216,7 @@ fn lossy(
             )
         }
         ("mp3", false, _) => {
-            let mono = spec.s("stereo", "Joint stereo") == "Mono";
-            let mut ff = ff_head(
-                src,
-                stream,
-                spec,
-                false,
-                Some(if mono { 1 } else { 2 }.min(src_channels.unwrap_or(2).max(1))),
-            );
+            let mut ff = ff_head(src, stream, spec, false, channels_cap(spec, src_channels));
             ff.extend(["-c:a".into(), "libmp3lame".into()]);
             match spec.s("mode", "VBR").as_str() {
                 "ABR" => ff.extend([
@@ -268,13 +270,7 @@ fn lossy_more(
 ) -> Result<(Vec<Step>, bool, String), String> {
     Ok(match (spec.codec.as_str(), native, spec.encoder.as_str()) {
         ("ac3" | "eac3", _, _) => {
-            let mut ff = ff_head(
-                src,
-                stream,
-                spec,
-                false,
-                Some(6.min(src_channels.unwrap_or(6).max(1))),
-            );
+            let mut ff = ff_head(src, stream, spec, false, channels_cap(spec, src_channels));
             let cm = match spec.s("cmix", "−4.5 dB").as_str() {
                 "−3 dB" => "0.707",
                 "−6 dB" => "0.500",

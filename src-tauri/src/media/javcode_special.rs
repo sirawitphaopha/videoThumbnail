@@ -140,26 +140,65 @@ pub(super) fn match_mgs_numbered(s: &str) -> Option<ParsedCode> {
     None
 }
 
-/// ชื่อเว็บที่เขียนติดหน้ารหัสวันที่ได้ 1pondo022113_536 (BUGS ข้อ 1396.8)
-const DATE_SITES: &[&str] = &["1PONDO", "1PON", "CARIB", "CARIBPR", "CARIBBEANCOM"];
+/// คำในชื่อไฟล์ที่บอกค่าย เขียนติดหน้ารหัสก็ได้ 1pondo022113_536 (BUGS ข้อ 1396.8) กับชื่อเว็บของค่ายนั้น (ชื่อเดียวกับ fetch_uncensored.rs D2PASS) · คำยาวมาก่อนคำที่เป็นส่วนต้นของมัน
+const DATE_HOUSES: &[(&str, &str)] = &[
+    ("CARIBBEANCOMPR", "CaribbeancomPR"),
+    ("CARIBPR", "CaribbeancomPR"),
+    ("CARIBBEANCOM", "Caribbeancom"),
+    ("CARIB", "Caribbeancom"),
+    ("PACOPACOMAMA", "pacopacomama"),
+    ("PACOMA", "pacopacomama"),
+    ("PACO", "pacopacomama"),
+    ("10MUSUME", "10musume"),
+    ("10MU", "10musume"),
+    ("1PONDO", "1Pondo"),
+    ("1PON", "1Pondo"),
+];
+
+/// ค่ายของรหัสแบบวันที่ ดูจากคำในชื่อไฟล์ เช่น 010123_001-paco-1080p · ค่ายตระกูล 1Pondo ใช้เลขแบบเดียวกัน เลขเดียวกันเป็นคนละเรื่อง (BUGS ข้อ 1518)
+pub fn date_house(name: &str) -> Option<&'static str> {
+    let s = name.to_ascii_uppercase();
+    let b = s.as_bytes();
+    DATE_HOUSES.iter().find_map(|(word, site)| {
+        s.match_indices(word)
+            .any(|(i, _)| {
+                let after = b.get(i + word.len());
+                is_boundary_before(b, i) && !after.is_some_and(u8::is_ascii_alphabetic)
+            })
+            .then_some(*site)
+    })
+}
+
+/// เลขท้ายของรหัสแบบวันที่มีกี่หลัก · 10musume ใช้สองหลัก รับเมื่อชื่อไฟล์บอกค่ายนี้ หรือทั้งข้อความเป็นรหัสล้วน ไม่งั้นชนกับวันที่ทั่วไป
+fn date_tail(s: &str, i: usize) -> Option<usize> {
+    let b = s.as_bytes();
+    let digits = b
+        .get(i + 7..)?
+        .iter()
+        .take_while(|c| c.is_ascii_digit())
+        .count();
+    let two =
+        b.get(i + 6) == Some(&b'_') && (s.trim().len() == 9 || date_house(s) == Some("10musume"));
+    (digits == 3 || (digits == 2 && two)).then_some(digits)
+}
 
 /// 4) รหัสแบบวันที่ 6 หลัก-3 หลัก (Caribbeancom 010123-001 · 1Pondo 010123_001 คงตัวคั่นเดิม)
 pub(super) fn match_date_uncensored(s: &str) -> Option<ParsedCode> {
     let b = s.as_bytes();
     let mut i = 0;
-    while i + 10 <= b.len() {
+    while i + 9 <= b.len() {
         if (is_boundary_before(b, i)
-            || (s.is_char_boundary(i) && DATE_SITES.iter().any(|w| s[..i].ends_with(w))))
+            || (s.is_char_boundary(i) && DATE_HOUSES.iter().any(|(w, _)| s[..i].ends_with(w))))
             && b[i..i + 6].iter().all(u8::is_ascii_digit)
             && matches!(b[i + 6], b'-' | b'_')
-            && b[i + 7..i + 10].iter().all(u8::is_ascii_digit)
-            && is_boundary_after(b, i + 10)
+            && let Some(tail) = date_tail(s, i)
+            && is_boundary_after(b, i + 7 + tail)
         {
             // คงตัวคั่นตามชื่อไฟล์ Caribbeancom ใช้ขีดกลาง ค่ายตระกูล 1Pondo ใช้ขีดล่าง เลขเดียวกันเป็นคนละเรื่อง (BUGS ข้อ 471.3
             // ลองแล้ว 010123-001 ของ Caribbeancom กับ 010123_001 ของ 1Pondo คนละนักแสดง เดิมแปลงเป็นขีดกลางหมด ดึงผิดค่ายได้)
             let sep = if b[i + 6] == b'_' { '_' } else { '-' };
             return Some(ParsedCode {
-                code: format!("{}{sep}{}", &s[i..i + 6], &s[i + 7..i + 10]),
+                code: format!("{}{sep}{}", &s[i..i + 6], &s[i + 7..i + 7 + tail]),
                 kind: "uncensored".into(),
                 confidence: Confidence::Exact,
                 dmm_cid: None,

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use super::saved::Scene;
 use super::{edit::file_name, key};
-use crate::app::library::{Movie, ParkedCovers};
+use crate::app::library::Movie;
 use crate::app::store::Settings;
 use crate::vencode::shelf::presence::{Ask, Away};
 
@@ -115,7 +115,7 @@ fn look_of(path: &str, size: u64) -> (String, u64) {
 }
 
 impl Films {
-    pub fn of(movies: &[Movie], parked: &[ParkedCovers], set: &Settings) -> Self {
+    pub fn of(movies: &[Movie], parked: &[Movie], set: &Settings) -> Self {
         let sides = Sides::of(set);
         let gone = parked.iter().map(|p| (p.id.clone(), p.path.clone()));
         let mut films = Self {

@@ -77,24 +77,27 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
     if user.is_file() && !r.overwrite && r.base != name {
         return Err(format!("มีฐานชื่อ {name} อยู่แล้ว"));
     }
-    let stamp0 = stamp(&user);
     let mut db = if r.base.is_empty() {
         crate::ocr::nocr::NOcrDb::empty(&user)
     } else {
-        let mut b = load_nocr(d, &r.kind, &r.base)?;
-        b.file.clone_from(&user);
-        b
+        load_nocr(d, &r.kind, &r.base)?.saved_at(&user)
     };
     std::fs::create_dir_all(&d.work).map_err(|e| e.to_string())?;
     STOP.store(false, std::sync::atomic::Ordering::SeqCst);
     let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst);
     let (mut learned, mut skipped) = (0usize, 0usize);
     if r.kind == "own" {
-        let steps = (r.fonts.len() * r.sizes.len()).max(1);
+        // ตัวปกติฝึกทุกครั้ง หนากับเอียงเพิ่มตามสวิตช์ แบบเดียวกับทาง nOCR (BUGS ข้อ 1525)
+        let styles = crate::ocr::nocr_train::styles(r.bold, r.italic);
+        let steps = (r.fonts.len() * r.sizes.len() * styles.len()).max(1);
         let mut rng = crate::ocr::nocr_lines::Rng::from_time();
         let mut done = 0;
         'outer: for size in &r.sizes {
-            for font in &r.fonts {
+            for (font, &(bold, italic)) in r
+                .fonts
+                .iter()
+                .flat_map(|f| styles.iter().map(move |s| (f, s)))
+            {
                 if stop() {
                     break 'outer;
                 }
@@ -113,8 +116,8 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
                     crate::ocr::ownocr::FontSpec {
                         name: font,
                         size: *size,
-                        bold: r.bold,
-                        italic: r.italic,
+                        bold,
+                        italic,
                     },
                     crate::ocr::ownocr::LineGen {
                         lines: r.lines,
@@ -168,7 +171,6 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
         }
     }
     ensure_parent(&user)?;
-    unchanged(&user, stamp0)?;
     db.save()?;
     forget_db(&r.kind, name);
     Ok(TrainDone {
@@ -236,7 +238,6 @@ pub fn optimize(
     ensure_parent(&user)?;
     let backup = crate::ocr::nocr_train::free_backup_name(&user);
     std::fs::copy(&from, &backup).map_err(|e| format!("สำรองฐานก่อนย่อไม่ได้ {e}"))?;
-    let stamp0 = stamp(&user);
     let mut db = load_nocr(d, "nocr", name)?;
     let o = crate::ocr::nocr_train::OptimizeOpts {
         max_wrong: crate::ocr::nocr_train::OptimizeOpts::default()
@@ -256,7 +257,6 @@ pub fn optimize(
         tick,
     )
     .ok_or("หยุดย่อฐานแล้ว ฐานไม่เปลี่ยน")?;
-    unchanged(&user, stamp0)?;
     db.save()?;
     forget_db("nocr", name);
     Ok((
@@ -266,25 +266,4 @@ pub fn optimize(
             .map(|f| f.to_string_lossy().to_string())
             .unwrap_or_default(),
     ))
-}
-
-/// ขนาดกับเวลาแก้ของไฟล์ฐาน · ไม่มีไฟล์คือ None
-fn stamp(p: &std::path::Path) -> Option<(u64, std::time::SystemTime)> {
-    std::fs::metadata(p)
-        .ok()
-        .and_then(|m| Some((m.len(), m.modified().ok()?)))
-}
-
-/// ฝึกหรือย่อฐานใช้เวลาหลายนาที ถือสำเนาที่โหลดตอนเริ่ม · ระหว่างนั้นฐานถูกบันทึกจากที่อื่น (สอนตัวอักษรจากหน้า OCR) ไม่บันทึกทับ บอกให้ทำใหม่
-/// เดิมบันทึกทับ ตัวที่สอนระหว่างนั้นหาย (ผู้ช่วยตรวจทาน R9)
-fn unchanged(
-    p: &std::path::Path,
-    at_start: Option<(u64, std::time::SystemTime)>,
-) -> Result<(), String> {
-    if stamp(p) != at_start {
-        return Err(
-            "ฐานนี้ถูกบันทึกจากที่อื่นระหว่างทำงาน (เช่นสอนตัวอักษรจากหน้า OCR) ไม่บันทึกทับ ทำใหม่อีกครั้ง".into(),
-        );
-    }
-    Ok(())
 }

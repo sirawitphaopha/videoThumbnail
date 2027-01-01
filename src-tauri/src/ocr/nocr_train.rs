@@ -76,12 +76,13 @@ pub struct TrainProgress {
     pub text: String,
 }
 
-fn styles(o: &TrainOpts) -> Vec<(bool, bool)> {
+/// แบบตัวที่ฝึก (หนา, เอียง) · ตัวปกติมีเสมอ
+pub fn styles(bold: bool, italic: bool) -> Vec<(bool, bool)> {
     let mut v = vec![(false, false)];
-    if o.bold {
+    if bold {
         v.push((true, false));
     }
-    if o.italic {
+    if italic {
         v.push((false, true));
     }
     v
@@ -116,7 +117,7 @@ pub fn train(
     for font in &o.fonts {
         // วาดทุกตัวทุกแบบตัวก่อน · ชุดตัวเดียวเป็นตัวคล้ายที่ตัวใหม่ต้องไม่ตรง ชุดขนาด 1.5 กับ 2 เท่าใช้กับตัวเล็ก
         let mut per_style = vec![];
-        for (bold, italic) in styles(o) {
+        for (bold, italic) in styles(o.bold, o.italic) {
             let spec = |size| FontSpec {
                 name: font,
                 size,
