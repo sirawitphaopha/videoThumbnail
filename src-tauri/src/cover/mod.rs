@@ -7,3 +7,6 @@ pub mod pairs;
 pub mod poster;
 pub mod poster_image;
 pub mod rename;
+
+#[cfg(test)]
+mod commands_tests;

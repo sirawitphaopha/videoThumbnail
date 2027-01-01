@@ -153,3 +153,28 @@ fn hires_live_sites_still_answer() {
         "{star:?}"
     );
 }
+
+/// ถามเว็บไม่ได้ต้องบอกว่าถามไม่ได้ ไม่ใช่ไม่มีปก · บางคำค้นถามได้และเจอ ถือว่าเจอ (BUGS ข้อ 1526)
+#[test]
+fn a_site_that_is_down_is_not_a_site_without_the_cover() {
+    let (down, empty) = (
+        |_: &str| Err::<String, _>("ล่ม".to_string()),
+        |_: &str| Ok::<_, String>(String::new()),
+    );
+    assert_eq!(from_xcity("ABC", "1", &down), Err("ล่ม".into()));
+    assert_eq!(from_xcity("ABC", "1", &empty), Ok(None));
+    assert_eq!(from_avch("ABC", "1", &down, &|_| true), Err("ล่ม".into()));
+    assert_eq!(from_avch("ABC", "1", &empty, &|_| true), Ok(None));
+    let second = |url: &str| {
+        if url.contains("00001") {
+            Ok("<a href=\"/c/ABC-00001/\">".to_string())
+        } else {
+            Err("ล่ม".into())
+        }
+    };
+    assert_eq!(
+        from_avch("ABC", "1", &second, &|_| true),
+        Ok(Some(avch_cover("ABC-00001")))
+    );
+    assert!(from_avch("ABC", "1", &second, &|_| false).is_err());
+}

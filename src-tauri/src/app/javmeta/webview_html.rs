@@ -4,9 +4,9 @@
 //! ชื่อหน้ารับได้ราว 4,000 ตัวอักษร หน้าเต็มถูกตัด (ลองจริง 21 ธ.ค. 2569 ขาดที่ตัวที่ 4,085) จึงส่งทีละท่อน
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Webview};
 
-use super::webview::eval_for_title;
+use super::webview::eval_in;
 
 /// ท่อนละกี่ตัวอักษร · เพดานชื่อหน้าราว 4,000 ไบต์ ญี่ปุ่นล้วนตัวละ 3 ไบต์ 1,000 ตัวได้ 3,000 ไบต์
 /// (วัดจริง 1,500 ตัวญี่ปุ่นล้วนได้ 4,522 ไบต์ เกินเพดาน)
@@ -90,11 +90,11 @@ fn parse_part(json: &str, start: usize) -> Result<Part, String> {
 }
 
 /// อ่านทุกท่อนต่อกันจนครบความยาว
-async fn read_parts(app: &AppHandle, tab: Option<&str>, len: usize) -> Result<String, String> {
+async fn read_parts(w: &Webview, len: usize) -> Result<String, String> {
     let mut html = String::with_capacity(len);
     let mut at = 0;
     while at < len {
-        let json = eval_for_title(app, tab, &chunk_js(at))
+        let json = eval_in(w, &chunk_js(at))
             .await
             .map_err(|e| format!("ท่อนที่ตำแหน่ง {at} จาก {len} {e}"))?;
         let p = parse_part(&json, at)?;
@@ -104,23 +104,27 @@ async fn read_parts(app: &AppHandle, tab: Option<&str>, len: usize) -> Result<St
     Ok(html)
 }
 
-/// หน้าเว็บทั้งหน้าของแท็บที่เลือกในหน้าต่างเว็บ อ่านอย่างเดียว · tab คืองานที่ขออ่าน แท็บของงานนั้น (BUGS ข้อ 968)
-#[tauri::command]
-pub async fn jav_web_html(app: AppHandle, tab: Option<String>) -> Result<PageHtml, String> {
-    let head = parse_head(
-        &eval_for_title(&app, tab.as_deref(), START_JS)
-            .await
-            .map_err(|e| format!("ขั้นเริ่ม {e}"))?,
-    )?;
-    let res = read_parts(&app, tab.as_deref(), head.len).await;
+/// ข้อความที่สคริปต์ฝากไว้ในหน้า · head คือหัวที่สคริปต์ส่งทางชื่อหน้า บอกความยาว
+/// ปุ่มอ่านทั้งหน้า ลากกรอบ และหน้าเว็บดิบใช้ทางเดียวกัน ยาวแค่ไหนก็ไม่ขาด (BUGS ข้อ 1526)
+pub(super) async fn left_in_page(w: &Webview, head: &str) -> Result<PageHtml, String> {
+    let head = parse_head(head)?;
+    let res = read_parts(w, head.len).await;
     // ล้างที่เก็บในหน้าทุกทางออก ล้างไม่ได้ก็ไม่เสียหาย หน้าถัดไปที่เปิดล้างเอง
-    if let Some(w) = super::browser::tab_for(&app, tab.as_deref()) {
-        w.eval(CLEAR_JS).ok();
-    }
+    w.eval(CLEAR_JS).ok();
     Ok(PageHtml {
         html: res?,
         url: head.url,
     })
+}
+
+/// หน้าเว็บทั้งหน้าของแท็บที่เลือกในหน้าต่างเว็บ อ่านอย่างเดียว · tab คืองานที่ขออ่าน แท็บของงานนั้น (BUGS ข้อ 968)
+#[tauri::command]
+pub async fn jav_web_html(app: AppHandle, tab: Option<String>) -> Result<PageHtml, String> {
+    let w = super::webview::tab_of(&app, tab.as_deref())?;
+    let head = eval_in(&w, START_JS)
+        .await
+        .map_err(|e| format!("ขั้นเริ่ม {e}"))?;
+    left_in_page(&w, &head).await
 }
 
 #[cfg(test)]

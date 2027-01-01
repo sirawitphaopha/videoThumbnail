@@ -28,13 +28,12 @@ fn mgstage_page_code_is_checked() {
             "<h1 class=\"tag\">タイトル</h1><table class=\"detail_data\"><tr><th>出演：</th><td><a>女優</a></td></tr><tr><th>品番：</th><td>{code}</td></tr></table>"
         )
     };
-    let ok = parse_mgstage_detail(&page("259LUXU-1234"), "m", "259LUXU-1234")
-        .expect("อ่านหน้า MGStage ได้");
+    let ok = parse_mgstage_detail(&page("259LUXU-1234"), "m").expect("อ่านหน้า MGStage ได้");
     assert_eq!(ok.code, "259LUXU-1234");
     assert!(checked_code(ok, "259LUXU-1234", "MGStage").is_ok());
     // อ่านได้จริงและได้รหัสของหน้านั้น ตัวเช็กรหัสจึงปฏิเสธเพราะรหัสไม่ตรง ไม่ใช่เพราะอ่านพังได้รหัสว่าง (Gemini ชี้ BUGS ข้อ 523)
-    let other = parse_mgstage_detail(&page("259LUXU-1000"), "m", "259LUXU-1234")
-        .expect("อ่านหน้า MGStage ที่พาไปเรื่องอื่นได้");
+    let other =
+        parse_mgstage_detail(&page("259LUXU-1000"), "m").expect("อ่านหน้า MGStage ที่พาไปเรื่องอื่นได้");
     assert_eq!(other.code, "259LUXU-1000");
     assert!(
         checked_code(other, "259LUXU-1234", "MGStage").is_err(),
@@ -106,13 +105,11 @@ fn html_parsers_survive_utf8_and_broken_tags() {
     let detail = format!(
         r#"<div class="video-detail"><div class="video-cover">{jp}<img src="x.jpg"></div>"#
     );
-    let _ = parse_javdb_detail(&detail, "m", "ABC-001");
+    let _ = parse_javdb_detail(&detail, "m");
     let broken = r#"<table class="detail_data"><th</th>><td>x</td></table>"#;
-    let _ = parse_mgstage_detail(broken, "m", "ABC-001");
+    let _ = parse_mgstage_detail(broken, "m");
     let html = r##"<h1 class="tag">題名</h1><table class="detail_data"><tr><th>品番：</th><td>ABC-001</td></tr><tr><th>出演：</th><td><a href="#">女優A</a><a href="#">女優A</a></td></tr></table><table><tr><th>品番：</th><td>ZZZ-999</td></tr></table>"##;
-    let m = parse_mgstage_detail(html, "m", "ABC-001")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_mgstage_detail(html, "m").ok().unwrap_or_default();
     assert_eq!(m.code, "ABC-001", "ตารางท้ายหน้าไม่เขียนทับรหัส");
     assert_eq!(m.actresses.len(), 1, "ชื่อซ้ำไม่เพิ่มสองคน");
 }
@@ -121,10 +118,8 @@ fn html_parsers_survive_utf8_and_broken_tags() {
 #[test]
 fn javbus_broken_p_cover_and_star_genre() {
     use super::fetch_javbus::parse_javbus_detail;
-    let html = r##"<h3>ABC-001 題名</h3><a class="bigImage" href="//cdn.example/a.jpg"><img></a><div class="col-md-3 info"><p</p>><pre>x</pre><p><span>製作商:</span> <a href="/studio/1">メーカー甲</a></p><p><span class="genre"><a href="/genre/1">巨乳</a></span><span class="genre"><a href="/star/9">女優A</a></span></p><p><span>製作商:</span> <a href="/studio/2">メーカー乙</a></p></div>"##;
-    let m = parse_javbus_detail(html, "m", "ABC-001")
-        .ok()
-        .unwrap_or_default();
+    let html = r##"<h3>ABC-001 題名</h3><a class="bigImage" href="//cdn.example/a.jpg"><img></a><div class="col-md-3 info"><p</p>><pre>x</pre><p><span>識別碼:</span> ABC-001</p><p><span>製作商:</span> <a href="/studio/1">メーカー甲</a></p><p><span class="genre"><a href="/genre/1">巨乳</a></span><span class="genre"><a href="/star/9">女優A</a></span></p><p><span>製作商:</span> <a href="/studio/2">メーカー乙</a></p></div>"##;
+    let m = parse_javbus_detail(html, "m").ok().unwrap_or_default();
     assert_eq!(m.cover_url, "https://cdn.example/a.jpg");
     assert_eq!(m.tags, vec!["巨乳".to_string()], "ลิงก์ /star/ ไม่ปนแท็ก");
     assert_eq!(m.studio, "メーカー甲", "ช่องท้ายหน้าไม่เขียนทับ");
@@ -138,9 +133,7 @@ fn javlibrary_utf8_style_cover_and_date() {
     let search = format!(r#"<div class="videos"><a href="./?v=javabc" {jp}"#);
     let _ = parse_javlibrary_search(&search, "ABC-001");
     let html = r#"<style>#video_jacket_img{width:1px}</style><div id="video_title"><h3><a href="/?v=javabc">ABC-001 題名</a></h3></div><img id="video_jacket_img" src="/img/abc001pl.jpg"><div id="video_id"><td class="text">ABC-001</td></div><div id="video_date"><td class="text">2021/02/18</td></tr>"#;
-    let m = parse_javlibrary_detail(html, "m", "ABC-001")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_javlibrary_detail(html, "m").ok().unwrap_or_default();
     assert_eq!(m.cover_url, "https://www.javlibrary.com/img/abc001pl.jpg");
     assert_eq!(m.release_date, "2021-02-18");
 }
@@ -206,7 +199,7 @@ fn mgstage_cover_skips_script_and_uses_og_image() {
     let script = "<script>$('#sample-photo a, a.link_magnify').lightBox(); $(\"img.enlarge_image\").bind(\"click\");</script>";
     let og = "<meta property=\"og:image\" content=\"https://image.mgstage.com/images/nanpatv/200gana/2814/pb_e_200gana-2814.jpg\">";
     let only_og = format!("<html><head>{og}</head>{script}<h1 class=\"tag\">x</h1>{body}</html>");
-    let m = parse_mgstage_detail(&only_og, "m", "200GANA-2814").unwrap_or_default();
+    let m = parse_mgstage_detail(&only_og, "m").unwrap_or_default();
     assert_eq!(
         m.cover_url,
         "https://image.mgstage.com/images/nanpatv/200gana/2814/pb_e_200gana-2814.jpg"
@@ -215,9 +208,53 @@ fn mgstage_cover_skips_script_and_uses_og_image() {
         "<html><head>{og}</head>{script}<h1 class=\"tag\">x</h1><a class=\"link_magnify\" href=\"https://image.mgstage.com/big.jpg\"><img></a>{body}</html>"
     );
     assert_eq!(
-        parse_mgstage_detail(&with_tag, "m", "200GANA-2814")
+        parse_mgstage_detail(&with_tag, "m")
             .unwrap_or_default()
             .cover_url,
         "https://image.mgstage.com/big.jpg"
     );
+}
+
+/// เว็บไม่มีเรื่องที่ขอแล้วพาไปหน้าอื่น หน้าไม่บอกรหัส ต้องไม่ใช่ข้อมูลของหนัง (BUGS ข้อ 1526)
+#[test]
+fn a_page_without_a_code_is_not_a_film() {
+    use super::fetch_html::{parse_javdb_detail, parse_mgstage_detail};
+    use super::fetch_javbus::parse_javbus_detail;
+    use super::fetch_javlibrary::parse_javlibrary_detail;
+    let front = r#"<h1 class="tag">おすすめ作品</h1><h3>おすすめ</h3>
+        <meta property="og:image" content="https://x/logo.jpg"><a class="bigImage" href="/b.jpg"></a>
+        <h3 id="video_title"><a>Best of the week</a></h3><div class="video-detail"><strong class="current-title">Top</strong></div>"#;
+    for (site, out) in [
+        ("MGStage", parse_mgstage_detail(front, "m")),
+        ("JavBus", parse_javbus_detail(front, "m")),
+        ("JavLibrary", parse_javlibrary_detail(front, "m")),
+        ("JavDB", parse_javdb_detail(front, "m")),
+    ] {
+        assert_eq!(
+            out.map(|m| m.title_orig),
+            Err(super::fetch_html::not_a_film(site))
+        );
+    }
+}
+
+/// หน้าจริงของ JavDB ลิงก์นักแสดงหญิงมีป้าย ชายไม่มี · เว็บบอกแต่ชื่อชาย ช่องนักแสดงต้องว่าง (BUGS ข้อ 1526)
+#[test]
+fn javdb_lists_only_actresses() {
+    let page = |cast: &str| {
+        format!(
+            r#"<div class="video-detail"><strong class="current-title">T</strong><nav class="movie-panel-info">
+            <div class="panel-block"><strong>ID:</strong> <span class="value">ABC-001</span></div>
+            <div class="panel-block"><strong>Actor(s):</strong> <span class="value">{cast}</span></div></nav></div>"#
+        )
+    };
+    let cast = |html: &str| -> Vec<String> {
+        let m = super::fetch_html::parse_javdb_detail(&page(html), "m").unwrap();
+        m.actresses.into_iter().map(|a| a.name).collect()
+    };
+    let (her, him) = (
+        r#"<a class="actor-female" href="/actors/a">山田花子</a>"#,
+        r#"<a href="/actors/b">鈴木太郎</a>"#,
+    );
+    assert_eq!(cast(&format!("{her}, {him}")), ["山田花子"]);
+    assert!(cast(him).is_empty());
 }

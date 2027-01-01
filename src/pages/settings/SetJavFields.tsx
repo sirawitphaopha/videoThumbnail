@@ -108,19 +108,6 @@ export default function SetJavFields(p: { s: Settings; set: (patch: Partial<Sett
           mark="ask"
         />
       </div>
-      <div className="setrow">
-        <div className="lbl">
-          <span>ดึงเว็บถัดไปมาเติมช่องที่ยังว่าง</span>
-          <span className="small">
-            เว็บแรกไม่บอกนักแสดง ปก แนว วันออก หรือค่าย โปรแกรมถามเว็บถัดไปแล้วรวมเป็นเรื่องเดียว ปิดไว้คือใช้เว็บแรกที่ได้ทั้งเรื่องแบบเดิม
-          </span>
-        </div>
-        <Switch
-          on={p.s.javFillMissing ?? true}
-          onChange={(v) => void p.set({ javFillMissing: v })}
-          label="ดึงเว็บถัดไปมาเติมช่องที่ยังว่าง"
-        />
-      </div>
       {/* แต่ละเว็บมีแท็บของตัวเองในหน้าต่างเว็บ ดึง JavLibrary กับค้น minnano-av พร้อมกันได้ (BUGS ข้อ 968 พี่กัน "แก้เลยงั้น เเต่ให้ตั้งในตั้งค่าได้") */}
       <div className="setrow" data-jav-tab-per-job>
         <div className="lbl">

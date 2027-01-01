@@ -77,6 +77,8 @@ export type MovieInfo = {
   path: string;
   name: string;
   ext: string;
+  /** เปลี่ยนแค่รูปแนบได้ ไม่ต้องห่อใหม่ · ไฟล์ชื่อ .mkv ที่ข้างในไม่ใช่ Matroska ต้องห่อ */
+  takesCover: boolean;
   size: number;
   duration: number | null;
   width: number;

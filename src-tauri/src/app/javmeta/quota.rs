@@ -52,6 +52,15 @@ impl Quota {
         Ok(())
     }
 
+    /// ต่อไม่ถึงเว็บ คืน n ครั้งที่จองไว้ตอน `at` · เว็บไม่ได้นับครั้งพวกนั้น (BUGS ข้อ 1526)
+    pub(super) fn give_back(&mut self, at: Instant, n: usize) {
+        for _ in 0..n {
+            if let Some(i) = self.asked.iter().rposition(|t| *t == at) {
+                self.asked.remove(i);
+            }
+        }
+    }
+
     /// เว็บตอบปฏิเสธ พักทั้งช่วง
     pub(super) fn shut(&mut self, now: Instant) {
         self.shut = Some(now + SPAN);
@@ -65,15 +74,23 @@ fn full(wait: Duration) -> String {
 
 /// ถาม JavDB หนึ่งเรื่อง ใช้สองครั้ง (ค้นหากับหน้าเรื่อง) · โควตาหมดไม่ยิงเลย · โดน 401 พักทั้งช่วง
 pub(super) fn javdb<T>(run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    JAVDB
-        .lock_or_recover()
-        .take(Instant::now(), 2)
-        .map_err(full)?;
-    run().map_err(|e| {
+    with(&JAVDB, run)
+}
+
+fn with<T>(quota: &Mutex<Quota>, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let at = Instant::now();
+    quota.lock_or_recover().take(at, 2).map_err(full)?;
+    let (out, replies) = super::net_seen::count(run);
+    if out.is_err() {
+        quota
+            .lock_or_recover()
+            .give_back(at, 2usize.saturating_sub(replies));
+    }
+    out.map_err(|e| {
         if !e.contains("error: 401") {
             return e;
         }
-        JAVDB.lock_or_recover().shut(Instant::now());
+        quota.lock_or_recover().shut(Instant::now());
         full(SPAN)
     })
 }

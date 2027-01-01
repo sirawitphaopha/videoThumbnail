@@ -142,3 +142,95 @@ fn bigger_tiebreak_and_watermark_cleared_on_same_bytes() {
         "ไบต์เดียวกันกับแหล่งไม่มีลายน้ำ ล้างลายน้ำ"
     );
 }
+
+/// รูปจำลองของแต่ละเว็บ · ลิงก์ที่ไม่มีในรายการคือโหลดไม่ได้
+fn web<'a>(
+    pics: &'a [(&'a str, u8)],
+) -> impl Fn(&str, &Path) -> Result<Option<(u32, u32)>, String> + 'a {
+    |url, to| {
+        let (_, tone) = pics.iter().find(|(u, _)| *u == url).ok_or("ล่ม")?;
+        // ใบ C ใหญ่กว่าใบอื่น
+        let w = if *tone == 3 { 1200 } else { 900 };
+        image::RgbImage::from_pixel(w, 600, image::Rgb([*tone * 40, 9, 9]))
+            .save_with_format(to, image::ImageFormat::Png)
+            .map_err(|e| e.to_string())?;
+        Ok(Some((w, 600)))
+    }
+}
+
+fn tone(path: &str) -> u8 {
+    let img = crate::media::imghash::open(path).unwrap().to_rgb8();
+    img.get_pixel(0, 0).0[0] / 40
+}
+
+fn inputs(urls: &[&str]) -> Vec<CandInput> {
+    let one = |u: &&str| CandInput {
+        site: u.chars().take(1).collect(),
+        url: (*u).to_string(),
+        path: None,
+    };
+    urls.iter().map(one).collect()
+}
+
+/// ดึงซ้ำแล้วลำดับเว็บเปลี่ยน เว็บล่ม หรือเว็บส่งรูปใหม่ ใบที่เคยได้ต้องยังเป็นรูปเดิมทุกใบ (BUGS ข้อ 1526)
+#[test]
+fn a_cover_file_never_becomes_another_picture() {
+    let dir = crate::app::testkit::TempDir::new("cands");
+    let (a, b, c) = ("A/1.jpg", "B/1.jpg", "C/1.png");
+    let get = |urls: &[&str], pics: &[(&str, u8)]| {
+        build(dir.path(), "ABC-001", &inputs(urls), &web(pics))
+    };
+    let first = get(&[b, c], &[(b, 2), (c, 3)]);
+    let seen: Vec<(String, u8)> = first
+        .iter()
+        .map(|x| (x.path.clone(), tone(&x.path)))
+        .collect();
+    assert_eq!(seen.iter().map(|x| x.1).collect::<Vec<_>>(), [2, 3]);
+    // ปกหลัก A กลับมา ลำดับเลื่อนไปหนึ่ง · B เปลี่ยนรูป · C ล่ม
+    let again = get(&[a, b, c], &[(a, 1), (b, 4)]);
+    assert_eq!(
+        again.iter().map(|x| tone(&x.path)).collect::<Vec<_>>(),
+        [1, 4]
+    );
+    for (path, was) in &seen {
+        assert_eq!(tone(path), *was, "{path}");
+    }
+    // ไม่ได้เลยสักใบ ของเดิมอยู่ครบ และไม่มีไฟล์ชั่วคราวค้าง
+    assert!(get(&[a, b, c], &[]).is_empty());
+    for (path, was) in &seen {
+        assert_eq!(tone(path), *was);
+    }
+    let names = || {
+        fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+    };
+    assert!(names().all(|n| !n.to_string_lossy().ends_with(".new")));
+    assert_eq!(names().count(), 4);
+    // ดึงซ้ำได้รูปเดิม ไม่มีไฟล์เพิ่ม
+    get(&[c, b], &[(b, 2), (c, 3)]);
+    assert_eq!(names().count(), 4);
+}
+
+/// ลิงก์เดียวกันจากสองเว็บโหลดครั้งเดียว · ใบที่ผู้เรียกมีไฟล์แล้วไม่โหลด
+#[test]
+fn one_link_is_loaded_once() {
+    let dir = crate::app::testkit::TempDir::new("cands-once");
+    let loads = std::cell::Cell::new(0);
+    let pics = [("X/1.jpg", 2)];
+    let load = |url: &str, to: &Path| {
+        loads.set(loads.get() + 1);
+        web(&pics)(url, to)
+    };
+    let mut two = inputs(&["X/1.jpg", "X/1.jpg"]);
+    two[1].site = "Y".into();
+    let got = build(dir.path(), "K", &two, &load);
+    assert_eq!(
+        (got.len(), got[0].sites.clone()),
+        (1, vec!["X".to_string(), "Y".into()])
+    );
+    two[0].path = Some(got[0].path.clone());
+    build(dir.path(), "K", &two, &load);
+    assert_eq!(loads.get(), 1);
+}

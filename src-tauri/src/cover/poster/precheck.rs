@@ -8,11 +8,19 @@ const SPARE_NEW: u64 = 64 * 1024 * 1024;
 /// เปลี่ยนรูปแนบในไฟล์เดิม ไฟล์โตขึ้นเท่ารูป เผื่อไว้สองเท่ากับอีกก้อนนี้
 const SPARE_EDIT: u64 = 16 * 1024 * 1024;
 
+/// ไฟล์นี้เปลี่ยนแค่รูปแนบได้ไหม · ต้องชื่อ .mkv และข้างในเป็น Matroska จริง
+/// เดิมเชื่อนามสกุล ไฟล์ MP4 ที่ตั้งชื่อ .mkv ใส่ปกไม่ได้สักครั้ง (BUGS ข้อ 1526)
+pub(crate) fn takes_cover(src: &Path) -> bool {
+    src.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mkv"))
+        && crate::merge::is_matroska(src)
+}
+
 /// ทำแบบไหน · cover เปลี่ยนแค่รูปแนบในไฟล์เดิม · wrap ห่อเป็น MKV · mp4 ส่งออก MP4
-pub(super) fn mode_of(output: &str, ext: &str) -> &'static str {
+pub(super) fn mode_of(output: &str, src: &Path) -> &'static str {
     if output == "mp4" {
         "mp4"
-    } else if ext == "mkv" {
+    } else if takes_cover(src) {
         "cover"
     } else {
         "wrap"

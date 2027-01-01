@@ -68,6 +68,7 @@ pub mod names_order;
 pub mod names_seed;
 mod names_split;
 pub mod net_country;
+mod net_seen;
 pub mod nfo;
 pub mod nfo_import;
 pub mod pace;

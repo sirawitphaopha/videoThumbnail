@@ -47,11 +47,11 @@ pub async fn poster_open(
             // ช่องปกของหน้าเสียงและซับ · ไม่แตะรูปที่เลือกไว้ในหน้าใส่โปสเตอร์
             st.keep_preview("msrc", preview.clone());
             *st.m_rendered.lock_or_recover() = None;
-            *st.m_source.lock_or_recover() = Some(Source { img: dec.img });
+            *st.m_source.lock_or_recover() = Some(Source::new(dec.img));
         } else {
             // เดิมล้างรูปที่กดใช้ทันที ยกเลิกหน้าครอปของรูปใหม่แล้วรูปเดิมหายด้วย (AUDIT ข้อ 42)
             // สลับรูปใหม่เข้าช่องทีเดียว ไม่มีช่วงที่ช่องว่าง (BUGS ข้อ 174.14 · open_source ใน prev.rs)
-            st.open_source(Source { img: dec.img });
+            st.open_source(Source::new(dec.img));
             st.keep_preview("src", preview.clone());
         }
         let ext = pi::ext_of(&p);
@@ -127,30 +127,8 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
             .lock_or_recover()
             .shrink_large_posters;
         let merge = req.target.is_some();
-        let mut cache = if merge {
-            st.m_rendered.lock_or_recover()
-        } else {
-            st.rendered.lock_or_recover()
-        };
-        if cache
-            .as_ref()
-            .is_none_or(|c| c.0 != req.geo || c.3 != shrink)
-        {
-            let src = if merge {
-                st.m_source.lock_or_recover()
-            } else {
-                st.source.lock_or_recover()
-            };
-            let Some(src) = src.as_ref() else {
-                return Err("ยังไม่ได้เลือกรูปโปสเตอร์".to_string());
-            };
-            let (img, crop) = pi::render(&src.img, &req.geo, shrink);
-            *cache = Some((req.geo.clone(), img, crop, shrink));
-        }
-        // ราวกั้น BUGS ข้อ 195.4 · ช่องเพิ่งเติมข้างบน ว่างไม่ได้ ว่างเมื่อไหร่บอกแทนล้ม (BUGS ข้อ 601.5)
-        let Some((_, img, crop, _)) = cache.as_ref() else {
-            return Err("ยังไม่ได้ทำภาพโปสเตอร์".to_string());
-        };
+        let drawn = st.draw(merge, &req.geo, shrink, pi::render)?;
+        let (img, crop) = (&*drawn.img, drawn.crop);
         let format = if req.format == "png" { "png" } else { "jpg" };
         let bytes = pi::encode(img, format, req.quality)?;
         std::fs::create_dir_all(&d.previews).map_err(|e| e.to_string())?;
@@ -193,6 +171,9 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
             sha: (req.choose && req.target.is_none()).then(|| chosen_sha(&bytes)),
         };
         if req.choose {
+            if !st.still_open(merge, &drawn.from) {
+                return Err("รูปถูกเปลี่ยนหรือล้างไประหว่างทำ เลือกรูปแล้วกดใช้อีกครั้ง".into());
+            }
             // ระบบจับคู่รูปปกเก็บแค่ค่าครอปไว้ในแถว ยังไม่เก็บรูป รูปจริงทำตอนยืนยัน
             if req.target.as_deref() == Some("link") {
             } else if let Some(slot) = &req.target {
@@ -273,15 +254,7 @@ pub async fn poster_view(
 /// ล้างรูปที่เลือกไว้ (ปุ่ม ล้างทั้งหมด · เปลี่ยนรูป)
 #[tauri::command]
 pub fn poster_clear(st: State<'_, PosterState>, target: Option<&str>) {
-    if target.is_some() {
-        *st.m_source.lock_or_recover() = None;
-        *st.m_rendered.lock_or_recover() = None;
-        return;
-    }
-    *st.source.lock_or_recover() = None;
-    *st.rendered.lock_or_recover() = None;
-    *st.chosen.lock_or_recover() = None;
-    st.drop_prev();
+    st.clear(target.is_some());
 }
 
 /// ยกเลิกหน้าครอปของรูปที่เปิดใหม่ · คืนรูปที่กดใช้ไว้ก่อนเปิด (AUDIT ข้อ 42) · ตอบ false เมื่อไม่มีอะไรให้คืน หน้าจอล้างรูปเอง

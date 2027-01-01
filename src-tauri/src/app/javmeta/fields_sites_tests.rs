@@ -46,9 +46,7 @@ fn javdb_duration_and_rating() {
         <div class="panel-block"><strong>Rating:</strong><span class="value">4.37, by 120 users</span></div>
         <div class="panel-block"><strong>Maker:</strong><span class="value"><a href="/m">M</a></span></div>
         </nav></div>"#;
-    let m = parse_javdb_detail(h, "m", "HEZ-945")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_javdb_detail(h, "m").ok().unwrap_or_default();
     assert_eq!(m.runtime, "120");
     assert_eq!(m.rating, "8.7");
 }
@@ -60,9 +58,7 @@ fn mgstage_plot_and_runtime() {
         <tr><th>収録時間：</th><td>150min</td></tr>
         <tr><th>メーカー：</th><td><a href="/m">プレステージ</a></td></tr></table>
         <dl id="introduction"><dd><p class="txt introduction">温泉旅行で<br>起きた出来事</p></dd></dl>"#;
-    let m = parse_mgstage_detail(h, "m", "ABW-312")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_mgstage_detail(h, "m").ok().unwrap_or_default();
     assert_eq!(m.runtime, "150");
     assert!(
         m.plot.starts_with("温泉旅行で") && m.plot.ends_with("起きた出来事"),
@@ -78,10 +74,7 @@ fn javbus_length() {
         <p><span class="header">長度:</span> 120分鐘</p>
         <p><span class="header">製作商:</span> <a href="/s">S1</a></p></div>"#;
     assert_eq!(
-        parse_javbus_detail(h, "m", "SSIS-001")
-            .ok()
-            .unwrap_or_default()
-            .runtime,
+        parse_javbus_detail(h, "m").ok().unwrap_or_default().runtime,
         "120"
     );
 }
@@ -89,12 +82,11 @@ fn javbus_length() {
 #[test]
 fn javlibrary_length_and_score() {
     let h = r##"<div id="video_title"><h3><a href="#">SSIS-001 T</a></h3></div>
+        <div id="video_id"><table><tr><td class="text">SSIS-001</td></tr></table></div>
         <div id="video_length"><table><tr><td class="header">Length:</td><td><span class="text">120</span> minute(s)</td></tr></table></div>
         <div id="video_review"><table><tr><td class="header">User Rating:</td><td><span class="score">(7.80)</span></td></tr></table></div>
         <div id="video_maker"><table><tr><td class="text"><a href="#">S1</a></td></tr></table></div>"##;
-    let m = parse_javlibrary_detail(h, "m", "SSIS-001")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_javlibrary_detail(h, "m").ok().unwrap_or_default();
     assert_eq!(m.runtime, "120");
     assert_eq!(m.rating, "7.8", "เต็ม 10 อยู่แล้ว");
 }
@@ -107,9 +99,7 @@ fn javdb_rating_with_star_span() {
         <div class="panel-block"><strong>Rating:</strong><span class="value"><span class="score-stars"><i class="icon-star"></i></span>&nbsp;4.37, by 120 users</span></div>
         <div class="panel-block"><strong>Released Date:</strong><span class="value">N/A</span></div>
         </nav></div>"#;
-    let m = parse_javdb_detail(h, "m", "HEZ-945")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_javdb_detail(h, "m").ok().unwrap_or_default();
     assert_eq!(m.rating, "8.7");
     assert_eq!(m.release_date, "", "N/A ไม่ใช่วันที่");
 }
@@ -122,7 +112,7 @@ fn mgstage_dash_date_falls_back() {
         <tr><th>配信開始日：</th><td>----/--/--</td></tr>
         <tr><th>商品発売日：</th><td>2023/03/21</td></tr></table>"#;
     assert_eq!(
-        parse_mgstage_detail(h, "m", "ABW-312")
+        parse_mgstage_detail(h, "m")
             .ok()
             .unwrap_or_default()
             .release_date,

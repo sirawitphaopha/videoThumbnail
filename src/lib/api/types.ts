@@ -108,8 +108,6 @@ export type Settings = {
   javCoverFolders?: string[];
   /** เว็บที่ใช้ก่อนของแต่ละช่องข้อมูล (ช่อง -> เว็บ) ช่องที่ไม่ได้ตั้งใช้เว็บแรกที่มีค่า (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3) */
   javFieldPriority?: Record<string, string>;
-  /** ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง (ตั้งต้นเปิด) */
-  javFillMissing?: boolean;
   /** แต่ละเว็บมีแท็บของตัวเองในหน้าต่างเว็บ ดึงหลายเว็บพร้อมกันได้ (ตั้งต้นเปิด · BUGS ข้อ 968 · javmeta/browser.rs) */
   javWebTabPerJob?: boolean;
   /** ตัวแปลงชื่อนักแสดงที่ใช้ตอนดึง ts1 ถึง ts4 หรือ rs1 ถึง rs4 (BUGS ข้อ 954 · lib/nameReaders.ts) */

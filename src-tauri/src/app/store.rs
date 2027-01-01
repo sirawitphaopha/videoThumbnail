@@ -141,8 +141,6 @@ pub struct Settings {
     /// เว็บที่ใช้ก่อนของแต่ละช่องข้อมูล (ช่อง -> เว็บ เช่น actresses -> JavLibrary) ช่องที่ไม่ได้ตั้งใช้เว็บแรกที่มีค่า
     /// (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3 · app/javmeta/merge.rs)
     pub jav_field_priority: std::collections::BTreeMap<String, String>,
-    /// ดึงเว็บถัดไปมาเติมเมื่อนักแสดง ปก แนว วันออก หรือค่ายยังว่าง · ปิดคือเว็บแรกที่ได้จบเลยแบบเดิม
-    pub jav_fill_missing: bool,
     /// งานดึงแต่ละเว็บมีแท็บของตัวเองในหน้าต่างเว็บ ดึงหลายเว็บพร้อมกันได้ ตัวอ่านอ่านแท็บของงานนั้น · ปิดคือใช้แท็บที่เลือกอยู่แท็บเดียวแบบเดิม (BUGS ข้อ 968 · javmeta/browser.rs)
     pub jav_web_tab_per_job: bool,
     /// ตัวแปลงชื่อนักแสดงที่ใช้ตอนดึง ts1 ถึง ts4 ฝั่งหน้าจอ rs1 ถึง rs4 ฝั่ง Rust (BUGS ข้อ 954 · javmeta/namekit/select.rs · src/lib/nameReaders.ts)

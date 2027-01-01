@@ -44,3 +44,22 @@ fn minutes_and_rating_edges() {
     assert_eq!(rating10("4.5", f32::INFINITY), "");
     assert_eq!(rating10("4.5", 5.0), "9.0");
 }
+
+/// ชื่ออังกฤษไปช่องอังกฤษ ชื่อญี่ปุ่นไปช่องญี่ปุ่น ตัดรหัสนำหน้าโดยไม่สนตัวพิมพ์ (BUGS ข้อ 1526)
+#[test]
+fn a_title_goes_to_the_field_of_its_language() {
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    assert_eq!(by_language("新人デビュー".into()), pair("新人デビュー", ""));
+    assert_eq!(
+        by_language("New Face Debut".into()),
+        pair("", "New Face Debut")
+    );
+    assert_eq!(
+        by_language("SSIS デビュー".into()),
+        pair("SSIS デビュー", "")
+    );
+    assert_eq!(by_language(String::new()), pair("", ""));
+    assert_eq!(without_code(" abc-001 A Title ", "ABC-001"), "A Title");
+    assert_eq!(without_code("新人", "ABC-001"), "新人");
+    assert_eq!(without_code("A Title", ""), "A Title");
+}

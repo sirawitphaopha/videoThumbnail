@@ -84,9 +84,11 @@ pub(super) const REGION_JS: &str = r#"
         const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
         if (t && !texts.includes(t)) texts.push(t);
       });
+    // ชื่อหน้ารับได้ราว 4,000 ไบต์ กรอบใหญ่เกินนั้นเป็นประจำ ฝากผลไว้ในหน้า บอกแค่ความยาว โปรแกรมมาอ่านทีละท่อน (BUGS ข้อ 1526)
     const prev = document.title;
-    document.title = '__MK_JAV_REGION__:' + JSON.stringify({ text: texts.join(' '), links: links.slice(0, 20), imageUrl });
-    restore(prev, 1500);
+    if (!prev.startsWith('__MK_JAV')) window.__mkPrev = prev;
+    window.__mkHtml = JSON.stringify({ text: texts.join(' '), links: links.slice(0, 20), imageUrl });
+    document.title = '__MK_JAV_REGION__:' + JSON.stringify({ len: window.__mkHtml.length, url: location.href });
   };
   window.addEventListener('mousemove', onMove);
   window.addEventListener('mouseup', onUp);
@@ -185,15 +187,16 @@ pub(super) const GRAB_JS: &str = r#"
       else if (k.startsWith('series') || k.startsWith('系列')) res.series = txt(v.querySelector('a')) || txt(v);
       else if (k.startsWith('tags') || k.startsWith('類別')) v.querySelectorAll('a').forEach((a) => { const s = txt(a); if (s && !res.tags.includes(s)) res.tags.push(s); });
       else if (k.startsWith('actor') || k.startsWith('演員')) {
-        const fem = v.querySelectorAll('a.actor-female');
-        const list = fem.length ? fem : v.querySelectorAll('a');
-        list.forEach((a) => { const s = txt(a); if (s && !res.actresses.includes(s)) res.actresses.push(s); });
+        v.querySelectorAll('a.actor-female').forEach((a) => { const s = txt(a); if (s && !res.actresses.includes(s)) res.actresses.push(s); });
       }
     });
   } else {
     res.blocked = 'กรุณาเปิดหน้าข้อมูลหนังของ JavBus / JavLibrary / JavDB ก่อนกดอ่าน';
   }
-  document.title = '__MK_JAV__:' + JSON.stringify(res);
-  setTimeout(() => { try { if (!prev.startsWith('__MK_JAV')) document.title = prev; } catch (_) {} }, 800);
+  // ผลยาวเกินที่ชื่อหน้ารับได้เมื่อนักแสดงหลายสิบคน ฝากไว้ในหน้าแล้วส่งทีละท่อน · ไม่ตั้งเวลาคืนชื่อหน้า โปรแกรมสั่งคืนเองตอนอ่านครบ
+  // เดิมตั้งเวลา 0.8 วินาที ชื่อหน้าเดิมทับท่อนของตัวเก็บหน้าเว็บที่ตามมา เก็บไม่สำเร็จเป็นบางครั้ง (BUGS ข้อ 1526)
+  if (!prev.startsWith('__MK_JAV')) window.__mkPrev = prev;
+  window.__mkHtml = JSON.stringify(res);
+  document.title = '__MK_JAV__:' + JSON.stringify({ len: window.__mkHtml.length, url: location.href });
 })();
 "#;

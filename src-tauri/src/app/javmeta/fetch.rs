@@ -103,7 +103,9 @@ pub(crate) fn cache_ok(m: &JavMeta) -> bool {
 
 /// รหัสที่หน้าเว็บบอกต้องตรงกับที่ขอ ไม่งั้นถือว่าเว็บพาไปเรื่องอื่น (BUGS ข้อ 370.7)
 pub(super) fn checked_code(m: JavMeta, code: &str, site: &str) -> Result<JavMeta, String> {
-    if m.code.is_empty() || same_code(&m.code, code) {
+    if m.code.trim().is_empty() {
+        Err(super::fetch_html::not_a_film(site))
+    } else if same_code(&m.code, code) {
         Ok(m)
     } else {
         Err(format!("{site} พาไปเรื่อง {} ไม่ใช่ {code}", m.code))
@@ -126,7 +128,7 @@ pub async fn jav_fetch_one(
     let probe = only.is_some();
     // quick = หน้าดึงล่าสุดดึงชื่อใต้รูปเบื้องหลัง ถาม r18.dev เว็บเดียว ไม่ไล่ทุกเว็บ ไม่แย่งคิวงานที่สั่งเอง (AUDIT-2026-12-12 ข้อ 37 · BUGS ข้อ 450.10)
     let quick = quick.unwrap_or(false);
-    let (online, api_id, aff_id, proxy, prio, fill, hires, (collect, skip, off)) = {
+    let (online, api_id, aff_id, proxy, prio, hires, (collect, skip, off)) = {
         let s = app.state::<SettingsStore>();
         let g = s.current.lock_or_recover();
         (
@@ -135,7 +137,6 @@ pub async fn jav_fetch_one(
             g.jav_dmm_aff_id.clone(),
             g.jav_proxy.clone(),
             g.jav_field_priority.clone(),
-            g.jav_fill_missing,
             g.jav_hires_covers,
             (
                 g.jav_cover_collect,
@@ -182,7 +183,6 @@ pub async fn jav_fetch_one(
             return Ok(cached);
         }
         let code = &ask.code;
-        let mut errs: Vec<String> = Vec::new();
         let save_cache = |m: &JavMeta| {
             if !cache_ok(m) {
                 return;
@@ -208,52 +208,23 @@ pub async fn jav_fetch_one(
             }
         }
         let mut steps = Steps::new(&ask.app, code, sources.len());
-        let mut got: Vec<JavMeta> = vec![];
-        let mut asked: Vec<super::AskedSite> = vec![];
-        let mut pages = std::collections::BTreeMap::new();
-        // ถามทุกเว็บพร้อมกัน ยกเว้นดึงแบบเร็วกับทดสอบเว็บเดียว · Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง
-        // ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม (พี่กันเคาะ BUGS ข้อ 941)
-        if !quick && !probe && sources.len() > 1 {
-            (got, asked) = fetch_sources::ask_parallel(&sources, &mut steps, &mut errs, &mut pages);
+        // ถามทุกเว็บพร้อมกันเสมอ (พี่กันเคาะ BUGS ข้อ 941 1417.8) · ดึงแบบเร็วกับทดสอบเว็บมีเว็บเดียว ถามตรง ๆ ไม่ผ่านตัวพักเว็บ
+        // Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง · ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม
+        let mut round = fetch_sources::Round::default();
+        if quick || probe {
+            for (name, run) in &sources {
+                steps.begin(name);
+                round.add(name, page_tap::watch(run));
+            }
+        } else {
+            fetch_sources::ask_parallel(&sources, &mut steps, &mut round);
         }
-        for (i, (name, run)) in sources.iter().enumerate() {
-            if !asked.is_empty() {
-                break;
-            }
-            // ได้ข้อมูลแล้วและช่องที่ต้องการครบ หยุด ไม่ไล่เว็บที่เหลือ · เปิดเก็บปกจากทุกเว็บไว้ให้เลือก ไล่ครบทุกเว็บ (BUGS ข้อ 476.5 พี่กัน "ตอนดึงอาจจะช้า ไม่เป็นไร")
-            if !got.is_empty()
-                && !(collect && !quick)
-                && !merge::need_more(
-                    &got,
-                    &prio,
-                    fill && !quick,
-                    &sources[i..].iter().map(|(n, _)| *n).collect::<Vec<&str>>(),
-                )
-            {
-                break;
-            }
-            steps.begin(name);
-            let mut seen = super::AskedSite {
-                site: name.to_string(),
-                ..Default::default()
-            };
-            let (r, page) = page_tap::watch(run);
-            match r {
-                Ok(m) => {
-                    if let Some(p) = page {
-                        pages.insert(m.source.clone(), p);
-                    }
-                    seen.cover = m.cover_url.starts_with("http")
-                        || m.covers.iter().any(|c| c.url.starts_with("http"));
-                    got.push(m);
-                }
-                Err(e) => {
-                    errs.push(format!("{name}: {e}"));
-                    seen.err = e;
-                }
-            }
-            asked.push(seen);
-        }
+        let fetch_sources::Round {
+            mut got,
+            mut asked,
+            errs,
+            pages,
+        } = round;
         let t = steps.took();
         // เก็บของแต่ละเว็บแยกกันไว้เทียบ ก่อนตัดปกและรวมผล · ดึงแบบเร็วกับทดสอบเว็บไม่เก็บ (BUGS ข้อ 987.5)
         if !quick && !probe {

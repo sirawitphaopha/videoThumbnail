@@ -98,3 +98,41 @@ fn expected_length_follows_what_is_kept() {
     let blind = tracks(&|t| (t.delay, t.duration) = (-1000, None));
     assert_eq!(should_last(&blind, Some(8.0)), None);
 }
+
+/// ไฟล์อัดจากทีวีเวลาเริ่มที่ 1000 วินาที ไฟล์ใหม่เริ่มที่ศูนย์ ครบแล้วต้องผ่าน ขาดจริงต้องยังบอก (BUGS ข้อ 1526)
+#[test]
+fn a_film_that_starts_late_is_measured_from_its_start() {
+    let dir = TempDir::new("verify-length-late");
+    let late = |name: &str, film: &Path| {
+        let out = dir.path().join(name);
+        let args: Vec<OsString> = [
+            &["-v", "error", "-y", "-i"].map(OsString::from)[..],
+            &[film.into()],
+            &["-map", "0", "-c:v", "copy", "-c:a", "mp2"].map(OsString::from)[..],
+            &["-output_ts_offset", "1000"].map(OsString::from)[..],
+            &[out.clone().into()],
+        ]
+        .concat();
+        let made = run_tool_timeout(&tools(), "ffmpeg", &args, Duration::from_secs(60)).unwrap();
+        assert!(tool_succeeded("ffmpeg", &made.status), "{made:?}");
+        out
+    };
+    let (whole, short) = (film(&dir, "ครบ.mkv", "6"), film(&dir, "ขาด.mkv", "2"));
+    // หัวไฟล์ที่เวลากระโดดบอกความยาวเกินจริง จึงต้องดูเวลาจบจริง
+    let doubtful = |t: &mut Track| t.duration = Some(900.0);
+    for name in ["ทีวี.ts", "เริ่มช้า.mkv"] {
+        let source = late(name, &whole);
+        assert!(start_time(&tools(), &source) > 900.0, "{name}");
+        let remade = dir.path().join(format!("{name} ใหม่.mkv"));
+        let args: Vec<OsString> = vec!["-o".into(), remade.clone().into(), source.clone().into()];
+        let made = run_tool_timeout(&tools(), "mkvmerge", &args, Duration::from_secs(60)).unwrap();
+        assert!(tool_succeeded("mkvmerge", &made.status), "{made:?}");
+        assert_eq!(
+            check(&source, &remade, doubtful),
+            Vec::<String>::new(),
+            "{name}"
+        );
+        let why = check(&source, &short, |_| {});
+        assert_eq!(why.len(), 1, "{name} {why:?}");
+    }
+}

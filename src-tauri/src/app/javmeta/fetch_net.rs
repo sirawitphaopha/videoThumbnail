@@ -123,6 +123,7 @@ fn curl_bytes(
         Err(e) => Err(classify_net_err(&e)),
         Ok(v) => Ok(v),
     };
+    super::net_seen::note(&got);
     // หน้าเว็บของเรื่องที่ตัวดึงแต่ละเว็บโหลดได้ เก็บไว้ดูย้อนหลัง (BUGS ข้อ 987.5)
     if let Ok(v) = &got {
         super::page_tap::seen(url, v);

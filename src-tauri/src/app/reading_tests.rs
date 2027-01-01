@@ -57,3 +57,24 @@ fn other_programs_are_not_waited_for() {
     assert!(!is_free(&f));
     assert!(from.elapsed() < Duration::from_secs(1));
 }
+
+/// งานเสริมที่อ่านทั้งเรื่องต้องหลีกทางให้คนที่จะแก้ไฟล์ งานหลักไม่ถูกสั่งหยุด (BUGS ข้อ 1526)
+#[test]
+fn a_side_job_gives_way() {
+    let d = TempDir::new("reading-side");
+    let (f, other) = (film(&d), d.path().join("เรื่องอื่น.mkv"));
+    let open = File::open(&f).unwrap();
+    let (work, stop) = side_job(&f.to_string_lossy(), "กำลังหาฟอนต์ของซับ");
+    let (_elsewhere, untouched) = side_job(&other.to_string_lossy(), "กำลังหาฟอนต์ของซับ");
+    assert_eq!(by_us(&f), Some("กำลังหาฟอนต์ของซับ"));
+    let job = std::thread::spawn(move || {
+        while !stop.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(open);
+        drop(work);
+    });
+    assert!(is_free(&f));
+    job.join().unwrap();
+    assert!(!untouched.load(Ordering::SeqCst), "ไฟล์อื่นไม่เกี่ยว");
+}

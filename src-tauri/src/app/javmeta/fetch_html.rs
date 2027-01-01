@@ -147,12 +147,19 @@ pub fn parse_javdb_search(html: &str, code: &str) -> Option<String> {
     fallback
 }
 
+/// หน้าที่ได้ไม่ใช่หน้าของหนังเรื่องไหน
+pub(super) fn not_a_film(site: &str) -> String {
+    format!("ไม่มีเรื่องนี้ {site} พาไปหน้าที่ไม่ใช่หน้าของหนัง")
+}
+
+/// ชื่อนักแสดงหญิงในช่องนักแสดงของ JavDB · ลิงก์ของหญิงมีป้าย actor-female ของชายไม่มีป้าย
+/// (เทียบกับหน้าจริงที่เก็บไว้ 16 หน้า BUGS ข้อ 1526) ไม่มีป้ายหญิงเลยคือเว็บบอกแต่ชื่อชาย ไม่เอามาใส่ช่องนักแสดง
+fn actresses_of(cell: &str) -> Vec<String> {
+    extract_anchors(cell, Some("actor-female"))
+}
+
 /// แกะหน้าข้อมูลหนังของ JavDB (`?locale=en`) เป็น `JavMeta`
-pub fn parse_javdb_detail(
-    html: &str,
-    movie_id: &str,
-    fallback_code: &str,
-) -> Result<JavMeta, String> {
+pub fn parse_javdb_detail(html: &str, movie_id: &str) -> Result<JavMeta, String> {
     let detail = match html.find("video-detail") {
         Some(i) => &html[i..],
         None => return Err("ไม่พบข้อมูลหนังในหน้า JavDB".into()),
@@ -181,7 +188,7 @@ pub fn parse_javdb_detail(
         })
         .unwrap_or_default();
 
-    let mut code = fallback_code.trim().to_ascii_uppercase();
+    let mut code = String::new();
     let mut release_date = String::new();
     let mut studio = String::new();
     let mut label = String::new();
@@ -242,13 +249,7 @@ pub fn parse_javdb_detail(
                         }
                     }
                 } else if key.starts_with("actor") || key.starts_with("演員") {
-                    let females = extract_anchors(v_raw, Some("actor-female"));
-                    let names = if !females.is_empty() {
-                        females
-                    } else {
-                        extract_anchors(v_raw, None)
-                    };
-                    for name in names {
+                    for name in actresses_of(v_raw) {
                         push_actress(&mut actresses, name);
                     }
                 }
@@ -257,6 +258,11 @@ pub fn parse_javdb_detail(
         }
     }
 
+    // หน้าที่ไม่บอกรหัสไม่ใช่หน้าของหนัง เว็บพาไปหน้าอื่นเมื่อไม่มีเรื่องที่ขอ
+    // เดิมเติมรหัสที่ขอลงไปเอง ชื่อหน้ากับป้ายของเว็บกลายเป็นชื่อหนังและปก แล้วจำไว้ถาวร (BUGS ข้อ 1526)
+    if code.trim().is_empty() {
+        return Err(not_a_film("JavDB"));
+    }
     if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
         return Err("แกะข้อมูลจากหน้า JavDB ไม่สำเร็จ".into());
     }

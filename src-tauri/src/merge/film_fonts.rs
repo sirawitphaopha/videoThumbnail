@@ -1,6 +1,7 @@
 //! ฟอนต์ที่ซับ ASS เรียกแต่หนังไม่ได้แนบมา ทั้งซับที่กำลังจะใส่และซับที่อยู่ในหนังแล้ว (BUGS ข้อ 1509 · รายงานตรวจรวมข้อ 170)
 //! ชื่อฟอนต์ในหนังอ่านจากไฟล์ฟอนต์ที่ดึงออกมาจริง ไม่ใช่ชื่อไฟล์แนบ · ใช้ร่วมกันสามที่ หน้าเสียงและซับ หน้าแก้ซับ และงาน encode
 use super::*;
+use crate::app::lock::LockExt;
 use crate::subtitle::fonts::{Face, FontHit, FontWant, ass_font_wants, find_styled, font_faces};
 
 /// ดึงซับทุกแทร็กต้องอ่านทั้งไฟล์ หนังใหญ่บนฮาร์ดดิสก์ใช้หลายนาที
@@ -62,6 +63,7 @@ pub fn film_fonts(
     movie: &Path,
     only: &[u64],
     depth: Depth,
+    stop: &dyn Fn() -> bool,
 ) -> Result<Vec<TrackFonts>, String> {
     let mut subs = ass_headers(&mkv_json(tools, movie)?);
     subs.retain(|(tid, _)| only.is_empty() || only.contains(tid));
@@ -69,7 +71,7 @@ pub fn film_fonts(
         return Ok(vec![]);
     }
     if depth == Depth::Whole {
-        subs = whole_subs(tools, work, movie, &subs)?;
+        subs = whole_subs(tools, work, movie, &subs, stop)?;
     }
     let have = held_faces(tools, work, movie);
     Ok(subs
@@ -115,6 +117,7 @@ fn whole_subs(
     work: &Path,
     movie: &Path,
     subs: &[(u64, String)],
+    stop: &dyn Fn() -> bool,
 ) -> Result<Vec<(u64, String)>, String> {
     let mark = crate::cover::poster_image::unique();
     let files: Vec<_> = subs
@@ -132,9 +135,12 @@ fn whole_subs(
         a.push(f.path());
         a
     }));
-    let out = run_tool_timeout(tools, "mkvextract", &args, READ_ALL)?;
-    if !tool_succeeded("mkvextract", &out.status) {
-        return Err("ดึงซับจากหนังมาหาชื่อฟอนต์ไม่ได้".into());
+    let from = Instant::now();
+    let enough = || stop() || from.elapsed() > READ_ALL;
+    match run_live(tools, "mkvextract", &args, &enough, &mut |_| {})? {
+        Run::Done(status, _) if tool_succeeded("mkvextract", &status) => {}
+        Run::Cancelled => return Err("หยุดหาฟอนต์ของซับก่อนอ่านจบ".into()),
+        Run::Done(..) => return Err("ดึงซับจากหนังมาหาชื่อฟอนต์ไม่ได้".into()),
     }
     files
         .iter()
@@ -160,7 +166,24 @@ pub async fn remux_fonts(
     .map_err(|e| e.to_string())?
 }
 
-/// ฟอนต์ที่ขาดของซับในหนังที่เปิดอยู่ · หน้าจอถามสองรอบ หัวซับก่อนแล้วค่อยทั้งไฟล์
+/// ตัวหาฟอนต์ของหนังที่เปิดอยู่ มีได้ทีละตัว · เปิดเรื่องใหม่แล้วตัวเก่าหยุด
+/// เดิมเปิดไล่ดูห้าเรื่อง ตัวอ่านทั้งเรื่องห้าตัวแย่งหัวอ่านดิสก์กัน (BUGS ข้อ 1526)
+#[derive(Default)]
+struct Hunt(Mutex<Option<Arc<AtomicBool>>>);
+
+static HUNT: Hunt = Hunt(Mutex::new(None));
+
+impl Hunt {
+    /// ตัวใหม่เริ่ม ตัวเก่าหยุด · None คือเปิดเรื่องใหม่แต่ยังไม่ต้องอ่านทั้งเรื่อง
+    fn start(&self, stop: Option<Arc<AtomicBool>>) {
+        let old = std::mem::replace(&mut *self.0.lock_or_recover(), stop);
+        if let Some(old) = old {
+            old.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+/// ฟอนต์ที่ขาดของซับในหนังที่เปิดอยู่ · หน้าจอถามสองรอบ หัวซับก่อนแล้วค่อยทั้งไฟล์ · กดรวมระหว่างนั้น ตัวอ่านหลีกทางให้
 #[tauri::command]
 pub async fn merge_film_fonts(
     app: AppHandle,
@@ -170,8 +193,15 @@ pub async fn merge_film_fonts(
     tauri::async_runtime::spawn_blocking(move || {
         let (tools, work) = tools_of(&app)?;
         std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        let depth = if whole { Depth::Whole } else { Depth::Header };
-        film_fonts(&tools, &work, Path::new(&movie), &[], depth)
+        let film = Path::new(&movie);
+        if !whole {
+            HUNT.start(None);
+            return film_fonts(&tools, &work, film, &[], Depth::Header, &|| false);
+        }
+        let (_open, stop) = crate::app::reading::side_job(&movie, "กำลังหาฟอนต์ของซับ");
+        HUNT.start(Some(stop.clone()));
+        let stop = || stop.load(Ordering::SeqCst);
+        film_fonts(&tools, &work, film, &[], Depth::Whole, &stop)
     })
     .await
     .map_err(|e| e.to_string())?

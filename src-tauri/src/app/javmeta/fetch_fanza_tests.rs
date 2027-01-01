@@ -116,3 +116,50 @@ fn not_sold_names_codes_only_when_some_were_tried() {
     let tried = ["ssis00001", "ssis001"].map(String::from);
     assert!(not_sold(&tried).ends_with("ลองรหัส ssis00001 ssis001"));
 }
+
+/// ช่องทางใหม่ล่ม ต้องไปใช้กุญแจ ไม่ไล่รหัสที่เหลือ · ไม่มีเรื่องในช่องทางใหม่ก็ใช้กุญแจ (BUGS ข้อ 1526)
+#[test]
+fn the_key_is_used_when_the_new_way_is_down() {
+    let film = |site: &str| JavMeta {
+        source: site.into(),
+        ..Default::default()
+    };
+    let asked = std::cell::RefCell::new(vec![]);
+    let first = || vec!["a".to_string(), "b".into()];
+    let more = |tried: &[String]| {
+        assert_eq!(tried, ["a", "b"]);
+        vec!["c".to_string()]
+    };
+    let by_key = || Ok(film("กุญแจ"));
+    let down = |cid: &str| {
+        asked.borrow_mut().push(cid.to_string());
+        Err("ล่ม".to_string())
+    };
+    let none = |cid: &str| {
+        asked.borrow_mut().push(cid.to_string());
+        Ok(None)
+    };
+    let source = |r: Result<JavMeta, String>| r.map(|m| m.source);
+    assert_eq!(
+        source(any_way(&first(), &more, &down, Some(&by_key))),
+        Ok("กุญแจ".into())
+    );
+    assert_eq!(asked.take(), ["a"], "ล่มแล้วไม่ไล่รหัสต่อ");
+    assert_eq!(
+        source(any_way(&first(), &more, &down, None)),
+        Err("ล่ม".into())
+    );
+    asked.take();
+    assert_eq!(
+        source(any_way(&first(), &more, &none, Some(&by_key))),
+        Ok("กุญแจ".into())
+    );
+    assert_eq!(asked.take(), ["a", "b", "c"]);
+    let why = any_way(&first(), &more, &none, None).unwrap_err();
+    assert!(why.contains("a b c"), "{why}");
+    let found = |cid: &str| Ok((cid == "c").then(|| film("ใหม่")));
+    assert_eq!(
+        source(any_way(&first(), &more, &found, None)),
+        Ok("ใหม่".into())
+    );
+}

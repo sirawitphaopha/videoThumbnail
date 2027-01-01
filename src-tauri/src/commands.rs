@@ -324,6 +324,7 @@ macro_rules! handlers {
             app::javmeta::rename_history::jav_rename_undo_count,
             app::javmeta::prefix::jav_prefix_list,
             app::javmeta::prefix::jav_prefix_learn_folder,
+            app::javmeta::prefix::jav_prefix_forget,
             app::javmeta::covers::jav_cover_prepare,
             app::javmeta::covers_local::jav_cover_prepare_local,
             app::javmeta::covers::jav_cover_list,

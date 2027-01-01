@@ -72,6 +72,8 @@ export type AvState = {
   fontExtra: FontFile[];
   /** ไฟล์ฟอนต์ที่ผู้ใช้เอาติ๊กออก ไม่ฝัง */
   fontOff: string[];
+  /** ตัวหาฟอนต์ที่เปลี่ยนกลางบรรทัดยังอ่านซับทั้งเรื่องอยู่ หรืออ่านไม่จบ · null คือครบแล้วหรือไม่มีซับ ASS */
+  fontHunt: "reading" | "cut" | null;
   /** วิธี รวมเข้าไฟล์หนัง จับคู่ไว้ หรือแยกออกจากหนัง · เก็บที่นี่ เปลี่ยนเมนูแล้วกลับมายังเป็นวิธีเดิม (BUGS ข้อ 9 กับ 35) */
   method: "merge" | "pair" | "extract";
   /** ชิ้นที่ติ๊กไว้จะแยก ชื่อแบบ audio:2 text:1 attachment:1 menu:1 (ชนิดกับลำดับในชนิดเดียวกันตาม MediaInfo) · เปิดหนังเรื่องใหม่แล้วล้าง */
@@ -93,6 +95,7 @@ const START: AvState = {
   runMovie: null,
   fontExtra: [],
   fontOff: [],
+  fontHunt: null,
   method: "merge",
   xPick: [],
   xRaw: [],

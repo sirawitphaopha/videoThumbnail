@@ -56,19 +56,23 @@ fn push_back(site: &str, d: Duration) {
 /// ข้อความผิดพลาดนี้คือเว็บกันหรือบอกให้ช้าลงไหม · คืนเวลาที่ควรพัก
 /// ดูเฉพาะรูปแบบสถานะ HTTP จริง (returned error: 429 · error: 403 · http 429) · เดิม contains("403") จับรหัสหนัง SSIS-403 หรือ FC2-PPV-4290001 แล้วพักฟรี (Gemini ชี้ BUGS ข้อ 533)
 pub fn backoff_for(err: &str) -> Option<Duration> {
-    let low = err.to_ascii_lowercase();
-    let status = |code: &str| {
-        ["error: ", "http ", "http/1.1 ", "http/2 ", "status "]
-            .iter()
-            .any(|p| low.contains(&format!("{p}{code}")))
-    };
-    if status("429") {
-        Some(Duration::from_secs(10))
-    } else if status("403") {
-        Some(Duration::from_secs(5))
-    } else {
-        None
+    match http_status(err)? {
+        429 => Some(Duration::from_secs(10)),
+        403 => Some(Duration::from_secs(5)),
+        _ => None,
     }
+}
+
+/// สถานะ HTTP ในข้อความผิดพลาด · เลขลอย ๆ ในรหัสหนังหรือชื่อเรื่องไม่นับ
+pub(super) fn http_status(err: &str) -> Option<u16> {
+    let low = err.to_ascii_lowercase();
+    ["error: ", "http ", "http/1.1 ", "http/2 ", "status "]
+        .iter()
+        .flat_map(|lead| low.split(lead).skip(1))
+        .find_map(|rest| {
+            let digits = rest.split(|c: char| !c.is_ascii_digit()).next()?;
+            (digits.len() == 3).then(|| digits.parse().ok()).flatten()
+        })
 }
 
 /// ยิงเว็บแบบหน่วง · โดน 403 หรือ 429 พักแล้วลองใหม่หนึ่งรอบ

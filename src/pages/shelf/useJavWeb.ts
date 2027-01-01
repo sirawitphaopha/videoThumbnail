@@ -97,8 +97,10 @@ export function useJavWeb(p: JavWebProps) {
           setPick(res);
           say({ kind: "ok", title: "จับข้อมูลในกรอบที่ลากแล้ว" });
         }
-      } catch {
-        /* รอรอบถัดไป */
+      } catch (e) {
+        // ผลของกรอบนั้นหายไปแล้ว ต้องลากใหม่ · เดิมเงียบแล้วรอต่อ ปุ่มค้างที่กำลังลากกรอบ (BUGS ข้อ 1526)
+        setSniping(false);
+        say({ kind: "bad", title: "อ่านข้อมูลในกรอบไม่ได้ ลากกรอบใหม่อีกครั้ง", detail: String(e) });
       }
     }, 300);
     return () => window.clearInterval(t);

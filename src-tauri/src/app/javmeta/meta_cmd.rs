@@ -6,13 +6,14 @@ use crate::media::javcode::Confidence;
 use crate::media::javname::{ParsedName, parse_name};
 
 /// แกะรหัสพร้อมป้ายเวอร์ชันกับเลขแผ่น (BUGS ข้อ 374) · ชื่อรูปปก FANZA สอนเลขค่ายให้ตารางเลขค่ายด้วย (ข้อ 373.1)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn jav_parse_code(
     app: AppHandle,
     store: State<'_, Arc<JavMetaStore>>,
     filename: &str,
 ) -> ParsedName {
-    read_name(&app, &store, filename)
+    prefix::learn_from_names(&app, [filename], prefix::Told::FilmName);
+    settle(parse_name(filename), &store)
 }
 
 /// แกะรหัสทั้งรายการในครั้งเดียว ผลเรียงตามชื่อที่ส่งมา · หน้าต่างดึงข้อมูลเดิมถามทีละชื่อ คลัง 1,833 เรื่องจอค้างสองวินาทีตอนเปิด (BUGS ข้อ 1424.1)
@@ -22,15 +23,9 @@ pub async fn jav_parse_codes(
     store: State<'_, Arc<JavMetaStore>>,
     filenames: Vec<String>,
 ) -> Result<Vec<ParsedName>, String> {
-    Ok(filenames
-        .iter()
-        .map(|name| read_name(&app, &store, name))
-        .collect())
-}
-
-fn read_name(app: &AppHandle, store: &JavMetaStore, filename: &str) -> ParsedName {
-    prefix::learn_from_name(app, filename, "ชื่อไฟล์");
-    settle(parse_name(filename), store)
+    let names = filenames.iter().map(String::as_str);
+    prefix::learn_from_names(&app, names.clone(), prefix::Told::FilmName);
+    Ok(names.map(|n| settle(parse_name(n), &store)).collect())
 }
 
 /// รหัสที่ไม่มีขีดเป็นการเดา · คำนำหน้าที่คลังมีอยู่แล้วเดาไม่ผิด ขึ้นว่าแม่นยำ (BUGS ข้อ 1396.8)

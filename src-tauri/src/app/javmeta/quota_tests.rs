@@ -33,3 +33,23 @@ fn message_says_when_to_come_back() {
     assert!(full(Duration::from_secs(61)).ends_with("ใน 2 นาที"));
     assert!(full(Duration::ZERO).ends_with("ใน 1 นาที"));
 }
+
+/// เน็ตหลุดสิบเรื่องติด โควตายังเต็ม · เว็บตอบว่าไม่มีเรื่องหลังค้นหา นับแค่ครั้งที่ตอบ (BUGS ข้อ 1526)
+#[test]
+fn only_what_the_site_answered_is_spent() {
+    use super::super::{fetch_net::NO_ANSWER, net_seen};
+    let quota = Mutex::new(Quota::new());
+    let left = || MAX - quota.lock().unwrap().asked.len();
+    for _ in 0..10 {
+        let out: Result<(), String> = with(&quota, || Err(NO_ANSWER.into()));
+        assert_eq!(out, Err(NO_ANSWER.to_string()));
+    }
+    assert_eq!(left(), MAX);
+    let _ = with(&quota, || {
+        net_seen::note(&Ok(()));
+        Err::<(), _>("ไม่มีเรื่องนี้".to_string())
+    });
+    assert_eq!(left(), MAX - 1);
+    let _ = with(&quota, || Ok(()));
+    assert_eq!(left(), MAX - 3);
+}

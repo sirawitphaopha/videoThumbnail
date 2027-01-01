@@ -128,7 +128,7 @@ impl Ask {
 
     /// FANZA ช่องทางใหม่ ลองรหัสภายในทีละตัว เติมศูนย์ → ตารางเลขค่าย → r18.dev บอก (BUGS ข้อ 941)
     fn fanza_new(&self) -> Result<JavMeta, String> {
-        let mut tried = super::fetch_fanza::candidates(&self.code, &self.cids);
+        let first = super::fetch_fanza::candidates(&self.code, &self.cids);
         let ask = |cid: &str| -> Result<Option<JavMeta>, String> {
             let body = super::fetch_fanza::body_of(cid);
             let text = pace::call("FANZA", || {
@@ -142,23 +142,16 @@ impl Ask {
             .map_err(|e| super::fetch_fanza::net_hint(&e))?;
             super::fetch_fanza::parse(&text, &self.movie_id, &self.code)
         };
-        for cid in &tried {
-            if let Some(m) = ask(cid)? {
-                return Ok(m);
-            }
-        }
         // วิธีที่สาม ให้ r18.dev บอกรหัสภายใน · เก็บไว้ให้ Jav321 ใช้ต่อด้วย
-        let r18 = self.r18_content_id();
-        for cid in super::fetch_fanza::from_r18(&r18, &tried) {
-            if let Some(m) = ask(&cid)? {
-                return Ok(m);
-            }
-            tried.push(cid);
-        }
-        if !self.fanza_key.0.is_empty() && !self.fanza_key.1.is_empty() {
-            return self.fanza();
-        }
-        Err(super::fetch_fanza::not_sold(&tried))
+        let more = |tried: &[String]| super::fetch_fanza::from_r18(&self.r18_content_id(), tried);
+        let by_key = || self.fanza();
+        let has_key = !self.fanza_key.0.is_empty() && !self.fanza_key.1.is_empty();
+        super::fetch_fanza::any_way(
+            &first,
+            &more,
+            &ask,
+            has_key.then_some(&by_key as super::fetch_fanza::ByKey),
+        )
     }
 
     /// รหัสภายในที่ r18.dev บอกเมื่อถามด้วยรหัสบนกล่อง · จำไว้ใน r18_cid ถามครั้งเดียว · ไม่มีคืนค่าว่าง
@@ -203,7 +196,7 @@ impl Ask {
         let url = format!("https://r18.dev/videos/vod/movies/detail/-/combined={cid}/json");
         let text = pace::call("r18.dev", || http_get(&url, &self.proxy))?;
         let m = r18_checked(&text, &self.movie_id, &self.code)?;
-        prefix::learn_from_name(&self.app, &format!("{cid}pl.jpg"), "ผลดึงจาก r18.dev");
+        prefix::learn_cid(&self.app, cid, prefix::Told::R18);
         Ok(m)
     }
 
@@ -303,16 +296,46 @@ impl<'a> Steps<'a> {
 /// ผลของเว็บหนึ่งกับหน้าเว็บที่โหลดได้
 type Asked = (Result<JavMeta, String>, Option<Page>);
 
+/// ผลของทุกเว็บที่ถามในรอบเดียว
+#[derive(Default)]
+pub(super) struct Round {
+    pub got: Vec<JavMeta>,
+    pub asked: Vec<AskedSite>,
+    pub errs: Vec<String>,
+    pub pages: BTreeMap<String, Page>,
+}
+
+impl Round {
+    pub(super) fn add(&mut self, site: &str, (out, page): Asked) {
+        let mut seen = AskedSite {
+            site: site.to_string(),
+            ..Default::default()
+        };
+        match out {
+            Ok(m) => {
+                seen.cover = m.cover_url.starts_with("http")
+                    || m.covers.iter().any(|c| c.url.starts_with("http"));
+                if let Some(p) = page {
+                    self.pages.insert(m.source.clone(), p);
+                }
+                self.got.push(m);
+            }
+            Err(e) => {
+                self.errs.push(format!("{site}: {e}"));
+                seen.err = e;
+            }
+        }
+        self.asked.push(seen);
+    }
+}
+
 /// ถามทุกเว็บพร้อมกัน · Jav321 รอรหัสภายในจาก FANZA หรือ r18.dev จึงถามรอบหลัง · ผลเรียงตามลำดับเว็บเดิม ตัวรวมผลเลือกเว็บต่อช่องตามค่าตั้งเหมือนเดิม
 /// (พี่กันเคาะ "การดึงข้อมูลจากเว็บ เราดึงพร้อมกันทุกเว็บก็ได้นี่นา" BUGS ข้อ 941 · แยกจาก jav_fetch_one ที่ยาวเกิน 200 บรรทัด)
 pub(super) fn ask_parallel(
     sources: &[(&'static str, Run<'_>)],
     steps: &mut Steps<'_>,
-    errs: &mut Vec<String>,
-    pages: &mut BTreeMap<String, Page>,
-) -> (Vec<JavMeta>, Vec<AskedSite>) {
-    let mut got: Vec<JavMeta> = vec![];
-    let mut asked: Vec<AskedSite> = vec![];
+    round: &mut Round,
+) {
     let (late, early): (Vec<_>, Vec<_>) = sources
         .iter()
         .enumerate()
@@ -344,29 +367,10 @@ pub(super) fn ask_parallel(
         results.extend(out);
     }
     results.sort_by_key(|r| r.0);
-    for (_, name, (r, page), secs) in results {
+    for (_, name, out, secs) in results {
         steps.done(name, secs);
-        let mut seen = super::AskedSite {
-            site: name.to_string(),
-            ..Default::default()
-        };
-        match r {
-            Ok(m) => {
-                seen.cover = m.cover_url.starts_with("http")
-                    || m.covers.iter().any(|c| c.url.starts_with("http"));
-                if let Some(p) = page {
-                    pages.insert(m.source.clone(), p);
-                }
-                got.push(m);
-            }
-            Err(e) => {
-                errs.push(format!("{name}: {e}"));
-                seen.err = e;
-            }
-        }
-        asked.push(seen);
+        round.add(name, out);
     }
-    (got, asked)
 }
 
 /// หาปกความละเอียดสูงแทนปกเดิม ใบแรกที่เจอเป็นปกหลัก ที่เหลือเป็นตัวเลือก (BUGS ข้อ 475.4 738 · fetch_hires.rs)
@@ -381,27 +385,29 @@ pub(super) fn add_hires(
         .chain(m.covers.iter().map(|c| c.url.as_str()))
         .collect();
     let found = fetch_hires::hires_covers(&ask.code, &known, &ask.proxy, skip, collect);
-    // เก็บทุกที่ที่มี จึงถามครบทั้งสามที่ · ไม่เก็บ หยุดที่แรกที่เจอ บอกเฉพาะที่เจอ
-    for site in ["FANZA รูปใหญ่", "XCITY", "av-channel"] {
-        let cover = found.iter().any(|(s, _)| *s == site);
-        let off = skip
-            .iter()
-            .any(|s| s == site || site.strip_suffix(" รูปใหญ่") == Some(s.as_str()));
-        if cover || (collect && !off) {
+    // เก็บทุกที่ที่มี จึงถามครบทั้งสามที่ · ไม่เก็บ หยุดที่แรกที่เจอ บอกเฉพาะที่เจอกับที่ถามไม่ได้
+    for (site, out) in &found {
+        let cover = matches!(out, Ok(Some(_)));
+        if cover || collect || out.is_err() {
             asked.push(AskedSite {
-                site: site.to_string(),
+                site: (*site).to_string(),
                 cover,
-                ..Default::default()
+                err: out.as_ref().err().cloned().unwrap_or_default(),
             });
         }
     }
-    if let Some((site, url)) = found.first() {
-        m.source = format!("{} + ปกจาก {site}", m.source);
-        m.cover_url.clone_from(url);
+    let mut covers = found
+        .into_iter()
+        .filter_map(|(site, out)| {
+            Some(CoverSrc {
+                site: site.to_string(),
+                url: out.ok()??,
+            })
+        })
+        .peekable();
+    if let Some(best) = covers.peek() {
+        m.source = format!("{} + ปกจาก {}", m.source, best.site);
+        m.cover_url.clone_from(&best.url);
     }
-    m.covers
-        .extend(found.into_iter().map(|(site, url)| CoverSrc {
-            site: site.to_string(),
-            url,
-        }));
+    m.covers.extend(covers);
 }

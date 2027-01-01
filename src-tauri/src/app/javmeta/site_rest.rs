@@ -45,15 +45,24 @@ impl Board {
             .filter(|d| !d.is_zero())
     }
 
-    /// จดผลของเว็บหนึ่งที่เริ่มถามตอน `start` และจบตอน `now`
-    pub(super) fn note(&mut self, site: &str, start: Instant, now: Instant, err: Option<&str>) {
+    /// จดผลของเว็บหนึ่งที่เริ่มถามตอน `start` และจบตอน `now` · `replied` เว็บตอบอย่างน้อยหนึ่งครั้ง (net_seen.rs)
+    /// โปรแกรมปฏิเสธเอง เช่นโควตาหมดหรืออ่านรหัสไม่ออก ไม่บอกอะไรเรื่องเน็ต ไม่จด (BUGS ข้อ 1526)
+    pub(super) fn note(
+        &mut self,
+        site: &str,
+        (start, now): (Instant, Instant),
+        err: Option<&str>,
+        replied: bool,
+    ) {
         let human = err.is_some_and(|e| e.contains(ASKS_HUMAN));
-        let silent = err.is_some_and(|e| e.contains(NO_ANSWER) || e.contains(NO_HOST));
-        if human || !silent {
+        let silent = !replied && err.is_some_and(|e| e.contains(NO_ANSWER) || e.contains(NO_HOST));
+        if human || replied {
             self.answered = Some(now);
         }
         if !human && !silent {
-            self.misses.remove(site);
+            if replied {
+                self.misses.remove(site);
+            }
             return;
         }
         // เงียบทุกเว็บคือเน็ตของเครื่อง ไม่ใช่เว็บนี้
@@ -84,12 +93,12 @@ pub(super) fn ask<T>(site: &str, run: impl FnOnce() -> Result<T, String>) -> Res
         let mins = left.as_secs().div_ceil(60).max(1);
         return Err(format!("พักเว็บนี้ไว้ เมื่อครู่ถามไม่ได้ ถามได้อีกใน {mins} นาที"));
     }
-    let out = run();
+    let (out, replies) = super::net_seen::count(run);
     BOARD.lock_or_recover().note(
         site,
-        start,
-        Instant::now(),
+        (start, Instant::now()),
         out.as_ref().err().map(String::as_str),
+        replies > 0,
     );
     out
 }

@@ -6,17 +6,19 @@ import { CardIcon, Phr } from "../../components/ui";
 import { pickFonts } from "../../lib/api";
 import { fmtSize } from "../../lib/format";
 import { kb } from "../../lib/popup";
-import { setAv } from "../../lib/avJob";
+import { setAv, useAv } from "../../lib/avJob";
 import { IcFile } from "../../components/icons";
 import { BUSY, baseName } from "./parts";
 import type { AvCtx } from "./avCtx";
+import { huntSay } from "./fontHunt";
 
 export default function FontsCard({ pg }: { pg: AvCtx }) {
   const { addFonts, fontBytes, fontFiles, fontRows, method, offIn, output, working } = pg;
+  const hunting = huntSay(useAv().fontHunt);
   return (
     <>
       {/* ฟอนต์ของซับ ASS (พี่กันสั่ง 8 พ.ย. 2569 "พวกซับ ass มันต้องฝังฟ้อนด้วยนี่นา") · ขึ้นเมื่อเพิ่มซับ ASS ที่เรียกฟอนต์ */}
-      {fontRows.length > 0 &&
+      {(fontRows.length > 0 || hunting) &&
         offIn(
           method !== "merge",
           <div className="card" data-fonts>
@@ -31,6 +33,11 @@ export default function FontsCard({ pg }: { pg: AvCtx }) {
                 ซับ ASS บอกแค่ชื่อฟอนต์ จึงฝังไฟล์ฟอนต์ไปกับไฟล์ใหม่ด้วย เครื่องอื่นหรือทีวีที่ไม่มีฟอนต์นี้จะเห็นซับหน้าตาเดิม และภาษาไทยไม่เป็นกล่อง
               </Phr>
             </div>
+            {hunting && (
+              <div className="small" data-font-hunt>
+                <Phr>{hunting}</Phr>
+              </div>
+            )}
             {fontRows.map((r) => {
               const state = r.inMovie ? "inmovie" : !r.file ? "missing" : r.on ? "on" : "off";
               const where =

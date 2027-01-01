@@ -31,8 +31,9 @@ use crate::cover::rename::{self, RenameProblem};
 
 // ---------------------------------------------------------------- ที่เก็บสถานะของหน้า
 
+#[derive(Clone)]
 struct Source {
-    img: RgbImage,
+    img: Arc<RgbImage>,
 }
 
 #[derive(Default)]
@@ -99,6 +100,8 @@ pub struct MovieInfo {
     path: String,
     name: String,
     ext: String,
+    /// เปลี่ยนแค่รูปแนบได้ ไม่ต้องห่อใหม่ · ดูข้างในไฟล์ด้วย ไม่ใช่แค่นามสกุล
+    takes_cover: bool,
     size: u64,
     duration: Option<f64>,
     width: u64,
@@ -147,6 +150,7 @@ pub async fn poster_inspect(app: AppHandle, path: String) -> Result<MovieInfo, S
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default(),
             ext,
+            takes_cover: takes_cover(&p),
             size,
             duration: duration_of(&j),
             width: v["width"].as_u64().unwrap_or(0),
@@ -222,7 +226,7 @@ use apply_cover::{ApplyJob, replace_cover};
 mod apply_new;
 mod attached;
 mod precheck;
-pub(crate) use precheck::{mp4_refusal, new_target, target_problem};
+pub(crate) use precheck::{mp4_refusal, new_target, takes_cover, target_problem};
 /// แผนแก้ไฟล์แนบ (AUDIT-2026-12-12 ข้อ 81) กับปกเดิมที่เก็บไว้ (ข้อ 77)
 mod cover_plan;
 mod folder;
@@ -258,4 +262,4 @@ mod cover_plan_tests;
 mod oldcover_tests;
 
 /// ภาพปกที่วาดไว้แล้ว ค่าครอป ภาพ ขนาด และธง (clippy type_complexity BUGS ข้อ 500.7)
-type Rendered = Option<(Geometry, RgbImage, (u32, u32), bool)>;
+type Rendered = Option<(Geometry, Arc<RgbImage>, (u32, u32), bool)>;

@@ -261,7 +261,7 @@ pub struct RemoveResult {
 }
 
 /// ปุ่มยกเลิกในแถวที่ยืนยันแล้ว · เอาปกออก แถวกลับไปรอยืนยันพร้อมรูปเดิม
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_unsave(
     app: AppHandle,
     store: State<'_, Arc<LinkStore>>,
@@ -313,7 +313,7 @@ pub fn link_unsave(
 }
 
 /// ปุ่มเอาปกออกบนชั้นวาง
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_remove(
     app: AppHandle,
     store: State<'_, Arc<LinkStore>>,
@@ -391,7 +391,7 @@ pub async fn link_open_row(app: AppHandle, id: String) -> Result<LinkReply, Stri
 }
 
 /// เรื่องที่มีสองปก เลือกปกที่แสดง · file ปกในไฟล์ · linked ปกจับคู่
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_cover_pick(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,

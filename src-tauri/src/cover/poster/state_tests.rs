@@ -2,9 +2,7 @@
 use super::*;
 
 fn img(v: u8) -> Source {
-    Source {
-        img: RgbImage::from_pixel(2, 3, image::Rgb([v, v, v])),
-    }
+    Source::new(RgbImage::from_pixel(2, 3, image::Rgb([v, v, v])))
 }
 
 /// มีรูปที่กดใช้ เปิดรูปใหม่แล้วยกเลิก ต้องได้รูปเดิม ไบต์เดิม และภาพตัวอย่างเดิมคืน
@@ -141,4 +139,48 @@ fn propedit_not_cut_and_flag_released() {
         body.contains("Running::take(&st.running)") && !body.contains("st.running.store(false"),
         "{body}"
     );
+}
+
+/// กดล้างรูปหรือเปิดรูปใหม่ระหว่างทำรูป ต้องไม่ต้องรอ และผลของรูปเก่าต้องไม่ค้างในช่อง (BUGS ข้อ 1526)
+#[test]
+fn drawing_never_holds_the_picture() {
+    let geo = Geometry::default();
+    for merge in [false, true] {
+        let st = PosterState::default();
+        *st.slots(merge).0.lock().unwrap() = Some(img(7));
+        let drawn = st
+            .draw(merge, &geo, false, |src, _, _| {
+                let (source, rendered) = st.slots(merge);
+                assert!(source.try_lock().is_ok() && rendered.try_lock().is_ok());
+                st.clear(merge);
+                (src.clone(), (2, 3))
+            })
+            .unwrap();
+        assert!(st.slots(merge).1.lock().unwrap().is_none(), "ล้างไปแล้ว");
+        assert!(!st.still_open(merge, &drawn.from));
+        assert!(st.draw(merge, &geo, false, pi::render).is_err());
+    }
+}
+
+/// ค่าเดิมไม่ทำซ้ำ ค่าเปลี่ยนหรือรูปเปลี่ยนทำใหม่
+#[test]
+fn a_picture_is_drawn_once_for_the_same_settings() {
+    let st = PosterState::default();
+    let made = std::cell::Cell::new(0);
+    let draw = |shrink: bool| {
+        st.draw(false, &Geometry::default(), shrink, |src, _, _| {
+            made.set(made.get() + 1);
+            (src.clone(), (2, 3))
+        })
+        .unwrap()
+    };
+    st.open_source(img(1));
+    draw(false);
+    draw(false);
+    assert_eq!(made.get(), 1);
+    draw(true);
+    assert_eq!(made.get(), 2);
+    st.open_source(img(9));
+    assert_eq!(draw(true).img.get_pixel(0, 0).0, [9, 9, 9]);
+    assert_eq!(made.get(), 3);
 }

@@ -2,24 +2,17 @@
 //! เนื้อเดิมไม่แก้ นอกจากอ่านช่องความยาว · ห้ามใช้ unsafe / unwrap / expect
 
 use super::JavMeta;
-use super::fetch_html::{attr_value, between, extract_anchors, push_actress, strip_tags};
-use super::fields::minutes_of;
+use super::fetch_html::{
+    attr_value, between, extract_anchors, not_a_film, push_actress, strip_tags,
+};
+use super::fields::{minutes_of, without_code};
 
 /// แกะหน้าข้อมูลหนังของ JavBus (`https://www.javbus.com/{CODE}`) เป็น `JavMeta`
-pub fn parse_javbus_detail(
-    html: &str,
-    movie_id: &str,
-    fallback_code: &str,
-) -> Result<JavMeta, String> {
+pub fn parse_javbus_detail(html: &str, movie_id: &str) -> Result<JavMeta, String> {
     let title_raw = between(html, "<h3>", "</h3>")
         .map(strip_tags)
         .unwrap_or_default();
-    let mut code = fallback_code.trim().to_ascii_uppercase();
-    let title_orig = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
-        title_raw[code.len()..].trim().to_string()
-    } else {
-        title_raw
-    };
+    let mut code = String::new();
 
     let cover_url = html
         .find("bigImage")
@@ -80,9 +73,7 @@ pub fn parse_javbus_detail(
         let txt = strip_tags(line);
         if txt.contains("識別碼:") || txt.contains("ID:") {
             let c = value(&txt).to_ascii_uppercase();
-            if !c.is_empty() {
-                code = c;
-            }
+            set(&mut code, c);
         } else if txt.contains("長度:") || txt.contains("Length:") {
             // JavBus บอกความยาวเป็น 120分鐘 (AUDIT-2026-12-12 ข้อ 70)
             set(&mut runtime, minutes_of(&value(&txt)));
@@ -154,6 +145,13 @@ pub fn parse_javbus_detail(
         }
         srest = &after[end + 6..];
     }
+
+    // หน้าที่ไม่บอกรหัสไม่ใช่หน้าของหนัง เว็บพาไปหน้าอื่นเมื่อไม่มีเรื่องที่ขอ
+    // เดิมเติมรหัสที่ขอลงไปเอง ชื่อหน้ากับป้ายของเว็บกลายเป็นชื่อหนังและปก แล้วจำไว้ถาวร (BUGS ข้อ 1526)
+    if code.trim().is_empty() {
+        return Err(not_a_film("JavBus"));
+    }
+    let title_orig = without_code(&title_raw, &code);
 
     if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
         return Err("แกะข้อมูลจากหน้า JavBus ไม่สำเร็จ".into());

@@ -119,3 +119,22 @@ fn same_size_but_different_bytes_are_both_kept() {
     let d = Dir::new(&[("ABC-001.jpg", "aaaa"), ("ABC-001-c1.jpg", "aaab")]);
     assert!(settle(&d.0, "ABC-001", &mut CoverRec::default(), &Outside::of("")).is_empty());
 }
+
+/// ไฟล์ตัวเลือกชื่อตามเนื้อรูปกับแบบเก่าตามลำดับ นับเป็นของเรื่องนี้ทั้งคู่ (BUGS ข้อ 1526)
+#[test]
+fn both_ways_of_naming_a_cover_are_known() {
+    let of = |tail: &str| rank(&format!("ABC-001{tail}"), "ABC-001");
+    assert_eq!(
+        (of("-c12.jpg"), of("-c-0123456789ab.webp")),
+        (Some(2), Some(2))
+    );
+    for other in [
+        "-c-0123.jpg",
+        "-c-0123456789xy.jpg",
+        "-c.jpg",
+        "-c.99-1.new",
+        "-cx.jpg",
+    ] {
+        assert_eq!(of(other), None, "{other}");
+    }
+}

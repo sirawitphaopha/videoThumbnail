@@ -14,6 +14,7 @@ use tauri::{AppHandle, Emitter};
 use crate::app::actlog;
 
 use super::fetch::cache_dir;
+use super::fetch_net::{NO_ANSWER, NO_HOST};
 use super::{JavMeta, jsonfile};
 
 /// เว็บกับรหัสตัวอย่างที่เว็บนั้นควรมี · FANZA ต้องมีกุญแจ ไม่มีกุญแจผลเป็น ข้าม
@@ -85,23 +86,23 @@ fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(cache_dir(app)?.join(HEALTH))
 }
 
-/// จัดข้อความผิดพลาดเป็นสถานะ
+/// จัดข้อความผิดพลาดเป็นสถานะ · เลขสถานะอ่านที่เดียวกับตัวหน่วง (pace::http_status)
+/// เดิมหาเลข 403 ลอย ๆ รหัส HEYDOUGA-4030-1594 จึงขึ้นว่าโดนเว็บกันทุกครั้งที่ไม่ได้ ไม่ว่าเพราะอะไร (BUGS ข้อ 1526)
 pub(crate) fn classify(err: &str) -> &'static str {
     let e = err.to_ascii_lowercase();
+    let status = super::pace::http_status(err);
     if err.contains("ไม่ได้ลองเว็บ") || err.contains("ไม่ได้ใส่กุญแจ")
     {
         "skip"
-    } else if err.contains("หาเว็บปลายทางไม่เจอ") || e.contains("timed out")
-    {
+    } else if err.contains(NO_HOST) || err.contains(NO_ANSWER) || e.contains("timed out") {
         // ข้อความ DNS พ่วงคำว่า Cloudflare (DNS ของ Cloudflare) ต้องเช็กก่อนกลุ่มโดนบล็อก
         "down"
-    } else if e.contains("403")
+    } else if matches!(status, Some(403 | 429))
         || e.contains("cloudflare")
         || err.contains("บล็อก")
         || err.contains("ด่าน")
         || e.contains("just a moment")
         // ถามถี่เกิน (429) หรือขึ้นข้อสอบกันบอต นับเป็นเว็บกันเครื่องเรา ไม่ใช่เว็บล่ม (Gemini รอบสอง BUGS ข้อ 584.239)
-        || e.contains("429")
         || e.contains("too many requests")
         || e.contains("captcha")
     {
@@ -109,7 +110,7 @@ pub(crate) fn classify(err: &str) -> &'static str {
     } else if err.contains("ไม่มีเรื่อง")
         || err.contains("ไม่พบ")
         || err.contains("ไม่มีข้อมูล")
-        || e.contains("404")
+        || status == Some(404)
         || err.contains("ส่งเรื่องอื่นมา")
     {
         "notfound"

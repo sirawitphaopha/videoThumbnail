@@ -64,6 +64,27 @@ pub fn year_of(date: &str) -> String {
     }
 }
 
+/// ตัดรหัสหนังที่เว็บเขียนนำหน้าชื่อเรื่อง
+pub(super) fn without_code(title: &str, code: &str) -> String {
+    let title = title.trim();
+    let rest = title
+        .get(..code.len())
+        .filter(|head| !code.is_empty() && head.eq_ignore_ascii_case(code))
+        .and_then(|_| title.get(code.len()..));
+    rest.unwrap_or(title).trim().to_string()
+}
+
+/// ชื่อเรื่องลงช่องไหน (ญี่ปุ่น, อังกฤษ) · มีอักษรญี่ปุ่นเป็นชื่อญี่ปุ่น นอกนั้นเป็นชื่ออังกฤษ
+/// หน้า /en/ ของ JavLibrary เขียนชื่ออังกฤษ เดิมอ่านจากหน้าต่างเว็บแล้วไปทับช่องชื่อญี่ปุ่น ช่องอังกฤษว่าง (BUGS ข้อ 588.2 1526)
+pub(super) fn by_language(title: String) -> (String, String) {
+    let japanese = |c| matches!(c, '\u{3040}'..='\u{30FF}' | '\u{4E00}'..='\u{9FFF}');
+    if title.chars().any(japanese) {
+        (title, String::new())
+    } else {
+        (String::new(), title)
+    }
+}
+
 #[cfg(test)]
 #[path = "fields_tests.rs"]
 mod tests;

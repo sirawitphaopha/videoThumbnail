@@ -150,7 +150,7 @@ pub async fn link_images(app: AppHandle) -> Result<Vec<LinkImage>, String> {
 }
 
 /// เพิ่มโฟลเดอร์รูปหรือรูปทีละรูป · ลากมาหลายอย่างปนกันได้ · ไฟล์ที่ไม่ใช่รูปไม่รับ บอกกลับ
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_add_images(
     app: AppHandle,
     store: State<'_, Arc<LinkStore>>,
@@ -192,7 +192,7 @@ pub fn link_add_images(
 }
 
 /// เอาโฟลเดอร์รูปหรือรูปออกจากกระดาน · รูปในเครื่องไม่ถูกแตะ
-#[tauri::command]
+#[tauri::command(async)]
 pub fn link_remove_images(
     store: State<'_, Arc<LinkStore>>,
     lib: State<'_, Arc<LibraryStore>>,

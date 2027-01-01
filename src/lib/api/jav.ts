@@ -318,6 +318,8 @@ export const javApi = {
   cacheClear: () => call<number>("jav_cache_clear"),
   cacheInfo: () => call<{ files: number; bytes: number }>("jav_cache_info"),
   prefixList: () => call<PrefixRow[]>("jav_prefix_list"),
+  /** ลบเลขค่ายที่จำผิด · ชื่อไฟล์เดิมสอนกลับมาไม่ได้อีก */
+  prefixForget: (label: string) => call<void>("jav_prefix_forget", { label }),
   prefixLearnFolder: (folder: string) =>
     call<{ files: number; learned: string[] }>("jav_prefix_learn_folder", { folder }),
   coverPrepare: (

@@ -124,16 +124,14 @@ const mg = rd(J + "merge.rs"),
     rd("src-tauri/src/app/store_defaults.rs") +
     rd("src-tauri/src/app/store_clean.rs");
 check(
-  "ข้อ 72 ตัวดึงไล่ทุกเว็บที่ลองได้ รวมผลด้วย merge::merge และหยุดเมื่อช่องที่ต้องการครบ",
-  has(fe, "merge::need_more(&got, &prio, fill && !quick,") &&
+  "ข้อ 72 ตัวดึงถามทุกเว็บที่ลองได้ รวมผลด้วย merge::merge",
+  has(fe, "fetch_sources::ask_parallel(") &&
     has(fe, "merge::merge(&got, &prio)") &&
     !has(fe, 'return Ok(m);\n            }\n            Err(e) => errs.push(format!("MGStage'),
 );
 check(
-  "ข้อ 72 ค่าตั้ง jav_field_priority กับ jav_fill_missing (ตั้งต้นเปิด) และกรองช่องหรือเว็บที่ไม่รู้จัก",
-  has(st, "pub jav_field_priority:") &&
-    has(st, "jav_fill_missing: true,") &&
-    has(st, "merge::clean_priority(&self.jav_field_priority)"),
+  "ข้อ 72 ค่าตั้ง jav_field_priority และกรองช่องหรือเว็บที่ไม่รู้จัก",
+  has(st, "pub jav_field_priority:") && has(st, "merge::clean_priority(&self.jav_field_priority)"),
 );
 const sj = rd("src/pages/settings/SetJavFields.tsx");
 const fieldsRs =

@@ -255,7 +255,7 @@ pub fn move_no_replace(old: &Path, new: &Path) -> Result<(), RenameProblem> {
 }
 
 /// เช็กชื่อตอนพิมพ์ · ไม่มีปัญหา = None · ชื่อเหมือนเดิมก็ None (บันทึกแล้วแค่ปิดช่องพิมพ์)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn check_rename(
     lib: State<'_, Arc<LibraryStore>>,
     id: &str,
@@ -336,7 +336,7 @@ pub struct Renamed {
     left: Vec<Left>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn rename_movie(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,

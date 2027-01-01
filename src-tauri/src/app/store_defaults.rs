@@ -68,7 +68,6 @@ impl Default for Settings {
             jav_scope_override: Default::default(),
             jav_cover_folders: vec![],
             jav_field_priority: Default::default(),
-            jav_fill_missing: true,
             jav_web_tab_per_job: true,
             jav_name_reader: "ts4".into(),
             jav_actor_thumbs: true,

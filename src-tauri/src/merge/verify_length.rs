@@ -2,6 +2,7 @@
 //! ความยาวของทั้งไฟล์คือแทร็กที่ยาวที่สุด เสียงแทร็กที่สองขาดกลางเรื่องแล้วทั้งไฟล์ยังยาวเท่าเดิม
 use super::*;
 use crate::app::streams::stated;
+use crate::media::check::start_time;
 
 /// ขาดเกินนี้ถึงนับ เฟรมสุดท้ายของเสียงแต่ละชนิดยาวไม่เท่ากัน
 const SLACK: f64 = 1.0;
@@ -37,11 +38,21 @@ pub(super) fn cut_short(tools: &Path, file: &Path, kept: &[&Track], ff: &Value) 
             continue;
         }
         let delay = t.delay as f64 / 1000.0;
-        let Some(source_end) = real_end(tools, Path::new(&t.src), from, want) else {
+        // เวลาในไฟล์อัดจากทีวีเริ่มที่หลักพันวินาทีได้ ตัวรวมเลื่อนให้เริ่มใกล้ศูนย์ เทียบเป็นเวลานับจากต้นเรื่อง
+        // เดิมเทียบเวลาดิบ ไฟล์ใหม่ที่ครบถูกลบทิ้ง (BUGS ข้อ 1526)
+        let (old_start, new_start) = (
+            start_time(tools, Path::new(&t.src)),
+            start_time(tools, file),
+        );
+        let Some(raw) = real_end(tools, Path::new(&t.src), from, old_start + want) else {
             continue;
         };
+        let source_end = raw - old_start;
         let nth = new["index"].as_u64().unwrap_or(i as u64);
-        let new_end = real_end(tools, file, nth, source_end + delay).unwrap_or(0.0);
+        // ไฟล์ใหม่ที่ไม่ถูกเลื่อน (MKV ที่เริ่มกลางเรื่องอยู่แล้ว) หักเท่าต้นทาง ไม่หักเกิน
+        let kept_start = new_start.min(old_start).max(0.0);
+        let new_end = real_end(tools, file, nth, kept_start + source_end + delay)
+            .map_or(0.0, |end| end - kept_start);
         if new_end + SLACK < source_end + delay {
             why.push(format!(
                 "แทร็กที่ {} {}จบที่ {new_end:.2} วินาที ต้นทางจบที่ {:.2} วินาที",

@@ -168,7 +168,10 @@ export default function SetAdult({ pg, tabs }: { pg: SetOpen; tabs: React.ReactN
         <div className="setrow">
           <div className="lbl">
             <span>Proxy (ไม่บังคับ)</span>
-            <span className="small">ใช้กรณีบางแหล่งจำกัดโซน IP ญี่ปุ่น เช่น http://127.0.0.1:7890</span>
+            <span className="small">
+              ใช้กรณีบางแหล่งจำกัดโซน IP ญี่ปุ่น เช่น http://127.0.0.1:7890 ใช้ทั้งตัวดึงข้อมูลและหน้าต่างเว็บ
+              เปลี่ยนค่าแล้วปิดหน้าต่างเว็บที่เปิดค้างอยู่ก่อนเปิดใหม่
+            </span>
           </div>
           <SetText
             width={FIELD_W}

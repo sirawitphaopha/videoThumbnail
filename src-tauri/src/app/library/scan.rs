@@ -380,6 +380,10 @@ pub fn scan_core(
             }
         }
     }
+    // ปกข้างหนังที่ย้ายไปพร้อมหนัง จดที่อยู่ใหม่ให้ ไม่งั้นเปลี่ยนหรือเอาปกออกไม่ได้ (BUGS ข้อ 1526)
+    for m in movies.iter_mut().filter(|m| !m.missing) {
+        crate::cover::link::follow_beside(m);
+    }
     for f in folders.iter_mut().filter(|f| !f.ok) {
         f.count = movies.iter().filter(|m| m.root == f.path).count();
     }

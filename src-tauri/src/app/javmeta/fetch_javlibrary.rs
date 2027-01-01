@@ -3,9 +3,9 @@
 //! ตามด้วย Mochino Yogi กับ Shitara Yuuhi (BUGS ข้อ 395 พี่กันส่งภาพ) · ห้ามใช้ unsafe / unwrap / expect
 
 use super::fetch_html::{
-    attr_value, between, extract_anchors, norm_code, push_actress, strip_tags,
+    attr_value, between, extract_anchors, norm_code, not_a_film, push_actress, strip_tags,
 };
-use super::fields::{minutes_of, rating10};
+use super::fields::{by_language, minutes_of, rating10, without_code};
 use super::{Actress, JavMeta};
 
 /// ตำแหน่งชิ้นชื่ออื่นตัวแรก · id="alias…" แบบหน้าจริง หรือ class="alias" แบบเดิม
@@ -102,11 +102,7 @@ pub fn parse_javlibrary_search(html: &str, code: &str) -> Option<String> {
 }
 
 /// แกะหน้าข้อมูลหนังของ JavLibrary (`https://www.javlibrary.com/en/?v=...`) เป็น `JavMeta`
-pub fn parse_javlibrary_detail(
-    html: &str,
-    movie_id: &str,
-    fallback_code: &str,
-) -> Result<JavMeta, String> {
+pub fn parse_javlibrary_detail(html: &str, movie_id: &str) -> Result<JavMeta, String> {
     if !html.contains("video_title") && !html.contains("video_id") {
         return Err("ไม่พบข้อมูลหนังในหน้า JavLibrary".into());
     }
@@ -116,24 +112,15 @@ pub fn parse_javlibrary_detail(
     let code = between(html, "id=\"video_id\"", "</tr>")
         .and_then(|s| between(s, "class=\"text\">", "</td>"))
         .map(strip_tags)
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| fallback_code.trim().to_ascii_uppercase())
+        .unwrap_or_default()
         .to_ascii_uppercase();
-    let title = if !code.is_empty() && title_raw.to_ascii_uppercase().starts_with(&code) {
-        title_raw[code.len()..].trim().to_string()
-    } else {
-        title_raw
-    };
-    // ชื่อเรื่องมีอักษรญี่ปุ่นเข้าช่องชื่อญี่ปุ่น ไม่มีเข้าช่องชื่ออังกฤษ · หน้า /en/ เคยใส่ชื่ออังกฤษในช่องญี่ปุ่น ช่องอังกฤษว่างเสมอ
-    // ตัวแบ่งชื่อติดกันจากชื่อเรื่องอังกฤษ (split_from_title) จึงใช้ข้อมูล JavLibrary ไม่ได้ (Gemini ชุดแรก BUGS ข้อ 588.2)
-    let ja = title
-        .chars()
-        .any(|c| matches!(c, '\u{3040}'..='\u{30FF}' | '\u{4E00}'..='\u{9FFF}'));
-    let (title_orig, title_en) = if ja {
-        (title, String::new())
-    } else {
-        (String::new(), title)
-    };
+    // หน้าที่ไม่บอกรหัสไม่ใช่หน้าของหนัง เว็บพาไปหน้าอื่นเมื่อไม่มีเรื่องที่ขอ
+    // เดิมเติมรหัสที่ขอลงไปเอง ชื่อหน้ากับป้ายของเว็บกลายเป็นชื่อหนังและปก แล้วจำไว้ถาวร (BUGS ข้อ 1526)
+    if code.trim().is_empty() {
+        return Err(not_a_film("JavLibrary"));
+    }
+    let title = without_code(&title_raw, &code);
+    let (title_orig, title_en) = by_language(title);
     // ไล่ทุกที่ที่เจอชื่อนี้ เอาแท็กแรกที่มี src · #video_jacket_img ใน <style> <script> ไม่หลอกให้ได้ปกว่าง (Gemini ชี้ BUGS ข้อ 556)
     let cover_url = html
         .match_indices("video_jacket_img")

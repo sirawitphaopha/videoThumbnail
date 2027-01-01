@@ -4,14 +4,15 @@
 //! จึงโหลดทุกรูปมาเทียบไบต์ด้วย sha256 · ไบต์เหมือนกันทุกตัวรวมเป็นตัวเลือกเดียว รวมชื่อเว็บ · ต่างกันแม้ไบต์เดียวแสดงแยก
 //! ตัวชี้ตัวเลือกใช้ sha256 16 ตัวแรก ดึงซ้ำลำดับเปลี่ยนก็ยังชี้ถูก · ห้ามใช้ unsafe / unwrap / expect
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::covers_img::watermark_of;
-use super::covers_url::fetch_image;
 use super::jacket::{Look, look_at};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -128,36 +129,49 @@ fn cand_of(site: &str, url: &str, path: &str) -> Option<CoverCand> {
     })
 }
 
-/// โหลดทุกรูปที่ยังไม่มีไฟล์ไว้ที่ <dir>/<key>-c<ลำดับ>.<นามสกุล> แล้วรวมไฟล์ที่เหมือนกันเป๊ะ · โหลดไม่ได้ข้ามไป
-pub fn build(dir: &Path, key: &str, inputs: &[CandInput], proxy: &str) -> Vec<CoverCand> {
-    let mut items: Vec<CoverCand> = vec![];
+/// เอารูปจากลิงก์มาลงไฟล์ที่บอก · ไม่ใช่ปกจริงได้ None
+pub(super) type Load<'a> = &'a dyn Fn(&str, &Path) -> Result<Option<(u32, u32)>, String>;
+
+/// เก็บรูปของลิงก์หนึ่งเป็นไฟล์ที่ชื่อมาจากเนื้อรูป <key>-c-<sha 12 ตัว>.<นามสกุล> คืนที่อยู่ · ไม่ได้รูปคืน None
+/// เดิมตั้งชื่อตามลำดับในรายการ ดึงซ้ำหรือรายการเปลี่ยน รูปของอีกเว็บลงไฟล์เดียวกัน ใบที่เลือกและจับคู่ไว้กลายเป็นคนละรูป (BUGS ข้อ 1526)
+fn fetch_one(dir: &Path, key: &str, url: &str, load: Load) -> Option<String> {
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let tmp = dir.join(format!("{key}-c.{}-{n}.new", std::process::id()));
+    let sha = load(url, &tmp)
+        .ok()
+        .flatten()
+        .and_then(|_| fs::read(&tmp).ok())
+        .map(|b| sha_hex(&b));
+    let Some(sha) = sha else {
+        let _ = fs::remove_file(&tmp);
+        return None;
+    };
+    let to = dir.join(format!("{key}-c-{}.{}", &sha[..12], ext_of(url)));
+    // ชื่อนี้มีแล้วคือรูปเดียวกันทุกไบต์ ไม่แตะของเดิม
+    if to.is_file() || fs::rename(&tmp, &to).is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    to.is_file().then(|| to.to_string_lossy().to_string())
+}
+
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+/// เอารูปที่ยังไม่มีไฟล์มาให้ครบ แล้วรวมไฟล์ที่เหมือนกันเป๊ะ · โหลดไม่ได้ข้ามไป
+/// ไฟล์ซ้ำกับปกหลักไม่ลบตรงนี้ covers_same.rs ลบให้หลังดูแล้วว่าไม่มีใครใช้
+pub(super) fn build(dir: &Path, key: &str, inputs: &[CandInput], load: Load) -> Vec<CoverCand> {
     // ลิงก์ที่โหลดได้แล้ว ใช้ไฟล์เดิม ไม่โหลดซ้ำ (Gemini ชี้ BUGS ข้อ 542)
-    let mut got: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for (i, inp) in inputs.iter().enumerate() {
-        let (path, fresh) = match &inp.path {
-            Some(p) => (p.clone(), false),
-            None => match got.get(&inp.url) {
-                Some(p) => (p.clone(), false),
-                None => {
-                    let dest = dir.join(format!("{key}-c{i}.{}", ext_of(&inp.url)));
-                    match fetch_image(&inp.url, &dest, proxy, true) {
-                        Ok(Some(_)) => (dest.to_string_lossy().to_string(), true),
-                        _ => continue,
-                    }
-                }
+    let mut got: HashMap<&str, String> = HashMap::new();
+    let mut items: Vec<CoverCand> = vec![];
+    for inp in inputs {
+        let path = match (&inp.path, got.get(inp.url.as_str())) {
+            (Some(p), _) | (None, Some(p)) => p.clone(),
+            (None, None) => match fetch_one(dir, key, &inp.url, load) {
+                Some(p) => p,
+                None => continue,
             },
         };
-        if fresh {
-            got.insert(inp.url.clone(), path.clone());
-        }
-        if let Some(c) = cand_of(&inp.site, &inp.url, &path) {
-            // ไฟล์ที่เพิ่งโหลดเองแล้วไบต์ซ้ำกับตัวที่มี ลบทิ้ง ไม่ค้างไฟล์ซ้ำ · ไฟล์ที่ผู้เรียกส่งมาไม่ลบ
-            if fresh && items.iter().any(|x| x.id == c.id) {
-                let _ = fs::remove_file(&path);
-                got.remove(&inp.url);
-            }
-            items.push(c);
-        }
+        got.insert(&inp.url, path.clone());
+        items.extend(cand_of(&inp.site, &inp.url, &path));
     }
     let mut cands = group(items);
     fill_looks(&mut cands);

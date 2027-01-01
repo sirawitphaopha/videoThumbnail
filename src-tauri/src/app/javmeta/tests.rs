@@ -241,9 +241,7 @@ fn parse_javdb_and_mgstage_fixtures() {
             </nav>
         </div>
     "#;
-    let jm = parse_javdb_detail(detail, "m3", "HEZ-945")
-        .ok()
-        .unwrap_or_default();
+    let jm = parse_javdb_detail(detail, "m3").ok().unwrap_or_default();
     assert_eq!(jm.code, "HEZ-945");
     assert_eq!(jm.title_orig, "夫が単身赴任中 & テスト");
     assert_eq!(jm.release_date, "2026-12-11");
@@ -265,13 +263,12 @@ fn parse_javdb_and_mgstage_fixtures() {
             <tr><th>出演：</th><td><a href="/a">八掛うみ</a></td></tr>
             <tr><th>メーカー：</th><td><a href="/m">プレステージ</a></td></tr>
             <tr><th>レーベル：</th><td><a href="/l">ABSOLUTELY WONDERFUL</a></td></tr>
+            <tr><th>品番：</th><td>ABW-312</td></tr>
             <tr><th>配信開始日：</th><td>2024/01/15</td></tr>
             <tr><th>ジャンル：</th><td><a href="/g1">単体作品</a><a href="/g2">美少女</a></td></tr>
         </table>
     "#;
-    let mm = parse_mgstage_detail(mgs, "m4", "ABW-312")
-        .ok()
-        .unwrap_or_default();
+    let mm = parse_mgstage_detail(mgs, "m4").ok().unwrap_or_default();
     assert_eq!(mm.code, "ABW-312");
     assert_eq!(mm.title_orig, "プレステージ作品");
     assert_eq!(mm.studio, "プレステージ");
@@ -293,9 +290,7 @@ fn parse_javdb_and_mgstage_fixtures() {
             <div class="star-name"><a href="/star/1">葵つかさ</a></div>
         </div>
     "#;
-    let jbm = parse_javbus_detail(jb, "m5", "SSIS-001")
-        .ok()
-        .unwrap_or_default();
+    let jbm = parse_javbus_detail(jb, "m5").ok().unwrap_or_default();
     assert_eq!(jbm.code, "SSIS-001");
     assert_eq!(jbm.title_orig, "夜明けの部屋");
     assert_eq!(jbm.studio, "S1 NO.1 STYLE");
@@ -321,9 +316,7 @@ fn parse_javdb_and_mgstage_fixtures() {
         <div id="video_genres"><table><tr><td class="text"><span class="genre"><a href="#">Drama</a></span></td></tr></table></div>
         <div id="video_cast"><table><tr><td class="text"><span class="star"><a href="#">Aoi Tsukasa</a></span></td></tr></table></div>
     "##;
-    let jlm = parse_javlibrary_detail(jl, "m6", "SSIS-001")
-        .ok()
-        .unwrap_or_default();
+    let jlm = parse_javlibrary_detail(jl, "m6").ok().unwrap_or_default();
     assert_eq!(jlm.code, "SSIS-001");
     // ชื่อเรื่องหน้าอังกฤษเข้าช่องชื่ออังกฤษ ช่องญี่ปุ่นว่าง (Gemini ชุดแรก BUGS ข้อ 588.2)
     assert_eq!(
@@ -333,9 +326,7 @@ fn parse_javdb_and_mgstage_fixtures() {
     let ja = jl
         .replace("SSIS-001 Quiet Room", "SSIS-001 静かな部屋")
         .replace("Aoi Tsukasa", "Satō Shiori");
-    let jam = parse_javlibrary_detail(&ja, "m7", "SSIS-001")
-        .ok()
-        .unwrap_or_default();
+    let jam = parse_javlibrary_detail(&ja, "m7").ok().unwrap_or_default();
     assert_eq!(
         (jam.title_orig.as_str(), jam.title_en.as_str()),
         ("静かな部屋", ""),
@@ -374,14 +365,13 @@ fn parse_javdb_and_mgstage_fixtures() {
 fn javlibrary_cast_reads_aliases() {
     let jl = r##"
         <div id="video_title"><h3 class="post-title text"><a href="#">NHDTC-272 Train</a></h3></div>
+        <div id="video_id"><table><tr><td class="text">NHDTC-272</td></tr></table></div>
         <div id="video_cast"><table><tr><td class="text">
           <span id="cast1" class="cast"><span class="star"><a href="vl_star.php?s=a" rel="tag">Mizuki Mei</a></span> <span id="f1" class="icn_favstar"></span></span>
           <span id="cast2" class="cast"><span class="star"><a href="vl_star.php?s=b" rel="tag">Kurimiya Futaba</a></span> <span id="alias1" class="alias">Mochino Yogi</span> <span id="alias2" class="alias">(Shitara Yuuhi)</span> <span id="f2" class="icn_favstar"></span></span>
         </td></tr></table></div>
     "##;
-    let m = parse_javlibrary_detail(jl, "m7", "NHDTC-272")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_javlibrary_detail(jl, "m7").ok().unwrap_or_default();
     assert_eq!(m.actresses.len(), 2);
     assert_eq!(m.actresses[0].name, "Mizuki Mei");
     assert!(m.actresses[0].aliases.is_empty());
@@ -397,12 +387,11 @@ fn javlibrary_cast_reads_aliases() {
 fn javlibrary_real_page_aliases_by_id() {
     let jl = r##"
         <div id="video_title"><h3 class="post-title text"><a href="#">SDDE-484 Outpatient Clinic</a></h3></div>
+        <div id="video_id"><table><tr><td class="text">SDDE-484</td></tr></table></div>
         <div id="video_cast" class="item"><table><tbody><tr><td class="header">Cast:</td>
         <td class="text"><span id="cast162" class="cast"><span class="star"><a href="vl_star.php?s=ariq" rel="tag">Shino Megumi</a></span> <span id="alias47523">(Aoi Shino)</span> <span id="star_ariq" class="icn_favstar" title="Add this star to my favorite list."></span></span><span id="cast34583" class="cast"><span class="star"><a href="vl_star.php?s=ayevi" rel="tag">Kurose Mei</a></span> <span id="alias49156">(Kazama Mei)</span> <span id="star_ayevi" class="icn_favstar" title="Add this star to my favorite list."></span></span><span id="cast35512" class="cast"><span class="star"><a href="vl_star.php?s=azefu" rel="tag">Mukai Ai</a></span> <span id="star_azefu" class="icn_favstar" title="Add this star to my favorite list."></span></span></td></tr></tbody></table></div>
     "##;
-    let m = parse_javlibrary_detail(jl, "m8", "SDDE-484")
-        .ok()
-        .unwrap_or_default();
+    let m = parse_javlibrary_detail(jl, "m8").ok().unwrap_or_default();
     let got: Vec<(String, Vec<String>)> = m
         .actresses
         .iter()
@@ -489,9 +478,7 @@ fn r18_wrong_movie_rejected_and_javdb_cover_in_column() {
             </nav>
         </div>
     "#;
-    let jm = parse_javdb_detail(detail, "m", "ABF-387")
-        .ok()
-        .unwrap_or_default();
+    let jm = parse_javdb_detail(detail, "m").ok().unwrap_or_default();
     assert_eq!(
         jm.cover_url, "https://c0.jdbstatic.com/covers/ab/AbCd.jpg",
         "เดิมได้ลิงก์ว่างเพราะหยุดที่ div"

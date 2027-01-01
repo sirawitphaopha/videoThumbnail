@@ -32,6 +32,15 @@ export default function PrefixTable({
       setLearning(false);
     }
   };
+  const forget = async (label: string) => {
+    try {
+      await javApi.prefixForget(label);
+      toast({ kind: "ok", title: `ลบเลขค่ายของ ${label} แล้ว`, detail: "ดึงข้อมูลเรื่องของค่ายนี้สำเร็จเมื่อไหร่ จะจดเลขที่ถูกให้ใหม่" });
+      onLearned();
+    } catch (e) {
+      toast({ kind: "bad", title: `ลบเลขค่ายของ ${label} ไม่ได้`, detail: String(e) });
+    }
+  };
   return (
     <>
       <div className="small" style={{ color: "var(--txt2)", marginBottom: 8 }}>
@@ -57,6 +66,7 @@ export default function PrefixTable({
             <th>ค่าย</th>
             <th>เลขค่าย</th>
             <th>เรียนมาจาก</th>
+            <th aria-label="ลบเลขที่จำผิด" />
           </tr>
         </thead>
         <tbody>
@@ -67,6 +77,19 @@ export default function PrefixTable({
               </td>
               <td>{r.prefix}</td>
               <td>{r.builtin ? `มากับโปรแกรม จาก ${r.source}` : r.source}</td>
+              <td>
+                {!r.builtin && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    title={`ลบเลขค่าย ${r.prefix} ของ ${r.label} ที่จำผิด`}
+                    onClick={() => void forget(r.label)}
+                    data-jprefix-forget={r.label}
+                  >
+                    ลบ
+                  </button>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

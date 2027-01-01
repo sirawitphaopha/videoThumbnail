@@ -11,7 +11,7 @@ use super::covers::{
     CoverRec, cand_inputs, chosen_path, dir_of, file_key, has_choice, label_of, now, read_all,
     save_rec,
 };
-use super::covers_cands::{CandInput, bigger, build as build_cands, ext_of};
+use super::covers_cands::{CandInput, CoverCand, bigger, build as build_cands};
 use super::covers_img::watermark_of;
 use super::covers_keep::{
     best_cand, is_manual, keep_frame, keep_manual, merge_ids, relink_if_new_file, set_frame,
@@ -56,13 +56,7 @@ impl Files<'_> {
     /// มีรูปในเครื่องคัดลอกแทนการโหลด ลิงก์ที่ไม่มีไฟล์ไม่ออกเน็ต (BUGS ข้อ 953.1)
     fn get(&self, url: &str, dest: &Path, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
         let tmp = dest.with_extension("new.jpg");
-        let r = match self.local {
-            Some(m) => match m.get(url) {
-                Some(src) => copy_image(src, &tmp, want_wide),
-                None => Err("ไม่มีรูปนี้ในเครื่อง".into()),
-            },
-            None => fetch_image(url, &tmp, self.proxy, want_wide),
-        };
+        let r = self.load(url, &tmp, want_wide);
         match &r {
             Ok(Some(_)) => {
                 let _ = fs::remove_file(dest);
@@ -75,23 +69,21 @@ impl Files<'_> {
         r
     }
 
-    /// ตัวเลือกปกจากทุกเว็บ · มีรูปในเครื่อง ใบที่มีไฟล์คัดลอกเข้าโฟลเดอร์ปก ใบที่ไม่มีตัดทิ้ง ตัวรวมตัวเลือกจะไม่ออกเน็ต
-    fn localize(&self, inputs: Vec<CandInput>) -> Vec<CandInput> {
-        let Some(m) = self.local else {
-            return inputs;
-        };
-        inputs
-            .into_iter()
-            .enumerate()
-            .filter_map(|(i, mut inp)| {
-                if inp.path.is_none() {
-                    let dest = self.path(&format!("-c{i}.{}", ext_of(&inp.url)));
-                    copy_image(m.get(&inp.url)?, &dest, true).ok().flatten()?;
-                    inp.path = Some(dest.to_string_lossy().to_string());
-                }
-                Some(inp)
-            })
-            .collect()
+    fn load(&self, url: &str, to: &Path, want_wide: bool) -> Result<Option<(u32, u32)>, String> {
+        match self.local {
+            Some(m) => match m.get(url) {
+                Some(src) => copy_image(src, to, want_wide),
+                None => Err("ไม่มีรูปนี้ในเครื่อง".into()),
+            },
+            None => fetch_image(url, to, self.proxy, want_wide),
+        }
+    }
+
+    /// ตัวเลือกปกจากทุกเว็บ
+    fn cands(&self, inputs: &[CandInput]) -> Vec<CoverCand> {
+        build_cands(self.dir, self.key, inputs, &|url, to| {
+            self.load(url, to, true)
+        })
     }
 }
 
@@ -150,42 +142,33 @@ fn load_dvd(
             {
                 dvd_ps = Some(p);
             }
-            prefix::learn_from_name(app, &format!("{cid}pl.jpg"), "ปกกล่องดีวีดีที่โหลดได้");
+            prefix::learn_cid(app, &cid, prefix::Told::BoxCover);
             break;
         }
     }
     (dvd_ps, dvd_url)
 }
 
-/// ปกจากเว็บอื่น ใช้เมื่อโหลดปกหลักกับปกกล่องดีวีดีไม่ได้ทั้งคู่
+/// ปกจากเว็บอื่น ใช้เมื่อโหลดปกหลักกับปกกล่องดีวีดีไม่ได้ทั้งคู่ · คืนทุกใบที่โหลดได้ ขั้นรวมตัวเลือกไม่ต้องโหลดซ้ำ
 fn load_other(
     files: &Files,
     cover_url: &str,
     covers: &[CoverSrc],
     rec: &mut CoverRec,
     notes: &mut Vec<String>,
-) {
+) -> Vec<CoverCand> {
     // ปกหลักกับปกดีวีดีโหลดไม่ได้ทั้งคู่ ลองปกจากเว็บอื่นก่อนยอมแพ้ ใช้ตัวที่ใหญ่ที่สุดที่ไม่มีลายน้ำเป็นปกฉบับดาวน์โหลด (Gemini ชี้ BUGS ข้อ 547)
-    if covers
+    let others: Vec<CoverSrc> = covers
         .iter()
-        .any(|c| c.url.starts_with("http") && c.url != cover_url)
-    {
-        let others: Vec<CoverSrc> = covers
-            .iter()
-            .filter(|c| c.url != cover_url)
-            .cloned()
-            .collect();
-        let cands = build_cands(
-            files.dir,
-            files.key,
-            &files.localize(cand_inputs("", &others, None, "", None)),
-            files.proxy,
-        );
-        if let Some(c) = bigger(&cands, (0, 0), false).or_else(|| cands.first()) {
-            rec.digital = Some(c.path.clone());
-            notes.push(format!("ปกหลักโหลดไม่ได้ ใช้ปกจาก {}", c.sites.join(" + ")));
-        }
+        .filter(|c| c.url != cover_url)
+        .cloned()
+        .collect();
+    let cands = files.cands(&cand_inputs("", &others, None, "", None));
+    if let Some(c) = bigger(&cands, (0, 0), false).or_else(|| cands.first()) {
+        rec.digital = Some(c.path.clone());
+        notes.push(format!("ปกหลักโหลดไม่ได้ ใช้ปกจาก {}", c.sites.join(" + ")));
     }
+    cands
 }
 
 /// ไม่ได้ปกสักใบ เคยมีปกคงของเดิม ไม่เคยมีจดเหตุผลไว้ให้ลองใหม่
@@ -260,6 +243,7 @@ fn collect_cands(
     cover_url: &str,
     covers: &[CoverSrc],
     dvd_url: &str,
+    others: &[CoverCand],
     rec: &mut CoverRec,
 ) {
     // ปกจากทุกเว็บเป็นตัวเลือก รูปใหญ่ก่อน รูปเล็ก แล้วลายน้ำ (BUGS ข้อ 476.1 758 760 · covers_cands.rs)
@@ -270,6 +254,14 @@ fn collect_cands(
         dvd_url,
         rec.dvd.as_deref(),
     );
+    if !others.is_empty() {
+        // ปกหลักโหลดไม่ได้ ใบที่ใช้เป็นของเว็บอื่น ไม่แปะชื่อเว็บของปกหลัก (BUGS ข้อ 1526)
+        inputs.retain(|i| i.url != cover_url);
+        for i in &mut inputs {
+            let had = others.iter().find(|c| c.urls.contains(&i.url));
+            i.path = i.path.take().or_else(|| had.map(|c| c.path.clone()));
+        }
+    }
     // ปกกล่องดีวีดีเป็นคนละภาพกับแบบดาวน์โหลด ใบใหญ่ที่ได้จากรอบถามเว็บเป็นของแบบดาวน์โหลด ต้องหาใบใหญ่ของกล่องดีวีดีเพิ่ม (BUGS ข้อ 785)
     if rec.between.as_ref().is_none_or(|b| b.verdict != "same")
         && let Some(url) = fanza_big(dvd_url).filter(|u| !covers.iter().any(|c| &c.url == u))
@@ -280,7 +272,7 @@ fn collect_cands(
             path: None,
         });
     }
-    rec.cands = build_cands(files.dir, files.key, &files.localize(inputs), files.proxy);
+    rec.cands = files.cands(&inputs);
     // ที่เก็บรูปใหญ่ของ FANZA บางเรื่องมีแค่รูปเล็ก ไม่เอาใบซ้ำ (BUGS ข้อ 769)
     rec.cands
         .retain(|c| c.w >= MIN_WIDTH || c.sites != [BIG_SITE]);
@@ -336,9 +328,11 @@ pub(super) fn prepare(
         cover: rec.dvd.is_some() || covers.iter().any(|c| c.url.contains("//pics.dmm.co.jp/")),
         err: String::new(),
     });
-    if rec.digital.is_none() && rec.dvd.is_none() {
-        load_other(&files, cover_url, covers, &mut rec, &mut notes);
-    }
+    let others = if rec.digital.is_none() && rec.dvd.is_none() {
+        load_other(&files, cover_url, covers, &mut rec, &mut notes)
+    } else {
+        vec![]
+    };
     if rec.digital.is_none() && rec.dvd.is_none() {
         return nothing_loaded(app, rec, old, np, &notes);
     }
@@ -349,7 +343,7 @@ pub(super) fn prepare(
         rec.between = Some(compare(&ia, &ib));
     }
     choose_kind(app, movie_id, cover_url, &mut rec);
-    collect_cands(&files, cover_url, covers, &dvd_url, &mut rec);
+    collect_cands(&files, cover_url, covers, &dvd_url, &others, &mut rec);
     // คนกดเลือกแบบปกไว้ (ยังไม่ยืนยันก็ตาม) คงแบบที่เลือก ก่อนคิดกรอบ กรอบจึงคิดจากรูปที่เลือก (BUGS ข้อ 476 ข้อเสนอ 5)
     if let Some(o) = old
         .as_ref()

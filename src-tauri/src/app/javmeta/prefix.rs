@@ -82,6 +82,97 @@ fn read(path: &Path) -> BTreeMap<String, Learned> {
     super::jsonfile::read_or_default(path)
 }
 
+/// ได้เลขค่ายมาจากไหน · เว็บยืนยันแล้ว หรือเดาจากชื่อไฟล์
+/// เดิมเชื่อเท่ากัน ชื่อไฟล์แปลกไฟล์เดียวทับเลขที่ถูก ทั้งค่ายถามเว็บด้วยรหัสผิดก่อนทุกครั้ง (BUGS ข้อ 1526)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Told {
+    FilmName,
+    CoverFolder,
+    R18,
+    BoxCover,
+}
+
+impl Told {
+    const fn words(self) -> &'static str {
+        match self {
+            Self::FilmName => "ชื่อไฟล์",
+            Self::CoverFolder => "โฟลเดอร์รูปปก",
+            Self::R18 => "ผลดึงจาก r18.dev",
+            Self::BoxCover => "ปกกล่องดีวีดีที่โหลดได้",
+        }
+    }
+    const fn proven(self) -> bool {
+        matches!(self, Self::R18 | Self::BoxCover)
+    }
+}
+
+/// ค่ายที่เจ้าของลบเลขที่จำผิดทิ้ง · จดไว้ว่าห้ามเดาจากชื่อไฟล์อีก เว็บยืนยันมาถึงจดใหม่
+const FORGOTTEN: &str = "ลบเอง";
+
+impl Learned {
+    fn proven(&self) -> bool {
+        [Told::R18, Told::BoxCover]
+            .iter()
+            .any(|f| f.words() == self.source)
+    }
+    /// ของที่รุ่นก่อนจำไว้จากชื่อไฟล์ เลขที่เป็นวันเดือนหรือปีไม่ใช้
+    fn usable(&self) -> bool {
+        self.proven() || (!self.prefix.is_empty() && !looks_like_date(&self.prefix))
+    }
+}
+
+/// เลขสี่หลักที่เป็นเดือนวันหรือปี คือวันที่โหลดหรือปีที่ออก ไม่ใช่เลขค่าย
+fn looks_like_date(prefix: &str) -> bool {
+    let year = prefix.len() == 4
+        && prefix
+            .parse::<u16>()
+            .is_ok_and(|y| (1980..2100).contains(&y));
+    year || is_month_day(prefix)
+}
+
+fn seed(label: &str) -> Option<&'static str> {
+    SEED.iter().find(|(l, _, _)| *l == label).map(|x| x.1)
+}
+
+/// เลขค่ายที่จะใช้จริง · เว็บยืนยันแล้ว → รายชื่อตั้งต้น → เดาจากชื่อไฟล์
+fn best(map: &BTreeMap<String, Learned>, label: &str) -> Option<String> {
+    let mine = map.get(label).filter(|l| l.usable());
+    mine.filter(|l| l.proven())
+        .map(|l| l.prefix.clone())
+        .or_else(|| seed(label).map(Into::into))
+        .or_else(|| mine.map(|l| l.prefix.clone()))
+}
+
+/// จดของใหม่ลงตาราง คืนรายการที่จด "ค่าย เลข" · ที่เดาจากชื่อไฟล์จดได้เฉพาะค่ายที่ยังไม่รู้
+fn take_in(
+    map: &mut BTreeMap<String, Learned>,
+    items: &BTreeMap<String, String>,
+    from: Told,
+) -> Vec<String> {
+    let mut learned = vec![];
+    for (label, prefix) in items {
+        let up = label.to_ascii_uppercase();
+        if up.is_empty() || prefix.is_empty() {
+            continue;
+        }
+        let known = best(map, &up);
+        let forgotten = map.get(&up).is_some_and(|l| l.source == FORGOTTEN);
+        if known.as_ref() == Some(prefix) || (!from.proven() && (known.is_some() || forgotten)) {
+            continue;
+        }
+        learned.push(format!("{up} {prefix}"));
+        map.insert(
+            up,
+            Learned {
+                prefix: prefix.clone(),
+                source: from.words().into(),
+                at: chrono_now(),
+            },
+        );
+    }
+    learned
+}
+
 /// แยกเลขค่ายจากรหัสภายใน 1start00608 → (START, "1") · h_346rebd01086 → (REBD, "h_346") · ไม่มีเลขค่ายคืน None
 pub fn prefix_of_cid(cid: &str) -> Option<(String, String)> {
     let low = to_halfwidth(cid).trim().to_ascii_lowercase();
@@ -133,68 +224,31 @@ pub(crate) fn cid_of_cover_name(filename: &str) -> Option<String> {
     (!body.is_empty()).then(|| body.to_string())
 }
 
-/// เลขค่ายของค่ายนี้ · ที่เรียนในเครื่องชนะรายชื่อตั้งต้น
+/// เลขค่ายของค่ายนี้
 pub fn lookup(app: &AppHandle, label: &str) -> Option<String> {
-    let up = label.to_ascii_uppercase();
-    if let Some(p) = file_of(app)
-        && let Some(l) = read(&p).get(&up)
-    {
-        return Some(l.prefix.clone());
-    }
-    SEED.iter()
-        .find(|(l, _, _)| *l == up)
-        .map(|(_, p, _)| p.to_string())
-}
-
-/// จดเลขค่าย · ตรงกับที่รู้อยู่แล้วไม่จดซ้ำ · คืน true เมื่อเป็นค่ายใหม่หรือเลขเปลี่ยน
-pub fn learn(app: &AppHandle, label: &str, prefix: &str, source: &str) -> bool {
-    !learn_many(
-        app,
-        &BTreeMap::from([(label.to_string(), prefix.to_string())]),
-        source,
-    )
-    .is_empty()
+    let learned = file_of(app).map(|p| read(&p)).unwrap_or_default();
+    best(&learned, &label.to_ascii_uppercase())
 }
 
 /// จดเลขค่ายหลายค่ายในการเขียนไฟล์ครั้งเดียว · เช็กค่าเดิมใต้ล็อกเดียวกับที่เขียน สองงานพร้อมกันไม่จดซ้ำ (Gemini ชี้ BUGS ข้อ 534) · คืนรายการที่จดใหม่ "ค่าย เลข"
-fn learn_many(app: &AppHandle, items: &BTreeMap<String, String>, source: &str) -> Vec<String> {
-    let Some(path) = file_of(app) else {
+/// ไม่มีอะไรใหม่ไม่เขียนไฟล์ · เดิมเปิดชั้นวางทีไรเขียนไฟล์เดิมซ้ำเป็นร้อยครั้ง สำเนาสำรองถูกทับด้วยของเดียวกันจนหมดความหมาย (BUGS ข้อ 1526)
+fn learn_many(app: &AppHandle, items: &BTreeMap<String, String>, from: Told) -> Vec<String> {
+    let Some(path) = file_of(app).filter(|_| !items.is_empty()) else {
         return vec![];
     };
     let _one = LOCK.lock_or_recover();
     let mut learned: Vec<String> = vec![];
     // บันทึกแบบปลอดภัย อ่านของเดิมไม่ได้ไม่ทับ (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
-    let ok = super::jsonfile::update::<BTreeMap<String, Learned>>(&path, |map| {
-        for (label, prefix) in items {
-            let up = label.to_ascii_uppercase();
-            if up.is_empty() || prefix.is_empty() {
-                continue;
-            }
-            let known = map.get(&up).map(|l| l.prefix.clone()).or_else(|| {
-                SEED.iter()
-                    .find(|(l, _, _)| *l == up)
-                    .map(|(_, p, _)| p.to_string())
-            });
-            if known.as_deref() == Some(prefix.as_str()) {
-                continue;
-            }
-            map.insert(
-                up.clone(),
-                Learned {
-                    prefix: prefix.clone(),
-                    source: source.to_string(),
-                    at: chrono_now(),
-                },
-            );
-            learned.push(format!("{up} {prefix}"));
-        }
+    let ok = super::jsonfile::update_if::<BTreeMap<String, Learned>>(&path, |map| {
+        learned = take_in(map, items, from);
+        !learned.is_empty()
     })
     .is_ok();
     if !ok {
         return vec![];
     }
     for l in &learned {
-        actlog::note("เรียนเลขค่าย FANZA", &format!("{l} · จาก{source}"));
+        actlog::note("เรียนเลขค่าย FANZA", &format!("{l} · จาก{}", from.words()));
     }
     learned
 }
@@ -206,16 +260,33 @@ fn chrono_now() -> String {
     secs.to_string()
 }
 
-/// เลขค่ายที่ชื่อไฟล์นี้บอก · เลขสี่หลักที่เป็นเดือนวัน 1007mide472 คือวันที่โหลด ไม่ใช่เลขค่าย (BUGS ข้อ 1396.9)
+/// เลขค่ายที่ชื่อไฟล์นี้บอก · เลขสี่หลักที่เป็นเดือนวันหรือปี 1007mide472 2023abp123 ไม่ใช่เลขค่าย (BUGS ข้อ 1396.9 1526)
 fn prefix_of_name(filename: &str) -> Option<(String, String)> {
     cid_of_cover_name(filename)
         .and_then(|cid| prefix_of_cid(&cid))
-        .filter(|(_, prefix)| !is_month_day(prefix))
+        .filter(|(_, prefix)| !looks_like_date(prefix))
 }
 
-/// เรียนจากชื่อไฟล์ (รูปปก FANZA หรือไฟล์ที่ตั้งชื่อเป็นรหัสภายใน)
-pub fn learn_from_name(app: &AppHandle, filename: &str, source: &str) -> bool {
-    prefix_of_name(filename).is_some_and(|(label, prefix)| learn(app, &label, &prefix, source))
+/// เรียนจากรหัสภายในที่เว็บยืนยันแล้วว่ามีเรื่องนี้จริง
+pub fn learn_cid(app: &AppHandle, cid: &str, from: Told) {
+    learn_many(app, &prefix_of_cid(cid).into_iter().collect(), from);
+}
+
+/// เรียนจากชื่อไฟล์ทั้งรายการ เขียนไฟล์ไม่เกินหนึ่งครั้ง · ค่ายเดียวกันหลายเลข เอาเลขแรกที่เจอ
+pub fn learn_from_names<'a>(
+    app: &AppHandle,
+    names: impl IntoIterator<Item = &'a str>,
+    from: Told,
+) -> Vec<String> {
+    learn_many(app, &told_by(names), from)
+}
+
+fn told_by<'a>(names: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
+    for (label, prefix) in names.into_iter().filter_map(prefix_of_name) {
+        found.entry(label).or_insert(prefix);
+    }
+    found
 }
 
 /// รหัสภายในที่จะลองถามเว็บ เรียงจากน่าจะใช่ที่สุด · ใช้เลขค่ายที่รู้ แบบเลขครบ 5 หลักกับแบบเลขเดิม
@@ -260,7 +331,13 @@ pub fn jav_prefix_list(app: AppHandle) -> Vec<PrefixRow> {
             )
         })
         .collect();
-    for (l, x) in learned {
+    // ขึ้นเฉพาะเลขที่ใช้จริง ที่เดาแล้วแพ้รายชื่อตั้งต้นไม่ทับให้สับสน
+    let used: Vec<String> = learned
+        .iter()
+        .filter(|(l, x)| x.usable() && best(&learned, l).as_ref() == Some(&x.prefix))
+        .map(|(l, _)| l.clone())
+        .collect();
+    for (l, x) in learned.into_iter().filter(|(l, _)| used.contains(l)) {
         rows.insert(
             l.clone(),
             PrefixRow {
@@ -272,6 +349,29 @@ pub fn jav_prefix_list(app: AppHandle) -> Vec<PrefixRow> {
         );
     }
     rows.into_values().collect()
+}
+
+/// ลบเลขค่ายที่จำผิด · ค่ายที่มากับโปรแกรมกลับไปใช้เลขตั้งต้น ค่ายอื่นไม่เดาจากชื่อไฟล์อีก
+#[tauri::command(async)]
+pub fn jav_prefix_forget(app: AppHandle, label: &str) -> Result<(), String> {
+    let path = file_of(&app).ok_or("หาที่เก็บเลขค่ายไม่ได้")?;
+    let up = label.trim().to_ascii_uppercase();
+    let _one = LOCK.lock_or_recover();
+    super::jsonfile::update_if::<BTreeMap<String, Learned>>(&path, |map| forget(map, &up))?;
+    actlog::note("ลบเลขค่าย FANZA ที่จำไว้", &up);
+    Ok(())
+}
+
+fn forget(map: &mut BTreeMap<String, Learned>, label: &str) -> bool {
+    let Some(old) = map.get_mut(label) else {
+        return false;
+    };
+    *old = Learned {
+        prefix: String::new(),
+        source: FORGOTTEN.into(),
+        at: chrono_now(),
+    };
+    true
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -289,9 +389,8 @@ pub async fn jav_prefix_learn_folder(
 ) -> Result<LearnResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let rd = fs::read_dir(&folder).map_err(|e| format!("เปิดโฟลเดอร์ไม่ได้ {e}"))?;
-        let mut files = 0;
         // รวบทุกรูปก่อน แล้วเขียนไฟล์ครั้งเดียว (เดิมเขียนทีละรูป · Gemini ชี้ BUGS ข้อ 534)
-        let mut found: BTreeMap<String, String> = BTreeMap::new();
+        let mut names: Vec<String> = vec![];
         for e in rd.flatten() {
             let p = e.path();
             let ext = p
@@ -302,17 +401,10 @@ pub async fn jav_prefix_learn_folder(
             if !p.is_file() || !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp") {
                 continue;
             }
-            files += 1;
-            let name = p
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            if let Some((label, prefix)) = cid_of_cover_name(&name).and_then(|c| prefix_of_cid(&c))
-            {
-                found.entry(label).or_insert(prefix);
-            }
+            names.push(e.file_name().to_string_lossy().into_owned());
         }
-        let learned = learn_many(&app, &found, "โฟลเดอร์รูปปก");
+        let files = names.len();
+        let learned = learn_from_names(&app, names.iter().map(String::as_str), Told::CoverFolder);
         actlog::note(
             "เรียนเลขค่ายจากโฟลเดอร์",
             &format!("{folder} · รูป {files} ไฟล์ · ค่ายใหม่ {}", learned.len()),
@@ -324,55 +416,5 @@ pub async fn jav_prefix_learn_folder(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prefix_from_cids_and_cover_names() {
-        assert_eq!(
-            prefix_of_cid("1start00608"),
-            Some(("START".into(), "1".into()))
-        );
-        assert_eq!(
-            prefix_of_cid("118abf387"),
-            Some(("ABF".into(), "118".into()))
-        );
-        assert_eq!(
-            prefix_of_cid("h_346rebd01086"),
-            Some(("REBD".into(), "h_346".into()))
-        );
-        assert_eq!(
-            prefix_of_cid("n_707mbdd2202"),
-            Some(("MBDD".into(), "n_707".into()))
-        );
-        assert_eq!(prefix_of_cid("snos00145"), None, "ค่ายที่ไม่มีเลขค่าย");
-        assert_eq!(
-            cid_of_cover_name("1start290pl.jpg").as_deref(),
-            Some("1start290")
-        );
-        assert_eq!(
-            cid_of_cover_name("mida882pl (1).jpg").as_deref(),
-            Some("mida882")
-        );
-        assert_eq!(
-            cid_of_cover_name("ipzz942jp-3.jpg").as_deref(),
-            Some("ipzz942")
-        );
-        // วันที่โหลดติดหน้ารหัสไม่ใช่เลขค่าย เลขค่ายจริงยังเรียนได้
-        for name in ["1007mide472.mp4", "0826chn083.avi", "1231abp383FHD.mp4"] {
-            assert_eq!(prefix_of_name(name), None, "{name}");
-        }
-        assert_eq!(
-            prefix_of_name("1start290pl.jpg"),
-            Some(("START".into(), "1".into()))
-        );
-        // รายชื่อตั้งต้นไม่ซ้ำ และทุกเลขค่ายแยกกลับได้
-        for (l, p, _) in SEED {
-            assert_eq!(SEED.iter().filter(|(x, _, _)| x == l).count(), 1, "{l} ซ้ำ");
-            assert_eq!(
-                prefix_of_cid(&format!("{p}{}00123", l.to_ascii_lowercase())),
-                Some((l.to_string(), p.to_string()))
-            );
-        }
-    }
-}
+#[path = "prefix_tests.rs"]
+mod tests;

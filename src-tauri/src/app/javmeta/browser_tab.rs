@@ -3,16 +3,38 @@
 //! ห้ามใช้ unsafe / unwrap / expect
 
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Url, WebviewUrl, Window};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, Window};
 
 use crate::app::lock::LockExt;
-use crate::app::webview_args::WEBVIEW_ARGS;
+use crate::app::webview_args::with_proxy;
 
 use super::browser::{
     BAR_H, TABS, TabInfo, activate, logical_size, new_tab_at, profile_dir, update_tab,
 };
 use super::webview_js::{AD_BLOCK_JS, REGION_PREFIX, TITLE_PREFIX};
 use super::webview_title;
+
+/// ค่าที่แท็บชุดนี้เปิดด้วย · แท็บที่ใช้โปรไฟล์เดียวกันต้องได้ค่าเท่ากัน เปลี่ยน Proxy ระหว่างที่ยังมีแท็บเปิดอยู่ ใช้ค่าเดิมต่อจนปิดครบ
+static NET_ARGS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// ออกเน็ตทางเดียวกับตัวดึง คุกกี้ที่ผ่านด่านในหน้าต่างนี้ผูกกับที่อยู่เครือข่าย คนละทางแล้วตัวดึงใช้ไม่ได้ (BUGS ข้อ 1526)
+fn net_args(app: &AppHandle) -> String {
+    let proxy = app
+        .state::<crate::app::store::SettingsStore>()
+        .current
+        .lock_or_recover()
+        .jav_proxy
+        .clone();
+    let first = TABS.lock_or_recover().list.is_empty();
+    same_way(&mut NET_ARGS.lock_or_recover(), first, &proxy)
+}
+
+fn same_way(used: &mut String, first: bool, proxy: &str) -> String {
+    if first || used.is_empty() {
+        *used = with_proxy(proxy);
+    }
+    used.clone()
+}
 
 /// เพิ่มแท็บใหม่ใต้แถบแล้วเลือกแท็บนั้น · เรียกจากเธรดที่ไม่ใช่เธรดหลักเท่านั้น
 pub(super) fn add_tab(
@@ -23,6 +45,7 @@ pub(super) fn add_tab(
 ) -> Result<String, String> {
     // โฟลเดอร์โปรไฟล์ต้องได้ก่อนจดแท็บ ไม่งั้นแท็บผีค้างในรายการ (Gemini ชี้ BUGS ข้อ 541)
     let dir = profile_dir(app)?;
+    let args = net_args(app);
     let label = {
         let mut t = TABS.lock_or_recover();
         let l = format!("jav-tab-{}", t.next);
@@ -40,7 +63,7 @@ pub(super) fn add_tab(
     let (l_new, l_nav) = (label.clone(), label.clone());
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .data_directory(dir)
-        .additional_browser_args(WEBVIEW_ARGS)
+        .additional_browser_args(&args)
         // User-Agent ตัวเดียวกับ curl ของตัวดึง คุกกี้ cf_clearance ที่ได้จากหน้าต่างนี้จึงใช้กับตัวดึงได้ (AUDIT-2026-12-12 ข้อ 71)
         .user_agent(super::fetch::BROWSER_UA)
         .initialization_script(AD_BLOCK_JS)
@@ -90,4 +113,18 @@ pub(super) fn add_tab(
     })?;
     activate(app, &label);
     Ok(label)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// เปลี่ยน Proxy ระหว่างมีแท็บเปิด แท็บถัดไปต้องได้ค่าเดิม ไม่งั้นเปิดไม่ขึ้น · ปิดครบแล้วได้ค่าใหม่
+    #[test]
+    fn every_open_tab_goes_the_same_way() {
+        let (mut used, a, b) = (String::new(), "http://a.test:1", "http://b.test:2");
+        assert_eq!(same_way(&mut used, true, a), with_proxy(a));
+        assert_eq!(same_way(&mut used, false, b), with_proxy(a));
+        assert_eq!(same_way(&mut used, true, b), with_proxy(b));
+    }
 }

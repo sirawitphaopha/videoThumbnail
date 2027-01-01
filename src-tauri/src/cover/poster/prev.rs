@@ -60,3 +60,83 @@ impl PosterState {
         true
     }
 }
+
+/// รูปที่ทำแล้วหนึ่งครั้ง กับรูปต้นทางที่ใช้ทำ
+pub(super) struct Drawn {
+    pub img: Arc<RgbImage>,
+    pub crop: (u32, u32),
+    pub from: Arc<RgbImage>,
+}
+
+impl Source {
+    pub(super) fn new(img: RgbImage) -> Self {
+        Self { img: Arc::new(img) }
+    }
+}
+
+/// งานทำรูปไม่ถือกุญแจระหว่างคิด · เดิมถือตลอดการหมุน ย่อ และเข้ารหัส กดล้างรูประหว่างนั้นทั้งหน้าต่างค้าง (BUGS ข้อ 1526)
+impl PosterState {
+    pub(super) fn slots(&self, merge: bool) -> (&Mutex<Option<Source>>, &Mutex<Rendered>) {
+        if merge {
+            (&self.m_source, &self.m_rendered)
+        } else {
+            (&self.source, &self.rendered)
+        }
+    }
+
+    /// รูปที่ทำจากค่านี้ไว้แล้วใช้ของเดิม ไม่มีค่อยทำ · รูปต้นทางถูกเปลี่ยนระหว่างทำ ไม่จำผลของรูปเก่า
+    pub(super) fn draw(
+        &self,
+        merge: bool,
+        geo: &Geometry,
+        shrink: bool,
+        render: impl FnOnce(&RgbImage, &Geometry, bool) -> (RgbImage, (u32, u32)),
+    ) -> Result<Drawn, String> {
+        let (source, rendered) = self.slots(merge);
+        let from = {
+            let cache = rendered.lock_or_recover();
+            let from = source
+                .lock_or_recover()
+                .as_ref()
+                .map(|s| s.img.clone())
+                .ok_or("ยังไม่ได้เลือกรูปโปสเตอร์")?;
+            if let Some((_, img, crop, _)) = cache.as_ref().filter(|c| c.0 == *geo && c.3 == shrink)
+            {
+                let (img, crop) = (img.clone(), *crop);
+                return Ok(Drawn { img, crop, from });
+            }
+            from
+        };
+        let (img, crop) = render(&from, geo, shrink);
+        let img = Arc::new(img);
+        let mut cache = rendered.lock_or_recover();
+        if self.still_open(merge, &from) {
+            *cache = Some((geo.clone(), img.clone(), crop, shrink));
+        }
+        drop(cache);
+        Ok(Drawn { img, crop, from })
+    }
+
+    /// รูปต้นทางที่ใช้ทำยังเป็นรูปที่เปิดอยู่ไหม
+    pub(super) fn still_open(&self, merge: bool, from: &Arc<RgbImage>) -> bool {
+        self.slots(merge)
+            .0
+            .lock_or_recover()
+            .as_ref()
+            .is_some_and(|s| Arc::ptr_eq(&s.img, from))
+    }
+
+    /// ล้างรูปที่เลือกไว้ · ของช่องปกในหน้าเสียงและซับแยกจากหน้าใส่โปสเตอร์
+    pub(super) fn clear(&self, merge: bool) {
+        let (source, rendered) = self.slots(merge);
+        {
+            let mut cache = rendered.lock_or_recover();
+            *source.lock_or_recover() = None;
+            *cache = None;
+        }
+        if !merge {
+            *self.chosen.lock_or_recover() = None;
+            self.drop_prev();
+        }
+    }
+}

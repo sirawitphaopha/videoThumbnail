@@ -38,7 +38,7 @@ export function usePosterRun(c: Po1) {
     setUserCrop,
     typed,
   } = c;
-  const isMkv = movie?.ext === "mkv";
+  const isMkv = !!movie?.takesCover;
   const mode = output === "mp4" ? "mp4" : isMkv ? "cover" : "wrap";
   const mp4Bad: StreamInfo[] =
     output === "mp4" && movie

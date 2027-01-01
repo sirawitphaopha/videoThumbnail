@@ -17,8 +17,9 @@ pub(super) fn fetch_mgstage(code: &str, movie_id: &str, proxy: &str) -> Result<J
     );
     match http_get_opts(&url, proxy, Some("adc=1"), BROWSER_UA) {
         // หน้าที่ได้ต้องเป็นรหัสที่ขอ เว็บพาไปหน้าอื่นไม่บันทึกข้อมูลขยะ (AUDIT-2026-12-12 ข้อ 33 · BUGS ข้อ 450.6)
-        Ok(html) => parse_mgstage_detail(&html, movie_id, code)
-            .and_then(|m| checked_code(m, code, "MGStage")),
+        Ok(html) => {
+            parse_mgstage_detail(&html, movie_id).and_then(|m| checked_code(m, code, "MGStage"))
+        }
         Err(e) if e.contains("403") => Err("MGStage บล็อก IP นอกญี่ปุ่น (ตั้ง Proxy ญี่ปุ่นในตั้งค่าได้)".into()),
         Err(e) => Err(e),
     }
@@ -40,7 +41,7 @@ pub(super) fn fetch_javdb(
         parse_javdb_search(&search_html, code).ok_or_else(|| format!("ไม่พบรหัส {code} บน JavDB"))?;
     let detail_url = format!("https://javdb.com{path}?locale=en");
     let detail_html = http_get_opts(&detail_url, proxy, Some(cookie), BROWSER_UA)?;
-    parse_javdb_detail(&detail_html, movie_id, code)
+    parse_javdb_detail(&detail_html, movie_id)
 }
 
 pub(super) fn fetch_javbus(
@@ -51,7 +52,7 @@ pub(super) fn fetch_javbus(
 ) -> Result<JavMeta, String> {
     let url = format!("https://www.javbus.com/{}", url_part(code));
     let html = http_get_opts(&url, proxy, Some(cookie), BROWSER_UA)?;
-    parse_javbus_detail(&html, movie_id, code)
+    parse_javbus_detail(&html, movie_id)
 }
 
 pub(super) fn fetch_javlibrary(
@@ -71,11 +72,11 @@ pub(super) fn fetch_javlibrary(
         );
     }
     if html.contains("video_title") {
-        return parse_javlibrary_detail(&html, movie_id, code);
+        return parse_javlibrary_detail(&html, movie_id);
     }
     let path = parse_javlibrary_search(&html, code)
         .ok_or_else(|| format!("ไม่พบรหัส {code} บน JavLibrary"))?;
     let detail_url = format!("https://www.javlibrary.com/en{path}");
     let detail_html = http_get_opts(&detail_url, proxy, Some(cookie), BROWSER_UA)?;
-    parse_javlibrary_detail(&detail_html, movie_id, code)
+    parse_javlibrary_detail(&detail_html, movie_id)
 }

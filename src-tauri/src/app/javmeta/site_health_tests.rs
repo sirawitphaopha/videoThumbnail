@@ -97,3 +97,25 @@ fn zero_fields_is_broken() {
     assert_eq!(ok_status(0), "broken");
     assert_eq!(ok_status(3), "ok");
 }
+
+/// เลขในรหัสหนังไม่ใช่สถานะของเว็บ (BUGS ข้อ 1526)
+#[test]
+fn numbers_in_a_code_are_not_a_status() {
+    let say = |why: &str| {
+        classify(&format!(
+            "ดึงข้อมูล HEYDOUGA-4030-1594 ไม่สำเร็จ ({why}) · ใช้เวลา 1.0 วินาที"
+        ))
+    };
+    assert_eq!(say("Heydouga: ไม่มีเรื่องนี้ในเว็บ"), "notfound");
+    assert_eq!(say(&format!("Heydouga: {NO_ANSWER} (ตรวจ Wi-Fi)")), "down");
+    assert_eq!(
+        say("Heydouga: curl: (22) The requested URL returned error: 500"),
+        "down"
+    );
+    assert_eq!(
+        say("Heydouga: curl: (22) The requested URL returned error: 403"),
+        "blocked"
+    );
+    assert_eq!(classify("ดึงข้อมูล ABC-404 ไม่สำเร็จ"), "down");
+    assert_eq!(classify("ดึงข้อมูล ABC-429 ไม่สำเร็จ"), "down");
+}

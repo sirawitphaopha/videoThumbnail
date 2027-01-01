@@ -3,16 +3,12 @@
 
 use super::JavMeta;
 use super::fetch_html::{
-    attr_value, between, extract_anchors, push_actress, real_date, strip_tags,
+    attr_value, between, extract_anchors, not_a_film, push_actress, real_date, strip_tags,
 };
 use super::fields::minutes_of;
 
 /// แกะหน้าสินค้าของ MGStage (`https://www.mgstage.com/product/product_detail/{CODE}/`) เป็น `JavMeta`
-pub fn parse_mgstage_detail(
-    html: &str,
-    movie_id: &str,
-    fallback_code: &str,
-) -> Result<JavMeta, String> {
+pub fn parse_mgstage_detail(html: &str, movie_id: &str) -> Result<JavMeta, String> {
     let title_orig = between(html, "<h1 class=\"tag\">", "</h1>")
         .or_else(|| between(html, "<h1", "</h1>").and_then(|s| s.find('>').map(|i| &s[i + 1..])))
         .map(strip_tags)
@@ -139,17 +135,18 @@ pub fn parse_mgstage_detail(
         rest = &td_body[td_end + 5..];
     }
 
+    // หน้าที่ไม่บอกรหัสไม่ใช่หน้าของหนัง เว็บพาไปหน้าอื่นเมื่อไม่มีเรื่องที่ขอ
+    // เดิมเติมรหัสที่ขอลงไปเอง ชื่อหน้ากับป้ายของเว็บกลายเป็นชื่อหนังและปก แล้วจำไว้ถาวร (BUGS ข้อ 1526)
+    if page_code.trim().is_empty() {
+        return Err(not_a_film("MGStage"));
+    }
     if title_orig.is_empty() && studio.is_empty() && actresses.is_empty() {
         return Err("แกะข้อมูลจากหน้า MGStage ไม่สำเร็จ".into());
     }
 
     Ok(JavMeta {
         movie_id: movie_id.to_string(),
-        code: if page_code.is_empty() {
-            fallback_code.trim().to_ascii_uppercase()
-        } else {
-            page_code.to_ascii_uppercase()
-        },
+        code: page_code.to_ascii_uppercase(),
         title_orig,
         title_en: String::new(),
         release_date,

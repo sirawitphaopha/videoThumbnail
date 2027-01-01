@@ -10,6 +10,7 @@ use tauri::AppHandle;
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 
+use super::fields::{by_language, without_code};
 use super::{Actress, JavMeta, names};
 
 // หน้าต่างเว็บเป็นแบบเบราว์เซอร์ แถบบนกับหลายแท็บ อยู่ browser.rs (BUGS ข้อ 394.6)
@@ -45,8 +46,16 @@ pub(super) async fn eval_for_title(
     tab: Option<&str>,
     js: &str,
 ) -> Result<String, String> {
-    // tab คืองานที่ขออ่าน แท็บของงานนั้น ไม่บอกอ่านแท็บที่เลือกอยู่ (BUGS ข้อ 968)
-    let w = browser::tab_for(app, tab).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())?;
+    eval_in(&tab_of(app, tab)?, js).await
+}
+
+/// แท็บของงานที่ขออ่าน ไม่บอกงานคือแท็บที่เลือกอยู่ (BUGS ข้อ 968)
+pub(super) fn tab_of(app: &AppHandle, tab: Option<&str>) -> Result<tauri::Webview, String> {
+    browser::tab_for(app, tab).ok_or_else(|| "ยังไม่ได้เปิดหน้าต่างเว็บ".to_string())
+}
+
+/// แบบเดียวกับ eval_for_title กับแท็บที่ถืออยู่ · อ่านหลายท่อนต้องเป็นแท็บเดิมตลอด
+pub(super) async fn eval_in(w: &tauri::Webview, js: &str) -> Result<String, String> {
     let label = w.label().to_string();
     titles::clear(&label);
     w.eval(js)
@@ -162,13 +171,12 @@ pub async fn jav_web_grab(
     code: Option<String>,
     tab: Option<String>,
 ) -> Result<JavMeta, String> {
-    if browser::tab_for(&app, tab.as_deref()).is_none() {
-        return Err("ยังไม่ได้เปิดหน้าต่างเว็บ กด “เปิดหน้าต่างเว็บ” ก่อน".to_string());
-    }
+    let w = tab_of(&app, tab.as_deref()).map_err(|e| format!("{e} กด “เปิดหน้าต่างเว็บ” ก่อน"))?;
     // ทางเดียวกับอ่านประวัติและอ่านทั้งหน้า รอผลบนเธรดแยก อ่านเฉพาะแท็บของงานนี้ (BUGS ข้อ 968)
-    let json_str = eval_for_title(&app, tab.as_deref(), GRAB_JS).await?;
+    let head = eval_in(&w, GRAB_JS).await?;
+    let got = super::webview_html::left_in_page(&w, &head).await?;
     let p: GrabPayload =
-        serde_json::from_str(&json_str).map_err(|e| format!("แปลงข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
+        serde_json::from_str(&got.html).map_err(|e| format!("แปลงข้อมูลจากหน้าเว็บไม่ได้ {e}"))?;
 
     if !p.blocked.is_empty() {
         return Err(p.blocked);
@@ -210,12 +218,10 @@ pub async fn jav_web_grab(
     } else {
         p.code.trim().to_ascii_uppercase()
     };
-    let mut title_orig = p.title_orig.trim().to_string();
-    if !code.is_empty() && title_orig.to_ascii_uppercase().starts_with(&code) {
-        title_orig = title_orig[code.len()..].trim().to_string();
-    }
+    let (title_orig, title_en) = by_language(without_code(&p.title_orig, &code));
 
-    if title_orig.is_empty() && p.studio.is_empty() && p.actresses.is_empty() {
+    if title_orig.is_empty() && title_en.is_empty() && p.studio.is_empty() && p.actresses.is_empty()
+    {
         return Err("ยังไม่พบข้อมูลหนังบนหน้านี้ (ลองกดเข้าไปหน้ารายละเอียดหนังก่อน)".into());
     }
 
@@ -252,7 +258,7 @@ pub async fn jav_web_grab(
         movie_id: target.0,
         code: code.clone(),
         title_orig,
-        title_en: String::new(),
+        title_en,
         release_date: p.release_date,
         runtime: super::fields::minutes_of(&p.runtime),
         studio: p.studio,
@@ -330,7 +336,7 @@ pub struct RegionPick {
 
 /// ตรวจว่าผู้ใช้ลากกรอบเลือกส่วนบนหน้าต่าง WebView2 เสร็จหรือยัง
 #[tauri::command]
-pub fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String> {
+pub async fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String> {
     // ปิดหน้าต่างเว็บระหว่างลากกรอบ บอกหน้าจอให้เลิกรอ เดิมรอไม่จบ (Gemini ชุดแรก BUGS ข้อ 588.2)
     if !browser::is_open(&app) {
         return Ok(Some(RegionPick {
@@ -342,9 +348,17 @@ pub fn jav_web_region_poll(app: AppHandle) -> Result<Option<RegionPick>, String>
     let Some(rest) = titles::take(&label, REGION_PREFIX) else {
         return Ok(None);
     };
-    let pick: RegionPick =
-        serde_json::from_str(&rest).map_err(|e| format!("อ่านผลลากกรอบไม่ได้ {e}"))?;
-    Ok(Some(pick))
+    if serde_json::from_str::<RegionPick>(&rest).is_ok_and(|p| p.cancel) {
+        return Ok(Some(RegionPick {
+            cancel: true,
+            ..Default::default()
+        }));
+    }
+    let w = tauri::Manager::get_webview(&app, &label).ok_or("แท็บที่ลากกรอบถูกปิดไปแล้ว")?;
+    let got = super::webview_html::left_in_page(&w, &rest).await?;
+    serde_json::from_str(&got.html)
+        .map(Some)
+        .map_err(|e| format!("อ่านผลลากกรอบไม่ได้ {e}"))
 }
 
 /// ซ่อน/ปิดหน้าต่าง WebView2

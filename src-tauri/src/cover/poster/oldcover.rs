@@ -163,7 +163,7 @@ pub struct OldCoverStats {
     pub dir: Option<String>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn poster_old_cover_stats(app: AppHandle) -> Result<OldCoverStats, String> {
     let root = root(&app)?;
     let list: Vec<OldCover> = load(&root)

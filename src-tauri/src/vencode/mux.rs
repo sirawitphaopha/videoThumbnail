@@ -78,7 +78,7 @@ fn lacking_fonts(w: &Work, own: &MkvIds) -> Vec<PathBuf> {
         return vec![];
     }
     let movie = Path::new(&w.src.path);
-    let found = match film_fonts(w.cx.tools, w.cx.work, movie, &subs, Depth::Whole) {
+    let found = match film_fonts(w.cx.tools, w.cx.work, movie, &subs, Depth::Whole, w.cx.stop) {
         Ok(found) => found,
         Err(why) => {
             w.note(format!("ไม่รู้ว่าซับ ASS ขาดฟอนต์ไหน {why}"));

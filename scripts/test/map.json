@@ -44,6 +44,7 @@
         "players",
         "rename-watch-real",
         "rename-beside-real",
+        "fake-mkv-real",
         "film-moved-real"
       ]
     },

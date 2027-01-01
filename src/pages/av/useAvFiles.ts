@@ -13,25 +13,12 @@ import {
   mergeApi,
   posterApi,
   type CoverTarget,
-  type MergeMovie,
   type PosterInfo,
 } from "../../lib/api";
 import { getAv, setAv, trackFrom, tracksOfAdded, type CoverSlot } from "../../lib/avJob";
 import { baseName, extOf } from "./parts";
 import type { C0 } from "./avCtx";
-
-/** ฟอนต์ที่ซับ ASS ในหนังเรียกแต่หนังไม่ได้แนบมา ใส่ไว้กับแทร็กนั้น การ์ดฟอนต์รวมให้เอง (BUGS ข้อ 1509)
-    ถามสองรอบ หัวซับได้ทันที · ทั้งไฟล์ช้ากว่าแต่เจอฟอนต์ที่เปลี่ยนกลางบรรทัด */
-async function findFonts(m: MergeMovie) {
-  if (!m.tracks.some((t) => t.codec === "ass" || t.codec === "ssa")) return;
-  for (const whole of [false, true]) {
-    const found = await mergeApi.filmFonts(m.path, whole).catch(() => null);
-    if (getAv().movie !== m) return;
-    if (!found) continue;
-    const of = new Map(found.map((f) => [f.tid, f.fonts]));
-    setAv((s) => ({ tracks: s.tracks.map((t) => (t.inMovie ? { ...t, fonts: of.get(t.tid) } : t)) }));
-  }
-}
+import { findFonts } from "./fontHunt";
 
 export function useAvFiles(c: C0) {
   const { movie, p, toast } = c;
@@ -73,6 +60,7 @@ export function useAvFiles(c: C0) {
         run: { state: "idle" },
         fontExtra: [],
         fontOff: [],
+        fontHunt: null,
         xPick: [],
         xRaw: [],
       });

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use super::fetch::safe_key;
+use super::fields::by_language;
 use super::page_tap::Page;
 use super::{AskedSite, JavMeta, entity, jsonfile, names, uncensor};
 use crate::app::actlog;
@@ -104,22 +105,14 @@ fn decode(bytes: Vec<u8>) -> String {
         .unwrap_or_else(|e| encoding_rs::EUC_JP.decode(e.as_bytes()).0.into_owned())
 }
 
-fn has_japanese(s: &str) -> bool {
-    s.chars()
-        .any(|c| matches!(c, '\u{3040}'..='\u{30ff}' | '\u{4e00}'..='\u{9fff}'))
-}
-
 /// จัดค่าให้เทียบกับคลังหลักได้ ล้างชื่อค่ายกับคำเซ็นเซอร์แบบเดียวกัน · ชื่อเรื่องอังกฤษที่ JavLibrary วางไว้ช่องชื่อต้นฉบับ ย้ายไปช่องชื่ออังกฤษ
 /// ชื่อนักแสดงเก็บตามที่เว็บเขียน ไม่ผ่านตัวแปลงชื่อ
 fn tidy(m: &mut JavMeta) {
     entity::fix(m);
     m.studio = names::clean_studio(&m.studio);
     m.label = names::clean_studio(&m.label);
-    if m.title_en.trim().is_empty()
-        && !m.title_orig.trim().is_empty()
-        && !has_japanese(&m.title_orig)
-    {
-        m.title_en = std::mem::take(&mut m.title_orig);
+    if m.title_en.trim().is_empty() {
+        (m.title_orig, m.title_en) = by_language(std::mem::take(&mut m.title_orig));
     }
     uncensor::fix(m);
     m.movie_id.clear();

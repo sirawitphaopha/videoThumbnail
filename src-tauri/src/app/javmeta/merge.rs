@@ -2,7 +2,7 @@
 //! (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3 พี่กันตอบ "ทำ") แบบ Javinizer ที่ตั้งลำดับแหล่งแยกต่อช่อง
 //! เช่น ชื่อเรื่องจาก r18.dev นักแสดงจาก JavLibrary ปกจาก FANZA แล้วรวมเป็นเรื่องเดียว
 //! ค่าตั้ง jav_field_priority (ช่อง -> เว็บที่ใช้ก่อน) · ช่องที่ไม่ได้ตั้ง ใช้เว็บแรกที่มีค่าตามลำดับที่ดึง
-//! ค่าตั้ง jav_fill_missing เปิดอยู่ ดึงเว็บถัดไปเมื่อช่องหลักยังว่าง (นักแสดง ปก แนว วันออก ค่าย)
+//! ทุกเรื่องถามทุกเว็บเสมอ (BUGS ข้อ 1417.8) ช่องที่เว็บแรกไม่บอกจึงได้ของเว็บถัดไปเอง
 //! ห้ามใช้ unsafe / unwrap / expect
 
 use std::collections::BTreeMap;
@@ -48,8 +48,6 @@ pub const SITES: [&str; 19] = [
     "av-wiki",
     "Heydouga",
 ];
-/// ช่องหลัก ยังว่างอยู่ดึงเว็บถัดไปมาเติม (เมื่อเปิด jav_fill_missing)
-const CORE: [&str; 5] = ["actresses", "cover", "tags", "release", "studio"];
 
 fn empty(m: &JavMeta, field: &str) -> bool {
     match field {
@@ -221,35 +219,6 @@ pub fn cover_sources(results: &[JavMeta]) -> Vec<CoverSrc> {
         }
     }
     out
-}
-
-/// ชื่อคิวของเว็บ · ค่ายลูกของ D2Pass ดึงผ่านคิว 1Pondo
-fn queue_of(site: &str) -> &str {
-    if matches!(site, "10musume" | "pacopacomama" | "CaribbeancomPR") {
-        "1Pondo"
-    } else {
-        site
-    }
-}
-
-/// ดึงเว็บถัดไปไหม · ช่องหลักยังว่าง (เปิด fill) หรือช่องที่ตั้งเว็บไว้ ยังไม่ได้ค่าจากเว็บนั้น และเว็บนั้นยังอยู่ในคิวที่เหลือ
-/// เดิมดูแค่ว่าเคยถามหรือยัง ตั้งเว็บที่ไม่อยู่ในคิวของรหัสนั้น (MGStage กับรหัสค่ายทั่วไป) ไล่ถามทุกเว็บที่เหลือทุกครั้ง (Gemini ชี้ BUGS ข้อ 532)
-pub fn need_more(
-    results: &[JavMeta],
-    prio: &BTreeMap<String, String>,
-    fill: bool,
-    remaining: &[&str],
-) -> bool {
-    let Some(cur) = merge(results, prio) else {
-        return true;
-    };
-    if fill && CORE.iter().any(|f| empty(&cur, f)) {
-        return true;
-    }
-    prio.iter().any(|(f, site)| {
-        remaining.contains(&queue_of(site))
-            && !results.iter().any(|m| &m.source == site && !empty(m, f))
-    })
 }
 
 /// นักแสดงเดิมเป็นหลัก เติมชื่ออื่นและรูปที่อีกชุดบอก ให้คนที่ชื่อตรงกัน (BUGS ข้อ 395 r18.dev ไม่บอกชื่ออื่น JavLibrary บอก)

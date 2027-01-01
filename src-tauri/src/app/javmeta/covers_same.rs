@@ -59,11 +59,16 @@ fn rank(name: &str, key: &str) -> Option<u8> {
         "" => Some(0),
         "-dvd" => Some(1),
         "-ps" | "-dvd-ps" => Some(3),
-        t => t
-            .strip_prefix("-c")
-            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-            .map(|_| 2),
+        t => t.strip_prefix("-c").filter(|n| is_cand(n)).map(|_| 2),
     }
+}
+
+/// ท้ายชื่อของไฟล์ตัวเลือก · ตามเนื้อรูป -c-<sha> กับแบบเก่าตามลำดับ -c2 ที่ยังมีในเครื่อง
+fn is_cand(n: &str) -> bool {
+    let of = |s: &str, ok: fn(&u8) -> bool| !s.is_empty() && s.as_bytes().iter().all(ok);
+    of(n, u8::is_ascii_digit)
+        || n.strip_prefix('-')
+            .is_some_and(|sha| sha.len() == 12 && of(sha, u8::is_ascii_hexdigit))
 }
 
 /// ให้ทะเบียนชี้ใบที่เก็บ

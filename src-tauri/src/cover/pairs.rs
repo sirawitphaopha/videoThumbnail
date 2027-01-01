@@ -249,7 +249,7 @@ fn quote(a: &OsString) -> String {
 }
 
 /// บันทึกการจับคู่ของหนังหนึ่งเรื่อง (แทนของเดิมทั้งชุด) · ว่าง = เลิกจับคู่
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pair_set(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
@@ -273,13 +273,13 @@ pub fn pair_set(
 }
 
 /// ไฟล์ที่จับคู่ยังอยู่ไหม ทีละไฟล์
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pair_check(paths: Vec<String>) -> Vec<bool> {
     paths.into_iter().map(|p| Path::new(&p).exists()).collect()
 }
 
 /// เปิดเล่นพร้อมไฟล์ที่จับคู่ · ไฟล์ที่หาไม่เจอไม่ส่ง บอกใน notes · dry (เฉพาะรุ่นทดสอบ) ไม่เปิด คืนคำสั่ง
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pair_play(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,

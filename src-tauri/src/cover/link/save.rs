@@ -128,6 +128,14 @@ pub(crate) fn pick_format<'a>(pick: &'a Pick, env: &'a WriteEnv) -> &'a str {
         .unwrap_or_else(|| out_format(Path::new(&pick.path), env.format))
 }
 
+/// ไฟล์ข้างหนังนี้คือปกที่โปรแกรมทำไว้และยังไม่ถูกแก้ไหม · ดูเนื้อไฟล์ ไม่เทียบที่อยู่ที่จดไว้
+/// เดิมเทียบที่อยู่ด้วย หนังกับปกย้ายไปด้วยกันหรืออักษรไดรฟ์เปลี่ยน โปรแกรมไม่รู้จักปกที่ตัวเองทำ (BUGS ข้อ 1526)
+fn ours(old: Option<&LinkedCover>, target: &Path) -> bool {
+    old.is_some_and(|o| {
+        o.owned && o.store == "beside" && o.sha256.is_some() && o.sha256 == file_sha(target)
+    })
+}
+
 /// ไฟล์ปลายทางมีอยู่แล้วและไม่ใช่ของโปรแกรม · เช็กทุกช่องก่อนเขียนช่องแรก แถวจะได้ไม่ครึ่ง ๆ กลาง ๆ
 fn conflict_of(
     env: &WriteEnv,
@@ -144,14 +152,7 @@ fn conflict_of(
     if !target.exists() || is_existing_art(movie, orient, pick, &target, pick.width, pick.height) {
         return None;
     }
-    let mine = old.is_some_and(|o| {
-        o.owned
-            && o.file
-                .as_deref()
-                .is_some_and(|f| same_file(Path::new(f), &target))
-            && o.sha256 == file_sha(&target)
-    });
-    if mine {
+    if ours(old, &target) {
         return None;
     }
     Some(taken(&target))
@@ -187,14 +188,7 @@ pub(crate) fn place_bytes(
             let target = beside_target(movie, orient, ext);
             if target.exists() {
                 // เป็นไฟล์ที่โปรแกรมทำเองและยังไม่ถูกแก้ ถึงจะแทนได้
-                let mine = old.is_some_and(|o| {
-                    o.owned
-                        && o.file
-                            .as_deref()
-                            .is_some_and(|f| same_file(Path::new(f), &target))
-                        && o.sha256 == file_sha(&target)
-                });
-                if !mine {
+                if !ours(old, &target) {
                     return Err(taken(&target));
                 }
                 replace_own(&target, bytes)
@@ -414,6 +408,26 @@ pub fn merge_covers(m: &mut Movie, covers: Vec<LinkedCover>) -> Vec<LinkedCover>
             g
         })
         .collect()
+}
+
+/// หนังกับปกย้ายไปด้วยกันแล้ว (Explorer อักษรไดรฟ์เปลี่ยน ตั้งชื่อตามรหัส) จดที่อยู่ใหม่ของปก · ไม่ย้ายและไม่ลบไฟล์ใด
+/// ที่อยู่ตรงอยู่แล้วไม่แตะดิสก์ จึงเรียกทุกเรื่องทุกรอบอ่านโฟลเดอร์ได้ (BUGS ข้อ 1526)
+pub fn follow_beside(m: &mut Movie) {
+    let movie = PathBuf::from(&m.path);
+    for c in m
+        .linked
+        .iter_mut()
+        .filter(|c| c.owned && c.store == "beside")
+    {
+        let Some(old) = c.file.as_deref().map(Path::new) else {
+            continue;
+        };
+        let ext = pi::ext_of(old);
+        let now = beside_target(&movie, &c.orient, &ext);
+        if !same_file(old, &now) && ours(Some(c), &now) {
+            c.file = Some(now.to_string_lossy().to_string());
+        }
+    }
 }
 
 /// เปลี่ยนชื่อไฟล์หนังในชั้นหนัง สำเนาข้างไฟล์ที่โปรแกรมทำเปลี่ยนชื่อตาม · ไฟล์ที่โปรแกรมไม่ได้ทำไม่แตะ · ชนชื่อคงชื่อเดิม ปกยังใช้ได้

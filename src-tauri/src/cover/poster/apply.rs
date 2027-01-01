@@ -106,7 +106,7 @@ pub(crate) fn apply(
         return Err(p);
     }
     let src_size = movie_size(&src)?;
-    let mode = mode_of(&req.output, &ext);
+    let mode = mode_of(&req.output, &src);
 
     // ไฟล์ถูกเปิดอยู่ · แก้ในไฟล์เดิม (cover) ต้องเช็กก่อนเสมอ · ห่อเป็น MKV ใหม่ก็เช็ก เพราะตอนจบต้องย้ายไฟล์เดิม
     must_be_free(&src, &untouched)?;

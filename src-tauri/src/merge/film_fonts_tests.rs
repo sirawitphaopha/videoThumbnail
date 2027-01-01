@@ -34,7 +34,7 @@ fn film(dir: &TempDir, fonts: &[&str]) -> PathBuf {
 
 /// แทร็ก ชื่อฟอนต์ หาไฟล์เจอไหม
 fn look(dir: &TempDir, film: &Path, only: &[u64], depth: Depth) -> Vec<(u64, String, bool)> {
-    film_fonts(&tools(), dir.path(), film, only, depth)
+    film_fonts(&tools(), dir.path(), film, only, depth, &|| false)
         .unwrap()
         .into_iter()
         .flat_map(|t| {
@@ -82,4 +82,28 @@ fn fonts_already_attached_are_not_missing() {
         "{left:?}"
     );
     assert!(left.contains(&row(0, "Georgia", true)), "{left:?}");
+}
+
+/// สั่งหยุดแล้วต้องหยุด และเปิดเรื่องใหม่แล้วตัวเก่าหยุด (BUGS ข้อ 1526)
+#[test]
+fn the_hunt_stops_when_told() {
+    let dir = TempDir::new("film-fonts-stop");
+    let bare = film(&dir, &[]);
+    let ask = |depth, stop: bool| {
+        film_fonts(&tools(), dir.path(), &bare, &[], depth, &|| stop).map(|t| t.len())
+    };
+    assert!(ask(Depth::Whole, true).is_err());
+    assert_eq!(ask(Depth::Whole, false), Ok(2));
+    let hunt = Hunt::default();
+    let (one, two) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let stopped = || (one.load(Ordering::SeqCst), two.load(Ordering::SeqCst));
+    hunt.start(Some(one.clone()));
+    assert_eq!(stopped(), (false, false));
+    hunt.start(Some(two.clone()));
+    assert_eq!(stopped(), (true, false));
+    hunt.start(None);
+    assert_eq!(stopped(), (true, true));
 }

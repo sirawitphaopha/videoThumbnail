@@ -1727,3 +1727,43 @@ fn a_failed_second_cover_gives_the_first_one_back() {
     let again = apply_row(&l.env(), &m, &l.row(), "beside");
     assert!(again.is_ok(), "{:?}", again.err().map(|e| e.msg));
 }
+
+/// หนังกับปกย้ายไปด้วยกัน (Explorer อักษรไดรฟ์ ตั้งชื่อตามรหัส) ปกยังเป็นของโปรแกรม เปลี่ยนรูปและเอาออกได้ (BUGS ข้อ 1526)
+#[test]
+fn covers_that_moved_with_the_film_are_still_ours() {
+    let Some(l) = lab("ย้ายพร้อมกัน") else {
+        return;
+    };
+    let mut m = l.mv();
+    let first = apply_row(&l.env(), &m, &l.row(), "beside").unwrap();
+    merge_covers(&mut m, first);
+    let old = m.linked.clone();
+    let to = l.root.join("ที่ใหม่");
+    fs::rename(l.root.join("หนัง"), &to).unwrap();
+    m.path = to.join("ดาวตก (2024).mkv").to_string_lossy().to_string();
+    follow_beside(&mut m);
+    for c in &m.linked {
+        let file = Path::new(c.file.as_deref().unwrap());
+        assert!(file.starts_with(&to) && file.is_file(), "{file:?}");
+    }
+    // ที่อยู่ในคลังยังเก่าอยู่ ก็ต้องเปลี่ยนรูปได้ เพราะเนื้อไฟล์คือที่โปรแกรมทำ
+    let mut stale = m.clone();
+    stale.linked = old;
+    let mut row = l.row();
+    row.tall = Some(l.pick(&l.wide));
+    row.wide = None;
+    apply_row(&l.env(), &stale, &row, "beside").unwrap();
+    // รูปข้างหนังที่คนวางเองไม่ใช่ของโปรแกรม ไม่จดทับและไม่เขียนทับ
+    let poster = to.join("ดาวตก (2024)-poster.jpg");
+    fs::write(&poster, b"mine").unwrap();
+    follow_beside(&mut stale);
+    assert!(
+        !stale.linked[0]
+            .file
+            .as_deref()
+            .unwrap()
+            .starts_with(to.to_str().unwrap())
+    );
+    assert!(apply_row(&l.env(), &stale, &row, "beside").is_err());
+    assert_eq!(fs::read(&poster).unwrap(), b"mine");
+}

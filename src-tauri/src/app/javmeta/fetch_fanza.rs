@@ -56,6 +56,47 @@ pub(super) fn not_sold(tried: &[String]) -> String {
     }
 }
 
+/// ถามด้วยกุญแจ API v3 ของเจ้าของ
+pub(super) type ByKey<'a> = &'a dyn Fn() -> Result<JavMeta, String>;
+
+/// ถามช่องทางใหม่ทีละรหัส ไม่ได้ค่อยใช้กุญแจ · `more` รหัสที่เว็บอื่นช่วยบอก
+/// ช่องทางใหม่ล่มหรือปฏิเสธคือตอนที่กุญแจมีประโยชน์ที่สุด เดิมเลิกตั้งแต่ตรงนั้น (BUGS ข้อ 1526)
+pub(super) fn any_way(
+    first: &[String],
+    more: &dyn Fn(&[String]) -> Vec<String>,
+    ask: &dyn Fn(&str) -> Result<Option<JavMeta>, String>,
+    by_key: Option<ByKey>,
+) -> Result<JavMeta, String> {
+    let (mut tried, mut why): (Vec<String>, Vec<String>) = (vec![], vec![]);
+    for late in [false, true] {
+        // ต่อไม่ติดหรือโดนปฏิเสธ รหัสอื่นก็เหมือนกัน ไปใช้กุญแจเลย
+        if !why.is_empty() {
+            break;
+        }
+        let cids = if late { more(&tried) } else { first.to_vec() };
+        for cid in cids {
+            match ask(&cid) {
+                Ok(Some(m)) => return Ok(m),
+                Ok(None) => tried.push(cid),
+                Err(e) => {
+                    why.push(e);
+                    break;
+                }
+            }
+        }
+    }
+    if why.is_empty() {
+        why.push(not_sold(&tried));
+    }
+    if let Some(by_key) = by_key {
+        match by_key() {
+            Ok(m) => return Ok(m),
+            Err(e) => why.push(format!("ถามด้วยกุญแจ {e}")),
+        }
+    }
+    Err(why.join(" · "))
+}
+
 /// รหัสที่ r18.dev บอก ลองทั้งตรงตัวกับแบบเติมศูนย์ห้าหลักท้ายรหัส · ตัดตัวที่ลองไปแล้ว
 pub(super) fn from_r18(cid: &str, tried: &[String]) -> Vec<String> {
     let digits = cid.len() - cid.trim_end_matches(|c: char| c.is_ascii_digit()).len();
@@ -188,10 +229,8 @@ pub(super) fn parse(text: &str, movie_id: &str, code: &str) -> Result<Option<Jav
 /// ข้อความเมื่อเว็บไม่ยอมตอบ ชี้ให้เปิด VPN ญี่ปุ่น (พี่กันสั่ง "เเละเตือนด้วย ถ้าไม่ใช่ ip ญี่ปุ่น ให้เราเปิด vpn" BUGS ข้อ 941)
 pub(super) fn net_hint(err: &str) -> String {
     let low = err.to_ascii_lowercase();
-    if ["403", "451", "forbidden", "not available"]
-        .iter()
-        .any(|k| low.contains(k))
-    {
+    let refused = matches!(super::pace::http_status(err), Some(403 | 451));
+    if refused || low.contains("forbidden") || low.contains("not available") {
         return format!("FANZA ไม่ตอบ อาจเพราะไม่ได้ออกเน็ตจากญี่ปุ่น เปิด VPN ญี่ปุ่นแล้วลองใหม่ ({err})");
     }
     err.to_string()

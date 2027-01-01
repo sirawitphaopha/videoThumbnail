@@ -46,8 +46,7 @@ impl Lab {
 
     /// ทำงานใส่ปกหนึ่งรอบแบบเดียวกับ apply แต่ไม่ต้องเปิดโปรแกรม
     fn run(&self, src: &Path, output: &str, dropped: &[u64], seen: &Seen) -> (Outcome, PathBuf) {
-        let ext = src.extension().unwrap().to_string_lossy().to_string();
-        let mode = mode_of(output, &ext);
+        let mode = mode_of(output, src);
         let target = match mode {
             "cover" => src.to_path_buf(),
             _ => new_target(src, output, Some("ไฟล์ใหม่")).unwrap(),
@@ -216,10 +215,19 @@ fn stopping_removes_the_unfinished_file() {
 
 #[test]
 fn mode_follows_output_and_source() {
-    assert_eq!(mode_of("mkv", "mkv"), "cover");
-    assert_eq!(mode_of("mkv", "avi"), "wrap");
-    assert_eq!(mode_of("mp4", "mkv"), "mp4");
-    assert_eq!(mode_of("mp4", "mp4"), "mp4");
+    let dir = crate::app::testkit::TempDir::new("poster-mode");
+    let film = |name: &str, head: &[u8]| {
+        let p = dir.path().join(name);
+        fs::write(&p, head).unwrap();
+        p
+    };
+    let real = film("จริง.MKV", &[0x1A, 0x45, 0xDF, 0xA3, 0]);
+    let fake = film("ข้างในเป็น MP4.mkv", b"\0\0\0\x20ftypisom");
+    assert_eq!(mode_of("mkv", &real), "cover");
+    assert_eq!(mode_of("mkv", &fake), "wrap", "นามสกุล mkv แต่ไม่ใช่ Matroska");
+    assert_eq!(mode_of("mkv", &film("หนัง.avi", b"RIFF")), "wrap");
+    assert_eq!(mode_of("mp4", &real), "mp4");
+    assert_eq!(mode_of("mp4", &fake), "mp4");
 }
 
 #[test]
