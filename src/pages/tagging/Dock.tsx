@@ -90,9 +90,17 @@ export default function Dock(p: DockProps) {
 }
 
 function Player(p: DockProps & { active: boolean }) {
-  const { film, tall, tiles, spot, goRef, onClose, active, tags, marks, saves, locked, cast, cuts, ai, onAnim } = p,
+  const { film, tall, tiles, spot, goRef, onClose, active, tags, locked, cast, cuts, ai, onAnim } = p,
     names = useMemo(() => cast.map((s) => s.name), [cast]),
-    { pg, goTo, around, edit, play, frameAt } = useDock({ film, active, spot, marks, saves, locked, cast: names }),
+    { pg, goTo, around, edit, play, frameAt, marks, saves } = useDock({
+      film,
+      active,
+      spot,
+      marks: p.marks,
+      saves: p.saves,
+      locked,
+      cast: names,
+    }),
     under = useCallback(
       (sec: number) => {
         const tile = tileAt(tiles, sec);

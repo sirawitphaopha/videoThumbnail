@@ -233,9 +233,14 @@ pub fn read(
     o: &TessOpts,
     score: Option<Scorer>,
 ) -> Result<TessOut, String> {
-    let vertical = crate::ocr::paddle::is_vertical(img, &o.vertical);
-    let lang = if vertical && o.lang == "jpn" {
-        "jpn_vert".to_string()
+    let upright = ["jpn", "chi_sim", "chi_tra", "kor"]
+        .iter()
+        .any(|l| o.lang.starts_with(l));
+    let vertical = crate::ocr::paddle::is_vertical(img, &o.vertical, upright);
+    // ชุดแนวตั้งของจีนกับเกาหลีต้องโหลดเพิ่ม ยังไม่มีใช้ชุดปกติ
+    let tall = format!("{}_vert", o.lang);
+    let lang = if vertical && data_dir_for(ocr, user, &tall).is_some() {
+        tall
     } else {
         o.lang.clone()
     };

@@ -146,6 +146,7 @@ fn removed_scenes_come_back_whole() {
     let back = || SavedScene {
         scene: shown.clone(),
         here: false,
+        known: None,
         unsure: vec!["D:\\x.mkv".into()],
     };
     restore(&mut all, vec![back()]);
@@ -191,4 +192,18 @@ fn cut_files_follow_a_rename_and_leave_with_the_bin() {
     assert_eq!(all[0].file.path, "D:\\หนัง.mkv");
     forget_files(&mut all, &HashSet::from([key("D:/คลิป/ใหม่.mkv")]));
     assert_eq!(paths(&all), ["D:\\คลิป\\2.mkv"]);
+}
+
+/// หนังไม่อยู่บนชั้น หน้าจอได้เลขว่าง เลิกทำการลบแล้วเลขที่จำไว้ต้องกลับมา (BUGS ข้อ 1526)
+#[test]
+fn undoing_a_removal_remembers_the_film() {
+    let back = SavedScene {
+        scene: scene("a", "E:\\x.mkv", 1.0, 2.0),
+        known: Some("เลข".into()),
+        here: false,
+        unsure: vec![],
+    };
+    let mut all = vec![];
+    restore(&mut all, vec![back]);
+    assert_eq!(all[0].movie.as_deref(), Some("เลข"));
 }

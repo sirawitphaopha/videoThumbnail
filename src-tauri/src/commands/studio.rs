@@ -94,6 +94,7 @@ macro_rules! with_studio {
             scene::cmds::scene_set,
             scene::cmds::scene_remove,
             scene::cmds::scene_restore,
+            scene::cmds::scene_choose_film,
             scene::cmds::scene_tags,
             scene::cmds::scene_wave,
             scene::cmds::scene_strip,

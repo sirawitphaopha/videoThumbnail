@@ -141,14 +141,16 @@ pub fn rec_for(ocr: &Path, lang: &str, size: &str) -> Result<Arc<Rec>, String> {
 }
 
 /// ภาพนี้เป็นซับแนวตั้งไหม · auto ดูว่าภาพสูงกว่ากว้างครึ่งเท่าขึ้นไป (คอลัมน์เดียวหรือสองคอลัมน์ของซับญี่ปุ่น)
-pub fn is_vertical(img: &RgbaImage, mode: &str) -> bool {
+/// upright ภาษานี้เขียนแนวตั้งได้ไหม · ไทยกับอังกฤษไม่มีแนวตั้ง คำสั้นบนจอกับล่างจอเคยถูกต่อเป็นคำเดียว (BUGS ข้อ 1526)
+pub fn is_vertical(img: &RgbaImage, mode: &str, upright: bool) -> bool {
     // ภาพสูงกว่ากว้างเพราะมีป้ายบนจอด้านบนกับบทพูดด้านล่างก็ได้ (เจอตอนเทส 16 พ.ย. 2569 ซับไทยสองก้อนถูกอ่านเป็นแนวตั้ง บรรทัดสลับกัน)
     // จึงต้องไม่มีบรรทัดไหนที่หมึกยาวตามแนวนอนเกินสี่เท่าของความสูง · คอลัมน์ญี่ปุ่นแบ่งตามแถวได้ทีละตัวหรือสองตัวข้ามคอลัมน์ ไม่ยาวขนาดนั้น
     match mode {
         "on" => true,
         "off" => false,
         _ => {
-            img.height() as f64 > img.width() as f64 * 1.5
+            upright
+                && img.height() as f64 > img.width() as f64 * 1.5
                 && !crate::ocr::ocrprep::split_lines(img).iter().any(|l| {
                     crate::ocr::ocrprep::ink_bounds(&l.img, 40)
                         .is_some_and(|(_, _, w, h)| w > h * 4)
@@ -187,7 +189,11 @@ pub fn read(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<Vec<LineText>
             plain
         })
     };
-    if is_vertical(img, &o.vertical) {
+    let upright = matches!(
+        o.lang.as_str(),
+        "" | "ja" | "zh" | "ch" | "chinese_cht" | "ko"
+    );
+    if is_vertical(img, &o.vertical, upright) {
         let dd = det_dir(&ocr.join("paddle"), &o.size);
         let det = cached(&DETS, &dd, || Det::load(ocr, &dd))?;
         let cols = det.boxes(img)?;

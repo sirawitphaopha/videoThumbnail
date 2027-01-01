@@ -5,7 +5,8 @@ use std::path::Path;
 
 use super::book::{Book, Place};
 use crate::app::library::Movie;
-use crate::media::javname::parse_name;
+use crate::media::javcode::Confidence;
+use crate::media::javname::{ParsedName, parse_name};
 use crate::scene::{Film, key};
 
 /// ยาวต่างกันไม่เกินเท่านี้ถือว่าเท่ากัน ไฟล์เดียวกันที่ห่อใหม่ต่างกันได้ไม่กี่เฟรม
@@ -16,9 +17,15 @@ fn name_of(path: &str) -> String {
     name.to_string_lossy().to_string()
 }
 
-/// ไฟล์เดิมแน่ แม้เปลี่ยนชื่อแล้ว
+/// ไฟล์เดิมแน่ แม้เปลี่ยนชื่อแล้ว · ไดรฟ์ exFAT เอาเลขของไฟล์ที่ลบแล้วมาใช้ซ้ำ ต้องเหมือนกันอีกอย่าง (BUGS ข้อ 1526)
 fn same_id(place: &Place, film: &Film) -> bool {
-    film.id.is_some() && place.movie == film.id
+    let alike = || {
+        place.size == 0
+            || place.size == film.size
+            || key(&name_of(&place.path)) == key(&name_of(&film.path))
+            || as_long(place.duration, film.duration)
+    };
+    film.id.is_some() && place.movie == film.id && alike()
 }
 
 fn same_path(place: &Place, film: &Film) -> bool {
@@ -34,8 +41,11 @@ fn as_long(a: f64, b: f64) -> bool {
     a > 0.0 && (a - b).abs() <= EVEN
 }
 
+/// ไฟล์จากแผ่นชื่อ VTS_01_1.VOB เต็มก้อนขนาดเท่ากันทุกแผ่น ความยาวต้องเท่ากันด้วยเมื่อรู้ทั้งคู่ (BUGS ข้อ 1526)
 fn moved_here(place: &Place, film: &Film) -> bool {
+    let known = place.duration > 0.0 && film.duration > 0.0;
     place.size > 0
+        && (!known || as_long(place.duration, film.duration))
         && place.size == film.size
         && key(&name_of(&place.path)) == key(&name_of(&film.path))
 }
@@ -49,7 +59,9 @@ fn twin(place: &Place, film: &Film) -> bool {
         parse_name(&name_of(&place.path)),
         parse_name(&name_of(&film.path)),
     );
-    !a.parsed.code.is_empty() && a.parsed.code == b.parsed.code && a.disc == b.disc
+    // รหัสที่เดาเอาจากตัวอักษรติดเลข ไม่พอจะบอกว่าเป็นเรื่องเดียวกัน
+    let sure = |p: &ParsedName| p.parsed.confidence == Confidence::Exact;
+    sure(&a) && sure(&b) && a.parsed.code == b.parsed.code && a.disc == b.disc
 }
 
 /// เล่มของไฟล์นี้ ทางที่แน่กว่ามาก่อน · เล่มอื่นที่แค่ที่อยู่ตรงไม่ชนะเล่มที่เลขตรง
@@ -79,7 +91,8 @@ pub fn note_place(book: &mut Book, film: &Film) {
     let at = |fits: &dyn Fn(&Place) -> bool| book.files.iter().position(fits);
     let spot = at(&|place| same_id(place, film))
         .or_else(|| at(&|place| same_path(place, film) && !is_successor(place, film)))
-        .or_else(|| at(&|place| moved_here(place, film)));
+        // ไฟล์เดิมยังอยู่ที่เดิม นี่คือสำเนา จดเพิ่ม ไม่แทน
+        .or_else(|| at(&|place| moved_here(place, film) && !Path::new(&place.path).exists()));
     let rest = spot.map(|i| book.files[i].rest.clone()).unwrap_or_default();
     let place = Place {
         movie: film.id.clone(),

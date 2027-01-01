@@ -138,3 +138,16 @@ fn tesseract_threads_capped_and_stop_checked() {
             && src.contains("if stopped() { return Err(STOPPED.into()); }")
     );
 }
+
+/// ชุดภาษาที่โหลดขาดไม่นับว่ามี ใช้ชุดที่แนบมาต่อได้ (BUGS ข้อ 1526)
+#[test]
+fn a_cut_language_file_is_not_installed() {
+    let t = crate::app::testkit::TempDir::new("tess-cut");
+    let whole = std::fs::read(bundled_data(&ocr_dir()).join("eng.traineddata")).unwrap();
+    let mine = t.path().join("eng.traineddata");
+    std::fs::write(&mine, &whole[..whole.len() / 4]).unwrap();
+    let from = || data_dir_for(&ocr_dir(), t.path(), "eng").unwrap();
+    assert_eq!(from(), bundled_data(&ocr_dir()));
+    std::fs::write(&mine, &whole).unwrap();
+    assert_eq!(from(), t.path());
+}

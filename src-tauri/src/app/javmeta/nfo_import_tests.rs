@@ -130,3 +130,35 @@ fn codes_match_without_dash_or_case() {
     assert!(same_code("abc001", "ABC-001"));
     assert!(!same_code("ABC-001", "ABC-0010"));
 }
+
+/// เรื่องที่ยังไม่เคยมีข้อมูล .nfo เป็นของรหัสอื่น ไม่รับทั้งก้อน (BUGS ข้อ 1526)
+#[test]
+fn a_new_film_refuses_the_file_of_another_code() {
+    let t = lab();
+    let wrong = NFO.replace("ABC-001", "XYZ-999");
+    let out = import_all(&t.store, &[t.film("ABC-001", Some(&wrong))]).unwrap();
+    assert_eq!((out.fresh, out.bad.len()), (0, 1));
+    assert!(out.bad[0].contains("XYZ-999") && out.bad[0].contains("ABC-001"));
+    assert!(t.store.get("ABC-001").is_none());
+}
+
+/// แก้เองระหว่างที่งานนำเข้ากำลังอ่านไฟล์ ที่แก้ต้องอยู่ (BUGS ข้อ 1526)
+#[test]
+fn an_edit_made_while_reading_survives() {
+    let t = lab();
+    let ask = t.film("ABC-001", Some(NFO));
+    let new = read(&ask.movie_id, &ask.path);
+    let mut edited = mine("ABC-001");
+    (edited.title_en, edited.studio) = ("แก้เองเมื่อกี้".into(), String::new());
+    t.store.upsert(edited).unwrap();
+    let mut out = NfoAll::default();
+    let saved = t
+        .store
+        .edit_many(|all| {
+            merge(&mut out, vec![(&ask, new)], all);
+            std::mem::take(&mut out.metas)
+        })
+        .unwrap();
+    assert_eq!(saved[0].title_en, "แก้เองเมื่อกี้");
+    assert_eq!(saved[0].studio, "ค่ายในไฟล์");
+}

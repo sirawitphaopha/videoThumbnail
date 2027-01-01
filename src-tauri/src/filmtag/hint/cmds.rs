@@ -4,7 +4,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use tauri::AppHandle;
 
-use super::desk::{busy, fetch_models, key_of, net, tell, tell_models};
+use super::desk::{busy, fetch_models, film_of, key_of, net, tell, tell_models};
 use super::kinds::{HintQueue, HintSet, HintsOpen};
 use super::models::{HintModels, ModelId};
 use super::queue::Wanted;
@@ -34,8 +34,8 @@ pub async fn filmhint_open(
     movie: Option<String>,
 ) -> Result<HintsOpen, String> {
     blocking(app, move |app, desk| {
-        let key = key_of(app, desk, &path, movie.as_deref())?;
-        Ok(desk.hints.notes.open(&key))
+        let (film, _) = film_of(app, desk, &path, movie.as_deref())?;
+        Ok(desk.hints.notes.open(&film.key, &film.place))
     })
     .await
 }

@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::actlog;
+use crate::app::held;
+use crate::app::held::Kept as File;
 use crate::app::store::write_atomic;
 use crate::audio::audiograph::cache_file;
 
@@ -80,18 +83,21 @@ impl Shelf {
         Some((cache_file(&self.0, &folder), folder, name))
     }
 
-    fn open(file: &Path) -> Result<Book, String> {
-        let bytes = match std::fs::read(file) {
-            Ok(b) => b,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Book::default()),
-            Err(e) => return Err(format!("อ่านที่จำเพลงไว้ไม่ได้ {e}")),
+    /// ไฟล์หลักเสียใช้ไฟล์สำรอง เสียทั้งคู่เริ่มใหม่ ของเสียเก็บไว้ชื่ออื่น · เดิมตั้งเพลงของทั้งโฟลเดอร์ไม่ได้อีกเลย (BUGS ข้อ 1526)
+    /// คืนด้วยว่าไฟล์หลักดีไหม
+    fn open(file: &Path) -> Result<(Book, bool), String> {
+        let (mut book, main_ok) = match held::json::<Book>(file) {
+            File::Good(book) => (book, true),
+            File::Unread(e) => return Err(format!("อ่านที่จำเพลงไว้ไม่ได้ {e}")),
+            File::Gone | File::Broken(_) => {
+                let old = held::json::<Book>(&file.with_extension("json.bak"));
+                (old.good().unwrap_or_default(), !file.exists())
+            }
         };
-        let mut book: Book =
-            serde_json::from_slice(&bytes).map_err(|e| format!("ไฟล์ที่จำเพลงไว้เสีย {e}"))?;
         if book.version != VERSION {
             book.films.values_mut().for_each(Kept::only_hand);
         }
-        Ok(book)
+        Ok((book, main_ok))
     }
 
     /// ไฟล์หนังเปลี่ยนไปแล้วได้เฉพาะที่คนตั้งเอง ถ้าหนังยังยาวเท่าเดิม · long ถามความยาวตอนนี้ ถามเมื่อจำเป็นเท่านั้น
@@ -109,7 +115,7 @@ impl Shelf {
         let Some((file, _, name)) = self.file(film) else {
             return Ok(fresh);
         };
-        let Some(mut kept) = Self::open(&file)?.films.remove(&name) else {
+        let Some(mut kept) = Self::open(&file)?.0.films.remove(&name) else {
             return Ok(fresh);
         };
         if kept.stamp != stamp {
@@ -128,12 +134,17 @@ impl Shelf {
 
     pub fn put(&self, film: &Path, kept: Kept) -> Result<(), String> {
         let (file, folder, name) = self.file(film).ok_or("ที่อยู่ไฟล์ไม่ครบ")?;
-        let mut book = Self::open(&file)?;
+        let (mut book, main_ok) = Self::open(&file)?;
+        if !main_ok {
+            let aside = file.with_extension(format!("broken-{}.txt", crate::grab::now_ms()));
+            std::fs::copy(&file, &aside).map_err(|e| format!("เก็บไฟล์ที่จำเพลงซึ่งเสียไว้ไม่ได้ {e}"))?;
+            actlog::note("ไฟล์ที่จำช่วงเพลงเสีย เก็บไว้ชื่ออื่น", &aside.display().to_string());
+        }
         (book.version, book.folder) = (VERSION, folder);
         book.films.insert(name, kept);
         let bytes = serde_json::to_vec_pretty(&book).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&self.0).map_err(|e| format!("สร้างที่จำเพลงไม่ได้ {e}"))?;
-        write_atomic(&file, &bytes, false).map_err(|e| format!("จำเพลงไม่ได้ {e}"))
+        write_atomic(&file, &bytes, main_ok).map_err(|e| format!("จำเพลงไม่ได้ {e}"))
     }
 
     /// ไฟล์ที่โปรแกรมเปลี่ยนชื่อ ย้าย หรือแก้เอง คู่ละ (ที่เดิม ที่ใหม่) ทุกคู่พร้อมกัน ที่จำไว้ตามไป (BUGS ข้อ 1212)
@@ -148,7 +159,7 @@ impl Shelf {
             let Some((file, _, name)) = self.file(from) else {
                 continue;
             };
-            let Some(mut kept) = Self::open(&file)?.films.remove(&name) else {
+            let Some(mut kept) = Self::open(&file)?.0.films.remove(&name) else {
                 continue;
             };
             let now = stamp(to);

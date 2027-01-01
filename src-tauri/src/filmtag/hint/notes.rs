@@ -163,8 +163,15 @@ impl Notes {
         Ok(Some(read.data).filter(|note| !note.key.is_empty()))
     }
 
-    pub fn open(&self, key: &str) -> HintsOpen {
-        match self.read(key) {
+    /// ผลของเรื่องนี้ · เลขไฟล์ซ้ำได้ ผลของไฟล์อื่นที่ได้คีย์เดียวกันไม่ใช่ของเรื่องนี้ (BUGS ข้อ 1526)
+    pub fn open(&self, key: &str, film: &Place) -> HintsOpen {
+        let mine = |note: &Note| {
+            let (was, now) = (&note.file, film);
+            crate::scene::key(&was.path) == crate::scene::key(&now.path)
+                || (was.size > 0 && was.size == now.size)
+                || (was.duration > 0.0 && (was.duration - now.duration).abs() <= 0.5)
+        };
+        match self.read(key).map(|note| note.filter(mine)) {
             Ok(note) => HintsOpen {
                 hints: note.map(|note| {
                     Note {

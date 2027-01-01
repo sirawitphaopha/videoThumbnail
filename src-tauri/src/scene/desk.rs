@@ -14,7 +14,7 @@ use super::edit;
 use super::films::{Film, Films, Home, Sought};
 use super::head::head_of;
 use super::key;
-use super::saved::{SavedScene, Scene};
+use super::saved::{Cover, SavedScene, Scene};
 use super::shots::{Camera, Fit, Miss, Shot};
 use super::store::Scenes;
 use super::strip::Strip;
@@ -66,6 +66,8 @@ pub struct Page {
     items: Vec<SavedScene>,
     /// อ่าน scenes.json ไม่ได้เพราะอะไร
     broken: Option<String>,
+    /// ใช้ฉบับสำรองที่เก่ากว่าอยู่
+    aged: Option<String>,
 }
 
 pub struct Desk {
@@ -240,6 +242,7 @@ impl Desk {
                 return Page {
                     items: vec![],
                     broken: Some(why),
+                    aged: None,
                 };
             }
         };
@@ -247,6 +250,7 @@ impl Desk {
         Page {
             items: self.views(pairs),
             broken: None,
+            aged: self.scenes.aged(),
         }
     }
 
@@ -305,14 +309,19 @@ pub fn tell(app: &AppHandle) {
 /// ในไฟล์เก็บเลขเรื่องล่าสุดไว้ใช้ต่อกลับ หน้าจอได้เฉพาะเลขที่อยู่บนชั้นจริง
 pub fn view(mut scene: Scene, home: Home, here: bool, covers: &Path) -> SavedScene {
     edit::follow(&mut scene, &home);
+    let known = scene.movie.clone();
     if home.film.is_none_or(|film| film.id.is_none()) {
         scene.movie = None;
     }
     if let Some(cover) = &mut scene.cover {
         cover.path = covers.join(&cover.path).to_string_lossy().to_string();
     }
+    // รูปที่หายไปและกำลังทำใหม่ ไม่ขึ้นเป็นรูปแตก
+    let lost = |cover: &mut Cover| cover.stale && !Path::new(&cover.path).is_file();
+    scene.cover.take_if(lost);
     SavedScene {
         scene,
+        known,
         here,
         unsure: home.unsure,
     }
@@ -327,7 +336,15 @@ impl World for Desk {
 
     fn shoot(&self, job: &Job, stop: &dyn Fn() -> bool) -> Result<Taken, Miss> {
         let tools = tools_dir(&self.app).map_err(Miss::Broken)?;
-        let shot: Shot = pick::best(&camera(&tools, &job.film, stop), &job.span)?;
+        let camera = camera(&tools, &job.film, stop);
+        let shot: Shot = match job.at {
+            Some(at) => {
+                let roll = camera.take(&[at])?;
+                let shot = roll.at(at).cloned();
+                shot.ok_or_else(|| Miss::Broken("ถอดภาพเฟรมที่เลือกไว้ไม่ได้".into()))?
+            }
+            None => pick::best(&camera, &job.span)?,
+        };
         let head = head_of(&tools, &job.film, PATIENCE)?;
         Ok(Taken {
             shot,

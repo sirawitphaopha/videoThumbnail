@@ -398,3 +398,26 @@ fn the_worker_wakes_when_a_scene_is_kept_and_ends_with_the_program() {
         b.covers.ring();
     });
 }
+
+/// รูปหน้าปกหายทั้งโฟลเดอร์ เฟรมที่ผู้ใช้เลือกเองถ่ายเฟรมเดิม ไม่ให้โปรแกรมเลือกแทน (BUGS ข้อ 1526)
+#[test]
+fn a_lost_picture_keeps_the_frame_the_user_picked() {
+    use crate::scene::testkit::{cover, scene};
+    let dir = crate::app::testkit::TempDir::new("covers-lost");
+    let scenes = Scenes::new(dir.path().join("scenes.json"));
+    let (mut mine, mut made) = (scene("a", "x", 1.0, 3.0), scene("b", "x", 1.0, 3.0));
+    (mine.cover, made.cover) = (Some(cover(2.0, false)), Some(cover(2.0, true)));
+    scenes
+        .edit(|all| {
+            all.extend([mine, made]);
+            Ok(())
+        })
+        .unwrap();
+    Covers::new(dir.path().join("covers"), Duration::ZERO).tidy(&scenes);
+    let after = scenes.read(<[Scene]>::to_vec).unwrap();
+    assert!(after.iter().all(needs));
+    assert_eq!(
+        after.iter().map(picked).collect::<Vec<_>>(),
+        [Some(2.0), None]
+    );
+}

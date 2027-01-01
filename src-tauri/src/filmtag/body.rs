@@ -11,6 +11,8 @@ use crate::scene::{Num, Span, tidy, tidy_pose, words};
 pub const LEAD: f64 = 60.0;
 /// ความยาวที่ไฟล์บอกมักสั้นกว่าเฟรมสุดท้ายได้เล็กน้อย
 const PAST_END: f64 = 1.0;
+/// เวลาของขอบเฟรมเดียวกันปัดเศษต่างกันได้เท่านี้
+const HAIR: f64 = 0.005;
 const LONGEST_ID: usize = 64;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -76,7 +78,12 @@ impl Body {
                 return Err("เลขประจำช่วงซ้ำหรือไม่ถูกต้อง".into());
             }
         }
-        spans.sort_by_key(|s| (s.span.frames, s.kind == Kind::Act));
+        // เลขเฟรมของไฟล์คนละเฟรมเรตเทียบกันไม่ได้ ใช้เวลา (BUGS ข้อ 1526)
+        spans.sort_by(|a, b| {
+            let at = a.span.from.total_cmp(&b.span.from);
+            at.then(a.span.to.total_cmp(&b.span.to))
+                .then((a.kind == Kind::Act).cmp(&(b.kind == Kind::Act)))
+        });
         pins.sort_by(|a, b| a.at.total_cmp(&b.at));
         apart(&spans)?;
         Ok(Book {
@@ -94,7 +101,7 @@ fn apart(spans: &[Mark]) -> Result<(), String> {
     let mut last: Option<&Mark> = None;
     for now in spans.iter().filter(|s| s.kind == Kind::Pose) {
         if let Some(last) = last
-            && now.span.frames[0] <= last.span.frames[1]
+            && now.span.from < last.span.to - HAIR
         {
             return Err(format!("ช่วงของท่า {} ซ้อนกับ {}", now.name, last.name));
         }

@@ -247,6 +247,28 @@
     scale: 1.28;
   }
 }
+/* หนังของฉากมีสำเนาหลายไฟล์ เลือกเอง (BUGS ข้อ 1526) */
+.sp-which {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  font-size: 12.5px;
+}
+/* สองไฟล์ต่างกันที่โฟลเดอร์ ที่อยู่จึงต้องเห็นครบ ไม่ตัดท้าย */
+.sp-which .btn {
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  padding-block: 6px;
+  text-align: left;
+  white-space: normal;
+}
+.sp-which .btn span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .sp-note {
   display: flex;
   gap: 8px;

@@ -7,12 +7,12 @@ import { keepSame } from "./keepSame";
 import { usePageActive } from "./pageActive";
 
 /** items null คือยังไม่ได้คำตอบ · broken อ่าน scenes.json ไม่ได้ · failed ถามไม่สำเร็จ */
-export type ScenesView = { items: SavedScene[] | null; broken: string | null; failed: unknown };
+export type ScenesView = { items: SavedScene[] | null; broken: string | null; aged: string | null; failed: unknown };
 /** เรื่องไหน ไม่ส่งทั้งสองคือทุกเรื่อง */
 export type ScenesOf = { movie?: string | null; path?: string | null };
 
 function storeOf(of: ScenesOf) {
-  let view: ScenesView = { items: null, broken: null, failed: null },
+  let view: ScenesView = { items: null, broken: null, aged: null, failed: null },
     job: Promise<void> | null = null,
     stale = false,
     /** นับการแก้ที่วางลงเอง คำตอบที่ถามไว้ก่อนแก้เป็นของเก่า ใช้ไม่ได้ */
@@ -33,7 +33,7 @@ function storeOf(of: ScenesOf) {
       }
       const old = new Map(view.items?.map((x) => [x.id, x])),
         items = got.items.map((x) => keepSame(old.get(x.id), x));
-      put({ items: keepSame(view.items, items), broken: got.broken, failed: null });
+      put({ items: keepSame(view.items, items), broken: got.broken, aged: got.aged ?? null, failed: null });
     } catch (e) {
       put({ ...view, failed: e });
     }

@@ -114,3 +114,44 @@ fn renaming_the_successor_leaves_the_old_file_alone() {
     assert_eq!(ids, [Some("1"), Some("2")]);
     assert_eq!(one.files[1].path, "D:\\ข.mkv");
 }
+
+/// ไฟล์จากสองแผ่นชื่อและขนาดเท่ากันพอดี แต่ยาวไม่เท่ากัน คนละเรื่อง (BUGS ข้อ 1526)
+#[test]
+fn full_disc_pieces_of_two_films_are_told_apart() {
+    let vob = |disc: &str, id, long| {
+        film(
+            Some(id),
+            &format!("D:\\{disc}\\VTS_01_1.VOB"),
+            1_073_709_056,
+            long,
+        )
+    };
+    let books = [book("a", &vob("แผ่นหนึ่ง", "1", 1500.0))];
+    assert_eq!(found(&books, &vob("แผ่นสอง", "2", 1421.0)), None);
+    assert_eq!(found(&books, &vob("ที่ใหม่", "3", 1500.0)), Some("a"));
+}
+
+/// ชื่อไฟล์ลงท้ายคุณภาพ ตอนที่ยาวเท่ากันไม่ใช่เรื่องเดียวกัน (BUGS ข้อ 1526)
+#[test]
+fn episodes_named_by_quality_do_not_share_tags() {
+    let episode = |n: u32| {
+        let name = format!("D:\\เรื่อง - S01E0{n} - ตอน WEBDL-1080p.mkv");
+        film(Some(&n.to_string()), &name, u64::from(n), 1440.0)
+    };
+    let books = [book("a", &episode(1))];
+    assert_eq!(found(&books, &episode(2)), None);
+}
+
+/// เลขไฟล์ที่ไดรฟ์เอามาใช้ซ้ำ ไม่ใช่เรื่องเดิม
+#[test]
+fn a_reused_file_number_gets_no_tags() {
+    let books = [book("a", &film(Some("1"), "E:\\เก่า.mkv", 10, 7200.0))];
+    assert_eq!(
+        found(&books, &film(Some("1"), "E:\\ใหม่.mkv", 20, 5400.0)),
+        None
+    );
+    assert_eq!(
+        found(&books, &film(Some("1"), "E:\\ชื่อใหม่.mkv", 10, 7200.0)),
+        Some("a")
+    );
+}

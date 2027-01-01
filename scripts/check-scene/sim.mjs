@@ -152,7 +152,7 @@ function install(S, film) {
       const gone = items.filter((s) => ids.includes(s.id));
       items = items.filter((s) => !ids.includes(s.id));
       tell();
-      return gone;
+      return { items: gone, binned: 0 };
     },
     scene_restore: ({ items: back }) => {
       items.push(...back.filter((s) => !items.some((x) => x.id === s.id)));

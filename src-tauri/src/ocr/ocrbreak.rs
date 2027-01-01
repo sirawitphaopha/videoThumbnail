@@ -154,6 +154,29 @@ fn reinsert_html_tags(s: &str, tags: &HashMap<usize, String>) -> String {
     out
 }
 
+/// บรรทัดไทยที่ตัดกลางคำ ต่อชิดกัน · ตัดตรงรอยคำเหลือไว้ให้แทนด้วยเว้นวรรคซึ่งเป็นตัวแบ่งวรรคของไทย
+fn join_split_words(text: &str) -> String {
+    use crate::ocr::thaiseg::{ThaiEngine, boundaries};
+    let mut out = String::new();
+    for line in text.split('\n').map(str::trim) {
+        let thai = |c: Option<char>| c.is_some_and(|c| ('\u{e01}'..='\u{e5b}').contains(&c));
+        if out.is_empty() {
+            out.push_str(line);
+            continue;
+        }
+        let last = out.rsplit([' ', '\n']).next().unwrap_or_default();
+        let next = line.split(' ').next().unwrap_or_default();
+        let whole = thai(last.chars().last())
+            && thai(next.chars().next())
+            && !boundaries(ThaiEngine::Kham, &format!("{last}{next}")).contains(&last.len());
+        if !whole {
+            out.push('\n');
+        }
+        out.push_str(line);
+    }
+    out
+}
+
 fn is_cjk(lang: &str) -> bool {
     matches!(lang, "zh" | "ja" | "ko")
 }
@@ -257,6 +280,8 @@ pub fn auto_break_line_private(
     // ภาษาที่ไม่เว้นวรรคระหว่างคำ (จีน ญี่ปุ่น เกาหลี) ต่อบรรทัดชิดกัน ไม่แทรกเว้นวรรคตรงรอยต่อ (ผู้ช่วยตรวจทาน T1)
     let mut s = if is_cjk(lang) {
         remove_line_breaks(&text.split('\n').map(str::trim).collect::<Vec<_>>().join(""))
+    } else if lang == "th" {
+        remove_line_breaks(&join_split_words(&text))
     } else {
         remove_line_breaks(&text)
     };
@@ -264,6 +289,13 @@ pub fn auto_break_line_private(
         s = collapse_spaces(&s);
     }
 
+    // ตัวเต็มความกว้างกินที่สองเท่า รวมบรรทัดเดียวได้ครึ่งของภาษาอื่น · สามบรรทัดขึ้นไปมักมีคำอ่านหรือเป็นคอลัมน์ ไม่รวม
+    if is_cjk(lang) && count_characters(&s) < merge_shorter {
+        let lines = number_of_lines(&text);
+        if lines > MAX_LINES || (lines > 1 && count_characters(&s) * 2 >= merge_shorter) {
+            return input.to_string();
+        }
+    }
     // ข้อความสั้นรวมเป็นบรรทัดเดียว · ถ้ามีขีดขึ้นคนที่สองหลังประโยคจบ ตัดตรงนั้น
     if count_characters(&s) < merge_shorter {
         let cs: Vec<char> = s.chars().collect();
@@ -328,7 +360,12 @@ pub fn auto_break_line_private(
         n_plain += 1;
         i += 1;
     }
-    let mut s = text_split(&plain, max_len, lang, line_ending_early).unwrap_or(plain);
+    let mut s = match text_split(&plain, max_len, lang, line_ending_early) {
+        Some(two) => two,
+        // ซับญี่ปุ่นปกติไม่มีจุดกับเว้นวรรค ไม่มีที่ตัด ใช้บรรทัดเดิม ไม่ต่อเป็นบรรทัดเดียวยาว (BUGS ข้อ 1526)
+        None if is_cjk(lang) => return input.to_string(),
+        None => plain,
+    };
     s = reinsert_html_tags(&s.replace('\n', " \n"), &tags);
     // แท็กปิดที่ตกไปหัวบรรทัดล่าง ย้ายกลับไปท้ายบรรทัดบน
     if let Some(idx) = s.find("\n</")

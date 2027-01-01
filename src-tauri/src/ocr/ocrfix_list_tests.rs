@@ -83,3 +83,18 @@ fn user_pair_replaced_and_write_error_reported() {
     assert!(l2.add_word_or_partial("rn", "m").is_err());
     let _ = std::fs::remove_dir_all(&ud);
 }
+
+/// สอนทับคู่ที่แนบมา เปิดโปรแกรมใหม่ยังได้ที่สอน (BUGS ข้อ 1526)
+#[test]
+fn a_taught_pair_beats_the_bundled_one_after_a_restart() {
+    let t = crate::app::testkit::TempDir::new("fixlist-taught");
+    let (dicts, user) = (t.path().join("dicts"), t.path().join("user"));
+    std::fs::create_dir_all(&dicts).unwrap();
+    let doc = "<OCRFixReplaceList><WholeWords><Word from=\"Tbe\" to=\"Tho\" /></WholeWords></OCRFixReplaceList>";
+    std::fs::write(dicts.join("tst_OCRFixReplaceList.xml"), doc).unwrap();
+    let mut list = ReplaceList::from_lang(&dicts, &user, "tst");
+    assert_eq!(get(&list.words, "Tbe"), Some("Tho"));
+    list.add_word_or_partial("Tbe", "The").unwrap();
+    let again = ReplaceList::from_lang(&dicts, &user, "tst");
+    assert_eq!(get(&again.words, "Tbe"), Some("The"));
+}

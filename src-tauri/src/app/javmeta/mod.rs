@@ -355,14 +355,23 @@ impl JavMetaStore {
 
     /// บันทึกหลายเรื่อง เขียนลงดิสก์ครั้งเดียว · เขียนไม่สำเร็จคืนของเดิมทั้งคลัง (BUGS ข้อ 1441.4)
     pub fn upsert_many(&self, metas: Vec<JavMeta>) -> Result<Vec<JavMeta>, String> {
-        let metas = metas
+        self.edit_many(|_| metas)
+    }
+
+    /// คิดของใหม่จากแถวที่อยู่ในคลังตอนนั้น ไม่มีใครแก้แทรกได้ · อ่านไฟล์ให้เสร็จก่อนเรียก
+    /// เดิมนำเข้า .nfo อ่านของเดิมไว้ตั้งแต่ต้น ที่แก้เองระหว่างงานเดินถูกของเก่าทับ (BUGS ข้อ 1526)
+    pub fn edit_many(
+        &self,
+        work: impl FnOnce(&BTreeMap<String, JavMeta>) -> Vec<JavMeta>,
+    ) -> Result<Vec<JavMeta>, String> {
+        let mut g = self.items.lock_or_recover();
+        let metas = work(&g.map)
             .into_iter()
             .map(Self::tidy)
             .collect::<Result<Vec<_>, _>>()?;
         if metas.is_empty() {
             return Ok(metas);
         }
-        let mut g = self.items.lock_or_recover();
         let before = g.map.clone();
         for m in &metas {
             g.map.insert(m.movie_id.clone(), m.clone());

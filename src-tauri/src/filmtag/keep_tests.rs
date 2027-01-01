@@ -63,7 +63,7 @@ fn opening_writes_nothing_and_saving_survives_a_restart() {
     assert!(changed && book.rev == 1);
     let again = Keep::new(dir.path().join("scene-tags"));
     assert_eq!(spans(&again, "a"), 3);
-    assert_eq!(again.all().unwrap().len(), 1);
+    assert_eq!(again.all().unwrap().books.len(), 1);
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn nine_hundred_films_open_and_save_quickly() {
     }
     let keep = Keep::new(dir.path().into());
     let started = Instant::now();
-    assert_eq!(keep.all().unwrap().len(), 900);
+    assert_eq!(keep.all().unwrap().books.len(), 900);
     let read = started.elapsed();
     let started = Instant::now();
     for rev in 1..11 {
@@ -252,4 +252,72 @@ fn a_reused_number_is_not_a_rename() {
         ..on_shelf("a", "E:\\ที่ใหม่.mkv", 500, 7200.0)
     };
     assert!(!keep.settled(&[away]).unwrap());
+}
+
+/// เล่มของเรื่องที่ห่อไฟล์ใหม่แล้วอ่านไม่ได้ ไม่ขึ้นว่ายังไม่เคยติด และไม่ขวางเรื่องอื่น (BUGS ข้อ 1526)
+#[test]
+fn a_torn_book_is_recognised_after_the_film_got_a_new_number() {
+    let dir = TempDir::new("filmtag-torn");
+    let keep = Keep::new(dir.path().into());
+    keep.save(&film("a"), 0, body(2)).unwrap();
+    let mut wrapped = film("a");
+    wrapped.id = Some("เลขใหม่".into());
+    keep.save(&wrapped, 1, body(3)).unwrap();
+    let (name, good) = files(dir.path())
+        .into_iter()
+        .find(|f| f.0.ends_with(".json"))
+        .unwrap();
+    for (name, _) in files(dir.path()) {
+        fs::write(dir.path().join(name), &good[..good.len() - 9]).unwrap();
+    }
+    let keep = Keep::new(dir.path().into());
+    assert!(keep.open(&wrapped).unwrap().broken.is_some());
+    assert!(keep.save(&wrapped, 0, body(1)).is_err());
+    assert!(keep.all().unwrap().lost.unwrap().contains("1 เรื่อง"));
+    assert!(keep.open(&film("b")).unwrap().broken.is_none());
+    keep.save(&film("b"), 0, body(1)).unwrap();
+    fs::write(dir.path().join(name), &good).unwrap();
+    assert_eq!(keep.open(&wrapped).unwrap().book.spans.len(), 3);
+    assert!(keep.all().unwrap().lost.is_none());
+}
+
+/// ชื่อเล่มชนกับเล่มของเรื่องอื่นที่เคยอยู่ที่นี่ ยังติดแท็กเรื่องใหม่ได้ ของเรื่องเก่าไม่ถูกแตะ (BUGS ข้อ 1526)
+#[test]
+fn a_new_film_in_an_old_place_gets_its_own_book() {
+    let dir = TempDir::new("filmtag-clash");
+    let keep = Keep::new(dir.path().into());
+    keep.save(&film("a"), 0, body(2)).unwrap();
+    let went = Film {
+        id: Some("ย้ายแล้ว".into()),
+        path: "E:\\ที่ใหม่\\a.mkv".into(),
+        ..film("a")
+    };
+    let pairs = [(film("a").path, went.path.clone())];
+    assert!(keep.moved(&pairs, |_| "ย้ายแล้ว".into()).unwrap());
+    let newcomer = Film {
+        size: 900,
+        duration: 3000.0,
+        ..film("a")
+    };
+    assert_eq!(keep.open(&newcomer).unwrap().book.rev, 0);
+    keep.save(&newcomer, 0, body(1)).unwrap();
+    let again = Keep::new(dir.path().into());
+    assert_eq!(again.open(&newcomer).unwrap().book.spans.len(), 1);
+    assert_eq!(again.open(&went).unwrap().book.spans.len(), 2);
+}
+
+/// ใช้ฉบับสำรองที่เก่ากว่า ต้องบอก
+#[test]
+fn an_older_copy_in_use_is_told() {
+    let dir = TempDir::new("filmtag-aged");
+    let keep = Keep::new(dir.path().into());
+    keep.save(&film("a"), 0, body(1)).unwrap();
+    keep.save(&film("a"), 1, body(2)).unwrap();
+    assert!(keep.open(&film("a")).unwrap().aged.is_none());
+    for (name, _) in files(dir.path()).iter().filter(|f| f.0.ends_with(".json")) {
+        fs::write(dir.path().join(name), "{ครึ่ง").unwrap();
+    }
+    let opened = Keep::new(dir.path().into()).open(&film("a")).unwrap();
+    assert_eq!(opened.book.spans.len(), 1);
+    assert!(opened.aged.unwrap().contains("สำรอง"));
 }

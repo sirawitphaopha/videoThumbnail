@@ -21,7 +21,14 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<Loaded<T>, Str
     let main_why = match held::json(path) {
         Kept::Good(d) => return Ok(Loaded { data: d, ok: true }),
         Kept::Gone => None,
-        Kept::Unread(e) | Kept::Broken(e) => Some(e),
+        // ไฟล์ดีแต่ถูกจับอยู่ ไฟล์สำรองเก่ากว่าหนึ่งครั้ง ใช้แล้วบันทึกต่อการแก้ล่าสุดหาย (BUGS ข้อ 1526)
+        Kept::Unread(e) => {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            return Err(format!(
+                "โปรแกรมอื่นจับไฟล์ {name} อยู่ ลองใหม่อีกครั้ง ของเดิมยังอยู่ครบ ({e})"
+            ));
+        }
+        Kept::Broken(e) => Some(e),
     };
     // ค่าว่างได้เฉพาะตอนไม่มีทั้งสองไฟล์ · ไฟล์หลักหายแต่ไฟล์สำรองเสีย ไม่ถือว่าคลังใหม่ (เดิมคืนค่าว่างแล้วบันทึกทับ · Gemini ชี้ BUGS ข้อ 560)
     let bak_why = match held::json(&bak) {
@@ -45,9 +52,20 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<Loaded<T>, Str
     ))
 }
 
+/// ใช้ไฟล์สำรองอยู่ ต้องบอกบนจอ ของที่แก้ครั้งล่าสุดอาจไม่อยู่ในนั้น
+pub fn say_old(what: &str, folder: &Path) -> String {
+    format!(
+        "ไฟล์ที่จำ{what}ไว้เสีย จึงใช้ฉบับสำรองซึ่งเก่ากว่าหนึ่งครั้ง การแก้ครั้งล่าสุดอาจหายไป ไฟล์ที่เสียยังอยู่ใน {}",
+        folder.display()
+    )
+}
+
 /// อ่านเพื่อแสดงอย่างเดียว · อ่านไม่ได้คืนค่าว่าง (ไม่บันทึกอะไร)
 pub fn read_or_default<T: DeserializeOwned + Default>(path: &Path) -> T {
-    load(path).map(|l| l.data).unwrap_or_default()
+    let read = |file: &Path| held::json(file).good();
+    read(path)
+        .or_else(|| read(&path.with_extension("json.bak")))
+        .unwrap_or_default()
 }
 
 /// อ่าน แก้ แล้วบันทึกแบบปลอดภัย (ไฟล์ชั่วคราว ลงดิสก์ แล้วเปลี่ยนชื่อ) · อ่านไม่ได้ทั้งคู่ไม่บันทึก คืน Err

@@ -83,11 +83,14 @@ pub struct LineText {
 impl Rec {
     pub fn load(ocr: &Path, model: &Path) -> Result<Rec, String> {
         ensure_env(ocr)?;
-        let yml = std::fs::read_to_string(model.join("inference.yml"))
-            .map_err(|_| format!("ไม่มีไฟล์ตั้งค่าของโมเดล {} ลองติดตั้งโปรแกรมใหม่", model.display()))?;
+        let yml = std::fs::read_to_string(model.join("inference.yml")).map_err(|_| {
+            let next = crate::ocr::paddle_dl::what_now(model);
+            format!("ไม่มีไฟล์ตั้งค่าของโมเดล {} {next}", model.display())
+        })?;
         let dict = read_dict(&yml);
         if dict.is_empty() {
-            return Err("อ่านพจนานุกรมตัวอักษรของโมเดลไม่ได้".into());
+            let next = crate::ocr::paddle_dl::what_now(model);
+            return Err(format!("อ่านพจนานุกรมตัวอักษรของโมเดลไม่ได้ {next}"));
         }
         let mut chars = Vec::with_capacity(dict.len() + 2);
         chars.push(String::new());

@@ -17,6 +17,8 @@ export type TagsView = {
   tags: FilmTags | null;
   /** อ่านไฟล์แท็กของเรื่องนี้ไม่ได้ แก้ไม่ได้จนกว่าจะอ่านได้ */
   broken: string | null;
+  /** ใช้ฉบับสำรองที่เก่ากว่าอยู่ */
+  aged: string | null;
   /** ถามไม่สำเร็จ */
   failed: unknown;
   saving: boolean;
@@ -33,7 +35,15 @@ const bodyOf = ({ spans, pins, cuts, done }: FilmTags): TagBody => ({ spans, pin
 const isStale = (e: unknown) => /^(Error: )?stale\b/.test(String(e));
 
 export function filmStore(path: string, movie: string | null, ask: Api = filmTagApi) {
-  let view: TagsView = { tags: null, broken: null, failed: null, saving: false, undo: null, redo: null },
+  let view: TagsView = {
+      tags: null,
+      broken: null,
+      aged: null,
+      failed: null,
+      saving: false,
+      undo: null,
+      redo: null,
+    },
     /** ที่อยู่ในไฟล์ล่าสุด */
     base: FilmTags | null = null,
     past = FRESH,
@@ -65,7 +75,7 @@ export function filmStore(path: string, movie: string | null, ask: Api = filmTag
       // แก้จากหน้าอื่น ย้อนแล้วจะทับของหน้านั้น
       if (base && got.tags.rev !== base.rev) forget();
       base = keepSame(base, got.tags);
-      put({ tags: base, broken: got.broken, failed: null });
+      put({ tags: base, broken: got.broken, aged: got.aged ?? null, failed: null });
     } catch (e) {
       put({ failed: e });
     }
@@ -170,8 +180,8 @@ function shared(path: string, movie: string | null) {
 /* ---------- รายการรวมทุกเรื่อง ---------- */
 
 /** films null คือยังไม่ได้คำตอบ */
-export type AllView = { films: TaggedFilm[] | null; failed: unknown };
-let all: AllView = { films: null, failed: null },
+export type AllView = { films: TaggedFilm[] | null; failed: unknown; lost: string | null };
+let all: AllView = { films: null, failed: null, lost: null },
   asking = false,
   askAgain = false;
 const allSubs = new Set<() => void>();
@@ -182,10 +192,10 @@ async function loadAll() {
   do {
     askAgain = false;
     try {
-      const got = (await filmTagApi.all()) ?? [],
+      const got = (await filmTagApi.all()) ?? { films: [], lost: null },
         old = new Map(all.films?.map((f) => [f.key, f]));
-      const films = got.map((f) => keepSame(old.get(f.key), f));
-      all = { films: keepSame(all.films, films), failed: null };
+      const films = got.films.map((f) => keepSame(old.get(f.key), f));
+      all = { films: keepSame(all.films, films), failed: null, lost: got.lost };
     } catch (e) {
       all = { ...all, failed: e };
     }

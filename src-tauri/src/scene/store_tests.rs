@@ -181,3 +181,19 @@ fn lists_live_beside_the_scenes() {
     assert_eq!(ids(&again), ["a", "b"]);
     assert_eq!(again.lists().unwrap()[0].name, "ท่าเรือ");
 }
+
+/// กู้จากฉบับสำรองต้องบอกบนจอ ไฟล์ดีไม่บอก (BUGS ข้อ 1526)
+#[test]
+fn an_older_copy_in_use_is_told() {
+    let dir = TempDir::new("scene-aged");
+    let file = dir.path().join("scenes.json");
+    let scenes = Scenes::new(file.clone());
+    put(&scenes, "a").unwrap();
+    put(&scenes, "b").unwrap();
+    assert_eq!(scenes.aged(), None);
+    fs::write(&file, "ไฟดับกลางทาง").unwrap();
+    let scenes = Scenes::new(file.clone());
+    assert_eq!(ids(&scenes), ["a"]);
+    put(&scenes, "c").unwrap();
+    assert!(scenes.aged().unwrap().contains("สำรอง"), "บันทึกแล้วก็ยังต้องรู้");
+}

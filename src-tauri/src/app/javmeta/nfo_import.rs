@@ -2,6 +2,7 @@
 //! เดิมแทนทั้งเรื่องด้วยของในไฟล์ ซึ่งมีช่องน้อยกว่าคลัง ที่แก้เองกับที่ดึงมาครบแล้วหายโดยไม่ถาม
 //! อยากได้ค่าจากไฟล์ทั้งเรื่อง ลบข้อมูลของเรื่องนั้นก่อนแล้วค่อยนำเข้า
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 
 use super::{JavMeta, JavMetaStore, nfo};
 use crate::app::actlog;
-use crate::media::javcode::parse_code;
+use crate::media::javcode::{Confidence, parse_code};
 
 /// ผลของเรื่องเดียว · filled จำนวนช่องที่เติม · fresh เรื่องที่ยังไม่เคยมีข้อมูล
 #[derive(Serialize, Debug, PartialEq)]
@@ -109,21 +110,20 @@ fn fill(cur: &mut JavMeta, new: JavMeta) -> usize {
     n
 }
 
-/// รวมของในไฟล์กับของในคลัง ยังไม่บันทึก
-fn plan(cur: Option<JavMeta>, new: JavMeta) -> Result<NfoImport, String> {
-    let Some(mut meta) = cur else {
+/// รวมของในไฟล์กับของในคลัง ยังไม่บันทึก · named รหัสในชื่อไฟล์หนัง ใช้ตรวจเมื่อคลังยังไม่มีรหัส
+fn plan(cur: Option<&JavMeta>, new: JavMeta, named: &str) -> Result<NfoImport, String> {
+    let have = cur.map_or("", |m| m.code.as_str());
+    let code = if have.is_empty() { named } else { have };
+    if !code.is_empty() && !new.code.is_empty() && !same_code(code, &new.code) {
+        return Err(format!("ไฟล์ .nfo เป็นของ {} แต่เรื่องนี้คือ {code}", new.code));
+    }
+    let Some(mut meta) = cur.cloned() else {
         return Ok(NfoImport {
             meta: new,
             filled: 0,
             fresh: true,
         });
     };
-    if !meta.code.is_empty() && !new.code.is_empty() && !same_code(&meta.code, &new.code) {
-        return Err(format!(
-            "ไฟล์ .nfo เป็นของ {} แต่เรื่องนี้คือ {}",
-            new.code, meta.code
-        ));
-    }
     let filled = fill(&mut meta, new);
     Ok(NfoImport {
         meta,
@@ -142,9 +142,18 @@ pub fn jav_nfo_import(
     let Some(new) = read(movie_id, movie_path)? else {
         return Ok(None);
     };
-    let mut got = plan(store.get(movie_id), new)?;
-    if got.fresh || got.filled > 0 {
-        got.meta = store.upsert(got.meta)?;
+    let mut planned = Err(String::new());
+    let saved = store.edit_many(|all| {
+        planned = plan(all.get(movie_id), new, &name_code(movie_path));
+        let new = planned
+            .as_ref()
+            .ok()
+            .filter(|got| got.fresh || got.filled > 0);
+        new.map(|got| got.meta.clone()).into_iter().collect()
+    })?;
+    let mut got = planned?;
+    if let Some(meta) = saved.into_iter().next() {
+        got.meta = meta;
         actlog::note(
             "นำเข้า .nfo",
             &format!("{} เติม {} ช่อง ← {movie_path}", got.meta.code, got.filled),
@@ -153,12 +162,41 @@ pub fn jav_nfo_import(
     Ok(Some(got))
 }
 
+/// รหัสที่ชื่อไฟล์หนังบอกชัด
+fn name_code(path: &str) -> String {
+    let parsed = parse_code(path);
+    if parsed.confidence == Confidence::Exact {
+        parsed.code
+    } else {
+        String::new()
+    }
+}
+
 /// นำเข้าหลายเรื่อง เขียนคลังครั้งเดียว · เรื่องที่อ่านไม่ได้ข้ามไปและบอกเหตุผล
+/// อ่านไฟล์ครบทุกเรื่องก่อน แล้วเติมจากแถวที่อยู่ในคลังตอนเขียน ที่แก้เองระหว่างอ่านไม่ถูกทับ
 fn import_all(store: &JavMetaStore, asks: &[NfoAsk]) -> Result<NfoAll, String> {
+    let read: Vec<_> = asks
+        .iter()
+        .map(|a| (a, read(&a.movie_id, &a.path)))
+        .collect();
     let mut out = NfoAll::default();
-    for ask in asks {
-        let got = read(&ask.movie_id, &ask.path)
-            .and_then(|new| new.map(|n| plan(store.get(&ask.movie_id), n)).transpose());
+    let metas = store.edit_many(|all| {
+        merge(&mut out, read, all);
+        std::mem::take(&mut out.metas)
+    })?;
+    out.metas = metas;
+    Ok(out)
+}
+
+type Read<'a> = (&'a NfoAsk, Result<Option<JavMeta>, String>);
+
+fn merge(out: &mut NfoAll, read: Vec<Read>, all: &BTreeMap<String, JavMeta>) {
+    for (ask, new) in read {
+        let named = name_code(&ask.path);
+        let got = new.and_then(|new| {
+            new.map(|n| plan(all.get(&ask.movie_id), n, &named))
+                .transpose()
+        });
         match got {
             Ok(None) => {}
             Ok(Some(g)) if g.fresh => {
@@ -178,8 +216,6 @@ fn import_all(store: &JavMetaStore, asks: &[NfoAsk]) -> Result<NfoAll, String> {
             }
         }
     }
-    out.metas = store.upsert_many(std::mem::take(&mut out.metas))?;
-    Ok(out)
 }
 
 /// ปุ่มนำเข้า .nfo ทั้งหมด · อ่านไฟล์ข้างหนังทั้งคลังบนเธรดงาน หน้าจอไม่ค้าง

@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::book::{Book, Place, Shown};
 use super::hint::Hints;
-use super::keep::Keep;
+use super::keep::{Everything, Keep};
 use super::map::{Maps, Site};
 use super::poses::Poses;
 use crate::app::actlog;
@@ -30,6 +30,12 @@ pub struct Tagged {
     #[serde(flatten)]
     pub shown: Shown,
     pub here: bool,
+}
+
+#[derive(Serialize)]
+pub struct All {
+    films: Vec<Tagged>,
+    lost: Option<String>,
 }
 
 impl Desk {
@@ -64,8 +70,8 @@ impl Desk {
     }
 
     /// ทุกเรื่องที่ติดไว้ กับที่อยู่ตอนนี้
-    pub fn all(&self, app: &AppHandle) -> Result<Vec<Tagged>, String> {
-        let books = self.keep.all()?;
+    pub fn all(&self, app: &AppHandle) -> Result<All, String> {
+        let Everything { books, lost } = self.keep.all()?;
         let places: Vec<(usize, &Place)> = books
             .iter()
             .enumerate()
@@ -89,7 +95,10 @@ impl Desk {
             };
             *slot = books.get(*n).map(|book| tagged(book, &place, film, here));
         }
-        Ok(found.into_iter().flatten().collect())
+        Ok(All {
+            films: found.into_iter().flatten().collect(),
+            lost,
+        })
     }
 }
 
@@ -98,6 +107,7 @@ fn sought(place: &Place) -> Sought<'_> {
         movie: place.movie.as_deref(),
         path: &place.path,
         size: place.size,
+        duration: place.duration,
     }
 }
 

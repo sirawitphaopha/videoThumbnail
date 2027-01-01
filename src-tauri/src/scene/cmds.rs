@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use serde::Serialize;
 use tauri::AppHandle;
 
 use super::bin;
@@ -158,14 +159,22 @@ fn shoot(
     desk.covers.save(id, shot, false)
 }
 
+#[derive(Serialize)]
+pub struct Removed {
+    items: Vec<SavedScene>,
+    /// ไฟล์ที่ตัดไว้ลงถังขยะกี่ไฟล์จริง
+    binned: usize,
+}
+
 /// ลบแค่รายการ คืนของที่ลบให้เลิกทำ · trash ส่งไฟล์ที่ตัดไว้ลงถังขยะด้วย ส่งไม่ได้ไม่ลบฉาก
 #[tauri::command]
 pub async fn scene_remove(
     app: AppHandle,
     ids: Vec<String>,
     trash: Option<bool>,
-) -> Result<Vec<SavedScene>, String> {
+) -> Result<Removed, String> {
     blocking(app, move |app, desk| {
+        let mut binned = 0;
         if trash == Some(true) {
             let leaving = |all: &[Scene]| -> Vec<Scene> {
                 all.iter()
@@ -174,9 +183,10 @@ pub async fn scene_remove(
                     .collect()
             };
             let (gone, sent) = bin::toss(&desk.scenes.read(leaving)?, &to_trash);
+            binned = gone.sent;
             // เลิกทำแล้วฉากกลับมาโดยไม่มีไฟล์ที่อยู่ในถังขยะ
             let edited = desk.scenes.edit(|all| {
-                edit::forget_files(all, &gone);
+                edit::forget_files(all, &gone.paths);
                 Ok(())
             })?;
             if edited.changed {
@@ -188,7 +198,33 @@ pub async fn scene_remove(
         if edited.changed {
             tell(app);
         }
-        Ok(desk.show(edited.made))
+        Ok(Removed {
+            items: desk.show(edited.made),
+            binned,
+        })
+    })
+    .await
+}
+
+/// ไฟล์หนังของฉากที่หาไม่เจอเพราะมีสำเนาหลายไฟล์ ผู้ใช้บอกเองว่าไฟล์ไหน (BUGS ข้อ 1526)
+#[tauri::command]
+pub async fn scene_choose_film(
+    app: AppHandle,
+    id: String,
+    path: String,
+) -> Result<SavedScene, String> {
+    blocking(app, move |app, desk| {
+        let film = desk.film(&path, None)?;
+        let edited = desk.scenes.edit(|all| {
+            let scene = edit::find(all, &id)?;
+            edit::follow(scene, &Home::at(&film));
+            Ok(scene.clone())
+        })?;
+        if edited.changed {
+            tell(app);
+            desk.covers.ring();
+        }
+        only(desk.show(vec![edited.made]))
     })
     .await
 }

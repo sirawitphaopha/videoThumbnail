@@ -24,6 +24,8 @@ pub const STALE: &str = "stale";
 /// เล่มหนึ่งในหน่วยความจำ
 struct Kept {
     book: Book,
+    /// ใช้ไฟล์สำรองตั้งแต่เปิดโปรแกรม บอกจนปิด
+    old: bool,
     /// ไฟล์หลักอ่านได้ คัดลอกเป็นไฟล์สำรองได้
     main_ok: bool,
 }
@@ -59,16 +61,58 @@ impl Shelf {
                 }
                 self.broken.remove(name);
                 let (book, main_ok) = (read.data, read.ok);
-                self.books.insert(name.to_string(), Kept { book, main_ok });
+                let old = !main_ok;
+                self.books
+                    .insert(name.to_string(), Kept { book, old, main_ok });
             }
-            Ok(_) => {
-                let why = "ชื่อไฟล์ไม่ตรงกับเนื้อข้างใน".to_string();
-                self.broken.insert(name.to_string(), why);
-            }
-            Err(why) => {
-                self.broken.insert(name.to_string(), why);
-            }
+            Ok(_) => self.fail(name, "ชื่อไฟล์ไม่ตรงกับเนื้อข้างใน".into()),
+            Err(why) => self.fail(name, why),
         }
+    }
+
+    fn fail(&mut self, name: &str, why: String) {
+        if self.broken.get(name) != Some(&why) {
+            actlog::note("อ่านไฟล์แท็กไม่ได้", &format!("{name} {why}"));
+        }
+        self.broken.insert(name.to_string(), why);
+    }
+
+    /// เล่มที่อ่านไม่ได้อาจเป็นของเรื่องนี้ไหม ดูจากตัวหนังสือในไฟล์ · เปิดอ่านไม่ได้เลยตอบว่าอาจใช่
+    /// เดิมเรื่องที่ห่อไฟล์ใหม่แล้วขึ้นว่ายังไม่เคยติด ติดใหม่ได้เล่มที่สองของเรื่องเดียวกัน (BUGS ข้อ 1526)
+    fn torn_of(&self, keep: &Keep, film: &Film) -> Option<String> {
+        let said = |text: &str| serde_json::Value::from(text).to_string();
+        let words: Vec<String> = [Some(&film.path), film.id.as_ref()]
+            .into_iter()
+            .flatten()
+            .map(|word| said(word))
+            .collect();
+        let mine = |name: &&String| {
+            let file = keep.file(name);
+            [file.with_extension("json.bak"), file]
+                .iter()
+                .any(|file| match std::fs::read(file) {
+                    Ok(bytes) => {
+                        let text = String::from_utf8_lossy(&bytes);
+                        words.iter().any(|word| text.contains(word.as_str()))
+                    }
+                    Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+                })
+        };
+        let own = name_for(film);
+        let name = self
+            .broken
+            .keys()
+            .find(|name| **name == own || mine(name))?;
+        self.broken.get(name).cloned()
+    }
+
+    /// ชื่อของเล่มใหม่ ไม่ชนเล่มของเรื่องอื่นที่ได้ชื่อนี้ไปก่อน · เดิมชนแล้วบันทึกไม่ได้เลย (BUGS ข้อ 1526)
+    fn free_name(&self, film: &Film) -> String {
+        let own = name_for(film);
+        let taken = |name: &String| self.books.contains_key(name) || self.broken.contains_key(name);
+        let more = (2..).map(|n| format!("{own}-{n}"));
+        let first = std::iter::once(own.clone());
+        first.chain(more).find(|name| !taken(name)).unwrap_or(own)
     }
 
     fn open(&mut self, keep: &Keep) -> Result<(), String> {
@@ -110,6 +154,14 @@ impl Shelf {
 pub struct Opened {
     pub book: Book,
     pub broken: Option<String>,
+    /// ใช้ฉบับสำรองที่เก่ากว่าอยู่
+    pub aged: Option<String>,
+}
+
+/// ทุกเรื่องที่ติดไว้ · lost เล่มที่อ่านไม่ได้กี่เล่ม เพราะอะไร จำนวนที่นับจึงไม่ครบ
+pub struct Everything {
+    pub books: Vec<Book>,
+    pub lost: Option<String>,
 }
 
 impl Keep {
@@ -128,27 +180,41 @@ impl Keep {
     pub fn open(&self, film: &Film) -> Result<Opened, String> {
         let mut shelf = self.shelf.lock_peek();
         shelf.open(self)?;
-        let name = name_for(film);
-        if shelf.broken.contains_key(&name) {
+        let mut found = book_of(shelf.all(), film).cloned();
+        if found.is_none() && !shelf.broken.is_empty() {
             // โปรแกรมอื่นจับไฟล์ไว้ชั่วคราว รอบนี้อาจอ่านได้แล้ว
-            shelf.put(self, &name);
+            for name in shelf.broken.keys().cloned().collect::<Vec<_>>() {
+                shelf.put(self, &name);
+            }
+            found = book_of(shelf.all(), film).cloned();
         }
-        let mut book = book_of(shelf.all(), film).cloned().unwrap_or_default();
-        let broken = shelf.broken.get(&name).filter(|_| book.key.is_empty());
-        let broken = broken.cloned();
-        if book.key.is_empty() {
-            book.key = name;
-        }
+        let broken = match found {
+            Some(_) => None,
+            None => shelf.torn_of(self, film),
+        };
+        let mut book = found.unwrap_or_else(|| Book {
+            key: shelf.free_name(film),
+            ..Book::default()
+        });
         note_place(&mut book, film);
-        Ok(Opened { book, broken })
+        let old = shelf.books.get(&book.key).is_some_and(|kept| kept.old);
+        let aged = old.then(|| jsonfile::say_old("แท็กของเรื่องนี้", &self.dir));
+        Ok(Opened { book, broken, aged })
     }
 
     /// ทุกเรื่องที่มีอะไรติดไว้
-    pub fn all(&self) -> Result<Vec<Book>, String> {
+    pub fn all(&self) -> Result<Everything, String> {
         let mut shelf = self.shelf.lock_peek();
         shelf.open(self)?;
         let some = shelf.all().filter(|book| !book.is_bare());
-        Ok(some.cloned().collect())
+        let why = shelf.broken.values().next();
+        let n = shelf.broken.len();
+        Ok(Everything {
+            books: some.cloned().collect(),
+            lost: why.map(|why| {
+                format!("อ่านไฟล์แท็กไม่ได้ {n} เรื่อง รายการและจำนวนที่นับจึงไม่ครบ ไฟล์เดิมยังอยู่ {why}")
+            }),
+        })
     }
 
     /// คืนเล่มหลังบันทึก กับว่ามีอะไรเปลี่ยนไหม
@@ -171,6 +237,7 @@ impl Keep {
         self.write(&next, main_ok)?;
         let kept = Kept {
             book: next.clone(),
+            old: old.is_some_and(|kept| kept.old),
             main_ok: true,
         };
         shelf.books.insert(next.key.clone(), kept);

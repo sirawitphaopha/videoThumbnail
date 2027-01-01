@@ -100,12 +100,12 @@ pub(super) fn text_split(
     let mut all: Vec<Split> = vec![];
     let mut ok: Vec<bool> = vec![];
     for i in 1..cs.len().saturating_sub(1) {
-        if cs[i] == ' ' {
+        if cs[i] == ' ' || (cjk && cs[i] == '\u{3000}') {
             let l1: String = cs[..i].iter().collect::<String>().trim().to_string();
             let l2: String = cs[i + 1..].iter().collect::<String>().trim().to_string();
             all.push(Split::new(l1, l2));
             ok.push(can_break(&cs, i, lang));
-        } else if cjk && "，。？、?".contains(cs[i]) {
+        } else if cjk && "，。？！、?!".contains(cs[i]) {
             let l1: String = cs[..=i].iter().collect::<String>().trim().to_string();
             let l2: String = cs[i + 1..].iter().collect::<String>().trim().to_string();
             all.push(Split::new(l1, l2));

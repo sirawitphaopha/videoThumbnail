@@ -348,3 +348,20 @@ fn date_code_house_comes_from_the_file_name() {
     assert_ne!(parse_code("holiday 010123_01 backup.mp4").code, "010123_01");
     assert_eq!(parse_code("010123_001-1pon.mp4").code, "010123_001");
 }
+
+/// คำบอกคุณภาพของไฟล์ไม่ใช่รหัสหนัง ไม่ว่าคำหน้าเป็นอะไร (BUGS ข้อ 1526)
+#[test]
+fn picture_quality_is_not_a_code() {
+    for name in [
+        "เรื่อง - S01E02 - ตอน WEBDL-1080p.mkv",
+        "Movie (2020) Bluray-1080p.mkv",
+        "Movie 2020 REMUX-2160p.mkv",
+        "Show EP01-720p.mkv",
+        "Show BD1080p.mkv",
+        "Show NEWKIND-1080i.mkv",
+    ] {
+        assert_eq!(parse_code(name).code, "", "{name}");
+    }
+    assert_eq!(parse_code("SSIS-001 WEBDL-1080p.mkv").code, "SSIS-001");
+    assert_eq!(parse_code("SSIS-720.mkv").code, "SSIS-720");
+}

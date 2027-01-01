@@ -34,7 +34,7 @@ const ours = (mark = JSON.stringify(TEMP).slice(1, -1)) =>
     : [];
 /** เอาแท็กของหนังเทสออกจากโปรแกรมก่อน แล้วค่อยลบไฟล์ · รวมของที่ค้างจากรอบที่ล้มกลางทาง */
 async function wipe() {
-  const left = (await invoke("filmtag_all")).filter((x) => x.file.path.includes("scene-live-"));
+  const left = (await invoke("filmtag_all")).films.filter((x) => x.file.path.includes("scene-live-"));
   for (const {
     movie,
     file: { path },

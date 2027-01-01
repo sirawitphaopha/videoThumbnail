@@ -28,6 +28,28 @@ impl DlModel {
     pub fn bytes(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
     }
+
+    /// ไฟล์ครบและขนาดตรงทุกไฟล์ ไม่เคยเปิดแล้วพบว่าเสีย · เดิมดูแค่ไฟล์เดียว ไฟล์อื่นหายแล้วโหลดใหม่ไม่ได้ (BUGS ข้อ 1526)
+    pub fn ready(&self, dir: &Path) -> bool {
+        let whole =
+            |f: &DlFile| std::fs::metadata(dir.join(f.name)).is_ok_and(|m| m.len() == f.size);
+        !dir.join(BROKEN).exists() && self.files.iter().all(whole)
+    }
+}
+
+/// วางไว้ในโฟลเดอร์โมเดลที่เปิดไม่ได้ ให้ขึ้นในรายการโหลดอีกครั้ง
+const BROKEN: &str = "broken";
+
+/// โมเดลที่เปิดไม่ได้ต้องทำอะไรต่อ · โมเดลที่โหลดเพิ่มเองโหลดใหม่ได้ ติดตั้งโปรแกรมใหม่ไม่ช่วย
+pub fn what_now(model: &Path) -> String {
+    let name = model.file_name().unwrap_or_default().to_string_lossy();
+    match find_dir(&name) {
+        Some(m) => {
+            let _ = std::fs::write(model.join(BROKEN), "");
+            format!("โหลดโมเดลภาษา{}ใหม่ได้ที่ปุ่มตัวอ่านและชุดภาษาในแถบล่าง", m.name)
+        }
+        None => "ลองติดตั้งโปรแกรมใหม่".into(),
+    }
 }
 
 /// เก้าภาษาที่ย้ายไปโหลดในโปรแกรม สร้างจาก vendor/ocr/manifest.json (ที่อยู่ล็อก commit ค่า SHA-256 ขนาด)
@@ -249,7 +271,7 @@ fn download_model(
     stop: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
     let dest = user.join(m.dir);
-    if dest.join("inference.onnx").is_file() {
+    if m.ready(&dest) {
         on(100.0);
         return Ok(dest);
     }
@@ -328,6 +350,12 @@ fn download_model(
         }
         done += f.size;
     }
+    // ชุดเก่าที่เสียหรือไม่ครบ
+    if dest.exists()
+        && let Err(e) = std::fs::remove_dir_all(&dest)
+    {
+        return fail(format!("เอาโมเดลที่เสียออกไม่ได้ ปิดเปิดโปรแกรมแล้วลองใหม่ {e}"));
+    }
     if let Err(p) = crate::cover::rename::move_no_replace(&stage, &dest) {
         return fail(format!("ย้ายโมเดลเข้าที่เก็บไม่ได้ {}", p.title));
     }
@@ -359,8 +387,7 @@ pub fn ocr_paddle_langs(app: tauri::AppHandle) -> Result<Vec<PaddleLang>, String
             code: m.code.into(),
             name: m.name.into(),
             mb: (m.bytes() as f64 / 1048576.0 * 10.0).round() / 10.0,
-            have: ocr.join(m.dir).join("inference.onnx").is_file()
-                || user.join(m.dir).join("inference.onnx").is_file(),
+            have: m.ready(&ocr.join(m.dir)) || m.ready(&user.join(m.dir)),
         })
         .collect())
 }

@@ -245,3 +245,33 @@ fn a_wrapped_film_keeps_its_scenes_before_and_after_the_next_scan() {
     follow(&mut all[0], &after.homes(&scenes, &here)[0]);
     assert_eq!((all[0].movie.clone(), all[0].file.size), (id("m9"), 640));
 }
+
+/// ลบหนังบนไดรฟ์ exFAT แล้วใส่เรื่องใหม่ได้เลขเดิม ฉากของเรื่องเก่าไม่ไปเกาะเรื่องใหม่ (BUGS ข้อ 1526)
+#[test]
+fn a_reused_file_number_is_not_the_same_film() {
+    let movie = |path: &str, size| Movie {
+        id: "เลข".into(),
+        path: path.into(),
+        size,
+        ..Movie::default()
+    };
+    let gone = |places: HashSet<PathBuf>| places.into_iter().map(|p| (p, Away::Gone)).collect();
+    let old = Sought {
+        movie: Some("เลข"),
+        path: "E:\\หนัง\\เก่า.mkv",
+        size: 10,
+        duration: 60.0,
+    };
+    let home = |now: Movie| {
+        let films = Films::of(&[now], &[], &Settings::default());
+        films.find(&[Sought { ..old }], &gone)[0].film.is_some()
+    };
+    assert!(!home(movie("E:\\หนัง\\ใหม่.mkv", 20)));
+    assert!(home(movie("E:\\หนัง\\เปลี่ยนชื่อ.mkv", 10)), "เปลี่ยนชื่อ ขนาดเดิม");
+    let long = Movie {
+        duration: Some(60.2),
+        ..movie("E:\\หนัง\\ใหม่.mkv", 20)
+    };
+    assert!(home(long), "ใส่ปกแล้วเปลี่ยนชื่อ ความยาวเดิม");
+    assert!(home(movie("E:\\อื่น\\เก่า.mkv", 20)), "ใส่ปกแล้วขนาดเปลี่ยน ชื่อเดิม");
+}

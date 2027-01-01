@@ -114,3 +114,28 @@ fn unknown_fields_of_a_newer_version_survive() {
     assert_eq!(next.spans[0].rest["mood"], "ดี");
     assert!((next.spans[0].span.from - 3.0).abs() < 1e-9);
 }
+
+/// แท็กจากไฟล์ 30 กับ 60 เฟรมอยู่เล่มเดียวกัน ซ้อนหรือไม่ดูที่เวลา (BUGS ข้อ 1526)
+#[test]
+fn spans_from_two_frame_rates_are_compared_by_time() {
+    let span = |id: &str, from: f64, to: f64, rate: f64| {
+        serde_json::json!({ "id": id, "kind": "pose", "name": "Cowgirl", "from": from, "to": to,
+            "frames": [(from * rate) as u32, (to * rate) as u32 - 1], "liked": false, "cast": [] })
+    };
+    let body = |spans: Vec<Value>| -> Body {
+        let all = serde_json::json!({ "spans": spans, "pins": [], "cuts": null, "done": false });
+        serde_json::from_value(all).unwrap()
+    };
+    let apart = body(vec![
+        span("a", 100.0, 110.0, 60.0),
+        span("b", 150.0, 160.0, 30.0),
+    ]);
+    let book = apart.onto(&Book::default(), 7200.0).unwrap();
+    let ids: Vec<&str> = book.spans.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["a", "b"]);
+    let over = body(vec![
+        span("a", 100.0, 160.0, 30.0),
+        span("b", 150.0, 170.0, 60.0),
+    ]);
+    assert!(over.onto(&Book::default(), 7200.0).is_err());
+}

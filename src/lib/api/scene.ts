@@ -18,6 +18,8 @@ export type SavedScene = {
   /** ชื่อเรื่องตอนจำ ไว้แสดงตอนหาหนังไม่เจอ */
   title: string;
   file: { path: string; size: number; duration: number };
+  /** เลขเรื่องที่จำไว้แม้ไม่อยู่บนชั้น ส่งกลับตอนเลิกทำ */
+  known?: string | null;
   here: boolean;
   /** วินาทีในไฟล์แบบเดียวกับ fileSec ของ lib/watchJob.ts · to คือเวลาเริ่มของเฟรมถัดจากเฟรมสุดท้าย */
   from: number;
@@ -103,7 +105,7 @@ export type LineNews = { adult: boolean; path: string | null; done: number; tota
 export const sceneApi = {
   /** ไม่ส่งทั้งสองคือทุกฉากของทุกเรื่อง ใหม่ไปเก่า · ส่งแล้วเรียงตามเวลาในเรื่อง */
   list: (of: { movie?: string | null; path?: string | null } = {}) =>
-    call<{ items: SavedScene[]; broken: string | null }>("scene_list", {
+    call<{ items: SavedScene[]; broken: string | null; aged?: string | null }>("scene_list", {
       movie: of.movie ?? null,
       path: of.path ?? null,
     }),
@@ -111,7 +113,10 @@ export const sceneApi = {
   add: (scene: SceneNew) => call<SavedScene>("scene_add", { ...scene }),
   set: (id: string, change: SceneChange) => call<SavedScene>("scene_set", { id, change }),
   /** ลบแค่รายการ คืนของที่ลบไว้ให้เลิกทำ · trash ส่งไฟล์ที่ตัดไว้ลงถังขยะด้วย หนังต้นฉบับไม่ถูกแตะ */
-  remove: (ids: string[], trash = false) => call<SavedScene[]>("scene_remove", trash ? { ids, trash } : { ids }),
+  remove: (ids: string[], trash = false) =>
+    call<{ items: SavedScene[]; binned: number }>("scene_remove", trash ? { ids, trash } : { ids }),
+  /** หนังมีสำเนาหลายไฟล์ บอกเองว่าฉากนี้ของไฟล์ไหน */
+  chooseFilm: (id: string, path: string) => call<SavedScene>("scene_choose_film", { id, path }),
   restore: (items: SavedScene[]) => call<void>("scene_restore", { items }),
   tags: (adult: boolean) => call<{ tags: SceneWord[]; poses: SceneWord[] }>("scene_tags", { adult }),
   /** ภาพเล็กตรงเฟรมตามลำดับของ times (เวลาเริ่มของเฟรมในไฟล์ เป็นวินาที) เปิดด้วย thumbUrl · null ยังไม่ได้ภาพนั้น

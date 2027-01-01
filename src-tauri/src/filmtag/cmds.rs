@@ -7,7 +7,7 @@ use tauri::AppHandle;
 
 use super::body::Body;
 use super::book::{Book, Place, Shown};
-use super::desk::{Desk, Real, Tagged, tell};
+use super::desk::{All, Desk, Real, tell};
 use super::map;
 use super::poses::{PoseBook, PoseEdit};
 use crate::app::actlog;
@@ -18,6 +18,8 @@ use crate::scene::{self, Film};
 pub struct Open {
     tags: Shown,
     broken: Option<String>,
+    /// ใช้ฉบับสำรองที่เก่ากว่าอยู่
+    aged: Option<String>,
 }
 
 async fn blocking<T: Send + 'static>(
@@ -61,6 +63,7 @@ pub async fn filmtag_open(
         Ok(Open {
             tags: shown(&opened.book, &film),
             broken: opened.broken,
+            aged: opened.aged,
         })
     })
     .await
@@ -86,7 +89,7 @@ pub async fn filmtag_save(
 }
 
 #[tauri::command]
-pub async fn filmtag_all(app: AppHandle) -> Result<Vec<Tagged>, String> {
+pub async fn filmtag_all(app: AppHandle) -> Result<All, String> {
     blocking(app, move |app, desk| desk.all(app)).await
 }
 

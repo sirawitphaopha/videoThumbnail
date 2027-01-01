@@ -31,6 +31,8 @@ pub struct Sought<'a> {
     pub movie: Option<&'a str>,
     pub path: &'a str,
     pub size: u64,
+    /// 0 คือไม่รู้
+    pub duration: f64,
 }
 
 impl<'a> From<&'a Scene> for Sought<'a> {
@@ -39,6 +41,7 @@ impl<'a> From<&'a Scene> for Sought<'a> {
             movie: scene.movie.as_deref(),
             path: &scene.file.path,
             size: scene.file.size,
+            duration: scene.file.duration,
         }
     }
 }
@@ -196,7 +199,16 @@ impl Films {
             moved.map_or(s.path, String::as_str).to_string()
         };
         let on_shelf = |s: &Sought| {
-            let by_id = self.known(s.movie);
+            // ไดรฟ์ exFAT เอาเลขของไฟล์ที่ลบแล้วมาให้ไฟล์ใหม่ ต้องขนาด ความยาว หรือชื่อตรงด้วย (BUGS ข้อ 1526)
+            let still = |film: &&Film| {
+                let size = s.size == 0 || s.size == film.size;
+                let long = s.duration > 0.0 && (s.duration - film.duration).abs() <= 0.5;
+                size || long
+                    || [s.path, &last_seen(s)]
+                        .map(|p| key(&file_name(p)))
+                        .contains(&key(&file_name(&film.path)))
+            };
+            let by_id = self.known(s.movie).filter(still);
             by_id
                 .or_else(|| self.at(&last_seen(s)))
                 .or_else(|| self.at(s.path))

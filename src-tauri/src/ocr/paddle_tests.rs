@@ -472,3 +472,15 @@ fn a_line_read_as_nothing_is_counted() {
     assert!((page.conf - 0.95).abs() < 1e-6);
     assert_eq!(page_of(&[]).blank, 0);
 }
+
+/// คำสั้นบนจอกับล่างจอในภาพเดียว เดาแนวตั้งเฉพาะภาษาที่เขียนแนวตั้งได้ (BUGS ข้อ 1526)
+#[test]
+fn only_some_languages_are_guessed_as_vertical() {
+    let mut img = RgbaImage::new(60, 200);
+    for (x, y) in (10..40).flat_map(|x| (10..30).chain(170..190).map(move |y| (x, y))) {
+        img.put_pixel(x, y, image::Rgba([255; 4]));
+    }
+    assert!(is_vertical(&img, "auto", true));
+    assert!(!is_vertical(&img, "auto", false));
+    assert!(is_vertical(&img, "on", false) && !is_vertical(&img, "off", true));
+}

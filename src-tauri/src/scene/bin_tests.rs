@@ -30,7 +30,11 @@ fn sends_the_cut_files_and_forgets_those_already_gone() {
     let (gone, done) = toss(&[one], &send(&sent));
     assert_eq!(done, Ok(()));
     assert_eq!(*sent.borrow(), [at("1.mkv")]);
-    assert_eq!(gone.len(), 2);
+    assert_eq!(
+        (gone.paths.len(), gone.sent),
+        (2, 1),
+        "ที่หายไปก่อนแล้วไม่นับว่าส่ง"
+    );
     assert!(at("หนัง.mkv").exists());
 }
 
@@ -53,7 +57,22 @@ fn never_the_film_itself_nor_a_file_that_changed() {
         let sent = RefCell::default();
         let (gone, done) = toss(&[one], &send(&sent));
         assert!(done.unwrap_err().contains(why));
-        assert!(gone.is_empty() && sent.borrow().is_empty());
+        assert!(gone.paths.is_empty() && sent.borrow().is_empty());
     }
     assert!(film.exists() && at("1.mkv").exists());
+}
+
+/// ไดรฟ์ที่เก็บคลิปไม่ได้ต่อ ไม่บอกว่าส่งลงถังขยะแล้ว (BUGS ข้อ 1526)
+#[test]
+fn an_unplugged_drive_is_not_an_empty_folder() {
+    let letter = ('D'..='Z')
+        .rev()
+        .find(|l| !Path::new(&format!("{l}:\\")).exists());
+    let Some(letter) = letter else { return };
+    let mut one = scene("a", "C:\\หนัง.mkv", 1.0, 2.0);
+    one.files = vec![cut_file(&format!("{letter}:\\คลิป\\1.mkv"), 5)];
+    let sent = RefCell::default();
+    let (gone, done) = toss(&[one], &send(&sent));
+    assert!(done.unwrap_err().contains("ไม่ได้ต่ออยู่"));
+    assert!(gone.paths.is_empty() && gone.sent == 0);
 }

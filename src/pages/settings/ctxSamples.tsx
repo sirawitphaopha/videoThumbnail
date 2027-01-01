@@ -387,7 +387,7 @@ function Sample({ id, m, m2 }: { id: string; m: Movie; m2: Movie }) {
           playing={false}
           speed={1}
           scene={{
-            list: { items: SCENES, broken: null, failed: null },
+            list: { items: SCENES, broken: null, aged: null, failed: null },
             startMs: 0,
             marked: true,
             keepWhy: null,

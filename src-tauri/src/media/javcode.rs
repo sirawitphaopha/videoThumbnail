@@ -143,7 +143,18 @@ fn is_noise_prefix(p: &str) -> bool {
             | "MVI" | "IMG" | "VID" | "VIDEO" | "RECORD" | "VC" | "GMT" | "COVID"
             // นามสกุลไฟล์ที่ติดเลขได้ MP4-1080 M2TS (Gemini ชี้ BUGS ข้อ 572)
             | "MP4" | "M4V" | "M2TS" | "WEBM" | "MOV" | "FLV" | "MPG" | "MPEG"
+            // ที่มาของไฟล์แบบ Radarr กับ Sonarr WEBDL-1080p Bluray-1080p (BUGS ข้อ 1526)
+            | "BLURAY" | "WEBDL" | "WEBRIP" | "WEB" | "HDTV" | "REMUX" | "BD" | "BDRIP" | "BRRIP"
+            | "DVD" | "DVDRIP" | "HDRIP" | "HDR" | "SDR" | "XVID" | "DIVX"
     )
+}
+
+/// เลขความสูงของภาพตามด้วย P หรือ I ไม่ใช่เลขของรหัส ไม่ว่าคำหน้าเป็นอะไร
+fn is_picture_height(num: &str, next: Option<&u8>) -> bool {
+    matches!(
+        num,
+        "480" | "576" | "720" | "1080" | "1440" | "2160" | "4320"
+    ) && matches!(next, Some(b'P' | b'I'))
 }
 
 /// 5) รหัสมาตรฐานมีขีดคั่น (Exact) หรือติดกัน (Guess) เช่น SSIS-001, ABW-312, MIDV408, T28-123, 1STARS-123, ssis00001
@@ -202,7 +213,7 @@ fn match_standard(s: &str, require_sep: bool) -> Option<ParsedCode> {
                     (true, _) => (1, 6),
                     (false, _) => (3, 5),
                 };
-                if (min_d..=max_d).contains(&dlen) {
+                if (min_d..=max_d).contains(&dlen) && !is_picture_height(&s[d0..k], b.get(k)) {
                     // ตัวท้าย Z E เป็นส่วนของรหัส อักษรแผ่น A ถึง Y กับ CH ซับจีน ไม่ใช่ส่วนของรหัส
                     if let Some((suf, _)) = id_tail(b, k) {
                         // DMM content_id ดิบ 5 หลักที่มี 00 นำหน้า เช่น ssis00001 -> SSIS-001

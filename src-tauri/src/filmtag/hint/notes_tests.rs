@@ -42,8 +42,12 @@ fn note(key: &str, spans: Vec<HintSpan>, marks: Vec<HintMark>) -> Note {
     }
 }
 
+fn at(key: &str) -> Place {
+    note(key, vec![], vec![]).file
+}
+
 fn gone(notes: &Notes, key: &str) -> Vec<String> {
-    let mut gone = notes.open(key).hints.unwrap().gone;
+    let mut gone = notes.open(key, &at(key)).hints.unwrap().gone;
     gone.sort();
     gone
 }
@@ -53,7 +57,7 @@ fn what_was_dismissed_stays_dismissed_in_a_new_look() {
     let dir = TempDir::new("hint-notes");
     let notes = Notes::new(dir.path().into());
     assert_eq!(
-        notes.open("k"),
+        notes.open("k", &at("k")),
         HintsOpen {
             hints: None,
             broken: None
@@ -124,7 +128,7 @@ fn an_unreadable_file_is_told_and_never_lost() {
     let notes = Notes::new(dir.path().into());
     let file = dir.path().join("k.json");
     std::fs::write(&file, "เสียทั้งไฟล์").unwrap();
-    let opened = notes.open("k");
+    let opened = notes.open("k", &at("k"));
     assert!(opened.hints.is_none() && opened.broken.is_some());
     assert!(notes.settle("k", &["x".into()], false).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "เสียทั้งไฟล์");
@@ -132,7 +136,7 @@ fn an_unreadable_file_is_told_and_never_lost() {
     notes
         .save(note("k", vec![span("Cowgirl", 0.0, 60.0)], vec![]))
         .unwrap();
-    assert!(notes.open("k").broken.is_none());
+    assert!(notes.open("k", &at("k")).broken.is_none());
     let kept = std::fs::read_dir(dir.path())
         .unwrap()
         .flatten()
@@ -216,4 +220,22 @@ fn thinks_from_what_the_models_said() {
             sounds: false
         }
     );
+}
+
+/// ไฟล์อื่นที่ได้คีย์เดียวกันไม่เห็นผลของเรื่องนี้ (BUGS ข้อ 1526)
+#[test]
+fn another_film_with_the_same_key_sees_nothing() {
+    let dir = TempDir::new("hint-notes");
+    let notes = Notes::new(dir.path().into());
+    notes
+        .save(note("k", vec![span("Cowgirl", 0.0, 60.0)], vec![]))
+        .unwrap();
+    let other = Place {
+        path: "E:\\อื่น.mkv".into(),
+        size: 77,
+        duration: 3000.0,
+        ..Place::default()
+    };
+    assert!(notes.open("k", &other).hints.is_none());
+    assert!(notes.open("k", &at("k")).hints.is_some());
 }

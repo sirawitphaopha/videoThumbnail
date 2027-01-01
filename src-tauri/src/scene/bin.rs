@@ -6,21 +6,30 @@ use std::path::Path;
 use super::edit::file_name;
 use super::key;
 use super::saved::{Scene, SceneFile};
-use crate::app::outfile::drive_is_fixed;
+use crate::app::outfile::{drive_is_fixed, is_away};
 use crate::app::reading;
 use crate::app::winutil::file_id;
 
-/// ดูทุกไฟล์ก่อนส่งไฟล์แรก มีไฟล์ที่ส่งไม่ได้ไม่ส่งเลย · คืนที่อยู่ของไฟล์ที่ไม่อยู่ในโฟลเดอร์แล้ว รวมที่หายไปก่อนหน้านี้
+/// ไฟล์ที่ไม่อยู่ในโฟลเดอร์แล้ว
+#[derive(Debug, Default)]
+pub struct Gone {
+    /// รวมที่หายไปก่อนหน้านี้
+    pub paths: HashSet<String>,
+    /// ส่งลงถังขยะครั้งนี้กี่ไฟล์
+    pub sent: usize,
+}
+
+/// ดูทุกไฟล์ก่อนส่งไฟล์แรก มีไฟล์ที่ส่งไม่ได้ไม่ส่งเลย
 pub fn toss(
     scenes: &[Scene],
     trash: &dyn Fn(&Path) -> Result<(), String>,
-) -> (HashSet<String>, Result<(), String>) {
+) -> (Gone, Result<(), String>) {
     let files = || {
         scenes
             .iter()
             .flat_map(|s| s.files.iter().map(move |f| (s, f)))
     };
-    let mut gone = HashSet::new();
+    let mut gone = Gone::default();
     for (scene, file) in files() {
         if let Err(why) = check(scene, file) {
             return (gone, Err(refused(file, why)));
@@ -28,12 +37,13 @@ pub fn toss(
     }
     for (_, file) in files() {
         let path = Path::new(&file.path);
-        if path.exists()
-            && let Err(why) = trash(path)
-        {
-            return (gone, Err(refused(file, &why)));
+        if path.exists() {
+            if let Err(why) = trash(path) {
+                return (gone, Err(refused(file, &why)));
+            }
+            gone.sent += 1;
         }
-        gone.insert(key(&file.path));
+        gone.paths.insert(key(&file.path));
     }
     (gone, Ok(()))
 }
@@ -47,9 +57,15 @@ fn refused(file: &SceneFile, why: &str) -> String {
 
 fn check(scene: &Scene, file: &SceneFile) -> Result<(), &'static str> {
     let path = Path::new(&file.path);
-    let Ok(facts) = std::fs::metadata(path) else {
+    let facts = match std::fs::metadata(path) {
+        Ok(facts) => facts,
+        // ไดรฟ์ไม่ได้ต่อ ไฟล์ยังอยู่ในนั้น เดิมนับว่าส่งแล้ว (BUGS ข้อ 1526)
+        Err(_) if is_away(path) => {
+            return Err("ไดรฟ์ที่เก็บไฟล์นี้ไม่ได้ต่ออยู่ ต่อไดรฟ์ก่อน หรือลบโดยไม่ติ๊กส่งไฟล์ลงถังขยะ");
+        }
         // ผู้ใช้ลบไปเองแล้ว
-        return Ok(());
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => return Err("อ่านไฟล์นี้ไม่ได้ จึงไม่รู้ว่าเป็นไฟล์เดิมไหม"),
     };
     let film = Path::new(&scene.file.path);
     // ชื่อต่างกันแต่เป็นไฟล์เดียวกันได้ (hard link)

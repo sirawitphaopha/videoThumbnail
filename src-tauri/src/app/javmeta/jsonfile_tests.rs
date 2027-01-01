@@ -114,3 +114,25 @@ fn nothing_changed_writes_nothing() {
     assert!(load::<BTreeMap<String, u32>>(&p).is_ok_and(|l| l.data.get("a") == Some(&1)));
     let _ = fs::remove_dir_all(&d);
 }
+
+/// ไฟล์ดีแต่โปรแกรมอื่นจับอยู่ ไม่ใช้ฉบับสำรองที่เก่ากว่า และไม่บันทึกทับ (BUGS ข้อ 1526)
+#[test]
+fn a_held_file_is_not_replaced_by_its_old_copy() {
+    let t = crate::app::testkit::TempDir::new("jsonfile-held");
+    let p = t.path().join("covers.json");
+    for n in [1, 2] {
+        update::<BTreeMap<String, u32>>(&p, |m| {
+            m.insert("A".into(), n);
+        })
+        .unwrap();
+    }
+    let grip = crate::app::testkit::hold_shut(&p);
+    assert!(load::<BTreeMap<String, u32>>(&p).is_err());
+    let set = |m: &mut BTreeMap<String, u32>| {
+        m.insert("B".into(), 9);
+    };
+    assert!(update(&p, set).is_err());
+    drop(grip);
+    let now = load::<BTreeMap<String, u32>>(&p).unwrap();
+    assert_eq!((now.ok, now.data["A"], now.data.len()), (true, 2, 1));
+}

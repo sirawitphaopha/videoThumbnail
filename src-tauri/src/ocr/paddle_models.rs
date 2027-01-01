@@ -99,20 +99,22 @@ pub(super) fn open_session(model: &Path) -> Result<Session, String> {
     let file = model.join("inference.onnx");
     if !file.is_file() {
         return Err(format!(
-            "ไม่มีโมเดล {} ในโฟลเดอร์เครื่องมือ ลองติดตั้งโปรแกรมใหม่",
+            "ไม่มีโมเดล {} {}",
             model
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            crate::ocr::paddle_dl::what_now(model)
         ));
     }
     let fail = |e: String| {
         format!(
-            "เปิดโมเดล {} ไม่ได้ ไฟล์อาจเสีย ลองติดตั้งโปรแกรมใหม่ ({e})",
+            "เปิดโมเดล {} ไม่ได้ ไฟล์อาจเสีย {} ({e})",
             model
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            crate::ocr::paddle_dl::what_now(model)
         )
     };
     Session::builder()

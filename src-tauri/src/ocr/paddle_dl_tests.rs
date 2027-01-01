@@ -77,3 +77,26 @@ fn bad_hash_is_rejected() {
     assert!(!user.join(format!("{}.partial", m2.dir)).exists());
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// ไฟล์ขาดหรือขนาดไม่ตรงนับว่ายังไม่มี และบอกให้โหลดใหม่ ไม่ใช่ติดตั้งโปรแกรมใหม่ (BUGS ข้อ 1526)
+#[test]
+fn a_model_with_a_missing_file_can_be_downloaded_again() {
+    let t = crate::app::testkit::TempDir::new("paddle-ready");
+    let m = find("ko").unwrap();
+    let dir = t.path().join(m.dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for f in m.files {
+        let file = std::fs::File::create(dir.join(f.name)).unwrap();
+        file.set_len(f.size).unwrap();
+    }
+    assert!(m.ready(&dir));
+    std::fs::File::create(dir.join("inference.yml")).unwrap();
+    assert!(!m.ready(&dir), "ขนาดไม่ตรง");
+    std::fs::File::create(dir.join("inference.yml"))
+        .unwrap()
+        .set_len(m.files[1].size)
+        .unwrap();
+    assert!(what_now(&dir).contains("เกาหลี"));
+    assert!(!m.ready(&dir), "เปิดไม่ได้ ต้องขึ้นให้โหลดใหม่");
+    assert!(what_now(Path::new("x/PP-OCRv6_small_rec")).contains("ติดตั้ง"));
+}

@@ -39,8 +39,10 @@ fn merge(
         base.retain(|p| p.0 != r.0);
     }
     for a in added {
-        if !base.iter().any(|p| p.0 == a.0) {
-            base.push(a);
+        // คำที่ผู้ใช้สอนชนะคู่ที่แนบมา เดิมเปิดโปรแกรมใหม่แล้วกลับไปใช้คู่เดิม (BUGS ข้อ 1526)
+        match base.iter_mut().find(|p| p.0 == a.0) {
+            Some(p) => p.1 = a.1,
+            None => base.push(a),
         }
     }
 }

@@ -53,6 +53,7 @@ export default function SceneDetail({ pg, s }: { pg: ScenePg; s: SavedScene }) {
           <CoverBtns pg={pg} s={s} />
         </div>
       </div>
+      {!!s.unsure?.length && <WhichFilm s={s} paths={s.unsure} onPick={(path) => void set.chooseFilm(s, path)} />}
       <SceneTags pg={pg} s={s} />
       <label className="sp-note">
         <IcNote size={14} />
@@ -68,6 +69,20 @@ export default function SceneDetail({ pg, s }: { pg: ScenePg; s: SavedScene }) {
         />
       </label>
       <Acts pg={pg} s={s} />
+    </div>
+  );
+}
+
+/** หนังของฉากถูกย้ายและมีสำเนาหน้าตาเดียวกันหลายไฟล์ โปรแกรมไม่เดา ให้เลือกเอง */
+function WhichFilm({ s, paths, onPick }: { s: SavedScene; paths: string[]; onPick: (path: string) => void }) {
+  return (
+    <div className="sp-which" data-sp-which={s.id}>
+      <b>{`เจอหนังเรื่องนี้ ${paths.length} ไฟล์ ชื่อและขนาดเท่ากัน เลือกไฟล์ที่จะใช้กับฉากนี้`}</b>
+      {paths.map((path) => (
+        <button key={path} type="button" className="btn btn-ghost btn-sm" title={path} onClick={() => onPick(path)}>
+          <span>{path}</span>
+        </button>
+      ))}
     </div>
   );
 }

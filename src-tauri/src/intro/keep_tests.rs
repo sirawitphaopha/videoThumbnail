@@ -35,11 +35,9 @@ fn each_folder_remembers_its_own_episodes() {
         shelf.get(Path::new("d:\\ก\\01.MKV"), "a", unasked).unwrap(),
         mine
     );
-    assert_eq!(
-        std::fs::read_dir(&shelf.0).unwrap().count(),
-        2,
-        "โฟลเดอร์ละไฟล์"
-    );
+    let files = std::fs::read_dir(&shelf.0).unwrap().flatten();
+    let books = files.filter(|e| e.path().extension().is_some_and(|x| x == "json"));
+    assert_eq!(books.count(), 2, "โฟลเดอร์ละไฟล์");
     // ไฟล์หนังเปลี่ยนแล้ว ที่จำไว้ใช้ไม่ได้
     let fresh = shelf.get(one, "z", unasked).unwrap();
     assert_eq!(
@@ -71,7 +69,7 @@ fn a_new_way_of_searching_keeps_what_people_set() {
 }
 
 #[test]
-fn a_broken_file_is_not_treated_as_empty() {
+fn a_broken_file_is_put_aside_not_lost() {
     let dir = TempDir::new("intro-broken");
     let shelf = Shelf(dir.path().to_path_buf());
     let film = Path::new("D:\\ก\\01.mkv");
@@ -83,13 +81,10 @@ fn a_broken_file_is_not_treated_as_empty() {
         .unwrap()
         .path();
     std::fs::write(&file, b"{broken").unwrap();
-    assert!(shelf.get(film, "a", unasked).is_err());
-    assert!(shelf.put(film, kept("a", None, None)).is_err());
-    assert_eq!(
-        std::fs::read(&file).unwrap(),
-        b"{broken",
-        "ห้ามเขียนทับของที่คนตั้งไว้"
-    );
+    shelf.put(film, kept("a", None, None)).unwrap();
+    let files = std::fs::read_dir(dir.path()).unwrap().flatten();
+    let aside = files.filter(|e| std::fs::read(e.path()).is_ok_and(|b| b == b"{broken"));
+    assert_eq!(aside.count(), 1, "ของที่คนตั้งไว้ยังอยู่ให้กู้");
 }
 
 #[test]
@@ -188,4 +183,27 @@ fn an_unreadable_length_is_not_another_film() {
     assert!(shelf.get(film, "b", || None).is_err());
     let back = shelf.get(film, "a", unasked).unwrap();
     assert_eq!(back.ed, song(By::Hand));
+}
+
+/// ไฟล์ของโฟลเดอร์หนึ่งเสีย ใช้ฉบับสำรอง ไม่มีฉบับสำรองก็ยังตั้งใหม่ได้ ของเสียยังอยู่ให้แกะ (BUGS ข้อ 1526)
+#[test]
+fn a_broken_folder_file_does_not_lock_the_folder() {
+    let dir = TempDir::new("intro-broken");
+    let shelf = Shelf(dir.path().to_path_buf());
+    let (one, two) = (Path::new("D:\\ก\\01.mkv"), Path::new("D:\\ก\\02.mkv"));
+    let mine = kept("a", song(By::Hand), None);
+    shelf.put(one, mine.clone()).unwrap();
+    shelf.put(two, mine.clone()).unwrap();
+    let (file, ..) = shelf.file(one).unwrap();
+    std::fs::write(&file, "{ครึ่ง").unwrap();
+    assert_eq!(shelf.get(one, "a", unasked).unwrap(), mine, "จากฉบับสำรอง");
+    std::fs::write(file.with_extension("json.bak"), "{ครึ่ง").unwrap();
+    shelf.put(two, mine.clone()).unwrap();
+    assert_eq!(shelf.get(two, "a", unasked).unwrap(), mine);
+    let names = std::fs::read_dir(dir.path()).unwrap().flatten();
+    assert!(
+        names
+            .map(|e| e.file_name())
+            .any(|n| n.to_string_lossy().contains("broken-"))
+    );
 }

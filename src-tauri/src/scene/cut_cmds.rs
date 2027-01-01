@@ -184,19 +184,24 @@ fn cut_now(
 }
 
 /// จดไฟล์ที่ตัดไว้กับฉาก · ฉากถูกลบไประหว่างตัด ไฟล์ยังเป็นของผู้ใช้
+/// ลบฉากระหว่างที่งานตัดรอคิว ไฟล์ที่ได้ไม่ขึ้นที่ไหนในโปรแกรม ต้องบอกว่าไฟล์อยู่ไหน (BUGS ข้อ 1526)
 pub fn note(app: &AppHandle, desk: &Desk, id: &str, file: SceneFile) -> Result<(), String> {
     let path = file.path.clone();
     let edited = desk.scenes.edit(|all| {
-        if let Ok(scene) = edit::find(all, id) {
-            scene.files.push(file);
-        }
-        Ok(())
+        let scene = edit::find(all, id);
+        Ok(scene.map(|scene| scene.files.push(file)).is_ok())
     });
     let edited = edited.map_err(|why| format!("ได้ไฟล์แล้วที่ {path} แต่จดไว้กับฉากไม่ได้ {why}"))?;
     if edited.changed {
         tell(app);
     }
-    Ok(())
+    if edited.made {
+        Ok(())
+    } else {
+        Err(format!(
+            "ฉากนี้ถูกลบไปแล้ว คลิปที่ตัดเสร็จจึงไม่ขึ้นในคลังภาพ ไฟล์อยู่ที่ {path}"
+        ))
+    }
 }
 
 /// คืนไฟล์ที่รวมได้ · ส่งเข้าคิวแล้วยังไม่มีไฟล์

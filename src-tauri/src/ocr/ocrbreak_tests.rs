@@ -167,3 +167,31 @@ fn measures_with_segoe_ui() {
         assert!(w != 20.0);
     }
 }
+
+/// ซับญี่ปุ่นที่ไม่มีจุดกับเว้นวรรค ไม่ต่อสามบรรทัดเป็นบรรทัดเดียวยาว (BUGS ข้อ 1526)
+#[test]
+fn japanese_without_a_place_to_cut_keeps_its_lines() {
+    let t = "あなたがいなくなってから毎日が\nとても長く感じられるようになって\n夜もなかなか眠れなくなりました";
+    assert_eq!(auto_break_line(t, "ja"), t);
+    let short = "ほうこう\n咆哮が聞こえる\n逃げろ";
+    assert_eq!(auto_break_line(short, "ja"), short);
+    assert_eq!(auto_break_line("うん\nそう", "ja"), "うんそう");
+}
+
+#[test]
+fn japanese_cuts_at_a_full_width_space_and_mark() {
+    for mark in ['！', '\u{3000}'] {
+        let t = format!("あなたがいなくなってから毎日{mark}とても長く感じられるようになったのよ");
+        assert_eq!(number_of_lines(&auto_break_line(&t, "ja")), 2, "{mark}");
+    }
+}
+
+/// ภาพตัดบรรทัดกลางคำไทย ต่อแล้วไม่มีเว้นวรรคกลางคำ
+#[test]
+fn a_thai_word_split_across_lines_is_joined() {
+    assert_eq!(join_split_words("เขาไปโรงพยา\nบาลแล้ว"), "เขาไปโรงพยาบาลแล้ว");
+    assert_eq!(join_split_words("เขาไปแล้ว\nเธอยังอยู่"), "เขาไปแล้ว\nเธอยังอยู่");
+    // ทางที่หน้า OCR เรียกจริง
+    let whole = auto_break_line_max("เขาไปโรงพยา\nบาลแล้ว", "th", 0).replace('\n', "");
+    assert_eq!(whole, "เขาไปโรงพยาบาลแล้ว");
+}

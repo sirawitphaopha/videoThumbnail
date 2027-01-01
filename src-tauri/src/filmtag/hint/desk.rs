@@ -123,7 +123,7 @@ pub fn net(app: &AppHandle) -> Result<Net, String> {
 }
 
 /// เรื่องนี้คีย์อะไร ไฟล์ไหน กับเส้นแบ่งซีนที่ผู้ใช้แก้เอง
-fn film_of(
+pub fn film_of(
     app: &AppHandle,
     desk: &Desk,
     path: &str,

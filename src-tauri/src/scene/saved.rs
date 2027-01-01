@@ -97,6 +97,9 @@ pub struct Cover {
 pub struct SavedScene {
     #[serde(flatten)]
     pub scene: Scene,
+    /// เลขเรื่องที่จำไว้ในไฟล์ แม้ตอนนี้ไม่อยู่บนชั้น · เลิกทำการลบต้องได้คืน ไม่งั้นหนังกลับมาชื่อใหม่แล้วต่อไม่ติด (BUGS ข้อ 1526)
+    #[serde(default)]
+    pub known: Option<String>,
     pub here: bool,
     /// ไฟล์ที่ชื่อกับขนาดตรงกันมากกว่าหนึ่งไฟล์ ไม่รู้ว่าไฟล์ไหน จึงไม่ต่อให้
     #[serde(default)]

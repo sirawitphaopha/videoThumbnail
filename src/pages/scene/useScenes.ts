@@ -2,6 +2,7 @@
    แก้แล้วเห็นบนจอทันที บันทึกตามหลัง · บันทึกไม่ลงคืนค่าเดิมและบอกเหตุผล · ลงแล้วจำค่าเดิมไว้ให้เลิกทำ */
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useToast } from "../../components/Toasts";
+import { useLoss } from "../../components/useLoss";
 import { sceneApi, type SavedScene, type SceneChange, type SceneNew } from "../../lib/api";
 import { dropScene, patchScene, useSavedScenes, type ScenesOf } from "../../lib/savedScenes";
 import { remember, undoLast } from "../../lib/scene/history";
@@ -13,7 +14,7 @@ type Pending = { key: number; id: string; to: SceneChange | null };
 export type SaveNote = { at: number; text: string };
 
 export function useScenes(of: ScenesOf | null) {
-  const { items: raw, broken, failed, reload } = useSavedScenes(of),
+  const { items: raw, broken, aged, failed, reload } = useSavedScenes(of),
     toast = useToast(),
     [pending, setPending] = useState<Pending[]>([]),
     [note, setNote] = useState<SaveNote | null>(null),
@@ -21,6 +22,7 @@ export function useScenes(of: ScenesOf | null) {
     // ทีละคำสั่งตามลำดับที่กด คำสั่งหลังไม่แซงคำสั่งก่อน
     queue = useRef<Promise<unknown>>(Promise.resolve());
 
+  useLoss("ฉากที่จำไว้เป็นฉบับสำรอง", aged, "scene-aged");
   const items = useMemo(() => {
     if (!raw || !pending.length) return raw;
     const of = (id: string) => pending.filter((p) => p.id === id);
@@ -98,16 +100,27 @@ export function useScenes(of: ScenesOf | null) {
         dropScene(s.id);
         return list;
       });
-      if (!gone) return false;
+      if (!gone) return null;
       remember({
         label: "ลบฉาก",
         back: async () => {
-          await sceneApi.restore(gone);
+          await sceneApi.restore(gone.items);
           onBack();
         },
       });
       done("ลบฉากแล้ว");
-      return true;
+      return gone.binned;
+    },
+    [run, done],
+  );
+
+  /** หนังของฉากนี้คือไฟล์นี้ */
+  const chooseFilm = useCallback(
+    async (s: SavedScene, path: string) => {
+      const got = await run(s.id, {}, "เลือกไฟล์หนังให้ฉากไม่ได้", () => sceneApi.chooseFilm(s.id, path));
+      if (!got) return;
+      patchScene(got);
+      done("ต่อฉากกับหนังแล้ว");
     },
     [run, done],
   );
@@ -121,6 +134,19 @@ export function useScenes(of: ScenesOf | null) {
     }
   }, [done, toast]);
 
-  return { items, broken, failed, reload, saving: pending.length > 0, note, change, add, remove, undo, done };
+  return {
+    items,
+    broken,
+    failed,
+    reload,
+    saving: pending.length > 0,
+    note,
+    change,
+    add,
+    remove,
+    chooseFilm,
+    undo,
+    done,
+  };
 }
 export type SceneSet = ReturnType<typeof useScenes>;

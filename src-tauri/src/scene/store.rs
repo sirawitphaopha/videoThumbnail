@@ -30,6 +30,8 @@ struct Shelf {
     book: Option<Book>,
     /// ไฟล์หลักอ่านได้ คัดลอกเป็นไฟล์สำรองได้
     main_ok: bool,
+    /// ใช้ไฟล์สำรองตั้งแต่เปิดโปรแกรม บอกจนปิด
+    old: bool,
 }
 
 pub struct Scenes {
@@ -51,7 +53,7 @@ impl Shelf {
             if !read.ok {
                 actlog::note("กู้ฉากที่จำไว้จากไฟล์สำรอง", &file.display().to_string());
             }
-            self.main_ok = read.ok;
+            (self.main_ok, self.old) = (read.ok, !read.ok);
             self.book = Some(read.data);
         }
         self.book.as_mut().ok_or_else(|| "อ่านฉากที่จำไว้ไม่ได้".into())
@@ -82,6 +84,13 @@ impl Scenes {
         shelf.open(&self.file).is_ok() && shelf.main_ok
     }
 
+    /// กำลังใช้ฉบับสำรองที่เก่ากว่า พร้อมบอกว่าไฟล์เดิมอยู่ไหน
+    pub fn aged(&self) -> Option<String> {
+        let folder = self.file.parent().unwrap_or(Path::new(""));
+        let old = self.shelf.lock_peek().old;
+        old.then(|| jsonfile::say_old("ฉาก", folder))
+    }
+
     pub fn edit<T>(
         &self,
         change: impl FnOnce(&mut Vec<Scene>) -> Result<T, String>,
@@ -110,6 +119,7 @@ impl Scenes {
             *shelf = Shelf {
                 book: Some(next),
                 main_ok: true,
+                old: shelf.old,
             };
         }
         Ok(Edited { made, changed })

@@ -358,8 +358,9 @@ function sceneActs(p: SceneIn) {
       setSel(s.id);
       setRemoved(null);
     };
-    if (!(await set.remove(s, back, trash))) return;
-    const files = trash ? ` ส่ง ${s.files?.length ?? 0} ไฟล์ลงถังขยะ` : "";
+    const binned = await set.remove(s, back, trash);
+    if (binned === null) return;
+    const files = binned ? ` ส่ง ${binned} ไฟล์ลงถังขยะ` : "";
     setRemoved({ key: s.id, text: `ลบฉากที่ ${clock1(firstMs(w.table, s.from))} แล้ว${files}` });
     untick(s.id);
     if (sel !== s.id) return;

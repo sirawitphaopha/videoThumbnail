@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useSceneSt, scenesOf } from "../../lib/sceneJob";
 import { poseColor } from "../../lib/tagging/poseColors";
+import { changeHere, refitSpans } from "../../lib/tagging/refit";
 import type { Spot } from "../../lib/tagging/spot";
+import type { TagBody } from "../../lib/api";
 import { fileSec, firstMs, watchOpen } from "../../lib/watchJob";
 import type { PlayPg, StagePg, WholePg } from "../scene/linePg";
 import { has } from "../scene/sceneCalc";
@@ -32,7 +34,29 @@ type DockIn = {
   /** นักแสดงของเรื่อง */
   cast: readonly string[];
 };
-export function useDock({ film, active, spot, marks, saves, locked, cast }: DockIn) {
+/** ช่วงกับงานแก้ในเลขเฟรมของไฟล์ที่เปิด · at null คือยังไม่มีตารางเฟรม */
+function useHere(marks: Marks, saves: Saves, at: ((t: number) => number) | null) {
+  const here = useMemo<Marks>(() => {
+      const spans = at ? refitSpans(marks.spans, at) : marks.spans;
+      if (spans === marks.spans) return marks;
+      const cur = marks.cur && (spans.find((s) => s.id === marks.cur?.id) ?? null);
+      return { ...marks, spans, cur };
+    }, [marks, at]),
+    change = useMemo<Saves>(
+      () =>
+        at
+          ? {
+              ...saves,
+              change: (label: string, f: (now: TagBody) => TagBody) =>
+                saves.change(label, (now) => changeHere(now, at, f)),
+            }
+          : saves,
+      [saves, at],
+    );
+  return [here, change] as const;
+}
+
+export function useDock({ film, active, spot, marks: kept, saves: keep, locked, cast }: DockIn) {
   const stage = useStage(active),
     { w, fr, frame } = stage,
     ready = !!fr && stage.count > 0 && w.movie === film.path,
@@ -61,8 +85,15 @@ export function useDock({ film, active, spot, marks, saves, locked, cast }: Dock
   useEffect(() => () => spot.set(null), [spot]);
 
   /** เฟรมที่เริ่มตรงเวลานี้หรือหลังจากนั้นไม่นาน */
-  const frameAt = (t: number) =>
-      fr ? Math.max(0, Math.min(stage.count - 1, fr.frameAt(Math.floor(firstMs(w.table, t)), "start"))) : 0,
+  const at = useMemo(
+      () =>
+        ready && fr
+          ? (t: number) => Math.max(0, Math.min(stage.count - 1, fr.frameAt(Math.floor(firstMs(w.table, t)), "start")))
+          : null,
+      [ready, fr, stage.count, w.table],
+    ),
+    frameAt = at ?? (() => 0),
+    [marks, saves] = useHere(kept, keep, at),
     edit = useTagEdit({ stage, ready, count, view, marks, saves, locked, film: cast }),
     play = usePlayRange(stage, edit.range, active);
   // ลากมาจากแผนที่เป็นเวลา ตารางเฟรมมาแล้วจึงรู้ขอบเฟรม แล้วพาไปดูช่วงนั้น
@@ -125,5 +156,5 @@ export function useDock({ film, active, spot, marks, saves, locked, cast }: Dock
       playing: w.playing,
       row: { cover: null },
     };
-  return { pg, goTo, around: (sec: number) => around(frame, sec), edit, play, frameAt };
+  return { pg, goTo, around: (sec: number) => around(frame, sec), edit, play, frameAt, marks, saves };
 }

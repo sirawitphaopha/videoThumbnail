@@ -54,7 +54,14 @@ export type FilmTags = {
 };
 export type TagBody = Pick<FilmTags, "spans" | "pins" | "cuts" | "done">;
 /** broken อ่านไฟล์ของเรื่องนี้ไม่ได้เพราะอะไร แก้ไม่ได้จนกว่าจะอ่านได้ */
-export type TagsOpen = { tags: FilmTags; broken: string | null };
+export type TagsOpen = {
+  tags: FilmTags;
+  broken: string | null;
+  /** ใช้ฉบับสำรองที่เก่ากว่าหนึ่งครั้งอยู่ พร้อมบอกว่าไฟล์เดิมอยู่ไหน */
+  aged?: string | null;
+};
+/** ทุกเรื่อง · lost ไฟล์แท็กที่อ่านไม่ได้ จำนวนที่นับจึงไม่ครบ */
+export type TagsAll = { films: TaggedFilm[]; lost: string | null };
 /** เรื่องหนึ่งในรายการรวม · here หาไฟล์หนังเจอ */
 export type TaggedFilm = FilmTags & { here: boolean };
 
@@ -80,7 +87,7 @@ export const filmTagApi = {
   save: (path: string, movie: string | null, rev: number, body: TagBody) =>
     call<FilmTags>("filmtag_save", { path, movie, rev, body }),
   /** ทุกเรื่องที่ติดไว้แล้ว เปลี่ยนเมื่อไหร่ได้เหตุการณ์ filmtags */
-  all: () => call<TaggedFilm[]>("filmtag_all"),
+  all: () => call<TagsAll>("filmtag_all"),
   /** เริ่มทำแผนที่ภาพถ้ายังไม่มี แล้วคืนเท่าที่ทำได้ตอนนี้ */
   map: (path: string) => call<FilmMap>("filmtag_map", { path }),
   /** เลิกทำแผนที่ภาพของเรื่องนี้ ออกจากหน้าหรือเปลี่ยนเรื่อง ที่ทำไปแล้วเก็บไว้ทำต่อ */

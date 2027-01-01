@@ -25,6 +25,8 @@ pub struct Job {
     pub span: Span,
     /// ยังไม่รู้ว่าไฟล์ยาวเท่าไหร่ ไฟล์ที่ไม่ได้อยู่บนชั้นอ่านพร้อมหน้าปก ตอนจำฉากต้องตอบทันที
     pub measure: bool,
+    /// เฟรมที่ผู้ใช้เลือกเอง รูปหายไปถ่ายเฟรมเดิม · ไม่มีคือโปรแกรมเลือกให้
+    pub at: Option<f64>,
 }
 
 pub struct Taken {
@@ -74,6 +76,12 @@ pub struct Covers {
 
 pub fn needs(scene: &Scene) -> bool {
     scene.cover.as_ref().is_none_or(|cover| cover.stale)
+}
+
+/// เฟรมที่ผู้ใช้เลือกเองและยังอยู่ในฉาก
+fn picked(scene: &Scene) -> Option<f64> {
+    let mine = scene.cover.as_ref().filter(|cover| !cover.auto)?;
+    scene.span.holds(mine.at).then_some(mine.at)
 }
 
 /// ชื่อต่างกันทุกเฟรม หน้าจอที่จำรูปตามที่อยู่ไว้ไม่แสดงรูปเก่า
@@ -182,6 +190,7 @@ impl Covers {
         // ถามดิสก์ทีละไฟล์จนเจอไฟล์ที่อยู่ ไม่ไล่ถามครบทุกฉากทุกรอบ
         let (scene, film) = waiting.find(|(_, film)| film.is_file())?;
         Some(Job {
+            at: picked(&scene),
             scene: scene.id,
             film,
             span: scene.span,
@@ -191,7 +200,7 @@ impl Covers {
 
     /// วางรูปแล้วจดลงรายการ · คืนว่าจดแล้วไหม ช่วงเปลี่ยนไประหว่างถ่ายไม่ใช้ภาพนี้
     fn keep(&self, scenes: &Scenes, job: &Job, taken: &Taken) -> Result<bool, String> {
-        let cover = self.save(&job.scene, &taken.shot, true)?;
+        let cover = self.save(&job.scene, &taken.shot, job.at.is_none())?;
         let edited = scenes.edit(|all| {
             if let Some(scene) = all.iter_mut().find(|s| job.fits(s)) {
                 scene.cover = Some(cover);
@@ -232,13 +241,28 @@ impl Covers {
         if unplugged || !scenes.sound() {
             return;
         }
+        let mut again = 0;
         let used = scenes.edit(|all| {
             for scene in all.iter_mut() {
-                scene.cover.take_if(|cover| !self.has(cover));
+                let mine = picked(scene).is_some();
+                match &mut scene.cover {
+                    Some(cover) if !self.has(cover) => {
+                        again += 1;
+                        // ที่เลือกเองจำเฟรมไว้ถ่ายใหม่ ย้ายเครื่องแล้วโฟลเดอร์รูปไม่ได้มาด้วย (BUGS ข้อ 1526)
+                        cover.stale = true;
+                        if !mine {
+                            scene.cover = None;
+                        }
+                    }
+                    _ => {}
+                }
             }
             let covers = all.iter().filter_map(|s| s.cover.as_ref());
             Ok(covers.map(|c| c.path.clone()).collect::<HashSet<_>>())
         });
+        if again > 0 {
+            actlog::note("รูปหน้าปกของฉากหายไป ทำใหม่", &format!("{again} รูป"));
+        }
         let Ok(used) = used else {
             return;
         };

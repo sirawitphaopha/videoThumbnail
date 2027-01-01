@@ -125,6 +125,8 @@ impl Change {
         let again = self.cover_at == Some(None);
         if let Some(cover) = &mut scene.cover {
             // หน้าปกที่ผู้ใช้เลือกอยู่ต่อถ้ายังอยู่ในช่วง
+            // ให้โปรแกรมเลือกแทน ไม่ถ่ายเฟรมเดิมซ้ำ
+            cover.auto |= again;
             cover.stale |= again || (moved && (cover.auto || !span.holds(cover.at)));
         }
         Ok(())
@@ -138,7 +140,11 @@ pub fn remove(scenes: &mut Vec<Scene>, ids: &[String]) -> Vec<Scene> {
 
 /// ฉากที่ยังอยู่ไม่ทับ · here กับ unsure คิดใหม่ตอนถาม ไม่เก็บ
 pub fn restore(scenes: &mut Vec<Scene>, back: Vec<SavedScene>) {
-    for SavedScene { mut scene, .. } in back {
+    for SavedScene {
+        mut scene, known, ..
+    } in back
+    {
+        scene.movie = scene.movie.or(known);
         if scenes.iter().any(|s| s.id == scene.id) {
             continue;
         }

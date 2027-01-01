@@ -1,6 +1,7 @@
 /* เรื่องที่เปิดอยู่ในหน้าติดแท็ก วางแถบเครื่องมือ แผนที่ภาพ และจอเล่น (BUGS ข้อ 1229)
    กดช่องแล้วจึงเปิดตัวเล่น · หน้านี้จำเรื่องของมันเอง หน้าดูหนังยังอยู่เรื่องเดิม (SeatCtx BUGS ข้อ 1474) */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLoss } from "../../components/useLoss";
 import type { Movie } from "../../lib/api";
 import { useFilmTags, useTaggedFilms } from "../../lib/filmTags";
 import { useLibrary } from "../../lib/library";
@@ -48,7 +49,8 @@ export default function FilmBoard({ film, start, onOther, onAnim }: BoardProps) 
     saves = useSaves(set),
     { movies } = useLibrary(),
     rec = useRec(movies, film),
-    noted = useTaggedFilms().films?.find((f) => f.key === tags?.key),
+    every = useTaggedFilms(),
+    noted = every.films?.find((f) => f.key === tags?.key),
     gone = rec?.missing ?? noted?.here === false,
     { tiles, cuts: made, failed: noMap, retry } = useFilmMap(path, active && !gone),
     { size, base } = useMapPrefs(),
@@ -73,6 +75,9 @@ export default function FilmBoard({ film, start, onOther, onAnim }: BoardProps) 
     [docked, setDocked] = useState(false),
     [spot] = useState(makeSpot),
     goRef = useRef<((t: number) => void) | null>(null);
+
+  useLoss("แท็กของเรื่องนี้เป็นฉบับสำรอง", set.aged, "tag-aged");
+  useLoss("อ่านแท็กได้ไม่ครบทุกเรื่อง", every.lost, "tag-lost");
 
   /** t วินาทีในไฟล์ · ไม่ส่งคือดูต่อจากที่ค้าง */
   const play = useSame((t?: number) => {

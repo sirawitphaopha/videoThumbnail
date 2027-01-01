@@ -51,6 +51,19 @@
     "words": 1504,
     "kids": 2
   },
+  "src-tauri/src/ocr/ocrbreak.rs": {
+    "say": [
+      "จัดบรรทัดข้อความ OCR ใหม่ รวมบรรทัดสั้นและตัดบรรทัดยาวตามภาษา"
+    ],
+    "words": 1529,
+    "kids": 2
+  },
+  "src-tauri/src/ocr/ocrbreak/balance.rs": {
+    "say": [
+      "หาจุดตัดบรรทัดที่สองบรรทัดยาวใกล้กันที่สุด"
+    ],
+    "words": 663
+  },
   "src-tauri/src/ocr/ocrexport.rs": {
     "say": [
       "ส่งออกผล OCR เป็นไฟล์ซับ เลือกชนิดไฟล์และรหัสอักษร",
@@ -70,6 +83,13 @@
       "ส่งออกซับรูปกับข้อความที่อ่านได้เป็นหน้าเว็บ ไว้เทียบทีละบรรทัด"
     ],
     "words": 1846
+  },
+  "src-tauri/src/ocr/ocrfix_list.rs": {
+    "say": [
+      "รายการแก้คำที่ OCR อ่านผิดบ่อย ชุดที่แนบมารวมกับที่ผู้ใช้สอน"
+    ],
+    "words": 1169,
+    "kids": 4
   },
   "src-tauri/src/ocr/ocrfix_list/pairs.rs": {
     "say": [
@@ -222,6 +242,12 @@
       "แกะผลของ Tesseract เป็นข้อความ ตัวเอียง และความมั่นใจ"
     ],
     "words": 416
+  },
+  "src-tauri/src/ocr/tesseract_langs.rs": {
+    "say": [
+      "รายชื่อชุดภาษาของ Tesseract และดูว่าไฟล์ที่โหลดมาครบไหม"
+    ],
+    "words": 532
   },
   "src-tauri/src/ocr/userdict.rs": {
     "say": [

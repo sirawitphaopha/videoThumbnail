@@ -220,10 +220,12 @@ function install(S, dir) {
       write(f, next);
       return next;
     },
-    filmtag_all: () =>
-      S.films
+    filmtag_all: () => ({
+      films: S.films
         .map((f) => ({ ...tagsOf(f), here: !f.missing }))
         .filter((t) => t.spans.length || t.pins.length || t.done || t.cuts),
+      lost: null,
+    }),
     filmtag_map: async ({ path }) => {
       const f = byPath(path);
       if (S.mapFail && S.mapFails-- > 0) throw S.mapFail;

@@ -93,7 +93,7 @@ export function useQuickTags(pg: WatchCtx, scenes: SavedScene[] | null, { say }:
   const dropSaved = async (s: SavedScene) => {
     const lost = await sceneApi.remove([s.id]);
     dropScene(s.id);
-    return () => sceneApi.restore(lost);
+    return () => sceneApi.restore(lost.items);
   };
   /** ลบทั้งช่วง ฉากกับทุกอย่างที่ติดไว้ เลิกทำครั้งเดียวคืนครบ */
   const drop = async (g: Group) => {
