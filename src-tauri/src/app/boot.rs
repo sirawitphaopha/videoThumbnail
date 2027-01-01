@@ -87,6 +87,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     }
     // ที่เก็บข้อมูลหนังผู้ใหญ่ย้ายไปไดรฟ์อื่นแล้ว ให้หน้าจอเปิดรูปจากที่นั่นได้ (BUGS ข้อ 1000.1)
     app::javmeta::home_cmd::settle(app.handle());
+    app::javmeta::sweep::start(app.handle());
     // ไฟล์ทำค้างข้างไฟล์ของผู้ใช้ที่จดไว้รอบก่อน ลบหรือย้ายเข้าชื่อจริง แล้วจดลงบันทึกการใช้งาน (BUGS ข้อ 162.4 · app/inflight.rs)
     if let Ok(local) = app.path().app_local_data_dir() {
         let _ = std::fs::create_dir_all(&local);

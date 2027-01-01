@@ -1,7 +1,7 @@
 /* เปิดไฟล์ซับ รหัสอักษร ฉบับบันทึกอัตโนมัติ บรรทัดที่เลือก และภาพตามบรรทัด
    แยกจาก SubEditor.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 5) เนื้อโค้ดยกมาทั้งก้อน */
 import { useEffect, useLayoutEffect } from "react";
-import { subDocApi } from "../../lib/api";
+import { subApi, subDocApi } from "../../lib/api";
 import { getSubEdit, openDoc } from "../../lib/subEdit";
 import { garbageGet, isAss } from "../../lib/subText";
 import { getVid, parseDummy, seekTime, vidOpen } from "../../lib/vidFrames";
@@ -40,6 +40,10 @@ export function useSeLoad(c: E0) {
       return;
     }
     openAs();
+    // กดแทร็กอื่นแล้ว เครื่องมือที่ยังอ่านหนังให้แทร็กเก่าต้องหยุด ไม่แย่งดิสก์กัน (BUGS ข้อ 1526)
+    return () => {
+      if (p.track.inMovie && getSubEdit().meta?.key !== key) void subApi.cancelImages(path, p.track.ff ?? p.track.tid);
+    };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   // เพิ่มหรือเปลี่ยนไฟล์วิดีโอทีหลัง เอกสารเดิมยังอยู่
   useEffect(() => {

@@ -393,7 +393,7 @@ export const javApi = {
   renamePreview: (items: { movieId: string; moviePath: string }[], pattern: string, nameMode: string) =>
     call<RenamePreview[]>("jav_rename_preview", { items, pattern, nameMode }),
   renameApply: (items: { moviePath: string; newStem: string }[]) =>
-    call<{ done: number; left: BesideLeft[] }>("jav_rename_apply", { items }),
+    call<{ done: number; left: BesideLeft[]; failed: BesideLeft[] }>("jav_rename_apply", { items }),
   webOpen: (site: "javbus" | "javlibrary" | "javdb" | "minnano", code: string, movieId: string) =>
     call<void>("jav_web_open", { site, code, movieId }),
   /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */

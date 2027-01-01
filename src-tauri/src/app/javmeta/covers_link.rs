@@ -1,18 +1,20 @@
 //! จับคู่ปกหนังผู้ใหญ่กับหนัง บันทึกปกตั้งเป็น PNG กับค่าครอปที่คงสัดส่วนปกจริง · แยกจาก covers.rs (BUGS ข้อ 692 694)
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 
-use super::covers::{CoverRec, chosen_label, chosen_path, read_all, save_rec};
+use super::covers::{CoverRec, chosen_label, chosen_path, edit_rec, read_all};
 use super::covers_img::crop_geo;
-use super::covers_keep::{all_ids, is_manual};
+use super::covers_keep::{all_ids, mark_linked};
 use super::covers_url::image_dims;
 use crate::app::actlog;
 use crate::app::library::LibraryStore;
 use crate::app::lock::LockExt;
+use crate::app::long_path;
 use crate::cover::link::LinkedCover;
 use crate::cover::poster_image::Geometry;
+use crate::cover::rename::move_no_replace;
 use crate::media::imghash::open;
 
 /// สัดส่วนกรอบครอปเป็นจุดภาพจริง กว้างหารสูง · รูปหมุนข้าง สลับกว้างกับสูง
@@ -184,9 +186,6 @@ pub(super) async fn link(app: AppHandle, code: String) -> Result<CoverRec, Strin
             failed.join(" · ")
         ));
     }
-    rec.linked = true;
-    rec.ready.clear();
-    (rec.by_user, rec.ask_over, rec.kept) = (is_manual(&rec), false, false);
     if !rec.spine_done {
         let r = rec.clone();
         rec.spine = tauri::async_runtime::spawn_blocking(move || super::covers_spine::of(&r))
@@ -194,7 +193,11 @@ pub(super) async fn link(app: AppHandle, code: String) -> Result<CoverRec, Strin
             .unwrap_or_default();
         rec.spine_done = true;
     }
-    save_rec(&app, &rec)?;
+    let used = rec;
+    let rec = edit_rec(&app, &used.code, |row| {
+        mark_linked(row, &used);
+        Ok(())
+    })?;
     actlog::note(
         "จับคู่ปกหนังผู้ใหญ่",
         &format!(
@@ -206,6 +209,45 @@ pub(super) async fn link(app: AppHandle, code: String) -> Result<CoverRec, Strin
         ),
     );
     Ok(rec)
+}
+
+/// ปกตั้งข้างไฟล์หนัง ชื่อเดียวกับหนังต่อท้าย -poster.png มีอยู่แล้วต่อเลข · เขียนไฟล์ชั่วคราวจนครบก่อน ดิสก์เต็มแล้วไม่เหลือรูปครึ่งใบ
+/// ชื่อหนังยาวแล้วตัดให้พอที่ Windows รับ (app/long_path.rs · BUGS ข้อ 1526)
+pub(super) fn save_beside(movie: &Path, img: &image::DynamicImage) -> Result<PathBuf, String> {
+    let tail = |n: u32| {
+        if n == 1 {
+            "-poster.png".to_string()
+        } else {
+            format!("-poster-{n}.png")
+        }
+    };
+    let free = |from: u32| {
+        (from..).find_map(|n| {
+            let p = long_path::with_tail(movie, &tail(n));
+            (!p.exists()).then_some((n, p))
+        })
+    };
+    let (mut n, mut dest) = free(1).ok_or("ตั้งชื่อไฟล์ PNG ไม่ได้")?;
+    let tmp = long_path::beside(&dest, ".partial");
+    let done = img
+        .save_with_format(&tmp, image::ImageFormat::Png)
+        .map_err(|e| format!("บันทึก PNG ไม่ได้ {e}"))
+        .and_then(|()| {
+            loop {
+                match move_no_replace(&tmp, &dest) {
+                    Ok(()) => return Ok(dest.clone()),
+                    // ชื่อนี้เพิ่งมีคนใช้ไประหว่างเขียน ใช้เลขถัดไป
+                    Err(_) if dest.exists() && n < 1000 => {
+                        (n, dest) = free(n + 1).ok_or("ตั้งชื่อไฟล์ PNG ไม่ได้")?;
+                    }
+                    Err(e) => return Err(format!("บันทึก PNG ไม่ได้ {}", e.title)),
+                }
+            }
+        });
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done
 }
 
 pub(super) async fn export_png(app: AppHandle, code: String) -> Result<String, String> {
@@ -242,23 +284,14 @@ pub(super) async fn export_png(app: AppHandle, code: String) -> Result<String, S
                 img.crop_imm(x0, 0, cw, h)
             }
         };
-        let mp = Path::new(&movie);
-        let stem = mp
-            .file_stem()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_default();
-        let dir = mp.parent().ok_or("หาโฟลเดอร์หนังไม่เจอ")?;
-        let mut dest = dir.join(format!("{stem}-poster.png"));
-        let mut n = 2;
-        while dest.exists() {
-            dest = dir.join(format!("{stem}-poster-{n}.png"));
-            n += 1;
-        }
-        out.save_with_format(&dest, image::ImageFormat::Png)
-            .map_err(|e| format!("บันทึก PNG ไม่ได้ {e}"))?;
+        let dest = save_beside(Path::new(&movie), &out)?;
         actlog::note("บันทึกปกตั้งเป็น PNG", &dest.display().to_string());
         Ok(dest.to_string_lossy().to_string())
     })
     .await
     .map_err(|e| e.to_string())?
 }
+
+#[cfg(test)]
+#[path = "covers_link_tests.rs"]
+mod tests;

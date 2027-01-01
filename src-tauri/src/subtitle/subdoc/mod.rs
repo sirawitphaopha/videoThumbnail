@@ -97,6 +97,7 @@ pub fn parse_doc(bytes: &[u8], hint: &str, charset: Option<&str>) -> SubDoc {
         styles: vec![],
         events: vec![],
         source: None,
+        note: String::new(),
     };
     if kind == "ass" || kind == "ssa" {
         let (sk, sf, ef, st, ev, bad) = parse_ass(lines, &kind);
@@ -146,6 +147,7 @@ pub async fn subdoc_open(
 ) -> Result<SubDoc, String> {
     let tools = crate::app::tools::tools_dir(&app)?;
     let work = work_dir(&app)?;
+    let on = crate::subtitle::subs::progress_to(&app, &path, ff);
     tauri::async_runtime::spawn_blocking(move || {
         let p = PathBuf::from(&path);
         if !p.exists() {
@@ -154,8 +156,14 @@ pub async fn subdoc_open(
         // จดขนาดกับเวลาแก้ก่อนอ่าน ไฟล์ถูกเขียนระหว่างอ่าน ค่าที่จดเป็นของเก่า เช็กตอนบันทึกจึงเตือน (ผู้ช่วยตรวจทาน R14)
         // ซับในหนังจดของไฟล์หนังไว้ด้วย ก่อนใส่กลับเข้าหนังเทียบว่าหนังยังเป็นไฟล์เดิม ไม่ถูกรวมไฟล์ใหม่ระหว่างแก้ แทร็กเลขเดิมจึงยังเป็นแทร็กเดิม (R3)
         let (size, mtime) = stamp(&p);
-        let (bytes, hint) = crate::subtitle::subs::bytes_of(&tools, &work, &p, in_movie, tid, ff)?;
+        let (bytes, hint) =
+            crate::subtitle::subs::bytes_with(&tools, &work, &p, in_movie, tid, ff, &on)?;
         let mut doc = parse_doc(&bytes, &hint, charset.as_deref());
+        doc.note = (!in_movie)
+            .then(|| std::fs::read(&p).ok())
+            .flatten()
+            .and_then(|raw| crate::subtitle::subs::rate_for(&tools, &p, &raw))
+            .map_or_else(String::new, |r| r.note);
         let plain = !in_movie && matches!(hint.as_str(), "srt" | "ass" | "ssa" | "vtt" | "txt");
         doc.source = Some(Source {
             path,
@@ -208,10 +216,10 @@ pub fn subdoc_convert(
             let (d, lost) = to_srt(&doc);
             Ok(Converted { doc: d, lost })
         }
-        "ass" => Ok(Converted {
-            doc: to_ass(&doc, play_res.unwrap_or((1920, 1080))),
-            lost: vec![],
-        }),
+        "ass" => {
+            let (d, lost) = to_ass_lost(&doc, play_res.unwrap_or((1920, 1080)));
+            Ok(Converted { doc: d, lost })
+        }
         _ => Err("ชนิดนี้ยังเปลี่ยนไม่ได้".into()),
     }
 }
@@ -270,6 +278,7 @@ pub fn subdoc_parse_text(text: &str, kind: &str, enc: Enc, source: Option<Source
         styles: vec![],
         events: vec![],
         source,
+        note: String::new(),
     };
     if kind == "ass" || kind == "ssa" {
         let (sk, sf, ef, st, ev, bad) = parse_ass(lines, kind);
@@ -342,6 +351,7 @@ pub mod newdoc;
 pub use autosave::*;
 
 mod convert;
+mod vtt_tags;
 pub use convert::*;
 
 mod writer;

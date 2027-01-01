@@ -25,14 +25,19 @@ pub enum TrashError {
 /// ที่อยู่ยาวได้เท่านี้ถึงลงถังขยะจริง
 const BIN_MAX: usize = 259;
 
+/// ที่อยู่นี้ถังขยะรับไหม · ไม่รับ คนเรียกเก็บไฟล์เดิมไว้ข้างกันแทน
+pub fn takes(p: &Path) -> bool {
+    units(&p.to_string_lossy()) <= BIN_MAX
+}
+
 /// ส่งไฟล์ลงถังขยะของ Windows ด้วยห้องสมุด trash (IFileOperation ได้ที่อยู่ยาวเกิน 260 ตัว แทน SHFileOperationW เดิม BUGS ข้อ 309)
 /// ไฟล์ที่ใหญ่เกินถังรับ Windows ถามก่อนลบถาวร trash ตั้ง FOF_WANTNUKEWARNING ให้เหมือนของเดิม ไม่ลบถาวรเงียบ ๆ
 /// 🔴 ที่อยู่ยาวตั้งแต่ 260 ตัว Windows ตอบว่าสำเร็จแต่ลบถาวรโดยไม่ถาม ไม่มีในถัง ต้องไม่ส่งให้เลย (BUGS ข้อ 1416)
 pub fn to_trash(p: &Path) -> Result<(), String> {
-    let sent = if units(&p.to_string_lossy()) > BIN_MAX {
-        Err(TrashError::TooLong)
-    } else {
+    let sent = if takes(p) {
         bin(p)
+    } else {
+        Err(TrashError::TooLong)
     };
     // ทุกไฟล์ที่โปรแกรมส่งลงถังขยะจดลงบันทึกการใช้งาน ทั้งสำเร็จและไม่สำเร็จ · ทางนี้ทางเดียวทั้งโปรแกรม
     match &sent {

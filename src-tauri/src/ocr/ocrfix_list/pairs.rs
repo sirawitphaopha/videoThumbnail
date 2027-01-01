@@ -1,6 +1,7 @@
 //! คู่แก้ที่ผู้ใช้เพิ่ม กับตัวเลือกจากคู่ตัวอักษร (แบ่งจาก ocrfix_list.rs BUGS ข้อ 850)
 
 use super::*;
+use crate::ocr::userdict::insert_in;
 
 impl ReplaceList {
     /// ตัวเลือกจากคู่ PartialWords (ตัวเอียงอ่าน l เป็น i) · ภาษาเดนมาร์ก อังกฤษ สวีเดน ตัดตัวเลือกที่มีพยัญชนะเดี่ยว · ตาม CreateGuessesFromLetters
@@ -87,25 +88,20 @@ impl ReplaceList {
             Some(_) => remove_items(&mut doc, section, from),
             None => {}
         }
-        let list = if from.contains(' ') {
-            &mut self.partial_lines
-        } else {
-            &mut self.words
-        };
-        match list.iter_mut().find(|p| p.0 == from) {
-            Some(p) => p.1 = to.into(),
-            None => list.push((from.into(), to.into())),
-        }
         let item = format!(
             "<{element} from=\"{}\" to=\"{}\" />",
             crate::ocr::ocrfix_words::xml_escape(from).replace('"', "&quot;"),
             crate::ocr::ocrfix_words::xml_escape(to).replace('"', "&quot;")
         );
-        let close = format!("</{section}>");
-        if let Some(p) = doc.find(&close) {
-            doc.insert_str(p, &item);
-        } else if let Some(p) = doc.rfind("</") {
-            doc.insert_str(p, &format!("<{section}>{item}</{section}>"));
+        if doc.contains(&format!("<{section}")) {
+            insert_in(&mut doc, section, &item)?;
+        } else {
+            let root = if doc.contains("<OCRFixReplaceList") {
+                "OCRFixReplaceList"
+            } else {
+                "ReplaceList"
+            };
+            insert_in(&mut doc, root, &format!("<{section}>{item}</{section}>"))?;
         }
         if let Some(d) = self.user_file.parent() {
             std::fs::create_dir_all(d)
@@ -115,6 +111,16 @@ impl ReplaceList {
         std::fs::write(&part, &doc)
             .map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", self.user_file.display()))?;
         crate::app::outfile::replace_often(&part, &self.user_file)?;
+        // ลงไฟล์ได้แล้วค่อยใช้ในงาน
+        let list = if from.contains(' ') {
+            &mut self.partial_lines
+        } else {
+            &mut self.words
+        };
+        match list.iter_mut().find(|p| p.0 == from) {
+            Some(p) => p.1 = to.into(),
+            None => list.push((from.into(), to.into())),
+        }
         Ok(true)
     }
 }

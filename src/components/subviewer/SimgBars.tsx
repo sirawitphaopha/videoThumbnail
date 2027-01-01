@@ -80,7 +80,7 @@ export function SimgSeek(p: {
 /** แถบความคืบหน้าตอนถอดซับรูปครั้งแรก แทนที่แถบเวลาในความสูงเดียวกัน ตัวเลขกับเวลาที่เดินกว้างคงที่ไม่ดันแถบ
  *  (BUGS ข้อ 144 พี่กันทัก 16 พ.ย. 2569 "เเต่พอเอาไฟล์นี้เข้าเพื่อดูเเค่ซํบ มันรอนานมากกกกก") */
 const PROG_T = ["กำลังอ่านซับรูปจากไฟล์", "กำลังเก็บภาพซับ"];
-export function SimgProgress(p: { pct: number | null; since: number; onCancel: () => void }) {
+export function SimgProgress(p: { pct: number | null; since: number; onCancel: () => void; doing?: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -103,7 +103,8 @@ export function SimgProgress(p: { pct: number | null; since: number; onCancel: (
     >
       {/* 85% ขึ้นไปคือช่วงเก็บภาพทีละภาพ ซับยาวเป็นพันภาพใช้เวลา จึงบอกว่าทำอะไรอยู่ (BUGS ข้อ 151) */}
       <span className="simgprog-t">
-        <Keep all={PROG_T}>{pct >= 85 ? PROG_T[1] : PROG_T[0]}</Keep> <FixedTime t={`${pct}%`} longest="100%" />
+        {p.doing ?? <Keep all={PROG_T}>{pct >= 85 ? PROG_T[1] : PROG_T[0]}</Keep>}{" "}
+        <FixedTime t={`${pct}%`} longest="100%" />
       </span>
       <div className="simgprog-bar">
         <i style={{ width: `${pct}%` }} />

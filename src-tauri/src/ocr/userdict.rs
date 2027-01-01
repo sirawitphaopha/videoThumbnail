@@ -133,6 +133,8 @@ pub(crate) fn entry_forms(entry: &str) -> Vec<String> {
 /// เดิมอ่านไม่ได้ทุกแบบถือว่าไฟล์ว่าง แล้วเขียนทับเหลือคำเดียว คำที่สะสมไว้หาย (AUDIT-2026-12-12 ข้อ 27 · BUGS ข้อ 438.3)
 pub(crate) fn read_or_new(p: &Path, blank: &str) -> Result<String, String> {
     match std::fs::read_to_string(p) {
+        // ไฟล์ว่างจากไฟดับตอนเขียน ไม่มีคำเดิมให้เสีย เริ่มเป็นไฟล์ใหม่ (BUGS ข้อ 1526)
+        Ok(s) if s.trim_start_matches('\u{feff}').trim().is_empty() => Ok(blank.to_string()),
         Ok(s) => Ok(s),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(blank.to_string()),
         Err(e) => Err(format!(
@@ -142,6 +144,21 @@ pub(crate) fn read_or_new(p: &Path, blank: &str) -> Result<String, String> {
                 .unwrap_or_default()
         )),
     }
+}
+
+/// แทรก item ก่อนแท็กปิดของ root · เขียนแบบปิดในตัว <names/> ก็กางให้ · ไม่มีที่แทรกต้องบอก ไม่เขียนไฟล์เดิมกลับแล้วตอบว่าจำแล้ว (BUGS ข้อ 1526)
+pub(crate) fn insert_in(doc: &mut String, root: &str, item: &str) -> Result<(), String> {
+    let (open, close) = (format!("<{root}>"), format!("</{root}>"));
+    for short in [format!("<{root}/>"), format!("<{root} />")] {
+        if let Some(at) = doc.find(&short) {
+            doc.replace_range(at..at + short.len(), &format!("{open}{close}"));
+        }
+    }
+    let at = doc.rfind(&close).ok_or_else(|| {
+        format!("ไฟล์คำของผู้ใช้ผิดรูปแบบ หา {close} ไม่เจอ จึงยังไม่เพิ่มคำ แก้หรือลบไฟล์นี้แล้วลองใหม่")
+    })?;
+    doc.insert_str(at, item);
+    Ok(())
 }
 
 /// เพิ่มคำลงไฟล์ (สร้างไฟล์ใหม่ถ้ายังไม่มี) · มีอยู่แล้วไม่เพิ่มซ้ำ
@@ -167,11 +184,11 @@ pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
     if xml_tags(&doc, tag).iter().any(|x| x == entry) {
         return Ok(());
     }
-    let close = format!("</{root}>");
-    let Some(at) = doc.rfind(&close) else {
-        return Err("ไฟล์พจนานุกรมผิดรูปแบบ".into());
-    };
-    doc.insert_str(at, &format!("<{tag}>{}</{tag}>", xml_escape(entry)));
+    insert_in(
+        &mut doc,
+        root,
+        &format!("<{tag}>{}</{tag}>", xml_escape(entry)),
+    )?;
     write(&p, &doc)
 }
 

@@ -37,8 +37,8 @@ fn settle(mut name: ParsedName, store: &JavMetaStore) -> ParsedName {
 }
 
 #[tauri::command]
-pub fn jav_meta_list(store: State<'_, Arc<JavMetaStore>>) -> Vec<JavMeta> {
-    store.list()
+pub fn jav_meta_list(store: State<'_, Arc<JavMetaStore>>) -> Result<Vec<JavMeta>, String> {
+    store.list_or_why()
 }
 
 /// ขั้นหลังรวมผลของตัวดึง (fetch.rs jav_fetch_one) กับข้อมูลที่ได้มาจากที่อื่น จัดชื่อนักแสดงนามสกุลก่อน ล้างชื่อค่าย แก้คำที่เว็บเซ็นเซอร์ · ไม่บันทึก

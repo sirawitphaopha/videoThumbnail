@@ -208,6 +208,37 @@ pub(crate) fn download_with(
     }
 }
 
+/// ไฟล์ชั่วคราวของตัวโหลดข้างล่าง <ปลายทาง>.<เลขโปรเซส>-<ลำดับ>.partial
+pub(super) fn loading(p: &Path) -> bool {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let id = name
+        .strip_suffix(".partial")
+        .and_then(|n| n.rsplit_once('.'))
+        .and_then(|(_, id)| id.split_once('-'));
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    id.is_some_and(|(pid, seq)| digits(pid) && digits(seq))
+}
+
+/// ลบไฟล์ชั่วคราวที่ค้างจากตอนโปรแกรมปิดกลางทาง · โหลดหนึ่งไฟล์ไม่เกิน 25 วินาที เก่ากว่าสิบนาทีไม่มีใครใช้แล้ว (BUGS ข้อ 1526)
+pub(super) fn sweep_partials(dir: &Path) -> usize {
+    let stale = |e: &fs::DirEntry| {
+        let age = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()?
+            .elapsed()
+            .ok()?;
+        Some(age.as_secs() > 600)
+    };
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| loading(&e.path()) && stale(e) == Some(true))
+        .filter(|e| fs::remove_file(e.path()).is_ok())
+        .count()
+}
+
 /// โหลดหนึ่งครั้ง · คืน stderr ดิบตอน curl ไม่สำเร็จ · ไฟล์ชั่วคราวต่อท้ายเลขโปรเซสกับลำดับ โหลดพร้อมกันไม่ชน
 fn download_once(
     url: &str,

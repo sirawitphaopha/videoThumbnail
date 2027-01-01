@@ -128,6 +128,12 @@ fn settle_files(files: Vec<(u8, PathBuf)>, rec: &mut CoverRec, used: &Outside) -
     extra
 }
 
+/// ไฟล์ซ้ำที่แถวที่เก็บจริงไม่ได้ชี้ · ระหว่างเตรียมคนเลือกใบอื่น แถวที่เก็บอาจยังใช้ไฟล์นั้นอยู่ (BUGS ข้อ 1526)
+pub(super) fn unused(extra: Vec<PathBuf>, kept: &CoverRec) -> Vec<PathBuf> {
+    let used = Outside::of(&serde_json::to_string(kept).unwrap_or_default());
+    extra.into_iter().filter(|p| !used.has(p)).collect()
+}
+
 /// ลบใบซ้ำ · ลบไม่ได้ (ถูกเปิดค้าง) ปล่อยไว้ รอบหน้าเจออีก
 pub(super) fn remove(extra: &[PathBuf]) -> (usize, u64) {
     let (mut n, mut bytes) = (0, 0);

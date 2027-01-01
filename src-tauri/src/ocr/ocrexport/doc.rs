@@ -173,6 +173,7 @@ pub(super) fn srt_doc(lines: &[(i64, i64, String)]) -> SubDoc {
         styles: vec![],
         events,
         source: None,
+        note: String::new(),
     }
 }
 

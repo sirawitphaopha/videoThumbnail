@@ -40,9 +40,9 @@ export function useSeSave(c: E3) {
     const ext = KIND_EXT[to];
     const b = getSubEdit().meta?.base ?? base;
     setAsk({ k: "saveas", to, lost: null, path: `${b}.${ext}` });
-    if ((d.kind === "ass" || d.kind === "ssa") && to === "srt")
-      subDocApi.convert(d, "srt").then(
-        (r) => setAsk((a) => (a?.k === "saveas" && a.to === "srt" ? { ...a, lost: r.lost } : a)),
+    if (to !== d.kind && (to === "srt" || to === "ass"))
+      subDocApi.convert(d, to).then(
+        (r) => setAsk((a) => (a?.k === "saveas" && a.to === to ? { ...a, lost: r.lost } : a)),
         () => {},
       );
   };

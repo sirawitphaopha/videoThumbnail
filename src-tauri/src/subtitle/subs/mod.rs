@@ -274,6 +274,8 @@ pub use text::*;
 /// รหัสอักษรของซับข้อความ (แยกไฟล์ BUGS ข้อ 977.6)
 mod text_enc;
 pub use text_enc::*;
+mod microdvd;
+pub use microdvd::*;
 
 #[cfg(test)]
 mod tests;

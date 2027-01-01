@@ -98,3 +98,27 @@ fn changing_only_letter_case_is_not_a_clash() {
     assert_eq!(done.left, []);
     assert!(names(&t).contains(&"ABC.srt".to_string()));
 }
+
+/// ถามกี่เรื่องก็อ่านโฟลเดอร์ครั้งเดียว · ลบไฟล์หลังอ่านแล้วคำตอบต้องยังเหมือนเดิม (BUGS ข้อ 1526)
+#[test]
+fn one_read_answers_every_film_in_the_folder() {
+    let t = folder(&[
+        "A-1.mkv",
+        "a-1.th.srt",
+        "A-10.mkv",
+        "A-10.nfo",
+        "B.mkv",
+        "B.srt",
+    ]);
+    let all = Folder::read(t.path());
+    for name in ["a-1.th.srt", "A-10.nfo", "B.srt"] {
+        fs::remove_file(t.path().join(name)).unwrap();
+    }
+    let tails = |film: &str| -> Vec<String> {
+        let got = all.beside(&t.path().join(film));
+        got.into_iter().map(|b| b.tail).collect()
+    };
+    assert_eq!(tails("A-1.mkv"), [".th.srt"], "A-10 เป็นคนละเรื่อง");
+    assert_eq!(tails("A-10.mkv"), [".nfo"]);
+    assert_eq!(tails("B.mkv"), [".srt"]);
+}

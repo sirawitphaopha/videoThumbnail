@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OcrRow } from "./state";
 
-const { works, removed } = vi.hoisted(() => ({ works: { now: [] as unknown[] }, removed: vi.fn() }));
-vi.mock("../api", () => ({ ocrApi: { workLoad: async () => works.now, removeItems: removed } }));
-const { pack, unpack, takeKept } = await import("./keep");
+const { works, removed, workSave } = vi.hoisted(() => ({
+  works: { now: [] as unknown[] },
+  removed: vi.fn(),
+  workSave: vi.fn(async (..._work: unknown[]) => {}),
+}));
+const noFile = async () => Promise.reject(new Error("เปิดไม่ได้"));
+vi.mock("../api", () => ({
+  ocrApi: { workLoad: async () => works.now, removeItems: removed, workSave, source: noFile },
+}));
+const { pack, unpack, takeKept, startOcrKeep } = await import("./keep");
+const { openSource } = await import("./rows");
+const { set } = await import("./state");
 
 const row = (n: number, text = "", start = n * 4): OcrRow =>
   ({
@@ -54,5 +63,20 @@ describe("งาน OCR ที่ทำค้าง (BUGS ข้อ 1509)", () =
     expect(removed).toHaveBeenCalledWith([0]);
     works.now = [other];
     expect(await takeKept("หนัง.mkv", 3, [row(1), row(2)])).toBeNull();
+  });
+});
+
+describe("แก้แล้วเปิดซับอื่นทันที (BUGS ข้อ 1526)", () => {
+  it("ที่แก้ยังไม่ครบสามวินาทีถูกเก็บลงซับเดิมก่อนเปิดซับใหม่", async () => {
+    vi.stubGlobal("window", { addEventListener: () => {} });
+    startOcrKeep();
+    set({ path: "เดิม.sup", ff: 0, opening: false, total: 1, rows: [row(1, "เพิ่งแก้")] });
+    expect(workSave).not.toHaveBeenCalled();
+    await openSource("ใหม่.sup").catch(() => {});
+    expect(workSave).toHaveBeenCalledTimes(1);
+    const [path, , work] = workSave.mock.calls[0] ?? [];
+    expect(path).toBe("เดิม.sup");
+    expect(work).toMatchObject({ rows: [{ n: 1, text: "เพิ่งแก้" }] });
+    vi.unstubAllGlobals();
   });
 });

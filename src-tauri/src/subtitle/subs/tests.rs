@@ -613,3 +613,20 @@ fn legacy_cjk_subtitles_decode() {
     assert_eq!(guess_charset(&tb), "CP874");
     assert_eq!(decode_text(&tb).0, th);
 }
+
+/// ไบต์เสียจุดเดียวกลางซับไทย ทั้งไฟล์ต้องยังเป็น UTF-8 · รหัสไทยเก่ากับยุโรปเก่ายังเดาถูก (BUGS ข้อ 1526)
+#[test]
+fn one_bad_byte_does_not_change_the_whole_file() {
+    let mut b = "1\n00:00:01,000 --> 00:00:02,000\nสวัสดีตอนเช้าวันนี้อากาศดีมาก\n"
+        .repeat(4)
+        .into_bytes();
+    let at = b.iter().position(|c| *c >= 0x80).expect("มีไทย") + 1;
+    b.remove(at);
+    assert_eq!(guess_charset(&b), "UTF-8");
+    let old: Vec<u8> = "สวัสดีตอนเช้าวันนี้อากาศดีมาก"
+        .chars()
+        .map(|c| (c as u32 - 0x0D60) as u8)
+        .collect();
+    assert_eq!(guess_charset(&old), "CP874");
+    assert_eq!(guess_charset(b"caf\xe9 d\xe9j\xe0 vu"), "CP1252");
+}

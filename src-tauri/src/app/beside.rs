@@ -1,6 +1,6 @@
 //! ไฟล์ข้างเคียงของหนัง ซับ .nfo และรูปแบบ Jellyfin ที่ชื่อขึ้นต้นเหมือนไฟล์หนัง · เปลี่ยนชื่อหนังทางไหนก็ใช้ตัวนี้พาตามไป (BUGS ข้อ 1526)
 //! เดิมอยู่ใน javmeta/rename.rs ใช้เฉพาะตอนตั้งชื่อตามรหัส เปลี่ยนชื่อทีละเรื่องแล้วซับไม่ตามไป
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -100,20 +100,70 @@ fn video_stem(path: &Path) -> Option<String> {
 /// เทียบหัวชื่อแบบไม่สนตัวพิมพ์ทีละตัวอักษร (เดิมตัดด้วยความยาวไบต์หลังแปลงตัวเล็ก ชื่อที่ตัวเล็กยาวไม่เท่าเดิมอาจตัดผิดหรือพัง รายงานข้อ 8)
 /// ซับของหนังอีกเรื่องที่ชื่อต่อจากเรื่องนี้ (มีไฟล์วิดีโอชื่อ stem + ป้าย อยู่ในโฟลเดอร์) ไม่นับ
 pub fn find(movie: &Path) -> Vec<Beside> {
-    let (Some(dir), Some(stem)) = (movie.parent(), movie.file_stem().and_then(|s| s.to_str()))
-    else {
-        return vec![];
-    };
+    movie
+        .parent()
+        .map(|dir| Folder::read(dir).beside(movie))
+        .unwrap_or_default()
+}
+
+/// รายชื่อไฟล์ในโฟลเดอร์หนึ่ง อ่านดิสก์ครั้งเดียวแล้วถามได้หลายเรื่อง
+/// ดูตัวอย่างชื่อใหม่ทั้งคลังเดิมอ่านทั้งโฟลเดอร์ซ้ำทุกเรื่อง 900 เรื่องกับ 3,000 ไฟล์คือ 2.7 ล้านครั้งต่อหนึ่งตัวอักษรที่พิมพ์ (BUGS ข้อ 1526)
+pub struct Folder {
+    /// เรียงตามชื่อตัวเล็ก หาไฟล์ที่ขึ้นต้นด้วยชื่อหนังได้โดยไม่ไล่ทั้งโฟลเดอร์
+    files: Vec<(String, PathBuf)>,
+    videos: HashMap<String, usize>,
+}
+
+impl Folder {
+    pub fn read(dir: &Path) -> Self {
+        let mut files: Vec<(String, PathBuf)> = fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| {
+                e.file_type()
+                    .is_ok_and(|t| t.is_file() || t.is_symlink() && e.path().is_file())
+            })
+            .map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path()))
+            .collect();
+        files.sort();
+        let mut videos = HashMap::new();
+        for stem in files.iter().filter_map(|(_, p)| video_stem(p)) {
+            *videos.entry(stem).or_insert(0) += 1;
+        }
+        Self { files, videos }
+    }
+
+    pub fn beside(&self, movie: &Path) -> Vec<Beside> {
+        let Some(stem) = movie.file_stem().and_then(|s| s.to_str()) else {
+            return vec![];
+        };
+        let low = stem.to_lowercase();
+        let at = self.files.partition_point(|(name, _)| *name < low);
+        let mut near: Vec<&PathBuf> = self
+            .files
+            .iter()
+            .skip(at)
+            .take_while(|(name, _)| name.starts_with(&low))
+            .map(|(_, p)| p)
+            .collect();
+        let all = near.len();
+        near.retain(|p| *p != movie);
+        // หนังชื่อนี้มีกี่ไฟล์ ไม่นับตัวมันเอง
+        let mine = usize::from(near.len() < all && video_stem(movie).is_some());
+        let shared = self.videos.get(&low).is_some_and(|n| *n > mine);
+        pick(&near, stem, shared, &self.videos)
+    }
+}
+
+/// ในไฟล์ที่ชื่อขึ้นต้นเหมือนหนัง เลือกเฉพาะไฟล์ข้างเคียงของเรื่องนี้
+fn pick(
+    files: &[&PathBuf],
+    stem: &str,
+    shared: bool,
+    videos: &HashMap<String, usize>,
+) -> Vec<Beside> {
     let low = stem.to_lowercase();
-    let files: Vec<PathBuf> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p != movie && p.is_file())
-        .collect();
-    let videos: HashSet<String> = files.iter().filter_map(|p| video_stem(p)).collect();
-    let shared = videos.contains(&low);
     let mut out = vec![];
     for path in files {
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
@@ -130,12 +180,12 @@ pub fn find(movie: &Path) -> Vec<Beside> {
         let label = tail.rsplit_once('.').map_or("", |(a, _)| a);
         let of_another = !label.is_empty()
             && !tail.starts_with('-')
-            && videos.contains(&format!("{low}{}", label.to_lowercase()));
+            && videos.contains_key(&format!("{low}{}", label.to_lowercase()));
         if !of_another {
             out.push(Beside {
                 tail: tail.to_string(),
                 shared,
-                path,
+                path: path.to_path_buf(),
             });
         }
     }
@@ -172,6 +222,22 @@ pub fn would_stay(files: &[Beside], movie: &Path) -> Vec<Left> {
         })
     });
     stays.collect()
+}
+
+/// คู่ที่จะย้าย (ที่เดิม ที่ใหม่) ให้จดก่อนลงมือ
+pub fn would_move(files: &[Beside], movie: &Path) -> Vec<(String, String)> {
+    files
+        .iter()
+        .filter_map(|one| {
+            let (to, blocked) = way(one, movie);
+            (blocked.is_none() && to != one.path).then(|| {
+                (
+                    one.path.to_string_lossy().to_string(),
+                    to.to_string_lossy().to_string(),
+                )
+            })
+        })
+        .collect()
 }
 
 /// หนังเปลี่ยนชื่อเป็น movie แล้ว พาไฟล์ข้างเคียงตามไป · ไปไม่ได้อยู่ที่เดิมพร้อมบอกเหตุผล ไม่เขียนทับของใคร

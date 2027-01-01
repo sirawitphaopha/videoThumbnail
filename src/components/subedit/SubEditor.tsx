@@ -15,6 +15,7 @@ import type { SubEditorProps } from "./editorParts";
 import { useSePage } from "./useSePage";
 import { seVals } from "./seVals";
 import SeTools from "./SeTools";
+import PullWait from "./PullWait";
 import SeTabs from "./SeTabs";
 import SeDialogs from "./SeDialogs";
 
@@ -36,6 +37,7 @@ export default function SubEditor(p: SubEditorProps) {
   if (load.s === "busy" || !doc)
     return (
       <section className="card se" aria-busy="true" data-subedit>
+        {p.track.inMovie && <PullWait path={pg.path} ff={p.track.ff ?? p.track.tid} />}
         <Skel w="60%" h={30} />
         <div className="aegtop se-top" style={{ marginTop: 12 }}>
           <Skel w="100%" h={203} r={0} />

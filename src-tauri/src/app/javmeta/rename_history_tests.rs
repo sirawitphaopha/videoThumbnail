@@ -155,3 +155,21 @@ fn append_log_writes_header_into_empty_file() {
     assert!(q.exists(), "สร้างโฟลเดอร์แม่ให้");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// จดก่อนย้าย แล้วแก้ให้เหลือเฉพาะที่ย้ายได้จริง (BUGS ข้อ 1526)
+#[test]
+fn pairs_are_noted_first_then_trimmed_to_what_happened() {
+    let t = crate::app::testkit::TempDir::new("rename-hist");
+    let file = t.path().join("h.json");
+    let pair = |n: &str| (format!("{n}.mkv"), format!("NEW-{n}.mkv"));
+    let pairs = [pair("a"), pair("b")];
+    add_pairs(&file, "1", "เวลา", &pairs).expect("จดได้");
+    let read = || -> Vec<Batch> {
+        super::super::jsonfile::load(&file).expect("อ่านได้").data
+    };
+    assert_eq!(read()[0].pairs, pairs);
+    trim_pairs(&file, "1", &pairs, &pairs[..1]);
+    assert_eq!(read()[0].pairs, pairs[..1]);
+    add_pairs(&file, "1", "เวลา", &[pair("c")]).expect("จดได้");
+    assert_eq!(read()[0].pairs, [pair("a"), pair("c")]);
+}

@@ -23,7 +23,8 @@ pub(super) fn file_of(app: &AppHandle) -> Result<PathBuf, String> {
 /// ประวัติที่ดึงไว้แล้วของทุกคน กุญแจเป็นชื่อบนการ์ดนักแสดง
 #[tauri::command]
 pub fn jav_actress_profiles(app: AppHandle) -> Result<BTreeMap<String, ActressProfile>, String> {
-    Ok(jsonfile::read_or_default(&file_of(&app)?))
+    // อ่านไม่ได้ทั้งไฟล์หลักและสำรองต้องบอก ไม่ขึ้นเหมือนไม่เคยดึงประวัติใครเลย (BUGS ข้อ 1526)
+    Ok(jsonfile::load(&file_of(&app)?)?.data)
 }
 
 /// สคริปต์อ่านตารางประวัติจากแท็บที่เปิดหน้า minnano-av อยู่ ส่งหัวชื่อกับตารางกลับทางชื่อหน้าเว็บ

@@ -13,6 +13,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use super::home_left::{self, Part};
 use crate::app::outfile::free_space;
 use crate::app::tools::CREATE_NO_WINDOW;
 
@@ -50,22 +51,20 @@ pub(super) enum Phase {
 /// บอกความคืบหน้า ขั้นไหน ทำไปกี่ไบต์ จากกี่ไบต์
 pub(super) type Tick<'a> = &'a dyn Fn(Phase, u64, u64);
 
-/// ย้ายหนึ่งโฟลเดอร์ · link ตำแหน่งใน AppData · from ที่อยู่จริงตอนนี้ · to ที่ใหม่
+/// ย้ายหนึ่งโฟลเดอร์ พร้อมรายชื่อไฟล์
 struct Job {
-    link: PathBuf,
-    from: PathBuf,
-    to: PathBuf,
+    part: Part,
     files: Vec<(PathBuf, u64)>,
 }
 
-fn why(what: &str, p: &Path, e: &std::io::Error) -> String {
+pub(super) fn why(what: &str, p: &Path, e: &std::io::Error) -> String {
     if crate::app::drives::is_disk_full(e) {
         return format!("ที่ว่างในไดรฟ์ปลายทางหมดระหว่างย้าย ({})", p.display());
     }
     format!("{what} {} ไม่ได้ {e}", p.display())
 }
 
-fn same_path(a: &Path, b: &Path) -> bool {
+pub(super) fn same_path(a: &Path, b: &Path) -> bool {
     let key = |p: &Path| {
         p.to_string_lossy()
             .trim_start_matches(r"\\?\")
@@ -76,7 +75,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 /// ไฟล์ทุกไฟล์ในโฟลเดอร์ เป็นที่อยู่นับจากโฟลเดอร์นั้น กับขนาด
-fn files_of(dir: &Path) -> Result<Vec<(PathBuf, u64)>, String> {
+pub(super) fn files_of(dir: &Path) -> Result<Vec<(PathBuf, u64)>, String> {
     let (mut out, mut wait) = (vec![], vec![PathBuf::new()]);
     while let Some(sub) = wait.pop() {
         let here = dir.join(&sub);
@@ -97,14 +96,14 @@ fn files_of(dir: &Path) -> Result<Vec<(PathBuf, u64)>, String> {
 }
 
 /// ขนาดกับเวลาแก้ไขตรงกัน · Windows คัดลอกเวลาแก้ไขไปด้วย
-fn looks_same(a: &Path, b: &Path) -> bool {
+pub(super) fn looks_same(a: &Path, b: &Path) -> bool {
     match (fs::metadata(a), fs::metadata(b)) {
         (Ok(x), Ok(y)) => x.len() == y.len() && x.modified().ok() == y.modified().ok(),
         _ => false,
     }
 }
 
-fn same_bytes(a: &Path, b: &Path) -> std::io::Result<bool> {
+pub(super) fn same_bytes(a: &Path, b: &Path) -> std::io::Result<bool> {
     let (mut x, mut y) = (fs::File::open(a)?, fs::File::open(b)?);
     if x.metadata()?.len() != y.metadata()?.len() {
         return Ok(false);
@@ -125,7 +124,7 @@ fn same_bytes(a: &Path, b: &Path) -> std::io::Result<bool> {
     }
 }
 
-fn copy_one(from: &Path, to: &Path) -> Result<(), String> {
+pub(super) fn copy_one(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(d) = to.parent() {
         fs::create_dir_all(d).map_err(|e| why("สร้างโฟลเดอร์", d, &e))?;
     }
@@ -136,7 +135,7 @@ fn copy_one(from: &Path, to: &Path) -> Result<(), String> {
 
 /// เทียบทุกไบต์ ไม่ดูเวลาแก้ไข ไดรฟ์ exFAT กับ FAT32 จดเวลาหยาบกว่า ไฟล์เดียวกันได้เวลาไม่ตรง (BUGS ข้อ 1526)
 /// ไม่ตรงเพราะต้นทางเพิ่งถูกแก้ คัดลอกใหม่แล้วต้องตรง
-fn check_copy(from: &Path, to: &Path) -> Result<(), String> {
+pub(super) fn check_copy(from: &Path, to: &Path) -> Result<(), String> {
     let same = || same_bytes(from, to).map_err(|e| why("ตรวจ", to, &e));
     if to.exists() && same()? {
         return Ok(());
@@ -149,7 +148,7 @@ fn check_copy(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// วางทางเชื่อมที่ link ชี้ไป to · ใช้ mklink ของ Windows ไม่ต้องเป็นผู้ดูแลเครื่อง
-fn make_junction(link: &Path, to: &Path) -> Result<(), String> {
+pub(super) fn make_junction(link: &Path, to: &Path) -> Result<(), String> {
     let out = Command::new("cmd")
         .raw_arg(format!(
             "/D /C mklink /J \"{}\" \"{}\"",
@@ -170,7 +169,7 @@ fn make_junction(link: &Path, to: &Path) -> Result<(), String> {
 }
 
 /// เปลี่ยนชื่อโฟลเดอร์ · หน้าจอกำลังอ่านรูปอยู่ Windows ไม่ให้เปลี่ยน รอแล้วลองใหม่ไม่เกินสามวินาที
-fn rename_wait(a: &Path, b: &Path) -> Result<(), String> {
+pub(super) fn rename_wait(a: &Path, b: &Path) -> Result<(), String> {
     let mut tries = 0;
     loop {
         match fs::rename(a, b) {
@@ -182,7 +181,7 @@ fn rename_wait(a: &Path, b: &Path) -> Result<(), String> {
     }
 }
 
-fn beside(p: &Path, tail: &str) -> PathBuf {
+pub(super) fn beside(p: &Path, tail: &str) -> PathBuf {
     let mut name = p.file_name().unwrap_or_default().to_os_string();
     name.push(tail);
     p.with_file_name(name)
@@ -223,15 +222,19 @@ pub(super) fn root_now(local: &Path) -> Option<PathBuf> {
     })
 }
 
-/// โฟลเดอร์ที่เพิ่มมาทีหลัง ตามไปอยู่ที่เดียวกับข้อมูลที่ย้ายไว้แล้ว · มีโฟลเดอร์อยู่แล้วไม่แตะ กดย้ายที่เก็บแล้วค่อยตามไป
+/// เก็บงานย้ายที่ค้างจากไฟดับก่อน · แล้วโฟลเดอร์ที่เพิ่มมาทีหลัง ตามไปอยู่ที่เดียวกับข้อมูลที่ย้ายไว้แล้ว · มีโฟลเดอร์อยู่แล้วไม่แตะ กดย้ายที่เก็บแล้วค่อยตามไป
 pub(super) fn settle(local: &Path) -> Result<(), String> {
+    home_left::finish(local)?;
     let Some(root) = root_now(local) else {
         return Ok(());
     };
     for part in PARTS {
         let (link, to) = (local.join(part), root.join(part));
         if fs::symlink_metadata(&link).is_err() {
-            fs::create_dir_all(&to).map_err(|e| why("สร้างโฟลเดอร์", &to, &e))?;
+            // โฟลเดอร์แม่ของ link อาจยังไม่มี เช่น เพิ่งล้างแคช ทางเชื่อมสร้างโฟลเดอร์แม่ให้เองไม่ได้
+            for dir in [Some(to.as_path()), link.parent()].into_iter().flatten() {
+                fs::create_dir_all(dir).map_err(|e| why("สร้างโฟลเดอร์", dir, &e))?;
+            }
             make_junction(&link, &to)?;
         }
     }
@@ -280,12 +283,8 @@ fn plan(local: &Path, root: Option<&Path>) -> Result<Vec<Job>, String> {
             return Err(format!("{} มีข้อมูลอยู่แล้ว เลือกโฟลเดอร์อื่น", to.display()));
         }
         let files = files_of(&from)?;
-        jobs.push(Job {
-            link,
-            from,
-            to,
-            files,
-        });
+        let part = Part { link, from, to };
+        jobs.push(Job { part, files });
     }
     Ok(jobs)
 }
@@ -296,12 +295,13 @@ fn copy_all(jobs: &[Job], tick: Tick, stop: &AtomicBool) -> Result<(), String> {
     for phase in [Phase::Copy, Phase::Check] {
         let mut done = 0;
         for j in jobs {
-            fs::create_dir_all(&j.to).map_err(|e| why("สร้างโฟลเดอร์", &j.to, &e))?;
+            let Part { from, to, .. } = &j.part;
+            fs::create_dir_all(to).map_err(|e| why("สร้างโฟลเดอร์", to, &e))?;
             for (rel, len) in &j.files {
                 if stop.load(Ordering::SeqCst) {
                     return Err("ยกเลิกแล้ว ข้อมูลยังอยู่ที่เดิมครบ".into());
                 }
-                let (a, b) = (j.from.join(rel), j.to.join(rel));
+                let (a, b) = (from.join(rel), to.join(rel));
                 // ไฟล์ถูกลบระหว่างย้าย เช่นกดล้างแคช ข้ามได้ ขั้นเก็บตกดูจากของจริงอีกรอบ
                 if a.exists() {
                     match phase {
@@ -318,53 +318,48 @@ fn copy_all(jobs: &[Job], tick: Tick, stop: &AtomicBool) -> Result<(), String> {
 }
 
 /// เปลี่ยนตำแหน่งเดิมให้ชี้ที่ใหม่ · คืนโฟลเดอร์เดิมที่รอลบ · ล้มแล้วคืนสภาพเดิมของโฟลเดอร์นี้
-fn swap(j: &Job, home: bool) -> Result<PathBuf, String> {
-    let was_link = !same_path(&j.link, &j.from);
-    let old = if was_link {
-        fs::remove_dir(&j.link).map_err(|e| why("ถอดทางเชื่อม", &j.link, &e))?;
-        j.from.clone()
+fn swap(p: &Part, home: bool) -> Result<PathBuf, String> {
+    let old = p.old();
+    if same_path(&p.link, &p.from) {
+        rename_wait(&p.link, &old)?;
     } else {
-        let old = beside(&j.link, ".old");
-        rename_wait(&j.link, &old)?;
-        old
-    };
-    let put = if home {
-        rename_wait(&j.to, &j.link)
-    } else {
-        make_junction(&j.link, &j.to)
-    };
-    if let Err(e) = put {
-        let back = if was_link {
-            make_junction(&j.link, &j.from)
-        } else {
-            rename_wait(&old, &j.link)
-        };
-        return Err(match back {
-            Ok(()) => e,
-            Err(b) => format!("{e} และคืนที่เดิมไม่ได้ {b} ข้อมูลอยู่ที่ {}", old.display()),
-        });
+        fs::remove_dir(&p.link).map_err(|e| why("ถอดทางเชื่อม", &p.link, &e))?;
     }
+    take_place(&p.link, &p.to, home).map_err(|e| match home_left::back(p) {
+        Ok(()) => e,
+        Err(b) => format!(
+            "{e} และคืนที่เดิมไม่ได้ {b} ข้อมูลอยู่ที่ {} เปิดโปรแกรมครั้งหน้าจะคืนให้อีกครั้ง",
+            old.display()
+        ),
+    })?;
     Ok(old)
 }
 
-/// เก็บไฟล์ที่เพิ่มหรือเปลี่ยนระหว่างคัดลอก แล้วดูว่าที่ใหม่มีครบทุกไฟล์
-fn catch_up(old: &Path, link: &Path) -> Result<(), String> {
-    for (rel, _) in files_of(old)? {
-        let (a, b) = (old.join(&rel), link.join(&rel));
-        if !looks_same(&a, &b) {
-            check_copy(&a, &b)?;
+/// วางที่ใหม่ลงตำแหน่ง link · เปิดดูปกพอดีจังหวะนี้มีโฟลเดอร์ว่างโผล่มาขวาง เก็บออกแล้วลองใหม่ (BUGS ข้อ 1526)
+fn take_place(link: &Path, to: &Path, home: bool) -> Result<(), String> {
+    let mut tries = 0;
+    loop {
+        let put = home_left::clear_way(link, to).and_then(|()| {
+            if home {
+                rename_wait(to, link)
+            } else {
+                make_junction(link, to)
+            }
+        });
+        tries += 1;
+        if put.is_ok() || tries >= 5 {
+            return put;
         }
     }
-    Ok(())
 }
 
 /// ที่ใหม่มีครบทุกชื่อ · ดูอย่างเดียว ห้ามคัดลอก ตอนนี้งานอื่นเขียนลงที่ใหม่ได้แล้ว ของที่ไม่ตรงคือของที่ใหม่กว่า (BUGS ข้อ 1526)
-fn all_there(old: &Path, link: &Path) -> bool {
+pub(super) fn all_there(old: &Path, link: &Path) -> bool {
     files_of(old).is_ok_and(|all| all.iter().all(|(rel, _)| link.join(rel).is_file()))
 }
 
 /// ลบโฟลเดอร์ว่างที่เหลือไล่ขึ้นไปจนถึงโฟลเดอร์ Medikammer · มีไฟล์อื่นอยู่ลบไม่ได้เอง
-fn drop_empty(old: &Path, part_depth: usize) {
+pub(super) fn drop_empty(old: &Path, part_depth: usize) {
     for d in old.ancestors().skip(1).take(part_depth) {
         if fs::remove_dir(d).is_err() {
             return;
@@ -380,6 +375,7 @@ pub(super) fn move_to<G>(
     tick: Tick,
     stop: &AtomicBool,
 ) -> Result<Option<String>, String> {
+    home_left::finish(local).map_err(|e| format!("รอบก่อนยังย้ายค้างอยู่ {e}"))?;
     let jobs = plan(local, root)?;
     if jobs.is_empty() {
         return Err("ข้อมูลอยู่ที่นี่อยู่แล้ว".into());
@@ -395,52 +391,33 @@ pub(super) fn move_to<G>(
             free >> 20
         ));
     }
-    let undo = |from: usize| {
-        for j in jobs.iter().skip(from) {
-            // สำเนาที่เพิ่งสร้าง ก่อนย้ายโฟลเดอร์นี้ว่างหรือยังไม่มี
-            let _ = fs::remove_dir_all(&j.to);
-            if root.is_some() {
-                drop_empty(&j.to, 3);
-            }
-        }
-    };
-    if let Err(e) = copy_all(&jobs, tick, stop) {
-        undo(0);
-        return Err(e);
-    }
-    let mut olds = vec![];
-    {
+    let parts: Vec<Part> = jobs.iter().map(|j| j.part.clone()).collect();
+    home_left::note(local, &parts)?;
+    let moved = copy_all(&jobs, tick, stop).and_then(|()| {
         let _held = hold();
-        for (i, j) in jobs.iter().enumerate() {
-            tick(Phase::Switch, i as u64, jobs.len() as u64);
-            match swap(j, root.is_none()) {
-                Ok(old) => olds.push((old, j)),
-                Err(e) => {
-                    undo(i);
-                    clean(&olds);
-                    return Err(e);
-                }
-            }
-        }
-        for (old, j) in &olds {
-            catch_up(old, &j.link)?;
-        }
+        switch_all(&parts, root.is_none(), tick)
+    });
+    if moved.is_ok() {
+        tick(Phase::Clean, 0, 1);
     }
-    tick(Phase::Clean, 0, 1);
-    Ok(clean(&olds))
+    // สลับแล้วลบของเดิม ยังไม่สลับลบสำเนา ทางเดียวกับตอนเปิดโปรแกรมหลังไฟดับ
+    let left = home_left::finish(local).err();
+    match (moved, left) {
+        (Ok(()), left) => Ok(left.map(|l| format!("ลบของเดิมไม่หมด {l}"))),
+        (Err(e), None) => Err(e),
+        (Err(e), Some(l)) => Err(format!("{e} · {l}")),
+    }
 }
 
-/// ลบของเดิมหลังดูซ้ำว่าที่ใหม่มีครบ · ลบไม่หมดไม่ถือว่าย้ายล้ม บอกที่อยู่ให้ลบเอง
-fn clean(olds: &[(PathBuf, &Job)]) -> Option<String> {
-    let mut left = vec![];
-    for (old, j) in olds {
-        if !all_there(old, &j.link) || fs::remove_dir_all(old).is_err() {
-            left.push(old.display().to_string());
-        } else if !same_path(&j.link, &j.from) {
-            drop_empty(old, 3);
-        }
+/// สลับทุกโฟลเดอร์ แล้วเก็บไฟล์ที่เพิ่มหรือเปลี่ยนระหว่างคัดลอก
+fn switch_all(parts: &[Part], home: bool, tick: Tick) -> Result<(), String> {
+    for (i, p) in parts.iter().enumerate() {
+        tick(Phase::Switch, i as u64, parts.len() as u64);
+        let old = swap(p, home)?;
+        home_left::catch_up(&old, &p.link)
+            .map_err(|e| format!("{e} ไฟล์ที่ยังไม่ได้ย้ายอยู่ที่ {}", old.display()))?;
     }
-    (!left.is_empty()).then(|| format!("ลบของเดิมไม่หมด เหลือที่ {}", left.join(" กับ ")))
+    Ok(())
 }
 
 #[cfg(test)]

@@ -47,8 +47,10 @@ export function unpack(rows: OcrRow[], kept: OcrKept | null): { rows: OcrRow[]; 
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let saved: OcrRow[] | null = null;
+let saving: Promise<void> = Promise.resolve();
 
 function write() {
+  if (timer) clearTimeout(timer);
   timer = null;
   const j = getOcrJob();
   if (!j.path || j.opening || j.rows === saved) return;
@@ -56,9 +58,17 @@ function write() {
   if (!work) return;
   saved = j.rows;
   // เก็บไม่ได้งานยังทำต่อได้ รอบหน้าลองใหม่
-  ocrApi.workSave(j.path, j.ff, work).catch(() => {
-    saved = null;
-  });
+  saving = ocrApi.workSave(j.path, j.ff, work).then(
+    () => {},
+    () => {
+      saved = null;
+    },
+  );
+}
+
+/** เก็บที่ค้างอยู่เดี๋ยวนี้ ไม่รอครบสามวินาที · เรียกก่อนเปิดซับอื่นและตอนปิดโปรแกรม (BUGS ข้อ 1526) */
+export function keepNow() {
+  if (timer) write();
 }
 
 /** เปลี่ยนเมื่อไหร่ เก็บภายในสามวินาที · อ่านต่อเนื่องก็เก็บทุกสามวินาที ไม่รอให้หยุด */
@@ -66,10 +76,13 @@ export function startOcrKeep() {
   onOcrChange(() => {
     if (!timer) timer = setTimeout(write, EVERY);
   });
+  window.addEventListener("beforeunload", keepNow);
 }
 
 /** ผลที่เก็บไว้ของซับที่เพิ่งเปิด */
 export async function takeKept(path: string, ff: number, rows: OcrRow[]) {
+  // เปิดซับเดิมกลับทันที ของที่เพิ่งสั่งเก็บต้องลงไฟล์ก่อน
+  await saving;
   for (const kept of await ocrApi.workLoad(path, ff).catch(() => [])) {
     const back = unpack(rows, kept);
     if (!back) continue;

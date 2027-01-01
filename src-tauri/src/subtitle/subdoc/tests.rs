@@ -692,3 +692,54 @@ fn decode_as_utf16_without_bom() {
         "มี BOM ฝั่งเดียวกัน ตัด BOM ออก จำว่ามี"
     );
 }
+
+/// ชื่อซับยาวเกือบเต็มที่ Windows รับ และที่อยู่ยาวเกินที่ถังขยะรับ ต้องบันทึกทับได้ ไฟล์เดิมเก็บเป็น .bak (BUGS ข้อ 1526)
+#[test]
+fn a_very_long_path_still_saves() {
+    let t = crate::app::testkit::TempDir::new("subdoc-long");
+    let name = format!("{}.th.srt", "ชื่อยาว".repeat(33));
+    let file = t.path().join(&name);
+    std::fs::write(&file, "1\r\n00:00:01,000 --> 00:00:02,000\r\nเดิม\r\n").expect("เขียนซับ");
+    assert!(
+        crate::app::long_path::units(&file.to_string_lossy()) > 260,
+        "ต้องยาวเกินถังขยะ"
+    );
+    let mut doc = parse_doc(&std::fs::read(&file).expect("อ่าน"), "srt", None);
+    let (size, mtime) = stamp(&file);
+    doc.source = Some(Source {
+        path: file.display().to_string(),
+        in_movie: false,
+        size,
+        mtime,
+        tid: None,
+    });
+    doc.events[0].text = "แก้แล้ว".into();
+    let saved = save(&doc, &file, "replace", false).expect("บันทึกได้");
+    let kept = saved.backup.expect("ต้องบอกที่เก็บไฟล์เดิม");
+    assert!(
+        std::fs::read_to_string(kept)
+            .expect("อ่านของเดิม")
+            .contains("เดิม")
+    );
+    assert!(
+        std::fs::read_to_string(&file)
+            .expect("อ่าน")
+            .contains("แก้แล้ว")
+    );
+    let auto = autosave_to(t.path(), &doc, &name).expect("บันทึกอัตโนมัติได้");
+    assert!(Path::new(&auto.path).is_file());
+}
+
+/// โฟลเดอร์ของโปรแกรมย้ายที่ (เปลี่ยนชื่อโปรแกรม เปลี่ยนเครื่อง) ฉบับอัตโนมัติยังอยู่ในรายการและเปิดได้ (BUGS ข้อ 1526)
+#[test]
+fn autosaves_survive_a_moved_folder() {
+    let t = crate::app::testkit::TempDir::new("subdoc-moved");
+    let (old, new) = (t.path().join("เก่า"), t.path().join("ใหม่"));
+    std::fs::create_dir_all(&old).expect("สร้างโฟลเดอร์");
+    let doc = parse_doc(b"1\n00:00:01,000 --> 00:00:02,000\nx\n", "srt", None);
+    autosave_to(&old, &doc, "เรื่อง").expect("บันทึกได้");
+    std::fs::rename(&old, &new).expect("ย้าย");
+    let list = list_autosaves(&new);
+    assert_eq!(list.len(), 1);
+    assert!(open_autosave(&new, Path::new(&list[0].path)).is_ok());
+}

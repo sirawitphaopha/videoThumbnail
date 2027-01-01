@@ -139,3 +139,25 @@ fn plan_skips_now_printing_and_referer_is_origin() {
     );
     assert_eq!(referer_of("not a url"), None);
 }
+
+/// หน้าเว็บผิดพลาดที่ถูกบันทึกเป็น .jpg ไม่นับว่ามีรูป ต้องโหลดใหม่ · รูปจริงและไฟล์ที่อ่านเป็นรูปไม่ออกแต่ไม่ใช่หน้าเว็บ ไม่แตะ (BUGS ข้อ 1526)
+#[test]
+fn a_saved_error_page_is_not_a_photo() {
+    let t = crate::app::testkit::TempDir::new("actors-page");
+    let at = |name: &str, body: &[u8]| {
+        let p = t.path().join(name);
+        std::fs::write(&p, body).expect("เขียนไฟล์");
+        p
+    };
+    assert!(!has_photo(&at("page.jpg", b"\r\n <!DOCTYPE html><html>")));
+    assert!(!has_photo(&at("bom.jpg", "\u{feff}<html>".as_bytes())));
+    assert!(!has_photo(&at("empty.jpg", b"")));
+    assert!(!has_photo(&t.path().join("none.jpg")));
+    assert!(has_photo(&at("real.jpg", &[0xff, 0xd8, 0xff, 0xe0, 0, 16])));
+    // ความยาวส่วนหัวของรูปบังเอิญเป็นเลขเดียวกับเครื่องหมาย <
+    assert!(has_photo(&at(
+        "exif.jpg",
+        &[0xff, 0xd8, 0xff, 0xe1, b'<', 16]
+    )));
+    assert!(has_photo(&at("theirs.jpg", b"RIFF....WEBP")));
+}

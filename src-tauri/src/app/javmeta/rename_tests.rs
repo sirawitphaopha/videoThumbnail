@@ -246,9 +246,8 @@ fn long_title_keeps_tail_through_apply() {
             new_stem: stem,
         });
     }
-    let mut log = vec![];
-    let done = apply_all(items, &mut log, &mut |_| {}).expect("เปลี่ยนชื่อสองแผ่นได้ ไม่ชนกัน");
-    assert_eq!((done.done, done.left.len()), (2, 0));
+    let done = apply_all(&items, &mut Notes::default());
+    assert_eq!((done.done, done.left.len(), done.failed.len()), (2, 0, 0));
     let names: Vec<String> = std::fs::read_dir(&d)
         .expect("อ่านโฟลเดอร์ได้")
         .flatten()
@@ -314,4 +313,86 @@ fn edition_parser_edge_cases() {
         Some(2),
         "ช่องว่างก่อนนามสกุล"
     );
+}
+
+/// สมุดจดจำลอง · full จดไม่ได้ เช่นไดรฟ์ C เต็ม
+#[derive(Default)]
+struct Notes {
+    full: bool,
+    kept: Vec<super::rename::Pair>,
+}
+impl super::rename::Book for Notes {
+    fn plan(&mut self, pairs: &[super::rename::Pair]) -> Result<(), String> {
+        if self.full {
+            return Err("ไดรฟ์เต็ม".into());
+        }
+        self.kept.extend_from_slice(pairs);
+        Ok(())
+    }
+    fn settle(&mut self, planned: &[super::rename::Pair], real: &[super::rename::Pair]) {
+        self.kept.retain(|p| !planned.contains(p));
+        self.kept.extend_from_slice(real);
+    }
+}
+
+fn three_films() -> (
+    crate::app::testkit::TempDir,
+    Vec<super::rename::RenameApplyItem>,
+) {
+    let t = crate::app::testkit::TempDir::new("rename-run");
+    let items = ["a", "b", "c"].map(|n| {
+        let p = t.path().join(format!("{n}.mkv"));
+        std::fs::write(&p, n).expect("เขียนหนังทดสอบ");
+        super::rename::RenameApplyItem {
+            movie_path: p.to_string_lossy().to_string(),
+            new_stem: format!("NEW-{n}"),
+        }
+    });
+    std::fs::write(t.path().join("a.th.srt"), "ซับ").expect("เขียนซับ");
+    (t, items.to_vec())
+}
+
+/// จดประวัติไม่ได้ต้องไม่แตะไฟล์ ไม่งั้นเปลี่ยนไปแล้วย้อนไม่ได้ (BUGS ข้อ 1526)
+#[test]
+fn no_note_no_rename() {
+    let (t, items) = three_films();
+    let mut book = Notes {
+        full: true,
+        ..Default::default()
+    };
+    let done = super::rename::apply_all(&items, &mut book);
+    assert_eq!((done.done, done.failed.len()), (0, 3));
+    assert!(done.failed.iter().all(|f| f.why.contains("ไดรฟ์เต็ม")));
+    assert!(t.path().join("a.mkv").is_file() && t.path().join("a.th.srt").is_file());
+}
+
+/// เรื่องกลางชุดเปลี่ยนไม่ได้ เรื่องอื่นต้องทำต่อ และบอกชื่อเรื่องที่ไม่ได้พร้อมเหตุผล
+#[test]
+fn one_bad_film_does_not_stop_the_rest() {
+    let (t, mut items) = three_films();
+    std::fs::write(t.path().join("NEW-b.mkv"), "มีอยู่แล้ว").expect("เขียนไฟล์ขวาง");
+    items.insert(
+        0,
+        super::rename::RenameApplyItem {
+            movie_path: t.path().join("หาย.mkv").to_string_lossy().to_string(),
+            new_stem: "X".into(),
+        },
+    );
+    let mut book = Notes::default();
+    let done = super::rename::apply_all(&items, &mut book);
+    let names: Vec<&str> = done.failed.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!((done.done, names), (2, vec!["หาย.mkv", "b.mkv"]));
+    assert!(t.path().join("NEW-c.mkv").is_file() && t.path().join("NEW-a.th.srt").is_file());
+    assert_eq!(book.kept, done.moved, "ที่จดไว้ต้องตรงกับที่ย้ายจริง");
+    assert_eq!(done.moved.len(), 3);
+}
+
+/// จดไว้ก่อนย้ายแล้วไฟดับ ชื่อเดิมยังอยู่ กดย้อนต้องไม่ขึ้นว่าย้อนไม่ได้
+#[test]
+fn a_noted_but_never_made_rename_is_not_an_error() {
+    let (t, _) = three_films();
+    let at = |n: &str| t.path().join(n).to_string_lossy().to_string();
+    let log = vec![(at("a.mkv"), at("NEW-a.mkv"))];
+    let (done, left) = super::rename::undo_all(&log, &|_, _| Err("ไม่ควรเรียก".into()));
+    assert_eq!((done, left.len()), (0, 0));
 }

@@ -45,6 +45,7 @@ fn list_only_this_persons_finished_photos() {
         "me--web-1.jpg",
         "me--crop-2.png",
         "me--web-3.part.jpg",
+        "me--web-4.jpg.123-0.partial",
         "meow.jpg",
         "other--web-1.jpg",
     ] {
@@ -145,4 +146,29 @@ fn different_photo_or_other_person_is_kept() {
     assert!(new.is_file());
     assert_eq!(list_in(&dir, "me").len(), 2);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ไฟล์โหลดค้างเก่ากว่าสิบนาทีถูกลบ ไฟล์ที่กำลังโหลดกับรูปจริงอยู่ครบ (BUGS ข้อ 1526)
+#[test]
+fn only_old_half_downloads_are_swept() {
+    use super::fetch_net::{loading, sweep_partials};
+    let t = crate::app::testkit::TempDir::new("sweep");
+    let names = [
+        "a.jpg",
+        "a.jpg.9-1.partial",
+        "a.jpg.9-2.partial",
+        "mine.partial",
+    ];
+    for n in names {
+        std::fs::write(t.path().join(n), b"x").expect("เขียนไฟล์");
+    }
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for n in ["a.jpg", "a.jpg.9-1.partial", "mine.partial"] {
+        let f = std::fs::File::options().write(true).open(t.path().join(n));
+        f.and_then(|f| f.set_modified(hour_ago)).expect("ตั้งเวลา");
+    }
+    assert_eq!(sweep_partials(t.path()), 1);
+    let left: Vec<bool> = names.iter().map(|n| t.path().join(n).is_file()).collect();
+    assert_eq!(left, [true, false, true, true]);
+    assert!(!loading(&t.path().join("mine.partial")), "ไม่ใช่ชื่อที่ตัวโหลดตั้ง");
 }

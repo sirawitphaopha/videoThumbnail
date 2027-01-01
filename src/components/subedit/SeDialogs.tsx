@@ -258,11 +258,11 @@ export default function SeDialogs({ pg }: { pg: SeOpen }) {
                 </span>
               </div>
             )}
-            {ask.to === "srt" && isAss(doc) && (
+            {((ask.to === "srt" && isAss(doc)) || !!lostOf?.length) && (
               <div className="stat warn" style={{ margin: 0 }} data-se-lost>
                 <CardIcon kind="warn" />
                 <div>
-                  <b>บันทึกเป็น SRT แล้วของเหล่านี้หาย</b>
+                  <b>บันทึกเป็น {ask.to.toUpperCase()} แล้วของเหล่านี้หาย</b>
                   {lostOf == null ? (
                     <Skel w="70%" h={16} />
                   ) : lostOf.length === 0 ? (
@@ -277,7 +277,7 @@ export default function SeDialogs({ pg }: { pg: SeOpen }) {
                     </ul>
                   )}
                   <div className="small">
-                    <Phr>ตัวหนา ตัวเอียง ขีดเส้นใต้ และขีดฆ่า เก็บได้ครบ ส่วนไฟล์ ASS เดิมไม่ถูกแตะ</Phr>
+                    <Phr>ตัวหนา ตัวเอียง ขีดเส้นใต้ และขีดฆ่า เก็บได้ครบ ส่วนไฟล์เดิมไม่ถูกแตะ</Phr>
                   </div>
                 </div>
               </div>

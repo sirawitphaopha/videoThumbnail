@@ -15,6 +15,7 @@ use crate::app::actlog;
 use super::actress_photos::is_photo_of;
 use super::actress_profile::ActressProfile;
 use super::fetch::{cache_dir, photo_key};
+use super::fetch_net::loading;
 
 /// ย้ายรูปของกุญแจเดิมไปกุญแจใหม่ ท้ายชื่อไฟล์คงเดิม · ปลายทางมีไฟล์อยู่แล้วไม่ทับ · คืนคู่ที่อยู่เดิมกับที่อยู่ใหม่
 pub(crate) fn move_photos_in(dir: &Path, old_key: &str, new_key: &str) -> Vec<(String, String)> {
@@ -30,8 +31,8 @@ pub(crate) fn move_photos_in(dir: &Path, old_key: &str, new_key: &str) -> Vec<(S
         let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().to_string()) else {
             continue;
         };
-        // ไฟล์ที่กำลังโหลดอยู่ (.part.) ไม่ย้าย ตัวโหลดจะย้ายชื่อไม่เจอ (Gemini รอบสอง BUGS ข้อ 584.239)
-        if !is_photo_of(old_key, &stem) || stem.contains(".part") {
+        // ไฟล์ที่กำลังโหลดอยู่ไม่ย้าย ตัวโหลดจะย้ายชื่อไม่เจอ (Gemini รอบสอง BUGS ข้อ 584.239)
+        if !is_photo_of(old_key, &stem) || stem.ends_with(".part") || loading(&path) {
             continue;
         }
         // รูปครอปแบบเดิมชื่อเท่ากุญแจ ได้ชื่อใหม่เท่ากุญแจใหม่ · รูปที่ดึงจากเว็บคงส่วนหลังตัวคั่น

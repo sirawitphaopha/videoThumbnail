@@ -194,3 +194,58 @@ pub fn merge_ids(old: Option<&CoverRec>, movie_id: &str) -> Vec<String> {
     }
     v
 }
+
+/// ใบเดียวกัน กรอบเดียวกันไหม
+fn same_pick(a: &CoverRec, b: &CoverRec) -> bool {
+    a.chosen == b.chosen && chosen_path(a) == chosen_path(b) && frame(a) == frame(b)
+}
+
+/// ระหว่างเตรียมปกคนเลือกใบ ครอป หรือยืนยันแถวนี้ไปแล้วไหม · seen แถวที่ตัวเตรียมอ่านไปตอนเริ่ม
+fn touched(seen: Option<&CoverRec>, now: &CoverRec) -> bool {
+    let hand = |r: &CoverRec| (r.picked, r.confirmed, r.method == "manual", frame(r));
+    match seen {
+        Some(s) => s.chosen != now.chosen || hand(s) != hand(now),
+        None => is_manual(now) || now.picked,
+    }
+}
+
+/// รวมแถวที่เตรียมเสร็จกับแถวล่าสุดในทะเบียน · โหลดรูปใช้หลายวินาที ระหว่างนั้นคนทำอะไรไว้ต้องอยู่ครบ (BUGS ข้อ 1526)
+pub fn merge_prepared(seen: Option<&CoverRec>, now: &CoverRec, rec: &mut CoverRec) {
+    let mut ids = all_ids(now);
+    ids.extend(all_ids(rec));
+    if touched(seen, now) {
+        if has_choice(rec, &now.chosen) {
+            rec.chosen.clone_from(&now.chosen);
+            rec.picked = now.picked;
+            carry(now, rec);
+            (rec.spine, rec.spine_done) = (None, false);
+        } else {
+            // รอบใหม่ไม่มีใบที่คนเลือก แถวของคนชนะทั้งแถว
+            *rec = now.clone();
+        }
+    }
+    if same_pick(now, rec) && seen.is_some_and(|s| s.linked != now.linked) {
+        rec.linked = now.linked;
+    }
+    let first = all_ids(rec).into_iter().next().unwrap_or_default();
+    rec.movie_ids = vec![];
+    for i in std::iter::once(first).chain(ids) {
+        if !i.is_empty() && !rec.movie_ids.contains(&i) {
+            rec.movie_ids.push(i);
+        }
+    }
+}
+
+/// จับคู่ปกขึ้นชั้นแล้ว · used แถวที่ใช้จับคู่จริง ระหว่างนั้นคนเปลี่ยนใบหรือกรอบ ชั้นยังเป็นของเก่า ไม่นับว่าจับคู่ (BUGS ข้อ 1526)
+pub fn mark_linked(row: &mut CoverRec, used: &CoverRec) {
+    if !same_pick(row, used) {
+        return;
+    }
+    row.linked = true;
+    row.ready.clear();
+    (row.by_user, row.ask_over, row.kept) = (is_manual(row), false, false);
+    if used.spine_done {
+        row.spine.clone_from(&used.spine);
+        row.spine_done = true;
+    }
+}

@@ -1,6 +1,7 @@
 //! บันทึกไฟล์ซับแบบปลอดภัย ไฟล์ทำค้าง สำรองไฟล์เดิม และกันไฟล์ที่ถูกแก้ข้างนอก
 //! แยกจาก subtitle/subdoc/mod.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R6 (BUGS ข้อ 977.6) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
+use crate::app::long_path;
 
 // ---------------------------------------------------------------- ไฟล์
 
@@ -16,14 +17,8 @@ pub(super) fn stamp(p: &Path) -> (u64, u64) {
 
 /// ไฟล์ชั่วคราวข้างไฟล์ปลายทาง ชื่อไม่ชนใคร
 pub(crate) fn partial_of(target: &Path) -> PathBuf {
-    let name = target
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    target.with_file_name(format!(
-        "{name}.{}.partial",
-        crate::cover::poster_image::unique()
-    ))
+    let tail = format!(".{}.partial", crate::cover::poster_image::unique());
+    long_path::beside(target, &tail)
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -40,17 +35,16 @@ pub struct Saved {
 
 /// ชื่อไฟล์สำรองของไฟล์เดิมที่ยังไม่มีในโฟลเดอร์ · <ชื่อ>.bak <ชื่อ>.bak2 <ชื่อ>.bak3 ไม่ทับไฟล์สำรองรอบก่อน
 pub fn backup_name(target: &Path) -> PathBuf {
-    let base = target.as_os_str().to_string_lossy().to_string();
     (1..)
         .map(|n| {
-            PathBuf::from(if n == 1 {
-                format!("{base}.bak")
+            if n == 1 {
+                long_path::beside(target, ".bak")
             } else {
-                format!("{base}.bak{n}")
-            })
+                long_path::beside(target, &format!(".bak{n}"))
+            }
         })
         .find(|p| !p.exists())
-        .unwrap_or_else(|| PathBuf::from(format!("{base}.bak")))
+        .unwrap_or_else(|| long_path::beside(target, ".bak"))
 }
 
 /// บันทึก · mode "replace" เขียนทับไฟล์ที่เปิดอยู่ (ไฟล์เดิมลงถังขยะ) · "new" ไฟล์ใหม่ห้ามมีอยู่แล้ว (ตอบ "exists")
@@ -103,8 +97,10 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
     }
     tracked.ready()?;
     let mut backup = None;
-    if mode == "replace" && !crate::app::outfile::drive_is_fixed(target) {
+    let has_bin = crate::app::outfile::drive_is_fixed(target) && crate::app::trash::takes(target);
+    if mode == "replace" && !has_bin {
         // แฟลชไดรฟ์กับไดรฟ์เครือข่ายไม่มีถังขยะ ส่งลงถังแล้วไฟล์หายถาวร · เก็บไฟล์เดิมเป็น .bak ข้างกันแทน แล้วบอกบนจอ (AUDIT 2026-12-12 ข้อ 63)
+        // ที่อยู่ยาวเกินที่ถังขยะรับก็ทางเดียวกัน เดิมบันทึกไม่ได้เลยสักครั้ง (BUGS ข้อ 1526)
         let bak = backup_name(target);
         crate::cover::rename::move_no_replace(target, &bak).map_err(|p| {
             let _ = std::fs::remove_file(&partial);

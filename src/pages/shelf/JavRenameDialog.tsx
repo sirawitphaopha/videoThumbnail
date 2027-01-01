@@ -7,7 +7,7 @@ import ThaiInput from "../../components/ThaiInput";
 import { IbRevert, IbTick, IbUndo, IcClose } from "../../components/icons";
 import { seen, useSay } from "../../components/Say";
 import { javApi, type Movie, type RenameBatch, type RenamePreview } from "../../lib/api";
-import { leftList } from "../../lib/besideSay";
+import { batchSay, leftList } from "../../lib/besideSay";
 import JavRenameHistory from "./JavRenameHistory";
 import { useLibrary } from "../../lib/library";
 import { useSettings } from "../../lib/settings";
@@ -25,6 +25,8 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   const { say, said } = useSay();
   const [pattern, setPattern] = useState(settings?.javRenamePattern || PRESETS[0]);
   const [rows, setRows] = useState<RenamePreview[]>([]);
+  /** ไฟล์ที่เปลี่ยนชื่อไปแล้วในรอบที่ได้ไม่ครบ ไม่ต้องอยู่ในตารางอีก */
+  const [gone, setGone] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // ชุดล่าสุดย้อนกลับได้กี่ไฟล์ (BUGS ข้อ 374.1 Claude chat เสนอ พี่กันสั่ง "ทำตามที่เสนอ")
   // ประวัติหลายชุด ย้อนชุดไหนก็ได้ (AUDIT-2026-12-12 ข้อ 73 · BUGS ข้อ 464.4) · ชุดแรกของรายการคือชุดล่าสุด
@@ -46,6 +48,7 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     try {
       const n = await javApi.renameUndo(id);
       say({ kind: "ok", title: `คืนชื่อเดิมแล้ว ${n} ไฟล์` });
+      setGone([]);
       scan();
       if (!showHist) {
         await seen();
@@ -66,17 +69,21 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
   useEffect(() => {
     if (!p.open) return;
     let live = true;
-    const items = p.movies.map((m) => ({ movieId: m.id, moviePath: m.path }));
-    void javApi
-      .renamePreview(items, pattern, nameMode)
-      .then((res) => {
-        if (live) setRows(res);
-      })
-      .catch(() => {});
+    const items = p.movies.filter((m) => !gone.includes(m.path)).map((m) => ({ movieId: m.id, moviePath: m.path }));
+    // พิมพ์รัวแล้วรอหยุดมือก่อน ไม่ถามทุกตัวอักษร
+    const wait = window.setTimeout(() => {
+      javApi
+        .renamePreview(items, pattern, nameMode)
+        .then((res) => {
+          if (live) setRows(res);
+        })
+        .catch(() => {});
+    }, 120);
     return () => {
       live = false;
+      window.clearTimeout(wait);
     };
-  }, [p.open, p.movies, pattern, nameMode]);
+  }, [p.open, p.movies, gone, pattern, nameMode]);
 
   const ready = rows.filter((r) => !r.conflict && r.newStem);
 
@@ -84,19 +91,19 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     if (!ready.length) return;
     setBusy(true);
     try {
-      const { done, left } = await javApi.renameApply(
-        ready.map((r) => ({ moviePath: r.moviePath, newStem: r.newStem })),
-      );
-      say({
-        kind: left.length ? "warn" : "ok",
-        title: `เปลี่ยนชื่อไฟล์แล้ว ${done} เรื่อง`,
-        detail: left.length
-          ? `ไฟล์ข้างหนัง ${left.length} ไฟล์ยังอยู่ชื่อเดิม  ${leftList(left)}`
-          : "ย้ายไฟล์ข้างเคียงและจดลงบันทึกการใช้งานแล้ว เปิดหน้าต่างนี้อีกครั้งกดย้อนกลับได้",
-      });
+      const out = await javApi.renameApply(ready.map((r) => ({ moviePath: r.moviePath, newStem: r.newStem })));
+      const result = batchSay(out);
+      say(result);
       scan();
-      await seen();
-      p.onClose();
+      if (result.kind === "ok") {
+        await seen();
+        p.onClose();
+        return;
+      }
+      // ได้ไม่ครบ หน้าต่างเปิดค้างให้อ่านเหตุ เหลือในตารางเฉพาะเรื่องที่ยังไม่ได้
+      const missed = new Set(out.failed.map((l) => l.name));
+      setGone([...gone, ...ready.filter((r) => !missed.has(r.oldName)).map((r) => r.moviePath)]);
+      void loadHist();
     } catch (e) {
       say({ kind: "bad", title: "เปลี่ยนชื่อไม่สำเร็จ", detail: String(e) });
     } finally {

@@ -5,6 +5,7 @@
 //! ② จดรหัสอักษรที่เขียนจริงไว้ในไฟล์ .json ข้างกัน เปิดคืนแล้วได้รหัสเดิม ไม่เดาใหม่
 //! ③ เพดานรวมทั้งโฟลเดอร์ 200 ฉบับหรือ 100 MB เกินแล้วลบฉบับเก่าสุดก่อน โฟลเดอร์บนไดรฟ์ C ไม่โตไปเรื่อย ๆ
 use super::*;
+use crate::app::long_path;
 
 /// เก็บฉบับบันทึกอัตโนมัติกี่ฉบับต่อไฟล์ (แผนหน้าแก้ซับ แคลร์ตั้ง)
 pub(crate) const KEEP_AUTOSAVES: usize = 10;
@@ -133,10 +134,12 @@ pub(crate) fn autosave_capped(
         "{:04}{:02}{:02}-{:02}{:02}{:02}",
         t.y, t.mo, t.d, t.h, t.mi, t.s
     );
-    let mut file = dir.join(format!("{base}.{stamp}.{ext}"));
+    // ตั้งจากชื่อ .json ที่ยาวกว่า ชื่อซับยาวแล้วเขียนได้ทั้งสองไฟล์ (app/long_path.rs · BUGS ข้อ 1526)
+    let named = |no: &str| long_path::named(dir, &base, &format!(".{stamp}{no}.{ext}.json"));
+    let mut file = named("").with_extension("");
     let mut n = 2;
     while file.exists() {
-        file = dir.join(format!("{base}.{stamp}-{n}.{ext}"));
+        file = named(&format!("-{n}")).with_extension("");
         n += 1;
     }
     let (bytes, enc, _) = to_bytes(doc);
@@ -207,7 +210,12 @@ pub fn list_autosaves(dir: &Path) -> Vec<AutoItem> {
                         return None;
                     }
                     let item: AutoItem = serde_json::from_slice(&std::fs::read(&p).ok()?).ok()?;
-                    Path::new(&item.path).exists().then_some(item)
+                    // ไฟล์ซับอยู่ข้าง .json เสมอ ไม่เชื่อที่อยู่ที่จดไว้ โฟลเดอร์ของโปรแกรมเคยย้ายที่ (BUGS ข้อ 1526)
+                    let file = p.with_extension("");
+                    file.is_file().then(|| AutoItem {
+                        path: file.display().to_string(),
+                        ..item
+                    })
                 })
                 .collect()
         })

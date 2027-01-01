@@ -78,6 +78,10 @@ fn a_file_name_never_beats_what_is_known() {
         "ของเดิมไม่จดซ้ำ"
     );
     assert_eq!(take_in(&mut map, &item("MIDE", "2"), Told::R18), ["MIDE 2"]);
+    assert!(
+        take_in(&mut map, &item("MIDE", "2"), Told::R18).is_empty(),
+        "เว็บยืนยันเลขเดิมซ้ำ ไม่มีอะไรให้เขียนลงดิสก์"
+    );
     assert_eq!(
         take_in(&mut map, &item("ABP", "77"), Told::BoxCover),
         ["ABP 77"]

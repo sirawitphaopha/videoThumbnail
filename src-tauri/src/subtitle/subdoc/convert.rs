@@ -290,6 +290,15 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
             ev.iter().filter(|e| !e.suffix.trim().is_empty()).count(),
         );
     }
+    let is_vtt = doc.kind == "vtt";
+    if is_vtt {
+        let said: Vec<vtt_tags::Plain> = ev.iter().map(|e| vtt_tags::plain(&e.text)).collect();
+        count(
+            "actor",
+            said.iter().filter(|p| !p.speaker.is_empty()).count(),
+        );
+        count("vtttags", said.iter().filter(|p| p.dropped).count());
+    }
     let mut keep: Vec<&Event> = ev.iter().filter(|e| !e.comment).collect();
     keep.sort_by_key(|e| e.start);
     let events = keep
@@ -301,6 +310,8 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
             end: e.end,
             text: if is_ass {
                 ass_to_srt_text(&e.text)
+            } else if is_vtt {
+                vtt_tags::plain(&e.text).text
             } else {
                 e.text.clone()
             },
@@ -331,6 +342,7 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
             styles: vec![],
             events,
             source: None,
+            note: String::new(),
         },
         lost,
     )
@@ -338,9 +350,16 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
 
 /// SRT VTT เป็น ASS · หัวไฟล์ตามขนาดภาพ สไตล์ Default เดียว (แคลร์ตั้ง ฟอนต์ Tahoma อ่านไทยชัด ขนาดราว 6.5% ของความสูงภาพ)
 pub fn to_ass(doc: &SubDoc, play_res: (u32, u32)) -> SubDoc {
+    to_ass_lost(doc, play_res).0
+}
+
+/// แบบเดียวกัน พร้อมรายการสิ่งที่หาย · VTT มีของที่ ASS เก็บไม่ได้
+pub fn to_ass_lost(doc: &SubDoc, play_res: (u32, u32)) -> (SubDoc, Vec<Lost>) {
     if doc.kind == "ass" || doc.kind == "ssa" {
-        return doc.clone();
+        return (doc.clone(), vec![]);
     }
+    let is_vtt = doc.kind == "vtt";
+    let (mut finer, mut dropped) = (0, 0);
     let (w, h) = play_res;
     let eol = "\r\n".to_string();
     let l = |t: &str| Item::Line {
@@ -361,16 +380,34 @@ pub fn to_ass(doc: &SubDoc, play_res: (u32, u32)) -> SubDoc {
         .events
         .iter()
         .enumerate()
-        .map(|(k, e)| Event {
-            id: k as u32 + 2,
-            start: e.start,
-            end: e.end,
-            style: "Default".into(),
-            text: srt_to_ass_text(&e.text),
-            ..Default::default()
+        .map(|(k, e)| {
+            let mut event = Event {
+                id: k as u32 + 2,
+                // ปัดตั้งแต่ตอนแปลง อ่านไฟล์กลับมาแล้วตรงกับที่แก้ ไม่ขึ้นว่าซับไม่ตรง (BUGS ข้อ 1526)
+                start: to_centi(e.start),
+                end: to_centi(e.end),
+                style: "Default".into(),
+                ..Default::default()
+            };
+            if is_vtt {
+                let said = vtt_tags::plain(&e.text);
+                finer += usize::from(vtt_tags::finer(&e.suffix));
+                dropped += usize::from(said.dropped);
+                let at = vtt_tags::place(&e.suffix).map(|n| format!("{{\\an{n}}}"));
+                event.actor = said.speaker;
+                event.text = at.unwrap_or_default() + &srt_to_ass_text(&said.text);
+            } else {
+                event.text = srt_to_ass_text(&e.text);
+            }
+            event
         })
         .collect();
-    SubDoc {
+    let lost = [("settings", finer), ("vtttags", dropped)]
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(key, n)| Lost { key: key.into(), n })
+        .collect();
+    let ass = SubDoc {
         kind: "ass".into(),
         enc: Enc {
             charset: "UTF-8".into(),
@@ -402,5 +439,7 @@ pub fn to_ass(doc: &SubDoc, play_res: (u32, u32)) -> SubDoc {
         styles: vec![style],
         events,
         source: None,
-    }
+        note: String::new(),
+    };
+    (ass, lost)
 }

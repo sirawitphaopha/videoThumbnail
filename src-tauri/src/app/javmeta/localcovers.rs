@@ -4,14 +4,14 @@
 //! ชื่อแบบ FANZA อย่าง 13dsvr02036pl.jpg ก็แกะได้ · รหัสตรงกับปกที่ดึงมาเรื่องไหน ขึ้นเป็นตัวเลือก รูปที่โหลดไว้ ในการ์ดเรื่องนั้น
 //! อ่านแค่ชื่อไฟล์ ลึกหนึ่งชั้น ไม่เปิดรูปทุกไฟล์ · เทียบลายนิ้วมือภาพเฉพาะรูปที่รหัสตรง
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use super::covers::{chosen_path, read_all};
+use super::covers::{CoverRec, chosen_path, read_all};
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::media::imghash::{Compare, compare, open};
@@ -59,6 +59,50 @@ pub(crate) fn collect_images(folders: &[String]) -> Vec<PathBuf> {
     files
 }
 
+/// รูปของแต่ละรหัส เฉพาะเรื่องที่มีปกในทะเบียน
+fn by_code(
+    files: Vec<PathBuf>,
+    recs: &BTreeMap<String, CoverRec>,
+) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for p in files {
+        let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let code = parse_code(name).code;
+        let Some(rec) = recs.get(&code) else { continue };
+        let path = p.to_string_lossy().to_string();
+        // รูปที่ระบบโหลดเองอยู่ในโฟลเดอร์ของโปรแกรม ไม่นับซ้ำ
+        let ours = rec.digital.as_ref() == Some(&path)
+            || rec.dvd.as_ref() == Some(&path)
+            || rec.cands.iter().any(|c| c.path == path);
+        if !ours {
+            out.entry(code).or_default().push(path);
+        }
+    }
+    out
+}
+
+/// เทียบรูปของแต่ละรหัสกับปกที่เลือก · ทำทีละรหัส เปิดปกที่เลือกครั้งเดียว จบรหัสแล้วทิ้ง
+/// เดิมเก็บรูปเต็มของทุกรหัสไว้จนจบ 500 รหัสใช้แรมราว 5 GB (BUGS ข้อ 1526)
+fn judge_all<T>(
+    groups: BTreeMap<String, Vec<String>>,
+    chosen: &dyn Fn(&str) -> Option<String>,
+    open: &dyn Fn(&str) -> Option<T>,
+    compare: &dyn Fn(&T, &T) -> Compare,
+) -> BTreeMap<String, Vec<LocalCover>> {
+    let judge = |(code, paths): (String, Vec<String>)| {
+        let front = chosen(&code).and_then(|c| open(&c));
+        let list = paths.into_iter().map(|path| LocalCover {
+            vs_chosen: front.as_ref().and_then(|f| Some(compare(f, &open(&path)?))),
+            path,
+        });
+        let list = list.collect();
+        (code, list)
+    };
+    groups.into_iter().map(judge).collect()
+}
+
 /// รหัสเรื่องไปหารูปที่โหลดไว้ เฉพาะเรื่องที่มีปกในหน้าตรวจทาน
 #[tauri::command]
 pub async fn jav_local_covers(app: AppHandle) -> Result<BTreeMap<String, Vec<LocalCover>>, String> {
@@ -77,36 +121,10 @@ pub async fn jav_local_covers(app: AppHandle) -> Result<BTreeMap<String, Vec<Loc
         if recs.is_empty() {
             return Ok(BTreeMap::new());
         }
-        let files = collect_images(&folders);
-        let mut out: BTreeMap<String, Vec<LocalCover>> = BTreeMap::new();
-        // รูปปกที่เลือกเปิดครั้งเดียวต่อเรื่อง เรื่องหนึ่งมีรูปในเครื่องหลายไฟล์ไม่เปิดซ้ำ
-        let mut chosen_img: HashMap<String, Option<image::DynamicImage>> = HashMap::new();
-        for p in files {
-            let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let code = parse_code(name).code;
-            let Some(rec) = recs.get(&code) else { continue };
-            let path = p.to_string_lossy().to_string();
-            // รูปที่ระบบโหลดเองอยู่ในโฟลเดอร์ของโปรแกรม ไม่นับซ้ำ
-            if rec.digital.as_deref() == Some(path.as_str())
-                || rec.dvd.as_deref() == Some(path.as_str())
-                || rec.cands.iter().any(|c| c.path == path)
-            {
-                continue;
-            }
-            // เทียบกับปกที่เลือกอยู่จริง รวมปกจากเว็บอื่น cand:<id> (เดิมไม่ใช่ดีวีดีก็เทียบกับปกดาวน์โหลดเสมอ · Gemini ชี้ BUGS ข้อ 562)
-            let chosen = chosen_img
-                .entry(code.clone())
-                .or_insert_with(|| chosen_path(rec).and_then(|c| open(&c).ok()));
-            let vs_chosen = chosen
-                .as_ref()
-                .and_then(|c| Some(compare(c, &open(&path).ok()?)));
-            out.entry(code)
-                .or_default()
-                .push(LocalCover { path, vs_chosen });
-        }
-        Ok::<_, String>(out)
+        let groups = by_code(collect_images(&folders), &recs);
+        // เทียบกับปกที่เลือกอยู่จริง รวมปกจากเว็บอื่น cand:<id> (เดิมไม่ใช่ดีวีดีก็เทียบกับปกดาวน์โหลดเสมอ · Gemini ชี้ BUGS ข้อ 562)
+        let chosen = |code: &str| recs.get(code).and_then(chosen_path);
+        Ok::<_, String>(judge_all(groups, &chosen, &|p| open(p).ok(), &compare))
     })
     .await
     .map_err(|e| e.to_string())?

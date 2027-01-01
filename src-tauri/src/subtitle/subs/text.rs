@@ -216,6 +216,85 @@ pub fn bytes_of(
     tid: u64,
     ff: u64,
 ) -> Result<(Vec<u8>, String), String> {
+    bytes_with(tools, work, path, in_movie, tid, ff, &|_| {})
+}
+
+/// ดึงแทร็กซับข้อความออกจากหนังลงไฟล์ · หนังใหญ่บนไดรฟ์ช้าอ่านเกินสิบนาทีได้ จึงไม่มีเวลาตาย บอกความคืบหน้าและกดหยุดได้แทน
+/// เดิมครบ 600 วินาทีแล้วถูกหยุด เปิดกี่ครั้งก็ไม่ได้ (BUGS ข้อ 1526)
+fn pull_track(
+    tools: &Path,
+    work: &Path,
+    path: &Path,
+    (tid, ff): (u64, u64),
+    on: &dyn Fn(f64),
+) -> Result<Vec<u8>, String> {
+    let shown = path.to_string_lossy();
+    let _held = crate::app::reading::reading(&shown, "กำลังดึงซับจากหนัง");
+    let _stop = crate::subtitle::imgstop::begin(&crate::subtitle::imgstop::key(path, ff));
+    let out = work.join(format!("sub-{}.srt", crate::cover::poster_image::unique()));
+    let mkv = is_mkv(path);
+    let (tool, args): (&str, Vec<OsString>) = if mkv {
+        let mut to = OsString::from(format!("{tid}:"));
+        to.push(&out);
+        let args = ["--ui-language", "en", "--gui-mode", "tracks"].map(OsString::from);
+        (
+            "mkvextract",
+            args.into_iter().chain([path.into(), to]).collect(),
+        )
+    } else {
+        let head = [
+            "-v",
+            "error",
+            "-nostdin",
+            "-nostats",
+            "-progress",
+            "pipe:1",
+            "-i",
+        ];
+        let map = format!("0:{ff}");
+        let tail = ["-map", map.as_str(), "-f", "srt"].map(OsString::from);
+        let args = head.map(OsString::from).into_iter().chain([path.into()]);
+        (
+            "ffmpeg",
+            args.chain(tail).chain([out.clone().into()]).collect(),
+        )
+    };
+    let length = if mkv { 0.0 } else { film_length(tools, path) };
+    let ran = crate::subtitle::vobsub::run_progress(tools, tool, &args, length, on);
+    let got = std::fs::read(&out);
+    let _ = std::fs::remove_file(&out);
+    let ran = ran.map_err(|e| {
+        if e == crate::subtitle::vobsub::IMG_CANCELLED {
+            "หยุดดึงซับจากหนังแล้ว เปิดแทร็กนี้อีกครั้งเพื่อเริ่มใหม่".into()
+        } else {
+            e
+        }
+    });
+    match (ran?, got) {
+        ((true, _, _), Ok(b)) => Ok(b),
+        ((_, tail, _), _) => Err(format!(
+            "ดึงซับจากหนังไม่ได้  {}",
+            crate::app::tools::explain_fail(tool, &tail, None).line()
+        )),
+    }
+}
+
+fn film_length(tools: &Path, path: &Path) -> f64 {
+    let probe = crate::app::streams::ffprobe_json(tools, path).unwrap_or_default();
+    let length = probe["format"]["duration"].as_str().unwrap_or_default();
+    length.parse().unwrap_or(0.0)
+}
+
+/// แบบเดียวกัน พร้อมบอกความคืบหน้าตอนอ่านทั้งหนัง 0 ถึง 100
+pub fn bytes_with(
+    tools: &Path,
+    work: &Path,
+    path: &Path,
+    in_movie: bool,
+    tid: u64,
+    ff: u64,
+    on: &dyn Fn(f64),
+) -> Result<(Vec<u8>, String), String> {
     let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
@@ -238,6 +317,13 @@ pub fn bytes_of(
         if cs != "UTF-8" && !raw.starts_with(&[0xFF, 0xFE]) && !raw.starts_with(&[0xFE, 0xFF]) {
             args.push("-sub_charenc".into());
             args.push(cs.into());
+        }
+        if let Some(rate) = rate_for(tools, path, &raw) {
+            // ไฟล์ที่มีไม่ถึงสามบรรทัด ffmpeg เดาชนิดเองไม่ออก
+            args.extend(["-f".into(), "microdvd".into()]);
+            if let Some(fps) = rate.fps {
+                args.extend(["-subfps".into(), fps.into()]);
+            }
         }
         args.extend([
             "-i".into(),
@@ -265,46 +351,8 @@ pub fn bytes_of(
     }
     let bytes = if !in_movie && plain {
         std::fs::read(path).map_err(|e| format!("อ่านไฟล์ซับไม่ได้ {e}"))?
-    } else if is_mkv(path) {
-        let out = work.join(format!("sub-{}.txt", crate::cover::poster_image::unique()));
-        let args: Vec<OsString> = vec![
-            "--ui-language".into(),
-            "en".into(),
-            "tracks".into(),
-            path.into(),
-            format!("{tid}:{}", out.display()).into(),
-        ];
-        let o = run_tool_timeout(tools, "mkvextract", &args, Duration::from_secs(600))?;
-        let b = std::fs::read(&out);
-        let _ = std::fs::remove_file(&out);
-        let Some(b) = b.ok().filter(|_| tool_succeeded("mkvextract", &o.status)) else {
-            return Err(format!(
-                "ดึงซับจากหนังไม่ได้  {}",
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .rfind(|l| l.contains("Error"))
-                    .unwrap_or("")
-            ));
-        };
-        b
     } else {
-        let args: Vec<OsString> = vec![
-            "-v".into(),
-            "error".into(),
-            "-nostdin".into(),
-            "-i".into(),
-            path.into(),
-            "-map".into(),
-            format!("0:{ff}").into(),
-            "-f".into(),
-            "srt".into(),
-            "-".into(),
-        ];
-        let o = run_tool_timeout(tools, "ffmpeg", &args, Duration::from_secs(600))?;
-        if !tool_succeeded("ffmpeg", &o.status) {
-            return Err("ดึงซับจากหนังไม่ได้".into());
-        }
-        o.stdout
+        pull_track(tools, work, path, (tid, ff), on)?
     };
     let hint = if plain && !in_movie {
         ext

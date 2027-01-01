@@ -30,6 +30,8 @@ const readProfiles = () =>
     .actressProfiles()
     .then(setAliasProfiles)
     .catch(() => {});
+/** อ่านทะเบียนข้อมูลหนังไม่ได้ · library.tsx ขึ้นแถบแดงบอกเหตุผล */
+export const META_UNREAD = "jav-meta-unread";
 let listening = false;
 function listenProfiles() {
   if (listening) return;
@@ -50,8 +52,10 @@ async function ensureLoaded() {
     state = next;
     notify();
     refreshStudios();
-  } catch {
+  } catch (e) {
     loaded = false;
+    // ไม่บอกแล้วจอเหมือนยังไม่เคยดึงสักเรื่อง คนกดดึงใหม่ทั้งหมดแล้วบันทึกไม่ได้ (BUGS ข้อ 1526)
+    window.dispatchEvent(new CustomEvent(META_UNREAD, { detail: String(e) }));
   }
 }
 /** ตารางชื่อค่ายอ่านหลังข้อมูลเรื่องขึ้นจอแล้ว ไม่ถ่วงการเปิดหน้า · ได้มาแล้วเปลี่ยนก้อนข้อมูล ทุกหน้าที่นับค่ายคิดใหม่ */

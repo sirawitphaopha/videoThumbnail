@@ -9,7 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::autocrop::{guess, memory_all};
 use super::covers::{
     CoverRec, cand_inputs, chosen_path, dir_of, file_key, has_choice, label_of, now, read_all,
-    save_rec,
+    save_prepared,
 };
 use super::covers_cands::{CandInput, CoverCand, bigger, build as build_cands};
 use super::covers_img::watermark_of;
@@ -175,18 +175,20 @@ fn load_other(
 fn nothing_loaded(
     app: &AppHandle,
     mut rec: CoverRec,
-    old: Option<CoverRec>,
+    old: Option<&CoverRec>,
     np: bool,
     notes: &[String],
 ) -> Result<CoverRec, String> {
     // ดึงซ้ำแล้วโหลดปกไม่ได้ แต่เคยมีปกแล้ว คงของเดิมทั้งหมด ไม่ล้างปกกับกรอบที่ทำไว้
-    if let Some(mut o) = old.filter(|o| o.digital.is_some() || o.dvd.is_some()) {
+    if let Some(mut o) = old
+        .filter(|o| o.digital.is_some() || o.dvd.is_some())
+        .cloned()
+    {
         o.note = format!("ดึงซ้ำแล้วโหลดปกใหม่ไม่ได้ ใช้ปกเดิม {}", notes.join(" · "))
             .trim()
             .to_string();
         o.movie_ids.clone_from(&rec.movie_ids);
-        save_rec(app, &o)?;
-        return Ok(o);
+        return save_prepared(app, old, o);
     }
     rec.now_printing = np;
     rec.retry_after = if np { now() + 3 * 86_400 } else { 0 };
@@ -195,8 +197,7 @@ fn nothing_loaded(
     } else {
         format!("โหลดปกไม่ได้ {}", notes.join(" · "))
     };
-    save_rec(app, &rec)?;
-    Ok(rec)
+    save_prepared(app, old, rec)
 }
 
 /// เลือกระหว่างปกฉบับดาวน์โหลดกับปกกล่องดีวีดี และเทียบกับปกเดิมของหนังในเครื่อง
@@ -334,7 +335,7 @@ pub(super) fn prepare(
         vec![]
     };
     if rec.digital.is_none() && rec.dvd.is_none() {
-        return nothing_loaded(app, rec, old, np, &notes);
+        return nothing_loaded(app, rec, old.as_ref(), np, &notes);
     }
     // สองแบบเทียบกัน
     if let (Some(a), Some(b)) = (&rec.digital, &rec.dvd)
@@ -395,8 +396,8 @@ pub(super) fn prepare(
     (rec.took_ms, rec.web_ms) = (got.web_ms + own_ms, got.web_ms);
     // ไฟล์เหมือนกันทุกไบต์เก็บใบเดียว ทะเบียนชี้ใบที่เหลือลงดิสก์ก่อน แล้วค่อยลบ (BUGS ข้อ 1008)
     let extra = covers_same::settle(&dir, &key, &mut rec, &covers_same::Outside::read(app));
-    save_rec(app, &rec)?;
-    covers_same::remove(&extra);
+    let rec = save_prepared(app, old.as_ref(), rec)?;
+    covers_same::remove(&covers_same::unused(extra, &rec));
     super::covers_many::ahead(app, &rec);
     actlog::note(
         "เตรียมปกหนังผู้ใหญ่",

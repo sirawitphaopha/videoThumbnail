@@ -158,7 +158,7 @@ export default function SeTools({ pg }: { pg: SeOpen }) {
           </div>
         </div>
       )}
-      {(!doc.exact || doc.bad > 0) && (
+      {(!doc.exact || doc.bad > 0 || doc.note) && (
         <div className="stat warn se-note" data-se-inexact>
           <CardIcon kind="warn" />
           <div>
@@ -167,6 +167,7 @@ export default function SeTools({ pg }: { pg: SeOpen }) {
                 !doc.exact
                   ? `ไฟล์นี้มีตัวอักษรที่รหัส ${doc.enc.charset} อ่านไม่ออก บันทึกแล้วตัวนั้นจะเปลี่ยน ถ้าภาษาไทยขึ้นผิด ลองเปิดด้วยรหัสอื่น`
                   : "",
+                doc.note ?? "",
                 doc.bad > 0 ? `มี ${doc.bad} บรรทัดที่อ่านไม่ออก ไม่ขึ้นในตารางแต่ยังอยู่ในไฟล์ตอนบันทึก` : "",
               ]
                 .filter(Boolean)

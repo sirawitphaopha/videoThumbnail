@@ -46,7 +46,6 @@ fn backup_name_does_not_overwrite() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(
-        src.contains("if mode == \"replace\" && !crate::app::outfile::drive_is_fixed(target) {")
-    );
+    assert!(src.contains("let has_bin = crate::app::outfile::drive_is_fixed(target)"));
+    assert!(src.contains("if mode == \"replace\" && !has_bin {"));
 }

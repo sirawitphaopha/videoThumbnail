@@ -9,6 +9,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use crate::ocr::userdict::insert_in;
+
 pub fn xml_escape(s: &str) -> String {
     crate::app::xml::escape(s)
 }
@@ -202,17 +204,16 @@ impl NameList {
         )?
         .trim_start_matches('\u{feff}')
         .to_string();
+        if !xml_tags(&doc, "name").iter().any(|x| x == name) {
+            let item = format!("<name>{}</name>", xml_escape(name));
+            insert_in(&mut doc, "names", &item)?;
+            write_user(&self.user_file, &doc)?;
+        }
         self.black.remove(name);
         if name.contains(' ') {
             self.multi.insert(name.into());
         } else {
             self.names.insert(name.into());
-        }
-        if !xml_tags(&doc, "name").iter().any(|x| x == name) {
-            if let Some(p) = doc.rfind("</names>") {
-                doc.insert_str(p, &format!("<name>{}</name>", xml_escape(name)));
-            }
-            write_user(&self.user_file, &doc)?;
         }
         Ok(())
     }
@@ -400,16 +401,18 @@ impl WordLists {
         let mut doc = crate::ocr::userdict::read_or_new(&self.user_file, "<words></words>")?
             .trim_start_matches('\u{feff}')
             .to_string();
-        if w.contains(' ') {
-            self.user_phrases.insert(w.clone());
-        } else {
-            self.user_words.insert(w.clone());
-        }
-        self.removed.remove(&w);
-        if let Some(p) = doc.rfind("</words>") {
-            doc.insert_str(p, &format!("<word>{}</word>", xml_escape(&w)));
-        }
+        insert_in(
+            &mut doc,
+            "words",
+            &format!("<word>{}</word>", xml_escape(&w)),
+        )?;
         write_user(&self.user_file, &doc)?;
+        self.removed.remove(&w);
+        if w.contains(' ') {
+            self.user_phrases.insert(w);
+        } else {
+            self.user_words.insert(w);
+        }
         Ok(true)
     }
 }

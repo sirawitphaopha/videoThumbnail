@@ -30,6 +30,8 @@ pub fn guess_charset(b: &[u8]) -> &'static str {
     match std::str::from_utf8(b) {
         Ok(_) => return "UTF-8",
         Err(e) if e.error_len().is_none() && e.valid_up_to() > 0 => return "UTF-8",
+        // ไฟล์ที่เสียแค่บางตัวอักษรยังเป็น UTF-8 เดิมเสียจุดเดียวทั้งไฟล์กลายเป็นตัวต่างดาว (BUGS ข้อ 1526)
+        Err(_) if mostly_utf8(b) => return "UTF-8",
         Err(_) => {}
     }
     let (mut high, mut thai, mut cons) = (0usize, 0usize, 0usize);
@@ -51,6 +53,16 @@ pub fn guess_charset(b: &[u8]) -> &'static str {
     } else {
         sniff(b)
     }
+}
+
+/// ไบต์สูงอยู่ในลำดับ UTF-8 ที่ถูกต้องตั้งแต่ 95% ขึ้นไป · รหัสภาษาอื่นเรียงตรงแบบ UTF-8 โดยบังเอิญได้น้อยมาก
+fn mostly_utf8(b: &[u8]) -> bool {
+    let high = b.iter().filter(|c| **c >= 0x80).count();
+    let good: usize = b
+        .utf8_chunks()
+        .map(|c| c.valid().bytes().filter(|x| *x >= 0x80).count())
+        .sum();
+    good > 0 && good * 20 >= high * 19
 }
 
 /// ไบต์ช่วงไทยทับกับช่วงของ GBK Big5 EUC-KR ตัวนับข้างบนจึงเหมาซับจีนเป็นไทย (BUGS ข้อ 309)

@@ -163,6 +163,12 @@
     ],
     "words": 121
   },
+  "src/components/subedit/PullWait.tsx": {
+    "say": [
+      "แถบรอตอนดึงซับจากหนังใหญ่ บอกไปแล้วกี่เปอร์เซ็นต์ มีปุ่มหยุด"
+    ],
+    "words": 109
+  },
   "src/components/subedit/ResampleDialog.tsx": {
     "say": [
       "หน้าต่างเปลี่ยนความละเอียดของซับ เช่นซับที่ทำกับภาพ 720p เอาไปใช้กับหนัง 1080p",
@@ -203,6 +209,13 @@
     ],
     "words": 888
   },
+  "src/components/subedit/SubEditor.tsx": {
+    "say": [
+      "หน้าแก้ซับทั้งหน้า รวมแถบเครื่องมือ รายการบรรทัด ภาพหนัง และเสียง"
+    ],
+    "words": 293,
+    "kids": 11
+  },
   "src/components/subedit/TranslateDialog.tsx": {
     "say": [
       "ตัวช่วยแปลซับ ไล่ทีละท่อนข้อความ พิมพ์คำแปลแล้วกด Enter ไปท่อนถัดไป",
@@ -223,11 +236,23 @@
     ],
     "words": 979
   },
+  "src/components/subedit/useSeLoad.ts": {
+    "say": [
+      "เปิดซับเข้าหน้าแก้ซับ จากไฟล์ จากแทร็กในหนัง หรือจากฉบับบันทึกอัตโนมัติ"
+    ],
+    "words": 594
+  },
   "src/components/subedit/useSeSave.ts": {
     "say": [
       "บันทึกซับทับไฟล์เดิม บันทึกเป็นไฟล์ใหม่ และเก็บฟอนต์ไว้ข้างซับ"
     ],
     "words": 870
+  },
+  "src/components/subviewer/SimgBars.tsx": {
+    "say": [
+      "แถบเครื่องมือของตัวดูซับแบบภาพ"
+    ],
+    "words": 543
   },
   "src/components/subviewer/useCueMedia.ts": {
     "say": [

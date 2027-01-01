@@ -1,5 +1,7 @@
 //! เทสของ localcovers.rs (BUGS ข้อ 562) · แยกจากไฟล์โค้ดตามกฎวางไฟล์
-use super::collect_images;
+use super::{collect_images, judge_all};
+use crate::media::imghash::Compare;
+use std::collections::BTreeMap;
 
 /// ข้อ 562 ลึกหนึ่งชั้น · นามสกุลตัวใหญ่ · โฟลเดอร์แม่กับลูกคู่กันไม่คืนซ้ำ
 #[test]
@@ -35,4 +37,48 @@ fn collect_images_depth_case_and_dedupe() {
         .collect();
     assert!(!only_root.contains(&"deep.jpg".to_string()), "ลึกสองชั้นไม่ดึง");
     let _ = std::fs::remove_dir_all(&d);
+}
+
+/// โฟลเดอร์มีรูปหลายร้อยเรื่อง ในแรมต้องมีไม่เกินสองรูปพร้อมกัน (ปกที่เลือกกับรูปที่กำลังเทียบ) และปกที่เลือกเปิดครั้งเดียวต่อเรื่อง (BUGS ข้อ 1526)
+#[test]
+fn comparing_many_films_holds_two_pictures_at_most() {
+    use std::cell::{Cell, RefCell};
+    struct Pic<'a>(&'a Cell<usize>);
+    impl Drop for Pic<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() - 1);
+        }
+    }
+    let (held, most, opened) = (Cell::new(0), Cell::new(0), RefCell::new(vec![]));
+    let open = |p: &str| {
+        opened.borrow_mut().push(p.to_string());
+        held.set(held.get() + 1);
+        most.set(most.get().max(held.get()));
+        Some(Pic(&held))
+    };
+    let groups: BTreeMap<String, Vec<String>> = (0..50)
+        .map(|i| {
+            (
+                format!("ABC-{i:03}"),
+                vec![format!("{i}a.jpg"), format!("{i}b.jpg")],
+            )
+        })
+        .collect();
+    let got = judge_all(
+        groups,
+        &|code| Some(format!("{code}-front.jpg")),
+        &open,
+        &|_, _| Compare {
+            dhash: 0,
+            ahash: 0,
+            verdict: "same".into(),
+        },
+    );
+    assert_eq!((got.len(), most.get(), held.get()), (50, 2, 0));
+    let fronts = opened
+        .borrow()
+        .iter()
+        .filter(|p| p.ends_with("-front.jpg"))
+        .count();
+    assert_eq!(fronts, 50);
 }

@@ -24,3 +24,46 @@ fn known_label_turns_a_guess_into_a_sure_code() {
     assert_eq!(new.confidence, Confidence::Guess);
     assert_eq!(none.confidence, Confidence::None);
 }
+
+/// ข้อมูลเสียเรื่องเดียว เรื่องอื่นต้องอยู่ครบ และของที่เสียต้องไม่หายจากไฟล์ตอนบันทึกเรื่องอื่น (BUGS ข้อ 1526)
+#[test]
+fn one_torn_row_does_not_hide_the_whole_library() {
+    let t = crate::app::testkit::TempDir::new("meta-torn");
+    let file = t.path().join("jav_meta.json");
+    let text = r#"{"1":{"movieId":"1","code":"ABC-001"},"2":{"movieId":"2","code":77,"actresses":"เสีย"},"3":{"movieId":"3","code":"ABC-003"}}"#;
+    std::fs::write(&file, text).expect("เขียนไฟล์");
+    let store = JavMetaStore::load(file.clone());
+    let codes: Vec<String> = store
+        .list_or_why()
+        .expect("อ่านได้")
+        .into_iter()
+        .map(|m| m.code)
+        .collect();
+    assert_eq!(codes, ["ABC-001", "ABC-003"]);
+    let add = |id: &str, code: &str| {
+        store.upsert(JavMeta {
+            movie_id: id.into(),
+            code: code.into(),
+            ..Default::default()
+        })
+    };
+    add("4", "ABC-004").expect("บันทึกได้");
+    let raw = |id: &str| -> serde_json::Value {
+        let all: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).expect("อ่านไฟล์")).expect("เป็น JSON");
+        all[id].clone()
+    };
+    assert_eq!(raw("2")["code"], 77, "ของเดิมต้องอยู่ครบ");
+    add("2", "ABC-002").expect("ดึงใหม่ทับได้");
+    assert_eq!(raw("2")["code"], "ABC-002");
+}
+
+/// ไฟล์เสียทั้งไฟล์หลักและสำรอง ต้องตอบเหตุผล ไม่ใช่รายการว่าง
+#[test]
+fn an_unreadable_library_says_why() {
+    let t = crate::app::testkit::TempDir::new("meta-bad");
+    let file = t.path().join("jav_meta.json");
+    std::fs::write(&file, "{ พัง").expect("เขียนไฟล์");
+    let why = JavMetaStore::load(file).list_or_why();
+    assert!(why.is_err_and(|e| e.contains("jav_meta.json")));
+}

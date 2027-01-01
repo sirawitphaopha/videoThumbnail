@@ -7,6 +7,7 @@ import { api, inApp, type FolderState, type LibraryReply, type Movie } from "./a
 import { useSettings } from "./settings";
 import { useToast } from "../components/Toasts";
 import { readsOnStart } from "./loadedSay";
+import { META_UNREAD } from "./javMeta";
 import { keepSame, mergeMovies, moveMovies } from "./libraryMerge";
 
 export type ScanProgress = { done: number; total: number; last?: Movie };
@@ -71,6 +72,13 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
     return () => {
       live = false;
     };
+  }, [toast]);
+
+  useEffect(() => {
+    const say = (e: Event) =>
+      toast({ kind: "bad", title: "อ่านข้อมูลหนังผู้ใหญ่ที่เก็บไว้ไม่ได้", detail: String((e as CustomEvent).detail) });
+    window.addEventListener(META_UNREAD, say);
+    return () => window.removeEventListener(META_UNREAD, say);
   }, [toast]);
 
   useEffect(() => {

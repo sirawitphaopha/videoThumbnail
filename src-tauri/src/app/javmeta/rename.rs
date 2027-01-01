@@ -2,14 +2,14 @@
 //! ไม่เขียนทับไฟล์เดิม · ย้ายไฟล์ข้างเคียง (.srt .ass .nfo -poster.* -landscape.*) ตามชื่อใหม่ให้ด้วย · จดลง actlog
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager};
 
 use crate::app::actlog;
-use crate::app::beside::{self, Left};
+use crate::app::beside::{self, Followed, Left};
 use crate::app::javmeta::JavMetaStore;
 
 mod names;
@@ -45,18 +45,41 @@ pub struct RenameApplyItem {
     pub new_stem: String,
 }
 
-/// ผลตั้งชื่อทั้งชุด · left ไฟล์ข้างเคียงที่ยังอยู่ชื่อเดิมพร้อมเหตุผล
+/// ผลตั้งชื่อทั้งชุด · left ไฟล์ข้างเคียงที่ยังอยู่ชื่อเดิม · failed หนังที่เปลี่ยนชื่อไม่ได้ พร้อมเหตุผล
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenameDone {
     pub done: usize,
     pub left: Vec<Left>,
+    pub failed: Vec<Left>,
+    /// คู่ที่ย้ายจริง (ที่เดิม ที่ใหม่) บอกระบบอื่นในโปรแกรม
+    #[serde(skip)]
+    pub moved: Vec<Pair>,
 }
 
+/// ที่เดิมกับที่ใหม่ของไฟล์หนึ่ง
+pub(crate) type Pair = (String, String);
+
+/// ดูชื่อใหม่ก่อนกดยืนยัน · ทำนอกเธรดหน้าจอ เดิมพิมพ์รูปแบบทีละตัวอักษรหน้าต่างค้างทั้งโปรแกรม (BUGS ข้อ 1526)
 #[tauri::command]
-pub fn jav_rename_preview(
-    store: State<'_, Arc<JavMetaStore>>,
-    lib: State<'_, Arc<crate::app::library::LibraryStore>>,
+pub async fn jav_rename_preview(
+    app: AppHandle,
+    items: Vec<RenameTarget>,
+    pattern: String,
+    name_mode: String,
+) -> Result<Vec<RenamePreview>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = app.state::<Arc<JavMetaStore>>();
+        let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
+        preview(&store, &lib, items, &pattern, &name_mode)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+fn preview(
+    store: &JavMetaStore,
+    lib: &crate::app::library::LibraryStore,
     items: Vec<RenameTarget>,
     pattern: &str,
     name_mode: &str,
@@ -72,6 +95,7 @@ pub fn jav_rename_preview(
             .collect()
     };
     let mut out = Vec::with_capacity(items.len());
+    let mut folders: std::collections::HashMap<PathBuf, beside::Folder> = Default::default();
     for it in items {
         let p = Path::new(&it.movie_path);
         let old_name = p
@@ -103,7 +127,11 @@ pub fn jav_rename_preview(
             });
             continue;
         };
-        let beside = beside::find(p);
+        let dir = p.parent().unwrap_or(Path::new("")).to_path_buf();
+        let beside = folders
+            .entry(dir)
+            .or_insert_with_key(|d| beside::Folder::read(d))
+            .beside(p);
         let sidecars: Vec<String> = beside.iter().map(|b| b.tail.clone()).collect();
         let longest = sidecars
             .iter()
@@ -166,20 +194,21 @@ pub fn jav_rename_preview(
     out
 }
 
-/// เปลี่ยนชื่อเป็นชุด จดลงประวัติหลายชุดทันทีหลังเปลี่ยนแต่ละไฟล์สำเร็จ ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้
+/// เปลี่ยนชื่อเป็นชุด จดลงประวัติก่อนแตะแต่ละไฟล์ ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้
 /// (BUGS ข้อ 374.1 · AUDIT-2026-12-12 ข้อ 35 · ประวัติหลายชุดย้อนชุดไหนก็ได้ ข้อ 73 BUGS ข้อ 464.4 อยู่ rename_history.rs)
 #[tauri::command]
-pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<RenameDone, String> {
-    let id = super::rename_history::begin(&app)?;
-    let mut log: Vec<(String, String)> = vec![];
-    let mut saved = 0usize;
-    let done = apply_all(items, &mut log, &mut |l| {
-        super::rename_history::record(&app, &id, l.get(saved..).unwrap_or_default());
-        saved = l.len();
-    });
-    // หยุดกลางชุด ไฟล์ที่เปลี่ยนไปแล้วต้องบอกด้วย
-    crate::app::moved::files_moved(&app, &log);
-    done
+pub async fn jav_rename_apply(
+    app: AppHandle,
+    items: Vec<RenameApplyItem>,
+) -> Result<RenameDone, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut book = super::rename_history::begin(&app)?;
+        let done = apply_all(&items, &mut book);
+        crate::app::moved::files_moved(&app, &done.moved);
+        Ok(done)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// ย้อนทุกคู่จากท้ายมาหน้า · คืน (จำนวนที่คืนได้, คู่ที่ยังค้าง ตามลำดับเดิม)
@@ -190,6 +219,10 @@ pub(crate) fn undo_all(
     let mut done = 0usize;
     let mut left = vec![];
     for (from, to) in log.iter().rev() {
+        // จดไว้ก่อนย้าย แต่ไม่ได้ย้าย (ไฟดับพอดี) ชื่อเดิมอยู่แล้ว ไม่มีอะไรให้ย้อน
+        if Path::new(from).exists() && !Path::new(to).exists() {
+            continue;
+        }
         if Path::new(from).exists()
             || !Path::new(to).exists()
             || mv(Path::new(to), Path::new(from)).is_err()
@@ -219,51 +252,72 @@ pub(crate) fn move_safe(a: &Path, b: &Path) -> Result<(), String> {
     }
 }
 
-/// ตัวเขียนบันทึกเปลี่ยนชื่อ (ชื่อเดิม ชื่อใหม่) ลงไฟล์ · ตั้งชื่อชนิดให้ clippy type_complexity (BUGS ข้อ 500)
-pub(crate) type SaveLog<'a> = &'a mut dyn FnMut(&[(String, String)]);
+/// ที่จดการเปลี่ยนชื่อ · plan จดก่อนย้าย จดไม่ได้ห้ามย้าย · settle แก้ให้ตรงกับที่ย้ายได้จริง
+pub(crate) trait Book {
+    fn plan(&mut self, pairs: &[Pair]) -> Result<(), String>;
+    fn settle(&mut self, planned: &[Pair], real: &[Pair]);
+}
 
-pub(crate) fn apply_all(
-    items: Vec<RenameApplyItem>,
-    log: &mut Vec<(String, String)>,
-    save: SaveLog<'_>,
-) -> Result<RenameDone, String> {
+/// เรื่องที่เปลี่ยนไม่ได้ข้ามไปทำเรื่องถัดไป แล้วบอกทีเดียวตอนจบ · เดิมล้มเรื่องแรกแล้วหยุด จอไม่บอกว่าเปลี่ยนไปแล้วกี่เรื่อง (BUGS ข้อ 1526)
+pub(crate) fn apply_all(items: &[RenameApplyItem], book: &mut dyn Book) -> RenameDone {
     let mut out = RenameDone::default();
     for it in items {
-        let src = Path::new(&it.movie_path);
-        if !src.is_file() {
-            return Err(format!("หาไฟล์ไม่เจอ {}", it.movie_path));
+        match rename_one(it, book) {
+            Ok((pair, followed)) => {
+                actlog::note("ตั้งชื่อไฟล์ตามรหัส", &format!("{} → {}", pair.0, pair.1));
+                out.done += 1;
+                out.moved.push(pair);
+                out.moved.extend(followed.moved);
+                out.left.extend(followed.left);
+            }
+            Err(why) => out.failed.push(Left {
+                name: Path::new(&it.movie_path)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string(),
+                why,
+            }),
         }
-        let stem = clean_filename(&it.new_stem);
-        if stem.is_empty() {
-            return Err("ชื่อไฟล์ใหม่ว่าง".into());
-        }
-        let Some(dir) = src.parent() else {
-            return Err("หาโฟลเดอร์ของไฟล์ไม่ได้".into());
-        };
-        let ext = src.extension().and_then(|s| s.to_str()).unwrap_or("");
-        let dst = dir.join(if ext.is_empty() {
-            stem.clone()
-        } else {
-            format!("{stem}.{ext}")
-        });
-        if dst.exists() {
-            return Err(format!("มีไฟล์ปลายทางอยู่แล้ว ไม่เขียนทับ: {}", dst.display()));
-        }
-        let files = beside::find(src);
-        move_safe(src, &dst).map_err(|e| format!("เปลี่ยนชื่อ {} ไม่ได้ {e}", src.display()))?;
-        log.push((
-            src.to_string_lossy().to_string(),
-            dst.to_string_lossy().to_string(),
-        ));
-        let followed = beside::follow(&files, &dst);
-        log.extend(followed.moved);
-        out.left.extend(followed.left);
-        save(log);
-        actlog::note(
-            "ตั้งชื่อไฟล์ตามรหัส",
-            &format!("{} → {}", src.display(), dst.display()),
-        );
-        out.done += 1;
     }
-    Ok(out)
+    out
+}
+
+fn rename_one(it: &RenameApplyItem, book: &mut dyn Book) -> Result<(Pair, Followed), String> {
+    let src = Path::new(&it.movie_path);
+    if !src.is_file() {
+        return Err("หาไฟล์ไม่เจอ".into());
+    }
+    let stem = clean_filename(&it.new_stem);
+    if stem.is_empty() {
+        return Err("ชื่อไฟล์ใหม่ว่าง".into());
+    }
+    let dir = src.parent().ok_or("หาโฟลเดอร์ของไฟล์ไม่ได้")?;
+    let ext = src.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let dst = dir.join(if ext.is_empty() {
+        stem
+    } else {
+        format!("{stem}.{ext}")
+    });
+    if dst.exists() {
+        return Err("มีไฟล์ชื่อใหม่อยู่แล้ว ไม่เขียนทับ".into());
+    }
+    let files = beside::find(src);
+    let pair = (
+        src.to_string_lossy().to_string(),
+        dst.to_string_lossy().to_string(),
+    );
+    let mut planned = vec![pair.clone()];
+    planned.extend(beside::would_move(&files, &dst));
+    book.plan(&planned)
+        .map_err(|e| format!("จดประวัติไว้ย้อนกลับไม่ได้ จึงไม่เปลี่ยนชื่อ {e}"))?;
+    if let Err(e) = move_safe(src, &dst) {
+        book.settle(&planned, &[]);
+        return Err(e);
+    }
+    let followed = beside::follow(&files, &dst);
+    let mut real = vec![pair.clone()];
+    real.extend(followed.moved.iter().cloned());
+    book.settle(&planned, &real);
+    Ok((pair, followed))
 }

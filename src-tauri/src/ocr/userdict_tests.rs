@@ -103,3 +103,40 @@ fn unreadable_user_file_is_not_overwritten() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ไฟล์ว่างหรือเขียนแบบปิดในตัว เพิ่มคำแล้วต้องลงไฟล์จริง · ผิดรูปแบบต้องบอก ไม่ตอบว่าจำแล้ว (BUGS ข้อ 1526)
+#[test]
+fn a_word_is_really_written_or_refused() {
+    let t = crate::app::testkit::TempDir::new("userdict-empty");
+    let file = t.path().join("th_TH_user.xml");
+    let words = || {
+        super::list_in(t.path())
+            .into_iter()
+            .flat_map(|f| f.entries)
+            .collect::<Vec<_>>()
+    };
+    for empty in ["", "\u{feff}\r\n", "<words/>", "<words />"] {
+        std::fs::write(&file, empty).expect("เขียนไฟล์");
+        add_in(t.path(), "th_TH_user.xml", "ซากุระ").expect("เพิ่มได้");
+        assert_eq!(words(), ["ซากุระ"], "{empty:?}");
+    }
+    std::fs::write(&file, "<other></other>").expect("เขียนไฟล์");
+    assert!(add_in(t.path(), "th_TH_user.xml", "ก").is_err());
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("อ่าน"),
+        "<other></other>"
+    );
+}
+
+/// ตัวแก้คำระหว่างอ่านใช้ไฟล์เดียวกัน เพิ่มชื่อ คำ และคู่แก้ ต้องอยู่หลังเปิดใหม่
+#[test]
+fn the_reader_keeps_names_words_and_pairs() {
+    let t = crate::app::testkit::TempDir::new("userdict-live");
+    for (root, item) in [("names", "<name>ก</name>"), ("WholeWords", "<Word/>")] {
+        let mut doc = format!("<{root}/>");
+        insert_in(&mut doc, root, item).expect("แทรกได้");
+        assert_eq!(doc, format!("<{root}>{item}</{root}>"));
+    }
+    assert!(insert_in(&mut "ว่าง".to_string(), "names", "x").is_err());
+    drop(t);
+}

@@ -105,10 +105,15 @@ pub fn parse_time(text: &str) -> i64 {
     time.clamp(0, MAX_MS)
 }
 
+/// เวลาที่ ASS เก็บได้ มิลลิวินาทีที่หารสิบลงตัว
+pub fn to_centi(ms: i64) -> i64 {
+    let t = ms.clamp(0, MAX_MS) + 5;
+    t - t % 10
+}
+
 /// h:mm:ss.cc ของ ASS · ปัดเป็นเซนติวินาทีแบบ Aegisub (ms + 5 ปัดลง)
 pub fn ass_time(ms: i64) -> String {
-    let t = ms.clamp(0, MAX_MS);
-    let t = (t + 5) - (t + 5) % 10;
+    let t = to_centi(ms);
     format!(
         "{}:{:02}:{:02}.{:02}",
         t / 3_600_000,
@@ -237,6 +242,9 @@ pub struct SubDoc {
     pub events: Vec<Event>,
     #[serde(default)]
     pub source: Option<Source>,
+    /// เรื่องที่ต้องบอกตอนเปิด เช่น เฟรมเรตที่เลือกให้ · ว่างคือไม่มี
+    #[serde(default)]
+    pub note: String,
 }
 
 fn yes() -> bool {

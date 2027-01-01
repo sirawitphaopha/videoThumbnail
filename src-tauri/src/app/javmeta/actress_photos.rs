@@ -83,6 +83,21 @@ fn photo_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// นามสกุลรูปที่เก็บเป็นรูปนักแสดงได้ · รับเฉพาะที่รู้จัก ไฟล์ที่ยังโหลดไม่เสร็จ (.partial) ไม่ขึ้นเป็นรูปเสีย
+/// เดิมไล่กันทีละชื่อ ตัวโหลดเปลี่ยนวิธีตั้งชื่อแล้วตัวกันไม่ทำงาน (BUGS ข้อ 1526)
+pub(crate) fn is_picture(p: &Path) -> bool {
+    let Some(ext) = p.extension().and_then(|x| x.to_str()) else {
+        return false;
+    };
+    let half = p
+        .file_stem()
+        .is_some_and(|s| s.to_string_lossy().ends_with(".part"));
+    !half
+        && ["jpg", "jpeg", "png", "webp", "gif", "bmp", "avif"]
+            .iter()
+            .any(|k| ext.eq_ignore_ascii_case(k))
+}
+
 /// รูปทุกรูปของคนนี้ เรียงตามเวลาที่เก็บ เก่าไปใหม่
 pub(crate) fn list_in(dir: &Path, key: &str) -> Vec<String> {
     let mut out: Vec<(std::time::SystemTime, String)> = fs::read_dir(dir)
@@ -95,8 +110,7 @@ pub(crate) fn list_in(dir: &Path, key: &str) -> Vec<String> {
                 .file_stem()
                 .is_some_and(|s| is_photo_of(key, &s.to_string_lossy()))
         })
-        .filter(|e| !e.file_name().to_string_lossy().contains(".part."))
-        .filter(|e| e.path().extension().is_none_or(|x| x != SAME))
+        .filter(|e| is_picture(&e.path()))
         .map(|e| {
             (
                 e.metadata()

@@ -52,6 +52,8 @@ export type SubDoc = {
   styles: SubStyle[];
   events: SubEvent[];
   source: SubSource | null;
+  /** เรื่องที่ต้องบอกตอนเปิด เช่น เฟรมเรตที่เลือกให้ซับ .sub */
+  note?: string;
 };
 /** สิ่งที่หายตอนเปลี่ยน ASS เป็น SRT · key comment actor layer style effect margin tags fonts settings */
 export type SubLost = { key: string; n: number };

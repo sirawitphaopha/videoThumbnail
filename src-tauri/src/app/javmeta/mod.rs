@@ -54,6 +54,7 @@ pub mod fields;
 pub(crate) mod follow;
 pub(crate) mod home;
 pub mod home_cmd;
+mod home_left;
 pub mod jacket;
 mod jacket_memo;
 pub mod jsonfile;
@@ -84,6 +85,7 @@ mod site_rest;
 mod site_store;
 pub mod spine_pics;
 pub mod studios;
+pub mod sweep;
 pub mod tags;
 pub mod uncensor;
 pub mod webcookie;
@@ -191,8 +193,26 @@ pub struct JavMetaStore {
 /// load_err = อ่านไม่ได้ทั้งไฟล์หลักและ .bak ห้ามบันทึกทับ (Gemini ชี้ BUGS ข้อ 567)
 struct Items {
     map: BTreeMap<String, JavMeta>,
+    /// แถวที่แกะไม่ออก เก็บดิบไว้เขียนกลับตามเดิม (BUGS ข้อ 1526)
+    torn: BTreeMap<String, serde_json::Value>,
     main_ok: bool,
     load_err: Option<String>,
+}
+
+/// แถวในไฟล์ · แกะเป็นข้อมูลหนังไม่ได้เก็บดิบไว้ แถวเดียวเสียไม่ทำให้อ่านทั้งคลังไม่ได้
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Row {
+    Good(Box<JavMeta>),
+    Torn(serde_json::Value),
+}
+
+/// ตอนเขียนใช้ตัวอ้างถึง ไม่คัดลอกทั้งคลัง
+#[derive(Serialize)]
+#[serde(untagged)]
+enum RowOut<'a> {
+    Good(&'a JavMeta),
+    Torn(&'a serde_json::Value),
 }
 
 pub fn meta_path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -205,15 +225,32 @@ pub fn meta_path(app: &AppHandle) -> Result<PathBuf, String> {
 impl JavMetaStore {
     pub fn load(path: PathBuf) -> Self {
         // อ่านแบบเดียวกับทะเบียนอื่น ไฟล์เสียทั้งคู่ไม่ถือว่าคลังว่าง (เดิมได้คลังว่าง แล้วบันทึกเรื่องถัดไปทับทั้งไฟล์ ข้อมูลทั้งคลังหาย · Gemini ชี้ BUGS ข้อ 567)
-        let (map, main_ok, load_err) = match jsonfile::load::<BTreeMap<String, JavMeta>>(&path) {
+        let (rows, main_ok, load_err) = match jsonfile::load::<BTreeMap<String, Row>>(&path) {
             Ok(l) => (l.data, l.ok, None),
             Err(e) => {
                 actlog::note("อ่านคลังข้อมูลหนังผู้ใหญ่ไม่ได้", &e);
                 (BTreeMap::new(), false, Some(e))
             }
         };
+        let (mut map, mut torn) = (BTreeMap::new(), BTreeMap::new());
+        for (id, row) in rows {
+            match row {
+                Row::Good(m) => {
+                    map.insert(id, *m);
+                }
+                Row::Torn(raw) => {
+                    torn.insert(id, raw);
+                }
+            }
+        }
+        if !torn.is_empty() {
+            let ids: Vec<&str> = torn.keys().map(String::as_str).collect();
+            actlog::note(
+                "ข้อมูลหนังผู้ใหญ่บางเรื่องอ่านไม่ได้",
+                &format!("{} เรื่อง เก็บของเดิมไว้ในไฟล์ {}", ids.len(), ids.join(" ")),
+            );
+        }
         // ชื่อค่ายสองภาษาที่ดึงไว้ก่อนมีตัวล้าง เช่น PRESTIGE,プレステージ เหลือชื่อแรก (BUGS ข้อ 394.1 ข้อ 399)
-        let mut map = map;
         for m in map.values_mut() {
             // เรื่องที่เก็บไว้ก่อนมีตัวถอดรหัส HTML (BUGS ข้อ 1327)
             entity::fix(m);
@@ -230,6 +267,7 @@ impl JavMetaStore {
             path,
             items: Mutex::new(Items {
                 map,
+                torn,
                 main_ok,
                 load_err,
             }),
@@ -238,6 +276,12 @@ impl JavMetaStore {
 
     pub fn list(&self) -> Vec<JavMeta> {
         self.items.lock_or_recover().map.values().cloned().collect()
+    }
+
+    /// ให้หน้าจอ · ไฟล์เสียตอนเปิดบอกตรง ๆ ไม่ขึ้นเหมือนยังไม่เคยดึงสักเรื่อง แล้วคนกดดึงใหม่ทั้งหมด (BUGS ข้อ 1526)
+    pub fn list_or_why(&self) -> Result<Vec<JavMeta>, String> {
+        let why = self.items.lock_or_recover().load_err.clone();
+        why.map_or_else(|| Ok(self.list()), Err)
     }
 
     /// ในคลังมีเรื่องของคำนำหน้านี้แล้วไหม MIDE-472 ดูจาก MIDE (BUGS ข้อ 1396.8)
@@ -262,8 +306,12 @@ impl JavMetaStore {
         if let Some(e) = &g.load_err {
             return Err(format!("{e} · ยังไม่บันทึก กันข้อมูลทั้งคลังหาย"));
         }
-        let bytes =
-            serde_json::to_vec_pretty(&g.map).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
+        let good = g.map.iter().map(|(id, m)| (id, RowOut::Good(m)));
+        let torn = g.torn.iter().filter(|(id, _)| !g.map.contains_key(*id));
+        let rows: BTreeMap<&String, RowOut> = good
+            .chain(torn.map(|(id, raw)| (id, RowOut::Torn(raw))))
+            .collect();
+        let bytes = serde_json::to_vec_pretty(&rows).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
         // ไดรฟ์เต็มส่งรหัส DISK_FULL ให้หน้าจอขึ้นแถบไดรฟ์เต็มแบบชั้นวางหนัง (Gemini รอบสอง BUGS ข้อ 584.239)
         write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| {
             if crate::app::drives::is_disk_full(&e) {

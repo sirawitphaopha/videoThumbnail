@@ -27,7 +27,9 @@ use super::covers_spine::Spine;
 use super::covers_cands::{CandInput, CoverCand};
 // ทะเบียนปกบนดิสก์แยกไป covers_store.rs ให้ไฟล์นี้ต่ำกว่า 450 บรรทัด (BUGS ข้อ 1008)
 pub use super::covers_store::read_all;
-pub(super) use super::covers_store::{edit_all, hold, list_file, save_rec, set_spine};
+pub(super) use super::covers_store::{
+    edit_all, edit_rec, hold, load_all, save_prepared, set_spine,
+};
 use super::{AskedSite, CoverSrc};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -99,7 +101,10 @@ pub(super) fn dir_of(app: &AppHandle) -> Result<PathBuf, String> {
         .app_local_data_dir()
         .map_err(|e| format!("หาโฟลเดอร์เก็บข้อมูลไม่ได้ {e}"))?
         .join("jav_covers");
-    fs::create_dir_all(&d).map_err(|e| format!("สร้างโฟลเดอร์ปกไม่ได้ {e}"))?;
+    // ระหว่างย้ายที่เก็บ ตำแหน่งนี้ว่างชั่วครู่ สร้างขึ้นมาแล้วขวางการสลับ (BUGS ข้อ 1526)
+    if !super::home_cmd::moving() {
+        fs::create_dir_all(&d).map_err(|e| format!("สร้างโฟลเดอร์ปกไม่ได้ {e}"))?;
+    }
     Ok(d)
 }
 
@@ -164,7 +169,7 @@ pub fn jav_cover_list(app: AppHandle) -> Result<Vec<CoverRec>, String> {
         .iter()
         .map(|m| m.id.clone())
         .collect();
-    let all = super::jsonfile::load::<BTreeMap<String, CoverRec>>(&list_file(&app)?)?.data;
+    let all = load_all(&app)?;
     super::covers_spine::fill_missing(&app);
     // ปกที่จับคู่ไว้ก่อนแก้ BUGS ข้อ 694 ถูกบีบอยู่ หน้าตรวจทานมีปุ่มแก้ทีเดียว
     let squeezed: std::collections::HashSet<String> = {
@@ -205,9 +210,19 @@ pub struct CoverPatch {
     pub keep_old: Option<bool>,
 }
 
-/// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · เปลี่ยนใบปกแล้วคิดกรอบใหม่จากใบนั้น เปิดรูปอ่านจริงจึงทำนอกเธรดหน้าจอ · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
-#[tauri::command(async)]
-pub fn jav_cover_update(app: AppHandle, code: &str, patch: CoverPatch) -> Result<CoverRec, String> {
+/// กรอบที่ระบบเดาไว้ก่อนคนแก้ ใช้จดเรียนรู้ · moved คนขยับกรอบในครั้งนี้
+struct Guess {
+    method: String,
+    x: f32,
+    moved: bool,
+}
+
+/// แก้แถวตามที่คนสั่ง
+fn apply_patch(
+    rec: &mut CoverRec,
+    patch: CoverPatch,
+    memory: &BTreeMap<String, super::autocrop::LabelMemory>,
+) -> Result<Guess, String> {
     let CoverPatch {
         chosen,
         x,
@@ -216,18 +231,15 @@ pub fn jav_cover_update(app: AppHandle, code: &str, patch: CoverPatch) -> Result
         geo,
         keep_old,
     } = patch;
-    let mut rec = read_all(&app)
-        .remove(&code.trim().to_ascii_uppercase())
-        .ok_or("ไม่เจอปกของรหัสนี้")?;
     let old = rec.clone();
     if let Some(c) = chosen.filter(|c| c == "digital" || c == "dvd" || c.starts_with("cand:")) {
-        if !has_choice(&rec, &c) {
+        if !has_choice(rec, &c) {
             return Err("ไม่มีปกแบบนี้".into());
         }
         rec.chosen = c;
         rec.picked = true;
         if rec.chosen != old.chosen && x.is_none() && w.is_none() && geo.is_none() {
-            reframe(&old, &mut rec, memory_all(&app).get(label_of(&old.code)));
+            reframe(&old, rec, memory.get(label_of(&old.code)));
         }
     }
     // ครอปเต็มรูป (กรอบเล็ก หรือหน้าต่างครอปของโปรแกรม) เก็บทั้งชุด ขอบซ้ายกับความกว้างใช้จดเรียนรู้ · ส่งแค่ x w คือกลับไปสูงเต็มภาพ (BUGS ข้อ 404.1 404.2)
@@ -247,12 +259,15 @@ pub fn jav_cover_update(app: AppHandle, code: &str, patch: CoverPatch) -> Result
         || had_geo
         || x.is_some_and(|v| (v - rec.x).abs() > 0.0005)
         || w.is_some_and(|v| (v - rec.w).abs() > 0.0005);
-    let guess_method = if rec.method == "manual" {
-        String::new()
-    } else {
-        rec.method.clone()
+    let guess = Guess {
+        method: if rec.method == "manual" {
+            String::new()
+        } else {
+            rec.method.clone()
+        },
+        x: rec.x,
+        moved,
     };
-    let guess_x = rec.x;
     if let Some(v) = x {
         rec.x = v.clamp(0.0, 0.95);
     }
@@ -264,43 +279,58 @@ pub fn jav_cover_update(app: AppHandle, code: &str, patch: CoverPatch) -> Result
     if moved {
         rec.method = "manual".into();
     }
-    if confirmed == Some(true) {
-        rec.confirmed = true;
-        let label = label_of(&rec.code).to_string();
-        // กรอบที่คนยืนยันหรือครอปเองคือคำตอบที่ถูก จำเป็นตำแหน่งของค่ายนี้ · ถ้าคนขยับจากที่ระบบเดา นับว่าระบบพลาดด้วย (BUGS ข้อ 382)
-        memory_record(&app, &label, rec.x, rec.w, true);
-        if moved {
-            memory_miss(&app, &label);
-        }
-        if let Some(p) = chosen_path(&rec)
-            && let Ok((iw, ih)) = super::covers_url::image_dims(&p)
-        {
-            truth_record(
-                &app,
-                CropTruth {
-                    code: rec.code.clone(),
-                    file: p,
-                    width: iw,
-                    height: ih,
-                    x_px: (rec.x * iw as f32).round() as u32,
-                    w_px: (rec.w * iw as f32).round() as u32,
-                    source: if rec.method == "manual" {
-                        "manual".into()
-                    } else {
-                        "confirmed".into()
-                    },
-                    guess_method,
-                    guess_x_px: (guess_x * iw as f32).round() as u32,
-                    at: now(),
-                },
-            );
-        }
-    } else if confirmed == Some(false) {
-        rec.confirmed = false;
-    }
-    reopen_if_changed(&old, &mut rec, confirmed == Some(true));
+    rec.confirmed = confirmed.unwrap_or(rec.confirmed);
+    reopen_if_changed(&old, rec, confirmed == Some(true));
     rec.kept |= keep_old == Some(true);
-    save_rec(&app, &rec)?;
+    Ok(guess)
+}
+
+/// กรอบที่คนยืนยันหรือครอปเองคือคำตอบที่ถูก จำเป็นตำแหน่งของค่ายนี้ · ถ้าคนขยับจากที่ระบบเดา นับว่าระบบพลาดด้วย (BUGS ข้อ 382)
+fn learn_from(app: &AppHandle, rec: &CoverRec, guess: Guess) {
+    let label = label_of(&rec.code).to_string();
+    memory_record(app, &label, rec.x, rec.w, true);
+    if guess.moved {
+        memory_miss(app, &label);
+    }
+    let Some(file) = chosen_path(rec) else { return };
+    let Ok((iw, ih)) = super::covers_url::image_dims(&file) else {
+        return;
+    };
+    let px = |v: f32| (v * iw as f32).round() as u32;
+    truth_record(
+        app,
+        CropTruth {
+            code: rec.code.clone(),
+            file,
+            width: iw,
+            height: ih,
+            x_px: px(rec.x),
+            w_px: px(rec.w),
+            source: if rec.method == "manual" {
+                "manual".into()
+            } else {
+                "confirmed".into()
+            },
+            guess_method: guess.method,
+            guess_x_px: px(guess.x),
+            at: now(),
+        },
+    );
+}
+
+/// เปลี่ยนแบบปกที่เลือก ขยับกรอบ หรือกดยืนยัน · เปลี่ยนใบปกแล้วคิดกรอบใหม่จากใบนั้น เปิดรูปอ่านจริงจึงทำนอกเธรดหน้าจอ · ยืนยันแล้วจดลงที่จำตามค่าย กรอบที่คนขยับนับว่าระบบเดาพลาด
+#[tauri::command(async)]
+pub fn jav_cover_update(app: AppHandle, code: &str, patch: CoverPatch) -> Result<CoverRec, String> {
+    let sure = patch.confirmed == Some(true);
+    let memory = memory_all(&app);
+    let mut guess = None;
+    let rec = edit_rec(&app, code, |rec| {
+        guess = Some(apply_patch(rec, patch, &memory)?);
+        Ok(())
+    })?;
+    if let Some(g) = guess.filter(|_| sure) {
+        learn_from(&app, &rec, g);
+    }
     Ok(rec)
 }
 

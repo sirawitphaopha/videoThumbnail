@@ -50,6 +50,7 @@ export const LOST: Record<string, string> = {
   tags: "แท็กฟอนต์ ขนาด สี ตำแหน่ง และแท็กอื่นที่ไม่ใช่ตัวหนา ตัวเอียง ขีดเส้นใต้ ขีดฆ่า",
   fonts: "ฟอนต์หรือรูปที่ฝังไว้ในไฟล์ ASS",
   settings: "ค่าตั้งตำแหน่งของ VTT",
+  vtttags: "คำอ่านกำกับ เวลาคาราโอเกะ และหน้าตาที่ไฟล์ VTT ตั้งเอง",
 };
 export const ENC_TIP = tip("editorParts.ENC_TIP");
 

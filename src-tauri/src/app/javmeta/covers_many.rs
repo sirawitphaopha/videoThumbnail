@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::covers::{CoverRec, chosen_path, edit_all, read_all};
-use super::covers_keep::{all_ids, is_manual};
+use super::covers_keep::{all_ids, mark_linked};
 use super::covers_link::{full_wide, link_geo};
 use super::covers_url::image_dims;
 use super::{JavMeta, JavMetaStore};
@@ -246,14 +246,13 @@ fn link_codes(
         if !rec.spine_done {
             (rec.spine, rec.spine_done) = (super::covers_spine::of(&rec), true);
         }
-        rec.linked = true;
-        rec.ready.clear();
-        (rec.by_user, rec.ask_over, rec.kept) = (is_manual(&rec), false, false);
         recs.push(rec);
     }
     edit_all(app, |all| {
-        for r in &recs {
-            all.insert(r.code.clone(), r.clone());
+        for r in &mut recs {
+            let row = all.entry(r.code.clone()).or_insert_with(|| r.clone());
+            mark_linked(row, r);
+            r.clone_from(row);
         }
         !recs.is_empty()
     })?;

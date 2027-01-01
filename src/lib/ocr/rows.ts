@@ -1,7 +1,7 @@
 /* บรรทัดของงาน OCR เปิดซับรูป ตั้งค่า แก้ข้อความ คำที่จำไว้ ชื่อเขียนสองแบบ
    แยกจาก ocrJob.ts ตอนแบ่งไฟล์ (BUGS ข้อ 841) เนื้อโค้ดเดิม */
 import { ocrApi, type OcrCfg, type OcrReason, type OcrSource } from "../api";
-import { takeKept } from "./keep";
+import { keepNow, takeKept } from "./keep";
 import { CFG_KEY, PROMPT_KEY, type OcrRow, j, patchRow, set } from "./state";
 
 // ---------------------------------------------------------------- เปิดซับรูป
@@ -22,6 +22,8 @@ function rowsOf(src: OcrSource): OcrRow[] {
 /** เปิดซับรูป (ไฟล์ .sup .idx .xml หรือแทร็กในหนัง ff) · งานเดิมที่ยังอ่านอยู่ต้องหยุดก่อน */
 export async function openSource(path: string, ff = 0) {
   if (j.running) throw new Error("กำลังอ่านอยู่ หยุดก่อนแล้วค่อยเปิดไฟล์ใหม่");
+  // งานของซับเดิมเก็บก่อนล้าง
+  keepNow();
   set({
     path,
     ff,

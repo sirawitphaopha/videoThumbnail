@@ -97,6 +97,10 @@ export default function TrackRow({ pg, t, i, detail: { detailHead, detailBody } 
       <span key="d" className="tpill warn" title="ไม่ใช่ UTF-8 และไม่ใช่อักษรไทย อ่านแบบ Windows-1252 (ซับภาษายุโรปแบบเก่า)">
         Windows-1252
       </span>
+    ) : t.charset && t.charset !== "UTF-8" ? (
+      <span key="d" className="tpill warn" title={`ไม่ใช่ UTF-8 อ่านแบบ ${t.charset} ตามที่เดาจากเนื้อไฟล์`}>
+        {t.charset}
+      </span>
     ) : null,
     output === "mkv" && !t.inMovie && t.codec === "webvtt" ? (
       <span key="e" className="tpill conv">

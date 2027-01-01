@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
+use super::rename::Pair;
 use crate::app::actlog;
 use crate::app::lock::LockExt;
 
@@ -192,42 +193,70 @@ fn save_all(f: &Path, hist: &mut Vec<Batch>) -> Result<(), String> {
     super::jsonfile::update::<Vec<Batch>>(f, |h| h.clone_from(hist))
 }
 
-/// เปิดชุดใหม่ตอนกดยืนยันเปลี่ยนชื่อ คืนชื่อชุด · ทะเบียนอ่านไม่ได้ทั้งไฟล์หลักและสำรอง คืน Err ไม่เปลี่ยนชื่อ (ย้อนไม่ได้ห้ามทำ)
-pub(super) fn begin(app: &AppHandle) -> Result<String, String> {
-    let _one = LOCK.lock_or_recover();
-    // อ่านทะเบียนได้ก่อนถึงจะเปลี่ยนชื่อ · ชุดยังไม่ลงทะเบียน ลงตอนไฟล์แรกเปลี่ยนสำเร็จ (record)
-    let (_, hist) = load_all(app)?;
-    Ok(new_id(&now_text(), &hist))
+/// ชุดที่กำลังเปลี่ยนชื่ออยู่
+pub(super) struct Open<'a> {
+    app: &'a AppHandle,
+    file: PathBuf,
+    id: String,
 }
 
-/// จดคู่ที่เพิ่งเปลี่ยนสำเร็จลงชุด แล้วบันทึกทันที ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้ · ต่อท้ายไฟล์บันทึกด้วย
-pub(super) fn record(app: &AppHandle, id: &str, new_pairs: &[(String, String)]) {
-    if new_pairs.is_empty() {
-        return;
-    }
+/// เปิดชุดใหม่ตอนกดยืนยันเปลี่ยนชื่อ · ทะเบียนอ่านไม่ได้ทั้งไฟล์หลักและสำรอง คืน Err ไม่เปลี่ยนชื่อ (ย้อนไม่ได้ห้ามทำ)
+pub(super) fn begin(app: &AppHandle) -> Result<Open<'_>, String> {
     let _one = LOCK.lock_or_recover();
-    let Some(f) = history_file(app) else { return };
-    let at = now_text();
-    // จดบันทึกเฉพาะตอนเขียนทะเบียนลงดิสก์สำเร็จจริง (เดิมตั้งธงก่อนเขียน · Gemini ชี้ BUGS ข้อ 535)
-    let saved = super::jsonfile::update::<Vec<Batch>>(&f, |h| {
+    // อ่านทะเบียนได้ก่อนถึงจะเปลี่ยนชื่อ · ชุดยังไม่ลงทะเบียน ลงตอนไฟล์แรก (plan)
+    let (file, hist) = load_all(app)?;
+    let id = new_id(&now_text(), &hist);
+    Ok(Open { app, file, id })
+}
+
+/// จดคู่ที่กำลังจะย้ายลงชุด
+pub(crate) fn add_pairs(file: &Path, id: &str, at: &str, pairs: &[Pair]) -> Result<(), String> {
+    super::jsonfile::update::<Vec<Batch>>(file, |h| {
         match h.iter_mut().find(|b| b.id == id) {
-            Some(b) => b.pairs.extend_from_slice(new_pairs),
+            Some(b) => b.pairs.extend_from_slice(pairs),
             None => h.push(Batch {
                 id: id.to_string(),
-                at: at.clone(),
-                pairs: new_pairs.to_vec(),
+                at: at.to_string(),
+                pairs: pairs.to_vec(),
             }),
         }
         tidy(h);
     })
-    .is_ok();
-    if saved && let Some(log) = log_file(app) {
-        let rows: Vec<[String; 5]> = new_pairs
+}
+
+/// คู่ที่จดไว้ท้ายชุดแต่ไม่ได้ย้ายจริง เอาออก · จดไม่ได้ไม่เป็นไร ตอนย้อนข้ามคู่ที่ชื่อเดิมยังอยู่เอง
+pub(crate) fn trim_pairs(file: &Path, id: &str, planned: &[Pair], real: &[Pair]) {
+    if planned == real {
+        return;
+    }
+    let _ = super::jsonfile::update::<Vec<Batch>>(file, |h| {
+        if let Some(b) = h.iter_mut().find(|b| b.id == id) {
+            b.pairs.retain(|p| !planned.contains(p));
+            b.pairs.extend_from_slice(real);
+        }
+        tidy(h);
+    });
+}
+
+impl super::rename::Book for Open<'_> {
+    fn plan(&mut self, pairs: &[Pair]) -> Result<(), String> {
+        let _one = LOCK.lock_or_recover();
+        add_pairs(&self.file, &self.id, &now_text(), pairs)
+    }
+
+    fn settle(&mut self, planned: &[Pair], real: &[Pair]) {
+        let _one = LOCK.lock_or_recover();
+        trim_pairs(&self.file, &self.id, planned, real);
+        let Some(log) = log_file(self.app) else {
+            return;
+        };
+        let at = now_text();
+        let rows: Vec<[String; 5]> = real
             .iter()
             .map(|(a, b)| {
                 [
                     at.clone(),
-                    id.to_string(),
+                    self.id.clone(),
                     "เปลี่ยนชื่อ".into(),
                     a.clone(),
                     b.clone(),
@@ -288,11 +317,15 @@ fn undo_now(app: &AppHandle, id: Option<&str>) -> Result<usize, String> {
         .collect();
     batch.pairs.clone_from(&left);
     // ย้อนไม่ได้สักไฟล์ ทะเบียนเหมือนเดิม ไม่ต้องเขียนซ้ำ
-    if done > 0 {
-        save_all(&f, &mut hist)?;
-    }
+    let noted = if done > 0 {
+        save_all(&f, &mut hist)
+    } else {
+        Ok(())
+    };
     let turned: Vec<(String, String)> = back.iter().rev().cloned().map(|(a, b)| (b, a)).collect();
+    // ไฟล์คืนชื่อไปแล้ว ระบบอื่นต้องรู้ก่อน แม้จดประวัติไม่ได้ (BUGS ข้อ 1526)
     crate::app::moved::files_moved(app, &turned);
+    noted.map_err(|e| format!("คืนชื่อแล้ว {done} ไฟล์ แต่จดประวัติไม่ได้ {e}"))?;
     if let Some(log) = log_file(app) {
         let at = now_text();
         let rows: Vec<[String; 5]> = back

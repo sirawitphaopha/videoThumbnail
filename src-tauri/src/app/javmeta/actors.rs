@@ -69,12 +69,26 @@ pub fn plan(meta: &JavMeta, movie_path: &Path) -> Vec<(String, PathBuf)> {
             continue;
         }
         let dest = dir.join(&f);
-        if dest.exists() {
+        if has_photo(&dest) {
             continue;
         }
         out.push((url.to_string(), dest));
     }
     out
+}
+
+/// มีรูปอยู่แล้ว ไม่โหลดทับ · ไฟล์ว่างหรือหน้าเว็บที่รุ่นก่อนบันทึกเป็น .jpg ไม่นับ โหลดใหม่ (BUGS ข้อ 1526)
+fn has_photo(p: &Path) -> bool {
+    use std::io::Read;
+    let mut head = Vec::new();
+    match std::fs::File::open(p).map(|f| f.take(64).read_to_end(&mut head)) {
+        Ok(Ok(_)) => {
+            let text = head.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&head);
+            !head.is_empty() && !text.trim_ascii_start().starts_with(b"<")
+        }
+        // เปิดไม่ได้แต่มีไฟล์ เป็นของคนใช้ ไม่แตะ
+        _ => p.exists(),
+    }
 }
 
 /// งานโหลดรูปของหนึ่งเรื่อง
@@ -111,25 +125,19 @@ pub(crate) fn referer_of(url: &str) -> Option<String> {
 }
 
 fn run(job: &Job) {
+    if let Some(dir) = job.items.first().and_then(|(_, p)| p.parent()) {
+        super::fetch_net::sweep_partials(dir);
+    }
     let (mut ok, mut bad, mut skip) = (0usize, vec![], 0usize);
     for (url, dest) in &job.items {
         // เรื่องก่อนหน้าในคิวโหลดคนเดียวกันไปแล้ว ไม่โหลดซ้ำ
-        if dest.exists() {
+        if has_photo(dest) {
             skip += 1;
             continue;
         }
-        let referer = referer_of(url);
-        let r = super::pace::call("pics", || {
-            super::fetch::download_with(
-                url,
-                dest,
-                &job.proxy,
-                super::fetch::BROWSER_UA,
-                referer.as_deref(),
-            )
-        });
-        match r {
-            Ok(()) => ok += 1,
+        match super::covers_url::fetch_image(url, dest, &job.proxy, false) {
+            Ok(Some(_)) => ok += 1,
+            Ok(None) => skip += 1,
             Err(e) => bad.push(format!(
                 "{} {e}",
                 dest.file_name()
