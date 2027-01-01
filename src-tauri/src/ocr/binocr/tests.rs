@@ -281,3 +281,28 @@ fn acca_same_as_seconv() {
     }
     assert!(n - same <= 1, "ต่างจาก SeConv {} บรรทัด", n - same);
 }
+
+/// คำตอบใช้ครั้งเดียวที่รวมสองชิ้น ฐานรู้จักชิ้นที่สอง ต้องไม่อ่านซ้ำต่อท้าย (BUGS ข้อ 1526)
+#[test]
+fn a_one_time_answer_comes_before_the_db() {
+    let mut img = RgbaImage::new(80, 40);
+    bar(&mut img, 5, 5, 6, 25);
+    bar(&mut img, 16, 5, 18, 25);
+    let reader = BinReader::new("Test");
+    let mut db = BinDb::empty(Path::new("t.db"));
+    let seen = reader.read_text(&db, &img, &BinOpts::default());
+    let at: Vec<usize> = (0..seen.pieces.len())
+        .filter(|&i| seen.pieces[i].bmp.is_some())
+        .collect();
+    db.add(teach_bitmap(&seen.pieces, at[1], 1, "I", false).unwrap())
+        .unwrap();
+    let once: HashMap<usize, String> = [(at[0], "K".to_string()), (at[1], String::new())].into();
+    let o = BinOpts {
+        teach: true,
+        ..Default::default()
+    };
+    let ReadOut::Done(d) = reader.read(&db, &img, &o, &HashSet::new(), &once, None) else {
+        panic!("ตอบครบแล้ว")
+    };
+    assert_eq!(d.text.trim(), "K");
+}

@@ -79,3 +79,52 @@ fn streams_of_uses_shelf_language_names() {
         ]
     );
 }
+
+/// ครั้งแรกไม่สำเร็จ ครั้งถัดไปยังต้องลองถังขยะ ไม่ทับไฟล์เดิมตรง ๆ (BUGS ข้อ 1526)
+#[test]
+fn a_failed_first_save_does_not_count_as_binned() {
+    let t = crate::app::testkit::TempDir::new("often-failed");
+    let (part, file) = (t.path().join("db.partial"), t.path().join("db"));
+    std::fs::write(&part, "ใหม่").unwrap();
+    std::fs::write(&file, "ที่สอนไว้").unwrap();
+    let grip = crate::app::testkit::hold_shut(&file);
+    replace_often(&part, &file).unwrap_err();
+    let counted = || {
+        DONE.lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|all| all.contains(&file))
+    };
+    assert!(!counted());
+    drop(grip);
+    std::fs::write(&part, "ใหม่").unwrap();
+    replace_often(&part, &file).unwrap();
+    assert!(counted());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "ใหม่");
+}
+
+#[test]
+fn saving_over_leaves_one_whole_file() {
+    let t = crate::app::testkit::TempDir::new("save-over");
+    let file = t.path().join("ใหม่").join("ฐาน.nocr");
+    for (text, whole) in [("หนึ่ง", false), ("สอง", false), ("สาม", true)] {
+        save_over(&file, text.as_bytes(), whole).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+    assert_eq!(std::fs::read_dir(t.path().join("ใหม่")).unwrap().count(), 1);
+}
+
+/// ไฟล์ของผู้ใช้ที่ OCR เขียนบ่อยต้องลงดิสก์ก่อนแทนที่ทุกไฟล์ ไฟดับแล้วไม่ได้ไฟล์ว่าง (BUGS ข้อ 1526)
+#[test]
+fn ocr_files_are_written_through_one_safe_way() {
+    for (name, src) in [
+        ("userdict", include_str!("../ocr/userdict.rs")),
+        ("ocrfix_words", include_str!("../ocr/ocrfix_words.rs")),
+        ("pairs", include_str!("../ocr/ocrfix_list/pairs.rs")),
+        ("nocr", include_str!("../ocr/nocr/db.rs")),
+        ("binocr", include_str!("../ocr/binocr/db.rs")),
+    ] {
+        assert!(src.contains("outfile::save_over("), "{name}");
+        assert!(!src.contains("fs::write("), "{name} เขียนเองโดยไม่รอลงดิสก์");
+    }
+}

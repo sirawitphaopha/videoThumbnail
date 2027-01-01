@@ -114,6 +114,34 @@ mod trash_tests;
 #[path = "outfile_lock_tests.rs"]
 mod lock_tests;
 
+/// เขียนทั้งไฟล์แล้วรอให้ลงดิสก์จริง · เปลี่ยนชื่อก่อนเนื้อลงดิสก์ ไฟดับแล้วได้ไฟล์ว่าง (BUGS ข้อ 1526)
+pub fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut f = std::fs::File::create(path)?;
+    std::io::Write::write_all(&mut f, bytes)?;
+    f.sync_all()
+}
+
+/// บันทึกไฟล์ของ OCR ที่เขียนบ่อย เนื้อลงดิสก์ก่อน แล้วแทนที่ · whole แทนทั้งไฟล์ด้วยของคนละชุด ไฟล์เดิมลงถังขยะทุกครั้ง
+/// จดทะเบียนไว้ ไฟดับตอนไฟล์เดิมลงถังขยะไปแล้ว เปิดใหม่ย้ายไฟล์ที่เขียนครบเข้าชื่อจริงให้
+pub fn save_over(target: &Path, bytes: &[u8], whole: bool) -> Result<(), String> {
+    use crate::app::inflight::{Kind, track};
+    if let Some(d) = target.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("สร้างโฟลเดอร์ {} ไม่ได้ {e}", d.display()))?;
+    }
+    let part = crate::app::long_path::beside(target, ".partial");
+    let tracked = track(&part, Some(target), Kind::Temp)?;
+    write_synced(&part, bytes).map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        format!("เขียนไฟล์ {} ไม่ได้ {e}", target.display())
+    })?;
+    tracked.ready()?;
+    if whole {
+        replace_with(&part, target)
+    } else {
+        replace_often(&part, target)
+    }
+}
+
 /// เอาไฟล์ใหม่ที่เขียนเสร็จแล้ว (partial) มาแทน target · target เดิมลงถังขยะก่อน (กู้คืนได้ด้วยชื่อจริง)
 /// ย้ายไม่สำเร็จหลังไฟล์เดิมลงถังขยะไปแล้ว ห้ามลบไฟล์ใหม่ บอกที่อยู่ของทั้งสองไฟล์ · เดิมลบไฟล์ใหม่ทิ้ง ทั้งเดิมทั้งใหม่หาย (ผู้ช่วยตรวจทาน R10)
 pub fn replace_with(partial: &Path, target: &Path) -> Result<(), String> {
@@ -137,18 +165,25 @@ pub fn replace_with(partial: &Path, target: &Path) -> Result<(), String> {
     })
 }
 
+/// ไฟล์ที่ของเดิมลงถังขยะไปแล้วในการเปิดโปรแกรมรอบนี้
+static DONE: std::sync::Mutex<Option<std::collections::HashSet<PathBuf>>> =
+    std::sync::Mutex::new(None);
+
 /// ไฟล์ฐานตัวอักษรกับรายการคำของ OCR ที่บันทึกบ่อย (สอนทีละตัว เพิ่มทีละคำ) · ไฟล์เดิมลงถังขยะครั้งแรกของการเปิดโปรแกรมรอบนี้ครั้งเดียว
 /// ครั้งถัดไปแทนที่ตรง ๆ ไม่ผ่านถังขยะ · เดิมทุกตัวที่สอนส่งฐานทั้งไฟล์ลงถังขยะ สอนร้อยตัวได้สำเนาร้อยชุดบนไดรฟ์ C (ผู้ช่วยตรวจทาน R2)
 /// ยังกู้ฐานก่อนเปิดโปรแกรมรอบนี้ได้จากถังขยะเสมอ
 pub fn replace_often(partial: &Path, target: &Path) -> Result<(), String> {
-    static DONE: std::sync::Mutex<Option<std::collections::HashSet<PathBuf>>> =
-        std::sync::Mutex::new(None);
-    let first = DONE.lock().map_or(true, |mut g| {
-        g.get_or_insert_with(Default::default)
-            .insert(target.to_path_buf())
-    });
-    if first || !target.exists() {
-        return replace_with(partial, target);
+    let binned = DONE
+        .lock()
+        .is_ok_and(|g| g.as_ref().is_some_and(|s| s.contains(target)));
+    if !binned || !target.exists() {
+        // จดหลังลงถังขยะสำเร็จ ครั้งแรกไม่สำเร็จแล้วกดอีกครั้งต้องลองถังขยะใหม่ ไม่ทับตรง ๆ (BUGS ข้อ 1526)
+        replace_with(partial, target)?;
+        if let Ok(mut g) = DONE.lock() {
+            g.get_or_insert_with(Default::default)
+                .insert(target.to_path_buf());
+        }
+        return Ok(());
     }
     std::fs::rename(partial, target).map_err(|e| {
         let _ = std::fs::remove_file(partial);

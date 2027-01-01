@@ -12,11 +12,55 @@
     ],
     "words": 503
   },
+  "src-tauri/src/subtitle/fonts_read.rs": {
+    "say": [
+      "อ่านชื่อฟอนต์ ความหนา ความเอียง และดูว่ามีรูปของตัวอักษรนี้ไหม จากไฟล์ฟอนต์"
+    ],
+    "words": 976
+  },
+  "src-tauri/src/subtitle/imgconv/input.rs": {
+    "say": [
+      "เตรียมไฟล์ต้นทางของตัวแปลงซับภาพ แทร็กในหนังดึงออกมาก่อน กดหยุดได้"
+    ],
+    "words": 642
+  },
   "src-tauri/src/subtitle/imgconv/mod.rs": {
     "say": [
       "แปลงซับรูปข้ามชนิด PGS VobSub และ BDN XML แล้วตรวจผลก่อนวางเข้าที่"
     ],
     "words": 1095
+  },
+  "src-tauri/src/subtitle/imgconv/preview.rs": {
+    "say": [
+      "ภาพตัวอย่างก่อนแปลงซับภาพ ทำใหม่เมื่อไฟล์ต้นทางหรือตัวเลือกเปลี่ยน"
+    ],
+    "words": 1554
+  },
+  "src-tauri/src/subtitle/imgconv/preview_sup.rs": {
+    "say": [
+      "ภาพตัวอย่างของซับ PGS ถอดเฉพาะภาพที่ดู ไม่แปลงทั้งไฟล์"
+    ],
+    "words": 685
+  },
+  "src-tauri/src/subtitle/imgconv/run.rs": {
+    "say": [
+      "รันตัวแปลงซับภาพ BDSup2Sub++ กับ Subtitle Edit อ่านความคืบหน้า และหยุดกลางทาง"
+    ],
+    "words": 471
+  },
+  "src-tauri/src/subtitle/pgs/engines.rs": {
+    "say": [
+      "ส่งออกซับเป็น PGS ด้วย SUPer",
+      "ไฟล์ที่ยังไม่เสร็จใช้ชื่อชั่วคราว ปิดโปรแกรมแล้วตัวแปลงปิดตาม"
+    ],
+    "words": 1639,
+    "kids": 1
+  },
+  "src-tauri/src/subtitle/pgs/engines_seconv.rs": {
+    "say": [
+      "ส่งออกซับเป็น PGS ด้วย Subtitle Edit"
+    ],
+    "words": 881
   },
   "src-tauri/src/subtitle/pgs/estimate.rs": {
     "say": [
@@ -30,12 +74,31 @@
     ],
     "words": 390
   },
+  "src-tauri/src/subtitle/pgs/mod.rs": {
+    "say": [
+      "ส่งออกซับเป็น PGS ซับแบบภาพของ Blu-ray",
+      "เตือนก่อนเมื่อหาฟอนต์ที่ซับใช้ไม่เจอ"
+    ],
+    "words": 859
+  },
   "src-tauri/src/subtitle/pgs/points.rs": {
     "say": [
       "หาว่าภาพซับเปลี่ยนตอนไหนบ้าง จะได้วาดเฉพาะจุดที่เปลี่ยน",
       "บรรทัดที่วิ่งหรือเลื่อน วาดทุกเฟรม"
     ],
     "words": 389
+  },
+  "src-tauri/src/subtitle/pgs/preview.rs": {
+    "say": [
+      "ภาพตัวอย่างของซับ PGS ก่อนส่งออก ตามจำนวนสีที่เลือก"
+    ],
+    "words": 1802
+  },
+  "src-tauri/src/subtitle/pgs/sup.rs": {
+    "say": [
+      "เขียนไฟล์ PGS นามสกุล .sup ทีละภาพตามมาตรฐาน Blu-ray"
+    ],
+    "words": 1146
   },
   "src-tauri/src/subtitle/subdoc/autosave.rs": {
     "say": [
@@ -104,6 +167,19 @@
     ],
     "words": 954
   },
+  "src-tauri/src/subtitle/subs/picture.rs": {
+    "say": [
+      "ถอดซับภาพเป็นภาพทีละบรรทัดพร้อมเวลา เก็บไว้ใช้ซ้ำ",
+      "อ่านไม่จบไม่เก็บผลครึ่งเดียว"
+    ],
+    "words": 1556
+  },
+  "src-tauri/src/subtitle/subs/picture_vob.rs": {
+    "say": [
+      "ถอดซับ VobSub ของ DVD เป็นภาพทีละบรรทัด นับภาพที่อ่านไม่ได้ไว้บอก"
+    ],
+    "words": 815
+  },
   "src-tauri/src/subtitle/subs/text.rs": {
     "say": [
       "เปิดซับข้อความทุกชนิดเป็นเอกสารเดียวกัน ทั้งไฟล์แยกและแทร็กในหนัง",
@@ -124,5 +200,30 @@
     ],
     "words": 1372,
     "kids": 2
+  },
+  "src-tauri/src/subtitle/subshot_fonts.rs": {
+    "say": [
+      "ฟอนต์ที่ใช้วาดซับ ASS รวมฟอนต์ที่แนบในหนังกับโฟลเดอร์ fonts ข้างไฟล์ซับ"
+    ],
+    "words": 963
+  },
+  "src-tauri/src/subtitle/vobidx.rs": {
+    "say": [
+      "อ่านไฟล์ .idx ของซับ DVD ได้ภาษา จานสี และเวลาของแต่ละภาพ"
+    ],
+    "words": 838
+  },
+  "src-tauri/src/subtitle/vobsub.rs": {
+    "say": [
+      "อ่านซับภาพของ DVD เก็บข้อมูลดิบไว้ วาดเป็นภาพทีละภาพตอนใช้"
+    ],
+    "words": 1877,
+    "kids": 2
+  },
+  "src-tauri/src/subtitle/vobsub_files.rs": {
+    "say": [
+      "หาไฟล์ .idx กับ .sub ที่คู่กัน และดึงซับ DVD จากหนัง"
+    ],
+    "words": 970
   }
 }

@@ -1,6 +1,6 @@
 /* คำขอที่ส่งตัวสร้าง คำเตือนข้อจำกัดของ PGS ภาพตัวอย่าง ขนาดที่คาด ปุ่มส่งออก เปลี่ยนที่เก็บ และข้อความผลส่งออก
    แยกจาก PgsDialog.tsx ตอนจัดโครงไฟล์ตามความหมาย (BUGS ข้อ 155 ขั้น 10) เนื้อโค้ดยกมาทั้งก้อน */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { inApp, pgsApi, pickSave, type PgsOpts, type PgsOut, type SrtStyle } from "../../lib/api";
 import { nameOf, BD, FPS, OPTS0, isAnimated, isSoft, maxTogether } from "./pgsShared";
 import type { Pg0 } from "./pgsCtx";
@@ -63,7 +63,20 @@ export function usePgsRun(hk: Pg0) {
   const soft = lines.filter((e) => isSoft(e.text)).length;
   const together = maxTogether(p.doc);
   // SeConv ไม่วาดเอฟเฟกต์และทำจานสีเอง คำเตือนเรื่องเอฟเฟกต์กับจำนวนสีจึงไม่ใช้ (ซับ ASS มีกล่องเตือนของ SeConv แยก)
+  const [lost, setLost] = useState<string[]>([]);
+  useEffect(() => {
+    if (!p.open || !inApp) return;
+    let live = true;
+    pgsApi.fontsLost(p.doc, p.movie ?? null).then(
+      (names) => live && setLost(names),
+      () => live && setLost([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [p.open, p.doc, p.movie]);
   const warns: string[] = [
+    ...(lost.length && !seconv ? [`ไม่พบฟอนต์ ${lost.join(" ")} ทั้งในเครื่องและในหนัง บรรทัดที่ใช้ฟอนต์นี้จะวาดด้วยฟอนต์อื่น`] : []),
     ...(lines.length === 0 ? ["ซับนี้ไม่มีบรรทัดที่ขึ้นบนภาพ"] : []),
     ...(anim && !seconv
       ? [

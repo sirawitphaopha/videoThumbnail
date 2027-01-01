@@ -103,7 +103,8 @@ fn thai_wrong_lines_are_flagged() {
     let (mut n_bad, mut caught, mut false_flags, mut confs_bad, mut confs_ok) =
         (0, 0, 0, vec![], vec![]);
     for (s, w) in shows.iter().zip(&want) {
-        let (p, conf) = crate::ocr::paddle::read_text(&ocr_dir(), &s.img, &o).unwrap();
+        let page = crate::ocr::paddle::read_text(&ocr_dir(), &s.img, &o).unwrap();
+        let (p, conf) = (page.text, page.conf);
         let own = crate::ocr::ownocr::OwnReader
             .read_text(&db, &s.img, &crate::ocr::ownocr::OwnOpts::default())
             .text;
@@ -170,12 +171,13 @@ fn acca_wrong_lines_are_flagged() {
     let mut prev: Option<String> = None;
     let mut rows = vec![];
     for s in &shows {
-        let (p, conf) = crate::ocr::paddle::read_text(
+        let page = crate::ocr::paddle::read_text(
             &ocr_dir(),
             &s.img,
             &crate::ocr::paddle::PaddleOpts::default(),
         )
         .unwrap();
+        let (p, conf) = (page.text, page.conf);
         let t = crate::ocr::tesseract::read(&ocr_dir(), &work, &work, &s.img, &to, None)
             .map(|x| x.text)
             .unwrap_or_default();

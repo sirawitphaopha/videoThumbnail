@@ -199,6 +199,7 @@ pub fn read(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<Vec<LineText>
             for g in groups {
                 let mut text = String::new();
                 let mut conf = f32::INFINITY;
+                let mut lost = false;
                 for &k in &g {
                     let (x, y, w, h) = cols[k];
                     let crop = image::imageops::crop_imm(img, x, y, w, h).to_image();
@@ -217,6 +218,7 @@ pub fn read(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<Vec<LineText>
                         continue;
                     }
                     if t.text.is_empty() {
+                        lost |= !ruby[k];
                         continue;
                     }
                     text.push_str(&t.text);
@@ -224,6 +226,12 @@ pub fn read(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<Vec<LineText>
                 }
                 if !text.is_empty() {
                     out.push(LineText { text, conf });
+                }
+                if lost {
+                    out.push(LineText {
+                        text: String::new(),
+                        conf: 0.0,
+                    });
                 }
             }
             return Ok(out);
@@ -240,7 +248,6 @@ pub fn read(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<Vec<LineText>
         let t = read_one(l.img)?;
         // บรรทัดคำอ่านตัวเล็กเหนือคันจิ (ฟุริงานะ) ทิ้งเมื่ออ่านได้คานะล้วน · อ่านได้อย่างอื่นแปลว่าไม่ใช่คำอ่าน เก็บไว้
         if ruby[k]
-            && !t.text.is_empty()
             && t.text
                 .chars()
                 .all(|c| ('\u{3040}'..='\u{30FF}').contains(&c) || c.is_whitespace())
@@ -325,18 +332,29 @@ pub(crate) fn ruby_lines(lines: &[crate::ocr::ocrprep::Line]) -> Vec<bool> {
     out
 }
 
-/// ข้อความของทั้งภาพ บรรทัดคั่นด้วยขึ้นบรรทัดใหม่ บรรทัดที่อ่านไม่ได้ข้าม · ความมั่นใจต่ำสุดของบรรทัดที่มีข้อความ
-pub fn read_text(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<(String, f32), String> {
-    let lines = read(ocr, img, o)?;
+/// ข้อความของทั้งภาพ
+pub struct PageText {
+    pub text: String,
+    /// ความมั่นใจต่ำสุดของบรรทัดที่มีข้อความ
+    pub conf: f32,
+    /// บรรทัดที่มีหมึกแต่อ่านได้ว่าง
+    pub blank: usize,
+}
+
+/// ข้อความของทั้งภาพ บรรทัดคั่นด้วยขึ้นบรรทัดใหม่ บรรทัดที่อ่านได้ว่างข้ามแต่นับไว้
+pub fn read_text(ocr: &Path, img: &RgbaImage, o: &PaddleOpts) -> Result<PageText, String> {
+    Ok(page_of(&read(ocr, img, o)?))
+}
+
+fn page_of(lines: &[LineText]) -> PageText {
     let kept: Vec<&LineText> = lines.iter().filter(|l| !l.text.is_empty()).collect();
     let conf = kept.iter().map(|l| l.conf).fold(f32::INFINITY, f32::min);
-    Ok((
-        kept.iter()
-            .map(|l| l.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n"),
-        if kept.is_empty() { 0.0 } else { conf },
-    ))
+    let text: Vec<&str> = kept.iter().map(|l| l.text.as_str()).collect();
+    PageText {
+        text: text.join("\n"),
+        conf: if kept.is_empty() { 0.0 } else { conf },
+        blank: lines.len() - kept.len(),
+    }
 }
 
 /// ความมั่นใจที่ถือว่าอ่านชัดแล้ว ไม่ต้องอ่านซ้ำแบบขาว

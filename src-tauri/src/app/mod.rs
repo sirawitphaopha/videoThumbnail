@@ -39,6 +39,7 @@ pub mod tips;
 pub mod tool_reason;
 pub mod tools;
 pub mod trash;
+pub mod turn;
 mod twice_labelled;
 /// ย่อหน้าต่างให้พอดีจอ (แยกจาก winutil.rs BUGS ข้อ 977.1)
 pub mod webview_args;

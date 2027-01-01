@@ -38,6 +38,8 @@ export type OcrJob = {
   rows: OcrRow[];
   /** จำนวนภาพของซับทั้งไฟล์ รวมที่ลบออกจากงานแล้ว */
   total: number;
+  /** ภาพในไฟล์ซับที่เสียจนถอดไม่ได้ ไม่อยู่ใน rows */
+  broken: number;
   /** ผลที่ทำค้างไว้ถูกนำกลับมาตอนเปิด กี่ภาพ เก็บไว้เมื่อไหร่ (keep.ts) */
   restored: { n: number; at: number } | null;
   opening: boolean;
@@ -136,6 +138,7 @@ export let j: OcrJob = {
   kind: null,
   rows: [],
   total: 0,
+  broken: 0,
   restored: null,
   opening: false,
   openPercent: 0,

@@ -62,13 +62,35 @@ pub fn save_html(
     let folder = crate::app::outfile::free_name(parent, Path::new(&format!("{stem} OCR")));
     let images = folder.join("images");
     std::fs::create_dir_all(&images).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
+    write_pages(files, texts, (&folder, &images), (source, &stem), on).inspect_err(|_| {
+        // โฟลเดอร์ชื่อใหม่ที่เพิ่งสร้าง ของข้างในเป็นของเราทั้งหมด
+        let _ = std::fs::remove_dir_all(&folder);
+    })
+}
+
+fn write_pages(
+    files: &[(PathBuf, f64, Option<f64>, u32, u32)],
+    texts: &[String],
+    (folder, images): (&Path, &Path),
+    (source, stem): (&str, &str),
+    on: &dyn Fn(f64),
+) -> Result<HtmlOut, String> {
     let mut rows = String::new();
     let (mut count, mut empty) = (0usize, 0usize);
     for (k, ((file, start, end, w, h), text)) in files.iter().zip(texts).enumerate() {
         let name = format!("{:04}.png", k + 1);
-        if std::fs::copy(file, images.join(&name)).is_err() {
-            continue;
-        }
+        // เดิมข้ามเงียบ ไดรฟ์เต็มแล้วภาพขาดไปหลายร้อย จอบอกว่าบันทึกแล้ว (BUGS ข้อ 1526)
+        std::fs::copy(file, images.join(&name)).map_err(|e| {
+            let n = files.len();
+            if crate::app::drives::is_disk_full(&e) {
+                format!(
+                    "ไดรฟ์เต็มที่ภาพ {} จาก {n} จึงลบโฟลเดอร์ที่เพิ่งสร้าง เลือกที่เก็บอื่นแล้วลองใหม่",
+                    k + 1
+                )
+            } else {
+                format!("คัดลอกภาพ {} จาก {n} ไม่ได้ จึงลบโฟลเดอร์ที่เพิ่งสร้าง {e}", k + 1)
+            }
+        })?;
         count += 1;
         let plain = text
             .replace("<i>", "")
@@ -113,7 +135,7 @@ pub fn save_html(
             "{TITLE}",
             &esc(&Path::new(source)
                 .file_name()
-                .map_or_else(|| stem.clone(), |s| s.to_string_lossy().to_string())),
+                .map_or_else(|| stem.to_string(), |s| s.to_string_lossy().to_string())),
         )
         .replace("{SUB}", &format!("{} ภาพ ไม่มีข้อความ {} ภาพ", count, empty))
         .replace("{ROWS}", &rows);

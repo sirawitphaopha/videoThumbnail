@@ -88,6 +88,8 @@ export type PgsPreview = {
   mangled: boolean;
 };
 export const pgsApi = {
+  /** ฟอนต์ที่ซับเรียกแต่ไม่มีทั้งในเครื่อง ในหนัง และข้างไฟล์ */
+  fontsLost: (doc: SubDoc, movie: string | null) => call<string[]>("pgs_fonts_lost", { doc, movie }),
   export: (doc: SubDoc, req: PgsReq) => call<PgsOut>("pgs_export", { doc, req }),
   cancel: () => call<void>("pgs_cancel"),
   /** ภาพตัวอย่างที่เวลา at ms · sample ประโยคตัวอย่างของ SRT */

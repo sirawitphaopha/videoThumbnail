@@ -12,7 +12,7 @@ import { EditArea } from "./EditArea";
 import { EngineRow } from "./EngineRow";
 import { OcrTable } from "./OcrTable";
 import { ReviewOne } from "./ReviewOne";
-import { OcrDelAsk, OcrEditAsk, OcrSum } from "./OcrBits";
+import { OcrBrokenSay, OcrDelAsk, OcrEditAsk, OcrSum } from "./OcrBits";
 import { EmptyEdit } from "./OcrEmptyEdit";
 import { OcrFoot } from "./OcrFoot";
 import { ExportDialog } from "./OcrExportDialog";
@@ -78,6 +78,7 @@ export default function OcrPage(props: OcrPageProps) {
     <section className="card ocr-page" data-ocr-page>
       <EngineRow busy={job.running} dbs={dbs} tess={tess} onDb={() => setDlg("db")} />
       <OcrSum pg={pg} />
+      <OcrBrokenSay pg={pg} />
       {job.restored && <OcrRestored n={job.restored.n} at={job.restored.at} busy={job.running} />}
       {view === "one" && done > 0 ? (
         <ReviewOne rows={rows} movie={movie} imgs={imgs} need={need} sel={sel} setSel={setSel} onTeach={teachRow} />

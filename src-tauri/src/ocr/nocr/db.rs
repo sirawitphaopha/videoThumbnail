@@ -57,6 +57,15 @@ impl NOcrDb {
 
     /// บันทึกลงชื่อชั่วคราวแล้วย้ายทับไฟล์เดิม (ไฟล์เดิมลงถังขยะ) · ตาม Save
     pub fn save(&self) -> Result<(), String> {
+        self.put(false)
+    }
+
+    /// ฐานที่ฝึกใหม่ทั้งชุดแทนฐานเดิม · ของเดิมลงถังขยะเสมอ ที่สอนด้วยมือในรอบนี้กู้คืนได้ (BUGS ข้อ 1526)
+    pub fn save_whole(&self) -> Result<(), String> {
+        self.put(true)
+    }
+
+    fn put(&self, whole: bool) -> Result<(), String> {
         self.seen.check(&self.file)?;
         let mut raw = b"V2".to_vec();
         // ตัวที่เปิดฐานแล้วใช้ไม่ได้ (ใหญ่เกิน 1920 × 1080) ไม่บันทึก · ใช้ได้ในรอบนี้แต่ไม่ทำให้ฐานเสีย (ผู้ช่วยตรวจทาน R3)
@@ -71,12 +80,7 @@ impl NOcrDb {
         let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         enc.write_all(&raw).map_err(|e| e.to_string())?;
         let gz = enc.finish().map_err(|e| e.to_string())?;
-        if let Some(d) = self.file.parent() {
-            std::fs::create_dir_all(d).map_err(|e| format!("สร้างโฟลเดอร์ฐานไม่ได้ {e}"))?;
-        }
-        let part = PathBuf::from(format!("{}.partial", self.file.display()));
-        std::fs::write(&part, gz).map_err(|e| format!("เขียนไฟล์ฐาน nOCR ไม่ได้ {e}"))?;
-        crate::app::outfile::replace_often(&part, &self.file)?;
+        crate::app::outfile::save_over(&self.file, &gz, whole)?;
         self.seen.renew(&self.file);
         self.cache.lock_or_recover().clear();
         Ok(())

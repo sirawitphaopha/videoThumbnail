@@ -1282,3 +1282,20 @@ fn a_banner_line_is_in_the_file() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// ตัวแปลงภายนอกเขียนลงไฟล์ชั่วคราว เสร็จแล้วค่อยเข้าชื่อจริง ไม่ทับไฟล์ที่เพิ่งมีคนสร้าง (BUGS ข้อ 1526)
+#[test]
+fn outside_tools_never_write_the_real_name() {
+    let t = crate::app::testkit::TempDir::new("pgs-half");
+    let target = t.path().join("ซับ.sup");
+    let (tmp, tracked) = half_made(&target).unwrap();
+    assert!(tmp.to_string_lossy().ends_with(".partial.sup") && !target.exists());
+    std::fs::write(&tmp, "one").unwrap();
+    settle(&tmp, &target, &tracked).unwrap();
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "one");
+    let (tmp, tracked) = half_made(&target).unwrap();
+    std::fs::write(&tmp, "two").unwrap();
+    assert_eq!(settle(&tmp, &target, &tracked).unwrap_err(), "exists");
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "one");
+    assert!(!tmp.exists());
+}

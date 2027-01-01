@@ -58,11 +58,7 @@ pub fn estimate(
     let (_, coef709) = matrices(&req.opts, h, prep.tv601);
     let enc = Enc::of(&req.opts);
     let sub = crate::subtitle::subshot::TmpSub::new(work, d)?;
-    let fonts = req
-        .movie
-        .as_deref()
-        .filter(|m| !m.is_empty())
-        .and_then(|m| crate::subtitle::subshot::movie_fonts(tools, work, Path::new(m)));
+    let fonts = fonts_for(tools, work, d, req)?;
     let mut sizes: Vec<(i64, usize)> = vec![];
     let mut pal_lens: Vec<usize> = vec![];
     render_all(

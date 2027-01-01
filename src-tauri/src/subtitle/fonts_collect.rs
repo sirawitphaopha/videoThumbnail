@@ -89,8 +89,8 @@ pub async fn sub_fonts_collect(
         let (tools, work) = crate::merge::inspect::tools_of(&app)?;
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
         let text = crate::subtitle::subs::decode_text(&bytes).0;
-        let film =
-            movie.and_then(|m| crate::subtitle::subshot::movie_fonts(&tools, &work, Path::new(&m)));
+        let film = movie.as_deref().map(Path::new);
+        let film = crate::subtitle::subshot::paint_fonts(&tools, &work, film, None)?;
         collect(Path::new(&path), &text, film.as_deref())
     })
     .await

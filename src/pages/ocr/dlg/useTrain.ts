@@ -22,6 +22,8 @@ export const PRESET = [
   "DejaVu Sans",
   "Segoe UI",
 ];
+/** ฟอนต์ที่มีอักษรไทยในตัว ใช้ตั้งต้นให้ตัวสอนเองซึ่งฝึกอักษรไทย */
+export const PRESET_THAI = ["Leelawadee UI", "Tahoma", "TH Sarabun New", "Angsana New", "Cordia New", "Browallia New"];
 const KEY = "ms.ocrTrain";
 type Saved = { fonts: string[]; sizes: string; bold: boolean; italic: boolean; lines: number; merged: string };
 const load = (): Saved => {
@@ -81,12 +83,17 @@ function useTrainBase({ open, onClose, kind, current, dbs }: TrainDialogProps) {
         setS((x) =>
           x.fonts.length
             ? x
-            : { ...x, fonts: PRESET.filter((p) => f.some((g) => g.toLowerCase() === p.toLowerCase())).slice(0, 1) },
+            : {
+                ...x,
+                fonts: (own ? PRESET_THAI : PRESET)
+                  .filter((p) => f.some((g) => g.toLowerCase() === p.toLowerCase()))
+                  .slice(0, 1),
+              },
         );
       },
       () => {},
     );
-  }, [open]);
+  }, [open, own]);
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(s));

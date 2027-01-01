@@ -159,7 +159,9 @@ pub async fn grab_save(
         let stem = calc::frame_stem(&dir, &stem);
         let fonts = doc
             .as_ref()
-            .and_then(|_| crate::subtitle::subshot::movie_fonts(&tools, &work, &movie));
+            .map(|d| crate::subtitle::subshot::paint_fonts(&tools, &work, Some(&movie), d.home()))
+            .transpose()?
+            .flatten();
         let color = super::hdr::color_of(&tools, &movie);
         let pre = &super::hdr::sdr_pre(&color);
         let fmt = req

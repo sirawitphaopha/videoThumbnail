@@ -28,6 +28,8 @@ pub struct SubImg {
 #[serde(rename_all = "camelCase")]
 pub struct ImgPage {
     pub total: usize,
+    /// ภาพที่ไฟล์บอกว่ามีแต่อ่านไม่ได้
+    pub broken: usize,
     pub items: Vec<ImgItem>,
 }
 
@@ -295,13 +297,20 @@ pub(crate) fn images_by_render(
         "image2".into(),
         raw.join("%06d.png").into(),
     ];
-    let (_, _, log) = crate::subtitle::vobsub::run_progress(
+    let (whole, tail, log) = crate::subtitle::vobsub::run_progress(
         tools,
         "ffmpeg",
         &args,
         duration_of(tools, path),
         &|p| on(p * 0.9),
     )?;
+    // อ่านหนังไม่จบได้ภาพครึ่งเรื่อง เก็บไว้ใช้ต่อแล้วเปิดกี่ครั้งก็ได้ครึ่งเดียวโดยไม่รู้ (BUGS ข้อ 1526)
+    if !whole {
+        return Err(format!(
+            "อ่านซับรูปไม่จบ จึงไม่เก็บผลไว้  {}",
+            crate::app::tools::explain_fail("ffmpeg", &tail, None).line()
+        ));
+    }
     let times: Vec<f64> = log
         .lines()
         .filter(|l| l.contains("Parsed_showinfo") && l.contains(" n:"))
@@ -323,7 +332,8 @@ pub(crate) fn images_by_render(
     let mut last_sig: Option<(u32, u32, u32, u32, u64)> = None;
     for (i, &t) in times.iter().enumerate() {
         let f = raw.join(format!("{:06}.png", i + 1));
-        let Ok(img) = image::open(&f) else { continue };
+        let img = image::open(&f)
+            .map_err(|e| format!("ภาพซับที่ {} จาก {} อ่านไม่ได้ {e}", i + 1, times.len()))?;
         let img = img.to_rgba8();
         let (w, h) = img.dimensions();
         let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0u32, 0u32);

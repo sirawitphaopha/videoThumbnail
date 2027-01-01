@@ -145,12 +145,7 @@ impl BinDb {
         let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         enc.write_all(&raw).map_err(|e| e.to_string())?;
         let gz = enc.finish().map_err(|e| e.to_string())?;
-        if let Some(d) = self.file.parent() {
-            std::fs::create_dir_all(d).map_err(|e| format!("สร้างโฟลเดอร์ฐานไม่ได้ {e}"))?;
-        }
-        let part = PathBuf::from(format!("{}.partial", self.file.display()));
-        std::fs::write(&part, gz).map_err(|e| format!("เขียนไฟล์ฐาน Binary OCR ไม่ได้ {e}"))?;
-        crate::app::outfile::replace_often(&part, &self.file)?;
+        crate::app::outfile::save_over(&self.file, &gz, false)?;
         self.seen.renew(&self.file);
         Ok(())
     }

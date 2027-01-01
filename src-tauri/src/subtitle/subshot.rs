@@ -201,10 +201,8 @@ pub async fn sub_overlay(app: AppHandle, req: OverlayReq) -> Result<String, Stri
     let tools = tools_dir(&app)?;
     let work = work_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let fonts = movie
-            .as_deref()
-            .filter(|m| !m.is_empty())
-            .and_then(|m| movie_fonts(&tools, &work, Path::new(m)));
+        let film = movie.as_deref().map(Path::new);
+        let fonts = paint_fonts(&tools, &work, film, doc.home())?;
         let png = overlay_png(&SubPaint {
             tools: &tools,
             work: &work,
@@ -325,7 +323,8 @@ pub async fn vid_snapshot(
             (None, true) => return Err("ไม่มีซับให้วาด".into()),
             _ => None,
         };
-        let fonts = movie.as_deref().and_then(|m| movie_fonts(&tools, &work, m));
+        let near = doc.as_ref().and_then(SubDoc::home);
+        let fonts = paint_fonts(&tools, &work, movie.as_deref(), near)?;
         let paint = |doc| SubPaint {
             tools: &tools,
             work: &work,

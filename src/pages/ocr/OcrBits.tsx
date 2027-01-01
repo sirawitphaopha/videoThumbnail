@@ -68,6 +68,27 @@ export function OcrSum({ pg }: { pg: OcrPagePg }) {
   );
 }
 
+/** ภาพที่ถอดจากไฟล์ไม่ได้ กับตัวช่วยที่ใช้ไม่ได้ระหว่างอ่าน */
+export function OcrBrokenSay({ pg }: { pg: OcrPagePg }) {
+  const { broken, job, rows } = pg;
+  const lost = rows.length ? job.broken : 0;
+  if (!lost && !broken.length) return null;
+  return (
+    <div className="stat warn" data-ocr-broken>
+      <CardIcon kind="warn" />
+      <div>
+        <b>มีส่วนที่อ่านไม่ได้</b>
+        {lost > 0 && (
+          <Phr>{`ไฟล์ซับเสีย ${lost.toLocaleString("en-US")} ภาพ ถอดออกมาไม่ได้ ภาพเหล่านี้ไม่อยู่ในรายการข้างล่าง`}</Phr>
+        )}
+        {broken.map((b) => (
+          <Phr key={b.name}>{`${b.name} ใช้ไม่ได้ ${b.n.toLocaleString("en-US")} ภาพ ${b.why}`}</Phr>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** คำถามก่อนลบบรรทัด */
 export function OcrDelAsk({ pg }: { pg: OcrPagePg }) {
   const { delAsk, picked, rows, doDelete, setDelAsk } = pg;

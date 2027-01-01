@@ -30,6 +30,8 @@ pub struct OcrSource {
     /// pgs vobsub bdn png other
     pub kind: String,
     pub items: Vec<OcrItem>,
+    /// ภาพที่ไฟล์บอกว่ามีแต่อ่านไม่ได้ ต้องเตือน ไม่ขึ้นเหมือนครบ
+    pub broken: usize,
 }
 
 /// ตำแหน่งบนจอแบบสัมพัทธ์ (0 ซ้ายบน 1 ขวาล่าง) เป็นช่องตาราง 3 × 3 ของ ASS · ตาม GetAssaPositionFromScreen
@@ -179,6 +181,7 @@ pub fn open(
     let kind = kind_of(tools, path, ff);
     let imgs = crate::subtitle::subs::images_with(tools, work, path, ff, on)?;
     Ok(OcrSource {
+        broken: 0,
         kind: kind.into(),
         items: items_of(imgs),
     })
@@ -249,6 +252,7 @@ pub fn from_bdn(work: &Path, xml: &Path) -> Result<OcrSource, String> {
         return Err("เปิดภาพในไฟล์ BDN XML ไม่ได้สักภาพ ภาพ PNG ต้องอยู่โฟลเดอร์เดียวกับไฟล์ XML".into());
     }
     Ok(OcrSource {
+        broken: 0,
         kind: "bdn".into(),
         items: items_of(out),
     })
@@ -331,6 +335,7 @@ pub fn from_pngs(work: &Path, files: &[PathBuf]) -> Result<OcrSource, String> {
         });
     }
     Ok(OcrSource {
+        broken: 0,
         kind: "png".into(),
         items: items_of(out),
     })
@@ -394,7 +399,8 @@ pub async fn ocr_source(app: AppHandle, path: String, ff: u64) -> Result<OcrSour
         if !p.exists() {
             return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
         }
-        let src = open(&tools, &work, &p, ff, &on)?;
+        let mut src = open(&tools, &work, &p, ff, &on)?;
+        src.broken = crate::subtitle::subs::broken_of(&work, &p, ff);
         crate::ocr::ocrjob::set_source(src.items.clone());
         Ok(src)
     })

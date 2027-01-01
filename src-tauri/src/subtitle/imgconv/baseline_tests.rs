@@ -44,8 +44,9 @@ fn rows_of(kind: &str, f: &Path) -> Vec<Row> {
             let idx = parse_idx(&std::fs::read_to_string(f).unwrap());
             let sub = std::fs::read(f.with_extension("sub")).unwrap();
             crate::subtitle::vobsub::read(&idx, &sub, 0, &|_| {})
+                .shows
                 .into_iter()
-                .map(|s| (s.img, s.at.1, s.canvas.1))
+                .map(|s| (s.picture(None), s.at.1, s.canvas.1))
                 .collect()
         }
         _ => {

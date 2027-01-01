@@ -59,6 +59,8 @@ pub struct Session {
     pub(crate) texts: HashMap<usize, String>,
     pub(crate) history: Vec<Taught>,
     pub(crate) rng: Option<Rng>,
+    /// เปิดพจนานุกรมที่เลือกไม่ได้เพราะอะไร
+    pub(crate) spell_why: Option<String>,
     /// หน้าต่างตรวจบรรทัดที่เปิดอยู่ (ocr_inspect)
     pub(crate) insp: Option<Insp>,
 }
@@ -252,7 +254,14 @@ impl Session {
         }
         let key = format!("{}|{}|{}", cfg.lang3, cfg.dict, cfg.thai_seg);
         if cfg.fix && self.fix.as_ref().is_none_or(|x| x.0 != key) {
-            let spell = open_spell(d, &cfg.dict);
+            let (spell, why) = match open_spell(d, &cfg.dict) {
+                Ok(spell) => (spell, None),
+                Err(e) => {
+                    crate::app::actlog::note("เปิดพจนานุกรมของ OCR ไม่ได้", &e);
+                    (None, Some(e))
+                }
+            };
+            self.spell_why = why;
             let has = spell.is_some();
             let mut fx = FixEngine::new(
                 &d.ocr.join("Dictionaries"),
@@ -354,22 +363,27 @@ impl Session {
         }
     }
 
-    /// ข้อความของตัวช่วยหนึ่งตัว · อ่านไม่ได้คืน None (ตัวช่วยพังไม่ทำให้งานหลักหยุด)
-    pub(crate) fn helper_text(&self, d: &Dirs, cfg: &OcrCfg, h: &str, img: &Bmp) -> Option<String> {
+    /// ข้อความของตัวช่วยหนึ่งตัว · อ่านไม่ได้คืนเหตุผล งานหลักไม่หยุด แต่จอต้องบอก
+    /// เดิมทิ้งเหตุผล ตัวช่วยเสียทั้งไฟล์แล้วจอบอกว่าไม่มีภาพที่ควรตรวจ (BUGS ข้อ 1526)
+    pub(crate) fn helper_text(
+        &self,
+        d: &Dirs,
+        cfg: &OcrCfg,
+        h: &str,
+        img: &Bmp,
+    ) -> Result<String, String> {
         if let Some(size) = h.strip_prefix("paddle:") {
             let o = PaddleOpts {
                 size: size.into(),
                 ..cfg.paddle.clone()
             };
             // ผ่าน tidy_free แบบเดียวกับ PaddleOCR ตัวหลัก (AUDIT 2026-12-12 ข้อ 65 · เดิมขนาดที่ระบุไม่ถูกเกลา เทียบแล้วต่างทุกบรรทัด)
-            return crate::ocr::paddle::read_text(&d.ocr, img, &o)
-                .ok()
-                .map(|x| tidy_free(&x.0));
+            return crate::ocr::paddle::read_text(&d.ocr, img, &o).map(|x| tidy_free(&x.text));
         }
         match h {
-            "paddle" => crate::ocr::paddle::read_text(&d.ocr, img, &cfg.paddle)
-                .ok()
-                .map(|x| tidy_free(&x.0)),
+            "paddle" => {
+                crate::ocr::paddle::read_text(&d.ocr, img, &cfg.paddle).map(|x| tidy_free(&x.text))
+            }
             "tesseract" => crate::ocr::tesseract::read(
                 &d.ocr,
                 &d.user.join("tessdata"),
@@ -378,16 +392,15 @@ impl Session {
                 &cfg.tess,
                 None,
             )
-            .ok()
             .map(|x| tidy_free(&x.text)),
-            "nocr" => self.nocr.as_ref().map(|n| {
+            "nocr" => self.nocr.as_ref().ok_or(NOT_LOADED.into()).map(|n| {
                 self.help_n
                     .read_text(&n.1, img, &Self::read_opts(cfg, false))
                     .text
             }),
             "binary" => match (&self.bin, &self.help_b) {
-                (Some(b), Some(r)) => Some(
-                    r.read_text(
+                (Some(b), Some(r)) => Ok(r
+                    .read_text(
                         &b.1,
                         img,
                         &BinOpts {
@@ -396,11 +409,10 @@ impl Session {
                             teach: false,
                         },
                     )
-                    .text,
-                ),
-                _ => None,
+                    .text),
+                _ => Err(NOT_LOADED.into()),
             },
-            "own" => self.own.as_ref().map(|o| {
+            "own" => self.own.as_ref().ok_or(NOT_LOADED.into()).map(|o| {
                 self.oreader
                     .read_text(
                         &o.1,
@@ -412,10 +424,12 @@ impl Session {
                     )
                     .text
             }),
-            _ => None,
+            _ => Err("ไม่รู้จักตัวช่วยนี้".into()),
         }
     }
 }
+
+const NOT_LOADED: &str = "ยังไม่ได้โหลดฐาน";
 
 /// ชื่อตัวอ่านบนจอ
 pub fn engine_label(h: &str) -> String {

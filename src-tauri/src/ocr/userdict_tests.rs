@@ -140,3 +140,12 @@ fn the_reader_keeps_names_words_and_pairs() {
     assert!(insert_in(&mut "ว่าง".to_string(), "names", "x").is_err());
     drop(t);
 }
+
+/// คำสั่งที่รอล็อกของงานอ่าน OCR ต้องไม่รันบนเธรดหลัก หน้าต่างค้างทั้งโปรแกรม (BUGS ข้อ 1526)
+#[test]
+fn word_commands_do_not_freeze_the_window() {
+    for src in [include_str!("userdict.rs"), include_str!("ocrjob/mod.rs")] {
+        let src = src.replace('\r', "");
+        assert!(!src.contains("#[tauri::command]\npub fn "));
+    }
+}

@@ -98,6 +98,12 @@ impl BinReader {
                 i += 1;
                 continue;
             }
+            // คำตอบใช้ครั้งเดียวมาก่อนฐาน (BUGS ข้อ 1526)
+            if let Some(t) = run_once.get(&i) {
+                hits.push(Hit::text(t, None));
+                i += 1;
+                continue;
+            }
             let (m, _) = self
                 .matcher
                 .lock_or_recover()
@@ -120,11 +126,6 @@ impl BinReader {
                     if skip.contains(&i) {
                         hits.push(Hit::text("*", None));
                         unknown += 1;
-                        i += 1;
-                        continue;
-                    }
-                    if let Some(t) = run_once.get(&i) {
-                        hits.push(Hit::text(t, None));
                         i += 1;
                         continue;
                     }

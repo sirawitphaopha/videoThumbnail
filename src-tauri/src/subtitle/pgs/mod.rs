@@ -18,7 +18,7 @@ use std::process::{Child, ChildStdout, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::tools::{tool_command, tools_dir};
 use crate::subtitle::subdoc::SubDoc;
@@ -48,12 +48,76 @@ pub async fn pgs_export(app: AppHandle, doc: SubDoc, req: PgsReq) -> Result<PgsO
     STOP.store(false, Ordering::SeqCst);
     let tools = tools_dir(&app)?;
     let work = crate::subtitle::subshot::work_dir(&app)?;
+    // นับเป็นงาน ปิดโปรแกรมกลางทางต้องถามก่อน (BUGS ข้อ 1526)
+    let job = app
+        .state::<std::sync::Arc<crate::app::jobs::Jobs>>()
+        .start();
     tauri::async_runtime::spawn_blocking(move || {
+        let _job = job;
         let r = export(&tools, &work, &doc, &req, &|done, total, phase| {
             let _ = app.emit("pgs-progress", Progress { done, total, phase });
         })?;
         crate::app::actlog::note("ส่งออกซับเป็น PGS", &format!("{} ({} ภาพ)", r.path, r.images));
         Ok(r)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// ไฟล์ที่ตัวแปลงภายนอกกำลังทำ ข้างปลายทาง · จดทะเบียนไว้ ไฟดับหรือปิดโปรแกรมแล้วเปิดใหม่ลบให้ ไม่เหลือ .sup ครึ่งไฟล์ข้างหนัง (BUGS ข้อ 1526)
+/// ตัวแปลงดูชนิดจากนามสกุล ชื่อจึงต้องจบด้วย .sup
+pub(super) fn half_made(target: &Path) -> Result<(PathBuf, crate::app::inflight::Tracked), String> {
+    let tail = format!(".{}.partial.sup", crate::cover::poster_image::unique());
+    let tmp = crate::app::long_path::beside(target, &tail);
+    let kind = crate::app::inflight::Kind::Temp;
+    let tracked = crate::app::inflight::track(&tmp, Some(target), kind)?;
+    Ok((tmp, tracked))
+}
+
+/// ทำเสร็จแล้วย้ายเข้าชื่อจริง ไม่ทับไฟล์ที่มีอยู่
+pub(super) fn settle(
+    tmp: &Path,
+    target: &Path,
+    tracked: &crate::app::inflight::Tracked,
+) -> Result<(), String> {
+    tracked.ready()?;
+    crate::cover::rename::move_no_replace(tmp, target).map_err(|p| {
+        let _ = std::fs::remove_file(tmp);
+        if p.kind == "duplicate" {
+            "exists".into()
+        } else {
+            p.title
+        }
+    })
+}
+
+/// ฟอนต์ที่ใช้วาดซับของคำขอนี้ จากในหนังและโฟลเดอร์ fonts ข้างซับ
+pub(super) fn fonts_for(
+    tools: &Path,
+    work: &Path,
+    doc: &SubDoc,
+    req: &PgsReq,
+) -> Result<Option<PathBuf>, String> {
+    let film = req.movie.as_deref().map(Path::new);
+    crate::subtitle::subshot::paint_fonts(tools, work, film, doc.home())
+}
+
+/// ชื่อฟอนต์ที่ขาด ให้หน้าต่างเตือนก่อนกดส่งออก
+#[tauri::command]
+pub async fn pgs_fonts_lost(
+    app: AppHandle,
+    doc: SubDoc,
+    movie: Option<String>,
+) -> Result<Vec<String>, String> {
+    let tools = tools_dir(&app)?;
+    let work = crate::subtitle::subshot::work_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        use crate::subtitle::subshot::{lost_fonts, paint_fonts};
+        let film = movie.as_deref().map(Path::new);
+        let dir = paint_fonts(&tools, &work, film, doc.home())?;
+        let near = doc.home().or(film).unwrap_or(Path::new(""));
+        let text = crate::subtitle::subdoc::render(&doc);
+        Ok(lost_fonts(dir.as_deref(), near, &text))
     })
     .await
     .map_err(|e| e.to_string())?

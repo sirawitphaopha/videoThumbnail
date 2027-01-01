@@ -11,6 +11,8 @@ pub struct IdxLang {
     pub code: String,
     /// (เวลาเป็นวินาทีรวมดีเลย์แล้ว, ตำแหน่งในไฟล์ .sub)
     pub entries: Vec<(f64, u64)>,
+    /// บรรทัด timestamp ที่อ่านไม่ออก
+    pub unread: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -53,12 +55,13 @@ pub fn parse_idx(text: &str) -> IdxFile {
                 .next()
                 .and_then(|p| p.trim().strip_prefix("filepos:"))
                 .and_then(|h| u64::from_str_radix(h.trim(), 16).ok());
-            if let (Some(t), Some(pos)) = (t, pos) {
-                if f.langs.is_empty() {
-                    f.langs.push(IdxLang::default());
-                }
-                if let Some(l) = f.langs.last_mut() {
-                    l.entries.push(((t + delay).max(0.0), pos));
+            if f.langs.is_empty() {
+                f.langs.push(IdxLang::default());
+            }
+            if let Some(l) = f.langs.last_mut() {
+                match (t, pos) {
+                    (Some(t), Some(pos)) => l.entries.push(((t + delay).max(0.0), pos)),
+                    _ => l.unread += 1,
                 }
             }
         } else if let Some(rest) = low.strip_prefix("palette:") {
@@ -88,7 +91,7 @@ pub fn parse_idx(text: &str) -> IdxFile {
             } else {
                 f.langs.push(IdxLang {
                     code,
-                    entries: vec![],
+                    ..Default::default()
                 });
             }
             delay = 0.0;
@@ -148,6 +151,7 @@ pub fn idx_from_sub(sub: &[u8]) -> IdxFile {
                             IdxLang {
                                 code: format!("{}", id - 0x20),
                                 entries: vec![],
+                                unread: 0,
                             },
                         ));
                         langs.len() - 1

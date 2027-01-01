@@ -94,7 +94,12 @@ pub(super) fn sup_shows(work: &Path, src: &Path, data: &[u8]) -> Vec<(f64, Optio
 }
 
 /// แทร็ก PGS ในหนังดึงออกมาครั้งเดียวแล้วเก็บไว้ ภาพตัวอย่างครั้งต่อไปไม่ต้องอ่านหนังทั้งไฟล์อีก · ไฟล์หนังเปลี่ยน (ขนาดหรือเวลาแก้ไข) ดึงใหม่
-pub(super) fn sup_source(tools: &Path, work: &Path, req: &ImgReq) -> Result<PathBuf, String> {
+pub(super) fn sup_source(
+    tools: &Path,
+    work: &Path,
+    req: &ImgReq,
+    cancel: &dyn Fn() -> bool,
+) -> Result<PathBuf, String> {
     let src = PathBuf::from(&req.src);
     if !req.in_movie {
         return Ok(src);
@@ -115,11 +120,19 @@ pub(super) fn sup_source(tools: &Path, work: &Path, req: &ImgReq) -> Result<Path
         h = h.wrapping_mul(0x100000001b3);
     }
     let keep = work.join(format!("imgconv-src-{h:016x}.sup"));
+    // ปรับตัวเลือกระหว่างดึงครั้งแรก คำขอใหม่รอผลของงานแรก ไม่อ่านหนังซ้อนกัน (BUGS ข้อ 1526)
+    let Some(_turn) = crate::app::turn::take(&keep.to_string_lossy(), cancel) else {
+        return Err("stopped".into());
+    };
     if keep.exists() {
         return Ok(keep);
     }
-    let (input, _tmp) = input_file(tools, work, req)?;
-    std::fs::copy(&input, &keep).map_err(|e| e.to_string())?;
+    // คำขอแรกดึงจนจบแม้ตัวเลือกเปลี่ยนแล้ว ผลใช้กับทุกตัวเลือกได้ หยุดแล้วเริ่มใหม่ทุกครั้งจะช้ากว่า
+    let (input, _tmp) = input_file(tools, work, req, &|| false)?;
+    let part = keep.with_extension("sup.part");
+    std::fs::copy(&input, &part)
+        .and_then(|_| std::fs::rename(&part, &keep))
+        .map_err(|e| e.to_string())?;
     // เก็บไว้ 3 แทร็กล่าสุด
     let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work)
         .into_iter()

@@ -18,7 +18,7 @@ export type OcrItem = {
   forced: boolean;
   an: number;
 };
-export type OcrSource = { kind: "pgs" | "vobsub" | "bdn" | "png" | "other"; items: OcrItem[] };
+export type OcrSource = { kind: "pgs" | "vobsub" | "bdn" | "png" | "other"; items: OcrItem[]; broken?: number };
 export type OcrEngine = "paddle" | "tesseract" | "nocr" | "binary" | "own";
 export type OcrPrep = {
   cropTransparent: boolean;
@@ -90,6 +90,8 @@ export type OcrLine = {
   an: number;
   anLines: number[] | null;
   unreadable: number;
+  /** ตัวช่วยหรือพจนานุกรมที่ใช้ไม่ได้ในภาพนี้ (ชื่อ เหตุผล) */
+  broken?: [string, string][];
   ms: number;
 };
 /** คำขอสอนหนึ่งตัว · image ภาพตัวขาวบนพื้นใส boxes กรอบของทุกชิ้น x y กว้าง สูง (เว้นวรรคเป็น null) */
@@ -144,9 +146,18 @@ export type OcrExpReq = {
   canvas: [number, number];
 };
 export type OcrExpFormat = { id: string; name: string; ext: string };
-export type OcrExpOut = { path: string; lines: number; bytes: number };
+/** badChar ตัวอักษรที่รหัสที่เลือกเก็บไม่ได้ จึงเขียนเป็น UTF-8 แทน */
+export type OcrExpOut = { path: string; lines: number; bytes: number; badChar: string | null };
 export type OcrHtmlOut = { folder: string; html: string; images: number; empty: number };
-export type OcrTrainDone = { name: string; learned: number; skipped: number; total: number; stopped: boolean };
+export type OcrTrainDone = {
+  name: string;
+  learned: number;
+  skipped: number;
+  total: number;
+  stopped: boolean;
+  /** ฟอนต์ที่ไม่มีอักษรไทย ไม่ได้ใช้ฝึก */
+  noThai: string[];
+};
 export type OcrTrainReq = {
   kind: OcrDbKind;
   name: string;

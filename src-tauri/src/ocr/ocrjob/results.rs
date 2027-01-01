@@ -27,6 +27,8 @@ pub struct LineOut {
     pub an_lines: Option<Vec<u8>>,
     /// ชิ้นที่อ่านไม่ออก (ใส่ *)
     pub unreadable: usize,
+    /// ตัวช่วยหรือพจนานุกรมที่ใช้ไม่ได้ในภาพนี้ (ชื่อบนจอ เหตุผล)
+    pub broken: Vec<(String, String)>,
     pub ms: u64,
 }
 
@@ -58,6 +60,11 @@ pub struct TeachReq {
 pub enum ReadResult {
     Done(LineOut),
     Teach(TeachReq),
+}
+
+/// บรรทัดที่มีหมึกแต่อ่านได้ว่าง เดิมหายไปเฉย ๆ ไม่ถูกชี้ให้ตรวจ (BUGS ข้อ 1526) · ว่างทั้งภาพมีเหตุ Empty อยู่แล้ว
+pub(super) fn lost_line(blank: usize, text: &str) -> Option<Reason> {
+    (blank > 0 && !text.trim().is_empty()).then_some(Reason::Unreadable)
 }
 
 pub(crate) fn png_url(img: &Bmp) -> String {
@@ -160,8 +167,8 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
     let (raw, conf, unreadable, lr): (String, Option<f32>, usize, Option<LineRead>) =
         match cfg.engine.as_str() {
             "paddle" => {
-                let (t, c) = crate::ocr::paddle::read_text(&d.ocr, &img, &cfg.paddle)?;
-                (tidy_free(&t), Some(c), 0, None)
+                let got = crate::ocr::paddle::read_text(&d.ocr, &img, &cfg.paddle)?;
+                (tidy_free(&got.text), Some(got.conf), got.blank, None)
             }
             "tesseract" => {
                 let o = crate::ocr::tesseract::read(
@@ -172,7 +179,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
                     &cfg.tess,
                     None,
                 )?;
-                (tidy_free(&o.text), Some(o.conf), 0, None)
+                (tidy_free(&o.text), Some(o.conf), o.blank, None)
             }
             e if MATCHERS.contains(&e) => match s.read_matcher(cfg, i, &img)? {
                 ReadOut::Done(r) => (r.text.clone(), None, r.unknown, Some(r)),
@@ -195,13 +202,18 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
             e => return Err(format!("ไม่รู้จักตัวอ่าน {e}")),
         };
     let mut helpers = vec![];
+    let mut broken: Vec<(String, String)> = vec![];
     for h in &cfg.helpers {
         if same_as_primary(cfg, h) {
             continue;
         }
-        if let Some(t) = s.helper_text(d, cfg, h, &img) {
-            helpers.push((engine_label(h), t));
+        match s.helper_text(d, cfg, h, &img) {
+            Ok(t) => helpers.push((engine_label(h), t)),
+            Err(e) => broken.push((engine_label(h), e)),
         }
+    }
+    if let Some(e) = s.spell_why.as_ref().filter(|_| cfg.fix) {
+        broken.push(("พจนานุกรม".into(), e.clone()));
     }
     // ตัดบรรทัดเองก่อนตัวแก้คำ เมื่อเกินสองบรรทัดและไม่ใช่ภาพที่มีก้อนบนกับก้อนล่างแยกกัน · AutoBreakIfNeeded ของ OcrViewModel
     let broke = if cfg.auto_break
@@ -276,7 +288,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
         _ => (src.to_string(), vec![], vec![], vec![]),
     };
     // ค่าความมั่นใจวัดเกณฑ์ไว้กับ PaddleOCR เท่านั้น (suspect.rs) · Tesseract ส่งค่าไปให้หน้าจอแต่ไม่ใช้ติดเหตุ
-    let reasons = crate::ocr::suspect::check_line_raw(
+    let mut reasons = crate::ocr::suspect::check_line_raw(
         &text,
         src,
         if cfg.engine == "paddle" { conf } else { None },
@@ -284,6 +296,9 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
         &unknown,
         cfg.conf_min,
     );
+    if lr.is_none() {
+        reasons.extend(lost_line(unreadable, &text));
+    }
     let an_lines = crate::ocr::ocrsrc::an_lines(&raw_img, &item.img, text.lines().count());
     s.texts.insert(i, text.clone());
     s.skip.remove(&i);
@@ -301,6 +316,7 @@ pub fn read(s: &mut Session, d: &Dirs, cfg: &OcrCfg, i: usize) -> Result<ReadRes
         an: item.an,
         an_lines,
         unreadable,
+        broken,
         ms: t0.elapsed().as_millis() as u64,
     }))
 }

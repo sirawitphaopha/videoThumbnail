@@ -13,7 +13,7 @@
 //! ไฟล์ต้นทางถูกอ่านอย่างเดียว · ซับในหนังดึงออกมาเป็นไฟล์ชั่วคราวก่อน (MKV ใช้ mkvextract ไฟล์อื่นใช้ ffmpeg เฉพาะ PGS)
 //! ผลทำในโฟลเดอร์ชั่วคราวข้างปลายทาง ตรวจแล้วย้ายแบบไม่เขียนทับ (rename::move_no_replace) · ปลายทางมีอยู่แล้วตอบ exists
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,7 +63,7 @@ pub fn convert(
     if finals.iter().any(|f| f.exists()) {
         return Err("exists".into());
     }
-    let (input, _in_dir) = input_file(tools, work, req)?;
+    let (input, _in_dir) = input_file(tools, work, req, cancel)?;
     let cfg = work.join("bdsup2sub-cfg");
     let _ = std::fs::create_dir_all(&cfg);
     // ทำในโฟลเดอร์ชั่วคราวข้างปลายทาง ไดรฟ์เดียวกัน ย้ายชื่อได้ทันที

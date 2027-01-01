@@ -345,22 +345,47 @@ pub struct VobShow {
     /// ตำแหน่งบนจอของกรอบแสดงผล
     pub at: (u32, u32),
     pub forced: bool,
-    /// ภาพทั้งกรอบแสดงผล
-    pub img: image::RgbaImage,
-    /// ข้อมูลดิบของภาพ ไว้วาดใหม่ด้วยสีที่ผู้ใช้เลือกในหน้าต่างสีของ VobSub (แผน OCR ขั้น 11)
+    /// ขนาดกรอบแสดงผล
+    pub size: (u32, u32),
+    /// ข้อมูลดิบของภาพ ไม่กี่ KB ต่อภาพ · วาดเป็นภาพตอนใช้ทีละภาพ
     pub spu: Vec<u8>,
+    /// สีสี่ช่องตามจานสีของไฟล์
+    pub colors: [[u8; 4]; 4],
 }
+
+impl VobShow {
+    /// ภาพทั้งกรอบแสดงผลตามจานสีของไฟล์ · custom สีที่ผู้ใช้เลือกในหน้าต่างสีของ VobSub (แผน OCR ขั้น 11)
+    pub fn picture(&self, custom: Option<[[u8; 4]; 4]>) -> image::RgbaImage {
+        parse_spu(&self.spu).map_or_else(
+            || image::RgbaImage::new(self.size.0, self.size.1),
+            |spu| render(&self.spu, &spu, custom.unwrap_or(self.colors)),
+        )
+    }
+}
+
+/// ผลอ่านทั้งไฟล์ · broken ภาพที่ .idx บอกว่ามีแต่ใน .sub อ่านไม่ได้
+#[derive(Debug, Clone, Default)]
+pub struct VobRead {
+    pub shows: Vec<VobShow>,
+    pub broken: usize,
+}
+
+/// กรอบใหญ่กว่านี้ไม่มีในแผ่นจริง เป็นข้อมูลเสีย วาดแล้วกินแรมภาพละหลายสิบ MB
+const MAX_AREA: (u32, u32) = (1920, 1152);
 
 /// อ่านทุกภาพของภาษาที่เลือกจากไฟล์ .idx กับ .sub · ภาพที่เสียหรือเล็กผิดปกติตัดทิ้งแบบ MergeVobSubPacks ของ Subtitle Edit
 /// เวลาจบใช้คำสั่งหยุดแสดงในภาพ ไม่มีใช้เวลาเริ่มของภาพถัดไป (ไม่เกิน 60 วินาทีแบบตัวดูซับรูปเดิม)
-pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> Vec<VobShow> {
+/// เก็บแค่ข้อมูลดิบ ไม่วาดทุกภาพไว้พร้อมกัน เดิมแผ่นที่ทุกภาพเต็มจอใช้แรมเกิน 2 GB (BUGS ข้อ 1526)
+pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> VobRead {
     let Some(l) = idx
         .langs
         .get(lang)
+        .filter(|l| !l.entries.is_empty())
         .or_else(|| idx.langs.iter().find(|l| !l.entries.is_empty()))
     else {
-        return vec![];
+        return VobRead::default();
     };
+    let mut broken = l.unread;
     // ขนาดจอไม่มีในไฟล์ เดาจากกรอบที่ไกลที่สุด ปัดเป็น 720 × 480 หรือ 720 × 576 แบบ DVD
     let mut out: Vec<VobShow> = Vec::with_capacity(l.entries.len());
     let total = l.entries.len().max(1);
@@ -368,27 +393,30 @@ pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> V
         if k % 50 == 0 {
             progress(k as f64 * 100.0 / total as f64);
         }
-        let Some(data) = spu_at(sub, pos as usize) else {
-            continue;
-        };
-        let Some(spu) = parse_spu(&data) else {
+        let data = spu_at(sub, pos as usize);
+        let Some((data, spu)) = data.and_then(|d| parse_spu(&d).map(|spu| (d, spu))) else {
+            broken += 1;
             continue;
         };
         let (w, h) = (spu.area.2 - spu.area.0 + 1, spu.area.3 - spu.area.1 + 1);
+        if w > MAX_AREA.0 || h > MAX_AREA.1 {
+            broken += 1;
+            continue;
+        }
         if w <= 3 || h <= 2 {
             continue;
         }
         if spu.delay.is_some_and(|d| d < 0.1) && w <= 10 && h <= 10 {
             continue;
         }
-        let img = render(&data, &spu, spu_rgba(&spu, &idx.palette));
         out.push(VobShow {
             start: t,
             end: spu.delay.filter(|d| *d > 0.0).map(|d| t + d),
             canvas: idx.size,
             at: (spu.area.0, spu.area.1),
             forced: spu.forced,
-            img,
+            size: (w, h),
+            colors: spu_rgba(&spu, &idx.palette),
             spu: data,
         });
     }
@@ -402,23 +430,15 @@ pub fn read(idx: &IdxFile, sub: &[u8], lang: usize, progress: &dyn Fn(f64)) -> V
         }
     }
     if idx.size.0 == 0 {
-        let maxy = out
-            .iter()
-            .map(|s| s.at.1 + s.img.height())
-            .max()
-            .unwrap_or(0);
-        let maxx = out
-            .iter()
-            .map(|s| s.at.0 + s.img.width())
-            .max()
-            .unwrap_or(0);
+        let maxy = out.iter().map(|s| s.at.1 + s.size.1).max().unwrap_or(0);
+        let maxx = out.iter().map(|s| s.at.0 + s.size.0).max().unwrap_or(0);
         let canvas = (maxx.max(720), if maxy > 480 { maxy.max(576) } else { 480 });
         for s in &mut out {
             s.canvas = canvas;
         }
     }
     progress(100.0);
-    out
+    VobRead { shows: out, broken }
 }
 
 #[cfg(test)]

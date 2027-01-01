@@ -256,11 +256,7 @@ pub fn preview(
     }
     let (out709, coef709) = matrices(&req.opts, h, prep.tv601);
     let mangle = req.opts.vsfilter && prep.tv601 && out709;
-    let fonts = req
-        .movie
-        .as_deref()
-        .filter(|m| !m.is_empty())
-        .and_then(|m| crate::subtitle::subshot::movie_fonts(tools, work, Path::new(m)));
+    let fonts = fonts_for(tools, work, &prep.doc, req)?;
     let buf = render_one(tools, work, &prep.doc, fonts.as_deref(), w, h, at)?;
     let (wu, hu) = (w as usize, h as usize);
     let asspx = straight_px(&buf, mangle, 0.0);

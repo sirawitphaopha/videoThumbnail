@@ -139,6 +139,7 @@ pub(crate) fn run_seconv(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("เปิด SeConv ไม่ได้ {e}"))?;
+    crate::app::winutil::kill_with_app(&child);
     loop {
         if cancel() {
             let _ = child.kill();
@@ -213,14 +214,7 @@ pub(crate) fn export_seconv(
         kind_ext(&doc.kind)
     ));
     std::fs::write(&input, crate::subtitle::subdoc::render(doc)).map_err(|e| e.to_string())?;
-    let name = target
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let tmp = target.with_file_name(format!(
-        "{name}.{}.partial.sup",
-        crate::cover::poster_image::unique()
-    ));
+    let (tmp, tracked) = half_made(&target)?;
     progress(0, 1, "seconv");
     let r = run_seconv(tools, &input, &tmp, w, h, req, &|| {
         STOP.load(Ordering::SeqCst)
@@ -232,14 +226,7 @@ pub(crate) fn export_seconv(
     }
     progress(1, 1, "seconv");
     let images = std::fs::read(&tmp).map_or(0, |b| shown_sets(&b));
-    if let Err(p) = crate::cover::rename::move_no_replace(&tmp, &target) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(if p.kind == "duplicate" {
-            "exists".into()
-        } else {
-            p.title
-        });
-    }
+    settle(&tmp, &target, &tracked)?;
     let bytes = std::fs::metadata(&target).map_or(0, |m| m.len());
     Ok(PgsOut {
         path: target.display().to_string(),

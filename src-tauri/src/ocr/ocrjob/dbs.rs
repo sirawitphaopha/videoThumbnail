@@ -98,21 +98,24 @@ pub fn db_list(d: &Dirs) -> DbList {
 
 /// พจนานุกรม Hunspell · ของผู้ใช้ก่อน (โหลดเพิ่ม) แล้วที่แนบมา (tools/ocr/hunspell ชุด LibreOffice)
 /// ไม่ใช้ชุดในโฟลเดอร์ Dictionaries ของ Subtitle Edit เพราะ spellbook อ่านเครื่องหมายคำแบบตัวเลขของชุดนั้นไม่ครบ (เทส bundled_hunspell_knows_inflected_words)
-pub(super) fn open_spell(d: &Dirs, five: &str) -> Option<Box<dyn Spell>> {
+/// ไม่มีพจนานุกรมของภาษานี้ได้ None · มีแต่เปิดไม่ได้เป็น Err ให้จอบอก
+pub(super) fn open_spell(d: &Dirs, five: &str) -> Result<Option<Box<dyn Spell>>, String> {
     if five.is_empty() || five.contains(['/', '\\']) {
-        return None;
+        return Ok(None);
     }
+    let mut why = None;
     for dir in [d.user.join("hunspell"), d.ocr.join("hunspell")] {
         let (aff, dic) = (
             dir.join(format!("{five}.aff")),
             dir.join(format!("{five}.dic")),
         );
-        if aff.is_file()
-            && dic.is_file()
-            && let Ok(h) = Hunspell::open(&aff, &dic)
-        {
-            return Some(Box::new(h));
+        if !dic.is_file() && !aff.is_file() {
+            continue;
+        }
+        match Hunspell::open(&aff, &dic) {
+            Ok(h) => return Ok(Some(Box::new(h))),
+            Err(e) => why = Some(format!("พจนานุกรม {five} เปิดไม่ได้ {e}")),
         }
     }
-    None
+    why.map_or(Ok(None), Err)
 }

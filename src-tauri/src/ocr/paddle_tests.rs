@@ -166,7 +166,9 @@ fn acca_accuracy() {
     let mut ok = 0;
     let mut bad = vec![];
     for (k, (s, w)) in shows.iter().zip(&want).enumerate() {
-        let (got, conf) = read_text(&ocr_dir(), &s.img, &PaddleOpts::default()).unwrap();
+        let PageText {
+            text: got, conf, ..
+        } = read_text(&ocr_dir(), &s.img, &PaddleOpts::default()).unwrap();
         if norm(&got) == norm(w) {
             ok += 1;
         } else {
@@ -202,7 +204,8 @@ fn godzilla_japanese_accuracy() {
         &std::fs::read(idx.with_extension("sub")).unwrap(),
         0,
         &|_| {},
-    );
+    )
+    .shows;
     let text = crate::subtitle::subs::decode_text(&std::fs::read(srt).unwrap())
         .0
         .replace("\r\n", "\n");
@@ -292,10 +295,13 @@ fn godzilla_japanese_accuracy() {
         else {
             continue;
         };
-        let Some((_, img)) = crate::subtitle::subs::crop_ink(&s.img, s.at, s.canvas) else {
+        let Some((_, img)) = crate::subtitle::subs::crop_ink(&s.picture(None), s.at, s.canvas)
+        else {
             continue;
         };
-        let (got, _) = read_text(&ocr_dir(), &img, &PaddleOpts::default()).unwrap();
+        let got = read_text(&ocr_dir(), &img, &PaddleOpts::default())
+            .unwrap()
+            .text;
         let (g, w) = (squash(&got), squash(want));
         let tall = img.height() > img.width();
         matched += 1;
@@ -360,7 +366,7 @@ fn thai_test_sub() {
     };
     let mut bad = vec![];
     for (k, (s, w)) in shows.iter().zip(&want).enumerate() {
-        let (got, _) = read_text(&ocr_dir(), &s.img, &o).unwrap();
+        let got = read_text(&ocr_dir(), &s.img, &o).unwrap().text;
         if got.split_whitespace().collect::<String>() != w.split_whitespace().collect::<String>() {
             bad.push((k + 1, got, w.clone()));
         }
@@ -444,7 +450,7 @@ fn colored_thai_reads_better_with_white_retry() {
         let right = |s: &str| s.replace(' ', "") == text.replace(' ', "");
         let line = &crate::ocr::ocrprep::split_lines(&img)[0].img;
         let old = right(&rec.line(line).unwrap().text);
-        let new = right(&read_text(&ocr_dir(), &img, &o).unwrap().0);
+        let new = right(&read_text(&ocr_dir(), &img, &o).unwrap().text);
         assert!(new || !old, "{text} เดิมอ่านถูก อ่านสองแบบแล้วผิด");
         plain += usize::from(old);
         both += usize::from(new);
@@ -452,4 +458,17 @@ fn colored_thai_reads_better_with_white_retry() {
     eprintln!("ขาวขอบแดงถูก {plain} → {both} จาก 24 ประโยค");
     assert!(both > plain, "อ่านสองแบบไม่ได้ช่วย {plain} → {both}");
     let _ = std::fs::remove_dir_all(&work);
+}
+
+/// บรรทัดที่มีหมึกแต่อ่านได้ว่าง นับไว้ ไม่หายไปเฉย ๆ (BUGS ข้อ 1526)
+#[test]
+fn a_line_read_as_nothing_is_counted() {
+    let line = |text: &str, conf| LineText {
+        text: text.into(),
+        conf,
+    };
+    let page = page_of(&[line("บน", 0.97), line("", 0.0), line("ล่าง", 0.95)]);
+    assert_eq!((page.text.as_str(), page.blank), ("บน\nล่าง", 1));
+    assert!((page.conf - 0.95).abs() < 1e-6);
+    assert_eq!(page_of(&[]).blank, 0);
 }

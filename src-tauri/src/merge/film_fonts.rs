@@ -22,17 +22,18 @@ pub enum Depth {
     Whole,
 }
 
-fn held_faces(tools: &Path, work: &Path, movie: &Path) -> Vec<Face> {
-    let Some(dir) = crate::subtitle::subshot::movie_fonts(tools, work, movie) else {
-        return vec![];
+fn held_faces(tools: &Path, work: &Path, movie: &Path) -> Result<Vec<Face>, String> {
+    let Some(dir) = crate::subtitle::subshot::movie_fonts(tools, work, movie)? else {
+        return Ok(vec![]);
     };
-    std::fs::read_dir(&dir)
+    let faces = std::fs::read_dir(&dir)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.file_name() != ".ok")
         .flat_map(|e| font_faces(&e.path()))
-        .collect()
+        .collect();
+    Ok(faces)
 }
 
 fn lacking(movie: &Path, wants: Vec<FontWant>, have: &[Face]) -> Vec<FontHit> {
@@ -48,12 +49,17 @@ fn lacking(movie: &Path, wants: Vec<FontWant>, have: &[Face]) -> Vec<FontHit> {
 }
 
 /// ฟอนต์ที่ซับซึ่งจะใส่เข้าหนังเรียก แต่ยังไม่มีในไฟล์แนบของหนัง (BUGS ข้อ 114)
-pub fn missing_fonts(tools: &Path, work: &Path, movie: &Path, sub_text: &str) -> Vec<FontHit> {
+pub fn missing_fonts(
+    tools: &Path,
+    work: &Path,
+    movie: &Path,
+    sub_text: &str,
+) -> Result<Vec<FontHit>, String> {
     let wants = ass_font_wants(sub_text);
     if wants.is_empty() {
-        return vec![];
+        return Ok(vec![]);
     }
-    lacking(movie, wants, &held_faces(tools, work, movie))
+    Ok(lacking(movie, wants, &held_faces(tools, work, movie)?))
 }
 
 /// ฟอนต์ที่ขาดของซับ ASS ที่อยู่ในหนังแล้ว ทีละแทร็ก · แทร็กที่ครบไม่คืนมา · only แทร็กที่สนใจ ว่างคือทุกแทร็ก
@@ -73,7 +79,7 @@ pub fn film_fonts(
     if depth == Depth::Whole {
         subs = whole_subs(tools, work, movie, &subs, stop)?;
     }
-    let have = held_faces(tools, work, movie);
+    let have = held_faces(tools, work, movie)?;
     Ok(subs
         .into_iter()
         .map(|(tid, text)| TrackFonts {
@@ -160,7 +166,7 @@ pub async fn remux_fonts(
     tauri::async_runtime::spawn_blocking(move || {
         let (tools, work) = tools_of(&app)?;
         std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        Ok(missing_fonts(&tools, &work, Path::new(&movie), &text))
+        missing_fonts(&tools, &work, Path::new(&movie), &text)
     })
     .await
     .map_err(|e| e.to_string())?

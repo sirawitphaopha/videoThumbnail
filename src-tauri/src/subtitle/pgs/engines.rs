@@ -205,6 +205,7 @@ pub(crate) fn run_super(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("เปิด SUPer ไม่ได้ {e}"))?;
+    crate::app::winutil::kill_with_app(&child);
     let err = child.stderr.take().ok_or("อ่านผลของ SUPer ไม่ได้")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     std::thread::spawn(move || {
@@ -312,11 +313,7 @@ pub(crate) fn export_super(
     )));
     std::fs::create_dir_all(&dir.0).map_err(|e| e.to_string())?;
     let sub = crate::subtitle::subshot::TmpSub::new(work, doc)?;
-    let fonts = req
-        .movie
-        .as_deref()
-        .filter(|m| !m.is_empty())
-        .and_then(|m| crate::subtitle::subshot::movie_fonts(tools, work, Path::new(m)));
+    let fonts = fonts_for(tools, work, doc, req)?;
     let times: Vec<i64> = need.iter().map(|&i| pts[i]).collect();
     let mut ev: Vec<BdnEvent> = vec![];
     let mut prev: Option<Vec<u8>> = None;
@@ -367,14 +364,7 @@ pub(crate) fn export_super(
         return Err("ซับนี้ไม่มีบรรทัดที่ขึ้นบนภาพ จึงไม่มีภาพให้ส่งออก".into());
     }
     let bdn = write_bdn(&dir.0, &ev, vf, rate, base, req.fps_num, req.fps_den)?;
-    let name = target
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let tmp = target.with_file_name(format!(
-        "{name}.{}.partial.sup",
-        crate::cover::poster_image::unique()
-    ));
+    let (tmp, tracked) = half_made(&target)?;
     let r = run_super(tools, &bdn, &tmp, &req.opts, out709, progress, &|| {
         STOP.load(Ordering::SeqCst)
     });
@@ -382,14 +372,7 @@ pub(crate) fn export_super(
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    if let Err(p) = crate::cover::rename::move_no_replace(&tmp, &target) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(if p.kind == "duplicate" {
-            "exists".into()
-        } else {
-            p.title
-        });
-    }
+    settle(&tmp, &target, &tracked)?;
     let bytes = std::fs::metadata(&target).map_or(0, |m| m.len());
     Ok(PgsOut {
         path: target.display().to_string(),

@@ -22,7 +22,8 @@ pub(crate) fn images_from_vobsub(
     // ไม่มี .idx หรือ .idx ไม่มีเวลา ใช้เวลาจากในไฟล์ .sub (BUGS ข้อ 326.4)
     let file = crate::subtitle::vobsub::idx_or_sub(&idx, &data, |t| decode_text(t).0);
     let t0 = std::time::Instant::now();
-    let shows = crate::subtitle::vobsub::read(&file, &data, 0, &|p| on(80.0 + p * 0.05));
+    let got = crate::subtitle::vobsub::read(&file, &data, 0, &|p| on(80.0 + p * 0.05));
+    let shows = got.shows;
     if shows.is_empty() {
         return Err("อ่านภาพในซับ VobSub ไม่ได้สักภาพ ไฟล์ .sub อาจไม่ตรงกับไฟล์ .idx".into());
     }
@@ -35,8 +36,24 @@ pub(crate) fn images_from_vobsub(
         t1,
         t0.elapsed() - t1
     );
+    if got.broken > 0 {
+        std::fs::write(dir.join(BROKEN), got.broken.to_string()).map_err(|e| e.to_string())?;
+    }
     out.map(Some)
 }
+
+/// จำนวนภาพที่อ่านไม่ได้ เก็บข้างรายการภาพ
+const BROKEN: &str = "broken.txt";
+
+/// ซับที่ถอดไว้แล้วขาดไปกี่ภาพ · ไฟล์ขาดท้ายเดิมขึ้นเหมือนครบ (BUGS ข้อ 1526)
+pub fn broken_of(work: &Path, path: &Path, ff: u64) -> usize {
+    let dir = work.join(format!("subimg-v3-{}", cache_key(path, ff)));
+    let said = std::fs::read_to_string(dir.join(BROKEN)).ok();
+    said.and_then(|n| n.trim().parse().ok()).unwrap_or(0)
+}
+
+/// จำนวนภาพต่อชุดที่เขียนลงดิสก์
+const AT_ONCE: usize = 64;
 
 /// เก็บภาพของ VobSub ทีละภาพเป็น c000001.png · ภาพที่ครอปด้วยสีจากจานสีแล้วว่างตัดทิ้ง (ลำดับภาพจึงตรงกันทุกครั้ง)
 /// custom สีสี่ช่องที่ผู้ใช้เลือก (พื้น ตัว เน้น 1 เน้น 2) วาดใหม่จากข้อมูลดิบ ครอปแล้วว่างใช้ทั้งกรอบ · only เก็บเฉพาะภาพลำดับนั้น ไม่เขียนไฟล์
@@ -48,22 +65,27 @@ pub(crate) fn save_vob_shows(
     on: &dyn Fn(f64),
 ) -> Result<Vec<SubImg>, String> {
     let mut out = Vec::with_capacity(shows.len());
-    let mut pics = Vec::with_capacity(shows.len());
+    // เขียนเป็นชุด ภาพที่วาดแล้วอยู่ในแรมไม่เกินชุดเดียว
+    let mut pics = Vec::with_capacity(AT_ONCE);
     let mut n = 0usize;
-    for s in shows {
-        let Some((at0, img0)) = crop_ink(&s.img, s.at, s.canvas) else {
+    for (k, s) in shows.iter().enumerate() {
+        if pics.len() >= AT_ONCE {
+            save_pngs(std::mem::take(&mut pics), &|_| {})?;
+            on(k as f64 / shows.len() as f64);
+        }
+        let Some((at0, img0)) = crop_ink(&s.picture(None), s.at, s.canvas) else {
             continue;
         };
         n += 1;
         if only.is_some_and(|k| k != n) {
             continue;
         }
-        let (at, img) = match (custom, crate::subtitle::vobsub::parse_spu(&s.spu)) {
-            (Some(c), Some(spu)) => {
-                let full = crate::subtitle::vobsub::render(&s.spu, &spu, c);
+        let (at, img) = match custom {
+            Some(_) => {
+                let full = s.picture(custom);
                 crop_ink(&full, s.at, s.canvas).unwrap_or((s.at, full))
             }
-            _ => (at0, img0),
+            None => (at0, img0),
         };
         let f = dir.join(format!("c{n:06}.png"));
         let r = |v: f64| (v * 1000.0).round() / 1000.0;
@@ -84,7 +106,8 @@ pub(crate) fn save_vob_shows(
             pics.push((f, img));
         }
     }
-    save_pngs(pics, on)?;
+    save_pngs(pics, &|_| {})?;
+    on(1.0);
     Ok(out)
 }
 
@@ -108,7 +131,7 @@ pub(crate) fn vob_shows(
 ) -> Result<Vec<crate::subtitle::vobsub::VobShow>, String> {
     let data = std::fs::read(sub).map_err(|e| format!("อ่านไฟล์ .sub ไม่ได้ {e}"))?;
     let file = crate::subtitle::vobsub::idx_or_sub(idx, &data, |t| decode_text(t).0);
-    Ok(crate::subtitle::vobsub::read(&file, &data, 0, &|_| {}))
+    Ok(crate::subtitle::vobsub::read(&file, &data, 0, &|_| {}).shows)
 }
 
 /// วาดภาพทั้งไฟล์ของ VobSub ใหม่ด้วยสีที่เลือก (None กลับไปใช้จานสีของไฟล์) เขียนทับภาพชั่วคราวกับรายการภาพ · ตาม PickVobSubColors แล้ว RefreshOcrSubtitleItemBitmaps

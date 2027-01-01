@@ -199,7 +199,9 @@ fn drawn(
         return Ok(None);
     };
     put(scratch, BURN, &page)?;
-    let fonts = crate::subtitle::subshot::movie_fonts(cx.tools, cx.work, Path::new(&v.src.path));
+    let film = Path::new(&v.src.path);
+    let fonts = crate::subtitle::subshot::paint_fonts(cx.tools, cx.work, Some(film), Some(film))
+        .map_err(bad)?;
     Ok(Some(DrawnSubs {
         file: BURN.into(),
         fonts: fonts.map(|f| f.to_string_lossy().into()),

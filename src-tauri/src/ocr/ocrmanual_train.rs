@@ -1,6 +1,7 @@
 //! ฝึกฐาน OCR จากฟอนต์ ดูตัวอย่างก่อนฝึก และย่อฐานให้เล็กลง พร้อมตัวกันฐานที่ถูกแก้ระหว่างทำงาน
 //! แยกจาก ocrmanual.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R2 (BUGS ข้อ 977.2) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
+use std::path::Path;
 
 // ---------------------------------------------------------------- ฝึกจากฟอนต์ ย่อฐาน
 
@@ -42,6 +43,24 @@ pub struct TrainDone {
     pub skipped: usize,
     pub total: usize,
     pub stopped: bool,
+    /// ฟอนต์ที่ไม่มีอักษรไทย ไม่ได้ใช้ฝึก
+    pub no_thai: Vec<String>,
+}
+
+/// แยกฟอนต์ที่มีอักษรไทยกับไม่มี · ตัววาดหาฟอนต์อื่นมาแทนเองเงียบ ๆ ฐานที่ได้ไม่ตรงกับฟอนต์ที่เลือก (BUGS ข้อ 1526)
+pub(super) fn with_thai(fonts: &[String]) -> (Vec<String>, Vec<String>) {
+    use crate::subtitle::fonts::{FontWant, find_styled, font_has};
+    fonts.iter().cloned().partition(|name| {
+        let want = FontWant {
+            name: name.clone(),
+            bold: false,
+            italic: false,
+        };
+        let hits = find_styled(Path::new(""), &[want]);
+        // หาไฟล์ไม่เจอตัดสินไม่ได้ ให้ฝึกตามที่เลือก
+        let file = hits.into_iter().find_map(|h| h.file);
+        file.is_none_or(|f| font_has(Path::new(&f), 'ก'))
+    })
 }
 
 /// ขนาดฟอนต์จากข้อความ "30, 40" · 10 ถึง 200 ไม่ซ้ำ · ตาม ParseFontSizes
@@ -73,6 +92,18 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
     if r.sizes.is_empty() {
         return Err("ใส่ขนาดฟอนต์ 10 ถึง 200 อย่างน้อยหนึ่งขนาด คั่นด้วยจุลภาค".into());
     }
+    let thai = |c: char| ('\u{e01}'..='\u{e5b}').contains(&c);
+    let (fonts, no_thai) = if r.kind == "own" || r.chars.chars().any(thai) {
+        with_thai(&r.fonts)
+    } else {
+        (r.fonts.clone(), vec![])
+    };
+    if fonts.is_empty() {
+        return Err(format!(
+            "ฟอนต์ที่เลือกไม่มีอักษรไทย {} เลือกฟอนต์ไทย เช่น Tahoma หรือ Leelawadee UI",
+            no_thai.join(" ")
+        ));
+    }
     let (_, user) = db_paths(d, &r.kind, name);
     if user.is_file() && !r.overwrite && r.base != name {
         return Err(format!("มีฐานชื่อ {name} อยู่แล้ว"));
@@ -89,12 +120,11 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
     if r.kind == "own" {
         // ตัวปกติฝึกทุกครั้ง หนากับเอียงเพิ่มตามสวิตช์ แบบเดียวกับทาง nOCR (BUGS ข้อ 1525)
         let styles = crate::ocr::nocr_train::styles(r.bold, r.italic);
-        let steps = (r.fonts.len() * r.sizes.len() * styles.len()).max(1);
+        let steps = (fonts.len() * r.sizes.len() * styles.len()).max(1);
         let mut rng = crate::ocr::nocr_lines::Rng::from_time();
         let mut done = 0;
         'outer: for size in &r.sizes {
-            for (font, &(bold, italic)) in r
-                .fonts
+            for (font, &(bold, italic)) in fonts
                 .iter()
                 .flat_map(|f| styles.iter().map(move |s| (f, s)))
             {
@@ -136,14 +166,14 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
                 .split(' ')
                 .filter(|m| m.trim().chars().count() > 1)
                 .count();
-        let total = (per * r.fonts.len() * r.sizes.len()).max(1);
+        let total = (per * fonts.len() * r.sizes.len()).max(1);
         let step = std::cell::Cell::new(0usize);
         for size in &r.sizes {
             if stop() {
                 break;
             }
             let o = crate::ocr::nocr_train::TrainOpts {
-                fonts: r.fonts.clone(),
+                fonts: fonts.clone(),
                 size: *size,
                 bold: r.bold,
                 italic: r.italic,
@@ -171,7 +201,7 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
         }
     }
     ensure_parent(&user)?;
-    db.save()?;
+    db.save_whole()?;
     forget_db(&r.kind, name);
     Ok(TrainDone {
         name: name.into(),
@@ -179,6 +209,7 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
         skipped,
         total: db.total(),
         stopped: stop(),
+        no_thai,
     })
 }
 

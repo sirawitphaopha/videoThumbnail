@@ -6,6 +6,8 @@
 pub struct TessOut {
     pub text: String,
     pub conf: f32,
+    /// บรรทัดที่มีหมึกแต่อ่านได้ว่าง นับเฉพาะตอนอ่านทีละบรรทัด
+    pub blank: usize,
 }
 
 /// อักษรที่ไม่เว้นวรรคระหว่างคำ ไทย คานะ คันจิ ฮันกึล และเครื่องหมายเต็มความกว้าง
@@ -102,5 +104,6 @@ pub fn parse_hocr(html: &str) -> TessOut {
     TessOut {
         text: t.trim().to_string(),
         conf,
+        blank: 0,
     }
 }

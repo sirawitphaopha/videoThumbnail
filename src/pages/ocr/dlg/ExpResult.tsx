@@ -16,6 +16,7 @@ export function ExpResult({ pg }: { pg: ExportDialogPg }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <b>{`ส่งออกแล้ว ${run.lines.toLocaleString("en-US")} แถว`}</b>
             <Phr>{nameOf(run.path)}</Phr>
+            {run.badChar && <Phr>{`รหัสที่เลือกเก็บตัว ${run.badChar} ไม่ได้ จึงบันทึกเป็น UTF-8`}</Phr>}
             <div className="minirow">
               <button
                 type="button"

@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { isImgCancelled, subApi, type SubImg, type SubImgTime } from "../../lib/api";
 
-type Page = { first: number; per: number; total: number; items: SubImg[] };
+type Page = { first: number; per: number; total: number; items: SubImg[]; broken: number };
 /** at คือหน้าที่ผิดพลาด เปลี่ยนหน้าแล้วข้อความหายเอง · null คือกดยกเลิก ค้างไว้จนกดเปิดใหม่ */
 type Fail = { file: string; at: string | null; text: string };
 

@@ -162,13 +162,13 @@ export const subApi = {
     call<number[]>("sub_wave", { movie, stream, t0, t1, cols }),
   images: (path: string, ff: number, page: number, per: number) =>
     memo(`${path}|${ff}|img|${page}|${per}`, () =>
-      call<{ total: number; items: SubImg[] }>("sub_images", { path, ff, page, per }),
+      call<{ total: number; items: SubImg[]; broken: number }>("sub_images", { path, ff, page, per }),
     ),
   imageTimes: (path: string, ff: number) =>
     memo(`${path}|${ff}|times`, () => call<SubImgTime[]>("sub_image_times", { path, ff })),
   /** ผลของ images กับ imageTimes ที่ได้แล้ว อ่านทันทีไม่รอ (BUGS ข้อ 346.1) · ยังไม่มีคืน undefined */
   peekImages: (path: string, ff: number, page: number, per: number) =>
-    peekSub<{ total: number; items: SubImg[] }>(`${path}|${ff}|img|${page}|${per}`),
+    peekSub<{ total: number; items: SubImg[]; broken: number }>(`${path}|${ff}|img|${page}|${per}`),
   peekImageTimes: (path: string, ff: number) => peekSub<SubImgTime[]>(`${path}|${ff}|times`),
   /** ยกเลิกการเปิดซับรูปที่ค้างอยู่ คำสั่งที่รอตอบว่า IMG_CANCELLED (BUGS ข้อ 162.8) · หยุดเฉพาะไฟล์กับแทร็กนี้ ไม่กระทบหน้าอื่น (AUDIT-2026-12-12 ข้อ 22) */
   cancelImages: (path: string, ff: number) => call<void>("sub_images_cancel", { path, ff }),

@@ -125,6 +125,63 @@ pub(super) fn names_inner(path: &Path) -> Option<Vec<String>> {
     Some(out)
 }
 
+/// ไฟล์ฟอนต์นี้มีรูปของตัวอักษรนี้ไหม · อ่านตาราง cmap แบบ 4 กับ 12 ที่ฟอนต์ของ Windows ใช้ อ่านไม่ได้ถือว่าไม่มี
+pub fn font_has(path: &Path, c: char) -> bool {
+    has_inner(path, c as u32).unwrap_or(false)
+}
+
+fn has_inner(path: &Path, c: u32) -> Option<bool> {
+    let mut f = File::open(path).ok()?;
+    let head = read_at(&mut f, 0, 16)?;
+    let off = if &head[0..4] == b"ttcf" {
+        u32be(&head, 12)
+    } else {
+        0
+    };
+    let num = u16be(&read_at(&mut f, off, 12)?, 4).min(128);
+    let recs = read_at(&mut f, off + 12, 16 * num)?;
+    let at = (0..num)
+        .map(|i| i * 16)
+        .find(|&r| &recs[r..r + 4] == b"cmap")?;
+    let len = (u32be(&recs, at + 12) as usize).min(4 << 20);
+    let t = read_at(&mut f, u32be(&recs, at + 8), len)?;
+    let word = |i: usize| {
+        t.get(i..i + 2)
+            .map(|b| u32::from(u16::from_be_bytes([b[0], b[1]])))
+    };
+    let long = |i: usize| Some((word(i)? << 16) | word(i + 2)?);
+    for k in 0..word(2)? as usize {
+        let sub = long(4 + 8 * k + 4)? as usize;
+        let found = match word(sub)? {
+            4 => {
+                let n = word(sub + 6)? as usize;
+                // ช่วงท้าย ช่วงต้น ค่าเลื่อน และที่อยู่รูป อย่างละ n ไบต์
+                (0..n / 2).find_map(|i| {
+                    let (end, start) = (word(sub + 14 + 2 * i)?, word(sub + 16 + n + 2 * i)?);
+                    (start..=end).contains(&c).then(|| {
+                        let delta = word(sub + 16 + 2 * n + 2 * i)?;
+                        let at = sub + 16 + 3 * n + 2 * i;
+                        let glyph = match word(at)? {
+                            0 => c + delta,
+                            r => word(at + r as usize + 2 * (c - start) as usize)?,
+                        };
+                        Some(glyph & 0xFFFF != 0)
+                    })?
+                })
+            }
+            12 => (0..long(sub + 12)? as usize).find_map(|i| {
+                let g = sub + 16 + 12 * i;
+                (long(g)?..=long(g + 4)?).contains(&c).then_some(true)
+            }),
+            _ => None,
+        };
+        if found == Some(true) {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
+
 /// ฟอนต์ทุกตัวในไฟล์ พร้อมน้ำหนักกับความเอียง · อ่านไม่ได้ = ว่าง
 pub fn font_faces(path: &Path) -> Vec<Face> {
     faces_inner(path).unwrap_or_default()

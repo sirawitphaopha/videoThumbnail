@@ -189,13 +189,13 @@ pub fn ocr_suggest(word: &str) -> Result<Vec<String>, String> {
 }
 
 /// ชื่อเดียวกันเขียนสองแบบ ดูทั้งไฟล์ · หน้าจอเรียกหลังอ่านครบหรือหลังแก้ข้อความ
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_names(lines: Vec<String>) -> Vec<Vec<Reason>> {
     crate::ocr::suspect::name_variants(&lines)
 }
 
 /// รายชื่อฐานที่มี
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_dbs(app: tauri::AppHandle) -> Result<DbList, String> {
     Ok(db_list(&Dirs::of(&app)?))
 }
@@ -292,7 +292,7 @@ pub async fn ocr_prep_preview(index: usize, prep: Prep) -> Result<String, String
 }
 
 /// โมเดล PaddleOCR ที่แนบมา (ชื่อโฟลเดอร์ที่มี inference.onnx)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ocr_paddle_models(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     Ok(crate::ocr::paddle::models(&Dirs::of(&app)?.ocr))
 }

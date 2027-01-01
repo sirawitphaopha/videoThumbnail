@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AvTrack } from "../../lib/avJob";
 import { ocrElapsed, rowReasons, useOcrJob } from "../../lib/ocrJob";
 import { loadPaddleLangs, usePaddleLangs } from "../../lib/paddleLangs";
+import { brokenOf, checkSay } from "../../lib/ocr/broken";
 import { expRows, loadExpFormats } from "./dlg/expShared";
 import { hasTop, useSubImgs } from "./images";
 import { storedVobColors } from "./OcrVobColorDialog";
@@ -121,11 +122,13 @@ export function useOcrBase({ track, movie, onEdit, blank = false }: OcrPageProps
   const ms = ocrElapsed();
   const pct = job.runIds.length ? Math.round((job.runDone / job.runIds.length) * 100) : 0;
   const eta = job.runDone > 0 ? (ms / job.runDone) * (job.runIds.length - job.runDone) : null;
+  const broken = brokenOf(rows);
   const sum = useMemo(() => {
     if (!allDone) return null;
-    return `อ่านครบ ${total.toLocaleString("en-US")} ภาพแล้ว ${flagged ? `มี ${flagged.toLocaleString("en-US")} ภาพที่ควรตรวจ` : "ไม่มีภาพที่ควรตรวจ"}${tops ? ` และ ${tops.toLocaleString("en-US")} ภาพที่ซับอยู่บนจอ` : ""}`;
-  }, [allDone, total, flagged, tops]);
+    return `อ่านครบ ${total.toLocaleString("en-US")} ภาพแล้ว ${checkSay(flagged, broken)}${tops ? ` และ ${tops.toLocaleString("en-US")} ภาพที่ซับอยู่บนจอ` : ""}`;
+  }, [allDone, total, flagged, tops, broken]);
   return {
+    broken,
     sel,
     rows,
     setSel,

@@ -212,3 +212,36 @@ fn html_index() {
     assert!(save_html(&files, &texts[..1], &dir, "x.sup", &|_| {}).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// รหัสไทยเก็บโน้ตเพลงกับอักษรญี่ปุ่นไม่ได้ ทุกชนิดเปลี่ยนเป็น UTF-8 แล้วบอก ไม่กลายเป็นเครื่องหมายคำถาม (BUGS ข้อ 1526)
+#[test]
+fn letters_the_encoding_cannot_keep_are_told_in_every_format() {
+    let tools = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
+    let t = crate::app::testkit::TempDir::new("ocrexp-tis");
+    for (fmt, name) in [(SRT, "a.srt"), ("WebVTT", "a.vtt")] {
+        let mut r = req(vec![row(1.0, Some(2.0), "♪ เพลง 東京", &[2])], fmt, "tag");
+        r.enc = "tis".into();
+        let out = export(&tools, t.path(), &r, &t.path().join(name)).unwrap();
+        assert_eq!(out.bad_char.as_deref(), Some("♪"), "{fmt}");
+        let text = std::fs::read(&out.path).unwrap();
+        assert!(
+            String::from_utf8_lossy(&text).contains("♪ เพลง 東京"),
+            "{fmt}"
+        );
+    }
+    let mut r = req(vec![row(1.0, Some(2.0), "ไทยล้วน", &[2])], "WebVTT", "tag");
+    r.enc = "tis".into();
+    let out = export(&tools, t.path(), &r, &t.path().join("b.vtt")).unwrap();
+    assert_eq!(out.bad_char, None);
+}
+
+/// ภาพคัดลอกไม่ได้ เช่น ไดรฟ์เต็ม หยุดแล้วบอก ไม่เหลือโฟลเดอร์ที่ภาพขาด (BUGS ข้อ 1526)
+#[test]
+fn a_picture_that_cannot_be_copied_stops_the_export() {
+    let t = crate::app::testkit::TempDir::new("ocrhtml-lost");
+    let gone = t.path().join("หายไป.png");
+    let files = vec![(gone, 1.0, Some(2.0), 4, 3)];
+    let why = save_html(&files, &["ก".into()], t.path(), "ซับ.sup", &|_| {}).unwrap_err();
+    assert!(why.contains("ภาพ 1 จาก 1"), "{why}");
+    assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 0);
+}

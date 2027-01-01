@@ -88,3 +88,20 @@ fn a_broken_file_is_no_work_and_old_work_is_dropped() {
     std::fs::write(&file, half).unwrap();
     assert!(load(&dir, &last, 0).is_empty());
 }
+
+/// ไฟดับตอนเขียน ไฟล์หลักว่างหรือหายไป ยังได้งานของรอบก่อน (BUGS ข้อ 1526)
+#[test]
+fn power_loss_falls_back_to_the_previous_save() {
+    let t = TempDir::new("ocr-work-power");
+    let (dir, film) = (t.path().join("work"), put(&t, "หนัง.mkv", b"one"));
+    save(&dir, &film, 3, "1").unwrap();
+    save(&dir, &film, 3, "2").unwrap();
+    assert_eq!(load(&dir, &film, 3), ["2"]);
+    let main = slot(&dir, &film, 3);
+    std::fs::write(&main, [0u8; 64]).unwrap();
+    assert_eq!(load(&dir, &film, 3), ["1"]);
+    std::fs::remove_file(&main).unwrap();
+    assert_eq!(load(&dir, &film, 3), ["1"]);
+    save(&dir, &film, 3, "3").unwrap();
+    assert_eq!(load(&dir, &film, 3), ["3"]);
+}

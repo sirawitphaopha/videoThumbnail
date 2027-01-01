@@ -32,16 +32,16 @@ pub(super) fn run(
     let mut err = child.stderr.take().ok_or("อ่านผลของตัวแปลงไม่ได้")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     let reader = std::thread::spawn(move || {
-        for l in BufReader::new(out).lines().map_while(Result::ok) {
+        for l in crate::subtitle::vobsub::lossy_lines(out) {
             if tx.send(l).is_err() {
                 break;
             }
         }
     });
     let err_reader = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = err.read_to_string(&mut s);
-        s
+        let mut s = vec![];
+        let _ = err.read_to_end(&mut s);
+        String::from_utf8_lossy(&s).into_owned()
     });
     let started = std::time::Instant::now();
     let mut log: Vec<String> = vec![];

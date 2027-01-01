@@ -197,6 +197,12 @@ impl NOcrReader {
                 i += 1;
                 continue;
             }
+            // คำตอบใช้ครั้งเดียวมาก่อนฐาน ชิ้นที่รวมเข้าตัวก่อนหน้าใส่ข้อความว่างไว้ ไม่ให้ฐานอ่านซ้ำต่อท้าย (BUGS ข้อ 1526)
+            if let Some(t) = run_once.get(&i) {
+                hits.push(Hit::text(t, Some(i)));
+                i += 1;
+                continue;
+            }
             let m = db.get_match(
                 &parent,
                 &letters,
@@ -222,11 +228,6 @@ impl NOcrReader {
                     if skip.contains(&i) {
                         hits.push(Hit::text("*", Some(i)));
                         unknown += 1;
-                        i += 1;
-                        continue;
-                    }
-                    if let Some(t) = run_once.get(&i) {
-                        hits.push(Hit::text(t, Some(i)));
                         i += 1;
                         continue;
                     }

@@ -612,3 +612,29 @@ fn a_target_name_near_the_limit_still_converts() {
     }
     let _ = std::fs::remove_dir_all(&w);
 }
+
+/// แก้ไฟล์ซับแล้วเปิดดูใหม่ต้องไม่เห็นภาพของไฟล์เก่า · VobSub ภาพอยู่ใน .sub (BUGS ข้อ 1526)
+#[test]
+fn a_changed_source_gets_new_pictures() {
+    let t = crate::app::testkit::TempDir::new("imgconv-key");
+    let idx = t.path().join("a.idx");
+    std::fs::write(&idx, "1").unwrap();
+    std::fs::write(t.path().join("a.sub"), "1").unwrap();
+    let key = || super::preview::source_key(&req(&idx, "idx", &t.path().join("b.sup")));
+    let first = key();
+    assert_eq!(first, key());
+    std::fs::write(t.path().join("a.sub"), "22").unwrap();
+    assert_ne!(first, key());
+}
+
+/// กดหยุดตอนกำลังดึงซับออกจากหนัง ต้องหยุดทันที ไม่รอจนอ่านหนังจบ
+#[test]
+fn pulling_from_a_film_can_be_stopped() {
+    let t = crate::app::testkit::TempDir::new("imgconv-stop");
+    let film = crate::app::testkit::movie(t.path(), "หนัง.mkv");
+    let mut r = req(&film, "sup", &t.path().join("b.sup"));
+    r.in_movie = true;
+    (r.tid, r.ff) = (2, 2);
+    let why = input_file(&tools(), t.path(), &r, &|| true).err();
+    assert_eq!(why.as_deref(), Some("stopped"));
+}

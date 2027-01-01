@@ -271,7 +271,7 @@ fn replace_keeps_ietf_flags_and_new_fonts() {
     let i = doc.events.iter().position(|e| !e.comment).unwrap();
     doc.events[i].text = format!("{{\\fnCourier New}}{}", doc.events[i].text);
     let text = crate::subtitle::subdoc::render(&doc);
-    let miss = missing_fonts(&tl, &dir.0, &movie, &text);
+    let miss = missing_fonts(&tl, &dir.0, &movie, &text).unwrap();
     let courier = miss
         .iter()
         .find(|f| f.name == "Courier New")
@@ -345,7 +345,7 @@ fn replace_keeps_ietf_flags_and_new_fonts() {
         "ฝังฟอนต์ {fname} แล้ว ไฟล์แนบ {names:?}"
     );
     // ซ้ำอีกรอบ ฟอนต์ที่ฝังแล้วไม่ขึ้นว่าขาด
-    let again = missing_fonts(&tl, &dir.0, &out, &text);
+    let again = missing_fonts(&tl, &dir.0, &out, &text).unwrap();
     assert!(again.iter().all(|f| f.name != "Courier New"), "{again:?}");
 }
 

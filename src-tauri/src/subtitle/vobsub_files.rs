@@ -67,6 +67,16 @@ pub fn img_stopped() -> bool {
     crate::subtitle::imgstop::stopped()
 }
 
+/// ทีละบรรทัดโดยไม่หยุดเมื่อเจอไบต์ที่ไม่ใช่ UTF-8
+pub(crate) fn lossy_lines(out: impl std::io::Read) -> impl Iterator<Item = String> {
+    let lines = BufReader::new(out).split(b'\n').map_while(Result::ok);
+    lines.map(|l| {
+        String::from_utf8_lossy(&l)
+            .trim_end_matches('\r')
+            .to_string()
+    })
+}
+
 /// รันเครื่องมือแล้วอ่านความคืบหน้าทีละบรรทัด · mkvextract แบบ --gui-mode บอก #GUI#progress N%
 /// ffmpeg แบบ -progress pipe:1 บอก out_time_us เทียบกับความยาวไฟล์ · คืนบรรทัดผิดพลาดท้าย ๆ ไว้บอกสาเหตุ
 pub(crate) fn run_progress(
@@ -86,13 +96,14 @@ pub(crate) fn run_progress(
     let err = child.stderr.take().ok_or("อ่านผลของเครื่องมือไม่ได้")?;
     let out = child.stdout.take().ok_or("อ่านผลของเครื่องมือไม่ได้")?;
     let err_t = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = std::io::Read::read_to_string(&mut BufReader::new(err), &mut s);
-        s
+        // ชื่อเรื่องในไฟล์เก่าเป็นรหัสไทยหรือญี่ปุ่นแบบเก่าได้ อ่านเป็นไบต์ ไม่งั้นข้อความทั้งก้อนหาย (BUGS ข้อ 1526)
+        let mut s = vec![];
+        let _ = std::io::Read::read_to_end(&mut BufReader::new(err), &mut s);
+        String::from_utf8_lossy(&s).into_owned()
     });
     let mut tail: Vec<String> = Vec::new();
     // ffmpeg แบบ -progress กับ mkvextract แบบ --gui-mode พิมพ์บรรทัดความคืบหน้าทุกครึ่งวินาทีโดยประมาณ จึงเช็กตัวหยุดทุกบรรทัดได้ทัน
-    for l in BufReader::new(out).lines().map_while(Result::ok) {
+    for l in lossy_lines(out) {
         if img_stopped() {
             let _ = child.kill();
             let _ = child.wait();

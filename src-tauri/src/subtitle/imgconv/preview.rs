@@ -112,7 +112,7 @@ fn preview_one(
     {
         return Ok(None);
     }
-    let src = sup_source(tools, work, req)?;
+    let src = sup_source(tools, work, req, cancel)?;
     if !src
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("sup"))
@@ -142,7 +142,7 @@ fn preview_one(
         let mut r = req.clone();
         r.target = format!("x.{kind}");
         // v2 เลือกภาพจากเวลา ผลของรุ่นแรกที่นับชุดแสดงผิดใช้ไม่ได้
-        let s = format!("v2|{r:?}|{}|{i}", src.display());
+        let s = format!("v2|{r:?}|{}|{i}", source_key(req));
         let mut h: u64 = 0xcbf29ce484222325;
         for b in s.bytes() {
             h ^= b as u64;
@@ -274,6 +274,14 @@ pub fn preview(
     preview_full(tools, work, req, index, cancel)
 }
 
+/// ไฟล์ต้นทางพร้อมขนาดกับเวลาแก้ · แก้ไฟล์ซับแล้วเปิดดูใหม่ต้องไม่เห็นภาพเก่า (BUGS ข้อ 1526)
+pub(super) fn source_key(req: &ImgReq) -> String {
+    let src = Path::new(&req.src);
+    // VobSub ภาพอยู่ใน .sub คู่กัน
+    let pair = crate::subtitle::subs::cache_key(&src.with_extension("sub"), req.ff);
+    format!("{}|{pair}", crate::subtitle::subs::cache_key(src, req.ff))
+}
+
 /// ภาพตัวอย่างแบบแปลงทั้งไฟล์แล้วแปลงกลับเป็น BDN (ทางเดิม) เก็บผลไว้ เปลี่ยนภาพที่ดูไม่ต้องแปลงใหม่
 pub(crate) fn preview_full(
     tools: &Path,
@@ -287,7 +295,7 @@ pub(crate) fn preview_full(
     let key = {
         let mut r = req.clone();
         r.target = format!("x.{kind}");
-        let s = format!("{r:?}");
+        let s = format!("{r:?}|{}", source_key(req));
         let mut h: u64 = 0xcbf29ce484222325;
         for b in s.bytes() {
             h ^= b as u64;
@@ -301,7 +309,7 @@ pub(crate) fn preview_full(
     if !dir.join(".ok").exists() {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("bdn")).map_err(|e| e.to_string())?;
-        let (input, _in_dir) = input_file(tools, work, req)?;
+        let (input, _in_dir) = input_file(tools, work, req, cancel)?;
         let cfg = work.join("bdsup2sub-cfg");
         let _ = std::fs::create_dir_all(&cfg);
         let out = dir.join(format!("t.{kind}"));

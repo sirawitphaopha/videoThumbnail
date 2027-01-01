@@ -1,5 +1,5 @@
 /* ฝั่งขวาของหน้าต่างฝึกจากฟอนต์ (แยกจาก OcrTrainDialog.tsx BUGS ข้อ 1194) */
-import { PRESET, type TrainDialogPg } from "./useTrain";
+import { PRESET, PRESET_THAI, type TrainDialogPg } from "./useTrain";
 import ThaiInput from "../../../components/ThaiInput";
 import { CardIcon, Phr } from "../../../components/ui";
 
@@ -36,7 +36,12 @@ export function TrainFonts({ pg }: { pg: TrainDialogPg }) {
           title={busy ? "กำลังฝึก หยุดฝึกก่อนจึงจะเปลี่ยนได้" : "ติ๊กฟอนต์ที่ซับมักใช้ซึ่งมีในเครื่องนี้"}
           onClick={() => {
             if (busy) return;
-            setS({ ...s, fonts: fontsAll.filter((f) => PRESET.some((p) => p.toLowerCase() === f.toLowerCase())) });
+            setS({
+              ...s,
+              fonts: fontsAll.filter((f) =>
+                (pg.own ? PRESET_THAI : PRESET).some((p) => p.toLowerCase() === f.toLowerCase()),
+              ),
+            });
             setQ("");
           }}
           data-train-preset
@@ -77,6 +82,7 @@ export function TrainFonts({ pg }: { pg: TrainDialogPg }) {
         <div className="stat ok" data-train-done>
           <CardIcon kind="ok" />
           <Phr>{`${done.stopped ? "หยุดแล้ว " : ""}บันทึกฐาน ${done.name} แล้ว เพิ่ม ${done.learned} ตัว ข้าม ${done.skipped} ตัว ฐานมี ${done.total} รูปแบบ`}</Phr>
+          {done.noThai.length > 0 && <Phr>{`ไม่ได้ใช้ ${done.noThai.join(" ")} เพราะฟอนต์นี้ไม่มีอักษรไทย`}</Phr>}
         </div>
       )}
       {err && (

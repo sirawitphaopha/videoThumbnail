@@ -190,6 +190,8 @@ pub struct ExpOut {
     pub path: String,
     pub lines: usize,
     pub bytes: u64,
+    /// ตัวอักษรที่รหัสที่เลือกเก็บไม่ได้ จึงเขียนเป็น UTF-8 แทน
+    pub bad_char: Option<String>,
 }
 
 /// เขียนไฟล์ส่งออก · ไฟล์ชื่อนี้มีอยู่แล้วคืน Err("exists") ไม่เขียนทับ
@@ -208,8 +210,20 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
             path: saved.path,
             lines,
             bytes: std::fs::metadata(target).map_or(0, |m| m.len()),
+            bad_char: saved.bad_char,
         });
     }
+    // SeConv แทนตัวที่รหัสเก็บไม่ได้ด้วยเครื่องหมายคำถาม ตรวจก่อนแล้วใช้ UTF-8 แบบเดียวกับ SRT (BUGS ข้อ 1526)
+    let bad_char = subdoc::to_bytes(&SubDoc {
+        enc: enc_of(&req.enc),
+        ..doc.clone()
+    })
+    .2;
+    let enc = if bad_char.is_some() {
+        "utf8bom"
+    } else {
+        &req.enc
+    };
     let dir = work.join(format!("ocrexp-{}", crate::cover::poster_image::unique()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let input = dir.join("ocr.ass");
@@ -228,7 +242,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
         .0,
     )
     .map_err(|e| e.to_string())
-    .and_then(|_| seconv_to(tools, &input, &dir.join("out"), &name, &req.fmt, &req.enc))
+    .and_then(|_| seconv_to(tools, &input, &dir.join("out"), &name, &req.fmt, enc))
     .and_then(|p| {
         std::fs::copy(&p, &partial)
             .map(|_| ())
@@ -256,6 +270,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
         path: target.display().to_string(),
         lines,
         bytes: std::fs::metadata(target).map_or(0, |m| m.len()),
+        bad_char: bad_char.map(|c| c.to_string()),
     })
 }
 

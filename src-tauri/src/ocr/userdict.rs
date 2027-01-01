@@ -87,12 +87,7 @@ pub fn thai_entries(dir: &Path) -> Vec<String> {
 }
 
 fn write(file: &Path, doc: &str) -> Result<(), String> {
-    if let Some(d) = file.parent() {
-        std::fs::create_dir_all(d).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
-    }
-    let part = PathBuf::from(format!("{}.partial", file.display()));
-    std::fs::write(&part, doc).map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", file.display()))?;
-    crate::app::outfile::replace_often(&part, file)
+    crate::app::outfile::save_over(file, doc.as_bytes(), false)
 }
 
 /// ลบคำออกจากไฟล์ · คืนว่าเจอและลบไหม
@@ -196,12 +191,13 @@ fn dir_of(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(crate::ocr::ocrjob::Dirs::of(app)?.user.join("dict"))
 }
 
-#[tauri::command]
+// รันนอกเธรดหลักของหน้าต่าง ลบหรือแก้คำต้องรอล็อกของงานอ่าน OCR ทั้งภาพ (BUGS ข้อ 1526)
+#[tauri::command(async)]
 pub fn user_dict_list(app: tauri::AppHandle) -> Result<Vec<UserDictFile>, String> {
     Ok(list_in(&dir_of(&app)?))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn user_dict_remove(app: tauri::AppHandle, file: &str, entry: &str) -> Result<bool, String> {
     let r = remove_in(&dir_of(&app)?, file, entry)?;
     // งาน OCR ที่เปิดอยู่โหลดพจนานุกรมใหม่ (AUDIT-2026-12-12 ข้อ 26)
@@ -210,7 +206,7 @@ pub fn user_dict_remove(app: tauri::AppHandle, file: &str, entry: &str) -> Resul
 }
 
 /// แก้คำ = ลบคำเดิมแล้วเพิ่มคำใหม่ · from ว่างคือเพิ่มอย่างเดียว
-#[tauri::command]
+#[tauri::command(async)]
 pub fn user_dict_set(
     app: tauri::AppHandle,
     file: &str,

@@ -630,3 +630,16 @@ fn one_bad_byte_does_not_change_the_whole_file() {
     assert_eq!(guess_charset(&old), "CP874");
     assert_eq!(guess_charset(b"caf\xe9 d\xe9j\xe0 vu"), "CP1252");
 }
+
+/// ไฟล์ที่ ffmpeg อ่านไม่จบ ไม่เก็บภาพครึ่งเดียวไว้ใช้ต่อ (BUGS ข้อ 1526)
+#[test]
+fn a_film_that_stops_halfway_keeps_no_pictures() {
+    let t = crate::app::testkit::TempDir::new("render-bad");
+    let (dir, raw) = (t.path().join("d"), t.path().join("d/raw"));
+    std::fs::create_dir_all(&raw).unwrap();
+    let bad = t.path().join("เสีย.mkv");
+    std::fs::write(&bad, b"not a film").unwrap();
+    let tools = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
+    let why = images_by_render(&tools, &dir, &raw, &bad, 0, &|_| {}).unwrap_err();
+    assert!(why.contains("ไม่จบ"), "{why}");
+}

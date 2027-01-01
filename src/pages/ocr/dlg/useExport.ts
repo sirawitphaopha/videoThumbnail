@@ -199,7 +199,7 @@ export function useExport(props: ExportDialogProps) {
     setRun({ s: "busy" });
     try {
       const r = await ocrApi.exportFile(req, to);
-      setRun({ s: "done", path: r.path, lines: r.lines });
+      setRun({ s: "done", path: r.path, lines: r.lines, badChar: r.badChar });
     } catch (e) {
       const m = String(e);
       setRun(m === "exists" ? { s: "exists", path: to } : { s: "failed", err: m });

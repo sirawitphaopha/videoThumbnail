@@ -105,6 +105,8 @@ impl OwnReader {
         for (li, line) in lines.iter().enumerate() {
             if li > 0 {
                 hits.push(Hit::text("\n", None));
+                // ชิ้นคั่นบรรทัด ขยายกรอบตอนสอนไม่ข้ามไปบรรทัดถัดไป
+                pieces.push(Piece::special("\n"));
             }
             let (h0, p0, u0) = (hits.len(), pieces.len(), unknown);
             for skew in [0.0f32, ITALIC_SKEW] {
@@ -125,6 +127,7 @@ impl OwnReader {
                 );
                 let start = pieces.len();
                 let lp = line_pieces(&l, line.y as i32);
+                let seq: Vec<usize> = lp.iter().map(|(_, bi)| *bi).collect();
                 let order: HashMap<usize, usize> = lp
                     .iter()
                     .enumerate()
@@ -137,20 +140,24 @@ impl OwnReader {
                     .map(|w| (l.span(&w[1]).0 - l.span(&w[0]).1) as f64 / l.body() as f64)
                     .collect();
                 let thr = space_threshold(&gaps);
+                // ชิ้นที่ใช้ไปแล้วกับตัวที่สอนแบบรวมหลายชิ้น
+                let mut used: HashSet<usize> = HashSet::new();
                 for (gi, g) in l.groups.iter().enumerate() {
+                    let of_group = || g.bases.iter().chain(&g.below).chain(&g.above);
+                    if of_group().all(|bi| used.contains(bi)) {
+                        continue;
+                    }
                     if gi > 0 && gaps[gi - 1] >= thr {
                         hits.push(Hit::text(" ", None));
                     }
                     // กลุ่มทั้งกลุ่มตรงกับตัวที่สอนเป็นกลุ่ม (ะ ทวิภาค i) ใช้ทั้งกลุ่ม · ไม่ตรง ลองตัวหลักกับก้อนล่าง (ญ ฐ ที่หางแยก) แล้วก้อนบนทีละก้อน
-                    let parts: Vec<usize> = g
-                        .bases
-                        .iter()
-                        .chain(&g.below)
-                        .chain(&g.above)
+                    let parts: Vec<usize> = of_group()
+                        .filter(|bi| !used.contains(bi))
                         .copied()
                         .collect();
+                    let answered = parts.iter().any(|bi| run_once.contains_key(&order[bi]));
                     let mut rest = parts.clone();
-                    if parts.len() > 1 {
+                    if parts.len() > 1 && !answered {
                         if let Some(c) = match_group(db, &l, &parts, o.max_wrong) {
                             hits.push(Hit {
                                 text: c.text,
@@ -160,7 +167,13 @@ impl OwnReader {
                             });
                             continue;
                         }
-                        let low: Vec<usize> = g.bases.iter().chain(&g.below).copied().collect();
+                        let low: Vec<usize> = g
+                            .bases
+                            .iter()
+                            .chain(&g.below)
+                            .filter(|bi| !used.contains(bi))
+                            .copied()
+                            .collect();
                         if low.len() > 1
                             && !g.above.is_empty()
                             && let Some(c) = match_group(db, &l, &low, o.max_wrong)
@@ -176,6 +189,25 @@ impl OwnReader {
                     }
                     for &bi in &rest {
                         let k = order[&bi];
+                        if used.contains(&bi) {
+                            continue;
+                        }
+                        // คำตอบใช้ครั้งเดียวมาก่อนฐาน
+                        if let Some(t) = run_once.get(&k) {
+                            hits.push(Hit::text(t, Some(k)));
+                            continue;
+                        }
+                        // ตัวที่สอนแบบรวมหลายชิ้นซึ่งผังแยกเป็นคนละกลุ่ม เช่น % หรือ … (BUGS ข้อ 1526)
+                        if let Some((c, n)) = match_wide(db, &l, &seq[k - start..], o.max_wrong) {
+                            used.extend(&seq[k - start..k - start + n]);
+                            hits.push(Hit {
+                                text: c.text,
+                                italic: c.italic,
+                                piece: Some(k),
+                                ..Default::default()
+                            });
+                            continue;
+                        }
                         let b = &l.blobs[bi];
                         let (mut m, _) = db.match_single(
                             &b.bmp,
@@ -231,20 +263,17 @@ impl OwnReader {
                                     });
                                 }
                             }
-                            None if o.teach && !skip.contains(&k) && !run_once.contains_key(&k) => {
+                            None if o.teach && !skip.contains(&k) => {
                                 return ReadOut::Teach {
                                     letter: k,
                                     parent,
                                     pieces,
                                 };
                             }
-                            None => match run_once.get(&k) {
-                                Some(t) => hits.push(Hit::text(t, Some(k))),
-                                None => {
-                                    hits.push(Hit::text("*", Some(k)));
-                                    unknown += 1;
-                                }
-                            },
+                            None => {
+                                hits.push(Hit::text("*", Some(k)));
+                                unknown += 1;
+                            }
                         }
                     }
                 }
@@ -372,6 +401,22 @@ fn union(l: &Layout, parts: &[usize]) -> (Bmp, i32) {
 }
 
 /// เทียบทั้งกลุ่มกับตัวที่สอนเป็นกลุ่ม (expand_count เท่าจำนวนก้อน) · สัดส่วนต่างไม่เกิน 25% ขนาดต่างไม่เกินสองเท่า ผิดไม่เกินงบ เลือกสัดส่วนจุดผิดต่ำสุด
+/// ชิ้นติดกันในบรรทัดเดียวกันตรงกับตัวที่สอนแบบรวมหลายชิ้นไหม · ลองเฉพาะจำนวนชิ้นที่ฐานมี มากชิ้นก่อน · คืนจำนวนชิ้นที่ใช้
+fn match_wide(db: &NOcrDb, l: &Layout, seq: &[usize], max_wrong: i32) -> Option<(NChar, usize)> {
+    let mut sizes: Vec<usize> = db
+        .expanded
+        .iter()
+        .filter_map(|c| usize::try_from(c.expand_count).ok())
+        .filter(|n| (2..=seq.len()).contains(n))
+        .collect();
+    sizes.sort_unstable();
+    sizes.dedup();
+    sizes
+        .into_iter()
+        .rev()
+        .find_map(|n| match_group(db, l, &seq[..n], max_wrong).map(|c| (c, n)))
+}
+
 fn match_group(db: &NOcrDb, l: &Layout, parts: &[usize], max_wrong: i32) -> Option<NChar> {
     let (im, _) = union(l, parts);
     let (w, h) = (im.width() as i32, im.height() as i32);

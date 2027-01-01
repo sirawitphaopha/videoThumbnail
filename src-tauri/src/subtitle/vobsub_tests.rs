@@ -136,7 +136,7 @@ fn real_vobsub_file() {
     let idx = parse_idx(&String::from_utf8_lossy(&std::fs::read(&p).unwrap()));
     let sub = std::fs::read(Path::new(&p).with_extension("sub")).unwrap();
     let t = std::time::Instant::now();
-    let shows = read(&idx, &sub, 0, &|_| {});
+    let shows = read(&idx, &sub, 0, &|_| {}).shows;
     let n = idx.langs[0].entries.len();
     eprintln!(
         "อ่าน {} จาก {} ภาพ ใน {:.2} วินาที · จอ {:?}",
@@ -146,15 +146,12 @@ fn real_vobsub_file() {
         idx.size
     );
     assert!(shows.len() + 5 >= n, "ภาพหายเกินห้าภาพ");
-    let vert = shows
-        .iter()
-        .filter(|s| s.img.height() > s.img.width())
-        .count();
+    let vert = shows.iter().filter(|s| s.size.1 > s.size.0).count();
     eprintln!("ภาพแนวตั้ง {vert}");
     if let Ok(out) = std::env::var("MOVIE_SHELF_VOBSUB_DUMP") {
         for s in shows.iter().take(40) {
             let _ = s
-                .img
+                .picture(None)
                 .save(Path::new(&out).join(format!("{:08.3}.png", s.start)));
         }
     }
@@ -186,4 +183,50 @@ fn idx_from_sub_reads_pts() {
     assert_eq!(f.langs.len(), 2);
     assert_eq!(f.langs[0].entries, vec![(1.0, 0), (3.0, second)]);
     assert_eq!(f.langs[1].entries.len(), 1);
+}
+
+/// ชื่อเรื่องที่เป็นรหัสไทยแบบเก่าในข้อความของ ffmpeg ต้องไม่ทำให้บรรทัดหลังจากนั้นหาย (BUGS ข้อ 1526)
+#[test]
+fn old_letters_in_the_log_do_not_cut_it_short() {
+    let log = b"title: \xa1\xd2\xc3\r\nshowinfo n:0\nshowinfo n:1\n";
+    let lines: Vec<String> = lossy_lines(&log[..]).collect();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[1..], ["showinfo n:0", "showinfo n:1"]);
+}
+
+/// ไฟล์ .sub ที่มีภาพเดียว สูง 4 แถว ภาพที่เตี้ยกว่านี้ตัวอ่านตัดทิ้ง
+fn one_picture() -> Vec<u8> {
+    let mut spu = tiny_spu();
+    let area = [0x05, 0x00, 0xA0, 0x11, 0x01, 0x40, 0x15];
+    let at = spu.windows(7).position(|w| w == area).unwrap();
+    spu[at + 6] = 0x17;
+    let mut sub = vec![0, 0, 1, 0xBA, 0x44, 0, 4, 0, 4, 1, 1, 0x89, 0xC3, 0xF8];
+    let len = (4 + spu.len()) as u8;
+    sub.extend_from_slice(&[0, 0, 1, 0xBD, 0, len, 0x81, 0, 0, 0x20]);
+    sub.extend_from_slice(&spu);
+    sub
+}
+
+/// เวลาของภาพที่อ่านไม่ออก กับภาพที่ไฟล์ .sub ขาดไป นับไว้ให้จอบอก ไม่หายเงียบ (BUGS ข้อ 1526)
+#[test]
+fn pictures_that_cannot_be_read_are_counted() {
+    let sub = one_picture();
+    let idx = parse_idx(
+        "size: 720x480\nid: th, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\n\
+         timestamp: 00:00:0x:000, filepos: 000000000\ntimestamp: 00:00:09:000, filepos: 000ffff00\n",
+    );
+    assert_eq!(idx.langs[0].unread, 1);
+    let got = read(&idx, &sub, 0, &|_| {});
+    assert_eq!((got.shows.len(), got.broken), (1, 2));
+    assert_eq!(got.shows[0].picture(None).dimensions(), got.shows[0].size);
+}
+
+/// ภาษาแรกในไฟล์ .idx ไม่มีภาพ ต้องเปิดภาษาที่มีภาพ
+#[test]
+fn an_empty_first_language_does_not_hide_the_next() {
+    let idx = parse_idx(
+        "size: 720x480\nid: en, index: 0\nid: th, index: 1\ntimestamp: 00:00:01:000, filepos: 000000000\n",
+    );
+    assert_eq!(idx.langs.len(), 2);
+    assert_eq!(read(&idx, &one_picture(), 0, &|_| {}).shows.len(), 1);
 }

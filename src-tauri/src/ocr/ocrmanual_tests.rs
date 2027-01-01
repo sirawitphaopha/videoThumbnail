@@ -267,3 +267,11 @@ fn training_thai_always_learns_upright_letters() {
     assert!(upright > 50 && slanted > 0, "ตรง {upright} เอียง {slanted}");
     let _ = std::fs::remove_dir_all(d.user.parent().unwrap());
 }
+
+/// ฟอนต์ที่ไม่มีอักษรไทย ตัววาดเอาฟอนต์อื่นมาแทนเงียบ ๆ ต้องไม่ใช้ฝึกและบอกชื่อ (BUGS ข้อ 1526)
+#[test]
+fn fonts_without_thai_are_left_out_of_thai_training() {
+    let (used, left) = with_thai(&["Tahoma".into(), "Consolas".into(), "ไม่มีฟอนต์นี้".into()]);
+    assert_eq!(used, ["Tahoma", "ไม่มีฟอนต์นี้"]);
+    assert_eq!(left, ["Consolas"]);
+}

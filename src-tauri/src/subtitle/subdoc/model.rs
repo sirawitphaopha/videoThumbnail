@@ -247,6 +247,13 @@ pub struct SubDoc {
     pub note: String,
 }
 
+impl SubDoc {
+    /// ไฟล์ที่ซับนี้มาจาก ไฟล์ซับหรือหนัง · ยังไม่เคยบันทึกไม่มี
+    pub fn home(&self) -> Option<&std::path::Path> {
+        self.source.as_ref().map(|s| std::path::Path::new(&s.path))
+    }
+}
+
 fn yes() -> bool {
     true
 }

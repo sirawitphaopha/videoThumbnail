@@ -587,3 +587,44 @@ fn user_dict_edit_drops_loaded_fixer() {
         "คำสั่งแก้และลบคำต้องปิดตัวแก้คำที่โหลดไว้"
     );
 }
+
+/// ตัวช่วยที่ใช้ไม่ได้ส่งเหตุผลมากับผลอ่าน จอจะได้ไม่บอกว่าไม่มีภาพที่ควรตรวจ (BUGS ข้อ 1526)
+#[test]
+fn a_helper_that_cannot_read_is_told() {
+    let d = dirs("helper-broken");
+    let Some(items) = th_items(&d) else { return };
+    let mut s = Session::with_items(items);
+    let mut cfg = OcrCfg {
+        engine: "nocr".into(),
+        nocr_db: "ทดสอบ".into(),
+        teach: false,
+        helpers: vec!["tesseract".into()],
+        ..Default::default()
+    };
+    cfg.tess.lang = "zzz".into();
+    let ReadResult::Done(line) = read(&mut s, &d, &cfg, 0).unwrap() else {
+        panic!("ไม่ได้เปิดสอน ต้องอ่านจบ")
+    };
+    assert!(line.helpers.is_empty());
+    assert_eq!(line.broken.len(), 1, "{:?}", line.broken);
+    assert!(line.broken[0].0.contains("Tesseract") && line.broken[0].1.contains("zzz"));
+}
+
+/// มีพจนานุกรมแต่เปิดไม่ได้ ต่างจากไม่มีพจนานุกรมของภาษานั้น
+#[test]
+fn a_broken_dictionary_is_told_and_a_missing_one_is_not() {
+    let d = dirs("dict-broken");
+    assert!(dbs::open_spell(&d, "xx_XX").is_ok_and(|s| s.is_none()));
+    let dir = d.user.join("hunspell");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("xx_XX.dic"), "1\nคำ").unwrap();
+    let why = dbs::open_spell(&d, "xx_XX").err().unwrap_or_default();
+    assert!(why.contains("xx_XX"), "{why}");
+}
+
+#[test]
+fn a_picture_with_a_lost_line_is_flagged() {
+    use results::lost_line;
+    assert!(lost_line(1, "บน").is_some());
+    assert!(lost_line(0, "บน").is_none() && lost_line(1, " ").is_none());
+}

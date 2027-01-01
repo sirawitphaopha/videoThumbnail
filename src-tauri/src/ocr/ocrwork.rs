@@ -50,9 +50,15 @@ fn write(dir: &Path, head: &Head, work: &str) -> Result<(), String> {
     let to = slot(dir, &head.path, head.ff);
     let first = serde_json::to_string(head).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let part = to.with_extension("partial");
-    std::fs::write(&part, format!("{first}\n{work}"))
-        .and_then(|()| std::fs::rename(&part, &to))
+    let (part, bak) = (to.with_extension("partial"), to.with_extension("bak"));
+    crate::app::outfile::write_synced(&part, format!("{first}\n{work}").as_bytes())
+        .and_then(|()| {
+            // ของรอบก่อนเก็บเป็น .bak ไฟดับแล้วไฟล์หลักใช้ไม่ได้ยังมีของเมื่อสามวินาทีก่อน (BUGS ข้อ 1526)
+            if to.exists() {
+                std::fs::rename(&to, &bak)?;
+            }
+            std::fs::rename(&part, &to)
+        })
         .map_err(|e| format!("เก็บผล OCR ที่ทำค้างไว้ไม่ได้ {e}"))
 }
 
@@ -75,13 +81,34 @@ fn files(dir: &Path) -> Vec<PathBuf> {
     let all = std::fs::read_dir(dir).into_iter().flatten().flatten();
     let mut all: Vec<_> = all
         .map(|e| (e.metadata().and_then(|m| m.modified()).ok(), e.path()))
-        .filter(|(_, p)| p.extension().is_some_and(|x| x == "work" || x == "json"))
+        .filter(|(_, p)| {
+            p.extension()
+                .is_some_and(|x| x == "work" || x == "json" || x == "bak")
+        })
+        // ไฟล์หลักหายไปเหลือแต่ .bak นับเป็นงานเดียวกัน
+        .map(|(at, p)| {
+            let main = p.with_extension("work");
+            (
+                at,
+                if p.extension().is_some_and(|x| x == "bak") {
+                    main
+                } else {
+                    p
+                },
+            )
+        })
         .collect();
+    all.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)));
+    all.dedup_by(|a, b| a.1 == b.1);
     all.sort();
     all.into_iter().map(|(_, path)| path).collect()
 }
 
 fn read(file: &Path) -> Option<(Head, String)> {
+    read_one(file).or_else(|| read_one(&file.with_extension("bak")))
+}
+
+fn read_one(file: &Path) -> Option<(Head, String)> {
     let all = std::fs::read_to_string(file).ok()?;
     let (first, work) = all.split_once('\n')?;
     Some((serde_json::from_str(first).ok()?, whole(work)?))
@@ -132,6 +159,7 @@ fn moved(dir: &Path, ends: &[Pair]) -> Result<usize, String> {
     }
     for (file, ..) in going.iter().filter(|(file, ..)| !kept.contains(file)) {
         let _ = std::fs::remove_file(file);
+        let _ = std::fs::remove_file(file.with_extension("bak"));
     }
     Ok(going.len())
 }
@@ -146,6 +174,7 @@ fn prune(dir: &Path) {
     let all = files(dir);
     for old in &all[..all.len().saturating_sub(KEEP)] {
         let _ = std::fs::remove_file(old);
+        let _ = std::fs::remove_file(old.with_extension("bak"));
     }
 }
 

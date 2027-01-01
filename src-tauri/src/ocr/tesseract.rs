@@ -244,6 +244,7 @@ pub fn read(
     if o.per_line && !vertical {
         let mut lines = vec![];
         let mut conf = f32::INFINITY;
+        let mut blank = 0;
         for l in crate::ocr::ocrprep::split_lines(img) {
             if stopped() {
                 return Err(STOPPED.into());
@@ -252,11 +253,14 @@ pub fn read(
             if !r.text.is_empty() {
                 conf = conf.min(r.conf);
                 lines.push(r.text);
+            } else {
+                blank += 1;
             }
         }
         return Ok(TessOut {
             text: lines.join("\n"),
             conf: if lines.is_empty() { 0.0 } else { conf },
+            blank,
         });
     }
     retry(
@@ -335,6 +339,7 @@ fn retry(
         return Ok(TessOut {
             text: m,
             conf: first.conf.min(again.conf),
+            blank: 0,
         });
     }
     Ok(first)

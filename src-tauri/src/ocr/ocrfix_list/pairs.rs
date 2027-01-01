@@ -103,14 +103,7 @@ impl ReplaceList {
             };
             insert_in(&mut doc, root, &format!("<{section}>{item}</{section}>"))?;
         }
-        if let Some(d) = self.user_file.parent() {
-            std::fs::create_dir_all(d)
-                .map_err(|e| format!("สร้างโฟลเดอร์ {} ไม่ได้ {e}", d.display()))?;
-        }
-        let part = PathBuf::from(format!("{}.partial", self.user_file.display()));
-        std::fs::write(&part, &doc)
-            .map_err(|e| format!("เขียนไฟล์ {} ไม่ได้ {e}", self.user_file.display()))?;
-        crate::app::outfile::replace_often(&part, &self.user_file)?;
+        crate::app::outfile::save_over(&self.user_file, doc.as_bytes(), false)?;
         // ลงไฟล์ได้แล้วค่อยใช้ในงาน
         let list = if from.contains(' ') {
             &mut self.partial_lines

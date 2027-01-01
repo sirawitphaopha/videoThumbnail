@@ -205,6 +205,7 @@ macro_rules! handlers {
             subtitle::subaudio::sub_audio_save,
             subtitle::subaudio::sub_peaks,
             subtitle::pgs::pgs_export,
+            subtitle::pgs::pgs_fonts_lost,
             subtitle::pgs::pgs_cancel,
             subtitle::pgs::pgs_preview,
             subtitle::pgs::pgs_engines,

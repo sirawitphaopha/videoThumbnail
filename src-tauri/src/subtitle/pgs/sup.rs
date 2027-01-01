@@ -137,11 +137,7 @@ pub fn export(
     let enc = Enc::of(&req.opts);
     let doc = &prep.doc;
     let sub = crate::subtitle::subshot::TmpSub::new(work, doc)?;
-    let fonts = req
-        .movie
-        .as_deref()
-        .filter(|m| !m.is_empty())
-        .and_then(|m| crate::subtitle::subshot::movie_fonts(tools, work, Path::new(m)));
+    let fonts = fonts_for(tools, work, doc, req)?;
     let pts = change_points(doc, frame_ms);
     let need: Vec<usize> = (0..pts.len()).filter(|&i| active_at(doc, pts[i])).collect();
     let total = need.len();

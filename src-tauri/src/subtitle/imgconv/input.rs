@@ -73,11 +73,36 @@ pub(super) fn is_mkv(p: &Path) -> bool {
     )
 }
 
+/// อ่านหนังทั้งไฟล์ หนังใหญ่ใช้หลายนาที กดหยุดแล้วเครื่องมือหยุดทันที (BUGS ข้อ 1526)
+fn pull(
+    tools: &Path,
+    tool: &str,
+    args: &[OsString],
+    cancel: &dyn Fn() -> bool,
+) -> Result<(), String> {
+    use crate::app::outfile::{Run, run_live};
+    let mut last = String::new();
+    let ran = run_live(tools, tool, args, cancel, &mut |l| {
+        if !l.trim().is_empty() {
+            last = l.trim().to_string();
+        }
+    })?;
+    match ran {
+        Run::Cancelled => Err("stopped".into()),
+        Run::Done(status, _) if tool_succeeded(tool, &status) => Ok(()),
+        Run::Done(_, errs) => {
+            let why = errs.lines().rfind(|l| !l.trim().is_empty());
+            Err(format!("ดึงซับออกจากหนังไม่ได้ {}", why.unwrap_or(&last)))
+        }
+    }
+}
+
 /// ไฟล์ซับต้นทางที่ส่งให้ตัวแปลง · ซับในหนังดึงออกมาเป็นไฟล์ชั่วคราวในโฟลเดอร์ tmp ของโปรแกรม (คืนโฟลเดอร์ไว้ลบตอนจบ)
 pub(super) fn input_file(
     tools: &Path,
     work: &Path,
     req: &ImgReq,
+    cancel: &dyn Fn() -> bool,
 ) -> Result<(PathBuf, Option<TmpDir>), String> {
     let src = PathBuf::from(&req.src);
     if !src.exists() {
@@ -108,21 +133,8 @@ pub(super) fn input_file(
         let out = dir.0.join(if vob { "in.sub" } else { "in.sup" });
         let mut t = OsString::from(format!("{}:", req.tid));
         t.push(out.as_os_str());
-        let o = run_tool_timeout(
-            tools,
-            "mkvextract",
-            [src.as_os_str(), "tracks".as_ref(), t.as_os_str()],
-            Duration::from_secs(1200),
-        )?;
-        if !tool_succeeded("mkvextract", &o.status) {
-            return Err(format!(
-                "ดึงซับออกจากหนังไม่ได้ {}",
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .last()
-                    .unwrap_or("")
-            ));
-        }
+        let args = [src.into_os_string(), "tracks".into(), t];
+        pull(tools, "mkvextract", &args, cancel)?;
         let f = if vob { dir.0.join("in.idx") } else { out };
         if !f.exists() {
             return Err("ดึงซับออกจากหนังไม่ได้".into());
@@ -147,15 +159,9 @@ pub(super) fn input_file(
         "sup".into(),
         out.clone().into(),
     ];
-    let o = run_tool_timeout(tools, "ffmpeg", &args, Duration::from_secs(1200))?;
-    if !tool_succeeded("ffmpeg", &o.status) || !out.exists() {
-        return Err(format!(
-            "ดึงซับออกจากหนังไม่ได้ {}",
-            String::from_utf8_lossy(&o.stderr)
-                .lines()
-                .last()
-                .unwrap_or("")
-        ));
+    pull(tools, "ffmpeg", &args, cancel)?;
+    if !out.exists() {
+        return Err("ดึงซับออกจากหนังไม่ได้".into());
     }
     Ok((out, Some(dir)))
 }

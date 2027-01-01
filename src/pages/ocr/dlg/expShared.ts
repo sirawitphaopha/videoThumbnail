@@ -82,7 +82,7 @@ export function expRows(rows: OcrRow[]): OcrExpRow[] {
 export type Run =
   | { s: "idle" }
   | { s: "busy" }
-  | { s: "done"; path: string; lines: number }
+  | { s: "done"; path: string; lines: number; badChar: string | null }
   | { s: "exists"; path: string }
   | { s: "failed"; err: string };
 export type HtmlRun =

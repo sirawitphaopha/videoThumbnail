@@ -236,6 +236,12 @@
     ],
     "words": 979
   },
+  "src/components/subedit/usePgsRun.ts": {
+    "say": [
+      "หน้าต่างส่งออก PGS คำเตือน ภาพตัวอย่าง ขนาดที่คาด และผลส่งออก"
+    ],
+    "words": 940
+  },
   "src/components/subedit/useSeLoad.ts": {
     "say": [
       "เปิดซับเข้าหน้าแก้ซับ จากไฟล์ จากแทร็กในหนัง หรือจากฉบับบันทึกอัตโนมัติ"
@@ -254,12 +260,24 @@
     ],
     "words": 543
   },
+  "src/components/subviewer/SimgGrid.tsx": {
+    "say": [
+      "ตารางภาพซับทั้งไฟล์ในตัวดูซับแบบภาพ แบ่งเป็นหน้า"
+    ],
+    "words": 367
+  },
   "src/components/subviewer/useCueMedia.ts": {
     "say": [
       "ดึงภาพหนัง คลื่นเสียง และภาพความถี่ของบรรทัดซับที่เลือกในตัวดูซับ",
       "ที่เคยดูแล้วจำไว้ กลับไปบรรทัดเดิมขึ้นทันที กดเลื่อนเร็ว ๆ ไม่ต้องถอดทุกบรรทัด"
     ],
     "words": 899
+  },
+  "src/components/subviewer/useSimgData.ts": {
+    "say": [
+      "โหลดภาพซับกับข้อความ OCR ของตัวดูซับแบบภาพ"
+    ],
+    "words": 439
   },
   "src/components/tagmenu/ActPick.tsx": {
     "say": [

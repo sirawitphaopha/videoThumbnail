@@ -219,3 +219,87 @@ fn sara_am_with_nikhahit_after_aa() {
     assert_eq!(normalize_thai("นา\u{e49}\u{e4d}"), "น้ำ");
     assert_eq!(normalize_thai("มา"), "มา", "สระอาธรรมดาไม่แตะ");
 }
+
+fn answer(img: &RgbaImage, db: &NOcrDb, once: &HashMap<usize, String>) -> ReadOut {
+    let o = OwnOpts {
+        max_wrong: 0,
+        teach: true,
+    };
+    OwnReader.read(db, img, &o, &HashSet::new(), once)
+}
+
+/// สามชิ้นเรียงกันที่ผังแยกเป็นคนละกลุ่ม สอนรวมเป็นตัวเดียวแล้วต้องอ่านได้ ไม่ถามซ้ำ (BUGS ข้อ 1526)
+#[test]
+fn pieces_taught_together_are_read_together() {
+    let mut img = RgbaImage::new(120, 60);
+    bar(&mut img, 5, 10, 14, 34);
+    bar(&mut img, 26, 36, 6, 8);
+    bar(&mut img, 38, 36, 6, 8);
+    bar(&mut img, 50, 36, 6, 8);
+    let mut db = NOcrDb::empty(Path::new("t.nocr"));
+    let ReadOut::Teach { pieces, .. } = answer(&img, &db, &HashMap::new()) else {
+        panic!("ฐานว่างต้องหยุดถาม")
+    };
+    assert_eq!(pieces.len(), 4);
+    let lg = || LineGen {
+        lines: 60,
+        algo: Algo::Random,
+    };
+    let mut rng = Rng::from_time();
+    teach(&mut db, &pieces, &[0], "I", false, lg(), &mut rng).unwrap();
+    teach(&mut db, &pieces, &[1, 2, 3], "…", false, lg(), &mut rng).unwrap();
+    let ReadOut::Done(read) = answer(&img, &db, &HashMap::new()) else {
+        panic!("สอนครบแล้วต้องไม่ถามอีก")
+    };
+    assert_eq!(read.text.replace(' ', ""), "I…");
+}
+
+/// ขยายกรอบตอนสอนหยุดที่ท้ายบรรทัด
+#[test]
+fn lines_are_parted_between_pieces() {
+    let mut img = RgbaImage::new(80, 140);
+    bar(&mut img, 5, 10, 14, 34);
+    bar(&mut img, 5, 90, 14, 34);
+    let o = OwnOpts {
+        max_wrong: 0,
+        teach: false,
+    };
+    let db = NOcrDb::empty(Path::new("t.nocr"));
+    let once = HashMap::new();
+    let ReadOut::Done(read) = OwnReader.read(&db, &img, &o, &HashSet::new(), &once) else {
+        panic!("ไม่ได้เปิดสอน")
+    };
+    let marks: Vec<bool> = read.pieces.iter().map(Piece::is_newline).collect();
+    assert_eq!(marks, [false, true, false]);
+}
+
+/// คำตอบใช้ครั้งเดียวชนะฐาน ชิ้นที่รวมไปแล้วใส่ว่างไว้ ฐานรู้จักชิ้นนั้นก็ต้องไม่อ่านซ้ำ (BUGS ข้อ 1526)
+#[test]
+fn a_one_time_answer_comes_before_the_taught_shapes() {
+    let mut img = RgbaImage::new(80, 60);
+    bar(&mut img, 5, 10, 14, 34);
+    bar(&mut img, 26, 36, 6, 8);
+    let mut db = NOcrDb::empty(Path::new("t.nocr"));
+    let ReadOut::Teach { pieces, .. } = answer(&img, &db, &HashMap::new()) else {
+        panic!("ฐานว่างต้องหยุดถาม")
+    };
+    let lg = LineGen {
+        lines: 60,
+        algo: Algo::Random,
+    };
+    teach(
+        &mut db,
+        &pieces,
+        &[1],
+        ".",
+        false,
+        lg,
+        &mut Rng::from_time(),
+    )
+    .unwrap();
+    let once = HashMap::from([(0, "K".to_string()), (1, String::new())]);
+    let ReadOut::Done(read) = answer(&img, &db, &once) else {
+        panic!("ตอบครบแล้ว")
+    };
+    assert_eq!(read.text, "K");
+}

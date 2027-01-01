@@ -223,3 +223,68 @@ fn save_new_never_overwrites() {
     assert_eq!(std::fs::read(&p).unwrap(), b"new");
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// ดึงฟอนต์ไม่ครบต้องไม่จำว่าเสร็จ ครั้งถัดไปต้องดึงใหม่ (BUGS ข้อ 1526)
+#[test]
+fn half_pulled_fonts_are_never_reused() {
+    use super::fonts::kept;
+    let t = crate::app::testkit::TempDir::new("fonts-kept");
+    let two = |dir: &Path| {
+        for name in ["a.ttf", "b.ttf"] {
+            std::fs::write(dir.join(name), name).map_err(|e| e.to_string())?;
+        }
+        Ok(2)
+    };
+    let fail = |dir: &Path| {
+        two(dir)?;
+        Err("ไดรฟ์หลุด".to_string())
+    };
+    assert_eq!(kept(t.path(), "หนัง", &fail).unwrap_err(), "ไดรฟ์หลุด");
+    assert_eq!(std::fs::read_dir(t.path()).unwrap().count(), 0);
+    let dir = kept(t.path(), "หนัง", &two).unwrap().unwrap();
+    let never = |_: &Path| -> Result<usize, String> {
+        panic!("ครบแล้วต้องไม่ดึงซ้ำ")
+    };
+    assert_eq!(kept(t.path(), "หนัง", &never).unwrap().as_ref(), Some(&dir));
+    std::fs::remove_file(dir.join("a.ttf")).unwrap();
+    let again = kept(t.path(), "หนัง", &two).unwrap().unwrap();
+    assert!(again.join("a.ttf").is_file());
+}
+
+/// หนังที่อ่านไม่ได้ต้องบอก ไม่ใช่วาดด้วยฟอนต์อื่นเงียบ ๆ
+#[test]
+fn a_film_that_cannot_be_read_is_not_a_film_without_fonts() {
+    let t = crate::app::testkit::TempDir::new("fonts-bad");
+    let bad = t.path().join("เสีย.mkv");
+    std::fs::write(&bad, b"not a film").unwrap();
+    assert!(paint_fonts(&tools(), t.path(), Some(&bad), None).is_err());
+}
+
+/// ฟอนต์ที่แนบในหนังกับในโฟลเดอร์ fonts ข้างซับ ใช้ได้พร้อมกัน · ที่ไม่มีที่ไหนเลยบอกชื่อ
+#[test]
+fn fonts_in_the_film_and_beside_the_subtitle_are_both_used() {
+    use crate::app::testkit;
+    let t = testkit::TempDir::new("fonts-both");
+    let film = testkit::movie(t.path(), "หนัง.mkv");
+    let win = Path::new("C:/Windows/Fonts");
+    let tahoma = std::fs::read(win.join("tahoma.ttf")).unwrap();
+    testkit::attach(&film, "tahoma.ttf", "font/ttf", &tahoma);
+    std::fs::create_dir_all(t.path().join("fonts")).unwrap();
+    std::fs::copy(win.join("consola.ttf"), t.path().join("fonts/consola.ttf")).unwrap();
+    let ass = t.path().join("ซับ.ass");
+    let work = t.path().join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let dir = paint_fonts(&tools(), &work, Some(&film), Some(&ass))
+        .unwrap()
+        .unwrap();
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n != ".ok")
+        .collect();
+    names.sort();
+    assert_eq!(names, ["1-tahoma.ttf", "2-consola.ttf"]);
+    let text = "[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: A,Consolas,20\nStyle: B,ฟอนต์ที่ไม่มีจริง,20\n\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,0:00:01.00,0:00:02.00,A,a\nDialogue: 0,0:00:01.00,0:00:02.00,B,b\n";
+    assert_eq!(lost_fonts(Some(&dir), &ass, text), ["ฟอนต์ที่ไม่มีจริง"]);
+}
