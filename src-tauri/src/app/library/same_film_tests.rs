@@ -458,3 +458,28 @@ fn whatever_people_do_to_files_marks_stay_with_their_own() {
         }
     }
 }
+
+/// ไดรฟ์ exFAT จำด้วยที่อยู่ เปลี่ยนชื่อเองแล้วยังรู้ว่าเป็นเรื่องเดิมจากขนาดกับเวลา · มีสองเรื่องเข้าข่ายไม่เดา (BUGS ข้อ 1526)
+#[test]
+fn a_rename_on_a_drive_without_lasting_numbers_is_followed() {
+    let at = |path: &str| format!("path:{}", path.to_lowercase());
+    let (old, new) = (r"F:\หนัง\ก.mkv", r"F:\หนัง\ข.mkv");
+    let (got, moved, _) = back(film(&at(new), new, 1111, 77), {
+        let mut m = lived_in(&at(old), old);
+        (m.size, m.mtime) = (1111, 77);
+        m
+    });
+    assert_eq!(moved.len(), 1);
+    assert!(got.rating > 0);
+
+    let mut two = vec![
+        film(&at(new), new, 1111, 77),
+        film(&at(r"F:\หนัง\ค.mkv"), r"F:\หนัง\ค.mkv", 1111, 77),
+    ];
+    let mut parked = vec![{
+        let mut m = lived_in(&at(old), old);
+        (m.size, m.mtime) = (1111, 77);
+        m
+    }];
+    assert!(restore_parked(&mut two, &mut parked).is_empty());
+}

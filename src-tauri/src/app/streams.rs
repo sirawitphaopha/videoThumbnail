@@ -63,6 +63,68 @@ pub fn mp4_fit(kind: &str, codec: &str) -> (&'static str, Option<String>) {
     }
 }
 
+/// แทร็กที่คัดลอกลงไฟล์ชนิดนี้แล้ว ffprobe อ่านได้เป็นชื่อนี้ถูกไหม · เนื้อหาเดิมแต่กล่องบางชนิดเก็บในอีกชื่อ (BUGS ข้อ 1526)
+/// mkvmerge เขียนซับของ MP4 เป็น SRT และเสียง PCM ของแผ่นเป็น PCM ธรรมดา ค่าเสียงเท่าเดิมทุกตัว
+/// was ว่าง คือไม่รู้ชนิดของต้นทาง เทียบได้แค่ว่าเป็นภาพ เสียง หรือซับ
+pub fn arrives_as(mp4: bool, kind: &str, was: &str, now: &str) -> bool {
+    if was.is_empty() || was == now {
+        return true;
+    }
+    match (kind, was) {
+        ("subtitle", _) if mp4 => now == "mov_text",
+        ("subtitle", "mov_text" | "text") => now == "subrip",
+        ("audio", "pcm_bluray" | "pcm_dvd") => now.starts_with("pcm_s"),
+        _ => false,
+    }
+}
+
+/// แทร็กในไฟล์ใหม่ไม่ตรงกับที่ต้องมี ประโยคบอกทั้งสองฝั่ง · want คู่ละ (ชนิด, codec ของต้นทาง) ตามลำดับ
+pub fn tracks_differ(mp4: bool, want: &[(&str, &str)], got: &[StreamInfo]) -> Option<String> {
+    let same = want.len() == got.len()
+        && want
+            .iter()
+            .zip(got)
+            .all(|((kind, was), s)| *kind == s.kind && arrives_as(mp4, kind, was, &s.codec));
+    if same {
+        return None;
+    }
+    let show = |all: &mut dyn Iterator<Item = (&str, &str)>| {
+        all.map(|(kind, codec)| format!("{}{codec}", kind_word(kind)))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    Some(format!(
+        "{} แต่ไฟล์ใหม่ {}",
+        show(&mut want.iter().copied()),
+        show(&mut got.iter().map(|s| (s.kind.as_str(), s.codec.as_str())))
+    ))
+}
+
+/// แทร็กภาพกับเสียงที่เลือกจบช้าสุดวินาทีไหน · ไม่มีคือมีแทร็กที่ไฟล์ไม่ได้บอกความยาว
+pub fn film_end(j: &Value, picked: impl Fn(u64) -> bool) -> Option<f64> {
+    let ends = j["streams"].as_array()?.iter().filter_map(|s| {
+        let film = matches!(s["codec_type"].as_str(), Some("video" | "audio"))
+            && s["disposition"]["attached_pic"].as_i64() != Some(1);
+        (film && picked(s["index"].as_u64()?)).then(|| stated(s))
+    });
+    ends.collect::<Option<Vec<f64>>>()?
+        .into_iter()
+        .reduce(f64::max)
+}
+
+/// ความยาวที่ไฟล์จดไว้ให้แทร็กนี้
+pub fn stated(s: &Value) -> Option<f64> {
+    let hms = |t: &str| {
+        t.split(':').try_fold(0.0, |sum, part| {
+            Some(sum * 60.0 + part.parse::<f64>().ok()?)
+        })
+    };
+    s["duration"]
+        .as_str()
+        .and_then(|d| d.parse().ok())
+        .or_else(|| hms(s["tags"]["DURATION"].as_str()?))
+}
+
 /// ป้ายชนิดภาพของแต่ละสตรีมใน MP4 ตามลำดับที่ใส่ · HEVC ที่มาจาก MKV ffmpeg ติดป้าย hev1 ให้ เครื่อง Apple กับ QuickTime ไม่เปิด
 /// ใช้ทุกทางที่ทำ MP4 โดยไม่แปลงภาพ รวมเสียงกับซับ และใส่โปสเตอร์ (BUGS ข้อ 1505 · รายงานตรวจรวมข้อ 88)
 pub fn mp4_tags<'a>(codecs: impl Iterator<Item = &'a str>) -> Vec<std::ffi::OsString> {
@@ -186,3 +248,7 @@ pub fn has_attached_pic(j: &Value) -> bool {
             .any(|s| s["disposition"]["attached_pic"].as_i64() == Some(1))
     })
 }
+
+#[cfg(test)]
+#[path = "streams_tests.rs"]
+mod tests;

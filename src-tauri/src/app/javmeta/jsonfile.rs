@@ -1,12 +1,12 @@
 //! ทะเบียน JSON ของคลังหนังผู้ใหญ่ (ปก ที่จำการครอปตามค่าย คำตอบครอป) อ่านกับบันทึกแบบไม่ทับของดี
 //! เดิมอ่านไม่ได้ถือว่าว่าง แล้วบันทึกครั้งถัดไปเขียนทับทั้งไฟล์ด้วย fs::write ไฟดับกลางทางครั้งเดียว ปกที่ครอปและยืนยันไว้หายทั้งคลัง
 //! (AUDIT-2026-12-12 ข้อ 10 · BUGS ข้อ 441.1)
-use std::fs;
 use std::path::Path;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::app::held::{self, Kept};
 use crate::app::store::write_atomic;
 
 /// ผลอ่านทะเบียน · ok = ไฟล์หลักอ่านได้ (หรือยังไม่มีไฟล์) · false = ใช้ไฟล์สำรอง .bak แทน
@@ -15,43 +15,25 @@ pub struct Loaded<T> {
     pub ok: bool,
 }
 
-/// ผลอ่านไฟล์หนึ่งไฟล์ · ไม่มีไฟล์ต่างจากอ่านไม่ได้ (ไฟล์ถูกล็อก ไม่มีสิทธิ์ เนื้อเสีย) (Gemini ชี้ BUGS ข้อ 560)
-enum Read<T> {
-    Ok(T),
-    NotFound,
-    Failed(String),
-}
-
-fn parse<T: DeserializeOwned>(p: &Path) -> Read<T> {
-    match fs::read(p) {
-        Ok(b) => match serde_json::from_slice(&b) {
-            Ok(d) => Read::Ok(d),
-            Err(e) => Read::Failed(format!("เนื้อไฟล์เสีย {e}")),
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Read::NotFound,
-        Err(e) => Read::Failed(e.to_string()),
-    }
-}
-
-/// อ่านทะเบียน · ยังไม่มีทั้งไฟล์หลักและสำรอง = ค่าว่าง · ไฟล์หลักเสีย ใช้ .bak · เสียทั้งคู่ = Err (ห้ามบันทึกทับ)
+/// อ่านทะเบียน · ไม่มีไฟล์ต่างจากอ่านไม่ได้ (Gemini ชี้ BUGS ข้อ 560) · ยังไม่มีทั้งไฟล์หลักและสำรอง = ค่าว่าง · ไฟล์หลักเสีย ใช้ .bak · เสียทั้งคู่ = Err (ห้ามบันทึกทับ)
 pub fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<Loaded<T>, String> {
     let bak = path.with_extension("json.bak");
-    let main_why = match parse(path) {
-        Read::Ok(d) => return Ok(Loaded { data: d, ok: true }),
-        Read::NotFound => None,
-        Read::Failed(e) => Some(e),
+    let main_why = match held::json(path) {
+        Kept::Good(d) => return Ok(Loaded { data: d, ok: true }),
+        Kept::Gone => None,
+        Kept::Unread(e) | Kept::Broken(e) => Some(e),
     };
     // ค่าว่างได้เฉพาะตอนไม่มีทั้งสองไฟล์ · ไฟล์หลักหายแต่ไฟล์สำรองเสีย ไม่ถือว่าคลังใหม่ (เดิมคืนค่าว่างแล้วบันทึกทับ · Gemini ชี้ BUGS ข้อ 560)
-    let bak_why = match parse(&bak) {
-        Read::Ok(d) => return Ok(Loaded { data: d, ok: false }),
-        Read::NotFound if main_why.is_none() => {
+    let bak_why = match held::json(&bak) {
+        Kept::Good(d) => return Ok(Loaded { data: d, ok: false }),
+        Kept::Gone if main_why.is_none() => {
             return Ok(Loaded {
                 data: T::default(),
                 ok: true,
             });
         }
-        Read::NotFound => "ไม่มีไฟล์".to_string(),
-        Read::Failed(e) => e,
+        Kept::Gone => "ไม่มีไฟล์".to_string(),
+        Kept::Unread(e) | Kept::Broken(e) => e,
     };
     Err(format!(
         "อ่านไฟล์ {} ไม่ได้ทั้งไฟล์หลักและไฟล์สำรอง จึงยังไม่บันทึกทับ เพื่อไม่ให้ข้อมูลเดิมหาย (ไฟล์หลัก {} · ไฟล์สำรอง {})",

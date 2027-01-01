@@ -4,11 +4,13 @@
 
 pub mod actlog;
 pub mod actlog_view;
+pub mod beside;
 pub mod boot;
 pub mod drives;
 pub mod finish;
 pub mod frameserver;
 pub mod hashes;
+pub mod held;
 pub mod imgresize;
 pub mod inflight;
 /// ข้อมูลหนังผู้ใหญ่ตามรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md)
@@ -19,6 +21,7 @@ pub mod library;
 pub mod lock;
 pub mod long_path;
 pub mod moved;
+pub mod mux_log;
 pub mod outfile;
 pub mod precheck;
 pub mod reading;

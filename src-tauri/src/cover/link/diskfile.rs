@@ -97,7 +97,7 @@ pub(crate) fn replace_own(target: &Path, bytes: &[u8]) -> Result<(), String> {
     t.ready()?;
     let old = old_name(target);
     // ปกรุ่นก่อนที่ย้ายหลบ ไฟดับก่อนไฟล์ใหม่เข้าที่ ตอนเปิดครั้งหน้าย้ายกลับ (BUGS ข้อ 162.4)
-    let _o = inflight::track(&old, Some(target), inflight::Kind::Old)?;
+    let mut keep_old = inflight::track(&old, Some(target), inflight::Kind::Old)?;
     if let Err(p) = crate::cover::rename::move_no_replace(target, &old) {
         let _ = fs::remove_file(&temp);
         return Err(p.title);
@@ -108,8 +108,9 @@ pub(crate) fn replace_own(target: &Path, bytes: &[u8]) -> Result<(), String> {
         return Err(p.title);
     }
     // ไฟล์รุ่นก่อนลงถังขยะ กู้คืนได้ (AUDIT 12 พ.ย. 2569 ข้อ 11 · เดิมลบถาวร ไฟล์ครอปเดิมหายกู้ไม่ได้)
+    // ลงถังไม่ได้ ไฟล์อยู่ข้างกันต่อ to_trash จดลงบันทึกการใช้งานแล้ว ไม่ลบถาวร (BUGS ข้อ 1416 1526)
     if crate::app::outfile::to_trash(&old).is_err() {
-        let _ = fs::remove_file(&old);
+        keep_old.leave();
     }
     Ok(())
 }

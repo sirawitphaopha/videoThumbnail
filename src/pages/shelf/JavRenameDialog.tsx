@@ -7,6 +7,7 @@ import ThaiInput from "../../components/ThaiInput";
 import { IbRevert, IbTick, IbUndo, IcClose } from "../../components/icons";
 import { seen, useSay } from "../../components/Say";
 import { javApi, type Movie, type RenameBatch, type RenamePreview } from "../../lib/api";
+import { leftList } from "../../lib/besideSay";
 import JavRenameHistory from "./JavRenameHistory";
 import { useLibrary } from "../../lib/library";
 import { useSettings } from "../../lib/settings";
@@ -83,11 +84,15 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
     if (!ready.length) return;
     setBusy(true);
     try {
-      const n = await javApi.renameApply(ready.map((r) => ({ moviePath: r.moviePath, newStem: r.newStem })));
+      const { done, left } = await javApi.renameApply(
+        ready.map((r) => ({ moviePath: r.moviePath, newStem: r.newStem })),
+      );
       say({
-        kind: "ok",
-        title: `เปลี่ยนชื่อไฟล์แล้ว ${n} เรื่อง`,
-        detail: "ย้ายไฟล์ข้างเคียงและจดลงบันทึกการใช้งานแล้ว เปิดหน้าต่างนี้อีกครั้งกดย้อนกลับได้",
+        kind: left.length ? "warn" : "ok",
+        title: `เปลี่ยนชื่อไฟล์แล้ว ${done} เรื่อง`,
+        detail: left.length
+          ? `ไฟล์ข้างหนัง ${left.length} ไฟล์ยังอยู่ชื่อเดิม  ${leftList(left)}`
+          : "ย้ายไฟล์ข้างเคียงและจดลงบันทึกการใช้งานแล้ว เปิดหน้าต่างนี้อีกครั้งกดย้อนกลับได้",
       });
       scan();
       await seen();
@@ -236,6 +241,11 @@ export default function JavRenameDialog(p: { open: boolean; onClose: () => void;
                     ))
                   ) : (
                     <span className="small">—</span>
+                  )}
+                  {r.stays.length > 0 && (
+                    <span className="javpill warn" title={leftList(r.stays)} data-jav-rename-stays={r.stays.length}>
+                      ไม่ตามไป {r.stays.length} ไฟล์
+                    </span>
                   )}
                 </td>
                 <td>

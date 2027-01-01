@@ -134,6 +134,14 @@ export type Settings = {
 };
 
 export type LoadedFrom = "file" | "backup" | "defaults" | "new" | "partial";
+/** ค่าตั้งกับที่มาของมันตอนเปิดโปรแกรม */
+export interface SettingsReply {
+  settings: Settings;
+  loadedFrom: LoadedFrom;
+  /** โฟลเดอร์หนังที่คืนจากคลัง · adult null คือคลังจากรุ่นก่อน ไม่รู้ว่าโฟลเดอร์ไหนเป็นคลังผู้ใหญ่ */
+  recovered: { folders: number; adult: number | null };
+  resetFields: string[];
+}
 /** ความจุไดรฟ์ที่โฟลเดอร์หนังอยู่ กับไดรฟ์ที่โปรแกรมเก็บข้อมูล (BUGS ข้อ 88) · app = ไดรฟ์นี้เก็บค่าตั้ง คลังหนัง และภาพปกของโปรแกรม */
 export type DriveSpace = { root: string; total: number; free: number; folders: string[]; app: boolean };
 export type ToolCheck = { name: string; ok: boolean; version: string };

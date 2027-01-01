@@ -128,7 +128,7 @@ pub(crate) fn put_all(
                     Ok(m)
                 }
                 Err(written) => {
-                    undo_written(&had.unwrap_or_default(), &written);
+                    undo_written(&Before::of(&had.unwrap_or_default()), &written);
                     Err("หาหนังในคลังไม่เจอ".to_string())
                 }
             }

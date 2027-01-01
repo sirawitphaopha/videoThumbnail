@@ -209,3 +209,39 @@ fn unplugged_drive_is_reported_as_missing() {
     fs::rename(&away, d.0.join("ถอดได้")).expect("เสียบกลับ");
     d.all_there();
 }
+
+/// ของที่เพิ่งบันทึกลงที่ใหม่ระหว่างขั้นลบของเดิม ห้ามโดนของเก่าเขียนทับ (BUGS ข้อ 1526)
+#[test]
+fn what_is_saved_during_cleaning_stays_new() {
+    let d = Dir::new();
+    let root = d.0.join("ใหม่").join(FOLDER);
+    let fresh = "{\"ใหม่\":1}";
+    let saving = |phase, _: u64, _: u64| {
+        if phase == Phase::Clean {
+            d.put("jav_sites/ABC-001.json", fresh);
+        }
+    };
+    let r = move_to(
+        &d.local(),
+        Some(&root),
+        || (),
+        &saving,
+        &AtomicBool::new(false),
+    );
+    assert_eq!(r, Ok(None));
+    assert_eq!(d.read("jav_sites/ABC-001.json"), fresh);
+}
+
+/// ไดรฟ์ที่จดเวลาหยาบ เวลาไฟล์ไม่ตรงทุกไฟล์ คัดลอกเสียต้องรู้ ไม่ข้ามการเทียบ (BUGS ข้อ 1526)
+#[test]
+fn a_damaged_copy_is_repaired_even_when_times_differ() {
+    let d = Dir::new();
+    let (from, to) = (
+        d.local().join("jav_covers/ABC-001.jpg"),
+        d.0.join("สำเนา.jpg"),
+    );
+    fs::write(&to, "รูป0").expect("เขียนสำเนาที่เสีย");
+    assert!(!looks_same(&from, &to) && !same_bytes(&from, &to).expect("เทียบได้"));
+    check_copy(&from, &to).expect("คัดลอกใหม่");
+    assert!(same_bytes(&from, &to).expect("เทียบได้"));
+}

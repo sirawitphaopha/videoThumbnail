@@ -292,3 +292,61 @@ fn videos_in_skips_junction_loop_and_originals() {
     let _ = std::fs::remove_dir(d.join("ภาค 2").join("วน"));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// Windows แจ้งไม่ทัน ไล่ดูเองหลังเงียบ และสั่งอ่านครั้งเดียวเมื่อไม่มีไฟล์ไหนยังคัดลอกอยู่ (BUGS ข้อ 1526)
+#[test]
+fn a_missed_burst_is_looked_up_once_after_it_settles() {
+    let (t0, mut sweep) = (Instant::now(), Sweep::default());
+    assert!(
+        !sweep.start(t0 + QUIET * 9) && !sweep.finish(true),
+        "ไม่มีใครขอ ไม่ทำอะไร"
+    );
+    sweep.ask(t0);
+    sweep.ask(t0 + QUIET / 2);
+    assert!(!sweep.start(t0 + QUIET), "ยังแจ้งไม่ครบอยู่ รอก่อน");
+    assert!(sweep.start(t0 + QUIET * 2));
+    assert!(!sweep.start(t0 + QUIET * 3), "ไล่ดูครั้งเดียว");
+    assert!(!sweep.finish(false), "ยังมีไฟล์คัดลอกอยู่ ห้ามอ่านครึ่งไฟล์");
+    assert!(sweep.finish(true));
+    assert!(!sweep.finish(true), "สั่งอ่านครั้งเดียว");
+}
+
+/// ย้ายหรือเปลี่ยนชื่อโฟลเดอร์หนังทั้งโฟลเดอร์ Windows เลิกเฝ้าให้เอง ต้องรู้เพื่อตั้งตัวเฝ้าใหม่ (BUGS ข้อ 1526)
+#[test]
+fn losing_a_whole_film_folder_is_noticed() {
+    let roots = [r"D:\หนัง\".to_string(), r"E:\อนิเมะ".to_string()];
+    let gone = |p: &str| vec![PathBuf::from(p)];
+    let any = EventKind::Remove(RemoveKind::Any);
+    assert!(lost_root(&any, &gone(r"d:\หนัง"), &roots));
+    assert!(lost_root(
+        &EventKind::Modify(ModifyKind::Name(RenameMode::From)),
+        &gone(r"E:\อนิเมะ"),
+        &roots
+    ));
+    assert!(!lost_root(&any, &gone(r"D:\หนัง\เรื่องหนึ่ง"), &roots));
+    assert!(!lost_root(
+        &EventKind::Create(CreateKind::Folder),
+        &gone(r"E:\อนิเมะ"),
+        &roots
+    ));
+}
+
+/// ลองกับตัวเฝ้าจริงของ Windows ว่าโฟลเดอร์ที่เฝ้าหายไปแล้วส่งเหตุการณ์ที่ lost_root รู้จัก หรือส่งข้อผิดพลาด (BUGS ข้อ 1526)
+#[test]
+fn windows_really_tells_when_the_folder_goes() {
+    let t = crate::app::testkit::TempDir::new("watch-root");
+    let root = t.path().join("หนัง");
+    std::fs::create_dir(&root).unwrap();
+    let (tx, rx) = channel();
+    let mut watcher = notify::recommended_watcher(tx).unwrap();
+    watcher.watch(&root, RecursiveMode::Recursive).unwrap();
+    std::fs::remove_dir(&root).unwrap();
+    let roots = [root.to_string_lossy().to_string()];
+    let until = Instant::now() + Duration::from_secs(5);
+    let told = std::iter::from_fn(|| {
+        rx.recv_timeout(until.saturating_duration_since(Instant::now()))
+            .ok()
+    })
+    .any(|ev: Ev| ev.map_or(true, |e| lost_root(&e.kind, &e.paths, &roots)));
+    assert!(told);
+}

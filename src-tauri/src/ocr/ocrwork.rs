@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::actlog;
 use crate::app::moved::Pair;
-use crate::app::winutil::file_id;
+use crate::app::winutil::lasting_id;
 use crate::scene::key;
 
 /// เก็บไว้กี่เรื่อง เกินแล้วทิ้งเรื่องที่ไม่ได้แตะนานสุด
@@ -60,7 +60,7 @@ fn save(dir: &Path, path: &str, ff: u64, work: &str) -> Result<(), String> {
     let head = Head {
         path: path.into(),
         ff,
-        id: file_id(Path::new(path)),
+        id: lasting_id(Path::new(path)),
     };
     write(dir, &head, work)?;
     if let Some(old) = old_slot(dir, path, ff) {
@@ -95,7 +95,7 @@ fn whole(work: &str) -> Option<String> {
 
 /// งานของไฟล์นี้ แทร็กนี้มาก่อน แล้วแทร็กอื่นของไฟล์เดียวกัน (เติมเสียงแล้วเลขแทร็กซับเลื่อน)
 fn load(dir: &Path, path: &str, ff: u64) -> Vec<String> {
-    let id = file_id(Path::new(path));
+    let id = lasting_id(Path::new(path));
     let mut mine: Vec<(Head, String)> = files(dir)
         .iter()
         .rev()
@@ -125,7 +125,7 @@ fn moved(dir: &Path, ends: &[Pair]) -> Result<usize, String> {
         let head = Head {
             path: (*to).clone(),
             ff: head.ff,
-            id: file_id(Path::new(to)),
+            id: lasting_id(Path::new(to)),
         };
         write(dir, &head, work)?;
         kept.push(slot(dir, to, head.ff));

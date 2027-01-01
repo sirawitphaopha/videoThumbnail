@@ -1660,3 +1660,84 @@ fn hevc_goes_into_mp4_with_the_tag_apple_reads() {
         "{notes:?}"
     );
 }
+
+/// หนังจากเทสที่ลองกับไฟล์จริง เก็บทุกแทร็กตามเดิมเว้นที่สั่งเอาออก แล้วรวมเป็น MKV พร้อมตรวจ
+fn remux(film: &Path, drop: &[usize]) -> (Result<Produced, ApplyProblem>, Vec<String>) {
+    let dir = film.parent().unwrap();
+    let mut tracks = inspect(&tools(), film).unwrap().tracks;
+    for i in drop {
+        tracks[*i].keep = false;
+    }
+    let out = film.with_file_name("ใหม่.mkv.partial");
+    run(&req(film, tracks, "mkv"), &HashMap::new(), &out, dir)
+}
+
+/// ซับฝังของ MP4 กลายเป็น SRT ใน MKV เนื้อหาเดิม ตัวตรวจต้องไม่ลบไฟล์ใหม่ที่ดีทิ้ง (BUGS ข้อ 1526)
+#[test]
+fn an_mp4_with_subtitles_becomes_mkv() {
+    let dir = crate::app::testkit::TempDir::new("merge-movtext");
+    let film = crate::app::testkit::movie(dir.path(), "a.mp4");
+    let (made, _) = remux(&film, &[]);
+    let made = made.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    assert!(made.verified && !made.warned);
+    assert_eq!(made.counts.subs, 1);
+}
+
+/// หนังภาพ 3 วินาที เสียงแทร็กสองยาว 6 วินาที
+fn film_with_long_second_sound(dir: &Path) -> PathBuf {
+    let out = dir.join("เสียงยาว.mkv");
+    let mut args: Vec<OsString> = "-nostdin -v error -y -f lavfi -i testsrc2=s=64x48:r=25:d=3 -f lavfi -i sine=f=440:d=3 -f lavfi -i sine=f=880:d=6 -map 0:v -map 1:a -map 2:a -c:v libx264 -c:a aac"
+        .split(' ')
+        .map(Into::into)
+        .collect();
+    args.push(out.clone().into());
+    let made = run_tool_timeout(&tools(), "ffmpeg", &args, Duration::from_secs(60)).unwrap();
+    assert!(tool_succeeded("ffmpeg", &made.status));
+    out
+}
+
+/// เอาเสียงที่ยาวกว่าภาพออก ไฟล์ใหม่สั้นลงเป็นเรื่องถูก (BUGS ข้อ 1526)
+#[test]
+fn removing_the_longest_track_is_not_a_cut_film() {
+    let dir = crate::app::testkit::TempDir::new("merge-long");
+    let film = film_with_long_second_sound(dir.path());
+    let (made, _) = remux(&film, &[2]);
+    assert!(
+        made.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail))
+            .verified
+    );
+}
+
+/// ต้นทางมีจุดเสีย mkvmerge ข้ามให้พร้อมคำเตือน จอต้องรู้ และไฟล์เดิมต้องไม่ลงถังขยะ (BUGS ข้อ 1526)
+#[test]
+fn a_damaged_source_is_told_about() {
+    let dir = crate::app::testkit::TempDir::new("merge-warn");
+    let film = film_with_long_second_sound(dir.path());
+    let mut bytes = std::fs::read(&film).unwrap();
+    // ทับหัวของก้อนข้อมูลก้อนท้าย ตัวรวมหาไม่เจอจึงข้ามไปก้อนถัดไปหรือจบ
+    let cluster = [0x1F, 0x43, 0xB6, 0x75];
+    let at = bytes.windows(4).rposition(|w| w == cluster).unwrap();
+    bytes[at..at + 400].fill(0x55);
+    std::fs::write(&film, bytes).unwrap();
+    let mut asked = req(&film, inspect(&tools(), &film).unwrap().tracks, "mkv");
+    asked.check_output = false;
+    let out = film.with_file_name("ใหม่.mkv.partial");
+    let (made, notes) = run(&asked, &HashMap::new(), &out, dir.path());
+    let made = made.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    assert!(made.warned, "{notes:?}");
+    assert!(
+        notes.iter().any(|n| n.starts_with("ตัวรวมไฟล์เตือน")),
+        "{notes:?}"
+    );
+}
+
+/// ใส่ซับจากหน้าแก้ซับไม่ได้ใช้รูปที่ครอปค้างไว้ในหน้าเสียงและซับ รูปต้องยังอยู่ (BUGS ข้อ 1526)
+#[test]
+fn only_covers_this_job_used_are_let_go() {
+    let plan = CoverPlan {
+        portrait: "new".into(),
+        ..CoverPlan::default()
+    };
+    assert!(plan.takes_new("portrait") && !plan.takes_new("land"));
+    assert!(!CoverPlan::default().takes_new("portrait"));
+}

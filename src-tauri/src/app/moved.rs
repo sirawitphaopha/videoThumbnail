@@ -67,6 +67,7 @@ fn tell_ids(app: &AppHandle, new_ids: &HashMap<String, String>) {
     lookalike::renumbered(app, new_ids);
     relabel(app, new_ids);
     follow::renumbered(app, new_ids);
+    crate::cover::poster::oldcover::renumbered(app, new_ids);
 }
 
 /// เรื่องหนึ่งที่ย้ายแล้ว เลขเดิมกับเรื่องตอนนี้ · หน้าจอแทนใบเดิม ไม่ขึ้นเป็นสองใบระหว่างรออ่านโฟลเดอร์

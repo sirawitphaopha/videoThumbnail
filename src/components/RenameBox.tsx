@@ -10,11 +10,14 @@ import ThaiInput from "./ThaiInput";
 import { CardIcon, Phr } from "./ui";
 import { IcRefresh, IbTick } from "./icons";
 import { useOnChange } from "../lib/useOnChange";
+import { besideSay } from "../lib/besideSay";
+import { useToast } from "./Toasts";
 
 const CARD_KINDS = new Set(["inuse", "denied", "missing", "busy", "other"]);
 
 export default function RenameBox(p: { m: Movie; onDone: (m: Movie, changed: boolean) => void; onCancel: () => void }) {
   const { m } = p;
+  const toast = useToast();
   const [value, setValue] = useState(m.name);
   const [problem, setProblem] = useState<RenameProblem | null>(null);
   const [fail, setFail] = useState<RenameProblem | null>(null);
@@ -58,8 +61,10 @@ export default function RenameBox(p: { m: Movie; onDone: (m: Movie, changed: boo
     setSaving(true);
     setFail(null);
     try {
-      const r = await api.renameMovie(m.id, value);
-      p.onDone(r, true);
+      const { movie, ...beside } = await api.renameMovie(m.id, value);
+      const say = besideSay(beside);
+      if (say) toast(say);
+      p.onDone(movie, true);
     } catch (e) {
       const pr = toProblem(e);
       setSaving(false);

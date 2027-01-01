@@ -570,3 +570,120 @@ fn films_in_an_unreadable_subfolder_stay_faded() {
                 .is_some_and(|e| e.contains("ปิด"))
     );
 }
+
+fn with_star(stars: u8) -> Vec<u8> {
+    let movies = vec![Movie {
+        id: "ก".into(),
+        rating: stars,
+        ..Default::default()
+    }];
+    serde_json::to_vec(&LibraryFile {
+        version: 1,
+        movies,
+        ..Default::default()
+    })
+    .unwrap()
+}
+
+fn warning(lib: &LibraryStore) -> String {
+    lib.load_warning
+        .lock_or_recover()
+        .clone()
+        .unwrap_or_default()
+}
+
+/// ตัวสแกนไวรัสจับไฟล์คลังอยู่ตอนเปิด ได้ชุดสำรองมาแทน บันทึกกี่ครั้งของใหม่ก็ต้องยังอยู่ในเครื่อง (BUGS ข้อ 1526)
+#[test]
+fn a_library_held_at_start_is_never_lost() {
+    let t = crate::app::testkit::TempDir::new("lib-held");
+    let p = t.path().join("library.json");
+    std::fs::write(&p, with_star(5)).unwrap();
+    std::fs::write(p.with_extension("json.bak"), with_star(1)).unwrap();
+    let lib = {
+        let _grip = crate::app::testkit::hold_shut(&p);
+        LibraryStore::load(p.clone())
+    };
+    assert_eq!(lib.movies.lock().unwrap()[0].rating, 1);
+    assert!(
+        warning(&lib).contains("โปรแกรมอื่นจับไฟล์"),
+        "{}",
+        warning(&lib)
+    );
+    lib.save().unwrap();
+    lib.save().unwrap();
+    let all = std::fs::read_dir(t.path()).unwrap().flatten();
+    let stars: Vec<u8> = all
+        .filter_map(|e| read_library(&e.path()))
+        .map(|l| l.movies[0].rating)
+        .collect();
+    assert!(stars.contains(&5), "{stars:?}");
+    // ปล่อยทันในสองวินาที ไม่ต้องใช้ชุดสำรองเลย
+    std::fs::write(&p, with_star(4)).unwrap();
+    let grip = crate::app::testkit::hold_shut(&p);
+    let free = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        drop(grip);
+    });
+    let lib = LibraryStore::load(p);
+    free.join().unwrap();
+    assert_eq!(
+        (lib.movies.lock().unwrap()[0].rating, warning(&lib)),
+        (4, String::new())
+    );
+}
+
+/// ไฟล์หลักหาย หรือหายทั้งคู่แต่ยังมีสำเนารายชั่วโมง ต้องได้ของคืนและต้องบอก (BUGS ข้อ 1526)
+#[test]
+fn a_missing_library_comes_back_from_the_nearest_copy_and_says_so() {
+    let t = crate::app::testkit::TempDir::new("lib-gone");
+    let p = t.path().join("library.json");
+    std::fs::write(p.with_extension("json.bak"), with_star(3)).unwrap();
+    let lib = LibraryStore::load(p.clone());
+    assert_eq!(lib.movies.lock().unwrap()[0].rating, 3);
+    assert!(warning(&lib).contains("หายไป"), "{}", warning(&lib));
+
+    std::fs::remove_file(p.with_extension("json.bak")).unwrap();
+    let copies = t.path().join(snapshots::DIR);
+    std::fs::create_dir_all(&copies).unwrap();
+    std::fs::write(copies.join(snapshots::name_at(2000)), with_star(2)).unwrap();
+    let lib = LibraryStore::load(p.clone());
+    assert_eq!(lib.movies.lock().unwrap()[0].rating, 2);
+    assert!(
+        warning(&lib).contains(&snapshots::name_at(2000)),
+        "{}",
+        warning(&lib)
+    );
+}
+
+/// ไฟล์หลักเสียแต่สำรองดี ไฟล์ที่เสียต้องเก็บไว้ เผื่อกู้ของช่วงท้าย (BUGS ข้อ 1526)
+#[test]
+fn a_broken_library_is_kept_even_when_the_backup_works() {
+    let t = crate::app::testkit::TempDir::new("lib-torn");
+    let p = t.path().join("library.json");
+    std::fs::write(&p, b"{ torn").unwrap();
+    std::fs::write(p.with_extension("json.bak"), with_star(3)).unwrap();
+    let lib = LibraryStore::load(p);
+    lib.save().unwrap();
+    let kept = std::fs::read_dir(t.path())
+        .unwrap()
+        .flatten()
+        .any(|e| std::fs::read(e.path()).unwrap() == b"{ torn");
+    assert!(kept);
+}
+
+/// จดว่าโฟลเดอร์ไหนเป็นคลังผู้ใหญ่ เปิดครั้งหน้ายังรู้ · ไฟล์จากรุ่นก่อนไม่มีช่องนี้ ต้องได้ว่าไม่รู้ ไม่ใช่ว่าไม่มี (BUGS ข้อ 1526)
+#[test]
+fn which_folders_are_adult_is_remembered() {
+    let t = crate::app::testkit::TempDir::new("lib-adult");
+    let p = t.path().join("library.json");
+    std::fs::write(&p, br#"{"version":1,"movies":[]}"#).unwrap();
+    let lib = LibraryStore::load(p.clone());
+    assert_eq!(*lib.adult_roots.lock_or_recover(), None);
+    *lib.adult_roots.lock_or_recover() = Some(vec!["E:\\ผู้ใหญ่".into()]);
+    lib.save().unwrap();
+    let again = LibraryStore::load(p);
+    assert_eq!(
+        *again.adult_roots.lock_or_recover(),
+        Some(vec!["E:\\ผู้ใหญ่".into()])
+    );
+}

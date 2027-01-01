@@ -230,6 +230,9 @@ export type JavMeta = {
   asked?: AskedSite[];
 };
 
+/** ไฟล์ข้างหนังที่ยังอยู่ชื่อเดิม พร้อมเหตุผล */
+export type BesideLeft = { name: string; why: string };
+
 export type RenamePreview = {
   movieId: string;
   moviePath: string;
@@ -237,6 +240,8 @@ export type RenamePreview = {
   newStem: string;
   newName: string;
   sidecars: string[];
+  /** ไฟล์ข้างเคียงที่จะไม่ตามไป */
+  stays: BesideLeft[];
   conflict: string | null;
   /** ตัดชื่อให้สั้นลงเพราะที่อยู่ไฟล์ยาวเกินขีดของ Windows */
   trimmed?: boolean;
@@ -385,7 +390,8 @@ export const javApi = {
   webCookieSites: () => call<[string, string][]>("jav_web_cookie_sites"),
   renamePreview: (items: { movieId: string; moviePath: string }[], pattern: string, nameMode: string) =>
     call<RenamePreview[]>("jav_rename_preview", { items, pattern, nameMode }),
-  renameApply: (items: { moviePath: string; newStem: string }[]) => call<number>("jav_rename_apply", { items }),
+  renameApply: (items: { moviePath: string; newStem: string }[]) =>
+    call<{ done: number; left: BesideLeft[] }>("jav_rename_apply", { items }),
   webOpen: (site: "javbus" | "javlibrary" | "javdb" | "minnano", code: string, movieId: string) =>
     call<void>("jav_web_open", { site, code, movieId }),
   /** ส่งเรื่องกับรหัสของกล่องที่กด ฝั่ง Rust ไม่บันทึกถ้ารหัสบนหน้าเว็บไม่ตรง (AUDIT-2026-12-12 ข้อ 2) */

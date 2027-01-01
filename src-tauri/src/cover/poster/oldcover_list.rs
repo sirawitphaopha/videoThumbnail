@@ -1,6 +1,8 @@
 //! รายการปกเดิมที่เก็บไว้ index.json · เป็นของเรื่องไหน ซ้ำไหม เกินโควตาไหม อ่านกับบันทึกรายการ
 //! แยกจาก oldcover.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) ไม่พึ่งหน้าต่างโปรแกรม
 use super::*;
+use crate::app::library::Movie;
+use crate::app::lock::LockExt;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +36,50 @@ pub(crate) fn belongs(x: &OldCover, path: &str, movie: Option<&str>) -> bool {
         (Some(a), Some(b)) => a == b,
         _ => same_path(&x.path, path),
     }
+}
+
+/// กันสองงานอ่านรายการชุดเดียวกันแล้วบันทึกทับกัน
+pub(super) static LIST: Mutex<()> = Mutex::new(());
+
+/// เรื่องที่ห่อหรือรวมใหม่ได้เลขใหม่ ปกเดิมตามไปอยู่กับเลขใหม่ · คืนว่ามีรายการไหนเปลี่ยนไหม (BUGS ข้อ 1526)
+pub(crate) fn renumber(list: &mut [OldCover], new_ids: &HashMap<String, String>) -> bool {
+    let mut any = false;
+    for x in list {
+        if let Some(new) = x.movie.as_ref().and_then(|old| new_ids.get(old)) {
+            x.movie = Some(new.clone());
+            any = true;
+        }
+    }
+    any
+}
+
+/// รายการที่หลุดจากเรื่องไปก่อนมี renumber · เลขเก่าไม่อยู่ในคลังแล้ว แต่ไฟล์ที่ที่อยู่เดิมยังเป็นเรื่องในคลัง
+pub(crate) fn adopt(list: &mut [OldCover], films: &[Movie]) -> bool {
+    let known: std::collections::HashSet<&str> = films.iter().map(|m| m.id.as_str()).collect();
+    let mut any = false;
+    for x in list {
+        if x.movie.as_deref().is_none_or(|id| known.contains(id)) {
+            continue;
+        }
+        if let Some(m) = films.iter().find(|m| same_path(&m.path, &x.path)) {
+            x.movie = Some(m.id.clone());
+            any = true;
+        }
+    }
+    any
+}
+
+/// อ่าน แก้ แล้วบันทึกเมื่อมีอะไรเปลี่ยน
+pub(crate) fn edit(
+    root: &Path,
+    change: impl FnOnce(&mut [OldCover]) -> bool,
+) -> Result<(), String> {
+    let _one = LIST.lock_or_recover();
+    let mut list = load_strict(root)?;
+    if change(&mut list) {
+        save(root, &list)?;
+    }
+    Ok(())
 }
 
 pub(crate) fn load(root: &Path) -> Vec<OldCover> {

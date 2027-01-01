@@ -62,7 +62,7 @@ let settings: Settings = { ...defaults };
 export async function mock<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   switch (cmd) {
     case "get_settings":
-      return { settings, loadedFrom: "file" } as T;
+      return { settings, loadedFrom: "file", recovered: { folders: 0, adult: null }, resetFields: [] } as T;
     case "set_settings":
       settings = { ...settings, ...(args?.patch as Partial<Settings>) };
       return settings as T;

@@ -1,6 +1,7 @@
 //! เทสของ jsonfile.rs (AUDIT-2026-12-12 ข้อ 10 · BUGS ข้อ 441.1)
 use super::*;
 use std::collections::BTreeMap;
+use std::fs;
 
 fn dir(tag: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("ชั้นหนัง-jsonfile-{tag}-{}", std::process::id()));

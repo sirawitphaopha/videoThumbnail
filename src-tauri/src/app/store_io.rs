@@ -7,6 +7,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::Settings;
+use crate::app::held;
 
 /// เขียนไฟล์แบบปลอดภัย ไฟล์ชั่วคราว → ลงดิสก์ → เก็บของเดิมเป็น .bak → เปลี่ยนชื่อ
 /// `backup_current` = ไฟล์ปัจจุบันอ่านได้ถูกต้องไหม · ไฟล์ปัจจุบันเสียอยู่ ห้ามคัดลอกไปทับ .bak ที่ดี
@@ -30,7 +31,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8], backup_current: bool) -> std::io:
 }
 
 pub(super) fn read_settings(path: &Path) -> Option<Settings> {
-    let bytes = fs::read(path).ok()?;
+    let bytes = held::bytes(path).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;
     if !v.is_object() {
         return None;
@@ -44,7 +45,7 @@ pub(super) fn read_settings(path: &Path) -> Option<Settings> {
 /// เดิมช่องเดียวผิดชนิด (เช่นเลขเกินที่ช่องรับ) ทั้งไฟล์ถูกทิ้ง ไฟล์สำรองที่เขียนจากรุ่นเดียวกันก็ผิดแบบเดียวกัน แล้วรายชื่อโฟลเดอร์หนังหายทั้งหมด
 /// ช่องที่เป็นชุดย่อย (ค่ารูปกราฟ) ลองทีละช่องย่อยด้วย · คืน None เฉพาะไฟล์ที่อ่านเป็น JSON ไม่ได้เลย
 pub(super) fn read_settings_lenient(path: &Path) -> Option<(Settings, Vec<String>)> {
-    let bytes = fs::read(path).ok()?;
+    let bytes = held::bytes(path).ok()?;
     let Value::Object(file) = serde_json::from_slice::<Value>(&bytes).ok()? else {
         return None;
     };

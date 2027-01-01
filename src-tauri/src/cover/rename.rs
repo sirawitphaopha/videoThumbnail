@@ -17,6 +17,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::app::beside::{self, Followed, Left};
 use crate::app::library::{LibraryStore, Movie};
 use crate::media::probe;
 
@@ -326,13 +327,22 @@ pub fn rename_in_library(
     Ok((updated.unwrap_or(m), true))
 }
 
+/// เรื่องที่ชื่อใหม่แล้ว กับไฟล์ข้างหนังที่ตามไปกี่ไฟล์ และที่ยังอยู่ชื่อเดิมเพราะอะไร
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Renamed {
+    movie: Movie,
+    followed: usize,
+    left: Vec<Left>,
+}
+
 #[tauri::command]
 pub fn rename_movie(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
     id: &str,
     stem: &str,
-) -> Result<Movie, RenameProblem> {
+) -> Result<Renamed, RenameProblem> {
     // ระหว่างยืนยันปกหรือย้ายที่เก็บ เปลี่ยนชื่อแล้วรูปจะออกมาเป็นชื่อเก่า (ผู้ช่วยตรวจขั้น 8)
     if app
         .try_state::<Arc<crate::cover::link::LinkStore>>()
@@ -357,6 +367,7 @@ pub fn rename_movie(
         let _ = crate::app::library::scan_library(app.clone(), app.state::<Arc<LibraryStore>>());
     }
     let (mut m, changed) = res?;
+    let mut beside = Followed::default();
     if changed {
         // รูปที่โปรแกรมคัดลอกไว้ข้างไฟล์หนัง เปลี่ยนชื่อตาม (แผนจับคู่รูปปก)
         if !m.linked.is_empty() {
@@ -366,6 +377,10 @@ pub fn rename_movie(
             {
                 m = up;
             }
+        }
+        // ซับ .nfo และรูปข้างหนังที่เหลือ หลังปกของโปรแกรมไปแล้ว คลังจดชื่อปกพวกนั้นเอง (BUGS ข้อ 1526)
+        if let Some(old) = &old_path {
+            beside = beside::follow(&beside::find(old), Path::new(&m.path));
         }
         // ภาพเฟรมที่บันทึกไว้เปลี่ยนชื่อตาม (BUGS ข้อ 170.5 ① พี่กันเลือกให้เปลี่ยนตาม) · เปลี่ยนไม่ได้ก็ไม่ทำให้การเปลี่ยนชื่อหนังล้ม
         if let (Some(old), Some(settings)) = (
@@ -390,7 +405,11 @@ pub fn rename_movie(
             let _ = app.emit("library-error", e);
         }
     }
-    Ok(m)
+    Ok(Renamed {
+        movie: m,
+        followed: beside.moved.len(),
+        left: beside.left,
+    })
 }
 
 /// ย้ายไฟล์ที่ตรวจแล้วเป็นชื่อจริงโดยไม่ทับของใคร · to ถูกถามใหม่ทุกครั้งที่ชื่อชน สองงานเสร็จพร้อมกันได้คนละชื่อ

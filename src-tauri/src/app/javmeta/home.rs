@@ -134,6 +134,20 @@ fn copy_one(from: &Path, to: &Path) -> Result<(), String> {
         .map_err(|e| why("คัดลอก", from, &e))
 }
 
+/// เทียบทุกไบต์ ไม่ดูเวลาแก้ไข ไดรฟ์ exFAT กับ FAT32 จดเวลาหยาบกว่า ไฟล์เดียวกันได้เวลาไม่ตรง (BUGS ข้อ 1526)
+/// ไม่ตรงเพราะต้นทางเพิ่งถูกแก้ คัดลอกใหม่แล้วต้องตรง
+fn check_copy(from: &Path, to: &Path) -> Result<(), String> {
+    let same = || same_bytes(from, to).map_err(|e| why("ตรวจ", to, &e));
+    if to.exists() && same()? {
+        return Ok(());
+    }
+    copy_one(from, to)?;
+    if same()? {
+        return Ok(());
+    }
+    Err(format!("คัดลอก {} แล้วเนื้อไฟล์ไม่ตรงกัน", to.display()))
+}
+
 /// วางทางเชื่อมที่ link ชี้ไป to · ใช้ mklink ของ Windows ไม่ต้องเป็นผู้ดูแลเครื่อง
 fn make_junction(link: &Path, to: &Path) -> Result<(), String> {
     let out = Command::new("cmd")
@@ -290,12 +304,9 @@ fn copy_all(jobs: &[Job], tick: Tick, stop: &AtomicBool) -> Result<(), String> {
                 let (a, b) = (j.from.join(rel), j.to.join(rel));
                 // ไฟล์ถูกลบระหว่างย้าย เช่นกดล้างแคช ข้ามได้ ขั้นเก็บตกดูจากของจริงอีกรอบ
                 if a.exists() {
-                    if phase == Phase::Copy {
-                        copy_one(&a, &b)?;
-                    } else if looks_same(&a, &b)
-                        && !same_bytes(&a, &b).map_err(|e| why("ตรวจ", &b, &e))?
-                    {
-                        return Err(format!("คัดลอก {} แล้วเนื้อไฟล์ไม่ตรงกัน", b.display()));
+                    match phase {
+                        Phase::Copy => copy_one(&a, &b)?,
+                        _ => check_copy(&a, &b)?,
                     }
                 }
                 done += len;
@@ -341,13 +352,15 @@ fn catch_up(old: &Path, link: &Path) -> Result<(), String> {
     for (rel, _) in files_of(old)? {
         let (a, b) = (old.join(&rel), link.join(&rel));
         if !looks_same(&a, &b) {
-            copy_one(&a, &b)?;
-            if !same_bytes(&a, &b).map_err(|e| why("ตรวจ", &b, &e))? {
-                return Err(format!("คัดลอก {} แล้วเนื้อไฟล์ไม่ตรงกัน", b.display()));
-            }
+            check_copy(&a, &b)?;
         }
     }
     Ok(())
+}
+
+/// ที่ใหม่มีครบทุกชื่อ · ดูอย่างเดียว ห้ามคัดลอก ตอนนี้งานอื่นเขียนลงที่ใหม่ได้แล้ว ของที่ไม่ตรงคือของที่ใหม่กว่า (BUGS ข้อ 1526)
+fn all_there(old: &Path, link: &Path) -> bool {
+    files_of(old).is_ok_and(|all| all.iter().all(|(rel, _)| link.join(rel).is_file()))
 }
 
 /// ลบโฟลเดอร์ว่างที่เหลือไล่ขึ้นไปจนถึงโฟลเดอร์ Medikammer · มีไฟล์อื่นอยู่ลบไม่ได้เอง
@@ -421,8 +434,7 @@ pub(super) fn move_to<G>(
 fn clean(olds: &[(PathBuf, &Job)]) -> Option<String> {
     let mut left = vec![];
     for (old, j) in olds {
-        let safe = catch_up(old, &j.link).is_ok();
-        if !safe || fs::remove_dir_all(old).is_err() {
+        if !all_there(old, &j.link) || fs::remove_dir_all(old).is_err() {
             left.push(old.display().to_string());
         } else if !same_path(&j.link, &j.from) {
             drop_empty(old, 3);

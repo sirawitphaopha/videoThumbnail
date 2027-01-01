@@ -1,8 +1,14 @@
 //! งานรวมไฟล์ ตรวจไฟล์ใหม่หลังรวม
 //! แยกจาก merge/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use crate::app::streams::tracks_differ;
 
 // ---------------------------------------------------------------- ตรวจไฟล์ใหม่
+
+fn wanted<'a>(kept: &[&'a Track]) -> Vec<(&'a str, &'a str)> {
+    let pair = |t: &&'a Track| (t.kind.as_str(), t.codec.as_str());
+    kept.iter().map(pair).collect()
+}
 
 /// ตรวจไฟล์ MKV ใหม่เทียบที่สั่ง · ลำดับ ชนิด codec ภาษา ชื่อ ธงหลัก ไฟล์แนบ รูปปก ความยาว
 pub fn verify_mkv(
@@ -19,26 +25,8 @@ pub fn verify_mkv(
     let ff = ffprobe_json(tools, file).map_err(|e| vec![e])?;
     let kept: Vec<&Track> = tracks.iter().filter(|t| t.keep).collect();
     let got = streams_of(&ff);
-    let want_k: Vec<(String, String)> = kept
-        .iter()
-        .map(|t| (t.kind.clone(), t.codec.clone()))
-        .collect();
-    let got_k: Vec<(String, String)> = got
-        .iter()
-        .map(|s| (s.kind.clone(), s.codec.clone()))
-        .collect();
-    if want_k != got_k {
-        let show = |v: &[(String, String)]| {
-            v.iter()
-                .map(|(k, c)| format!("{}{c}", kind_word(k)))
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        why.push(format!(
-            "แทร็กไม่ตรงที่สั่ง ที่สั่ง {} แต่ไฟล์ใหม่ {}",
-            show(&want_k),
-            show(&got_k)
-        ));
+    if let Some(said) = tracks_differ(false, &wanted(&kept), &got) {
+        why.push(format!("แทร็กไม่ตรงที่สั่ง ที่สั่ง {said}"));
     }
     let empty = vec![];
     let mt: Vec<&Value> = mk["tracks"].as_array().unwrap_or(&empty).iter().collect();
@@ -111,7 +99,7 @@ pub fn verify_mkv(
             }
         }
     }
-    if let (Some(a), Some(b)) = (movie_duration, duration_of(&ff))
+    if let (Some(a), Some(b)) = (should_last(tracks, movie_duration), duration_of(&ff))
         && b + 0.2 < a
     {
         why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
@@ -172,35 +160,8 @@ pub fn verify_mp4(
     let ff = ffprobe_json(tools, file).map_err(|e| vec![e])?;
     let kept: Vec<&Track> = tracks.iter().filter(|t| t.keep).collect();
     let got = streams_of(&ff);
-    let want_k: Vec<(String, String)> = kept
-        .iter()
-        .map(|t| {
-            (
-                t.kind.clone(),
-                if t.kind == "subtitle" {
-                    "mov_text".into()
-                } else {
-                    t.codec.clone()
-                },
-            )
-        })
-        .collect();
-    let got_k: Vec<(String, String)> = got
-        .iter()
-        .map(|s| (s.kind.clone(), s.codec.clone()))
-        .collect();
-    if want_k != got_k {
-        let show = |v: &[(String, String)]| {
-            v.iter()
-                .map(|(k, c)| format!("{}{c}", kind_word(k)))
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        why.push(format!(
-            "แทร็กไม่ตรงที่สั่ง ที่สั่ง {} แต่ไฟล์ใหม่ {}",
-            show(&want_k),
-            show(&got_k)
-        ));
+    if let Some(said) = tracks_differ(true, &wanted(&kept), &got) {
+        why.push(format!("แทร็กไม่ตรงที่สั่ง ที่สั่ง {said}"));
     }
     let empty = vec![];
     let fs: Vec<&Value> = ff["streams"]
@@ -245,7 +206,7 @@ pub fn verify_mp4(
     if want_cover && !crate::app::outfile::has_attached_pic(&ff) {
         why.push("ไม่เจอปกในไฟล์ใหม่".into());
     }
-    if let (Some(a), Some(b)) = (movie_duration, duration_of(&ff))
+    if let (Some(a), Some(b)) = (should_last(tracks, movie_duration), duration_of(&ff))
         && b + 0.2 < a
     {
         why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));

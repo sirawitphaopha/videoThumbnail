@@ -72,3 +72,29 @@ fn a_wrong_header_or_a_delay_is_not_a_short_track() {
     };
     assert_eq!(check(&film, &early, moved), Vec::<String>::new());
 }
+
+/// ความยาวที่ไฟล์ใหม่ต้องมี คิดจากของที่เก็บไว้จริง (BUGS ข้อ 1526)
+#[test]
+fn expected_length_follows_what_is_kept() {
+    let dir = TempDir::new("verify-should");
+    let film = film(&dir, "หนัง.mkv", "8");
+    let tracks = |edit: &dyn Fn(&mut Track)| {
+        let mut all = probe_source(&tools(), &film, true).unwrap();
+        all.iter_mut().filter(|t| t.kind == "audio").for_each(edit);
+        all
+    };
+    let near =
+        |got: Option<f64>, want: f64| assert!((got.unwrap() - want).abs() < 0.1, "{got:?} {want}");
+    near(should_last(&tracks(&|_| {}), Some(8.0)), 8.0);
+    near(should_last(&tracks(&|t| t.keep = false), Some(8.0)), 6.0);
+    near(should_last(&tracks(&|t| t.delay = -1000), Some(8.0)), 7.0);
+    // ไม่รู้ความยาวรายแทร็ก และมีของถูกเอาออก บอกไม่ได้
+    let blind = tracks(&|t| (t.keep, t.duration) = (true, None));
+    assert_eq!(
+        should_last(&blind, Some(8.0)),
+        Some(8.0),
+        "ไม่ได้เปลี่ยนอะไร ใช้ทั้งไฟล์ได้"
+    );
+    let blind = tracks(&|t| (t.delay, t.duration) = (-1000, None));
+    assert_eq!(should_last(&blind, Some(8.0)), None);
+}

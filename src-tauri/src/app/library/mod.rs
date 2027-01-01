@@ -5,6 +5,7 @@
 //! เปลี่ยนชื่อใน Explorer แล้วยังเป็นเรื่องเดิม ประวัติไม่หาย (TECH-REVIEW ข้อ 12)
 //! ไดรฟ์ที่ถอดออก หนังยังอยู่บนชั้นแบบจาง (missing) ไม่ลบทิ้ง
 
+use crate::app::held::{self, Kept, Unseen};
 use crate::app::lock::LockExt;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs;
@@ -118,6 +119,8 @@ pub struct FolderState {
 struct LibraryFile {
     version: u32,
     movies: Vec<Movie>,
+    /// โฟลเดอร์ไหนเป็นของคลังหนังผู้ใหญ่ ไว้คืนให้ถูกคลังเมื่อไฟล์ตั้งค่าเสีย · ไม่มีคือไฟล์จากรุ่นก่อน ไม่รู้ (BUGS ข้อ 1526)
+    adult_roots: Option<Vec<String>>,
     /// เรื่องที่ออกจากชั้น เก็บของที่คนตั้งกับประวัติไว้คืน (same_film.rs) · ไฟล์จากรุ่นก่อนมีแค่ปก ดาว หัวใจ อ่านได้เหมือนเดิม
     parked: Vec<Movie>,
 }
@@ -126,6 +129,8 @@ pub struct LibraryStore {
     path: PathBuf,
     pub movies: Mutex<Vec<Movie>>,
     pub parked: Mutex<Vec<Movie>>,
+    /// ตามช่องเดียวกันใน LibraryFile
+    pub adult_roots: Mutex<Option<Vec<String>>>,
     pub folders: Mutex<Vec<FolderState>>,
     scanning: AtomicBool,
     /// บันทึกทีละทาง · ตรวจทั้งชุด (ทุก 2 วินาที) อ่านโฟลเดอร์ hash เปลี่ยนชื่อ บันทึกพร้อมกันได้
@@ -136,6 +141,7 @@ pub struct LibraryStore {
     rescan: AtomicBool,
     /// อ่านคลังเดิมไม่ได้ตอนเปิด บอกหน้าจอ (AUDIT-2026-12-12 ข้อ 16) · ไม่มีปัญหาเป็น None
     pub load_warning: Mutex<Option<String>>,
+    unseen: Unseen,
 }
 
 fn now() -> i64 {
@@ -144,19 +150,20 @@ fn now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-/// คัดลอกไฟล์คลังที่อ่านไม่ได้ไว้ข้างกัน ชื่อ library.broken-<เวลา>.json กับ .bak · คืนข้อความบอกผู้ใช้
+/// คัดลอกไฟล์คลังที่อ่านไม่ได้ไว้ข้างกัน ชื่อ library.broken-<เวลา>.json หรือ .bak
+fn copy_broken(src: &Path, tail: &str) -> Option<String> {
+    let to = src.with_file_name(format!("library.broken-{}.{tail}", now()));
+    fs::copy(src, &to).ok()?;
+    Some(to.display().to_string())
+}
+
+/// เก็บไฟล์เสียทั้งคู่ไว้ก่อนเริ่มคลังว่าง · คืนข้อความบอกผู้ใช้
 pub(crate) fn keep_broken(path: &Path, bak: &Path) -> String {
-    let stamp = now();
-    let mut kept = vec![];
-    for (src, tail) in [(path, "json"), (bak, "json.bak")] {
-        if !src.exists() {
-            continue;
-        }
-        let to = src.with_file_name(format!("library.broken-{stamp}.{tail}"));
-        if fs::copy(src, &to).is_ok() {
-            kept.push(to.display().to_string());
-        }
-    }
+    let both = [(path, "json"), (bak, "json.bak")];
+    let kept: Vec<String> = both
+        .iter()
+        .filter_map(|(src, tail)| copy_broken(src, tail))
+        .collect();
     let at = if kept.is_empty() {
         "คัดลอกเก็บไม่สำเร็จ".to_string()
     } else {
@@ -168,58 +175,74 @@ pub(crate) fn keep_broken(path: &Path, bak: &Path) -> String {
 }
 
 fn read_library(path: &Path) -> Option<LibraryFile> {
-    let bytes = fs::read(path).ok()?;
-    serde_json::from_slice::<LibraryFile>(&bytes).ok()
+    held::json(path).good()
+}
+
+/// ไฟล์หลักใช้ไม่ได้เพราะอะไร ใช้ในแถบแจ้ง
+fn what_happened(main: &Kept<LibraryFile>) -> &'static str {
+    match main {
+        Kept::Gone => "ไฟล์คลังหนังหายไป",
+        Kept::Unread(_) => "โปรแกรมอื่นจับไฟล์คลังหนังอยู่ตอนเปิดโปรแกรม",
+        _ => "ไฟล์คลังหนังอ่านไม่ได้",
+    }
+}
+
+fn newest_copy(path: &Path) -> Option<(LibraryFile, String)> {
+    let named = |file: &PathBuf| {
+        let name = file.file_name()?.to_string_lossy().to_string();
+        Some((read_library(file)?, name))
+    };
+    snapshots::newest_first(path).iter().find_map(named)
+}
+
+/// คลังที่ใช้ได้ กับข้อความบอกเมื่อไม่ใช่ไฟล์หลัก
+fn open_library(path: &Path, main: Kept<LibraryFile>) -> (LibraryFile, Option<String>) {
+    const LOST: &str = "งานที่ทำหลังสำรองครั้งล่าสุดอาจหายบางส่วน";
+    let bak = path.with_extension("json.bak");
+    let why = what_happened(&main);
+    let keep = match main {
+        Kept::Good(lib) => return (lib, None),
+        // ไฟล์ที่ถูกจับอยู่เก็บสำเนาก่อนเขียนทับครั้งแรก (held::Unseen) ตอนนี้ยังคัดลอกไม่ได้
+        Kept::Unread(_) => "  ไฟล์เดิมยังอยู่ จะเก็บสำเนาไว้ในโฟลเดอร์ข้อมูล ชื่อขึ้นต้นด้วย library.unread",
+        _ => "",
+    };
+    if let Some(lib) = read_library(&bak) {
+        copy_broken(path, "json");
+        return (lib, Some(format!("{why} จึงใช้ไฟล์สำรองล่าสุดแทน {LOST}{keep}")));
+    }
+    let had = path.exists() || bak.exists();
+    let kept = had.then(|| keep_broken(path, &bak));
+    // ไฟล์จริงกับ .bak อ่านไม่ได้ทั้งคู่ ลองสำเนารายชั่วโมงรายวันจากใหม่ไปเก่า (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
+    match newest_copy(path) {
+        Some((lib, name)) => {
+            let said = format!(
+                "{why} และไฟล์สำรองล่าสุดก็ใช้ไม่ได้ จึงใช้สำเนา {name} แทน งานที่ทำหลังสำเนานั้นไม่กลับ{keep}"
+            );
+            (lib, Some(said))
+        }
+        None => (LibraryFile::default(), kept),
+    }
 }
 
 impl LibraryStore {
-    /// อ่านคลัง · ไฟล์เสียใช้สำรอง · สำรองเสียเริ่มคลังว่าง (หนังกลับมาเมื่ออ่านโฟลเดอร์ใหม่ แต่ประวัติตรวจหาย)
-    /// อ่านไม่ได้ทั้งคู่ คัดลอกไฟล์เสียเก็บไว้ก่อนมีอะไรเขียนทับ แล้วบอกหน้าจอ · ใช้ไฟล์สำรองแทนก็บอก
-    /// เดิมเปิดชั้นว่างเงียบ ๆ แล้วบันทึกทับ ประวัติตรวจ ค่า hash ดาว ปกจับคู่ หายถาวร (AUDIT-2026-12-12 ข้อ 16 · BUGS ข้อ 438.2)
+    /// อ่านคลัง · ไฟล์หลักใช้ไม่ได้ใช้สำรอง สำรองใช้ไม่ได้ใช้สำเนา ทุกครั้งต้องบอก · ไม่มีเลยเริ่มคลังว่าง (หนังกลับมาเมื่ออ่านโฟลเดอร์ใหม่ แต่ประวัติตรวจหาย)
+    /// ไฟล์เสียคัดลอกเก็บไว้ก่อนมีอะไรเขียนทับ
+    /// เดิมเปิดชั้นว่างเงียบ ๆ แล้วบันทึกทับ ประวัติตรวจ ค่า hash ดาว ปกจับคู่ หายถาวร (AUDIT-2026-12-12 ข้อ 16 · BUGS ข้อ 438.2 1526)
     pub fn load(path: PathBuf) -> Self {
-        let bak = path.with_extension("json.bak");
-        let (lib, warn) = match read_library(&path) {
-            Some(l) => (l, None),
-            None => match read_library(&bak) {
-                Some(l) if path.exists() => (
-                    l,
-                    Some(
-                        "ไฟล์คลังหนังอ่านไม่ได้ จึงใช้ไฟล์สำรองล่าสุดแทน งานที่ทำหลังสำรองครั้งล่าสุดอาจหายบางส่วน"
-                            .to_string(),
-                    ),
-                ),
-                Some(l) => (l, None),
-                // ไฟล์จริงกับ .bak อ่านไม่ได้ทั้งคู่ ลองสำเนารายชั่วโมงรายวันจากใหม่ไปเก่า (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
-                None if path.exists() || bak.exists() => {
-                    let kept = keep_broken(&path, &bak);
-                    match snapshots::newest_first(&path)
-                        .iter()
-                        .find_map(|f| read_library(f).map(|l| (l, f.clone())))
-                    {
-                        Some((l, f)) => (
-                            l,
-                            Some(format!(
-                                "ไฟล์คลังหนังกับไฟล์สำรองล่าสุดอ่านไม่ได้ทั้งคู่ จึงใช้สำเนา {} แทน งานที่ทำหลังสำเนานั้นอาจหายบางส่วน  {kept}",
-                                f.file_name()
-                                    .map(|n| n.to_string_lossy().to_string())
-                                    .unwrap_or_default()
-                            )),
-                        ),
-                        None => (LibraryFile::default(), Some(kept)),
-                    }
-                }
-                None => (LibraryFile::default(), None),
-            },
-        };
+        let main = held::json(&path);
+        let unseen = Unseen::new(matches!(main, Kept::Unread(_)));
+        let (lib, warn) = open_library(&path, main);
         Self {
             path,
             movies: Mutex::new(lib.movies),
             parked: Mutex::new(lib.parked),
+            adult_roots: Mutex::new(lib.adult_roots),
             folders: Mutex::new(vec![]),
             scanning: AtomicBool::new(false),
             save_lock: Mutex::new(()),
             rescan: AtomicBool::new(false),
             load_warning: Mutex::new(warn),
+            unseen,
         }
     }
 
@@ -231,9 +254,12 @@ impl LibraryStore {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let movies = self.movies.lock_strict()?.clone();
         let parked = self.parked.lock_strict()?.clone();
+        let adult_roots = self.adult_roots.lock_or_recover().clone();
+        self.unseen.set_aside(&self.path)?;
         let bytes = serde_json::to_vec(&LibraryFile {
             version: 1,
             movies,
+            adult_roots,
             parked,
         })
         .map_err(|e| e.to_string())?;
@@ -361,13 +387,7 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &d
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();
-        let mut all = s.folders.clone();
-        for f in &s.adult_folders {
-            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
-                all.push(f.clone());
-            }
-        }
-        (all, s.originals_folder.clone())
+        (s.all_folders(), s.originals_to_skip())
     };
     let env = ScanEnv {
         tools: &tools,

@@ -31,3 +31,16 @@ fn detects_disk_full_errors() {
     assert!(is_disk_full(&std::io::Error::from_raw_os_error(39)));
     assert!(!is_disk_full(&std::io::Error::from_raw_os_error(5)));
 }
+
+/// โฟลเดอร์ของคลังหนังผู้ใหญ่ต้องเปิดได้เหมือนกัน · โฟลเดอร์นอกรายการเปิดไม่ได้ (BUGS ข้อ 1526)
+#[test]
+fn adult_film_folders_open_too() {
+    let set = crate::app::store::Settings {
+        folders: vec![r"D:\หนัง".into()],
+        adult_folders: vec![r"E:\ผู้ใหญ่".into()],
+        ..Default::default()
+    };
+    assert!(is_film_folder(&set, r"d:\หนัง\"));
+    assert!(is_film_folder(&set, "E:/ผู้ใหญ่"));
+    assert!(!is_film_folder(&set, r"C:\Windows"));
+}

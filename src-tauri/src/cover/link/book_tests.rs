@@ -49,7 +49,7 @@ fn refused_covers_leave_no_files_behind() {
     let c = cover(dir.path(), "ก-poster.jpg");
     let (file, thumb) = (c.file.clone().unwrap(), c.thumb.clone());
     let back = book(&lib, "ก", r"D:\หนัง\ก.mkv", vec![c]).unwrap_err();
-    undo_written(&[], &back);
+    undo_written(&Before::of(&[]), &back);
     assert!(!Path::new(&file).exists(), "รูปข้างหนังต้องไม่ค้าง");
     assert!(!Path::new(&thumb).exists(), "ภาพเล็กต้องไม่ค้าง");
 }
@@ -58,7 +58,10 @@ fn refused_covers_leave_no_files_behind() {
 fn undo_keeps_files_the_old_cover_still_uses() {
     let dir = TempDir::new("book-keep");
     let old = cover(dir.path(), "ก-poster.jpg");
-    undo_written(std::slice::from_ref(&old), std::slice::from_ref(&old));
+    undo_written(
+        &Before::of(std::slice::from_ref(&old)),
+        std::slice::from_ref(&old),
+    );
     assert!(Path::new(old.file.as_deref().unwrap()).exists());
     assert!(Path::new(&old.thumb).exists());
 }

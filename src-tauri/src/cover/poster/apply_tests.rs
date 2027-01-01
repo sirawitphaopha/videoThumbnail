@@ -92,7 +92,7 @@ impl Lab {
         let r = if mode == "cover" {
             replace_cover(&job, &mut notes).map(|c| (c, true))
         } else {
-            apply_new::make_new(&job, &mut notes).map(|(c, ok, _)| (c, ok))
+            apply_new::make_new(&job, &mut notes).map(|made| (made.counts, made.verified))
         };
         (r, partial)
     }
@@ -273,4 +273,20 @@ fn square_picture_is_a_tall_cover() {
         cover_name(&jpg(6, 5, RED), "png"),
         (true, "cover_land.png".into(), "image/png")
     );
+}
+
+/// ส่งออก MP4 แล้วทิ้งเสียงที่ยาวกว่าภาพ ไฟล์ใหม่สั้นลงเป็นเรื่องถูก (BUGS ข้อ 1526)
+#[test]
+fn dropping_the_longest_track_is_not_a_failure() {
+    let lab = Lab::new(jpg(60, 90, RED));
+    let m = lab.dir.path().join("ยาว.mkv");
+    let mut args: Vec<OsString> = "-nostdin -v error -y -f lavfi -i testsrc2=s=64x48:r=25:d=2 -f lavfi -i sine=f=440:d=2 -f lavfi -i sine=f=880:d=5 -map 0:v -map 1:a -map 2:a -c:v libx264 -c:a aac"
+        .split(' ')
+        .map(Into::into)
+        .collect();
+    args.push(m.clone().into());
+    let made = run_tool_timeout(&lab.d.tools, "ffmpeg", &args, Duration::from_secs(60)).unwrap();
+    assert!(tool_succeeded("ffmpeg", &made.status));
+    let (r, _) = lab.run(&m, "mp4", &[2], &Seen::default());
+    assert_eq!(r.unwrap(), (counts(0), true));
 }

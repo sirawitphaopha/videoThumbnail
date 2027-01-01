@@ -19,6 +19,8 @@ pub(crate) struct Progress {
 pub struct Produced {
     pub counts: Counts,
     pub verified: bool,
+    /// ตัวรวมไฟล์เตือนไว้ ไฟล์เดิมต้องไม่ลงถังขยะ
+    pub warned: bool,
 }
 
 /// ทำไฟล์ใหม่ลง partial แล้วตรวจ · ไม่แตะไฟล์เดิม ไม่ย้ายอะไร (ส่วนที่ใช้ได้ในเทสโดยไม่ต้องเปิดโปรแกรม)
@@ -118,9 +120,9 @@ pub(crate) fn produce(
     emit(phase, 0.0, None, next);
     let t0 = Instant::now();
     let mut last = Instant::now() - Duration::from_secs(1);
-    let mut tool_errors: Vec<String> = vec![];
+    let mut log = MuxLog::default();
     let r = run_live(tools, tool, &args, stop, &mut |l| {
-        let pct = progress_of(l, total, &mut tool_errors);
+        let pct = log.read(l, total);
         if let Some(p) = pct
             && last.elapsed() >= Duration::from_millis(100)
         {
@@ -132,6 +134,7 @@ pub(crate) fn produce(
         let _ = std::fs::remove_file(partial);
         fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.into()])
     })?;
+    let warned;
     match r {
         Run::Cancelled => {
             let _ = std::fs::remove_file(partial);
@@ -140,8 +143,11 @@ pub(crate) fn produce(
         Run::Done(status, stderr) => {
             if !tool_succeeded(tool, &status) || !partial.exists() {
                 let _ = std::fs::remove_file(partial);
-                return Err(tool_failed(&tool_errors, &stderr, mp4, untouched));
+                return Err(tool_failed(&log.why_failed(&stderr), mp4, untouched));
             }
+            let said = log.warned(&stderr);
+            warned = said.is_some();
+            notes.extend(said);
         }
     }
     emit(phase, 100.0, Some(0.0), next);
@@ -168,6 +174,7 @@ pub(crate) fn produce(
             Ok(counts) => Ok(Produced {
                 counts,
                 verified: true,
+                warned,
             }),
             Err(mut why) => {
                 let _ = std::fs::remove_file(partial);
@@ -183,6 +190,7 @@ pub(crate) fn produce(
         Ok(Produced {
             counts,
             verified: false,
+            warned,
         })
     }
 }

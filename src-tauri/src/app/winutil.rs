@@ -23,7 +23,7 @@ impl<T> OptionInner for Option<T> {
     type Inner = T;
 }
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle, GetVolumeInformationByHandleW,
 };
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -109,21 +109,51 @@ pub fn spawn_free(
 /// ใช้จำว่าไฟล์ที่ชื่อเปลี่ยนใน Explorer คือเรื่องเดิม ประวัติไม่หาย (TECH-REVIEW ข้อ 12)
 /// เปิดแบบขออ่านแค่ข้อมูลไฟล์ ยอมให้โปรแกรมอื่นอ่าน เขียน ลบ ไม่ไปกันใคร
 pub fn file_id(path: &Path) -> Option<String> {
+    numbers(path).map(|(id, _)| id)
+}
+
+/// เลขที่เอาไปจำข้ามวันได้ · ไดรฟ์ exFAT กับ FAT32 คิดเลขจากช่องในโฟลเดอร์ ลบเรื่องหนึ่งแล้วเรื่องใหม่ได้เลขเดิม (BUGS ข้อ 1526)
+/// None บนไดรฟ์แบบนั้น ให้จำด้วยที่อยู่แทน
+pub fn lasting_id(path: &Path) -> Option<String> {
+    numbers(path).and_then(|(id, kind)| lasts(&kind).then_some(id))
+}
+
+fn lasts(file_system: &str) -> bool {
+    matches!(file_system, "NTFS" | "ReFS")
+}
+
+/// เลขไฟล์ กับชนิดระบบไฟล์ของไดรฟ์ ถามจากไฟล์ที่เปิดอยู่ตัวเดียวกัน
+fn numbers(path: &Path) -> Option<(String, String)> {
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     let f = std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
         .share_mode(7)
         .open(path)
         .ok()?;
+    let handle = f.as_raw_handle() as HANDLE;
+    let mut kind = [0u16; 32];
     unsafe {
         let mut info: BY_HANDLE_FILE_INFORMATION = std::mem::zeroed();
-        if GetFileInformationByHandle(f.as_raw_handle() as HANDLE, &mut info) == 0 {
+        if GetFileInformationByHandle(handle, &mut info) == 0 {
             return None;
         }
-        Some(format!(
+        // ถามชนิดไม่ได้ได้ชื่อว่าง นับเป็นเลขที่จำข้ามวันไม่ได้
+        GetVolumeInformationByHandleW(
+            handle,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            kind.as_mut_ptr(),
+            kind.len() as u32,
+        );
+        let id = format!(
             "{:08x}-{:08x}{:08x}",
             info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow
-        ))
+        );
+        let kind = kind.split(|c| *c == 0).next().unwrap_or_default();
+        Some((id, String::from_utf16_lossy(kind)))
     }
 }
 

@@ -3,7 +3,8 @@
    🔴 ส่งเฉพาะช่องที่เปลี่ยน ช่องอื่นฝั่ง Rust คงเดิม (สกิล data-integrity ข้อ ①) */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { api, inApp, type LoadedFrom, type Settings } from "./api";
+import { api, inApp, type Settings } from "./api";
+import { loadedSay } from "./loadedSay";
 import { useToast } from "../components/Toasts";
 import { setUserKeys } from "./keymap";
 import { keepSame } from "./keepSame";
@@ -30,10 +31,11 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
     let live = true;
     api
       .getSettings()
-      .then(({ settings, loadedFrom, recoveredFolders }) => {
+      .then(({ settings, ...from }) => {
         if (!live) return;
         setSettings(settings);
-        warnLoaded(loadedFrom, recoveredFolders ?? 0, toast);
+        const say = loadedSay(from);
+        if (say) toast(say);
         // ค่าตั้งแท็กจากชุดตั้งต้นรุ่นเก่า อัปเกรดเป็นรุ่นใหม่ครั้งเดียวตอนโหลด คงแท็กที่สร้างเอง ใส่เอง ซ่อนเฉพาะเรื่อง (BUGS ข้อ 584.158 · tagGroups.ts upgradeTags)
         // เดิมทำใน effect ที่ตามค่าตั้ง ย้ายมาตอนโหลด ไม่ตั้งค่าใน effect (oxlint set-state-in-effect · BUGS ข้อ 970)
         const jt = settings.javTags;
@@ -122,32 +124,4 @@ export function SettingsHost({ children }: { children: React.ReactNode }) {
   // ค่าเดิมต้องเป็นชิ้นเดิม ไม่งั้นทุกที่ที่อ่านค่าตั้งคิดใหม่ทั้งที่ไม่มีอะไรเปลี่ยน (BUGS ข้อ 693.2)
   const value = useMemo(() => ({ settings, update }), [settings, update]);
   return <SettingsCtx.Provider value={value}>{children}</SettingsCtx.Provider>;
-}
-
-/** ไฟล์ตั้งค่าเสียตอนเปิดโปรแกรม ต้องบอกให้รู้ ไม่ใช่เงียบแล้วค่าที่ตั้งไว้หาย */
-function warnLoaded(from: LoadedFrom, recovered: number, toast: ReturnType<typeof useToast>) {
-  if (from === "partial") {
-    // ช่องเดียวผิดชนิด ไม่ทิ้งทั้งไฟล์แล้ว (AUDIT ข้อ 129)
-    toast({
-      kind: "warn",
-      title: "ไฟล์ตั้งค่าเสียบางช่อง จึงกลับเป็นค่าตั้งต้นเฉพาะช่องนั้น",
-      detail: "ค่าอื่นกับรายชื่อโฟลเดอร์หนังยังอยู่ครบ ส่วนหนังบนชั้นวางกับไฟล์หนังในเครื่องไม่ได้รับผลกระทบ",
-    });
-  } else if (from === "backup") {
-    toast({
-      kind: "warn",
-      title: "ไฟล์ตั้งค่าเสีย ใช้ชุดที่สำรองไว้แทน",
-      detail: "การตั้งค่าย้อนกลับไปเป็นครั้งก่อนหน้าหนึ่งครั้ง ส่วนหนังบนชั้นวางกับไฟล์หนังในเครื่องไม่ได้รับผลกระทบ",
-    });
-  } else if (from === "defaults") {
-    // รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)
-    toast({
-      kind: "bad",
-      title: "ไฟล์ตั้งค่าเสียทั้งสองชุด กลับไปใช้ค่าเริ่มต้น",
-      detail:
-        recovered > 0
-          ? `เอารายชื่อโฟลเดอร์หนัง ${recovered} โฟลเดอร์คืนจากชั้นวางแล้ว ส่วนค่าอื่นตั้งใหม่ได้ที่หน้าตั้งค่า และไฟล์หนังในเครื่องไม่ได้รับผลกระทบ`
-          : "ตั้งค่าใหม่ได้ที่หน้าตั้งค่า และไฟล์หนังในเครื่องไม่ได้รับผลกระทบ",
-    });
-  }
 }

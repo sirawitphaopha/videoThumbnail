@@ -29,6 +29,8 @@ pub(crate) const QUIET: Duration = Duration::from_secs(3);
 const OWN_TAIL: Duration = Duration::from_secs(15);
 /// ไฟล์ที่ขนาดนิ่งแต่ยังมีโปรแกรมอื่นเปิดค้างนานเกินนี้ เลิกรอ เหตุการณ์ครั้งหน้าเริ่มนับใหม่
 pub(crate) const GIVE_UP: Duration = Duration::from_secs(6 * 3600);
+/// ไล่ดูทั้งคลัง ไม่จำกัดจำนวนไฟล์
+const EVERYTHING: usize = usize::MAX;
 /// โฟลเดอร์ที่เฝ้าไม่ได้ (ไดรฟ์ถอดอยู่) ลองใหม่ทุกช่วงนี้
 const RETRY: Duration = Duration::from_secs(60);
 
@@ -144,13 +146,7 @@ pub fn refresh(app: &AppHandle) {
     let (folders, on) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();
-        let mut all = s.folders.clone();
-        for f in &s.adult_folders {
-            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
-                all.push(f.clone());
-            }
-        }
-        (all, s.watch_folders)
+        (s.all_folders(), s.watch_folders)
     };
     let mut g = CTRL.lock_or_recover();
     let Some(c) = g.as_mut() else { return };
@@ -183,14 +179,16 @@ pub fn refresh(app: &AppHandle) {
 
 /// ลองเฝ้าเฉพาะโฟลเดอร์ที่ยังเฝ้าไม่ได้ เพิ่มเข้าตัวเฝ้าเดิม โฟลเดอร์ที่เฝ้าอยู่แล้วไม่ถูกถอดออก
 /// เดิมทิ้งตัวเฝ้าทุกโฟลเดอร์แล้วตั้งใหม่ทุก 60 วินาที ช่วงนั้นโฟลเดอร์ปกติไม่มีใครเฝ้า (BUGS ข้อ 334.2 รายงาน Gemini ข้อ 5)
-fn retry_failed(app: &AppHandle) {
+/// คืนว่ามีโฟลเดอร์กลับมาไหม
+fn retry_failed(app: &AppHandle) -> bool {
     let mut g = CTRL.lock_or_recover();
-    let Some(c) = g.as_mut() else { return };
+    let Some(c) = g.as_mut() else { return false };
     let Some(w) = c.watcher.as_mut() else {
         drop(g);
         refresh(app);
-        return;
+        return true;
     };
+    let before = c.failed.len();
     let mut still = vec![];
     for (f, _) in std::mem::take(&mut c.failed) {
         if let Err(e) = w.watch(Path::new(&f), RecursiveMode::Recursive) {
@@ -200,6 +198,7 @@ fn retry_failed(app: &AppHandle) {
     c.failed = still;
     FAILED.store(!c.failed.is_empty(), Ordering::SeqCst);
     note_if_changed(c);
+    c.failed.len() < before
 }
 
 fn probe_of(p: &Path) -> Probe {
@@ -281,19 +280,29 @@ pub(crate) fn videos_in(dir: &Path, limit: usize, originals: &str, out: &mut Vec
     }
 }
 
+fn settings_now(app: &AppHandle) -> (Vec<String>, String) {
+    let store = app.state::<SettingsStore>();
+    let now = store.current.lock_or_recover();
+    (now.all_folders(), now.originals_to_skip())
+}
+
 fn worker(app: &AppHandle, rx: &Receiver<Ev>) {
     let mut pending: HashMap<PathBuf, Pending> = HashMap::new();
+    let mut sweep = Sweep::default();
     let mut last_retry = Instant::now();
     loop {
         match rx.recv_timeout(Duration::from_secs(1)) {
             Ok(Ok(ev)) => {
                 let now = Instant::now();
-                let originals = app
-                    .state::<SettingsStore>()
-                    .current
-                    .lock_or_recover()
-                    .originals_folder
-                    .clone();
+                let (roots, originals) = settings_now(app);
+                // คัดลอกเข้ามาทีละมาก ๆ Windows แจ้งไม่ทัน บอกแค่ว่ามีที่หายไป ต้องไล่ดูเองทั้งคลัง (BUGS ข้อ 1526)
+                if ev.need_rescan() {
+                    sweep.ask(now);
+                }
+                // โฟลเดอร์หนังทั้งโฟลเดอร์ถูกย้ายหรือเปลี่ยนชื่อ Windows เลิกเฝ้าให้เองโดยไม่ตอบข้อผิดพลาด
+                if lost_root(&ev.kind, &ev.paths, &roots) {
+                    REBUILD.store(true, Ordering::SeqCst);
+                }
                 for p in ev.paths {
                     // ไฟล์ซับไม่เกี่ยวกับชั้นวาง แต่ดัชนีบทพูดต้องอ่านใหม่ (scene/find)
                     crate::scene::find::touched(app, &p);
@@ -314,16 +323,35 @@ fn worker(app: &AppHandle, rx: &Receiver<Ev>) {
             && last_retry.elapsed() >= RETRY
         {
             last_retry = Instant::now();
-            if REBUILD.swap(false, Ordering::SeqCst) {
-                refresh(app)
+            let changed = if REBUILD.swap(false, Ordering::SeqCst) {
+                refresh(app);
+                true
             } else {
                 retry_failed(app)
+            };
+            // ไดรฟ์มาหรือหายไป ชั้นต้องสว่างหรือจางตาม
+            if changed {
+                sweep.ask(last_retry);
             }
+        }
+        let now = Instant::now();
+        if sweep.start(now) {
+            let (roots, originals) = settings_now(app);
+            let mut found = vec![];
+            for root in &roots {
+                videos_in(Path::new(root), EVERYTHING, &originals, &mut found);
+            }
+            for f in found {
+                pending.entry(f).or_insert_with(|| Pending::new(now));
+            }
+        }
+        if sweep.finish(pending.is_empty()) {
+            note("เฝ้าโฟลเดอร์หนัง", "ไล่ดูทั้งคลังแล้ว สั่งอ่านโฟลเดอร์");
+            let _ = super::scan_library(app.clone(), app.state::<Arc<LibraryStore>>());
         }
         if pending.is_empty() {
             continue;
         }
-        let now = Instant::now();
         let lib = app.state::<Arc<LibraryStore>>();
         let (mut scan, mut expand) = (vec![], vec![]);
         pending.retain(|p, st| {
@@ -351,11 +379,7 @@ fn worker(app: &AppHandle, rx: &Receiver<Ev>) {
         let originals = if expand.is_empty() {
             String::new()
         } else {
-            app.state::<SettingsStore>()
-                .current
-                .lock_or_recover()
-                .originals_folder
-                .clone()
+            settings_now(app).1
         };
         for d in expand {
             let mut found = vec![];

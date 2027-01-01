@@ -1,6 +1,7 @@
 //! ตรวจความยาวทีละแทร็กหลังรวม (BUGS ข้อ 1509 · รายงานตรวจรวมข้อ 166)
 //! ความยาวของทั้งไฟล์คือแทร็กที่ยาวที่สุด เสียงแทร็กที่สองขาดกลางเรื่องแล้วทั้งไฟล์ยังยาวเท่าเดิม
 use super::*;
+use crate::app::streams::stated;
 
 /// ขาดเกินนี้ถึงนับ เฟรมสุดท้ายของเสียงแต่ละชนิดยาวไม่เท่ากัน
 const SLACK: f64 = 1.0;
@@ -53,18 +54,26 @@ pub(super) fn cut_short(tools: &Path, file: &Path, kept: &[&Track], ff: &Value) 
     why
 }
 
-/// ความยาวที่จดไว้ในไฟล์
-fn stated(s: &Value) -> Option<f64> {
-    s["duration"]
-        .as_str()
-        .and_then(|d| d.parse().ok())
-        .or_else(|| hms(s["tags"]["DURATION"].as_str()?))
-}
-
-fn hms(t: &str) -> Option<f64> {
-    t.split(':').try_fold(0.0, |sum, part| {
-        Some(sum * 60.0 + part.parse::<f64>().ok()?)
-    })
+/// ไฟล์ใหม่ต้องยาวถึงวินาทีไหน คิดจากแทร็กที่เก็บไว้ ไม่ใช่ทั้งไฟล์เดิม (BUGS ข้อ 1526)
+/// เอาเสียงที่ยาวกว่าภาพออก เลื่อนให้มาเร็วขึ้น หรือเปลี่ยนความเร็ว ไฟล์ใหม่สั้นลงเป็นเรื่องถูก
+/// ไม่มีคือบอกไม่ได้ ไม่เอามาตัดสิน
+pub(super) fn should_last(tracks: &[Track], movie: Option<f64>) -> Option<f64> {
+    let speed = |t: &Track| match t.convert.as_ref().and_then(|c| c.speed) {
+        Some([from, to]) if from > 0.0 && to > 0.0 => from / to,
+        _ => 1.0,
+    };
+    let as_it_was = tracks
+        .iter()
+        .all(|t| t.keep && t.delay >= 0 && speed(t) == 1.0);
+    if as_it_was {
+        return movie;
+    }
+    let film = tracks.iter().filter(|t| t.keep && t.kind != "subtitle");
+    let ends: Option<Vec<f64>> = film
+        .map(|t| Some(t.duration? * speed(t) + t.delay as f64 / 1000.0))
+        .collect();
+    let end = ends?.into_iter().reduce(f64::max)?;
+    Some(movie.map_or(end, |whole| end.min(whole)))
 }
 
 /// เวลาจบของแพ็กเก็ตสุดท้ายในแทร็ก · อ่านจากก่อนถึงท้ายเล็กน้อย ไม่เจอเลยค่อยอ่านทั้งแทร็ก

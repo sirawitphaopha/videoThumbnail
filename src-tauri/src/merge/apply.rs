@@ -119,7 +119,7 @@ pub(super) fn apply(
         &src,
         &target,
         &partial,
-        (&req.original, made.verified),
+        (original_after(&req.original, made.warned), made.verified),
         &untouched,
         &mut notes,
     )?;
@@ -131,8 +131,10 @@ pub(super) fn apply(
             emit_final("กำลังจดค่า hash ใหม่", pct)
         });
     }
-    // ใส่รูปปกใหม่เข้าไฟล์แล้ว ล้างช่องรูป ไม่ให้ติดไปเรื่องถัดไป
-    st.covers.lock_or_recover().clear();
+    // ใส่รูปปกใหม่เข้าไฟล์แล้ว ล้างช่องรูป ไม่ให้ติดไปเรื่องถัดไป · ช่องที่งานนี้ไม่ได้ใช้เป็นของอีกหน้าที่ยังครอปค้างอยู่ (BUGS ข้อ 1526)
+    st.covers
+        .lock_or_recover()
+        .retain(|slot, _| !req.covers.takes_new(slot));
     let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
     let _ = crate::app::library::scan_library(app.clone(), lib);
     Ok(MergeResult {

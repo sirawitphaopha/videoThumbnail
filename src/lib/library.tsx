@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, inApp, type FolderState, type LibraryReply, type Movie } from "./api";
 import { useSettings } from "./settings";
 import { useToast } from "../components/Toasts";
+import { readsOnStart } from "./loadedSay";
 import { keepSame, mergeMovies, moveMovies } from "./libraryMerge";
 
 export type ScanProgress = { done: number; total: number; last?: Movie };
@@ -151,7 +152,7 @@ export function LibraryHost({ children }: { children: React.ReactNode }) {
   // อ่านโฟลเดอร์ตอนเปิดโปรแกรม ครั้งเดียว
   useEffect(() => {
     if (!loaded || !settings || startedOnce) return;
-    if (settings.folders.length && settings.rescanOnStart) {
+    if (readsOnStart(settings)) {
       startedOnce = true;
       // oxlint-disable-next-line react/set-state-in-effect -- อ่านโฟลเดอร์ครั้งเดียวตอนเปิดโปรแกรม
       scan();

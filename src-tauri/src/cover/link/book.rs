@@ -32,10 +32,48 @@ pub(crate) fn book(
     Ok((m.clone(), gone))
 }
 
-/// เอาไฟล์ของปกที่เพิ่งเขียนรอบนี้ออก · ไฟล์ที่ปกเดิมของหนังใช้อยู่ช่องไหนก็ตามห้ามลบ
+/// ปกที่หนังมีอยู่ก่อนเขียนรอบนี้ กับเนื้อรูปที่โปรแกรมทำไว้ข้างหนัง ไว้คืนเมื่องานไม่สำเร็จ
+/// เดิมจำแค่ชื่อไฟล์ รูปใหม่เขียนทับชื่อเดิมไปแล้ว คลังยังจดค่าของรูปเก่า โปรแกรมเลยไม่รู้จักไฟล์ที่ตัวเองทำ (BUGS ข้อ 1526)
+pub(crate) struct Before<'a> {
+    covers: &'a [LinkedCover],
+    bytes: Vec<(PathBuf, Vec<u8>)>,
+}
+
+impl<'a> Before<'a> {
+    pub(crate) fn of(covers: &'a [LinkedCover]) -> Self {
+        let mine = covers.iter().filter(|c| c.owned && c.store == "beside");
+        let read = |c: &LinkedCover| {
+            let file = PathBuf::from(c.file.as_deref()?);
+            let bytes = fs::read(&file).ok()?;
+            Some((file, bytes))
+        };
+        Self {
+            covers,
+            bytes: mine.filter_map(read).collect(),
+        }
+    }
+
+    fn put_back(&self) {
+        for (file, bytes) in &self.bytes {
+            if fs::read(file).is_ok_and(|now| &now == bytes) {
+                continue;
+            }
+            let back = if file.exists() {
+                replace_own(file, bytes)
+            } else {
+                write_new(file, bytes)
+            };
+            if let Err(why) = back {
+                crate::app::actlog::note("คืนรูปเดิมข้างหนังไม่ได้", &format!("{} {why}", file.display()));
+            }
+        }
+    }
+}
+
+/// เอาไฟล์ของปกที่เพิ่งเขียนรอบนี้ออก แล้วคืนรูปเดิม · ไฟล์ที่ปกเดิมของหนังใช้อยู่ช่องไหนก็ตามห้ามลบ
 /// ไฟล์ในโปรแกรมชื่อตามค่า hash ไฟล์หลักใหม่อาจเป็นสำเนาเดิม (AUDIT 12 พ.ย. 2569 ข้อ 1)
-pub(crate) fn undo_written(before: &[LinkedCover], written: &[LinkedCover]) {
-    let in_use = |p: &str| before.iter().any(|o| uses(o, p));
+pub(crate) fn undo_written(before: &Before, written: &[LinkedCover]) {
+    let in_use = |p: &str| before.covers.iter().any(|o| uses(o, p));
     for c in written {
         let main = c.file.as_deref().filter(|_| c.owned);
         for f in main.into_iter().chain(c.app_copy.as_deref()) {
@@ -44,9 +82,12 @@ pub(crate) fn undo_written(before: &[LinkedCover], written: &[LinkedCover]) {
             }
         }
         let same_thumb = |o: &LinkedCover| same_file(Path::new(&o.thumb), Path::new(&c.thumb));
-        if !before.iter().any(same_thumb) {
+        if !before.covers.iter().any(same_thumb) {
             let _ = fs::remove_file(&c.thumb);
         }
+    }
+    if !written.is_empty() {
+        before.put_back();
     }
 }
 
@@ -65,9 +106,10 @@ pub(crate) fn confirm_one(
     let m = find_movie(&lib.movies.lock_peek(), &row.id, &row.movie)
         .cloned()
         .ok_or_else(gone_away)?;
+    let before = Before::of(&m.linked);
     let covers = apply_row(env, &m, row, how)?;
     book(lib, &m.id, &m.path, covers).map_err(|written| {
-        undo_written(&m.linked, &written);
+        undo_written(&before, &written);
         gone_away()
     })
 }

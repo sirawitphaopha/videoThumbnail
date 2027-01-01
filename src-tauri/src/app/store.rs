@@ -6,6 +6,7 @@
 //! เปิดโปรแกรมแล้วไฟล์เสีย อ่านจาก .bak แทน · .bak ก็เสีย ใช้ค่าตั้งต้น แล้วบอกหน้าจอว่าใช้ตัวไหน
 //! ค่าที่บันทึกเป็นรหัสภาษาอังกฤษ ไม่ใช่ข้อความที่โชว์บนจอ (data-integrity ข้อ ③)
 
+use crate::app::held::{self, Unseen};
 use crate::app::lock::LockExt;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -191,11 +192,67 @@ pub struct SettingsStore {
     pub loaded_from: LoadedFrom,
     /// ชื่อช่องที่อ่านไม่ได้แล้วกลับเป็นค่าตั้งต้นเฉพาะช่องนั้น (ตอน loaded_from เป็น Partial) · ไว้จดบันทึกการใช้งานกับตัวเทส
     pub reset_fields: Vec<String>,
-    /// ไฟล์ตั้งค่าเสียทั้งสองชุดแล้ว รายชื่อโฟลเดอร์หนังเอาคืนจากคลังหนังได้กี่โฟลเดอร์ (AUDIT ข้อ 129)
-    pub recovered_folders: std::sync::atomic::AtomicUsize,
+    /// ไฟล์ตั้งค่าเสียหรือหาย รายชื่อโฟลเดอร์หนังเอาคืนจากคลังหนัง (AUDIT ข้อ 129)
+    pub recovered: Mutex<Recovered>,
     /// บันทึกสำเร็จแล้วอย่างน้อยครั้งหนึ่ง = ไฟล์ตั้งค่ากลับมาดีแล้ว ไม่ต้องเตือนว่าใช้ชุดสำรองอีก
     /// (เดิมเตือนทุกครั้งที่หน้าจอโหลดใหม่ แม้บันทึกทับไฟล์เสียไปแล้ว)
     saved_once: std::sync::atomic::AtomicBool,
+    unseen: Unseen,
+}
+
+/// โฟลเดอร์หนังที่คืนจากคลัง ตอนไฟล์ตั้งค่าเสียหรือหาย
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recovered {
+    pub folders: usize,
+    /// ในจำนวนนั้นเป็นของคลังหนังผู้ใหญ่กี่โฟลเดอร์ · ไม่มีคือคลังจากรุ่นก่อนไม่ได้จดไว้ ทุกโฟลเดอร์ไปอยู่ชั้นวาง ต้องบอก
+    pub adult: Option<usize>,
+}
+
+impl Settings {
+    /// โฟลเดอร์หนังทุกโฟลเดอร์ ชั้นวางกับคลังหนังผู้ใหญ่ ไม่ซ้ำ
+    pub fn all_folders(&self) -> Vec<String> {
+        let mut all = self.folders.clone();
+        for f in &self.adult_folders {
+            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
+                all.push(f.clone());
+            }
+        }
+        all
+    }
+
+    /// โฟลเดอร์หนังที่อยู่ในที่เก็บไฟล์เดิม
+    fn inside_originals(&self) -> Option<String> {
+        let low = |p: &str| {
+            p.trim_end_matches(['\\', '/'])
+                .replace('/', "\\")
+                .to_lowercase()
+        };
+        let keep = low(&self.originals_folder);
+        let under = |f: &String| {
+            let f = low(f);
+            f == keep || f.starts_with(&format!("{keep}\\"))
+        };
+        (!keep.is_empty()).then(|| self.all_folders().into_iter().find(under))?
+    }
+
+    /// โฟลเดอร์ที่ตัวอ่านกับตัวเฝ้าต้องข้าม · ครอบโฟลเดอร์หนังอยู่ใช้ไม่ได้ ข้ามแล้วหนังทั้งโฟลเดอร์ไม่ขึ้นชั้น (BUGS ข้อ 1526)
+    pub fn originals_to_skip(&self) -> String {
+        match self.inside_originals() {
+            Some(_) => String::new(),
+            None => self.originals_folder.clone(),
+        }
+    }
+
+    fn originals_apart(&self) -> Result<(), String> {
+        match self.inside_originals() {
+            Some(f) => Err(format!(
+                "ที่เก็บไฟล์เดิม {} ต้องไม่ใช่โฟลเดอร์หนังหรือครอบโฟลเดอร์หนัง {f} ไม่งั้นไฟล์เดิมจะขึ้นชั้นเป็นเรื่องซ้ำ และหนังใหม่จะไม่ขึ้นชั้นเอง",
+                self.originals_folder
+            )),
+            None => Ok(()),
+        }
+    }
 }
 
 #[path = "store_io.rs"]
@@ -209,6 +266,7 @@ impl SettingsStore {
     pub fn load(path: PathBuf) -> Self {
         let bak = path.with_extension("json.bak");
         let mut reset_fields = vec![];
+        let unseen = held::bytes(&path).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound);
         let (s, from) = if !path.exists() && !bak.exists() {
             (Settings::default(), LoadedFrom::New)
         } else if let Some(s) = read_settings(&path) {
@@ -229,34 +287,67 @@ impl SettingsStore {
             current: Mutex::new(s),
             loaded_from: from,
             reset_fields,
-            recovered_folders: Default::default(),
+            recovered: Mutex::default(),
             saved_once: Default::default(),
+            unseen: Unseen::new(unseen),
         }
     }
 
-    /// ไฟล์ตั้งค่าเสียทั้งสองชุดแล้วรายชื่อโฟลเดอร์ว่าง เอาโฟลเดอร์คืนจากคลังหนัง (ช่อง root ของแต่ละเรื่อง) แทนการเริ่มชั้นเปล่า (AUDIT ข้อ 129)
+    /// รายชื่อโฟลเดอร์หนังช่องนี้หายไปเพราะไฟล์ตั้งค่า ไม่ใช่เพราะผู้ใช้เอาออก
+    fn lost(&self, field: &str) -> bool {
+        match self.loaded_from {
+            LoadedFrom::Defaults | LoadedFrom::New => true,
+            LoadedFrom::Partial => self.reset_fields.iter().any(|f| f == field),
+            LoadedFrom::File | LoadedFrom::Backup => false,
+        }
+    }
+
+    /// ไฟล์ตั้งค่าเสียหรือหายแล้วรายชื่อโฟลเดอร์ว่าง เอาโฟลเดอร์คืนจากคลังหนัง (ช่อง root ของแต่ละเรื่อง) แทนการเริ่มชั้นเปล่า (AUDIT ข้อ 129)
     /// เดิมพี่กันต้องเพิ่มโฟลเดอร์ใหม่เอง แล้วการอ่านโฟลเดอร์ทิ้งเรื่องที่อยู่นอกโฟลเดอร์ที่ตั้ง ประวัติตรวจกับค่า hash ของเรื่องเหล่านั้นหายตาม
-    /// เก็บในหน่วยความจำ ไม่เขียนไฟล์ ครั้งแรกที่พี่กันเปลี่ยนค่าใด ๆ รายชื่อนี้จะลงไฟล์ไปด้วย · คืนจำนวนโฟลเดอร์ที่ได้คืน
-    pub fn recover_folders(&self, roots: impl IntoIterator<Item = String>) -> usize {
-        if self.loaded_from != LoadedFrom::Defaults {
-            return 0;
+    /// เก็บในหน่วยความจำ ไม่เขียนไฟล์ ครั้งแรกที่พี่กันเปลี่ยนค่าใด ๆ รายชื่อนี้จะลงไฟล์ไปด้วย
+    /// adult โฟลเดอร์ของคลังหนังผู้ใหญ่ที่คลังจดไว้ คืนเข้าช่องของมัน ปกจะได้ไม่ไปขึ้นชั้นวางปกติ (BUGS ข้อ 1526)
+    /// โฟลเดอร์ที่ยังอยู่ในไฟล์ตั้งค่าไม่แตะ
+    pub fn recover_folders(
+        &self,
+        roots: impl IntoIterator<Item = String>,
+        adult: Option<&[String]>,
+    ) -> Recovered {
+        let (plain_lost, adult_lost) = (self.lost("folders"), self.lost("adultFolders"));
+        if !plain_lost && !adult_lost {
+            return Recovered::default();
         }
         let mut cur = self.current.lock_or_recover();
-        if !cur.folders.is_empty() {
-            return 0;
-        }
         let mut next = cur.clone();
-        next.folders = roots.into_iter().collect();
-        let next = next.sanitize();
-        let n = next.folders.len();
-        *cur = next;
-        self.recovered_folders
-            .store(n, std::sync::atomic::Ordering::Relaxed);
-        n
+        let (mut folders, mut in_adult) = (0, 0);
+        for root in roots {
+            if next
+                .all_folders()
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(&root))
+            {
+                continue;
+            }
+            folders += 1;
+            if !plain_lost || adult.is_some_and(|a| a.iter().any(|f| f.eq_ignore_ascii_case(&root)))
+            {
+                in_adult += 1;
+                next.adult_folders.push(root);
+            } else {
+                next.folders.push(root);
+            }
+        }
+        *cur = next.sanitize();
+        let back = Recovered {
+            folders,
+            adult: (adult.is_some() || !plain_lost).then_some(in_adult),
+        };
+        *self.recovered.lock_or_recover() = back;
+        back
     }
 
     pub fn save(&self, s: &Settings) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?;
+        self.unseen.set_aside(&self.path)?;
         let current_ok = read_settings(&self.path).is_some();
         // ไดรฟ์เต็มบอกตรง ๆ ว่าไดรฟ์ไหนเต็ม ไม่ใช่ข้อความของ Windows ภาษาอังกฤษ (BUGS ข้อ 88 ① · พี่กัน "ต้องบอกด้วยว่าตอนนี้ไดรฟ์เต็ม")
         // ขึ้นต้นด้วย DISK_FULL: ให้หน้าจอแยกแถบแจ้งแบบไดรฟ์เต็มได้
@@ -311,8 +402,10 @@ pub fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
 pub struct SettingsReply {
     pub settings: Settings,
     pub loaded_from: LoadedFrom,
-    /// ตอนไฟล์เสียทั้งสองชุด รายชื่อโฟลเดอร์หนังได้คืนจากคลังหนังกี่โฟลเดอร์ · หน้าจอบอกในแถบแจ้ง
-    pub recovered_folders: usize,
+    /// รายชื่อโฟลเดอร์หนังที่ได้คืนจากคลังหนัง · หน้าจอบอกในแถบแจ้ง
+    pub recovered: Recovered,
+    /// ช่องที่อ่านไม่ได้แล้วกลับเป็นค่าตั้งต้น
+    pub reset_fields: Vec<String>,
 }
 
 #[tauri::command]
@@ -320,9 +413,8 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> SettingsReply {
     SettingsReply {
         settings: store.current.lock_or_recover().clone(),
         loaded_from: store.source_now(),
-        recovered_folders: store
-            .recovered_folders
-            .load(std::sync::atomic::Ordering::Relaxed),
+        recovered: *store.recovered.lock_or_recover(),
+        reset_fields: store.reset_fields.clone(),
     }
 }
 
@@ -354,6 +446,9 @@ pub fn set_settings(
     let mut next = next.sanitize();
     // รายชื่อตัวเข้ารหัสเขียนทาง venc_exe_add กับ venc_exe_remove เท่านั้น หน้าจอที่จำรายชื่อเก่าส่งก้อน encode มาทับไม่ได้
     next.encode.exes.clone_from(&cur.encode.exes);
+    if cur.originals_folder != next.originals_folder || cur.all_folders() != next.all_folders() {
+        next.originals_apart()?;
+    }
     store.save(&next)?;
     // รายชื่อโฟลเดอร์หรือสวิตช์เฝ้าโฟลเดอร์เปลี่ยน ตั้งตัวเฝ้าใหม่ (BUGS ข้อ 312.1 · รวมโฟลเดอร์คลังหนังผู้ใหญ่ข้อ 20.8)
     let rewatch = cur.folders != next.folders

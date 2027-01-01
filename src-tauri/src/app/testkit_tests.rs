@@ -32,6 +32,13 @@ impl Drop for TempDir {
     }
 }
 
+/// จับไฟล์ไว้แบบที่ตัวสแกนไวรัสจับ ไม่มีใครเปิดอ่านได้จนกว่าจะปล่อย
+pub(crate) fn hold_shut(file: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut grip = std::fs::File::options();
+    grip.read(true).share_mode(0).open(file).unwrap()
+}
+
 /// เรียกเครื่องมือ ต้องจบในหนึ่งนาทีและสำเร็จ · ไม่มีเวลาหมด ffmpeg ค้างแล้วเทสค้างตาม (เจอ 20 ธ.ค. 2569 จาก -shortest กับไฟล์ที่มีซับ)
 fn run(name: &str, args: &[OsString]) {
     let r = run_tool_timeout(&tools(), name, args, Duration::from_secs(60)).unwrap();

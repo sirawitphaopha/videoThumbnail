@@ -140,7 +140,7 @@ pub fn drive_open(
     root: &str,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let folders = store.current.lock_or_recover().folders.clone();
+    let folders = store.current.lock_or_recover().all_folders();
     let app_dir = app.path().app_data_dir().ok();
     let ok = drives_for(&folders, app_dir.as_deref())
         .into_iter()
@@ -153,6 +153,16 @@ pub fn drive_open(
         .map_err(|e| format!("เปิดไดรฟ์ไม่ได้: {e}"))
 }
 
+/// อยู่ในรายการโฟลเดอร์หนังของคลังไหนก็ได้ รวมคลังหนังผู้ใหญ่ (BUGS ข้อ 1526)
+fn is_film_folder(set: &crate::app::store::Settings, path: &str) -> bool {
+    let key = |s: &str| {
+        s.trim_end_matches(['\\', '/'])
+            .replace('/', "\\")
+            .to_lowercase()
+    };
+    set.all_folders().iter().any(|f| key(f) == key(path))
+}
+
 /// เปิดโฟลเดอร์หนังใน Explorer จากเมนูโฟลเดอร์บนแถบชื่อของชั้นวาง (BUGS ข้อ 178.19)
 /// เปิดได้เฉพาะโฟลเดอร์ที่อยู่ในรายการโฟลเดอร์หนังของค่าตั้ง หน้าจอส่งที่อยู่อื่นมาเปิดไม่ได้ (แบบ drive_open)
 #[tauri::command]
@@ -162,18 +172,7 @@ pub fn folder_open(
     path: &str,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let key = |s: &str| {
-        s.trim_end_matches(['\\', '/'])
-            .replace('/', "\\")
-            .to_lowercase()
-    };
-    let ok = store
-        .current
-        .lock_or_recover()
-        .folders
-        .iter()
-        .any(|f| key(f) == key(path));
-    if !ok {
+    if !is_film_folder(&store.current.lock_or_recover(), path) {
         return Err("โฟลเดอร์นี้ไม่ได้อยู่ในรายการโฟลเดอร์หนัง".into());
     }
     if !Path::new(&path).is_dir() {

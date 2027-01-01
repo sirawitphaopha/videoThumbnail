@@ -38,7 +38,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     }
     let lib = app::library::library_path(app.handle())?;
     let library = app::library::LibraryStore::load(lib);
-    // ไฟล์ตั้งค่าเสียทั้งสองชุด รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)
+    // ไฟล์ตั้งค่าเสียหรือหาย รายชื่อโฟลเดอร์คืนจากคลังหนัง ชั้นวางกับประวัติตรวจไม่หาย (AUDIT ข้อ 129)
     let roots: Vec<String> = library
         .movies
         .lock_peek()
@@ -46,11 +46,11 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         .map(|m| m.root.clone())
         .filter(|r| !r.is_empty())
         .collect();
-    let n = settings.recover_folders(roots);
-    if n > 0 {
+    let back = settings.recover_folders(roots, library.adult_roots.lock_or_recover().as_deref());
+    if back.folders > 0 {
         app::actlog::note(
-            "ไฟล์ตั้งค่าเสียทั้งสองชุด",
-            &format!("เอารายชื่อโฟลเดอร์หนังคืนจากคลังหนัง {n} โฟลเดอร์"),
+            "รายชื่อโฟลเดอร์หนังหายจากไฟล์ตั้งค่า",
+            &format!("เอาคืนจากคลังหนัง {} โฟลเดอร์", back.folders),
         );
     }
     app.manage(settings);

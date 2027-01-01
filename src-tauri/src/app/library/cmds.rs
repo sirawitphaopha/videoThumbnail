@@ -54,13 +54,10 @@ pub fn scan_library(app: AppHandle, lib: State<'_, Arc<LibraryStore>>) -> Result
     let (folders, originals) = {
         let s = app.state::<SettingsStore>();
         let s = s.current.lock_or_recover();
-        let mut all = s.folders.clone();
-        for f in &s.adult_folders {
-            if !all.iter().any(|x| x.eq_ignore_ascii_case(f)) {
-                all.push(f.clone());
-            }
-        }
-        (all, s.originals_folder.clone())
+        lib.adult_roots
+            .lock_or_recover()
+            .replace(s.adult_folders.clone());
+        (s.all_folders(), s.originals_to_skip())
     };
     let _ = app.emit("scan-started", &folders);
     std::thread::spawn(move || {

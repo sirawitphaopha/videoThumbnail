@@ -40,3 +40,17 @@ fn a_lowered_thread_stays_alone() {
     assert_eq!(ranks, [(true, -2), (true, -1)]);
     assert_eq!(rank(), 0);
 }
+
+/// เลขไฟล์จำข้ามวันได้เฉพาะ NTFS กับ ReFS · เครื่องที่รันเทสเป็น NTFS ต้องได้เลขเดียวกับ file_id (BUGS ข้อ 1526)
+#[test]
+fn only_some_drives_have_lasting_numbers() {
+    assert!(lasts("NTFS") && lasts("ReFS"));
+    for kind in ["exFAT", "FAT32", "FAT", ""] {
+        assert!(!lasts(kind), "{kind}");
+    }
+    let t = crate::app::testkit::TempDir::new("lasting");
+    let file = t.path().join("ก.mkv");
+    std::fs::write(&file, "ก").unwrap();
+    assert!(file_id(&file).is_some());
+    assert_eq!(lasting_id(&file), file_id(&file));
+}

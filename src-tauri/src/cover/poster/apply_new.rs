@@ -2,12 +2,20 @@
 //! แยกจาก apply.rs ตอนแก้ AUDIT 2026-12-12 ข้อ 38 (BUGS ข้อ 456.1 · ฟังก์ชัน apply ยาว 327 บรรทัด) เนื้อโค้ดยกมาทั้งก้อน
 use super::attached::verify_cover;
 use super::*;
+use crate::app::mux_log::MuxLog;
+use crate::app::streams::{film_end, tracks_differ};
 
-/// ทำไฟล์ใหม่ คืน (จำนวนแทร็ก, ตรวจผ่านแล้วไหม, ทะเบียนไฟล์ทำค้างของ .partial)
-pub(crate) fn make_new(
-    job: &ApplyJob,
-    notes: &mut Vec<String>,
-) -> Result<(Counts, bool, crate::app::inflight::Tracked), ApplyProblem> {
+/// ไฟล์ใหม่ที่ทำเสร็จแล้ว ยังเป็น .partial
+pub(crate) struct Made {
+    pub counts: Counts,
+    pub verified: bool,
+    /// ตัวรวมไฟล์เตือนไว้ ไฟล์เดิมต้องไม่ลงถังขยะ
+    pub warned: bool,
+    pub tracked: crate::app::inflight::Tracked,
+}
+
+/// ทำไฟล์ใหม่เป็น .partial แล้วตรวจ ยังไม่แตะไฟล์เดิม
+pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, ApplyProblem> {
     let ApplyJob {
         d,
         target,
@@ -52,24 +60,9 @@ pub(crate) fn make_new(
     let mut last = Instant::now() - Duration::from_secs(1);
     let total = src_duration.unwrap_or(0.0);
     let tool = if mode == "mp4" { "ffmpeg" } else { "mkvmerge" };
-    let mut tool_errors: Vec<String> = vec![];
+    let mut log = MuxLog::default();
     let r = run_live(&d.tools, tool, &args, stop, &mut |l| {
-        let pct = if let Some(p) = l
-            .strip_prefix("#GUI#progress ")
-            .and_then(|v| v.trim_end_matches('%').parse::<f64>().ok())
-        {
-            Some(p)
-        } else if let Some(us) = l
-            .strip_prefix("out_time_us=")
-            .and_then(|v| v.parse::<f64>().ok())
-        {
-            (total > 0.0).then(|| (us / 1e6 / total * 100.0).clamp(0.0, 100.0))
-        } else {
-            if l.starts_with("#GUI#error") || l.starts_with("Error:") {
-                tool_errors.push(l.to_string());
-            }
-            None
-        };
+        let pct = log.read(l, total);
         if let Some(p) = pct
             && last.elapsed() >= Duration::from_millis(100)
         {
@@ -81,6 +74,7 @@ pub(crate) fn make_new(
         let _ = std::fs::remove_file(partial);
         fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.to_string()])
     })?;
+    let warned;
     match r {
         Run::Cancelled => {
             let _ = std::fs::remove_file(partial);
@@ -89,16 +83,6 @@ pub(crate) fn make_new(
         Run::Done(status, stderr) => {
             if !tool_succeeded(tool, &status) || !partial.exists() {
                 let _ = std::fs::remove_file(partial);
-                let msg = tool_errors
-                    .first()
-                    .cloned()
-                    .or_else(|| {
-                        stderr
-                            .lines()
-                            .find(|l| !l.trim().is_empty())
-                            .map(String::from)
-                    })
-                    .unwrap_or_default();
                 return Err(fail(
                     "tool",
                     if mode == "mp4" {
@@ -106,9 +90,12 @@ pub(crate) fn make_new(
                     } else {
                         "ห่อเป็น MKV ไม่สำเร็จ"
                     },
-                    vec![msg.chars().take(160).collect(), untouched.to_string()],
+                    vec![log.why_failed(&stderr), untouched.to_string()],
                 ));
             }
+            let said = log.warned(&stderr);
+            warned = said.is_some();
+            notes.extend(said);
         }
     }
     emit(phase, 100.0, Some(0.0), next);
@@ -140,7 +127,12 @@ pub(crate) fn make_new(
             notes.push("ซับ ASS เหลือตัวหนังสือล้วน สีกับฟอนต์หาย".into());
         }
     }
-    Ok((result_counts, verified, tracked))
+    Ok(Made {
+        counts: result_counts,
+        verified,
+        warned,
+        tracked,
+    })
 }
 
 /// คำสั่ง ffmpeg ส่งออก MP4 · ไม่แปลงภาพเสียง ปกเป็นสตรีมภาพที่ติดป้าย attached_pic
@@ -264,23 +256,20 @@ fn check_new(
         untouched,
         ..
     } = *job;
-    // ซับตัวหนังสือเปลี่ยนชนิดตามมาตรฐานของไฟล์ปลายทาง ไม่ใช่การแปลงภาพเสียงใหม่ · MP4 → mov_text · MKV เก็บซับของ MP4 เป็น SRT
-    let as_target = |s: &StreamInfo| -> String {
-        match (s.kind.as_str(), mode, s.codec.as_str()) {
-            ("subtitle", "mp4", _) => "mov_text".into(),
-            ("subtitle", _, "mov_text") => "subrip".into(),
-            _ => s.codec.clone(),
-        }
+    let want: Vec<(&str, &str)> = kept
+        .iter()
+        .map(|s| (s.kind.as_str(), s.codec.as_str()))
+        .collect();
+    let wrong = tracks_differ(mode == "mp4", &want, new_streams);
+    // ส่งออก MP4 แล้วทิ้งแทร็กที่ยาวกว่าภาพ ไฟล์ใหม่สั้นลงเป็นเรื่องถูก (BUGS ข้อ 1526)
+    let dropped = kept.len() < job.src_streams.len();
+    let should = if dropped {
+        film_end(job.src_json, |i| kept.iter().any(|s| s.index == i))
+    } else {
+        src_duration
     };
-    let want: Vec<(String, String)> = kept
-        .iter()
-        .map(|s| (s.kind.clone(), as_target(s)))
-        .collect();
-    let got: Vec<(String, String)> = new_streams
-        .iter()
-        .map(|s| (s.kind.clone(), s.codec.clone()))
-        .collect();
-    let dur_ok = match (src_duration, duration_of(new_json)) {
+    let dur_ok = match (should, duration_of(new_json)) {
+        (Some(a), Some(b)) if dropped => b >= a - 0.2,
         (Some(a), Some(b)) => (a - b).abs() <= 0.1,
         _ => true,
     };
@@ -289,26 +278,16 @@ fn check_new(
     } else {
         verify_cover(d, partial, cover_name, mime, poster_sha).is_ok()
     };
-    if want != got || !dur_ok || !cover_ok {
+    if wrong.is_some() || !dur_ok || !cover_ok {
         let _ = std::fs::remove_file(partial);
         let mut why = vec![];
-        if want != got {
-            let show = |v: &[(String, String)]| {
-                v.iter()
-                    .map(|(k, c)| format!("{}{c}", kind_word(k)))
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            };
-            why.push(format!(
-                "แทร็กไม่ตรงต้นทาง ต้นทาง {} แต่ไฟล์ใหม่ {}",
-                show(&want),
-                show(&got)
-            ));
+        if let Some(said) = wrong {
+            why.push(format!("แทร็กไม่ตรงต้นทาง ต้นทาง {said}"));
         }
         if !dur_ok {
             why.push(format!(
                 "ความยาวต่างกัน {:.2} กับ {:.2} วินาที",
-                src_duration.unwrap_or(0.0),
+                should.unwrap_or(0.0),
                 duration_of(new_json).unwrap_or(0.0)
             ));
         }

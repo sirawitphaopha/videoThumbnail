@@ -12,6 +12,17 @@ pub struct CoverPlan {
     pub land: String,
 }
 
+impl CoverPlan {
+    /// งานนี้ใส่รูปที่ครอปไว้ในช่องนี้ไหม
+    pub fn takes_new(&self, slot: &str) -> bool {
+        match slot {
+            "portrait" => self.portrait == "new",
+            "land" => self.land == "new",
+            _ => false,
+        }
+    }
+}
+
 impl Default for CoverPlan {
     fn default() -> Self {
         CoverPlan {

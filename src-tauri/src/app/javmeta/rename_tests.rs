@@ -1,6 +1,7 @@
 //! เทสตั้งชื่อไฟล์ตามรหัส ป้ายฉบับ เลขแผ่น ไฟล์ข้างเคียง และย้อนชื่อ · แบ่งจาก audit_tests.rs ตามเรื่อง (BUGS ข้อ 748)
 use super::JavMeta;
-use super::rename::{format_pattern, is_sidecar_tail};
+use super::rename::format_pattern;
+use crate::app::beside::is_sidecar_tail;
 
 /// ตั้งชื่อตามรหัส ป้ายไม่เซ็นเซอร์ ซับจีน เลขแผ่นไม่หาย · ความละเอียดใช้จากไฟล์จริง ชื่อบอก 4K ไม่เชื่อ (BUGS ข้อ 514.1) · หนังสองแผ่นได้ชื่อไม่ชนกัน (AUDIT-2026-12-12 ข้อ 13 · BUGS ข้อ 447.1)
 #[test]
@@ -247,7 +248,7 @@ fn long_title_keeps_tail_through_apply() {
     }
     let mut log = vec![];
     let done = apply_all(items, &mut log, &mut |_| {}).expect("เปลี่ยนชื่อสองแผ่นได้ ไม่ชนกัน");
-    assert_eq!(done, 2);
+    assert_eq!((done.done, done.left.len()), (2, 0));
     let names: Vec<String> = std::fs::read_dir(&d)
         .expect("อ่านโฟลเดอร์ได้")
         .flatten()

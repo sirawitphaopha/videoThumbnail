@@ -228,3 +228,24 @@ fn a_torn_ledger_falls_back_to_its_copy() {
     assert_eq!(read(&ledger), (vec![left], true));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// ไฟล์รุ่นก่อนที่ถังขยะรับไม่ได้เพราะที่อยู่ยาว ห้ามลบถาวร และต้องบอกตามจริง (BUGS ข้อ 1416 1526)
+#[test]
+fn an_old_file_the_bin_refuses_is_not_deleted() {
+    let t = crate::app::testkit::TempDir::new("inflight-long");
+    let deep = t.path().join("ก".repeat(120)).join("ข".repeat(120));
+    std::fs::create_dir_all(&deep).unwrap();
+    let (old, now) = (deep.join("ปก.1.old.jpg"), deep.join("ปก.jpg"));
+    std::fs::write(&old, "รุ่นก่อน").unwrap();
+    std::fs::write(&now, "รุ่นนี้").unwrap();
+    let said = sweep(&[e(&old, Some(&now), Kind::Old)]);
+    assert!(old.exists());
+    assert!(said.len() == 1 && said[0].contains("ยาวเกิน"), "{said:?}");
+    // แทนปกใหม่ก็เหมือนกัน รุ่นก่อนยังอยู่ข้างกัน
+    crate::cover::link::replace_own(&now, b"new").unwrap();
+    let kept = std::fs::read_dir(&deep)
+        .unwrap()
+        .flatten()
+        .any(|f| std::fs::read(f.path()).unwrap() == "รุ่นนี้".as_bytes());
+    assert!(kept);
+}

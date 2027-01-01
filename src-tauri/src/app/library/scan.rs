@@ -394,7 +394,7 @@ pub fn scan_core(
 /// เลขเรื่องของไฟล์นี้ในคลัง · เปลี่ยนชื่อหรือย้ายในไดรฟ์เดิมได้เลขเดิม ห่อใหม่ได้เลขใหม่ · ไดรฟ์ที่ไม่มีเลขประจำไฟล์ใช้ที่อยู่
 pub fn id_of(path: &Path) -> String {
     let place = || format!("path:{}", path.to_string_lossy().to_lowercase());
-    crate::app::winutil::file_id(path).unwrap_or_else(place)
+    crate::app::winutil::lasting_id(path).unwrap_or_else(place)
 }
 
 /// อ่านข้อมูลไฟล์หนึ่งไฟล์ และดึงปก

@@ -2,14 +2,14 @@
 //! ไม่เขียนทับไฟล์เดิม · ย้ายไฟล์ข้างเคียง (.srt .ass .nfo -poster.* -landscape.*) ตามชื่อใหม่ให้ด้วย · จดลง actlog
 
 use std::collections::HashSet;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::app::actlog;
+use crate::app::beside::{self, Left};
 use crate::app::javmeta::JavMetaStore;
 
 mod names;
@@ -31,6 +31,8 @@ pub struct RenamePreview {
     pub new_stem: String,
     pub new_name: String,
     pub sidecars: Vec<String>,
+    /// ไฟล์ข้างเคียงที่จะไม่ตามไป บอกก่อนกดยืนยัน
+    pub stays: Vec<Left>,
     pub conflict: Option<String>,
     /// ตัดชื่อให้สั้นลงเพราะที่อยู่ไฟล์ทั้งเส้นยาวเกินขีดของ Windows
     pub trimmed: bool,
@@ -43,116 +45,12 @@ pub struct RenameApplyItem {
     pub new_stem: String,
 }
 
-/// คำท้ายชื่อไฟล์ข้างเคียงแบบ Jellyfin Kodi (ตามด้วยเลขได้ เช่น -fanart1)
-const JELLYFIN_TAILS: [&str; 9] = [
-    "poster",
-    "fanart",
-    "thumb",
-    "landscape",
-    "banner",
-    "clearart",
-    "clearlogo",
-    "disc",
-    "trailer",
-];
-
-const SUB_EXTS: [&str; 7] = ["srt", "ass", "ssa", "sup", "idx", "sub", "vtt"];
-const VIDEO_EXTS: [&str; 12] = [
-    "mkv", "mp4", "m4v", "avi", "mov", "wmv", "ts", "m2ts", "webm", "flv", "mpg", "mpeg",
-];
-
-/// ส่วนท้ายชื่อไฟล์ (ต่อจากชื่อหนัง) ที่นับเป็นไฟล์ข้างเคียง
-/// .nfo · ซับ .srt .ass ฯลฯ มีส่วนภาษาหรือป้ายคั่นจุดข้างหน้าได้ เช่น .th.srt .Text1.th.srt .forced.en.ass · -poster.* -landscape.*
-/// (BUGS ข้อ 365.3 · เดิมรับแค่ .srt ตรง ๆ ซับ .th.srt ที่โปรแกรมนี้ส่งออกเองไม่ถูกย้ายตอนเปลี่ยนชื่อ ลองแล้วตัวอย่างขึ้นแค่ .srt)
-pub(crate) fn is_sidecar_tail(tail: &str) -> bool {
-    let low = tail.to_lowercase();
-    if low == ".nfo" {
-        return true;
-    }
-    // ไฟล์ภาพกับตัวอย่างหนังแบบ Jellyfin Kodi -poster -fanart -thumb -landscape -banner -clearart -clearlogo -disc -trailer ตามด้วยเลขได้
-    // เดิมรับแค่ -poster -landscape ไฟล์อื่นไม่ย้ายตามตอนตั้งชื่อใหม่ (AUDIT-2026-12-12 ข้อ 30 · BUGS ข้อ 450.3)
-    if let Some(rest) = low.strip_prefix('-')
-        && let Some((kind, ext)) = rest.split_once('.')
-    {
-        let base = kind.trim_end_matches(|c: char| c.is_ascii_digit());
-        return JELLYFIN_TAILS.contains(&base)
-            && !ext.is_empty()
-            && !ext.contains('.')
-            && ext.chars().all(|c| c.is_ascii_alphanumeric());
-    }
-    let Some(rest) = low.strip_prefix('.') else {
-        return false;
-    };
-    let parts: Vec<&str> = rest.split('.').collect();
-    let Some((ext, mid)) = parts.split_last() else {
-        return false;
-    };
-    if !SUB_EXTS.contains(ext) {
-        return false;
-    }
-    // ป้ายข้างหน้าสั้น ไม่มีช่องว่าง ไม่เกิน 3 ช่วง กันไปจับไฟล์ของหนังเรื่องอื่นที่ชื่อขึ้นต้นเหมือนกัน
-    mid.len() <= 3
-        && mid.iter().all(|m| {
-            !m.is_empty()
-                && m.len() <= 12
-                && m.chars()
-                    .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
-        })
-}
-
-/// หาไฟล์ข้างเคียงที่ชื่อขึ้นต้นตรงกับ stem ของไฟล์หนัง (เช่น .srt .th.srt .ass .nfo -poster.jpg -landscape.jpg)
-/// เทียบหัวชื่อแบบไม่สนตัวพิมพ์ทีละตัวอักษร (เดิมตัดด้วยความยาวไบต์หลังแปลงตัวเล็ก ชื่อที่ตัวเล็กยาวไม่เท่าเดิมอาจตัดผิดหรือพัง รายงานข้อ 8)
-/// ซับของหนังอีกเรื่องที่ชื่อต่อจากเรื่องนี้ (มีไฟล์วิดีโอชื่อ stem + ป้าย อยู่ในโฟลเดอร์) ไม่นับ
-fn find_sidecars(movie_path: &Path) -> Vec<(PathBuf, String)> {
-    let Some(dir) = movie_path.parent() else {
-        return vec![];
-    };
-    let Some(stem) = movie_path.file_stem().and_then(|s| s.to_str()) else {
-        return vec![];
-    };
-    let stem_chars = stem.chars().count();
-    let names: Vec<(PathBuf, String)> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let p = e.path();
-            let n = p.file_name().and_then(|s| s.to_str())?.to_string();
-            p.is_file().then_some((p, n))
-        })
-        .collect();
-    let videos: HashSet<String> = names
-        .iter()
-        .filter_map(|(p, _)| {
-            let ext = p.extension()?.to_str()?.to_lowercase();
-            let stem = p.file_stem()?.to_str()?.to_lowercase();
-            VIDEO_EXTS.contains(&ext.as_str()).then_some(stem)
-        })
-        .collect();
-    let mut out = Vec::new();
-    for (p, fname) in names {
-        if p == movie_path {
-            continue;
-        }
-        let head: String = fname.chars().take(stem_chars).collect();
-        if head.len() >= fname.len() || head.to_lowercase() != stem.to_lowercase() {
-            continue;
-        }
-        let tail = &fname[head.len()..];
-        if !is_sidecar_tail(tail) {
-            continue;
-        }
-        // ".5.srt" ของหนัง "<stem>.5.mkv" เป็นของเรื่องนั้น ไม่ใช่ของเรื่องนี้
-        let label = tail.rsplit_once('.').map_or("", |(a, _)| a);
-        if !label.is_empty()
-            && !tail.starts_with('-')
-            && videos.contains(&format!("{stem}{label}").to_lowercase())
-        {
-            continue;
-        }
-        out.push((p, tail.to_string()));
-    }
-    out
+/// ผลตั้งชื่อทั้งชุด · left ไฟล์ข้างเคียงที่ยังอยู่ชื่อเดิมพร้อมเหตุผล
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameDone {
+    pub done: usize,
+    pub left: Vec<Left>,
 }
 
 #[tauri::command]
@@ -199,12 +97,14 @@ pub fn jav_rename_preview(
                 new_stem: old_stem,
                 new_name: String::new(),
                 sidecars: vec![],
+                stays: vec![],
                 conflict: Some("ยังไม่มีข้อมูลรหัสของเรื่องนี้".into()),
                 trimmed: false,
             });
             continue;
         };
-        let sidecars: Vec<String> = find_sidecars(p).into_iter().map(|(_, tail)| tail).collect();
+        let beside = beside::find(p);
+        let sidecars: Vec<String> = beside.iter().map(|b| b.tail.clone()).collect();
         let longest = sidecars
             .iter()
             .map(|t| t.chars().count())
@@ -250,10 +150,12 @@ pub fn jav_rename_preview(
                 conflict = Some("ชื่อใหม่ซ้ำกับเรื่องอื่นในรายการ".into());
             }
         }
+        let stays = beside::would_stay(&beside, &p.with_file_name(&new_name));
         out.push(RenamePreview {
             movie_id: it.movie_id,
             movie_path: it.movie_path,
             old_name,
+            stays,
             new_stem,
             new_name,
             sidecars,
@@ -267,7 +169,7 @@ pub fn jav_rename_preview(
 /// เปลี่ยนชื่อเป็นชุด จดลงประวัติหลายชุดทันทีหลังเปลี่ยนแต่ละไฟล์สำเร็จ ไฟดับกลางชุดยังย้อนไฟล์ที่เปลี่ยนไปแล้วได้
 /// (BUGS ข้อ 374.1 · AUDIT-2026-12-12 ข้อ 35 · ประวัติหลายชุดย้อนชุดไหนก็ได้ ข้อ 73 BUGS ข้อ 464.4 อยู่ rename_history.rs)
 #[tauri::command]
-pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<usize, String> {
+pub fn jav_rename_apply(app: AppHandle, items: Vec<RenameApplyItem>) -> Result<RenameDone, String> {
     let id = super::rename_history::begin(&app)?;
     let mut log: Vec<(String, String)> = vec![];
     let mut saved = 0usize;
@@ -324,8 +226,8 @@ pub(crate) fn apply_all(
     items: Vec<RenameApplyItem>,
     log: &mut Vec<(String, String)>,
     save: SaveLog<'_>,
-) -> Result<usize, String> {
-    let mut done = 0usize;
+) -> Result<RenameDone, String> {
+    let mut out = RenameDone::default();
     for it in items {
         let src = Path::new(&it.movie_path);
         if !src.is_file() {
@@ -347,27 +249,21 @@ pub(crate) fn apply_all(
         if dst.exists() {
             return Err(format!("มีไฟล์ปลายทางอยู่แล้ว ไม่เขียนทับ: {}", dst.display()));
         }
-        let sidecars = find_sidecars(src);
+        let files = beside::find(src);
         move_safe(src, &dst).map_err(|e| format!("เปลี่ยนชื่อ {} ไม่ได้ {e}", src.display()))?;
         log.push((
             src.to_string_lossy().to_string(),
             dst.to_string_lossy().to_string(),
         ));
-        for (sc_path, tail) in sidecars {
-            let sc_dst = dir.join(format!("{stem}{tail}"));
-            if !sc_dst.exists() && move_safe(&sc_path, &sc_dst).is_ok() {
-                log.push((
-                    sc_path.to_string_lossy().to_string(),
-                    sc_dst.to_string_lossy().to_string(),
-                ));
-            }
-        }
+        let followed = beside::follow(&files, &dst);
+        log.extend(followed.moved);
+        out.left.extend(followed.left);
         save(log);
         actlog::note(
             "ตั้งชื่อไฟล์ตามรหัส",
             &format!("{} → {}", src.display(), dst.display()),
         );
-        done += 1;
+        out.done += 1;
     }
-    Ok(done)
+    Ok(out)
 }

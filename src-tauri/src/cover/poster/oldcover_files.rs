@@ -2,6 +2,7 @@
 //! แยกจาก oldcover.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) · ไม่พึ่งหน้าต่างโปรแกรม เทสลองกับไฟล์ MKV จริงได้ (ข้อ 840.5)
 use super::attached::{old_covers, verify_cover};
 use super::*;
+use crate::app::lock::LockExt;
 use crate::app::reading;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -34,6 +35,7 @@ pub(crate) fn keep_files(
     }
     let KeepAt { root, keep, movie } = at;
     std::fs::create_dir_all(root).map_err(|e| format!("สร้างโฟลเดอร์เก็บปกเดิมไม่ได้ {e}"))?;
+    let _one = LIST.lock_or_recover();
     let mut list = load_strict(root)?;
     let mut added = 0;
     // รูปที่เกินโควตา ลบหลังบันทึกรายการสำเร็จ (BUGS ข้อ 601.5 · เดิมลบก่อนบันทึก บันทึกไม่ได้รูปเก่าหายไปแล้ว)

@@ -189,11 +189,43 @@ fn pair_up(movies: &[Movie], parked: &[Movie]) -> Vec<(usize, usize)> {
                 continue;
             };
             if olds.iter().filter(|&&j| close(j, at)).count() == 1 {
+                used.insert(i);
                 out.push((i, at));
             }
         }
     }
+    renamed_without_number(movies, parked, &used, &mut out);
     out
+}
+
+/// ไดรฟ์ที่เลขไฟล์เชื่อไม่ได้ เปลี่ยนชื่อเองแล้วเหลือแค่ขนาดกับเวลาแก้ไขที่ยังเท่าเดิม · ต้องตรงกันคู่เดียวในโฟลเดอร์หนังเดียวกัน (BUGS ข้อ 1526)
+fn renamed_without_number(
+    movies: &[Movie],
+    parked: &[Movie],
+    used: &HashSet<usize>,
+    out: &mut Vec<(usize, usize)>,
+) {
+    let by_place = |m: &Movie| m.id.starts_with("path:") && m.size > 0;
+    let mark = |m: &Movie| (low(&m.root), m.size, m.mtime);
+    let taken: HashSet<usize> = out.iter().map(|(_, at)| *at).collect();
+    // ลำดับของเรื่องที่พักไว้กับเรื่องในคลังที่ลักษณะตรงกัน
+    type Both = (Vec<usize>, Vec<usize>);
+    let mut fits: HashMap<(String, u64, i64), Both> = HashMap::new();
+    for (i, p) in parked.iter().enumerate() {
+        if by_place(p) && !used.contains(&i) {
+            fits.entry(mark(p)).or_default().0.push(i);
+        }
+    }
+    for (at, m) in movies.iter().enumerate() {
+        if by_place(m) && !m.missing && !taken.contains(&at) {
+            fits.entry(mark(m)).or_default().1.push(at);
+        }
+    }
+    for (olds, news) in fits.into_values() {
+        if let ([i], [at]) = (olds.as_slice(), news.as_slice()) {
+            out.push((*i, *at));
+        }
+    }
 }
 
 /// คืนของที่จำไว้ให้เรื่องที่กลับมาหรือย้ายบ้าน · คืนรายการว่าเรื่องไหนไปเป็นเลขไหนที่อยู่ไหน

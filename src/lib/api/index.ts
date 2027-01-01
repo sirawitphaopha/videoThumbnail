@@ -2,7 +2,8 @@
    เปิดในโปรแกรมจริง = เรียกคำสั่งฝั่ง Rust · เปิดในเบราว์เซอร์ (ตรวจหน้าตา) = ใช้ข้อมูลจำลองใน mock.ts
    หน้าจอห้ามเรียก invoke เองที่อื่น จะได้มีที่เดียวให้ตรวจว่าเรียกอะไรบ้าง */
 import { call } from "./core";
-import { DriveSpace, LibraryReply, LoadedFrom, Movie, RenameProblem, Settings, ToolCheck } from "./types";
+import type { BesideLeft } from "./jav";
+import { DriveSpace, LibraryReply, Movie, RenameProblem, Settings, SettingsReply, ToolCheck } from "./types";
 
 // ส่งต่อทุกชื่อของไฟล์ย่อย ไฟล์อื่นในโปรแกรม import จาก src/lib/api ที่เดียวเหมือนเดิม (แบ่งไฟล์ขั้น 6.1) · call ไม่ส่งต่อ ใช้ได้เฉพาะในโฟลเดอร์นี้
 export { inApp } from "./core";
@@ -37,7 +38,7 @@ export * from "./filmHint";
 export * from "./poseBook";
 
 export const api = {
-  getSettings: () => call<{ settings: Settings; loadedFrom: LoadedFrom; recoveredFolders?: number }>("get_settings"),
+  getSettings: () => call<SettingsReply>("get_settings"),
   /** ความจุไดรฟ์ของโฟลเดอร์หนังกับไดรฟ์ของโปรแกรม อ่านอย่างเดียว (BUGS ข้อ 88) */
   driveSpace: (folders: string[]) => call<DriveSpace[]>("drive_space", { folders }),
   setSettings: (patch: Partial<Settings>) => call<Settings>("set_settings", { patch }),
@@ -62,7 +63,8 @@ export const api = {
   /** เช็กชื่อใหม่ตอนพิมพ์ (ไม่รวมนามสกุล) · null = ใช้ได้ หรือชื่อเหมือนเดิม · ตัวเช็กอยู่ฝั่ง Rust ที่เดียว (rename.rs) */
   checkRename: (id: string, stem: string) => call<RenameProblem | null>("check_rename", { id, stem }),
   /** เปลี่ยนชื่อไฟล์จริงแบบไม่เขียนทับ · ไม่สำเร็จ promise ล้มพร้อม RenameProblem */
-  renameMovie: (id: string, stem: string) => call<Movie>("rename_movie", { id, stem }),
+  renameMovie: (id: string, stem: string) =>
+    call<{ movie: Movie; followed: number; left: BesideLeft[] }>("rename_movie", { id, stem }),
 };
 
 /** บันทึกการใช้งาน (actlog.rs) · ไฟล์ข้อความรายเดือนในเครื่อง จดงานที่เขียน ย้าย หรือลบไฟล์ */

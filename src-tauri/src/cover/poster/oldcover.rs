@@ -77,11 +77,24 @@ pub(crate) fn root(app: &AppHandle) -> Result<PathBuf, String> {
         .join("cover-backup"))
 }
 
+/// เรื่องที่ได้เลขใหม่ ปกเดิมตามไป (app/moved.rs)
+pub fn renumbered(app: &AppHandle, new_ids: &HashMap<String, String>) {
+    if let Err(why) = root(app).and_then(|at| edit(&at, |list| renumber(list, new_ids))) {
+        crate::app::actlog::note("ย้ายรายการปกเดิมตามไฟล์ที่ห่อใหม่ไม่ได้", &why);
+    }
+}
+
 /// รายการปกเดิมของไฟล์นี้ ใหม่สุดก่อน
 /// ทำนอกเธรดหน้าจอ อ่านขนาดรูปทุกใบ (BUGS ข้อ 601.5 · เดิมคลิกขวาแล้วหน้าต่างหน่วง)
 #[tauri::command(async)]
 pub fn poster_old_covers(app: AppHandle, path: &str) -> Result<Vec<OldCoverInfo>, String> {
     let root = root(&app)?;
+    let films = app
+        .state::<Arc<crate::app::library::LibraryStore>>()
+        .movies
+        .lock_peek()
+        .clone();
+    edit(&root, |list| adopt(list, &films))?;
     let movie = movie_id(&app, path);
     let mut list: Vec<OldCover> = load_strict(&root)?
         .into_iter()
@@ -236,6 +249,7 @@ pub fn poster_old_cover_groups(app: AppHandle) -> Result<Vec<OldCoverGroup>, Str
 #[tauri::command(async)]
 pub fn poster_old_cover_trash(app: AppHandle, keys: Vec<String>) -> Result<usize, String> {
     let root = root(&app)?;
+    let _one = LIST.lock_or_recover();
     let list = load_strict(&root)?;
     let keys: std::collections::HashSet<String> = keys.into_iter().collect();
     let (gone, keep): (Vec<OldCover>, Vec<OldCover>) =

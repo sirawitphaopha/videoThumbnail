@@ -6,8 +6,9 @@ use super::fetch_html::{
 use super::fetch_javbus::parse_javbus_detail;
 use super::fetch_json::{parse_fanza_json, parse_r18dev_json, r18_checked};
 use super::nfo::{parse_nfo, render_nfo};
-use super::rename::{MAX_PATH_CHARS, fit_stem, format_pattern, is_sidecar_tail, sanitize_filename};
+use super::rename::{MAX_PATH_CHARS, fit_stem, format_pattern, sanitize_filename};
 use super::{Actress, JavMeta, JavMetaStore};
+use crate::app::beside::is_sidecar_tail;
 
 #[test]
 fn nfo_roundtrip_preserves_fields() {

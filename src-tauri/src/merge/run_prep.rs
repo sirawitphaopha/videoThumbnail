@@ -292,43 +292,8 @@ pub(super) fn mp4_notes(
     }
 }
 
-/// เปอร์เซ็นต์จากบรรทัดของ mkvmerge หรือ ffmpeg · บรรทัดผิดพลาดจดไว้ใน tool_errors
-pub(super) fn progress_of(l: &str, total: f64, tool_errors: &mut Vec<String>) -> Option<f64> {
-    if let Some(p) = l
-        .strip_prefix("#GUI#progress ")
-        .and_then(|v| v.trim_end_matches('%').parse::<f64>().ok())
-    {
-        Some(p)
-    } else if let Some(us) = l
-        .strip_prefix("out_time_us=")
-        .and_then(|v| v.parse::<f64>().ok())
-    {
-        (total > 0.0).then(|| (us / 1e6 / total * 100.0).clamp(0.0, 100.0))
-    } else {
-        if l.starts_with("#GUI#error") || l.starts_with("Error:") {
-            tool_errors.push(l.to_string());
-        }
-        None
-    }
-}
-
-/// ข้อความเมื่อเครื่องมือรวมไฟล์ล้ม ใช้บรรทัดผิดพลาดแรก หรือบรรทัดแรกของ stderr
-pub(super) fn tool_failed(
-    tool_errors: &[String],
-    stderr: &str,
-    mp4: bool,
-    untouched: &str,
-) -> ApplyProblem {
-    let msg = tool_errors
-        .first()
-        .cloned()
-        .or_else(|| {
-            stderr
-                .lines()
-                .find(|l| !l.trim().is_empty())
-                .map(String::from)
-        })
-        .unwrap_or_default();
+/// ข้อความเมื่อเครื่องมือรวมไฟล์ล้ม
+pub(super) fn tool_failed(why: &str, mp4: bool, untouched: &str) -> ApplyProblem {
     fail(
         "tool",
         if mp4 {
@@ -336,6 +301,6 @@ pub(super) fn tool_failed(
         } else {
             "รวมเข้าไฟล์ใหม่ไม่สำเร็จ"
         },
-        vec![msg.chars().take(200).collect(), untouched.into()],
+        vec![why.into(), untouched.into()],
     )
 }

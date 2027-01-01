@@ -124,3 +124,38 @@ fn old_cover_group_state_tells_offline_from_missing() {
     assert_eq!(group_state("E:\\หนัง\\a.mkv", &have(&["D:\\"])), "offline");
     assert_eq!(group_state("E:\\หนัง\\a.mkv", &have(&["E:\\"])), "missing");
 }
+
+/// รวมไฟล์แล้วเรื่องได้เลขใหม่ ปกเดิมต้องตามไป · ที่หลุดไปก่อนหน้านี้หาเจอจากที่อยู่ (BUGS ข้อ 1526)
+#[test]
+fn old_covers_follow_a_film_that_got_a_new_number() {
+    let one = |id: &str, movie: &str, path: &str| -> OldCover {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "path": path, "name": "cover.jpg", "mime": "image/jpeg", "file": "", "sha": id, "at": 1, "size": 1, "movie": movie,
+        }))
+        .unwrap()
+    };
+    let mut list = vec![one("1", "เก่า", r"D:\ก.mkv"), one("2", "อื่น", r"D:\ข.mkv")];
+    let new_ids = HashMap::from([("เก่า".to_string(), "ใหม่".to_string())]);
+    assert!(renumber(&mut list, &new_ids));
+    assert!(belongs(&list[0], r"D:\ก.mkv", Some("ใหม่")));
+    assert!(belongs(&list[1], r"D:\ข.mkv", Some("อื่น")));
+    assert!(!renumber(&mut list, &new_ids), "ไม่มีอะไรเปลี่ยน ไม่ต้องเขียนไฟล์");
+
+    let film = |id: &str, path: &str| crate::app::library::Movie {
+        id: id.into(),
+        path: path.into(),
+        ..Default::default()
+    };
+    let films = [
+        film("เลขล่าสุด", r"d:\ก.MKV"),
+        film("อื่น", r"D:\ย้ายแล้ว.mkv"),
+        film("มาแทน", r"D:\ข.mkv"),
+    ];
+    assert!(adopt(&mut list, &films));
+    assert_eq!(list[0].movie.as_deref(), Some("เลขล่าสุด"));
+    assert_eq!(
+        list[1].movie.as_deref(),
+        Some("อื่น"),
+        "เรื่องเดิมยังอยู่ในคลัง หนังใหม่ในที่อยู่เดิมไม่ได้ปกไป"
+    );
+}

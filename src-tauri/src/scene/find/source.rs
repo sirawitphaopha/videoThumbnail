@@ -7,7 +7,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::app::javmeta::rename::is_sidecar_tail;
+use crate::app::beside::is_sidecar_tail;
 use crate::app::library::ACCEPTED;
 use crate::media::lang;
 use crate::merge::lang_from_name;

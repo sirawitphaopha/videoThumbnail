@@ -17,6 +17,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::app::mux_log::{MuxLog, original_after};
 use crate::app::outfile::{
     ApplyProblem, Counts, Run, cancelled, count, duration_of, eta, fail, ffprobe_json, kind_word,
     mp4_fit, run_live, scopeguard, streams_of,
@@ -96,7 +97,7 @@ pub mod film_fonts;
 use film_fonts::missing_fonts;
 
 mod verify_length;
-use verify_length::cut_short;
+use verify_length::{cut_short, should_last};
 
 mod tracks;
 pub use tracks::*;

@@ -4,6 +4,7 @@ use super::apply_new::make_new;
 use super::precheck::{chosen_problem, cover_name, mode_of, output_problem, space_need};
 use super::*;
 use crate::app::lock::LockExt;
+use crate::app::mux_log::original_after;
 use crate::app::precheck::{
     SourceCheck, movie_size, must_be_free, must_have_space, must_read_to_end,
 };
@@ -176,6 +177,7 @@ pub(crate) fn apply(
     let mut notes: Vec<String> = vec![];
     let result_counts: Counts;
     let verified: bool;
+    let mut warned = false;
 
     let keep_old = |atts: &[(String, String, u64)], ids: &[u64], skip_sha: &str| {
         keep_old(app, &d.tools, &src, atts, ids, skip_sha)
@@ -214,10 +216,11 @@ pub(crate) fn apply(
         verified = true;
     } else {
         // ② ③ ทำไฟล์ใหม่เป็น .partial ในโฟลเดอร์เดียวกัน (apply_new.rs)
-        let (counts, ok, t) = make_new(&job, &mut notes)?;
-        result_counts = counts;
-        verified = ok;
-        tracked = Some(t);
+        let made = make_new(&job, &mut notes)?;
+        result_counts = made.counts;
+        verified = made.verified;
+        warned = made.warned;
+        tracked = Some(made.tracked);
     }
 
     // ไฟล์เดิม · ย้ายไปโฟลเดอร์ไฟล์เดิม หรือลงถังขยะ (เฉพาะหลังตรวจผ่าน) · แก้ในไฟล์เดียวกันไม่มีไฟล์เดิม
@@ -233,7 +236,7 @@ pub(crate) fn apply(
             &src,
             &target,
             &partial,
-            (&req.original, verified),
+            (original_after(&req.original, warned), verified),
             &untouched,
             &mut notes,
         )?;

@@ -285,6 +285,8 @@ pub fn write_cover(
     let (img, _) = pi::render(&dec.img, &geo, env.shrink);
     let bytes = pi::encode(&img, fmt, pick.quality.unwrap_or(env.quality)).map_err(fail)?;
     let sha = sha_of(&bytes);
+    // ภาพเล็กลงไดรฟ์ของโปรแกรม ที่เต็มแล้วต้องล้มตรงนี้ ก่อนแตะรูปข้างหนัง (BUGS ข้อ 1526)
+    let (thumb, aspect) = write_thumb(env, id, orient, &img, &sha).map_err(fail)?;
     // ทำสำเนาในโปรแกรมก่อน ชื่อไม่มีวันชน · ไฟล์ข้างหนังเขียนไม่ได้ เอาสำเนาออกเฉพาะที่เพิ่งทำในรอบนี้ ไม่ค้างครึ่ง ๆ กลาง ๆ
     // ไฟล์ชื่อนี้มีอยู่ก่อนแล้วคือไฟล์ที่ปกเดิมใช้อยู่ เช่นไฟล์หลักของปกแบบในโปรแกรม ห้ามลบ (AUDIT 12 พ.ย. 2569 ข้อ 1)
     let copy_was_there =
@@ -300,7 +302,6 @@ pub fn write_cover(
             return Err(e);
         }
     };
-    let (thumb, aspect) = write_thumb(env, id, orient, &img, &sha).map_err(fail)?;
     Ok(LinkedCover {
         app_copy,
         orient: orient.into(),
@@ -338,7 +339,7 @@ pub fn remove_cover(c: &LinkedCover) -> Option<String> {
     }
 }
 
-/// เก็บทุกช่องของแถว · ช่องหลังล้ม เอาไฟล์ใหม่ของช่องก่อนออก แถวนั้นไม่ครึ่ง ๆ กลาง ๆ
+/// เก็บทุกช่องของแถว · ช่องหลังล้ม เอาไฟล์ใหม่ของช่องก่อนออกและคืนรูปเดิม แถวนั้นไม่ครึ่ง ๆ กลาง ๆ
 pub fn apply_row(
     env: &WriteEnv,
     m: &Movie,
@@ -362,13 +363,14 @@ pub fn apply_row(
             return Err(p);
         }
     }
+    let before = Before::of(&m.linked);
     for (orient, pick) in [("tall", &row.tall), ("wide", &row.wide)] {
         let Some(pick) = pick else { continue };
         let old = m.linked.iter().find(|c| c.orient == orient);
         match write_cover(env, &m.id, movie, orient, pick, store, old) {
             Ok(c) => out.push(c),
             Err(e) => {
-                undo_written(&m.linked, &out);
+                undo_written(&before, &out);
                 return Err(e);
             }
         }

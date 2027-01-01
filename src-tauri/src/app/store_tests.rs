@@ -148,12 +148,14 @@ fn broken_both_recovers_folders_from_library() {
     fs::write(&p, b"{{{").unwrap();
     fs::write(p.with_extension("json.bak"), b"xx").unwrap();
     let st = SettingsStore::load(p.clone());
-    let n = st.recover_folders([
-        "D:\\หนัง".to_string(),
-        "d:\\หนัง\\".to_string(),
-        "E:\\ซีรีส์".to_string(),
-    ]);
-    assert_eq!(n, 2);
+    st.recover_folders(
+        [
+            "D:\\หนัง".to_string(),
+            "d:\\หนัง\\".to_string(),
+            "E:\\ซีรีส์".to_string(),
+        ],
+        None,
+    );
     assert_eq!(
         st.current.lock().unwrap().folders,
         vec!["D:\\หนัง".to_string(), "E:\\ซีรีส์".to_string()]
@@ -162,8 +164,8 @@ fn broken_both_recovers_folders_from_library() {
     fs::write(&ok, br#"{"folders":[]}"#).unwrap();
     let st2 = SettingsStore::load(ok);
     assert_eq!(
-        st2.recover_folders(["D:\\หนัง".to_string()]),
-        0,
+        st2.recover_folders(["D:\\หนัง".to_string()], None),
+        Recovered::default(),
         "ไฟล์ตั้งค่าปกติที่ตั้งใจไม่มีโฟลเดอร์ ต้องไม่เติมเอง"
     );
     assert!(st2.current.lock().unwrap().folders.is_empty());
@@ -437,4 +439,100 @@ fn settings_from_before_encode_still_open() {
     let b = back.current.lock().unwrap().clone();
     assert_eq!((b.encode.dir.as_str(), b.encode.jobs), ("E:\\แปลงแล้ว", 3));
     assert_eq!(b.anim.dir, "E:\\ภาพ");
+}
+
+fn roots() -> [String; 2] {
+    [r"D:\หนัง".into(), r"E:\ผู้ใหญ่".into()]
+}
+
+/// ไฟล์ตั้งค่าเสียทั้งคู่ โฟลเดอร์คลังหนังผู้ใหญ่ต้องกลับเข้าคลังของมัน ไม่ไปขึ้นชั้นวางหน้าแรก (BUGS ข้อ 1526)
+#[test]
+fn adult_folders_come_back_to_their_own_shelf() {
+    let d = tmp_dir("คืนแยกคลัง");
+    let p = d.join("settings.json");
+    fs::write(&p, b"{{{").unwrap();
+    let st = SettingsStore::load(p.clone());
+    let back = st.recover_folders(roots(), Some(&[r"e:\ผู้ใหญ่".to_string()]));
+    assert_eq!((back.folders, back.adult), (2, Some(1)));
+    let now = st.current.lock().unwrap().clone();
+    assert_eq!(
+        (now.folders, now.adult_folders),
+        (vec![roots()[0].clone()], vec![roots()[1].clone()])
+    );
+    // คลังจากรุ่นก่อนไม่ได้จดไว้ ต้องรู้ว่าไม่รู้ หน้าจอจะได้เตือน
+    let old = SettingsStore::load(p);
+    assert_eq!(old.recover_folders(roots(), None).adult, None);
+}
+
+/// ไฟล์ตั้งค่าหาย หรือเสียเฉพาะช่องโฟลเดอร์ ก็ต้องได้โฟลเดอร์คืน (BUGS ข้อ 1526)
+#[test]
+fn missing_file_or_broken_folder_field_also_recovers() {
+    let d = tmp_dir("คืนเมื่อหาย");
+    let gone = SettingsStore::load(d.join("ไม่มี.json"));
+    assert_eq!(gone.recover_folders(roots(), Some(&[])).folders, 2);
+
+    let p = d.join("settings.json");
+    fs::write(&p, r#"{"folders":5,"adultFolders":["E:\\ผู้ใหญ่"]}"#).unwrap();
+    let st = SettingsStore::load(p.clone());
+    assert_eq!(st.recover_folders(roots(), None).folders, 1);
+    let now = st.current.lock().unwrap().clone();
+    assert_eq!(
+        (now.folders, now.adult_folders),
+        (vec![roots()[0].clone()], vec![roots()[1].clone()])
+    );
+
+    // เสียเฉพาะช่องคลังผู้ใหญ่ ที่เหลือคือของคลังผู้ใหญ่แน่ แม้คลังไม่ได้จด
+    fs::write(&p, r#"{"folders":["D:\\หนัง"],"adultFolders":5}"#).unwrap();
+    let st = SettingsStore::load(p.clone());
+    let back = st.recover_folders(roots(), None);
+    assert_eq!((back.folders, back.adult), (1, Some(1)));
+
+    // ช่องอื่นเสีย ผู้ใช้ตั้งใจไม่มีโฟลเดอร์ ไม่เติมเอง
+    fs::write(&p, r#"{"folders":[],"jpgQuality":"x"}"#).unwrap();
+    let st = SettingsStore::load(p);
+    assert_eq!(st.recover_folders(roots(), None), Recovered::default());
+}
+
+/// ไฟล์ตั้งค่าถูกจับอยู่ตอนเปิด ใช้ชุดสำรอง แล้วบันทึก ชุดใหม่ต้องไม่หายไปจากเครื่อง (BUGS ข้อ 1526)
+#[test]
+fn settings_held_at_start_are_kept_before_saving_over() {
+    let d = tmp_dir("ถูกจับตอนเปิด");
+    let p = d.join("settings.json");
+    fs::write(&p, r#"{"sort":"name-desc"}"#).unwrap();
+    fs::write(p.with_extension("json.bak"), r#"{"sort":"name-asc"}"#).unwrap();
+    let st = {
+        let _grip = crate::app::testkit::hold_shut(&p);
+        SettingsStore::load(p.clone())
+    };
+    assert_eq!(st.loaded_from, LoadedFrom::Backup);
+    st.save(&Settings::default()).unwrap();
+    let kept = fs::read_dir(&d).unwrap().flatten().any(|e| {
+        e.file_name()
+            .to_string_lossy()
+            .starts_with("settings.unread-")
+            && fs::read_to_string(e.path()).unwrap().contains("name-desc")
+    });
+    assert!(kept);
+}
+
+/// ที่เก็บไฟล์เดิมเป็นหรือครอบโฟลเดอร์หนัง ใช้ไม่ได้ ตั้งใหม่ไม่ให้ ของเดิมที่ตั้งไว้แล้วต้องไม่ทำให้ทั้งคลังถูกข้าม (BUGS ข้อ 1526)
+#[test]
+fn originals_folder_never_swallows_a_film_folder() {
+    let with = |originals: &str| Settings {
+        folders: vec![r"D:\หนัง".into()],
+        adult_folders: vec![r"E:\คลัง\ผู้ใหญ่".into()],
+        originals_folder: originals.into(),
+        ..Default::default()
+    };
+    for bad in [r"D:\หนัง", r"d:\หนัง\", r"D:\", r"E:/คลัง"] {
+        let s = with(bad);
+        assert!(s.originals_apart().is_err(), "{bad}");
+        assert_eq!(s.originals_to_skip(), "", "{bad}");
+    }
+    for good in ["", r"D:\หนัง\เก็บไว้", r"D:\หนัง2", r"E:\คลัง\ผู้"]
+    {
+        let s = with(good);
+        assert!(s.originals_apart().is_ok(), "{good}");
+        assert_eq!(s.originals_to_skip(), good);
+    }
 }

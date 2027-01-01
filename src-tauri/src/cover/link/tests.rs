@@ -1706,3 +1706,24 @@ fn crop_choice_wins_over_source() {
         "ชนิดแปลกไม่รับ ใช้ชนิดตามต้นทาง"
     );
 }
+
+/// ปกตั้งเขียนทับของเดิมไปแล้ว ปกนอนล้มทีหลัง ต้องได้รูปเดิมคืน และลองใหม่ได้ ไม่ใช่ขึ้นว่าไม่ใช่ไฟล์ของโปรแกรม (BUGS ข้อ 1526)
+#[test]
+fn a_failed_second_cover_gives_the_first_one_back() {
+    let Some(l) = lab("คืนรูปเดิม") else {
+        return;
+    };
+    let mut m = l.mv();
+    let first = apply_row(&l.env(), &m, &l.row(), "beside").unwrap();
+    merge_covers(&mut m, first);
+    let poster = l.root.join("หนัง").join("ดาวตก (2024)-poster.jpg");
+    let before = fs::read(&poster).unwrap();
+    let mut row = l.row();
+    // ครอปใหม่ให้รูปต่างจากเดิม และรูปต้นทางของปกนอนหายไปกับไดรฟ์ที่ถอด
+    row.tall = Some(l.pick(&l.wide));
+    row.wide = Some(l.pick(&l.root.join("รูป").join("ไม่อยู่แล้ว.jpg")));
+    assert!(apply_row(&l.env(), &m, &row, "beside").is_err());
+    assert!(fs::read(&poster).unwrap() == before, "รูปเดิมต้องกลับมาทุกไบต์");
+    let again = apply_row(&l.env(), &m, &l.row(), "beside");
+    assert!(again.is_ok(), "{:?}", again.err().map(|e| e.msg));
+}

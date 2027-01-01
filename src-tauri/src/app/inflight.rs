@@ -197,10 +197,11 @@ pub fn sweep(items: &[Entry]) -> Vec<String> {
                 }
             }
             (Kind::Old, _) => {
-                if crate::app::outfile::to_trash(p).is_err() {
-                    let _ = std::fs::remove_file(p);
-                }
-                out.push(format!("ส่งไฟล์รุ่นก่อนที่ค้างลงถังขยะ {}", p.display()));
+                // ลงถังขยะไม่ได้ต้องไม่ลบถาวร ไฟล์อยู่ที่เดิมและยังจดไว้ลองครั้งหน้า (BUGS ข้อ 1416 1526)
+                out.push(match crate::app::outfile::to_trash(p) {
+                    Ok(()) => format!("ส่งไฟล์รุ่นก่อนที่ค้างลงถังขยะ {}", p.display()),
+                    Err(why) => format!("{why} ไฟล์รุ่นก่อนอยู่ที่ {}", p.display()),
+                });
             }
             _ => {
                 if std::fs::remove_file(p).is_ok() {
