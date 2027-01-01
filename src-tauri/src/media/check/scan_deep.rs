@@ -74,15 +74,17 @@ fn deep_core(
     on: &dyn Fn(f64),
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<Outcome>, String> {
-    let s = structure_with(path, opts.mkv)?;
+    // โครงของ MKV ตรวจพร้อมกับอ่าน Cluster ข้างล่าง ไม่เดินสองรอบ
+    let Some(mut s) = structure_with(path, false, &|_| {}, stop)? else {
+        return Ok(None);
+    };
     let kind = kind_of(path);
     let total = length.filter(|d| d.is_finite() && *d > 0.0);
-    let mark0 = file_mark(path);
     let Some(rough) = rough_pass(tools, path, total, opts.crc, &|p| on(p * 0.70), stop)? else {
         return Ok(None);
     };
-    // อ่านดิสก์ไม่ได้ระหว่างรอบแรก หรือไฟล์หายหรือเปลี่ยนหลังรอบแรก เป็นตรวจไม่ได้ ไม่ใช่ไฟล์เสีย (AUDIT ข้อ 29)
-    if rough.io.is_some() || !path.is_file() || file_mark(path) != mark0 {
+    // อ่านดิสก์ไม่ได้ระหว่างรอบแรก หรือไฟล์หายไป เป็นตรวจไม่ได้ ไม่ใช่ไฟล์เสีย (AUDIT ข้อ 29) · ไฟล์เปลี่ยนระหว่างตรวจ mod.rs เทียบให้
+    if rough.io.is_some() || !path.is_file() {
         return Err(IO_FAIL.into());
     }
     // ถอดได้สั้นกว่าหัวไฟล์ ดูก่อนว่าขาดจริงหรือแค่ซับยาวเลยภาพ (ends.rs)
@@ -156,11 +158,15 @@ fn deep_core(
     // CRC-32 ของ Cluster ที่ตัวเขียนจดไว้ไม่ตรง ข้อมูลช่วงนั้นเพี้ยนแม้ถอดผ่าน (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) · ไม่รู้นาทีคิดจากตำแหน่งไบต์
     let crc_bad = if opts.mkv && kind == "mkv" {
         match super::mkvcheck::check_with(path, true, &|p| on(75.0 + p * 0.13), stop)? {
-            Some(r) => r
-                .crc_bad
-                .into_iter()
-                .filter(|c| c.0 == "Cluster")
-                .collect::<Vec<_>>(),
+            Some(r) => {
+                if matches!(s, Structure::Complete | Structure::Unknown(_))
+                    && let Some(why) = r.meta_problem()
+                {
+                    s = Structure::Broken(why);
+                }
+                let of_clusters = r.crc_bad.into_iter().filter(|c| c.0 == "Cluster");
+                of_clusters.collect::<Vec<_>>()
+            }
             None => return Ok(None),
         }
     } else {

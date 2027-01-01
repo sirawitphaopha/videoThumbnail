@@ -403,3 +403,59 @@ fn seek_past_end_is_not_counted_again() {
     .concat();
     assert!(run(&bytes, false, "past-end").seek_bad.is_empty());
 }
+
+/// ตรงกลางไฟล์เป็นศูนย์ ขนาดเท่าที่หัวไฟล์บอก เดิมขึ้นว่าโครงครบ (BUGS ข้อ 1526)
+#[test]
+fn zeros_in_the_middle_are_not_a_whole_file() {
+    let t = crate::app::testkit::TempDir::new("mkv-zeros");
+    let p = t.path().join("a.mkv");
+    let good = make(false, false, 0);
+    std::fs::write(&p, &good).unwrap();
+    assert_eq!(check(&p, false, &|| false).unwrap().unwrap().stuck_at, None);
+    assert_eq!(super::structure(&p).unwrap(), super::Structure::Complete);
+    let second = good.windows(4).rposition(|w| w == CLUSTER).unwrap();
+    let mut torn = good.clone();
+    torn[second..second + 20].fill(0);
+    std::fs::write(&p, &torn).unwrap();
+    let super::Structure::Broken(why) = super::structure(&p).unwrap() else {
+        panic!("ต้องบอกว่าโครงขาด")
+    };
+    assert!(why.contains("โครงขาดที่ราว"), "{why}");
+}
+
+/// อ่านดิสก์ไม่ได้ต่างจากโครงเสีย · ไฟล์ที่เปิดไว้เขียนอย่างเดียวอ่านแล้วผิดพลาดแบบไดรฟ์หลุด (BUGS ข้อ 1526)
+#[test]
+fn a_lost_drive_is_not_a_broken_film() {
+    let t = crate::app::testkit::TempDir::new("mkv-lost");
+    let p = t.path().join("a.mkv");
+    std::fs::write(&p, make(false, false, 0)).unwrap();
+    let mut shut = std::fs::OpenOptions::new().write(true).open(&p).unwrap();
+    let why = super::mkvcheck::id_at(&mut shut, 0).unwrap_err();
+    assert!(why.starts_with(super::IO_FAIL), "{why}");
+    // ตำแหน่งเลยท้ายไฟล์เป็นเรื่องของไฟล์ ไม่ใช่ของไดรฟ์
+    assert_eq!(
+        super::mkvcheck::id_at(&mut std::fs::File::open(&p).unwrap(), 1 << 40),
+        Ok(None)
+    );
+}
+
+/// กดหยุดระหว่างเดินโครงต้องหยุด และแถบต้องเดิน (BUGS ข้อ 1526)
+#[test]
+fn walking_the_structure_can_be_stopped() {
+    let t = crate::app::testkit::TempDir::new("mkv-stop");
+    let p = t.path().join("a.mkv");
+    std::fs::write(&p, make(false, false, 0)).unwrap();
+    let moved = std::cell::Cell::new(0);
+    let on = |_: f64| moved.set(moved.get() + 1);
+    assert!(
+        super::structure_with(&p, true, &on, &|| false)
+            .unwrap()
+            .is_some()
+    );
+    assert!(moved.get() > 2);
+    assert!(
+        super::structure_with(&p, true, &on, &|| true)
+            .unwrap()
+            .is_none()
+    );
+}

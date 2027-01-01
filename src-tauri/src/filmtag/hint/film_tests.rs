@@ -125,3 +125,18 @@ fn progress_covers_the_whole_order() {
     );
     assert!(plan.progress(2, 0, 1.0).is_none());
 }
+
+/// ผลที่ไปไม่ถึงท้ายเรื่อง กดดูใหม่ต้องเริ่มดูจริง ไม่ใช่ใช้ผลเดิม (BUGS ข้อ 1526)
+#[test]
+fn a_half_result_is_not_used_again() {
+    let dir = TempDir::new("hint-half");
+    let notes = Notes::new(dir.path().join("ai"));
+    let mut half = looked(5);
+    if let Some(look) = &mut half.raw.look {
+        look.shots.truncate(20);
+    }
+    notes.save(half).unwrap();
+    let Err(Miss::Broken(_)) = run(&dir, &film(9), LOOK) else {
+        panic!("ไม่มีโมเดลในเครื่อง ถ้าเริ่มดูจริงต้องล้มเพราะขาดโมเดล");
+    };
+}

@@ -174,7 +174,7 @@ mod polish;
 pub use polish::Polish;
 mod runner;
 pub(in crate::audio) use runner::finished;
-pub use runner::{Done, run};
+pub use runner::{Done, run, run_heard};
 
 #[cfg(test)]
 mod tests;

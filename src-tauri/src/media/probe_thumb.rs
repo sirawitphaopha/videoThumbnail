@@ -2,6 +2,11 @@
 //! แยกจาก media/probe.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R5 (BUGS ข้อ 977.5) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
 
+/// ไฟล์ JPG เขียนจบแล้ว มีป้ายปิดท้าย
+fn is_whole_jpg(file: &Path) -> bool {
+    std::fs::read(file).is_ok_and(|b| b.len() > 4 && b.ends_with(&[0xFF, 0xD9]))
+}
+
 /// ภาพเล็กของปกที่ทำเสร็จ
 #[derive(Debug, Clone)]
 pub struct Thumb {
@@ -98,9 +103,14 @@ pub fn make_thumb(
     // เดิมตัดเป็น 300 × 450 ทุกปก ปกแนวนอนเหลือแค่กลางภาพ (พี่กัน 7 พ.ย. 2569 *"ถ้าเราเอาโปสเตอร์แบบเเนวนอนมา มันก็จะเเสดงเป็เเเนวนอนด้วยนะ"*)
     // ชื่อลงท้าย -a = ภาพเล็กแบบคงสัดส่วน ภาพเล็กแบบเก่าที่ตัดแล้วไม่มี -a ตัวอ่านโฟลเดอร์สร้างใหม่ให้ (library.rs scan)
     let thumb = thumbs.join(format!("{id}-{}-a.jpg", &sha[..12]));
-    let made = if thumb.exists() {
+    let made = if is_whole_jpg(&thumb) {
         Ok(())
     } else {
+        // เขียนชื่อชั่วคราวก่อน ปิดโปรแกรมกลางทางแล้วปกบนชั้นไม่แตกค้าง (BUGS ข้อ 1526)
+        let part = thumb.with_extension(format!(
+            "{}.partial.jpg",
+            crate::cover::poster_image::unique()
+        ));
         let out = run_tool_timeout(
             tools,
             "ffmpeg",
@@ -118,15 +128,19 @@ pub fn make_thumb(
                 OsStr::new("1"),
                 OsStr::new("-q:v"),
                 OsStr::new("3"),
-                thumb.as_os_str(),
+                part.as_os_str(),
             ],
             PROBE_TIMEOUT,
         );
-        match out {
-            Ok(o) if tool_succeeded("ffmpeg", &o.status) && thumb.exists() => Ok(()),
-            Ok(o) => Err(cover_fail(&fail_line("ffmpeg", &o, thumb.exists()))),
+        let done = match out {
+            Ok(o) if tool_succeeded("ffmpeg", &o.status) && is_whole_jpg(&part) => {
+                std::fs::rename(&part, &thumb).map_err(|e| format!("เก็บภาพเล็กของปกไม่ได้ {e}"))
+            }
+            Ok(o) => Err(cover_fail(&fail_line("ffmpeg", &o, part.exists()))),
             Err(e) => Err(e),
-        }
+        };
+        let _ = std::fs::remove_file(&part);
+        done
     };
     let _ = std::fs::remove_file(&raw);
     made?;
@@ -163,11 +177,15 @@ pub(super) fn mkv_attachment_id(tools: &Path, file: &Path, name: &str) -> Result
         [OsStr::new("-J"), file.as_os_str()],
         PROBE_TIMEOUT,
     )?;
-    let j: Value =
-        serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านรายการไฟล์แนบไม่ได้: {e}"))?;
+    let j = crate::app::tools::tool_json("mkvmerge", &out)
+        .map_err(|why| format!("อ่านรายการไฟล์แนบไม่ได้ {why}"))?;
     j["attachments"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["file_name"].as_str() == Some(name)))
         .and_then(|x| x["id"].as_u64())
         .ok_or_else(|| format!("หาไฟล์แนบ {name} ในไฟล์ไม่เจอ"))
 }
+
+#[cfg(test)]
+#[path = "probe_thumb_tests.rs"]
+mod tests;

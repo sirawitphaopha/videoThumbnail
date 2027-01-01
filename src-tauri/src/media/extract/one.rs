@@ -189,14 +189,14 @@ pub fn extract_one(
         on(100.0);
         return Ok(Done::Ok(outs));
     } else {
-        let (idx, codec) = ff_stream(tools, file, &it.kind, it.nth)?;
+        let stream = ff_stream(tools, file, &it.kind, it.nth)?;
         // ความคืบหน้าจาก -progress pipe:1 คิดเทียบความยาวของไฟล์ (AUDIT ข้อ 98 · เดิมแถวขึ้นกำลังทำ 0% จนเสร็จ)
         ff_dur = crate::media::probe::probe(tools, file)
             .ok()
             .and_then(|x| x.duration)
             .filter(|d| *d > 0.0);
         let mut a = ff_head(file);
-        a.extend(ff_out_args(idx, &codec, &it.ext, partial));
+        a.extend(ff_out_args(&stream, &it.ext, partial));
         ("ffmpeg", a)
     };
     run_job(tools, tool, &args, outs, ff_dur, on, stop)

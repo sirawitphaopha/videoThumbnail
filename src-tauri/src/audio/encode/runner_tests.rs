@@ -31,3 +31,10 @@ fn skipped_parts_are_counted_with_the_first_reason() {
     let said = "[ac3 @ 0] frame sync error\n    Last message repeated 3 times\n[aist#0:1/ac3 @ 0] Error submitting packet to decoder";
     assert_eq!(flaws(said), Some((5, "frame sync error".into())));
 }
+
+/// ไดรฟ์หลุดกลางทาง ffmpeg จบว่าสำเร็จ ต้องไม่นับว่าได้ไฟล์ครบ (BUGS ข้อ 1526)
+#[test]
+fn a_lost_drive_is_a_failure() {
+    let said = "[in#0/matroska @ 01] Error during demuxing: Input/output error";
+    assert!(matches!(finished(said), Done::Failed(why) if why.contains("ไดรฟ์")));
+}

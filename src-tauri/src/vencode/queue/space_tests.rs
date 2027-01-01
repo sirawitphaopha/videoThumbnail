@@ -152,8 +152,11 @@ fn a_cut_needs_only_its_share() {
         high: 70,
         ..Estimate::default()
     };
+    let mut join = item(None, Some(known.clone()));
     assert_eq!(item(None, Some(known)).room(), 140);
     assert_eq!(EncodeItem::default().room(), 0);
+    join.job.scene = Some(crate::scene::SceneJob::Join(Default::default()));
+    assert_eq!(join.room(), 210, "งานรวมฉากมีไฟล์ที่ต่อแล้วอีกชุด");
 }
 
 #[test]

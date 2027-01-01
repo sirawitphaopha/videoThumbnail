@@ -127,10 +127,14 @@ pub fn scan(
     )
     .stdin(Stdio::null())
     .stdout(Stdio::piped())
-    .stderr(Stdio::null())
+    .stderr(Stdio::piped())
     .spawn()
     .map_err(|e| format!("เรียก ffprobe ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
+    let said = child
+        .stderr
+        .take()
+        .map(|pipe| std::thread::spawn(move || was_torn(pipe)));
     let out = child.stdout.take().ok_or("อ่านผลของ ffprobe ไม่ได้")?;
     let mut pk: Vec<(i64, bool)> = Vec::new();
     let (mut read_to, mut last) = (0i64, Instant::now());
@@ -154,7 +158,10 @@ pub fn scan(
             last = Instant::now();
         }
     }
-    t.partial = !child.wait().is_ok_and(|s| s.success());
+    // ไดรฟ์หลุดกลางทาง ffprobe ส่งเท่าที่อ่านได้แล้วจบว่าสำเร็จ · เดิมจำตารางครึ่งเรื่องเป็นของทั้งเรื่อง (BUGS ข้อ 1526)
+    let torn = said.is_some_and(|said| said.join().unwrap_or(true));
+    let short = length_of(st).is_some_and(|end| is_short(read_to as f64 / 1e6 - t.start, end));
+    t.partial = !child.wait().is_ok_and(|s| s.success()) || torn || short;
     if pk.is_empty() {
         return Err("อ่านเฟรมวิดีโอไม่ได้".into());
     }
@@ -166,6 +173,32 @@ pub fn scan(
     };
     (t.times, t.keys, t.base) = (times, keys, base);
     Ok(Some(t))
+}
+
+/// ความยาวของแทร็กภาพเอง ไม่ใช่ของทั้งไฟล์ เสียงที่ยาวกว่าภาพทำให้เข้าใจผิดว่าอ่านไม่ครบ · MKV เก็บไว้ในแท็ก 01:02:03.456
+fn length_of(stream: &Value) -> Option<f64> {
+    if let Some(plain) = num(&stream["duration"]) {
+        return Some(plain);
+    }
+    let tags = stream["tags"].as_object()?;
+    let (_, text) = tags
+        .iter()
+        .find(|(name, _)| name.to_ascii_uppercase().starts_with("DURATION"))?;
+    text.as_str()?.split(':').try_fold(0.0, |all, part| {
+        Some(all * 60.0 + part.trim().parse::<f64>().ok()?)
+    })
+}
+
+/// อ่านถึงแค่นี้ทั้งที่แทร็กภาพยาวกว่านั้น · เผื่อหัวไฟล์ปัดเศษ
+fn is_short(read: f64, video: f64) -> bool {
+    video - read > (video * 0.01).max(5.0)
+}
+
+/// อ่านข้อความของ ffprobe จนจบ ไม่เก็บ ไฟล์เสียพิมพ์ได้เป็นแสนบรรทัด
+fn was_torn(pipe: impl std::io::Read) -> bool {
+    let lines = BufReader::new(pipe).split(b'\n').map_while(Result::ok);
+    let torn = lines.filter(|l| crate::app::tools::torn([&*String::from_utf8_lossy(l)]));
+    torn.count() > 0
 }
 
 pub(crate) fn key_of(p: &Path) -> String {
@@ -298,3 +331,7 @@ pub(super) fn table_of(
     mem_put(t.clone());
     Ok(Some(t))
 }
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod tests;

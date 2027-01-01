@@ -80,10 +80,11 @@ pub fn read_frames(
         ],
     )
     .stdout(Stdio::piped())
-    .stderr(Stdio::null())
+    .stderr(Stdio::piped())
     .spawn()
     .map_err(|e| format!("เรียก ffprobe ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
+    let said = child.stderr.take().map(crate::scene::shots::drain);
     let out = child.stdout.take().ok_or("อ่านผลของ ffprobe ไม่ได้")?;
     let mut f = Frames::default();
     let mut last = Instant::now();
@@ -111,18 +112,25 @@ pub fn read_frames(
             last = Instant::now();
         }
     }
-    f.exit_ok = child.wait().is_ok_and(|s| s.success());
+    let status = child.wait().ok();
+    f.exit_ok = status.is_some_and(|s| s.success());
     on(&f);
     if !keep {
         drain(&mut f);
     }
     if f.total == 0 {
-        return Err(if audio {
+        let what = if audio {
             "อ่านข้อมูลแทร็กเสียงไม่ได้"
         } else {
             "อ่านเฟรมวิดีโอไม่ได้"
+        };
+        let said = said.and_then(|s| s.join().ok()).unwrap_or_default();
+        let lines = crate::app::tools::tool_lines(&String::from_utf8_lossy(&said));
+        if lines.is_empty() {
+            return Err(what.into());
         }
-        .into());
+        let why = crate::app::tools::explain_fail("ffprobe", &lines, status.as_ref()).line();
+        return Err(format!("{what} {why}"));
     }
     Ok(Some(f))
 }

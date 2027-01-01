@@ -317,6 +317,29 @@ pub fn open_icaros_page(app: AppHandle) -> Result<(), String> {
         .map_err(|e| format!("เปิดหน้าเว็บไม่ได้: {e}"))
 }
 
+/// ผล JSON ของ mkvmerge -J หรือ ffprobe · อ่านไฟล์ไม่ได้บอกสาเหตุเป็นประโยคไทย (BUGS ข้อ 150) เดิมขึ้นข้อความภาษาอังกฤษของตัวอ่าน JSON
+/// เปิดไฟล์ไม่ได้ ffprobe ตอบก้อนว่างกับรหัส 1 อ่าน JSON เองแล้วจะได้ว่าไฟล์นี้ไม่มีอะไรเลย ต้องผ่านตัวนี้ทุกที่ (BUGS ข้อ 1526)
+/// mkvmerge บอกปัญหาในช่อง errors ของ JSON ส่วน ffprobe บอกทาง stderr
+pub fn tool_json(tool: &str, out: &Output) -> Result<serde_json::Value, String> {
+    let j: Option<serde_json::Value> = serde_json::from_slice(&out.stdout).ok();
+    let mut lines: Vec<String> = j
+        .as_ref()
+        .and_then(|j| j["errors"].as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|e| e.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    match j {
+        Some(j) if tool_succeeded(tool, &out.status) && lines.is_empty() => Ok(j),
+        _ => {
+            lines.extend(tool_lines(&String::from_utf8_lossy(&out.stderr)));
+            Err(explain_fail(tool, &lines, Some(&out.status)).line())
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;

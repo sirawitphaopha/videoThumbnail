@@ -155,6 +155,12 @@ function Found({ ai, onGo, onAgain }: { ai: Ai; onGo: (sec: number) => void; onA
         </button>
       </div>
       {hints && <p>{setText(hints.set)}</p>}
+      {hints?.cut && (
+        <p className="tg-aiwarn" data-tg-aicut>
+          <IcUnknown size={15} />
+          ดูได้ถึง {stamp(hints.cut[0])} จาก {stamp(hints.cut[1])} ไฟล์อาจเสียตรงนี้ ช่วงหลังจากนั้นยังไม่มีคำแนะนำ
+        </p>
+      )}
       {!!list.length && (
         <div className="tg-ailist">
           {list.map((h) => (

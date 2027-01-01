@@ -14,6 +14,7 @@ use crate::app::drives::drives_for;
 use crate::app::lock::LockExt;
 use crate::app::outfile::{drive_is_fixed, drive_letter, fmt_gb};
 use crate::cover::rename::fit_stem;
+use crate::scene::SceneJob;
 use crate::vencode::args::VideoJob;
 use crate::vencode::auto::names::{self, Facts};
 use crate::vencode::cmds::Before;
@@ -115,11 +116,17 @@ impl EncodeItem {
     }
 
     /// ที่ที่ต้องใช้ระหว่างทำเรื่องนี้ · ไฟล์ภาพพักกับไฟล์ที่รวมแล้วอยู่พร้อมกัน จึงเป็นสองเท่าของขนาดที่คาด
+    /// รวมหลายฉากมีไฟล์ที่ต่อแล้วเพิ่มอีกชุด (scene/join/coded.rs · BUGS ข้อ 1526)
     pub(super) fn room(&self) -> u64 {
         match &self.estimate {
-            Some(e) => e.high.saturating_mul(2),
+            Some(e) => e.high.saturating_mul(if self.joins() { 3 } else { 2 }),
             None => self.source_bytes().saturating_mul(3) / 2,
         }
+    }
+
+    /// งานรวมหลายฉากแบบเข้ารหัสใหม่
+    fn joins(&self) -> bool {
+        matches!(self.job.scene, Some(SceneJob::Join(_)))
     }
 }
 
@@ -185,14 +192,19 @@ impl Queue {
         {
             return Ok(());
         }
-        let mut sizes = vec![];
+        let (mut sizes, mut joined) = (vec![], 0u64);
         for item in group {
             // คาดไม่ได้คือเรื่องที่แปลงไม่ได้อยู่แล้ว ไม่กินที่
             if let Some(e) = self.expected(item, set)? {
                 sizes.push(e.high);
+                if item.joins() {
+                    joined = joined.max(e.high);
+                }
             }
         }
-        let need = total(&sizes, set.jobs).saturating_add(SLACK);
+        let need = total(&sizes, set.jobs)
+            .saturating_add(joined)
+            .saturating_add(SLACK);
         if need <= free {
             return Ok(());
         }

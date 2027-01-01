@@ -61,7 +61,7 @@ pub(super) fn ff_stream(
     file: &Path,
     kind: &str,
     nth: usize,
-) -> Result<(u64, String), String> {
+) -> Result<Stream, String> {
     ff_pick(&ff_streams(tools, file)?, kind, nth)
 }
 
@@ -83,8 +83,32 @@ pub(crate) fn ff_streams(tools: &Path, file: &Path) -> Result<Value, String> {
     tool_json("ffprobe", &out)
 }
 
-/// เลขสตรีมของ ffmpeg กับชนิดข้อมูล ของแทร็กลำดับที่ nth จากผล ffprobe ที่อ่านไว้แล้ว
-pub(crate) fn ff_pick(j: &Value, kind: &str, nth: usize) -> Result<(u64, String), String> {
+/// แทร็กหนึ่งในมุมของ ffmpeg
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Stream {
+    pub index: u64,
+    pub codec: String,
+    /// บิตต่อตัวอย่างของเสียง ไม่รู้เป็นศูนย์
+    pub bits: u64,
+}
+
+/// แทร็กเสียงแต่ละแทร็กเริ่มช้ากว่าภาพกี่มิลลิวินาที จากผล ffprobe · ไม่มีภาพหรือไม่บอกเวลาเริ่มได้ศูนย์ (BUGS ข้อ 1526)
+pub(crate) fn ff_delays(j: &Value) -> Vec<i64> {
+    let streams = || j["streams"].as_array().into_iter().flatten();
+    let start = |s: &Value| -> Option<f64> { s["start_time"].as_str()?.parse().ok() };
+    let picture = streams().find(|s| {
+        s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_i64() != Some(1)
+    });
+    let picture = picture.and_then(start);
+    let late = |s| Some(((start(s)? - picture?) * 1000.0).round() as i64);
+    streams()
+        .filter(|s| s["codec_type"] == "audio")
+        .map(|s| late(s).unwrap_or(0))
+        .collect()
+}
+
+/// แทร็กลำดับที่ nth จากผล ffprobe ที่อ่านไว้แล้ว
+pub(crate) fn ff_pick(j: &Value, kind: &str, nth: usize) -> Result<Stream, String> {
     // ชนิดอื่น (บท ไฟล์แนบ) ไม่ใช่สตรีมของ ffmpeg · เดิมนับเป็นซับ ติ๊กบทของ MP4 ได้ซับแทร็กแรกใต้ชื่อ .chapters.xml (AUDIT 12 พ.ย. 2569 ข้อ 17)
     let want = match kind {
         "video" => "video",
@@ -102,31 +126,52 @@ pub(crate) fn ff_pick(j: &Value, kind: &str, nth: usize) -> Result<(u64, String)
                 .nth(nth.checked_sub(1)?)
         })
         .and_then(|x| {
-            Some((
-                x["index"].as_u64()?,
-                x["codec_name"].as_str().unwrap_or("").to_string(),
-            ))
+            let bits = |key: &str| match &x[key] {
+                Value::String(text) => text.parse().unwrap_or(0),
+                plain => plain.as_u64().unwrap_or(0),
+            };
+            Some(Stream {
+                index: x["index"].as_u64()?,
+                codec: x["codec_name"].as_str().unwrap_or("").to_string(),
+                bits: bits("bits_per_raw_sample").max(bits("bits_per_sample")),
+            })
         })
         .ok_or_else(|| format!("ไม่เจอแทร็กที่ {nth} ในไฟล์"))
 }
 
+/// PCM ที่ไฟล์ wav เก็บไม่ได้ (ของบลูเรย์ ดีวีดี และ QuickTime) เรียงไบต์ใหม่เป็นแบบที่เก็บได้ ค่าเสียงเท่าเดิมทุกตัว (BUGS ข้อ 1526)
+fn wav_codec(stream: &Stream) -> &'static str {
+    match stream.codec.as_str() {
+        "pcm_bluray" | "pcm_dvd" if (1..=16).contains(&stream.bits) => "pcm_s16le",
+        "pcm_bluray" | "pcm_dvd" | "pcm_s24be" => "pcm_s24le",
+        "pcm_s16be" | "pcm_s8" => "pcm_s16le",
+        "pcm_s32be" => "pcm_s32le",
+        "pcm_f32be" => "pcm_f32le",
+        "pcm_f64be" => "pcm_f64le",
+        _ => "copy",
+    }
+}
+
 /// อาร์กิวเมนต์ ffmpeg ของหนึ่งไฟล์ปลายทาง · ซับตัวหนังสือของ MP4 (mov_text) ตัวเขียน srt ของ ffmpeg รับแบบ copy ไม่ได้ ต้องแปลงตัวหนังสือเป็น SRT (ไม่ใช่ภาพหรือเสียง ไม่เสียคุณภาพ)
-pub(crate) fn ff_out_args(idx: u64, codec: &str, ext: &str, out: &Path) -> Vec<OsString> {
+pub(crate) fn ff_out_args(stream: &Stream, ext: &str, out: &Path) -> Vec<OsString> {
     let fmt = ff_format(ext).unwrap_or("matroska");
-    let codec_arg = if fmt == "srt" && codec != "subrip" && codec != "text" {
-        "srt"
-    } else {
-        "copy"
+    let codec_arg = match fmt {
+        "srt" if !matches!(stream.codec.as_str(), "subrip" | "text") => "srt",
+        "wav" => wav_codec(stream),
+        _ => "copy",
     };
-    vec![
+    let mut a: Vec<OsString> = vec![
         "-map".into(),
-        format!("0:{idx}").into(),
+        format!("0:{}", stream.index).into(),
         "-c".into(),
         codec_arg.into(),
-        "-f".into(),
-        fmt.into(),
-        out.into(),
-    ]
+    ];
+    if fmt == "wav" {
+        // เกิน 4 GB หัว wav แบบเดิมนับไม่ได้ ffmpeg ไม่เปลี่ยนให้เองถ้าไม่สั่ง
+        a.extend(["-rf64".into(), "auto".into()]);
+    }
+    a.extend(["-f".into(), fmt.into(), out.into()]);
+    a
 }
 
 /// หัวคำสั่ง ffmpeg ที่แยกไฟล์ · ความคืบหน้าทาง -progress pipe:1

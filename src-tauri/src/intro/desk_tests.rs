@@ -15,6 +15,10 @@ struct Fake {
     shut: AtomicBool,
     told: Mutex<Vec<PathBuf>>,
     bad: Option<usize>,
+    /// ไดรฟ์สะดุด อ่านได้แค่ตอนนี้ตอนเดียว ศูนย์คืออ่านได้ทุกตอน
+    only: AtomicUsize,
+    /// ไดรฟ์สะดุดบางตอน อ่านได้ตั้งแต่ตอนแรกถึงตอนนี้ ศูนย์คืออ่านได้ทุกตอน
+    upto: AtomicUsize,
     /// ไดรฟ์ถอดอยู่ ลายของไฟล์เปลี่ยน ความยาวอ่านไม่ได้ เห็นแค่เรื่องที่ถาม
     away: AtomicBool,
 }
@@ -52,7 +56,9 @@ impl World for Arc<Fake> {
     fn hear(&self, film: &Path, side: Side) -> Result<Heard, String> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         let n = number(film);
-        if self.bad == Some(n) {
+        let only = self.only.load(Ordering::SeqCst);
+        let upto = self.upto.load(Ordering::SeqCst);
+        if self.bad == Some(n) || (only > 0 && only != n) || (upto > 0 && n > upto) {
             return Err("ไฟล์เสีย".into());
         }
         let tail = side == Side::Tail;
@@ -67,8 +73,8 @@ impl World for Arc<Fake> {
         let at = if tail { 1000.0 } else { 0.0 };
         Ok(Heard { at, print })
     }
-    fn chapters(&self, _: &Path) -> [Option<[f64; 2]>; 2] {
-        [self.named.then_some([5.0, 95.0]), None]
+    fn chapters(&self, _: &Path) -> Result<[Option<[f64; 2]>; 2], String> {
+        Ok([self.named.then_some([5.0, 95.0]), None])
     }
     fn length(&self, film: &Path) -> Option<f64> {
         self.here(film).then_some(1420.0)
@@ -279,4 +285,33 @@ fn nothing_is_remembered_about_a_film_that_is_not_there() {
             .span
             .is_some()
     );
+}
+
+/// ตอนข้างเคียงอ่านไม่ได้พร้อมกัน ห้ามจำว่าไม่มีเพลง อ่านได้แล้วต้องหาเจอ (BUGS ข้อ 1526)
+#[test]
+fn neighbours_that_cannot_be_read_are_asked_again() {
+    let dir = TempDir::new("intro-deaf");
+    let (desk, fake) = desk(&dir, many(4));
+    fake.only.store(2, Ordering::SeqCst);
+    assert!(desk.search(&film(2)).is_err());
+    fake.only.store(0, Ordering::SeqCst);
+    desk.search(&film(2)).unwrap();
+    let got = desk.ask(&film(2), false).unwrap();
+    assert_eq!(got.state, "ready");
+    assert!(got.op.is_some_and(|s| s.span.is_some()));
+    // อ่านได้ตอนเดียวจากสามตอน ตอนเดียวตัดสินไม่ได้ และรอบหน้าต้องหาใหม่เอง
+    let dir = TempDir::new("intro-half-deaf");
+    let (desk, fake) = self::desk(&dir, many(4));
+    fake.upto.store(2, Ordering::SeqCst);
+    desk.search(&film(2)).unwrap();
+    assert!(
+        desk.ask(&film(2), false)
+            .unwrap()
+            .op
+            .is_none_or(|s| s.span.is_none())
+    );
+    fake.upto.store(0, Ordering::SeqCst);
+    desk.search(&film(2)).unwrap();
+    let got = desk.ask(&film(2), false).unwrap();
+    assert!(got.op.is_some_and(|s| s.span.is_some()));
 }

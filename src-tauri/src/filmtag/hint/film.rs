@@ -112,6 +112,12 @@ impl Kit<'_> {
             old.file.size == place.size && (old.file.duration - place.duration).abs() < 0.5
         };
         let raw = old.filter(same).map(|old| old.raw).unwrap_or_default();
+        // รอบก่อนไปไม่ถึงท้ายเรื่อง กดดูใหม่ต้องได้ดูใหม่จริง เดิมเห็นว่ามีผลแล้วเลยไม่ทำ (BUGS ข้อ 1526)
+        let raw = if raw.cut(place.duration).is_some() {
+            Raw::default()
+        } else {
+            raw
+        };
         let rates = self.pace.rates();
         let todo = tasks(&set, place.duration).into_iter();
         let todo = todo.filter(|(task, _)| !have(&raw, *task, &set));

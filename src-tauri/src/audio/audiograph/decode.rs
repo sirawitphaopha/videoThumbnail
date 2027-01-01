@@ -152,6 +152,7 @@ pub(crate) fn decode(
     let frame_bytes = ch * 4;
     let mut frame = vec![0f32; ch];
     let mut stopped = false;
+    let mut cut = false;
     loop {
         if stop() {
             stopped = true;
@@ -161,7 +162,10 @@ pub(crate) fn decode(
         let n = match out.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => n,
-            Err(_) => break,
+            Err(_) => {
+                cut = true;
+                break;
+            }
         };
         carry.extend_from_slice(&buf[..n]);
         let whole = carry.len() / frame_bytes * frame_bytes;
@@ -188,6 +192,7 @@ pub(crate) fn decode(
             true_peak: None,
         },
     );
+    whole(cut, &run.tail)?;
     if !tool_succeeded("ffmpeg", &status) && run.loud.is_empty() {
         return Err(format!(
             "ffmpeg อ่านเสียงไม่ได้  {}",
@@ -200,4 +205,13 @@ pub(crate) fn decode(
         ));
     }
     Ok(Some(run))
+}
+
+/// ไดรฟ์หลุดกลางทาง ffmpeg ส่งเท่าที่อ่านได้แล้วจบว่าสำเร็จ · เดิมได้กราฟครึ่งเรื่องแล้วจำไว้ใช้ตลอด (BUGS ข้อ 1526)
+/// cut ท่อของ ffmpeg ขาดก่อนจบ
+pub(super) fn whole(cut: bool, tail: &[String]) -> Result<(), String> {
+    if !cut && !crate::app::tools::torn(tail.iter().map(String::as_str)) {
+        return Ok(());
+    }
+    Err("อ่านไฟล์ไม่จบ ไดรฟ์อาจหลุดหรือหลับไป ไฟล์อาจยังดีอยู่ เสียบไดรฟ์ให้แน่นแล้วลองใหม่".into())
 }

@@ -411,3 +411,22 @@ fn time_notes_are_not_damage() {
         assert!(!is_time_note(bad), "{bad}");
     }
 }
+
+/// เปิดไฟล์ไม่ได้ ffprobe ตอบก้อนว่างกับรหัส 1 ต้องเป็นข้อผิดพลาด ไม่ใช่ไฟล์ที่ไม่มีอะไรเลย (BUGS ข้อ 1526)
+#[test]
+fn an_empty_answer_of_a_failed_tool_is_an_error() {
+    let missing = [
+        "-v",
+        "error",
+        "-of",
+        "json",
+        "-show_streams",
+        "D:/ไม่มีไฟล์นี้.mkv",
+    ];
+    let out = run_tool(&dev_tools_dir(), "ffprobe", missing).unwrap();
+    assert!(serde_json::from_slice::<serde_json::Value>(&out.stdout).is_ok());
+    assert!(tool_json("ffprobe", &out).is_err());
+    let missing = ["--Output=JSON", "D:/ไม่มีไฟล์นี้.mkv"];
+    let out = run_tool(&dev_tools_dir(), "MediaInfo", missing).unwrap();
+    assert!(tool_json("MediaInfo", &out).is_err());
+}

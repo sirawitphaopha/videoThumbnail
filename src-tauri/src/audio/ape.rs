@@ -7,6 +7,7 @@
     reason = "เรียก Win32 หรือ DLL ภายนอกตรง ไฟล์นี้อยู่ในรายการ unsafe ของราวกั้น BUGS ข้อ 195.4"
 )]
 
+use std::cell::Cell;
 use std::ffi::{OsStr, c_char, c_void};
 use std::io::{BufRead, BufReader, Read};
 use std::os::windows::ffi::OsStrExt;
@@ -154,7 +155,7 @@ pub fn run(
     dir: &Path,
     ff_dir: &Path,
     plan: &Plan,
-    total_secs: Option<f64>,
+    (total_secs, heard): (Option<f64>, &Cell<f64>),
     stop: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(f64),
 ) -> Result<Done, String> {
@@ -309,6 +310,7 @@ pub fn run(
         }
         let mut us = None;
         while let Ok(v) = rx.try_recv() {
+            heard.set(v / 1e6);
             us = Some(v);
         }
         if let (Some(us), Some(total)) = (us, total_secs)
@@ -321,6 +323,9 @@ pub fn run(
     }
     let st = ff.wait().map_err(|e| e.to_string())?;
     let msg = reader.join().unwrap_or_default();
+    if let Some(us) = rx.try_iter().last() {
+        heard.set(us / 1e6);
+    }
     if !st.success() {
         destroy(h);
         return Ok(Done::Failed(format!(

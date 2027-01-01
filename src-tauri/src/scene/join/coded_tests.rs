@@ -298,3 +298,14 @@ fn hurt_sound_in_a_joined_scene_is_told() {
     assert!(told[0].starts_with("เสียงของฉากที่ 2 มีจุดเสีย"), "{told:?}");
     assert!(made.damaged);
 }
+
+/// ที่ว่างต้องพอทั้งตอนต่อและตอนลงกล่อง (BUGS ข้อ 1526)
+#[test]
+fn room_covers_both_heavy_moments() {
+    const GB: u64 = 1 << 30;
+    let need = room_to_join(4 * GB, GB);
+    let pasting = 4 * GB + 2 * GB;
+    let boxing = 3 * (4 * GB + GB) - (4 * GB + GB);
+    assert!(need >= pasting && need >= boxing, "{need}");
+    assert!(need < boxing + GB, "ไม่เผื่อจนงานที่ทำได้ถูกปฏิเสธ");
+}

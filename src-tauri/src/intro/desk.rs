@@ -30,7 +30,8 @@ pub trait World: Send + Sync + 'static {
     fn stamp(&self, film: &Path) -> String;
     fn hear(&self, film: &Path, side: Side) -> Result<Heard, String>;
     /// เพลงเปิดกับเพลงปิดจากชื่อบท
-    fn chapters(&self, film: &Path) -> [Option<[f64; 2]>; 2];
+    /// อ่านบทไม่ได้ต่างจากไม่มีบท
+    fn chapters(&self, film: &Path) -> Result<[Option<[f64; 2]>; 2], String>;
     fn snap(&self, film: &Path, at: f64) -> f64;
     /// หนังยาวกี่วินาที ไม่มีคืออ่านไม่ได้
     fn length(&self, film: &Path) -> Option<f64>;
@@ -227,7 +228,13 @@ impl Desk {
         };
         let before = self.kept(film)?;
         if before.wants(all.len() - 1) {
-            let named = self.world.chapters(film);
+            let named = match self.world.chapters(film) {
+                Ok(named) => named,
+                // ไม่มีตอนอื่นให้เทียบ บทเป็นทางเดียว ห้ามจำว่าไม่มีเพลง
+                Err(why) if all.len() < 2 => return Err(why),
+                Err(_) => Default::default(),
+            };
+            let lost = std::cell::Cell::new(0);
             let near = neighbours(all.len(), me, NEAR);
             let look = |side: Side, old: Option<Song>, named: Option<[f64; 2]>| {
                 let settled = old.filter(|s| s.span.is_some() || s.by == By::Hand);
@@ -238,7 +245,8 @@ impl Desk {
                     let by = By::Chapter;
                     return Ok(Some(Song { span: named, by }));
                 }
-                let span = self.compare(film, &near, &all, side)?;
+                let (span, unread) = self.compare(film, &near, &all, side)?;
+                lost.set(unread.max(lost.get()));
                 let by = By::Sound;
                 Ok::<_, String>(Some(Song { span, by }))
             };
@@ -248,7 +256,8 @@ impl Desk {
                 // ระหว่างหา คนอาจตั้งเองไปแล้ว
                 let hand = |old: Option<Song>, new| old.filter(|s| s.by == By::Hand).or(new);
                 (kept.op, kept.ed) = (hand(kept.op, op), hand(kept.ed, ed));
-                kept.among = all.len() - 1;
+                // ตอนที่อ่านไม่ได้ไม่นับว่าเทียบแล้ว รอบหน้าที่อ่านได้จะหาใหม่เอง
+                kept.among = all.len() - 1 - lost.get();
             })?;
         }
         self.queue_rest(&all, me);
@@ -261,20 +270,29 @@ impl Desk {
         near: &[usize],
         all: &[PathBuf],
         side: Side,
-    ) -> Result<Option<[f64; 2]>, String> {
+    ) -> Result<(Option<[f64; 2]>, usize), String> {
         if near.is_empty() {
-            return Ok(None);
+            return Ok((None, 0));
         }
         let mine = self.heard(film, side)?;
-        // ตอนข้างเคียงที่อ่านไม่ได้ไม่ทำให้ตอนนี้หาไม่ได้
-        let others = near.iter().filter_map(|n| self.heard(&all[*n], side).ok());
-        let found: Vec<Option<[f64; 2]>> = others
+        let heard: Vec<_> = near.iter().map(|n| self.heard(&all[*n], side)).collect();
+        // ตอนข้างเคียงอ่านไม่ได้บางตอนยังหาต่อได้ อ่านไม่ได้เลยไม่ใช่ไม่มีเพลง (BUGS ข้อ 1526)
+        let lost = heard.iter().filter(|h| h.is_err()).count();
+        if lost == heard.len()
+            && let Some(Err(why)) = heard.first()
+        {
+            return Err(format!("อ่านตอนข้างเคียงมาเทียบไม่ได้ {why}"));
+        }
+        let found: Vec<Option<[f64; 2]>> = heard
+            .iter()
+            .flatten()
             .map(|o| same_song(&mine.print, &o.print).map(|s| mine.secs(s.a, s.edge)))
             .collect();
-        let Some(span) = agreed(&found) else {
-            return Ok(None);
-        };
-        Ok(Some(span.map(|at| self.world.snap(film, at))))
+        let span = agreed(&found, near.len());
+        Ok((
+            span.map(|span| span.map(|at| self.world.snap(film, at))),
+            lost,
+        ))
     }
 
     fn heard(&self, film: &Path, side: Side) -> Result<Arc<Heard>, String> {

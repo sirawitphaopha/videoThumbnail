@@ -74,6 +74,33 @@ pub fn vorbis_key(canon: &str) -> String {
     }
 }
 
+/// ชนิดที่ไม่เสียคุณภาพและเก็บตัวอย่างเป็นทศนิยม · ชนิดที่เสียคุณภาพถอดออกมาเป็นทศนิยมเสมอ ไม่นับ
+fn is_float(stream: &Value) -> bool {
+    let text = |key: &str| stream[key].as_str().unwrap_or("");
+    let codec = text("codec_name");
+    let dotted = ["flt", "dbl"]
+        .iter()
+        .any(|f| text("sample_fmt").starts_with(f));
+    codec.starts_with("pcm_f") || (is_lossless(codec) && dotted)
+}
+
+/// ชนิดของ ffprobe ที่ถอดแล้วได้เสียงเดิมทุกตัวอย่าง
+pub(super) fn is_lossless(codec: &str) -> bool {
+    matches!(
+        codec,
+        "flac" | "alac" | "wavpack" | "ape" | "tak" | "tta" | "truehd" | "mlp"
+    ) || codec.starts_with("pcm_")
+}
+
+fn late_of(streams: &[Value], audio: &Value) -> f64 {
+    let start = |s: &Value| s["start_time"].as_str()?.parse::<f64>().ok();
+    let picture = streams.iter().find(|s| {
+        s["codec_type"] == "video" && s["disposition"]["attached_pic"].as_i64() != Some(1)
+    });
+    let late = picture.and_then(|picture| Some(start(audio)? - start(picture)?));
+    late.unwrap_or(0.0)
+}
+
 /// track ลำดับแทร็กเสียงนับจาก 0 · เดิมเลือกแทร็กเสียงแรกเสมอ ดูเสียง 2 ในหน้ากราฟแล้วกดแปลงเสียง ได้เสียง 1 (AUDIT 12 พ.ย. 2569 ข้อ 22)
 pub fn parse_file(path: &Path, j: &Value, track: usize) -> Result<AudioFile, String> {
     let g = crate::audio::audiograph::parse_info(j);
@@ -122,6 +149,8 @@ pub fn parse_file(path: &Path, j: &Value, track: usize) -> Result<AudioFile, Str
         channels: t.names.len().max(1) as u32,
         rate: t.rate,
         bits: t.bits,
+        float: is_float(st),
+        late: late_of(&streams, st),
         bitrate: t.bitrate,
         tags,
         tags_in_stream: in_stream,

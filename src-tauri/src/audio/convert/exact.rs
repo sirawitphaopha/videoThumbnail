@@ -3,7 +3,13 @@
 use super::*;
 
 /// MD5 ของเสียงล้วนที่ถอดแล้ว · ถอดเป็นเสียงดิบความลึกบิตเดียวกันทั้งสองไฟล์ (16 หรือ 32 บิต) ไม่นับแท็กกับปก
-pub(super) fn pcm_md5(tools: &Path, file: &Path, map: &str, wide: bool) -> Result<String, String> {
+/// as_pcm รูปแบบที่ถอดลงมาเทียบ ต้องเก็บตัวอย่างของต้นฉบับได้ครบ ไม่งั้นสองไฟล์ที่ต่างกันเท่ากันได้
+pub(super) fn pcm_md5(
+    tools: &Path,
+    file: &Path,
+    map: &str,
+    as_pcm: &str,
+) -> Result<String, String> {
     let mut a: Vec<std::ffi::OsString> = ["-v", "error", "-nostdin", "-i"]
         .iter()
         .map(std::ffi::OsString::from)
@@ -11,16 +17,7 @@ pub(super) fn pcm_md5(tools: &Path, file: &Path, map: &str, wide: bool) -> Resul
     a.push(file.as_os_str().to_owned());
     a.extend(
         [
-            "-map",
-            map,
-            "-vn",
-            "-sn",
-            "-dn",
-            "-c:a",
-            if wide { "pcm_s32le" } else { "pcm_s16le" },
-            "-f",
-            "md5",
-            "-",
+            "-map", map, "-vn", "-sn", "-dn", "-c:a", as_pcm, "-f", "md5", "-",
         ]
         .iter()
         .map(std::ffi::OsString::from),
@@ -52,15 +49,13 @@ pub fn bit_exact(
     out: &Path,
     spec: &EncodeSpec,
 ) -> (Option<bool>, String) {
-    let src_lossless = matches!(
-        f.codec.as_str(),
-        "flac" | "alac" | "wavpack" | "ape" | "tak" | "tta" | "truehd" | "mlp"
-    ) || f.codec.starts_with("pcm_");
-    if !src_lossless {
+    if !is_lossless(&f.codec) {
         return (None, "ต้นฉบับเป็นแบบเสียคุณภาพ จึงไม่มีเสียงต้นฉบับก่อนบีบให้เทียบ".into());
     }
+    // ค่าที่ใช้แปลงจริง ไม่ใช่ค่าที่ตั้ง ชนิดไฟล์บางแบบลดช่องเอง (BUGS ข้อ 1526)
+    let spec = &encode::settled(spec, Some(f.channels));
     let mut why: Vec<&str> = vec![];
-    if spec.channels.is_some_and(|c| c != f.channels) {
+    if spec.channels.is_some() {
         why.push("เปลี่ยนจำนวนช่อง");
     }
     if spec.bits.is_some_and(|b| Some(b) != f.bits) {
@@ -78,6 +73,9 @@ pub fn bit_exact(
     if spec.speed.is_some() {
         why.push("เปลี่ยนความเร็ว");
     }
+    if !spec.polish.is_off() {
+        why.push("แต่งเสียง");
+    }
     if !why.is_empty() {
         return (
             None,
@@ -92,15 +90,20 @@ pub fn bit_exact(
         return (
             None,
             format!(
-                "ไม่ได้เทียบ เพราะต้นทาง {} บิต ตัวแปลงนี้เก็บได้ 24 บิต ลดบิตแล้ว",
-                f.bits.unwrap_or(32)
+                "ไม่ได้เทียบ เพราะต้นทาง {} บิต{} ตัวแปลงนี้เก็บได้ 24 บิต ลดบิตแล้ว",
+                f.bits.unwrap_or(32),
+                if f.float { " float" } else { "" }
             ),
         );
     }
-    let wide = f.bits.unwrap_or(24) > 16;
+    let as_pcm = match f.bits.unwrap_or(24) {
+        _ if f.float => "pcm_f64le",
+        ..=16 => "pcm_s16le",
+        _ => "pcm_s32le",
+    };
     match (
-        pcm_md5(tools, src, &format!("0:{}", f.stream), wide),
-        pcm_md5(tools, out, "0:a:0", wide),
+        pcm_md5(tools, src, &format!("0:{}", f.stream), as_pcm),
+        pcm_md5(tools, out, "0:a:0", as_pcm),
     ) {
         (Ok(a), Ok(b)) if a == b => (Some(true), format!("MD5 ของเสียง {a}")),
         (Ok(a), Ok(b)) => (Some(false), format!("MD5 ของเสียงต้นฉบับ {a} ไฟล์ใหม่ {b}")),

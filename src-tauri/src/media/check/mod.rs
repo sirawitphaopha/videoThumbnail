@@ -136,7 +136,7 @@ fn now() -> i64 {
 }
 
 /// ขนาดไฟล์กับเวลาแก้ไฟล์ตอนตรวจ จดลงผลตรวจ ไว้ดูว่าไฟล์ยังเป็นไฟล์เดิมไหม
-fn file_mark(path: &Path) -> (u64, i64) {
+pub(crate) fn file_mark(path: &Path) -> (u64, i64) {
     std::fs::metadata(path).map_or((0, 0), |md| {
         (
             md.len(),
@@ -259,6 +259,8 @@ pub fn check_start(
     Ok(())
 }
 
+const CHANGING: &str = "ไฟล์ถูกแก้หรือยังเขียนไม่เสร็จระหว่างตรวจ จึงไม่จดผล รอให้เขียนเสร็จแล้วตรวจใหม่";
+
 fn run_batch(
     app: &AppHandle,
     lib: &LibraryStore,
@@ -339,6 +341,7 @@ fn run_batch(
         on(0.0);
         let stop = || STOP.load(Ordering::SeqCst) || jobs.cancelled();
         let full_ok = prev_full_ok(m.check.as_ref());
+        let began = file_mark(&path);
         let res = if mode == "quick" {
             quick_with(&path, m.sha256.as_deref(), full_ok, opts, &on, &stop)
         } else {
@@ -349,6 +352,8 @@ fn run_batch(
                 r.cancelled = true;
                 break;
             }
+            // ไฟล์ที่ยังโหลดไม่เสร็จ ค่าที่คิดได้เป็นของครึ่งไฟล์ จดไว้แล้วครั้งหน้าเตือนผิดว่าเสีย (BUGS ข้อ 1526)
+            Ok(Some(_)) if file_mark(&path) != began => fail(&mut r, CHANGING.into()),
             Err(e) => fail(&mut r, e),
             Ok(Some(o)) => {
                 let mark = file_mark(&path);

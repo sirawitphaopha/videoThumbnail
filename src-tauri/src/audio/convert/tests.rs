@@ -63,6 +63,8 @@ fn remux_keeps_audio_and_copies_tags_and_cover() {
         channels: 2,
         rate: 48000,
         bits: Some(24),
+        float: false,
+        late: 0.0,
         bitrate: None,
         tags: vec![],
         tags_in_stream: false,
@@ -780,5 +782,126 @@ fn need_doubles_for_remux_meta() {
     assert_eq!(
         need_bytes("mp3", 80.0, 48000, 2, 3.0, true),
         (80.0 * 1_000_000.0 / 8.0 * 2.0) as u64 + pad
+    );
+}
+
+fn streams(audio: &serde_json::Value) -> AudioFile {
+    let picture = json!({ "index": 0, "codec_type": "video", "start_time": "0.100000" });
+    let j = json!({ "format": { "duration": "10.0", "size": "9" }, "streams": [picture, audio] });
+    parse_file(Path::new("หนัง.mkv"), &j, 0).unwrap()
+}
+
+/// WavPack แบบทศนิยมต้องไม่ถูกนับเป็นจำนวนเต็ม ไม่งั้นจอบอกว่าเหมือนต้นฉบับทุกบิตทั้งที่ไม่เหมือน (BUGS ข้อ 1526)
+#[test]
+fn float_sound_is_known_by_its_samples() {
+    let with = |codec: &str, fmt: &str| {
+        streams(
+            &json!({ "index": 1, "codec_type": "audio", "codec_name": codec,
+            "sample_fmt": fmt, "channels": 2, "bits_per_raw_sample": "32" }),
+        )
+    };
+    assert!(with("wavpack", "fltp").float && with("pcm_f32le", "flt").float);
+    assert!(
+        !with("wavpack", "s32p").float,
+        "WavPack แบบจำนวนเต็มส่ง 32 บิตได้ครบ"
+    );
+    assert!(!with("aac", "fltp").float, "ชนิดที่เสียคุณภาพถอดเป็นทศนิยมเสมอ");
+    let spec = EncodeSpec {
+        codec: "flac".into(),
+        src_float: with("wavpack", "fltp").float,
+        ..Default::default()
+    };
+    let none = Path::new("ไม่มีไฟล์นี้");
+    let (same, why) = bit_exact(none, none, &with("wavpack", "fltp"), none, &spec);
+    assert!(same.is_none() && why.contains("32 บิต float"), "{why}");
+}
+
+/// แต่งเสียงหรือชนิดไฟล์ลดช่องเอง เสียงต่างโดยตั้งใจ ต้องไม่ขึ้นแดง · ตั้งช่องมากกว่าต้นฉบับไม่ได้เปลี่ยนอะไร (BUGS ข้อ 1526)
+#[test]
+fn a_wanted_change_is_not_a_failed_copy() {
+    let mut f = streams(
+        &json!({ "index": 1, "codec_type": "audio", "codec_name": "flac",
+        "sample_fmt": "s16", "channels": 2, "bits_per_raw_sample": "16" }),
+    );
+    let none = Path::new("ไม่มีไฟล์นี้");
+    let mut spec = EncodeSpec {
+        codec: "flac".into(),
+        channels: Some(6),
+        ..Default::default()
+    };
+    let why = |f: &AudioFile, spec: &EncodeSpec| bit_exact(none, none, f, none, spec).1;
+    assert!(
+        why(&f, &spec).contains("เทียบเสียงไม่ได้"),
+        "ไม่มีอะไรเปลี่ยน ต้องไปถึงขั้นเทียบ"
+    );
+    spec.polish.denoise = 1;
+    assert!(why(&f, &spec).contains("แต่งเสียง"));
+    f.channels = 8;
+    let tak = EncodeSpec {
+        codec: "tak".into(),
+        ..Default::default()
+    };
+    assert!(why(&f, &tak).contains("เปลี่ยนจำนวนช่อง"));
+}
+
+/// เสียงในหนังที่เริ่มช้า ชื่อไฟล์ใหม่ต้องมีดีเลย์ที่หน้าเสียงและซับอ่านได้ (BUGS ข้อ 1526)
+#[test]
+fn a_late_track_keeps_its_delay() {
+    let track = |start: &str| {
+        streams(
+            &json!({ "index": 1, "codec_type": "audio", "codec_name": "ac3",
+            "channels": 6, "start_time": start }),
+        )
+    };
+    let (late, near) = (track("0.600000"), track("0.103000"));
+    assert_eq!(delay_ms(&late, 1.0), Some(500));
+    assert_eq!(delay_ms(&late, 24.0 / 25.0), Some(480));
+    assert_eq!(delay_ms(&near, 1.0), None, "ห่างไม่ถึงห้ามิลลิวินาทีไม่ต้องบอก");
+    assert_eq!(delay_ms(&track("0.000000"), 1.0), Some(-100));
+    assert_eq!(
+        crate::merge::delay_from_name("หนัง DELAY 500ms.flac"),
+        Some(500)
+    );
+}
+
+/// AAC ดิบเดาความยาวจากบิตเรต คลาดได้หลายวินาที ต้องวัดจากเสียงที่ถอดจริง ไม่งั้นไฟล์ที่ดีถูกลบ (BUGS ข้อ 1526)
+#[test]
+fn a_raw_aac_is_measured_by_its_sound() {
+    let dir = crate::app::testkit::TempDir::new("raw-aac");
+    let (src, out) = (dir.path().join("a.aac"), dir.path().join("b.flac"));
+    // ครึ่งแรกเสียง ครึ่งหลังเงียบ บิตเรตต้นไฟล์สูงกว่าทั้งไฟล์ ความยาวที่เดาจึงผิด
+    let graph = "sine=f=300:d=60,apad=whole_dur=120";
+    let args = [
+        "-v", "error", "-f", "lavfi", "-i", graph, "-c:a", "aac", "-f", "adts",
+    ];
+    let args = args.iter().map(OsStr::new).chain([src.as_os_str()]);
+    assert!(
+        crate::app::tools::run_tool(&tools(), "ffmpeg", args)
+            .unwrap()
+            .status
+            .success()
+    );
+    let f = probe(&tools(), &src).unwrap();
+    assert!(
+        (f.duration - 120.0).abs() > 1.2,
+        "ไฟล์ทดสอบต้องเดาความยาวผิด ได้ {}",
+        f.duration
+    );
+    let spec = EncodeSpec {
+        codec: "flac".into(),
+        ..Default::default()
+    };
+    let (src, to) = (src.to_string_lossy(), out.to_string_lossy());
+    let plan = encode::build(&spec, &src, f.stream, &to, Some(f.channels), f.bits).unwrap();
+    let heard = std::cell::Cell::new(0.0);
+    let total = (Some(f.duration), &heard);
+    encode::run_heard(&|_| tools(), &plan, total, &|| false, &mut |_| {}).unwrap();
+    assert!((heard.get() - 120.0).abs() < 0.2, "{}", heard.get());
+    let made = probe(&tools(), &out).unwrap();
+    assert!((made.duration - heard.get()).abs() < 0.2);
+    assert!(
+        length_note(&f, heard.get(), 1.0)
+            .unwrap()
+            .contains("120.0 วินาที")
     );
 }

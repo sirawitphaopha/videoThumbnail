@@ -20,6 +20,7 @@ use super::even::{self, Take};
 use super::paste::{self, Piece};
 use super::sound::{self, Voice};
 use crate::app::finish::{ApplyProblem, cancelled, fail};
+use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::vencode::args::head;
 use crate::vencode::scratch::Scratch;
 use crate::vencode::source::SourceInfo;
@@ -48,6 +49,11 @@ pub struct JoinJob {
 /// เข้ารหัสภาพเป็นส่วนเท่านี้ของงาน
 const CODING: f64 = 90.0;
 const UNTOUCHED: &str = "ไฟล์หนังต้นฉบับไม่ถูกแตะ";
+
+/// ที่ว่างที่ต้องมีก่อนเริ่มต่อ · เสียงที่ตัดแล้วกับไฟล์ที่ต่อ แล้วลบชิ้นทิ้ง แล้วไฟล์ใหม่กับสำเนาของมัน ช่วงหลังใช้มากกว่า (BUGS ข้อ 1526)
+fn room_to_join(pictures: u64, sound: u64) -> u64 {
+    (pictures + sound) * 2 + (64 << 20)
+}
 
 fn bad(why: impl Into<String>) -> ApplyProblem {
     fail("tool", "รวมฉากไม่สำเร็จ", vec![why.into(), UNTOUCHED.into()])
@@ -117,7 +123,12 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
     } else {
         sound::voices(&takes, &job.tracks)
     };
-    let joined = desk.paste(&pieces, (&voices, &join.joins), join, job)?;
+    desk.room(&pieces, &voices)?;
+    let (joined, sounds) = desk.paste(&pieces, (&voices, &join.joins), join, job)?;
+    // ต่อและตรวจผ่านแล้ว ชิ้นพวกนี้โปรแกรมทำเอง เหลือไว้ก็กินที่ตอนลงกล่อง
+    for piece in pieces.iter().chain(&sounds) {
+        let _ = std::fs::remove_file(&piece.file);
+    }
     let mut end = desk.finish(job, &joined)?;
     let frames: u64 = made.iter().map(|m| m.frames).sum();
     if end.frames != frames {
@@ -261,14 +272,36 @@ impl Desk<'_> {
         Ok(pieces)
     }
 
-    /// ต่อภาพกับเสียงเป็นไฟล์เดียว ภาพไม่ถูกบีบซ้ำ
+    /// ไดรฟ์เต็มกลางทางเสียเวลากว่าบอกตั้งแต่ตอนนี้ · ขนาดจริงของภาพรู้แล้ว เสียงคิดจากความยาว
+    fn room(&self, pieces: &[Piece], voices: &[Voice]) -> Result<(), ApplyProblem> {
+        let size = |piece: &Piece| std::fs::metadata(&piece.file).map_or(0, |m| m.len());
+        let pictures = pieces.iter().map(size).sum();
+        let seconds: f64 = pieces.iter().map(|p| p.seconds).sum();
+        let sound: u64 = voices.iter().map(Voice::weight).sum();
+        let need = room_to_join(pictures, (sound as f64 * seconds) as u64);
+        let free = free_space(self.scratch.dir());
+        if free >= need {
+            return Ok(());
+        }
+        Err(fail(
+            "space",
+            format!("ที่ว่างในไดรฟ์ {} ไม่พอต่อฉาก", drive_letter(self.scratch.dir())),
+            vec![
+                format!("ต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),
+                "ลบของในไดรฟ์นี้ หรือเลือกโฟลเดอร์ในไดรฟ์อื่น แล้วเริ่มงานนี้ใหม่".into(),
+                UNTOUCHED.into(),
+            ],
+        ))
+    }
+
+    /// ต่อภาพกับเสียงเป็นไฟล์เดียว ภาพไม่ถูกบีบซ้ำ · คืนไฟล์ที่ต่อกับชิ้นเสียงที่ทำไว้
     fn paste(
         &self,
         pieces: &[Piece],
         (voices, seams): (&[Voice], &[Seam]),
         join: &JoinJob,
         job: &EncodeJob,
-    ) -> Result<PathBuf, ApplyProblem> {
+    ) -> Result<(PathBuf, Vec<Piece>), ApplyProblem> {
         let at = (self.cx, self.scratch);
         let mut sounds = vec![];
         if !voices.is_empty() {
@@ -325,7 +358,7 @@ impl Desk<'_> {
         // จุดเสียของเสียงนับไปแล้วทีละฉาก ที่ต่อตรวจทุกรอยต่อในบรรทัดถัดไป
         let Grumbles(_) = ffmpeg(&a, seconds, at, &|_| {}).map_err(missed)?;
         paste::check(self.cx.tools, pieces, &out).map_err(missed)?;
-        Ok(out)
+        Ok((out, sounds))
     }
 
     fn show(&self, phase: &str, more: f64) {

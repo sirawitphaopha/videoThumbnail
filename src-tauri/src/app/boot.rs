@@ -127,7 +127,9 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
         .map(|d| d.join("grab"))
         .into_iter()
         .collect();
-    if let Ok(c) = grab::full::cache_root(&app.handle().clone()) {
+    if let Ok(c) = grab::full::cache_root(&app.handle().clone())
+        && c.join(grab::full::MARK).is_file()
+    {
         roots.push(c);
     }
     for g in roots {

@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use super::Miss;
-use crate::app::tools::{explain_fail, tool_lines, tool_succeeded};
+use crate::app::tools::{explain_fail, tool_lines, tool_succeeded, torn};
 use crate::app::winutil::kill_with_app;
 use crate::scene::shots::drain;
 
@@ -100,10 +100,16 @@ impl Blocks {
             .wait()
             .map_err(|e| Miss::Broken(e.to_string()))?;
         let log = self.log.take().and_then(|log| log.join().ok());
+        let log = String::from_utf8_lossy(&log.unwrap_or_default()).into_owned();
+        // ไดรฟ์หลุดกลางทาง ffmpeg จบว่าสำเร็จ · ล้มไว้ก่อน ชิ้นที่ทำแล้วยังอยู่ ต่อไดรฟ์แล้วทำต่อได้ (BUGS ข้อ 1526)
+        if torn(log.lines()) {
+            return Err(Miss::Broken(
+                "อ่านหนังต่อไม่ได้กลางเรื่อง ไดรฟ์อาจหลุด ต่อไดรฟ์แล้วเริ่มใหม่ ทำต่อจากเดิมได้".into(),
+            ));
+        }
         if tool_succeeded("ffmpeg", &status) {
             return Ok(());
         }
-        let log = String::from_utf8_lossy(&log.unwrap_or_default()).into_owned();
         let why = explain_fail("ffmpeg", &tool_lines(&log), Some(&status));
         Err(Miss::Broken(why.line()))
     }

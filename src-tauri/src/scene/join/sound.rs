@@ -22,8 +22,16 @@ pub struct Voice {
     rate: u32,
     layout: String,
     pub bits: u32,
+    channels: u32,
     /// เลขสตรีมในหนังของแต่ละฉาก ไม่มีคือเงียบ
     from: Vec<Option<u64>>,
+}
+
+impl Voice {
+    /// เสียงไม่บีบอัดของแทร็กนี้ใช้กี่ไบต์ต่อวินาที
+    pub fn weight(&self) -> u64 {
+        u64::from(self.rate) * u64::from(self.channels) * u64::from(self.bits) / 8
+    }
 }
 
 /// แทร็กของไฟล์รวม · picks คือแทร็กของหนังฉากแรกที่ผู้ใช้เลือกไว้
@@ -47,6 +55,7 @@ pub fn voices(takes: &[Take], picks: &[TrackPick]) -> Vec<Voice> {
             } else {
                 24
             },
+            channels: track.channels.max(1),
             from: takes
                 .iter()
                 .map(|t| alike(&t.film.audio, track, n))

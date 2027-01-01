@@ -327,6 +327,7 @@ pub async fn hash_file(
         let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
         let _guard = jobs.start();
         let p = PathBuf::from(&path);
+        let began = crate::media::check::file_mark(&p);
         let r = hashes::compute(
             &p,
             &algos,
@@ -336,7 +337,9 @@ pub async fn hash_file(
             &|| HASH_STOP.load(Ordering::SeqCst) || jobs.cancelled(),
         )?;
         let Outcome::Done(h) = r else { return Ok(None) };
-        if let Some(sha) = &h.sha256 {
+        // ไฟล์ที่ยังเขียนอยู่ได้ค่าของครึ่งไฟล์ ไม่จดเป็นค่าอ้างอิง (BUGS ข้อ 1526)
+        let still = crate::media::check::file_mark(&p) == began;
+        if let Some(sha) = h.sha256.as_ref().filter(|_| still) {
             // จดเป็นค่าอ้างอิงเฉพาะตอนยังไม่มี · มีแล้วไม่ตรง = ไฟล์ถูกเปลี่ยนหรือเสีย ตั้งสถานะ changed คงค่าเดิมไว้เทียบ แบบตรวจแบบเร็ว (check.rs quick)
             // เดิมจดทับทุกครั้ง ไฟล์ที่เสียแล้วกลายเป็นค่าอ้างอิงใหม่ ตรวจแบบเร็วครั้งหน้าขึ้นสมบูรณ์ (ผู้ช่วยตรวจทั้งสองตัวเจอ)
             let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
@@ -413,8 +416,7 @@ pub async fn audio_codec_detail(
             [OsStr::new("--Output=JSON"), p.as_os_str()],
             Duration::from_secs(60),
         )?;
-        let j: Value = serde_json::from_slice(&out.stdout)
-            .map_err(|_| "อ่านผลของ MediaInfo ไม่ได้".to_string())?;
+        let j = crate::app::tools::tool_json("MediaInfo", &out)?;
         let tracks = j["media"]["track"].as_array().cloned().unwrap_or_default();
         Ok(super::programs::audio_tracks(&tracks)
             .into_iter()

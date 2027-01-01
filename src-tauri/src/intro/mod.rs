@@ -76,11 +76,11 @@ impl World for Live {
     fn hear(&self, film: &Path, side: Side) -> Result<Heard, String> {
         listen::hear(&self.tools, film, side)
     }
-    fn chapters(&self, film: &Path) -> [Option<[f64; 2]>; 2] {
+    fn chapters(&self, film: &Path) -> Result<[Option<[f64; 2]>; 2], String> {
         let end =
             head_of(&self.tools, film, listen::PATIENCE).map_or(0.0, |h| h.start + h.duration);
-        let all = chapters::read(&self.tools, film).unwrap_or_default();
-        listen::from_chapters(&all, end)
+        let all = chapters::read(&self.tools, film).map_err(|e| e.to_string())?;
+        Ok(listen::from_chapters(&all, end))
     }
     fn snap(&self, film: &Path, at: f64) -> f64 {
         listen::snap(&self.tools, film, at)

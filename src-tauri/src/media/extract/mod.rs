@@ -14,7 +14,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::app::tools::{ToolFail, run_tool_timeout, tool_command, tool_succeeded};
+use crate::app::tools::{ToolFail, run_tool_timeout, tool_command, tool_json, tool_succeeded};
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -87,30 +87,6 @@ fn mkv_json(tools: &Path, file: &Path) -> Result<Value, String> {
         Duration::from_secs(60),
     )?;
     tool_json("mkvmerge", &out)
-}
-
-/// ผล JSON ของ mkvmerge -J หรือ ffprobe · อ่านไฟล์ไม่ได้บอกสาเหตุเป็นประโยคไทย (BUGS ข้อ 150) เดิมขึ้นข้อความภาษาอังกฤษของตัวอ่าน JSON
-/// mkvmerge บอกปัญหาในช่อง errors ของ JSON ส่วน ffprobe บอกทาง stderr
-fn tool_json(tool: &str, out: &std::process::Output) -> Result<Value, String> {
-    let j: Option<Value> = serde_json::from_slice(&out.stdout).ok();
-    let mut lines: Vec<String> = j
-        .as_ref()
-        .and_then(|j| j["errors"].as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|e| e.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
-    match j {
-        Some(j) if tool_succeeded(tool, &out.status) && lines.is_empty() => Ok(j),
-        _ => {
-            lines.extend(crate::app::tools::tool_lines(&String::from_utf8_lossy(
-                &out.stderr,
-            )));
-            Err(crate::app::tools::explain_fail(tool, &lines, Some(&out.status)).line())
-        }
-    }
 }
 
 /// แท็ก chapter และดีเลย์จาก mkvmerge -J · ดีเลย์ = เวลาแรกของเสียงลบเวลาแรกของภาพ (minimum_timestamp หน่วยนาโนวินาที) · ไม่มีภาพนับจากศูนย์
@@ -276,16 +252,25 @@ pub async fn extract_start(
         let src = PathBuf::from(&req.path);
         let stem = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let dir = req.folder.clone().filter(|f| !f.trim().is_empty()).map_or_else(|| default_folder(&src), PathBuf::from);
+        let src_mkv = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
+        if req.batch && !src_mkv { return Err("แยกหลายไฟล์ทำได้เฉพาะไฟล์ MKV".into()); }
+        // ข้อมูลแทร็กของไฟล์นี้ ใช้ทำดีเลย์ในชื่อเสียง ชื่อแทร็ก และแยกหลายไฟล์ (BUGS ข้อ 130)
+        // แยกหลายไฟล์ต้องรู้สาเหตุที่อ่านไม่ได้ เดิมขึ้นว่าไฟล์นี้ไม่มีซับ · อ่านก่อนสร้างโฟลเดอร์ ไม่เหลือโฟลเดอร์เปล่า (BUGS ข้อ 1526)
+        let j = match src_mkv.then(|| mkv_json(&tools, &src)).transpose() {
+            Err(why) if req.batch => return Err(why),
+            read => read.ok().flatten(),
+        };
         // สาเหตุเป็นประโยคไทย ไม่ใช่ข้อความภาษาอังกฤษของ Windows (BUGS ข้อ 150)
         std::fs::create_dir_all(&dir).map_err(|e| format!("สร้างโฟลเดอร์ที่เก็บไม่ได้ {}", e.raw_os_error().map_or_else(|| e.to_string(), crate::app::tools::win_reason)))?;
         let n = req.items.len();
         let mut r = ExtractResult { folder: dir.to_string_lossy().to_string(), states: vec!["queued".into(); n], files: vec![None; n], pair: vec![None; n], ..Default::default() };
         let src_size = std::fs::metadata(&src).map_or(0, |m| m.len());
-        let src_mkv = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv"));
-        // ข้อมูลแทร็กของไฟล์นี้ ใช้ทำดีเลย์ในชื่อเสียง ชื่อแทร็ก และแยกหลายไฟล์ (BUGS ข้อ 130)
-        let j = if src_mkv { mkv_json(&tools, &src).ok() } else { None };
-        let info = j.as_ref().map(info_of).unwrap_or_default();
-        if req.batch && !src_mkv { return Err("แยกหลายไฟล์ทำได้เฉพาะไฟล์ MKV".into()); }
+        let info = match &j {
+            Some(j) => info_of(j),
+            // ไฟล์อื่นก็มีเสียงที่เริ่มช้ากว่าภาพ ชื่อไฟล์ต้องบอกเหมือนกัน (BUGS ข้อ 1526)
+            None if !src_mkv && req.items.iter().any(|it| it.kind == "audio") => ff_streams(&tools, &src).map(|j| ExtractInfo { delays: ff_delays(&j), ..Default::default() }).unwrap_or_default(),
+            None => ExtractInfo::default(),
+        };
         let pattern = req.pattern.clone().unwrap_or_default();
         // ทุกชิ้นของ MKV ที่ใช้ mkvextract รอรวมเป็นคำสั่งเดียว อ่านไฟล์รอบเดียว (AUDIT-2026-12-12 ข้อ 82 · BUGS ข้อ 601.9.2 ③ · multi.rs)
         let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst) || jobs.cancelled();

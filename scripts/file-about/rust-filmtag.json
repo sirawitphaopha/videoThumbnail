@@ -30,11 +30,29 @@
     ],
     "words": 1011
   },
+  "src-tauri/src/filmtag/hint/film.rs": {
+    "say": [
+      "ให้ AI ดูและฟังหนังหนึ่งเรื่องจนจบ หยุดแล้วทำต่อได้"
+    ],
+    "words": 1036
+  },
+  "src-tauri/src/filmtag/hint/kinds.rs": {
+    "say": [
+      "รูปของช่วงที่ AI แนะนำที่ส่งให้หน้าจอ และชนิดโมเดล"
+    ],
+    "words": 391
+  },
   "src-tauri/src/filmtag/hint/notes.rs": {
     "say": [
       "จำช่วงที่ AI แนะนำของแต่ละเรื่อง เปิดใหม่ไม่ต้องอ่านหนังซ้ำ"
     ],
     "words": 1062
+  },
+  "src-tauri/src/filmtag/hint/pipe.rs": {
+    "say": [
+      "อ่านภาพหรือเสียงจาก ffmpeg ทีละชิ้นให้โมเดล"
+    ],
+    "words": 414
   },
   "src-tauri/src/filmtag/keep.rs": {
     "say": [
@@ -42,6 +60,13 @@
       "ไฟล์ที่อ่านไม่ได้บอกบนจอ ไม่ขึ้นเหมือนยังไม่เคยติด"
     ],
     "words": 1091
+  },
+  "src-tauri/src/filmtag/map/make.rs": {
+    "say": [
+      "ทำแผนที่ภาพของหนัง เก็บภาพเล็กกับเวลาทั้งเรื่องให้หน้าติดแท็ก",
+      "ไดรฟ์หลุดหรือเต็มกลางทางไม่จำว่าทำครบ"
+    ],
+    "words": 1015
   },
   "src-tauri/src/filmtag/mod.rs": {
     "say": [

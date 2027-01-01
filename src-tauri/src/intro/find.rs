@@ -111,9 +111,10 @@ fn longest(a: &[u32], b: &[u32], [i, j]: [usize; 2], dull: [&[bool]; 2]) -> Opti
 
 /// ช่วงเพลงของตอนหนึ่งจากที่เทียบกับตอนข้างเคียง วินาที
 /// มีให้เทียบตั้งแต่สามตอน ต้องตรงกันอย่างน้อยสองตอน ฉากเก่าที่เอามาฉายซ้ำตอนเดียวจะไม่หลุดเข้ามา
-pub fn agreed(found: &[Option<[f64; 2]>]) -> Option<[f64; 2]> {
+/// asked ตั้งใจเทียบกี่ตอน รวมที่อ่านไม่ได้ · เดิมนับจากที่อ่านได้ เหลือตอนเดียวแล้วฉากเก่ากลายเป็นเพลง (BUGS ข้อ 1526)
+pub fn agreed(found: &[Option<[f64; 2]>], asked: usize) -> Option<[f64; 2]> {
     const NEAR: f64 = 4.0;
-    let need = if found.len() >= 3 { 2 } else { 1 };
+    let need = if asked >= 3 { 2 } else { 1 };
     let spans: Vec<[f64; 2]> = found.iter().flatten().copied().collect();
     let friends = |s: &[f64; 2]| -> Vec<[f64; 2]> {
         let near = |o: &&[f64; 2]| (o[0] - s[0]).abs() <= NEAR && (o[1] - s[1]).abs() <= NEAR;

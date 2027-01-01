@@ -67,6 +67,10 @@ pub struct AudioFile {
     pub channels: u32,
     pub rate: u32,
     pub bits: Option<u32>,
+    /// ตัวอย่างเสียงเป็นทศนิยม · ดูจากแบบของตัวอย่าง ไม่ใช่ชื่อชนิด WavPack เป็นได้ทั้งสองแบบ (BUGS ข้อ 1526)
+    pub float: bool,
+    /// แทร็กนี้เริ่มช้ากว่าภาพของหนังกี่วินาที ติดลบคือเริ่มก่อน · ไฟล์เสียงล้วนเป็นศูนย์
+    pub late: f64,
     pub bitrate: Option<u64>,
     pub tags: Vec<Tag>,
     /// ข้อมูลเพลงอยู่ในแทร็กเสียง (Ogg Opus Vorbis) ไม่ใช่ระดับไฟล์

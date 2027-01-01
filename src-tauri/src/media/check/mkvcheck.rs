@@ -82,6 +82,8 @@ pub struct Report {
     pub seek_bad: Vec<&'static str>,
     pub cue_bad: usize,
     pub cue_checked: usize,
+    /// เดินโครงต่อไม่ได้ที่ราวกี่ส่วนของไฟล์ 0 ถึง 1 · หลังจากนั้นเป็นศูนย์หรือขยะ
+    pub stuck_at: Option<f64>,
 }
 
 impl Report {
@@ -106,6 +108,12 @@ impl Report {
                 self.cue_bad, self.cue_checked
             ));
         }
+        if let Some(at) = self.stuck_at {
+            why.push(format!(
+                "โครงขาดที่ราว {:.0}% ของไฟล์ ข้อมูลตรงนั้นว่างหรืออ่านไม่ออก",
+                at * 100.0
+            ));
+        }
         (!why.is_empty()).then(|| why.join(" "))
     }
 }
@@ -125,16 +133,21 @@ fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
     Ok(b)
 }
 
-/// ID ของชั้นที่ตำแหน่งนี้ (นับจากต้นไฟล์)
-fn id_at(f: &mut File, pos: u64) -> Option<u32> {
-    read_at(f, pos, 4)
-        .ok()
-        .and_then(|b| read_id(&b, 0))
-        .map(|x| x.0)
+/// ID ของชั้นที่ตำแหน่งนี้ (นับจากต้นไฟล์) · อ่านดิสก์ไม่ได้เป็นข้อผิดพลาด ไม่ใช่ชี้ผิดที่
+/// เดิมไดรฟ์หลุดกลางทางแล้วหนังดีขึ้นว่าโครงไฟล์เสีย (BUGS ข้อ 1526)
+pub(super) fn id_at(f: &mut File, pos: u64) -> Result<Option<u32>, String> {
+    let head = read_at(f, pos, 4).map_err(|e| lost(&e))?;
+    Ok(read_id(&head, 0).map(|x| x.0))
+}
+
+/// อ่านดิสก์ไม่ได้กลางทาง
+fn lost(e: &std::io::Error) -> String {
+    format!("{} ({e})", super::IO_FAIL)
 }
 
 /// ตรวจโครง · clusters = ตรวจ CRC-32 ของ Cluster ด้วย (อ่านทั้งไฟล์) · stop กดหยุดได้ None
-/// ตัวเดิมที่ไม่ส่งความคืบหน้า ใช้กับตรวจแบบเร็วที่อ่านไม่กี่ MB
+/// ไม่ส่งความคืบหน้า เหลือให้เทสเรียก
+#[cfg(test)]
 pub fn check(
     path: &Path,
     clusters: bool,
@@ -239,12 +252,13 @@ pub fn check_with(
     let (mut seeks, mut cues): (Vec<(u32, u64)>, Vec<u64>) = (vec![], vec![]);
     let mut scale = 1_000_000u64;
     let mut pos = seg0;
+    let mut walked = false;
     while pos + 2 < seg_end {
         if stop() {
             return Ok(None);
         }
         on(pos as f64 / seg_end.max(1) as f64 * 100.0);
-        let h = read_at(&mut f, pos, 12).map_err(|e| e.to_string())?;
+        let h = read_at(&mut f, pos, 12).map_err(|e| lost(&e))?;
         let Some((id, il)) = read_id(&h, 0) else {
             break;
         };
@@ -252,13 +266,17 @@ pub fn check_with(
             break;
         };
         let data = pos + (il + sl) as u64;
-        if unk || data.checked_add(sz).is_none_or(|e| e > seg_end) {
+        // ไฟล์ถ่ายทอดสดไม่บอกขนาดของชั้น เดินต่อไม่ได้แต่ไม่ได้เสีย
+        if unk {
+            walked = true;
+            break;
+        }
+        if data.checked_add(sz).is_none_or(|e| e > seg_end) {
             break;
         }
         let is_cluster = id == ID_CLUSTER;
         if is_cluster && clusters {
-            let Ok((ok, head)) = cluster_crc(&mut f, data, sz, stop).map_err(|e| e.to_string())?
-            else {
+            let Ok((ok, head)) = cluster_crc(&mut f, data, sz, stop).map_err(|e| lost(&e))? else {
                 return Ok(None);
             };
             if let Some(ok) = ok {
@@ -273,7 +291,7 @@ pub fn check_with(
                 }
             }
         } else if !is_cluster && sz <= META_MAX {
-            let b = read_at(&mut f, data, sz as usize).map_err(|e| e.to_string())?;
+            let b = read_at(&mut f, data, sz as usize).map_err(|e| lost(&e))?;
             if let Some(ok) = crc_ok(&b) {
                 r.crc_checked += 1;
                 if !ok {
@@ -320,13 +338,19 @@ pub fn check_with(
         }
         pos = data + sz;
     }
+    // ไฟล์ที่จองขนาดเต็มไว้ก่อนแล้วโหลดไม่ครบ ตรงกลางเป็นศูนย์ เดิมหยุดเดินเงียบ ๆ แล้วขึ้นว่าโครงครบ (BUGS ข้อ 1526)
+    // ขนาดรวมไม่ระบุหรือไฟล์สั้นกว่าที่บอก ตัวตรวจขาดท้ายเป็นคนบอก
+    let whole = !unknown && seg0.saturating_add(ss) <= size;
+    if whole && !walked && pos + 2 < seg_end {
+        r.stuck_at = Some(pos as f64 / size.max(1) as f64);
+    }
     on(100.0);
     // ตำแหน่งใน SeekHead กับ Cues เป็นเลข 64 บิตเต็ม ไฟล์เพี้ยนบวกแล้วล้นได้ นับว่าชี้ผิด (BUGS ข้อ 601.8)
     for (sid, sp) in seeks {
         // ตำแหน่งเลยท้ายไฟล์ ตัวตรวจโครงบอกว่าขาดท้ายอยู่แล้ว ไม่นับซ้ำ
         match seg0.checked_add(sp) {
             Some(at) if at >= size => {}
-            Some(at) if id_at(&mut f, at) == Some(sid) => {}
+            Some(at) if id_at(&mut f, at)? == Some(sid) => {}
             _ => r.seek_bad.push(name_of(sid)),
         }
     }
@@ -337,7 +361,11 @@ pub fn check_with(
             return Ok(None);
         }
         r.cue_checked += 1;
-        if seg0.checked_add(c).and_then(|at| id_at(&mut f, at)) != Some(ID_CLUSTER) {
+        let found = seg0
+            .checked_add(c)
+            .map(|at| id_at(&mut f, at))
+            .transpose()?;
+        if found.flatten() != Some(ID_CLUSTER) {
             r.cue_bad += 1;
         }
     }

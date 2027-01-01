@@ -81,11 +81,18 @@ pub(crate) fn wrong_name(path: &Path) -> Option<String> {
 /// อ่านโครงไฟล์ตามชนิด · อ่านแค่หัวกับหัวกล่อง ไม่อ่านทั้งไฟล์
 #[cfg(test)]
 pub fn structure(path: &Path) -> Result<Structure, String> {
-    structure_with(path, true)
+    let all = structure_with(path, true, &|_| {}, &|| false)?;
+    all.ok_or_else(|| "หยุดเอง".into())
 }
 
 /// mkv = สวิตช์ตรวจโครง MKV ในหน้าตั้งค่า ส่งตรงเข้าฟังก์ชัน (BUGS ข้อ 601.8 · เดิมเป็นตัวแปรรวมทั้งโปรแกรม)
-pub fn structure_with(path: &Path, mkv: bool) -> Result<Structure, String> {
+/// on 0 ถึง 100 · None คือกดหยุด · เดินโครงหนังใหญ่บนจานหมุนใช้เป็นนาที เดิมกดหยุดไม่ได้และแถบค้างที่ 0 (BUGS ข้อ 1526)
+pub fn structure_with(
+    path: &Path,
+    mkv: bool,
+    on: &dyn Fn(f64),
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Structure>, String> {
     let mut f = File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้: {e}"))?;
     let size = f
         .metadata()
@@ -93,25 +100,24 @@ pub fn structure_with(path: &Path, mkv: bool) -> Result<Structure, String> {
         .len();
     let r = match kind_of(path).as_str() {
         // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
-        "mkv" => ebml(&mut f, size).map(|s| match s {
-            Structure::Complete | Structure::Unknown(_) if mkv => {
-                match super::mkvcheck::check(path, false, &|| false)
-                    .ok()
-                    .flatten()
-                    .and_then(|r| r.meta_problem())
-                {
-                    Some(why) => Structure::Broken(why),
-                    None => s,
+        "mkv" => match ebml(&mut f, size) {
+            Ok(s @ (Structure::Complete | Structure::Unknown(_))) if mkv => {
+                match super::mkvcheck::check_with(path, false, on, stop) {
+                    Ok(None) => return Ok(None),
+                    Ok(Some(r)) => Ok(r.meta_problem().map_or(s, Structure::Broken)),
+                    // ไดรฟ์หลุดไม่ใช่ไฟล์เสียและไม่ใช่โครงครบ
+                    Err(why) if why.starts_with(IO_FAIL) => return Err(why),
+                    Err(_) => Ok(s),
                 }
             }
             other => other,
-        }),
+        },
         "mp4" => boxes(&mut f, size),
         "avi" => riff(&mut f, size),
         "flv" => flv(&mut f, size),
         _ => Ok(Structure::Unknown(UNKNOWN_TS)),
     };
-    r.map_err(|e| format!("อ่านโครงไฟล์ไม่ได้: {e}"))
+    r.map(Some).map_err(|e| format!("อ่านโครงไฟล์ไม่ได้: {e}"))
 }
 
 fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {

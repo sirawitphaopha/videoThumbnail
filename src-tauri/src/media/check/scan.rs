@@ -92,13 +92,15 @@ fn quick_core(
     on: &dyn Fn(f64),
     stop: &dyn Fn() -> bool,
 ) -> Result<Option<Outcome>, String> {
-    let s = structure_with(path, opts.mkv)?;
+    let Some(s) = structure_with(path, opts.mkv, &|p| on(p * 0.1), stop)? else {
+        return Ok(None);
+    };
     match &s {
         Structure::Truncated(m) => return Ok(Some(bad(truncated_text(*m), vec![]))),
         Structure::Broken(why) => return Ok(Some(bad(format!("โครงไฟล์เสีย {why}"), vec![]))),
         _ => {}
     }
-    let Some(h) = sha256(path, on, stop)? else {
+    let Some(h) = sha256(path, &|p| on(10.0 + p * 0.9), stop)? else {
         return Ok(None);
     };
     let same = stored.map(|old| old.eq_ignore_ascii_case(&h));

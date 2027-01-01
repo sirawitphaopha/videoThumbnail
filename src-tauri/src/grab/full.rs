@@ -45,6 +45,28 @@ pub fn default_cache_root(app: &AppHandle) -> Result<PathBuf, String> {
         .join("grab"))
 }
 
+/// ไฟล์ป้ายในโฟลเดอร์แคชที่โปรแกรมสร้างเอง · ตัวกวาดลบของข้างในถาวร ต้องแน่ใจว่าไม่ใช่โฟลเดอร์ของผู้ใช้ (BUGS ข้อ 1526)
+pub const MARK: &str = ".medikammer-cache";
+
+/// โฟลเดอร์แคชในที่ที่ผู้ใช้เลือก · มีโฟลเดอร์ชื่อเดียวกันของผู้ใช้อยู่ก่อน ใช้ชื่ออื่น
+fn own_root(dir: &Path) -> PathBuf {
+    let free = |root: &PathBuf| {
+        root.join(MARK).is_file()
+            || std::fs::read_dir(root).map_or_else(
+                |e| e.kind() == std::io::ErrorKind::NotFound,
+                |mut all| all.next().is_none(),
+            )
+    };
+    let more = (2..50).map(|n| format!("medikammer-grab-{n}"));
+    let names = ["grab".to_string(), "medikammer-grab".into()]
+        .into_iter()
+        .chain(more);
+    let mut roots = names.map(|name| dir.join(name));
+    roots
+        .find(free)
+        .unwrap_or_else(|| dir.join("medikammer-grab"))
+}
+
 /// โฟลเดอร์แคชทั้งหมดของระบบเฟรม · ตั้งในหน้าตั้งค่าหัวข้อเฟรมได้ (ที่ว่างไดรฟ์ C น้อย ย้ายไปไดรฟ์อื่น BUGS ข้อ 170.5 ③) ต่อท้ายด้วย grab เสมอ
 /// โฟลเดอร์ที่ตั้งเองเปิดสิทธิ์ให้หน้าจออ่านภาพผ่าน asset protocol ตอนใช้ครั้งแรก (แบบโฟลเดอร์จริงใน lib.rs)
 pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
@@ -60,12 +82,13 @@ pub fn cache_root(app: &AppHandle) -> Result<PathBuf, String> {
     if dir.is_empty() {
         return default_cache_root(app);
     }
-    let root = PathBuf::from(dir).join("grab");
+    let root = own_root(Path::new(&dir));
     static ALLOWED: Mutex<Option<PathBuf>> = Mutex::new(None);
     if let Ok(mut a) = ALLOWED.lock()
         && a.as_deref() != Some(root.as_path())
     {
-        let _ = std::fs::create_dir_all(&root);
+        let made = std::fs::create_dir_all(&root);
+        let _ = made.and_then(|()| std::fs::write(root.join(MARK), ""));
         let _ = app.asset_protocol_scope().allow_directory(&root, true);
         *a = Some(root.clone());
     }
@@ -262,3 +285,7 @@ pub(crate) fn clean_dir(dir: &Path, keep: Option<(u32, u32)>) -> u32 {
     }
     n
 }
+
+#[cfg(test)]
+#[path = "full_tests.rs"]
+mod tests;

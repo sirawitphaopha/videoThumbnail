@@ -1,5 +1,7 @@
 //! ขั้นย่อยของการแปลงหนึ่งไฟล์ ที่ว่าง วัดความดัง คำสั่งกับชื่อตัวแปลง รันตัวแปลง ตรวจไฟล์ใหม่ และย้ายชื่อ · แท็กกับรูปปกอยู่ run_tags.rs
 //! แยกจาก convert ใน run.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) · เนื้อโค้ดแต่ละขั้นเดิมทุกบรรทัด ต่างแค่รับค่าทาง Ctx กับพารามิเตอร์
+use std::cell::Cell;
+
 use super::*;
 
 /// ที่ว่าง (need_bytes) · ใส่ข้อมูลเพลงรอบสองคิดสองไฟล์ · ไม่พอคืนข้อผิดพลาด
@@ -23,10 +25,8 @@ pub(super) fn check_space(
     // ไบต์ต่อตัวอย่างตามที่ตัวแปลงได้รับจริง (depth.rs) · ต้นทาง 16 บิตที่แต่งเสียงได้ 24 บิต
     let mut sd = spec.clone();
     sd.src_rate = Some(f.rate);
-    sd.src_float = f.codec.starts_with("pcm_f");
-    if sd.channels.is_some_and(|c| c >= f.channels) {
-        sd.channels = None;
-    }
+    sd.src_float = f.float;
+    let sd = encode::settled(&sd, Some(f.channels));
     let need = need_bytes(
         codec,
         secs,
@@ -132,14 +132,15 @@ pub(super) fn cmd_and_tool(
     (cmd, tool)
 }
 
-/// รันตัวแปลง เปอร์เซ็นต์เริ่มที่ base กว้าง span · หยุดหรือล้มคืนข้อผิดพลาด · คืนหมายเหตุเมื่อต้นฉบับมีจุดเสีย
+/// รันตัวแปลง เปอร์เซ็นต์เริ่มที่ base กว้าง span · หยุดหรือล้มคืนข้อผิดพลาด · คืนหมายเหตุเมื่อต้นฉบับมีจุดเสีย กับความยาวเสียงที่ถอดได้จริง
 pub(super) fn run_encode(
     c: &Ctx,
     plan: &encode::Plan,
     f: &AudioFile,
     codec: &str,
     (base, span): (f64, f64),
-) -> Result<Option<String>, ApplyProblem> {
+) -> Result<(Option<String>, f64), ApplyProblem> {
+    let heard = Cell::new(0.0);
     let phase = format!(
         "กำลังแปลงเป็น {}",
         match codec {
@@ -157,10 +158,10 @@ pub(super) fn run_encode(
             None
         }
     };
-    let r = encode::run(
+    let r = encode::run_heard(
         &|n| encode::dir_for(c.encs, c.tools, n),
         plan,
-        Some(f.duration),
+        (Some(f.duration), &heard),
         c.stop,
         &mut |p| (c.emit)(&phase, base + p * span / 100.0, eta(p)),
     )
@@ -189,16 +190,38 @@ pub(super) fn run_encode(
             vec!["ไฟล์ที่ทำค้างถูกลบ".into(), c.untouched.into()],
         ));
     }
-    Ok(note)
+    Ok((note, heard.get()))
 }
 
-/// ตรวจไฟล์ใหม่ ชนิดตรง ความยาวตรง
+/// หัวไฟล์ต้นฉบับบอกความยาวไม่ตรงกับเสียงที่ถอดได้ · ไฟล์ .aac ดิบเดาจากบิตเรต ไฟล์ที่โหลดไม่ครบบอกความยาวเต็ม แยกกันไม่ออก จึงบอกตัวเลขทั้งคู่ (BUGS ข้อ 1526)
+pub(in crate::audio::convert) fn length_note(
+    f: &AudioFile,
+    heard: f64,
+    speedk: f64,
+) -> Option<String> {
+    let said = f.duration * speedk;
+    let off = heard > 0.0 && said > 0.0 && (heard - said).abs() > (said * 0.01).max(1.0);
+    (off && f.audio_only).then(|| {
+        format!(
+            "หัวไฟล์ต้นฉบับบอกว่ายาว {said:.1} วินาที เสียงที่ถอดได้จริงยาว {heard:.1} วินาที ถ้าเพลงจบก่อนเวลา ต้นฉบับอาจไม่ครบ"
+        )
+    })
+}
+
+/// ไฟล์เสียงล้วนจำเวลาเริ่มไม่ได้ เอากลับไปใส่หนังแล้วเสียงมาเร็ว · เกินเท่านี้ใส่ดีเลย์ในชื่อแบบที่หน้าเสียงและซับอ่านได้ (BUGS ข้อ 1526)
+const LATE_MS: i64 = 5;
+
+pub(in crate::audio::convert) fn delay_ms(f: &AudioFile, speedk: f64) -> Option<i64> {
+    let ms = (f.late * speedk * 1000.0).round() as i64;
+    (ms.abs() > LATE_MS).then_some(ms)
+}
+
+/// ตรวจไฟล์ใหม่ ชนิดตรง ความยาวตรงกับเสียงที่ถอดส่งให้ตัวแปลงจริง ไม่ใช่เลขในหัวไฟล์ต้นฉบับ
 pub(super) fn verify_new(
     c: &Ctx,
     final_tmp: &Path,
     spec: &EncodeSpec,
-    f: &AudioFile,
-    speedk: f64,
+    want: f64,
 ) -> Result<(), ApplyProblem> {
     (c.emit)("กำลังตรวจไฟล์ใหม่", 99.0, None);
     let g = probe(c.tools, final_tmp).map_err(|e| {
@@ -219,8 +242,7 @@ pub(super) fn verify_new(
             ],
         ));
     }
-    let want = f.duration * speedk;
-    if f.duration > 0.0 && (g.duration - want).abs() > (want * 0.01).max(1.0) {
+    if want > 0.0 && (g.duration - want).abs() > (want * 0.01).max(1.0) {
         return Err(fail(
             "verify",
             "ไฟล์ใหม่ยาวไม่เท่าต้นฉบับ",

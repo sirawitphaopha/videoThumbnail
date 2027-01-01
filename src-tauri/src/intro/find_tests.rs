@@ -89,15 +89,17 @@ fn things_that_only_look_alike_are_not_songs() {
 fn one_odd_neighbour_cannot_decide_alone() {
     let song = Some([90.0, 180.0]);
     assert_eq!(
-        agreed(&[song, None, Some([90.5, 180.2])]),
+        agreed(&[song, None, Some([90.5, 180.2])], 3),
         Some([90.5, 180.2])
     );
     // ฉากเก่าที่ฉายซ้ำตอนเดียว
-    assert_eq!(agreed(&[Some([300.0, 370.0]), None, None]), None);
-    assert_eq!(agreed(&[song, Some([300.0, 370.0]), None, None]), None);
+    assert_eq!(agreed(&[Some([300.0, 370.0]), None, None], 3), None);
+    assert_eq!(agreed(&[song, Some([300.0, 370.0]), None, None], 4), None);
     // มีสองตอนในโฟลเดอร์ มีคู่เดียวให้เทียบ
-    assert_eq!(agreed(&[song]), song);
-    assert_eq!(agreed(&[]), None);
+    assert_eq!(agreed(&[song], 1), song);
+    // ตั้งใจเทียบสามตอนแต่อ่านได้ตอนเดียว ยังต้องมีสองตอนยืนยัน
+    assert_eq!(agreed(&[song], 3), None);
+    assert_eq!(agreed(&[], 0), None);
 }
 
 /// เพลงเปลี่ยนกลางซีซัน ตอนตรงรอยต่อเทียบกับทั้งสองฝั่ง ได้เพลงของตัวเอง
@@ -118,7 +120,7 @@ fn a_song_that_changes_mid_season_still_works() {
         let found: Vec<_> = near
             .map(|(_, other)| same_song(me, other).map(|s| s.a.map(at)))
             .collect();
-        let [from, to] = agreed(&found).unwrap_or_else(|| panic!("ตอน {n} หาไม่เจอ"));
+        let [from, to] = agreed(&found, found.len()).unwrap_or_else(|| panic!("ตอน {n} หาไม่เจอ"));
         let want = 30.0 + 10.0 * n as f64;
         assert!(
             (from - want).abs() < 0.6 && (to - want - 90.0).abs() < 0.6,

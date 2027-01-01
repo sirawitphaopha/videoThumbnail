@@ -67,11 +67,15 @@ pub(super) fn convert(
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
     // ชื่อยาวย่อให้พอดี ไฟล์ชั่วคราวต่อท้ายยาวกว่าจึงย่อมากกว่า ตัวแปลงเปิดที่อยู่ยาวเกินไม่ได้ (BUGS ข้อ 1377)
-    let (stem, temp_stem) = (fit_stem(&dir, &stem, 12), fit_stem(&dir, &stem, 32));
-    // ที่ว่าง (need_bytes) · ใส่ข้อมูลเพลงรอบสองคิดสองไฟล์
     let speedk = spec
         .speed
         .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
+    let late = delay_ms(&f, speedk);
+    let tail = late.map_or_else(String::new, |ms| format!(" DELAY {ms}ms"));
+    let room = tail.encode_utf16().count();
+    let (stem, temp_stem) = (fit_stem(&dir, &stem, 12 + room), fit_stem(&dir, &stem, 32));
+    let stem = stem + &tail;
+    // ที่ว่าง (need_bytes) · ใส่ข้อมูลเพลงรอบสองคิดสองไฟล์
     let secs = f.duration * speedk;
     let lossless = matches!(codec, "flac" | "alac" | "wv" | "ape" | "tak");
     let has_meta = !f.tags.is_empty() || f.cover.is_some();
@@ -100,7 +104,7 @@ pub(super) fn convert(
 
     let mut spec_r = spec.clone();
     spec_r.src_rate = Some(f.rate);
-    spec_r.src_float = f.codec.starts_with("pcm_f");
+    spec_r.src_float = f.float;
     // ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ แล้วรอบแปลงปรับแบบเส้นตรง (BUGS ข้อ 438.4) · แถบความคืบหน้า รอบวัด 0 ถึง 25 รอบแปลง 25 ถึง 96
     let (base, span) = if spec_r.loudnorm {
         (25.0, 71.0)
@@ -123,11 +127,27 @@ pub(super) fn convert(
     .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.clone()]))?;
     add_tag_args(&mut plan, &f, cover_file.as_ref(), own_tag, opus_native);
     let (cmd, tool) = cmd_and_tool(&ctx, &spec_r, req, &f, &plan);
-    let flaw_note = run_encode(&ctx, &plan, &f, codec, (base, span))?;
+    let (flaw_note, heard) = run_encode(&ctx, &plan, &f, codec, (base, span))?;
 
     // ข้อมูลเพลงกับปก
     emit("กำลังใส่ข้อมูลเพลง", 97.0, None);
-    let mut notes: Vec<String> = loud_note.into_iter().chain(flaw_note).collect();
+    let late_note = late.map(|ms| {
+        let way = if ms > 0 {
+            "ช้ากว่า"
+        } else {
+            "ก่อน"
+        };
+        format!(
+            "ในหนัง เสียงแทร็กนี้เริ่ม{way}ภาพ {} ms ใส่ไว้ในชื่อไฟล์แล้ว หน้าเสียงและซับอ่านค่านี้ให้เองตอนใส่กลับ",
+            ms.abs()
+        )
+    });
+    let mut notes: Vec<String> = loud_note
+        .into_iter()
+        .chain(flaw_note)
+        .chain(late_note)
+        .chain(length_note(&f, heard, speedk))
+        .collect();
     let (tags_n, cover_ok, final_tmp, _g3) = add_meta(
         &ctx,
         &Meta {
@@ -146,7 +166,8 @@ pub(super) fn convert(
         &mut notes,
     );
 
-    verify_new(&ctx, &final_tmp, spec, &f, speedk)?;
+    let want = if heard > 0.0 { heard } else { secs };
+    verify_new(&ctx, &final_tmp, spec, want)?;
 
     // เสียงเหมือนต้นฉบับทุกบิตไหม (BUGS ข้อ 121) · แปลงแบบไม่เสียคุณภาพแล้วถอดเสียงทั้งสองไฟล์มาเทียบ MD5
     let (same, same_note) = if lossless {
@@ -186,6 +207,7 @@ pub(super) fn convert(
 #[path = "run_steps.rs"]
 mod steps;
 use steps::*;
+pub(super) use steps::{delay_ms, length_note};
 use tags::*;
 #[path = "run_tags.rs"]
 mod tags;

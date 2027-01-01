@@ -132,7 +132,7 @@ fn info(tools: &Path, path: &Path, track: &str) -> Result<(BrInfo, String), Stri
         ],
         Duration::from_secs(60),
     )?;
-    let j: Value = serde_json::from_slice(&out.stdout).map_err(|_| "อ่านข้อมูลไฟล์ไม่ได้".to_string())?;
+    let j = crate::app::tools::tool_json("ffprobe", &out)?;
     let streams = j["streams"].as_array().cloned().unwrap_or_default();
     let vids: Vec<&Value> = streams
         .iter()

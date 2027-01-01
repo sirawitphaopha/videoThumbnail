@@ -148,8 +148,7 @@ pub async fn audio_encoder_info(app: AppHandle, path: String) -> Result<Vec<EncI
             [OsStr::new("--Output=JSON"), p.as_os_str()],
             Duration::from_secs(60),
         )?;
-        let j: Value = serde_json::from_slice(&out.stdout)
-            .map_err(|_| "อ่านผลของ MediaInfo ไม่ได้".to_string())?;
+        let j = crate::app::tools::tool_json("MediaInfo", &out)?;
         let tracks = j["media"]["track"].as_array().cloned().unwrap_or_default();
         let general = tracks
             .iter()

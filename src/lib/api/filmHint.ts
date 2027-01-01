@@ -58,6 +58,8 @@ export type FilmHints = {
   bare: [number, number][] | null;
   /** id ของที่กดทิ้งหรือกดรับไปแล้ว ดูใหม่กี่รอบก็ไม่กลับมา */
   gone: string[];
+  /** ดูหรือฟังได้ถึงวินาทีไหน กับหนังยาวเท่าไหร่ · null ครบทั้งเรื่อง */
+  cut: [number, number] | null;
 };
 /** hints null ยังไม่เคยให้ AI ดูเรื่องนี้ · broken อ่านไฟล์ไม่ได้เพราะอะไร */
 export type HintsOpen = { hints: FilmHints | null; broken: string | null };

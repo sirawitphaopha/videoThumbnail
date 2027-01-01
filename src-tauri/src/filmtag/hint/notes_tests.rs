@@ -239,3 +239,26 @@ fn another_film_with_the_same_key_sees_nothing() {
     assert!(notes.open("k", &other).hints.is_none());
     assert!(notes.open("k", &at("k")).hints.is_some());
 }
+
+/// ไฟล์ที่ขาดครึ่ง AI ดูได้ครึ่งเรื่อง หน้าจอต้องรู้ว่าถึงไหน · จบก่อนนิดเดียวไม่นับ (BUGS ข้อ 1526)
+#[test]
+fn a_half_watched_film_says_where_it_stopped() {
+    let dir = TempDir::new("hint-cut");
+    let notes = Notes::new(dir.path().into());
+    let mut half = note("ครึ่ง", vec![], vec![]);
+    half.raw.look = Some(Looked::new("m", 10, vec![Shot::default(); 360]));
+    half.raw.hear = vec![Heard {
+        model: "h".into(),
+        every: 15.0,
+        texts: vec![String::new(); 480],
+    }];
+    notes.save(half.clone()).unwrap();
+    let cut = |key: &str| notes.open(key, &at(key)).hints.unwrap().cut;
+    assert_eq!(cut("ครึ่ง"), Some((3600.0, 7200.0)));
+    half.key = "ครบ".into();
+    half.file = at("ครบ");
+    half.raw.look = Some(Looked::new("m", 10, vec![Shot::default(); 718]));
+    notes.save(half).unwrap();
+    assert_eq!(cut("ครบ"), None);
+    assert_eq!(Raw::default().cut(7200.0), None, "ยังไม่ได้ทำอะไรไม่ใช่ทำไม่จบ");
+}

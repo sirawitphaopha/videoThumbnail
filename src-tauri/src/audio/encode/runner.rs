@@ -1,4 +1,5 @@
 //! รันงานแปลงตามแผน ffmpeg กับตัวแปลงต่อท่อ · แยกจาก mod.rs ตอนเพิ่มรอบวัดความดัง (BUGS ข้อ 438.4 ไฟล์เดิม 542 บรรทัด เกินเพดาน 450)
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
@@ -7,7 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::Plan;
-use crate::app::tools::{is_time_note, tool_command};
+use crate::app::tools::{is_time_note, tool_command, torn};
 
 pub enum Done {
     Ok,
@@ -27,6 +28,10 @@ pub struct Flaws {
 
 /// ffmpeg จบสำเร็จ said คือที่พิมพ์ไว้ · ถูกสั่งให้พิมพ์เฉพาะข้อผิดพลาด ทุกบรรทัดจึงเป็นจุดที่ถอดไม่ได้
 pub(in crate::audio) fn finished(said: &str) -> Done {
+    // ไดรฟ์หลุดกลางทาง ffmpeg จบว่าสำเร็จ ได้เสียงแค่ครึ่งเดียว (BUGS ข้อ 1526)
+    if torn(said.lines()) {
+        return Done::Failed("อ่านไฟล์ต้นฉบับต่อไม่ได้กลางทาง ไดรฟ์อาจหลุด".into());
+    }
     let lines = said.lines().map(str::trim);
     let mut bad = lines
         .filter(|l| !l.is_empty() && !is_time_note(l))
@@ -61,13 +66,24 @@ pub fn run(
     stop: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(f64),
 ) -> Result<Done, String> {
+    run_heard(dir_of, plan, (total_secs, &Cell::new(0.0)), stop, progress)
+}
+
+/// เหมือน run · heard ได้ความยาวเสียงที่ ffmpeg ส่งออกจริง วินาที หลังตัวกรองแล้ว · หัวไฟล์บางแบบบอกความยาวผิด (BUGS ข้อ 1526)
+pub fn run_heard(
+    dir_of: &dyn Fn(&str) -> PathBuf,
+    plan: &Plan,
+    (total_secs, heard): (Option<f64>, &Cell<f64>),
+    stop: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(f64),
+) -> Result<Done, String> {
     // Monkey's Audio ไม่ใช่โปรแกรม เป็น DLL ที่โปรแกรมป้อนเสียงให้เอง (ape.rs)
     if plan.piped && plan.steps.get(1).is_some_and(|s| s.tool == "MACDll64") {
         return crate::audio::ape::run(
             &dir_of("MACDll64"),
             &dir_of(&plan.steps[0].tool),
             plan,
-            total_secs,
+            (total_secs, heard),
             stop,
             progress,
         );
@@ -117,15 +133,15 @@ pub fn run(
         }
         return Err("อ่านผลของ ffmpeg ไม่ได้".into());
     };
-    let (tx, rx) = mpsc::channel::<String>();
+    let (tx, rx) = mpsc::channel::<f64>();
     let reader = std::thread::spawn(move || {
         let mut other = String::new();
         for line in BufReader::new(err).split(b'\n').flatten() {
             let l = String::from_utf8_lossy(&line)
                 .trim_end_matches('\r')
                 .to_string();
-            if l.starts_with("out_time_us=") {
-                let _ = tx.send(l);
+            if let Some(us) = l.strip_prefix("out_time_us=") {
+                let _ = us.parse().map(|us: f64| tx.send(us));
             } else if !l.contains('=') || l.starts_with("[") {
                 other.push_str(&l);
                 other.push('\n');
@@ -142,12 +158,10 @@ pub fn run(
     });
     let mut last = Instant::now() - Duration::from_secs(1);
     let status = loop {
-        while let Ok(l) = rx.try_recv() {
-            if let (Some(us), Some(total)) = (
-                l.strip_prefix("out_time_us=")
-                    .and_then(|v| v.parse::<f64>().ok()),
-                total_secs,
-            ) && total > 0.0
+        while let Ok(us) = rx.try_recv() {
+            heard.set(us / 1e6);
+            if let Some(total) = total_secs
+                && total > 0.0
                 && last.elapsed() >= Duration::from_millis(100)
             {
                 last = Instant::now();
@@ -182,6 +196,9 @@ pub fn run(
         }
     };
     let ff_msg = reader.join().unwrap_or_default();
+    if let Some(us) = rx.try_iter().last() {
+        heard.set(us / 1e6);
+    }
     let enc_msg = enc_err.and_then(|h| h.join().ok()).unwrap_or_default();
     let (a, b) = status;
     if !a.success() {

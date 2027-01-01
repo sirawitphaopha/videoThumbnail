@@ -59,7 +59,8 @@ pub fn run(
             break;
         }
     }
-    let zero = head_of(tools, film, PATIENCE)?.start;
+    let head = head_of(tools, film, PATIENCE)?;
+    let (zero, long) = (head.start, head.duration);
     let light = sdr_pre(&color_of(tools, film));
     let after = have.times.last().copied();
     have.dark
@@ -142,11 +143,42 @@ pub fn run(
     }
     let fresh = |at: &&f64| after.is_none_or(|after| **at > after);
     have.dark.extend(said.dark.iter().filter(fresh));
+    // หยุดกลางเรื่องเพราะเหตุข้างนอก ไม่จำว่าครบ เปิดใหม่ทำต่อจากที่ค้าง (BUGS ข้อ 1526)
+    let last = have.times.last().copied().unwrap_or(0.0);
+    if long - last > SHORT
+        && let Some(why) = outside(film, home, &said.log)
+    {
+        size(&mut have, home);
+        write(home, &have).map_err(Miss::Broken)?;
+        return Err(Miss::Broken(why));
+    }
     // ไฟล์เสียกลางเรื่อง ภาพก่อนจุดเสียยังใช้ได้ จึงนับว่าจบ
     have.done = true;
     size(&mut have, home);
     have.cuts = Some(divide(home, &have));
     write(home, &have).map_err(Miss::Broken)
+}
+
+/// ภาพสุดท้ายห่างจากท้ายเรื่องเกินเท่านี้คือทำไม่จบ วินาที
+const SHORT: f64 = 60.0;
+/// ที่เก็บเหลือน้อยกว่านี้ถือว่าเต็ม
+const FULL: u64 = 32 << 20;
+
+/// ทำไม่จบเพราะไดรฟ์ ไม่ใช่เพราะไฟล์หนังเสีย
+fn outside(film: &Path, home: &Path, log: &std::collections::VecDeque<String>) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let tail = || -> std::io::Result<()> {
+        let mut f = std::fs::File::open(film)?;
+        f.seek(SeekFrom::End(-1))?;
+        f.read_exact(&mut [0])
+    };
+    if crate::app::tools::torn(log.iter().map(String::as_str)) || tail().is_err() {
+        return Some(
+            "อ่านไฟล์หนังไม่จบ ไดรฟ์อาจหลุดหรือหลับไป เสียบไดรฟ์ให้แน่นแล้วลองใหม่ จะทำต่อจากที่ค้าง".into(),
+        );
+    }
+    let free = crate::app::drives::drive_free(&home.to_string_lossy()).free;
+    (free < FULL).then(|| "ที่เก็บแผนที่ภาพเต็ม ทำที่ว่างแล้วลองใหม่ จะทำต่อจากที่ค้าง".into())
 }
 
 /// ขนาดช่องจริงอ่านจากแผ่นแรก หนังแต่ละเรื่องสัดส่วนไม่เท่ากัน
@@ -221,3 +253,7 @@ fn args(
     args.push(format!("{folder}\\s%03d.jpg").into());
     args
 }
+
+#[cfg(test)]
+#[path = "make_tests.rs"]
+mod tests;

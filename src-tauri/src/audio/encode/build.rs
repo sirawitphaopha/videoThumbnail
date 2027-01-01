@@ -3,7 +3,7 @@
 use super::*;
 
 /// ค่าในการ์ดหลังปรับตามที่ต้นทางกับชนิดไฟล์รับได้ · รอบวัดความดังกับรอบแปลงต้องใช้ชุดเดียวกัน (BUGS ข้อ 1525)
-pub(super) fn settled(spec: &EncodeSpec, src_channels: Option<u32>) -> EncodeSpec {
+pub fn settled(spec: &EncodeSpec, src_channels: Option<u32>) -> EncodeSpec {
     // ลดช่องได้ ไม่เพิ่ม · ตั้งทีเดียวทั้งคิวลดเป็น 2.0 แล้วไฟล์ช่องเดียวเคยกลายเป็นสเตอริโอปลอม (ผู้ช่วยตรวจขั้น 10 ข้อ 18)
     let mut capped = spec.clone();
     if let (Some(c), Some(sc)) = (capped.channels, src_channels)

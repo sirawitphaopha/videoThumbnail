@@ -89,6 +89,8 @@ pub struct FilmHints {
     pub bare: Option<Vec<(f64, f64)>>,
     /// เลขของที่กดทิ้งหรือกดรับไปแล้ว
     pub gone: Vec<String>,
+    /// ดูหรือฟังได้ถึงวินาทีไหน กับหนังยาวเท่าไหร่ · ไม่มีคือครบทั้งเรื่อง
+    pub cut: Option<(f64, f64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

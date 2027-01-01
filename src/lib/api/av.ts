@@ -129,6 +129,10 @@ export type AudioFile = {
   channels: number;
   rate: number;
   bits: number | null;
+  /** ตัวอย่างเสียงเป็นทศนิยม */
+  float: boolean;
+  /** เริ่มช้ากว่าภาพของหนังกี่วินาที */
+  late: number;
   bitrate: number | null;
   tags: AudioTag[];
   tagsInStream: boolean;

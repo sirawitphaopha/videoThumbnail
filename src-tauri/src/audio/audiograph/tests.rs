@@ -899,3 +899,14 @@ fn track_facts_are_read_once_per_file() {
     let c = known_info(&tools(), &f).unwrap();
     assert!((c.duration - 2.0).abs() < 0.1, "{}", c.duration);
 }
+
+/// ไดรฟ์หลุดกลางทางไม่ได้กราฟครึ่งเรื่อง · เสียงที่เสียบางก้อนยังได้กราฟเหมือนเดิม (BUGS ข้อ 1526)
+#[test]
+fn half_a_film_is_not_a_graph() {
+    let said = |line: &str| decode::whole(false, &[line.to_string()]);
+    let lost = said("[in#0/matroska,webm @ 000001] Error during demuxing: I/O error");
+    assert!(lost.unwrap_err().contains("ไดรฟ์"));
+    assert!(decode::whole(true, &[]).is_err());
+    assert!(said("[aac @ 000001] Error submitting packet to decoder").is_ok());
+    assert!(said("[in#0/mpegts @ 000001] Error during demuxing: Invalid data found").is_ok());
+}

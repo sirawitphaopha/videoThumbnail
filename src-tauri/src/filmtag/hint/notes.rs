@@ -78,6 +78,28 @@ pub struct Note {
     pub rest: Map<String, Value>,
 }
 
+/// ขาดไม่เกินเท่านี้ชิ้นถือว่าครบ หัวไฟล์ปัดเศษและเสียงจบก่อนภาพได้นิดหน่อย
+const LOOSE: f64 = 3.0;
+
+impl Raw {
+    /// งานที่ทำแล้วแต่ละอย่างไปถึงวินาทีไหน กับหนึ่งชิ้นยาวกี่วินาที
+    fn reached(&self) -> impl Iterator<Item = (f64, f64)> {
+        let look = self.look.as_ref();
+        let look = look.map(|l| (l.shots.len(), f64::from(l.every)));
+        let hear = self.hear.iter().map(|h| (h.texts.len(), h.every));
+        let sounds = self.sounds.as_ref().map(|s| (s.mixes.len(), s.every));
+        let all = look.into_iter().chain(hear).chain(sounds);
+        all.map(|(done, every)| (done as f64 * every, every))
+    }
+
+    /// ไฟล์ที่ขาดหรือเสียกลางเรื่อง ffmpeg จบว่าสำเร็จ · คืนวินาทีที่ไปถึงของงานที่สั้นที่สุด (BUGS ข้อ 1526)
+    pub fn cut(&self, duration: f64) -> Option<f64> {
+        let short = |(to, every): &(f64, f64)| duration - to > every * LOOSE;
+        let ends = self.reached().filter(short).map(|(to, _)| to);
+        ends.min_by(f64::total_cmp)
+    }
+}
+
 impl Note {
     /// ตีความของที่โมเดลบอกมา · cuts เส้นแบ่งซีน
     pub fn think(&mut self, cuts: &[f64]) {
@@ -132,6 +154,10 @@ impl Note {
             marks: self.marks.clone(),
             sounds: self.sounds.clone(),
             bare: self.bare.clone(),
+            cut: self
+                .raw
+                .cut(self.file.duration)
+                .map(|to| (to, self.file.duration)),
         }
     }
 }

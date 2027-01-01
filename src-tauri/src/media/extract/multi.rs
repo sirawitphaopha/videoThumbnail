@@ -169,9 +169,7 @@ pub fn place_many(
     if group
         .iter()
         .all(|p| p.it.kind != "menu" && mode_of(false, &p.it).is_some())
-        && !src
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("mkv"))
+        && !is_mkv(src)
     {
         return place_many_ff(tools, src, group, on, stop);
     }
@@ -288,10 +286,10 @@ fn place_many_ff(
     let mut args = ff_head(src);
     let mut outs_each: Vec<Vec<PathBuf>> = vec![];
     for p in group {
-        let (idx, codec) = ff_pick(&j, &p.it.kind, p.it.nth)?;
+        let stream = ff_pick(&j, &p.it.kind, p.it.nth)?;
         let partial = partial_of(&p.target, false);
         let _ = std::fs::remove_file(&partial);
-        args.extend(ff_out_args(idx, &codec, &p.it.ext, &partial));
+        args.extend(ff_out_args(&stream, &p.it.ext, &partial));
         outs_each.push(vec![partial]);
     }
     let _tracked: Vec<_> = outs_each
@@ -308,6 +306,48 @@ fn place_many_ff(
         Done::Cancelled => None,
         Done::Ok(_) => Some(move_all(group, &outs_each)),
     })
+}
+
+fn is_mkv(src: &Path) -> bool {
+    src.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mkv"))
+}
+
+/// แยกทีละแทร็กหลังคำสั่งรวมล้ม · แทร็กที่ทำไม่ได้บอกชื่อกับเหตุผล แทร็กที่เหลือยังได้ไฟล์ · คืน false เมื่อกดหยุด
+fn one_by_one(
+    tools: &Path,
+    src: &Path,
+    group: &[Pending],
+    r: &mut ExtractResult,
+    emit: &dyn Fn(usize, f64),
+    stop: &dyn Fn() -> bool,
+) -> bool {
+    let mut bad = vec![];
+    for p in group {
+        let on = |pct: f64| emit(p.i, pct);
+        match place_item(tools, src, &p.it, &p.target, p.vobsub, &on, stop) {
+            Ok(Placed::Done(files)) => {
+                r.states[p.i] = "done".into();
+                r.files[p.i] = files.first().map(|f| f.to_string_lossy().into());
+            }
+            Ok(Placed::Cancelled) => {
+                for rest in group.iter().filter(|q| q.i >= p.i) {
+                    r.states[rest.i] = "cancelled".into();
+                }
+                return false;
+            }
+            Err(e) => {
+                r.states[p.i] = "failed".into();
+                bad.push(format!("แยก {} ไม่สำเร็จ  {}", title_of(&p.it), e.why));
+                r.detail = e.detail;
+            }
+        }
+    }
+    if !bad.is_empty() {
+        bad.push("ไฟล์ที่แยกเสร็จแล้วยังอยู่ครบ".into());
+        r.error = Some(bad.join("  "));
+    }
+    true
 }
 
 /// รันชิ้นที่รอรวมแล้วจดผลลงผลรวมของงาน · คืน false เมื่อต้องหยุดทั้งงาน (กดหยุด หรือไม่สำเร็จ)
@@ -362,6 +402,8 @@ pub(crate) fn flush(
             }
             false
         }
+        // ffmpeg คำสั่งเดียวเขียนทุกแทร็ก แทร็กเดียวทำไม่ได้ก็ไม่ได้สักไฟล์ · ทำทีละแทร็ก ได้เท่าที่ได้ (BUGS ข้อ 1526)
+        Err(_) if group.len() > 1 && !is_mkv(src) => one_by_one(tools, src, &group, r, emit, stop),
         Err(e) => {
             for p in &group {
                 r.states[p.i] = "failed".into();
