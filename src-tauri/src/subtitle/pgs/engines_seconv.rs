@@ -140,36 +140,50 @@ pub(crate) fn run_seconv(
         .spawn()
         .map_err(|e| format!("เปิด SeConv ไม่ได้ {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    loop {
+    let (ok, msg) = hear_out(&mut child, cancel)?;
+    if ok && out.exists() {
+        return Ok(());
+    }
+    let why = msg
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty() && !l.starts_with(['│', '┌', '└', '─', '╭', '╰']))
+        .unwrap_or("");
+    Err(format!("SeConv ทำไฟล์ไม่สำเร็จ {why}"))
+}
+
+/// รอโปรแกรมจบ คืนว่าสำเร็จไหมกับข้อความที่พิมพ์ · อ่านทั้งสองท่อระหว่างที่มันทำงาน
+/// เดิมอ่านหลังจบ ข้อความเกินขนาดท่อแล้วต่างคนต่างรอ ค้างจนกดหยุด (BUGS ข้อ 1534)
+pub(super) fn hear_out(
+    child: &mut std::process::Child,
+    cancel: &dyn Fn() -> bool,
+) -> Result<(bool, String), String> {
+    fn listen(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut said = vec![];
+            // อ่านไม่ได้กลางทางใช้เท่าที่ได้ เป็นแค่ข้อความบอกเหตุ
+            pipe.map(|mut p| p.read_to_end(&mut said));
+            said
+        })
+    }
+    let pipes = [listen(child.stdout.take()), listen(child.stderr.take())];
+    let status = loop {
         if cancel() {
             let _ = child.kill();
             let _ = child.wait();
             return Err("stopped".into());
         }
         match child.try_wait() {
-            Ok(Some(st)) => {
-                let mut msg = String::new();
-                if let Some(mut s) = child.stdout.take() {
-                    let _ = s.read_to_string(&mut msg);
-                }
-                if let Some(mut s) = child.stderr.take() {
-                    let _ = s.read_to_string(&mut msg);
-                }
-                if st.success() && out.exists() {
-                    return Ok(());
-                }
-                let why = msg
-                    .lines()
-                    .map(str::trim)
-                    .rfind(|l| !l.is_empty() && !l.starts_with(['│', '┌', '└', '─', '╭', '╰']))
-                    .unwrap_or("")
-                    .to_string();
-                return Err(format!("SeConv ทำไฟล์ไม่สำเร็จ {why}"));
-            }
+            Ok(Some(st)) => break st,
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(80)),
             Err(e) => return Err(format!("SeConv ทำไฟล์ไม่สำเร็จ {e}")),
         }
-    }
+    };
+    let said = pipes.map(|p| p.join().unwrap_or_default());
+    Ok((
+        status.success(),
+        String::from_utf8_lossy(&said.concat()).into_owned(),
+    ))
 }
 
 /// นามสกุลของไฟล์ซับที่เขียนให้ SeConv อ่าน ตามชนิดของเอกสาร
@@ -226,6 +240,7 @@ pub(crate) fn export_seconv(
     }
     progress(1, 1, "seconv");
     let images = std::fs::read(&tmp).map_or(0, |b| shown_sets(&b));
+    has_pictures(images, &tmp)?;
     settle(&tmp, &target, &tracked)?;
     let bytes = std::fs::metadata(&target).map_or(0, |m| m.len());
     Ok(PgsOut {

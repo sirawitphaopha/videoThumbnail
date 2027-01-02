@@ -37,6 +37,46 @@ pub(super) fn fades_of(doc: &SubDoc, pts: &[i64], frame_ms: f64) -> Vec<Fade> {
         .collect()
 }
 
+/// ภาพฐานที่กำลังทำ
+#[derive(Default)]
+struct Making {
+    /// ภาพเต็มจอที่ยังมีบรรทัดต้องใช้ (1080p ภาพละ 8 MB)
+    held: HashMap<i64, Vec<u8>>,
+    /// บรรทัดที่ทำเสร็จแล้ว None คือวาดแล้วว่าง เดิมไม่จดว่าเสร็จ ภาพเต็มจอของบรรทัดที่มองไม่เห็นค้างในแรมจนจบ (BUGS ข้อ 1534)
+    done: HashMap<usize, Option<Image>>,
+}
+
+impl Making {
+    /// รับภาพของเวลา at แล้วทำภาพฐานของทุกบรรทัดที่ได้ภาพครบ ภาพที่ไม่มีใครใช้แล้วทิ้ง
+    fn take(&mut self, at: i64, buf: &[u8], fades: &[Fade], (w, h): (u32, u32), enc: &Enc) {
+        self.held.insert(at, buf.to_vec());
+        let (w, h) = (w as usize, h as usize);
+        for (j, f) in fades.iter().enumerate() {
+            if self.done.contains_key(&j) {
+                continue;
+            }
+            let (Some(b), p) = (self.held.get(&f.2), f.3.map(|p| self.held.get(&p))) else {
+                continue;
+            };
+            let im = match p {
+                None => image_of(b, w, h, enc),
+                Some(None) => continue,
+                Some(Some(pb)) => {
+                    image_of_pair(b, pb, w, h, enc).or_else(|| image_of(b, w, h, enc))
+                }
+            };
+            self.done.insert(j, im);
+        }
+        let waiting = |t: i64| {
+            fades
+                .iter()
+                .enumerate()
+                .any(|(j, f)| !self.done.contains_key(&j) && (f.2 == t || f.3 == Some(t)))
+        };
+        self.held.retain(|t, _| waiting(*t));
+    }
+}
+
 /// วาดภาพฐานของทุกบรรทัดที่เฟด · เลขคือลำดับใน fades
 pub(super) fn fade_bases(
     tools: &Path,
@@ -46,57 +86,38 @@ pub(super) fn fade_bases(
     fades: &[Fade],
     enc: &Enc,
 ) -> Result<HashMap<usize, Image>, String> {
-    let mut bases: HashMap<usize, Image> = HashMap::new();
     if fades.is_empty() {
-        return Ok(bases);
+        return Ok(HashMap::new());
     }
-    {
-        let mut times: Vec<i64> = fades
-            .iter()
-            .flat_map(|f| std::iter::once(f.2).chain(f.3))
-            .collect();
-        times.sort_unstable();
-        times.dedup();
-        // เก็บภาพไว้เฉพาะที่บรรทัดที่ยังทำภาพฐานไม่เสร็จต้องใช้ บรรทัดที่ได้ครบสองภาพทำภาพฐานแล้วทิ้งภาพ (ภาพเต็มจอ 1080p ภาพละ 8 MB)
-        let mut held: HashMap<i64, Vec<u8>> = HashMap::new();
-        render_all(
-            tools,
-            sub,
-            fonts,
-            (w, h),
-            &times,
-            &mut |k: usize, buf: &[u8]| {
-                held.insert(times[k], buf.to_vec());
-                for (j, f) in fades.iter().enumerate() {
-                    if bases.contains_key(&j) {
-                        continue;
-                    }
-                    let (Some(b), p) = (held.get(&f.2), f.3.map(|p| held.get(&p))) else {
-                        continue;
-                    };
-                    let im = match p {
-                        None => image_of(b, w as usize, h as usize, enc),
-                        Some(None) => continue,
-                        Some(Some(pb)) => image_of_pair(b, pb, w as usize, h as usize, enc)
-                            .or_else(|| image_of(b, w as usize, h as usize, enc)),
-                    };
-                    if let Some(im) = im {
-                        bases.insert(j, im);
-                    }
-                }
-                held.retain(|t, _| {
-                    fades
-                        .iter()
-                        .enumerate()
-                        .any(|(j, f)| !bases.contains_key(&j) && (f.2 == *t || f.3 == Some(*t)))
-                });
-                Ok(())
-            },
-            &|| STOP.load(Ordering::SeqCst),
-        )?;
-        if STOP.load(Ordering::SeqCst) {
-            return Err("stopped".into());
-        }
+    let mut times: Vec<i64> = fades
+        .iter()
+        .flat_map(|f| std::iter::once(f.2).chain(f.3))
+        .collect();
+    times.sort_unstable();
+    times.dedup();
+    let mut making = Making::default();
+    render_all(
+        tools,
+        sub,
+        fonts,
+        (w, h),
+        &times,
+        &mut |k: usize, buf: &[u8]| {
+            making.take(times[k], buf, fades, (w, h), enc);
+            Ok(())
+        },
+        &|| STOP.load(Ordering::SeqCst),
+    )?;
+    if STOP.load(Ordering::SeqCst) {
+        return Err("stopped".into());
     }
-    Ok(bases)
+    Ok(making
+        .done
+        .into_iter()
+        .filter_map(|(j, im)| Some((j, im?)))
+        .collect())
 }
+
+#[cfg(test)]
+#[path = "fades_tests.rs"]
+mod tests;

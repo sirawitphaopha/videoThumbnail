@@ -180,3 +180,29 @@ fn a_cut_language_file_is_not_installed() {
     std::fs::write(&mine, &whole).unwrap();
     assert_eq!(from(), t.path());
 }
+
+/// บรรทัดชนิดคำบรรยายภาพ ข้อความลอย และหัวเรื่องที่มาทีหลัง ได้คนละบรรทัดครบ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 64)
+#[test]
+fn every_kind_of_hocr_line_is_read() {
+    let line = |class: &str, word: &str| {
+        format!(
+            "<span class='{class}' id='l'><span class='ocrx_word' title='x_wconf 90'>{word}</span></span>"
+        )
+    };
+    let page = ["ocr_caption", "ocr_line", "ocr_header", "ocr_textfloat"]
+        .iter()
+        .zip(["one", "two", "three", "four"])
+        .map(|(c, w)| line(c, w))
+        .collect::<String>();
+    assert_eq!(parse_hocr(&page).text, "one\ntwo\nthree\nfour");
+}
+
+/// โปรแกรมจบดีแต่ไม่มีไฟล์ผล ไม่ใช่อ่านได้ว่าง (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 59)
+#[test]
+fn no_result_file_is_an_error() {
+    assert!(result_of(None).is_err_and(|e| e.contains("ที่ว่าง")));
+    assert_eq!(
+        result_of(Some(String::new())).map(|r| r.text),
+        Ok(String::new())
+    );
+}

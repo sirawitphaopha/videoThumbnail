@@ -61,21 +61,27 @@ pub fn parse_bdn(xml: &str) -> ((u32, u32), Vec<BdnEvent>) {
         .and_then(|v| v.parse().ok())
         .filter(|v: &f64| *v > 1.0)
         .unwrap_or(25.0);
-    let tc = |s: &str| -> i64 {
-        let p: Vec<f64> = s.split(':').filter_map(|x| x.parse().ok()).collect();
+    let tc = |s: &str| -> Option<i64> {
+        let p: Vec<f64> = s
+            .split(':')
+            .map(|x| x.parse().ok())
+            .collect::<Option<_>>()?;
         if p.len() != 4 {
-            return 0;
+            return None;
         }
         // เฟรมเรตแบบ 23.976 ใช้นาฬิกา 24 เฟรมต่อวินาทีตามที่ BDN นับ แล้วคูณ 1.001 กลับเป็นเวลาจริง
         let nominal = fps.round().max(1.0);
         let frames = (p[0] * 3600.0 + p[1] * 60.0 + p[2]) * nominal + p[3];
-        (frames * 1000.0 / fps).round() as i64
+        Some((frames * 1000.0 / fps).round() as i64)
     };
     let mut out = vec![];
     for (i, e) in els.iter().enumerate().filter(|(_, e)| e.name == "Event") {
+        // เวลาเริ่มอ่านไม่ออก ใช้เวลาจบของภาพก่อนหน้า ภาพยังอยู่ในลำดับเดิม ไม่ไปกองที่ต้นเรื่อง (BUGS ข้อ 1534)
+        let start = tc(&e.attr("InTC").unwrap_or_default())
+            .unwrap_or_else(|| out.last().map_or(0, |p: &BdnEvent| p.end.max(p.start)));
         let mut ev = BdnEvent {
-            start: tc(&e.attr("InTC").unwrap_or_default()),
-            end: tc(&e.attr("OutTC").unwrap_or_default()),
+            start,
+            end: tc(&e.attr("OutTC").unwrap_or_default()).unwrap_or(start),
             forced: e
                 .attr("Forced")
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),

@@ -117,8 +117,16 @@ pub fn render(doc: &SubDoc) -> String {
     let ssa = doc.kind == "ssa";
     let ass = doc.kind == "ass" || ssa;
     let has = |k: &Item| doc.skeleton.iter().any(|x| x == k);
+    // บรรทัดก่อนหน้ายังไม่จบบรรทัด (บรรทัดสุดท้ายของไฟล์เดิมที่ไม่มีตัวขึ้นบรรทัด แล้วมีบรรทัดซับตามหลัง เช่นเพิ่มบรรทัดต่อท้าย หรือเรียงใหม่)
+    // ใส่ตัวจบบรรทัดก่อน ไม่งั้นบรรทัดใหม่ไปติดท้ายบรรทัดเดิม (ผู้ช่วยตรวจทานระบบซับ 14 พ.ย. 2569 ข้อ R5) · ไฟล์ที่ไม่ได้แก้ไม่มีบรรทัดซับตามหลังบรรทัดนั้น ได้ไบต์เดิม
+    let end_line = |out: &mut String| {
+        if !out.is_empty() && !out.ends_with('\n') && !out.ends_with('\r') {
+            out.push_str(eol);
+        }
+    };
     let write_styles = |out: &mut String| {
         for s in &doc.styles {
+            end_line(out);
             raws(out, &s.pre);
             let same = s.raw.len() == 1
                 && parse_style_line(s.raw[0].t.trim_start_matches('\u{FEFF}')).as_ref()
@@ -135,13 +143,6 @@ pub fn render(doc: &SubDoc) -> String {
                         .unwrap_or(eol),
                 );
             }
-        }
-    };
-    // บรรทัดก่อนหน้ายังไม่จบบรรทัด (บรรทัดสุดท้ายของไฟล์เดิมที่ไม่มีตัวขึ้นบรรทัด แล้วมีบรรทัดซับตามหลัง เช่นเพิ่มบรรทัดต่อท้าย หรือเรียงใหม่)
-    // ใส่ตัวจบบรรทัดก่อน ไม่งั้นบรรทัดใหม่ไปติดท้ายบรรทัดเดิม (ผู้ช่วยตรวจทานระบบซับ 14 พ.ย. 2569 ข้อ R5) · ไฟล์ที่ไม่ได้แก้ไม่มีบรรทัดซับตามหลังบรรทัดนั้น ได้ไบต์เดิม
-    let end_line = |out: &mut String| {
-        if !out.is_empty() && !out.ends_with('\n') && !out.ends_with('\r') {
-            out.push_str(eol);
         }
     };
     let write_events = |out: &mut String| {
@@ -177,21 +178,23 @@ pub fn render(doc: &SubDoc) -> String {
             }
         }
     };
+    // ไม่มีส่วนสไตล์เดิม แต่มีสไตล์ใหม่ ใส่ส่วนสไตล์ไว้ก่อน [Events]
+    let mut styles_due = ass && !has(&Item::Styles) && !doc.styles.is_empty();
+    let new_styles = |out: &mut String| {
+        end_line(out);
+        out.push_str("[V4+ Styles]");
+        out.push_str(eol);
+        let _ = write!(out, "Format: {}", doc.style_format.join(", "));
+        out.push_str(eol);
+        write_styles(out);
+        out.push_str(eol);
+    };
     for item in &doc.skeleton {
         match item {
             Item::Line { t, e } => {
-                // ไม่มีส่วนสไตล์เดิม แต่มีสไตล์ใหม่ ใส่ส่วนสไตล์ไว้ก่อน [Events]
-                if ass
-                    && !has(&Item::Styles)
-                    && !doc.styles.is_empty()
-                    && section_of(t).as_deref() == Some("events")
-                {
-                    out.push_str("[V4+ Styles]");
-                    out.push_str(eol);
-                    let _ = write!(out, "Format: {}", doc.style_format.join(", "));
-                    out.push_str(eol);
-                    write_styles(&mut out);
-                    out.push_str(eol);
+                if styles_due && section_of(t).as_deref() == Some("events") {
+                    styles_due = false;
+                    new_styles(&mut out);
                 }
                 out.push_str(t);
                 out.push_str(e);
@@ -200,10 +203,11 @@ pub fn render(doc: &SubDoc) -> String {
             Item::Events => write_events(&mut out),
         }
     }
+    if styles_due {
+        new_styles(&mut out);
+    }
     if ass && !has(&Item::Events) && !doc.events.is_empty() {
-        if !out.is_empty() && !out.ends_with('\n') {
-            out.push_str(eol);
-        }
+        end_line(&mut out);
         out.push_str("[Events]");
         out.push_str(eol);
         let _ = write!(out, "Format: {}", doc.event_format.join(", "));

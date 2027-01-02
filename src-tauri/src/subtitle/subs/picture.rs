@@ -30,6 +30,8 @@ pub struct ImgPage {
     pub total: usize,
     /// ภาพที่ไฟล์บอกว่ามีแต่อ่านไม่ได้
     pub broken: usize,
+    /// ไฟล์ขาดท้าย ภาพหลังจากที่เห็นอ่านไม่ได้
+    pub cut: bool,
     pub items: Vec<ImgItem>,
 }
 
@@ -212,6 +214,10 @@ pub fn images_with(
             serde_json::from_str::<Vec<SubImg>>(&std::fs::read_to_string(&idx).ok()?).ok()?;
         for i in &mut v {
             i.file = dir.join(format!("c{:06}.png", i.n));
+        }
+        // ไฟล์ภาพถูกลบไปบางส่วน ถอดใหม่ทั้งชุด เดิมขึ้นเป็นช่องว่างทุกครั้งที่เปิด (BUGS ข้อ 1534)
+        if !picture_shelf::whole(&dir, &v) {
+            return None;
         }
         picture_shelf::touch(&idx);
         Some(v)

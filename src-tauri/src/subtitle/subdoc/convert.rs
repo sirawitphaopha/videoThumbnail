@@ -92,7 +92,7 @@ pub fn ass_to_srt_text(text: &str) -> String {
 }
 
 /// ข้อความที่เห็นบนจอจริง ไม่นับแท็กตัวหนา ตัวเอียง ขีดเส้นใต้ ขีดฆ่า ที่ ass_to_srt_text ใส่ให้
-fn bare(text: &str) -> String {
+pub(crate) fn bare(text: &str) -> String {
     let tags = ['b', 'i', 's', 'u'].map(|c| [format!("<{c}>"), format!("</{c}>")]);
     let plain = tags
         .iter()

@@ -311,6 +311,27 @@ pub fn find(sub: &Path, wanted: &[String]) -> Vec<FontHit> {
     )
 }
 
+/// ไฟล์ของแต่ละแบบที่ซับเรียก เรียงตามที่ขอ · ข้างซับก่อน แล้วที่ลงในเครื่อง แล้วที่แนบในหนัง film
+/// ไม่มีตัวหนาของมันเองได้ตัวปกติของชื่อนั้น libass ทำหนาให้เอง · อ่านหัวไฟล์ฟอนต์ในโฟลเดอร์ครั้งเดียว
+pub(crate) fn files_for(
+    sub: &Path,
+    film: Option<&Path>,
+    wanted: &[FontWant],
+) -> Vec<Option<PathBuf>> {
+    let local = index_of(&folders_of(sub));
+    let inside = index_of(&film.map(Path::to_path_buf).into_iter().collect::<Vec<_>>());
+    let (user, win) = system_index();
+    wanted
+        .iter()
+        .map(|w| {
+            [&local, user, win, &inside]
+                .into_iter()
+                .find_map(|i| find_in(i, &w.name, w.bold, w.italic))
+                .map(|(file, _)| file.clone())
+        })
+        .collect()
+}
+
 /// หาไฟล์ฟอนต์ของทุกแบบที่ซับใช้ · ไฟล์เดียวกันไม่ซ้ำ · แบบหนาหรือเอียงที่ไม่มีไฟล์ของมันเอง ใช้ตัวปกติแทน (libass ทำตัวหนาเอียงให้เอง) ไม่ขึ้นเป็นรายการซ้ำ
 pub fn find_styled(sub: &Path, wanted: &[FontWant]) -> Vec<FontHit> {
     let local = index_of(&folders_of(sub));

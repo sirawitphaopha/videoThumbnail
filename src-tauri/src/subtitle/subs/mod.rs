@@ -233,6 +233,7 @@ pub async fn sub_images(
         Ok(ImgPage {
             total: all.len(),
             broken: broken_of(&work, Path::new(&path), ff),
+            cut: cut_of(&work, Path::new(&path), ff),
             items,
         })
     })

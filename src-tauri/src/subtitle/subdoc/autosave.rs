@@ -6,6 +6,7 @@
 //! ③ เพดานรวมทั้งโฟลเดอร์ 200 ฉบับหรือ 100 MB เกินแล้วลบฉบับเก่าสุดก่อน โฟลเดอร์บนไดรฟ์ C ไม่โตไปเรื่อย ๆ
 use super::*;
 use crate::app::long_path;
+use crate::app::store::write_atomic;
 
 /// เก็บฉบับบันทึกอัตโนมัติกี่ฉบับต่อไฟล์ (แผนหน้าแก้ซับ แคลร์ตั้ง)
 pub(crate) const KEEP_AUTOSAVES: usize = 10;
@@ -109,6 +110,18 @@ fn bytes_of(item: &AutoItem) -> u64 {
     f(&item.path) + f(&format!("{}.json", item.path))
 }
 
+/// เขียนไฟล์ซับกับไฟล์ .json ของมัน · ไฟดับกลางทางไม่ได้ไฟล์ครึ่งเดียว (BUGS ข้อ 1534)
+/// เขียนคู่ของมันไม่ได้ เอาตัวซับออก ไม่เหลือฉบับที่ไม่มีใครเห็นและไม่มีใครลบ
+pub(crate) fn write_pair(
+    (file, bytes): (&Path, &[u8]),
+    (notes, json): (&Path, &[u8]),
+) -> std::io::Result<()> {
+    write_atomic(file, bytes, false)?;
+    write_atomic(notes, json, false).inspect_err(|_| {
+        let _ = std::fs::remove_file(file);
+    })
+}
+
 /// เขียนฉบับบันทึกอัตโนมัติ ไฟล์ซับจริงที่เปิดด้วยโปรแกรมอื่นได้ กับไฟล์ .json ข้างกัน · เก็บ 10 ฉบับล่าสุดต่อไฟล์ และไม่เกินเพดานรวม
 pub fn autosave_to(dir: &Path, doc: &SubDoc, name: &str) -> Result<AutoItem, String> {
     autosave_capped(dir, doc, name, MAX_AUTOSAVES, MAX_AUTOSAVE_BYTES)
@@ -134,12 +147,15 @@ pub(crate) fn autosave_capped(
         "{:04}{:02}{:02}-{:02}{:02}{:02}",
         t.y, t.mo, t.d, t.h, t.mi, t.s
     );
-    // ตั้งจากชื่อ .json ที่ยาวกว่า ชื่อซับยาวแล้วเขียนได้ทั้งสองไฟล์ (app/long_path.rs · BUGS ข้อ 1526)
-    let named = |no: &str| long_path::named(dir, &base, &format!(".{stamp}{no}.{ext}.json"));
-    let mut file = named("").with_extension("");
+    // ตั้งจากชื่อที่ยาวสุดคือไฟล์ชั่วคราวของ .json ชื่อซับยาวแล้วเขียนได้ทุกไฟล์ (app/long_path.rs · BUGS ข้อ 1526)
+    let named = |no: &str| {
+        let longest = long_path::named(dir, &base, &format!(".{stamp}{no}.{ext}.json.tmp"));
+        longest.with_extension("").with_extension("")
+    };
+    let mut file = named("");
     let mut n = 2;
     while file.exists() {
-        file = named(&format!("-{n}")).with_extension("");
+        file = named(&format!("-{n}"));
         n += 1;
     }
     let (bytes, enc, _) = to_bytes(doc);
@@ -156,10 +172,10 @@ pub(crate) fn autosave_capped(
         key: key_of(doc, name),
         charset: Some(enc.charset),
     };
-    std::fs::write(&file, &bytes).map_err(|e| format!("บันทึกอัตโนมัติไม่สำเร็จ {e}"))?;
     let json = serde_json::to_vec_pretty(&item).map_err(|e| e.to_string())?;
-    std::fs::write(format!("{}.json", file.display()), json)
-        .map_err(|e| format!("บันทึกอัตโนมัติไม่สำเร็จ {e}"))?;
+    let notes = PathBuf::from(format!("{}.json", file.display()));
+    write_pair((&file, &bytes), (&notes, &json))
+        .map_err(|e| crate::app::drives::write_failed("บันทึกอัตโนมัติไม่สำเร็จ", &file, &e))?;
     prune(dir, &item, max_n, max_bytes);
     Ok(item)
 }
@@ -196,6 +212,46 @@ fn prune(dir: &Path, item: &AutoItem, max_n: usize, max_bytes: u64) {
     }
 }
 
+/// ฉบับที่ไฟดับก่อนเขียนไฟล์ .json ข้างกัน (ของรุ่นก่อนแก้ BUGS ข้อ 1534) · ตัวซับยังดี ขึ้นรายการด้วยชื่อไฟล์
+fn without_notes(file: &Path) -> Option<AutoItem> {
+    let kind = file.extension()?.to_str()?;
+    if !["srt", "ass", "ssa", "vtt"].contains(&kind)
+        || Path::new(&format!("{}.json", file.display())).is_file()
+    {
+        return None;
+    }
+    // ชื่อไฟล์ลงท้ายด้วยเวลาที่เขียน ชื่อซับ.20270102-101500
+    let stem = file.file_stem()?.to_str()?;
+    let (name, stamp) = stem.rsplit_once('.')?;
+    let d = |a: usize, b: usize| {
+        stamp
+            .get(a..b)
+            .filter(|x| x.bytes().all(|c| c.is_ascii_digit()))
+    };
+    let at = format!(
+        "{}-{}-{} {}:{}:{}",
+        d(0, 4)?,
+        d(4, 6)?,
+        d(6, 8)?,
+        d(9, 11)?,
+        d(11, 13)?,
+        d(13, 15)?
+    );
+    let made = std::fs::metadata(file).ok()?.modified().ok()?;
+    Some(AutoItem {
+        path: file.display().to_string(),
+        name: name.into(),
+        source: None,
+        at,
+        events: 0,
+        seq: made
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_micros() as u64),
+        key: format!("ใหม่:{name}"),
+        charset: None,
+    })
+}
+
 /// ฉบับบันทึกอัตโนมัติทั้งหมด ใหม่สุดก่อน · อ่านจากไฟล์ .json ข้างไฟล์ซับ
 pub fn list_autosaves(dir: &Path) -> Vec<AutoItem> {
     let mut out: Vec<AutoItem> = std::fs::read_dir(dir)
@@ -204,7 +260,7 @@ pub fn list_autosaves(dir: &Path) -> Vec<AutoItem> {
                 .filter_map(|e| {
                     let p = e.path();
                     if p.extension()?.to_str()? != "json" {
-                        return None;
+                        return without_notes(&p);
                     }
                     let item: AutoItem = serde_json::from_slice(&std::fs::read(&p).ok()?).ok()?;
                     // ไฟล์ซับอยู่ข้าง .json เสมอ ไม่เชื่อที่อยู่ที่จดไว้ โฟลเดอร์ของโปรแกรมเคยย้ายที่ (BUGS ข้อ 1526)
@@ -227,10 +283,13 @@ pub fn open_autosave(dir: &Path, path: &Path) -> Result<SubDoc, String> {
     if path.parent() != Some(dir) {
         return Err("เปิดได้เฉพาะไฟล์ในโฟลเดอร์บันทึกอัตโนมัติ".into());
     }
-    let item: AutoItem = serde_json::from_slice(
-        &std::fs::read(format!("{}.json", path.display())).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    let item: AutoItem = match without_notes(path) {
+        Some(item) => item,
+        None => serde_json::from_slice(
+            &std::fs::read(format!("{}.json", path.display())).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?,
+    };
     let bytes = std::fs::read(path).map_err(|e| format!("อ่านฉบับบันทึกอัตโนมัติไม่ได้ {e}"))?;
     let ext = path
         .extension()

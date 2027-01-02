@@ -14,6 +14,11 @@ pub fn seen(s: &str) -> usize {
     s.graphemes(true).count()
 }
 
+/// ตัวที่ต้องอยู่ติดคำหน้า ขึ้นต้นบรรทัดไม่ได้ (BUGS ข้อ 1534)
+const CLINGS: [char; 15] = [
+    'ๆ', 'ฯ', ')', ']', '”', '’', '»', '!', '?', '.', ',', ':', ';', '…', '%',
+];
+
 /// แบ่งข้อความหนึ่งบรรทัดเป็นสองบรรทัด · sep ตัวขึ้นบรรทัดของชนิดซับ (\N ของ ASS หรือขึ้นบรรทัดจริง)
 /// ไม่แตะบรรทัดที่สั้นกว่า max ตัว มีขึ้นบรรทัดอยู่แล้ว หรือมีแท็ก {…} <…> (ตำแหน่งตัดอาจไปตกกลางแท็ก)
 pub fn wrap_one(text: &str, engine: Option<ThaiEngine>, max: usize, sep: &str) -> String {
@@ -45,7 +50,7 @@ pub fn wrap_one(text: &str, engine: Option<ThaiEngine>, max: usize, sep: &str) -
         }
         let (a, z) = text.split_at(b);
         let (n1, n2) = (seen(a.trim_end()) as i64, seen(z.trim_start()) as i64);
-        if n1 == 0 || n2 == 0 {
+        if n1 == 0 || n2 == 0 || z.trim_start().starts_with(CLINGS) {
             continue;
         }
         // ห่างจากกึ่งกลางยิ่งน้อยยิ่งดี · บรรทัดบนยาวกว่าเสียคะแนนเพิ่มนิดหน่อย
@@ -74,8 +79,8 @@ pub fn thai_wrap(texts: Vec<String>, engine: &str, max: usize, sep: &str) -> Vec
 }
 
 /// คำไทยในข้อความที่ไม่อยู่ในรายการคำ ไม่ซ้ำ เรียงตามที่เจอ · ไม่เลือกตัวตัดคำคืนว่าง
-#[tauri::command]
 /// คำไทยที่ผู้ใช้เพิ่มไว้ (ไฟล์ th*_user.xml ทั้งคำและชื่อ) นับว่ารู้จัก (BUGS ข้อ 242.6)
+#[tauri::command]
 pub fn thai_check(app: tauri::AppHandle, text: &str, engine: &str) -> Vec<String> {
     let user = crate::ocr::ocrjob::Dirs::of(&app)
         .map(|d| crate::ocr::userdict::thai_entries(&d.user.join("dict")))

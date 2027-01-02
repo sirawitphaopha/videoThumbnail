@@ -36,10 +36,17 @@ fn xml_tags_split(doc: &str, tag: &str, section: &str) -> (Vec<String>, Vec<Stri
     )
 }
 
-fn read(p: &Path) -> Option<String> {
-    std::fs::read_to_string(p)
-        .ok()
-        .map(|s| s.trim_start_matches('\u{feff}').to_string())
+/// ไฟล์คำ · ไม่มีไฟล์ได้ None · มีแต่อ่านไม่ได้จดลงบันทึกการใช้งาน เดิมงานอ่านเหมือนไม่เคยเพิ่มคำ (BUGS ข้อ 1534)
+pub(crate) fn read(p: &Path) -> Option<String> {
+    match std::fs::read_to_string(p) {
+        Ok(s) => Some(s.trim_start_matches('\u{feff}').to_string()),
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                crate::app::actlog::note("อ่านไฟล์คำของ OCR ไม่ได้", &format!("{} {e}", p.display()));
+            }
+            None
+        }
+    }
 }
 
 /// รหัสภาษาสองตัวจากรหัสสามตัว · ตาม Iso639Dash2LanguageCode.GetTwoLetterCodeFromThreeLetterCode
@@ -239,6 +246,8 @@ pub struct WordLists {
     user_words: HashSet<String>,
     user_phrases: HashSet<String>,
     removed: HashSet<String>,
+    /// ใช้ในงานแล้วแต่ยังเขียนลงไฟล์ไม่ได้ กดเพิ่มซ้ำต้องลองเขียนอีก
+    unsaved: HashSet<String>,
     user_file: PathBuf,
 }
 
@@ -364,7 +373,7 @@ impl WordLists {
 
     /// เพิ่มชื่อ · ภาษาอังกฤษเพิ่มรูป s และ 's ให้ด้วย · ตาม AddName
     pub fn add_name(&mut self, w: &str) -> Result<bool, String> {
-        if w.is_empty() || self.names.names.contains(w) {
+        if w.is_empty() || self.names.names.contains(w) && !self.unsaved.contains(w) {
             return Ok(false);
         }
         self.names.names.insert(w.into());
@@ -383,32 +392,45 @@ impl WordLists {
         if w.contains(PERIOD_AND_DASH) {
             self.add_dashed(w);
         }
-        self.names.add(w)?;
-        Ok(true)
+        let saved = self.names.add(w);
+        self.remember(w, saved)
+    }
+
+    /// ผลเขียนไฟล์ของคำที่เพิ่งเพิ่ม · เขียนไม่ได้จำไว้ กดซ้ำจะได้ไม่ตอบว่ามีอยู่แล้วทั้งที่ไฟล์ไม่มี (BUGS ข้อ 1534)
+    fn remember(&mut self, w: &str, saved: Result<(), String>) -> Result<bool, String> {
+        if saved.is_ok() {
+            self.unsaved.remove(w);
+        } else {
+            self.unsaved.insert(w.into());
+        }
+        saved.map(|()| true)
     }
 
     /// เพิ่มคำลงพจนานุกรมของผู้ใช้ · ตาม AddUserWord
     pub fn add_user_word(&mut self, w: &str) -> Result<bool, String> {
         let w = normalize_user_word(w);
-        if w.is_empty() || self.user_words.contains(&w) {
+        if w.is_empty() || self.user_words.contains(&w) && !self.unsaved.contains(&w) {
             return Ok(false);
         }
+        // ใช้ในงานนี้เสมอ เขียนไฟล์ไม่ได้ผู้เรียกบอกบนจอ (ผู้ช่วยตรวจทาน R13)
+        self.removed.remove(&w);
+        if w.contains(' ') {
+            self.user_phrases.insert(w.clone());
+        } else {
+            self.user_words.insert(w.clone());
+        }
+        let saved = self.write_word(&w);
+        self.remember(&w, saved)
+    }
+
+    /// เขียนคำลงไฟล์ของผู้ใช้
+    fn write_word(&self, w: &str) -> Result<(), String> {
         let mut doc = crate::ocr::userdict::read_or_new(&self.user_file, "<words></words>")?
             .trim_start_matches('\u{feff}')
             .to_string();
-        insert_in(
-            &mut doc,
-            "words",
-            &format!("<word>{}</word>", xml_escape(&w)),
-        )?;
-        write_user(&self.user_file, &doc)?;
-        self.removed.remove(&w);
-        if w.contains(' ') {
-            self.user_phrases.insert(w);
-        } else {
-            self.user_words.insert(w);
-        }
-        Ok(true)
+        let item = format!("<word>{}</word>", xml_escape(w));
+        insert_in(&mut doc, "words", &item)?;
+        write_user(&self.user_file, &doc)
     }
 }
 

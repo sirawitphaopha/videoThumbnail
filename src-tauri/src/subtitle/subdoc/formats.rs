@@ -185,6 +185,8 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
     }
     let (mut styles, mut events) = (Vec::<Style>::new(), Vec::<Event>::new());
     let (mut s_anchor, mut e_anchor) = (false, false);
+    // ที่ต่อจากบรรทัด Format ของส่วนที่ยังไม่มีรายการ
+    let (mut s_empty, mut e_empty) = (None, None);
     let mut pending: Vec<Raw> = Vec::new();
     let mut section = String::new();
     let mut bad = 0;
@@ -251,9 +253,28 @@ pub(crate) fn parse_ass(lines: Vec<Raw>, kind: &str) -> ParsedAss {
             pending.push(r);
         } else {
             sk.push(line(&r));
+            if t.starts_with("Format:") {
+                let spot = if in_styles(&section) {
+                    &mut s_empty
+                } else {
+                    &mut e_empty
+                };
+                spot.get_or_insert(sk.len());
+            }
         }
     }
     sk.extend(pending.drain(..).map(|p| line(&p)));
+    // ส่วนที่มีแต่หัว บรรทัดที่เพิ่มทีหลังลงใต้หัวเดิม เดิมได้ส่วน [Events] สองส่วน (BUGS ข้อ 1534)
+    let mut spots = [
+        (s_empty.filter(|_| !s_anchor), Item::Styles),
+        (e_empty.filter(|_| !e_anchor), Item::Events),
+    ];
+    spots.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    for (at, item) in spots {
+        if let Some(at) = at {
+            sk.insert(at, item);
+        }
+    }
     (sk, sfmt, efmt, styles, events, bad)
 }
 

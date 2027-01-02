@@ -67,13 +67,15 @@ impl BBmp {
 
     /// กุญแจของภาพที่หน้าต่างประวัติใช้ · ตาม Key
     pub fn key(&self) -> String {
+        // จำนวนชิ้นอยู่ในกุญแจด้วย สอนภาพเดียวกันทั้งแบบชิ้นเดียวและหลายชิ้นแล้วลบตัวหนึ่ง ไม่ไปลบอีกตัว (BUGS ข้อ 1534)
         format!(
-            "{}|#|{}_{}x{}_{}",
+            "{}|#|{}_{}x{}_{}_{}",
             self.text.as_deref().unwrap_or(""),
             self.hash,
             self.w,
             self.h,
-            self.colored
+            self.colored,
+            self.expand
         )
     }
 
@@ -120,12 +122,9 @@ impl BBmp {
         // ความยาวเก็บหนึ่งไบต์ ข้อความยาวเกิน 255 ไบต์ตัดที่ขอบอักษร · เดิมความยาววนรอบ ภาพหลังจากนั้นเพี้ยนทั้งไฟล์ (ผู้ช่วยตรวจทาน R12)
         match &self.text {
             Some(t) => {
-                let mut n = t.len().min(255);
-                while !t.is_char_boundary(n) {
-                    n -= 1;
-                }
-                out.push(n as u8);
-                out.extend_from_slice(&t.as_bytes()[..n]);
+                let t = crate::ocr::short_text(t);
+                out.push(t.len() as u8);
+                out.extend_from_slice(t.as_bytes());
             }
             None => out.push(0),
         }

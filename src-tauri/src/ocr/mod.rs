@@ -28,3 +28,12 @@ pub mod suspect;
 pub mod tesseract;
 pub mod thaiseg;
 pub mod userdict;
+
+/// ข้อความของตัวหนึ่งในไฟล์ฐาน เก็บความยาวหนึ่งไบต์ · ยาวเกิน 255 ไบต์ตัดที่ขอบอักษร ไม่ผ่ากลางตัวไทย
+/// ใช้ทั้งฐาน nOCR และ Binary OCR (ผู้ช่วยตรวจทาน R12 · BUGS ข้อ 1534)
+pub(crate) fn short_text(text: &str) -> &str {
+    &text[..text.floor_char_boundary(255)]
+}
+
+#[cfg(test)]
+mod short_text_tests;

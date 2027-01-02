@@ -658,3 +658,41 @@ fn skipped_words_belong_to_one_film() {
     let mine = &s.fix.as_ref().unwrap().1.mine;
     assert!(mine.skip.is_empty() && mine.change_all.is_empty());
 }
+
+/// บันทึกฐานไม่ได้ งานต้องกลับไปใช้ของในไฟล์ ประวัติไม่หาย (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 68)
+#[test]
+fn a_base_that_was_not_saved_is_not_used() {
+    let d = dirs("unsaved");
+    let (_, file) = db_paths(&d, "nocr", "ลอง");
+    let mut s = Session::with_items(vec![]);
+    let letter = NChar {
+        text: "a".into(),
+        width: 4,
+        height: 4,
+        ..Default::default()
+    };
+    let mut db = NOcrDb::empty(&file);
+    db.add(letter.clone()).unwrap();
+    store_nocr(&db).unwrap();
+    s.nocr = Some(("ลอง".into(), load_nocr(&d, "nocr", "ลอง").unwrap()));
+    let held = s.nocr.as_ref().unwrap().1.chars[0].clone();
+    s.history.push(Taught {
+        index: 0,
+        engine: "nocr".into(),
+        db: "ลอง".into(),
+        text: "a".into(),
+        italic: false,
+        pieces: 1,
+        png: String::new(),
+        at: 0,
+        key: HistKey::N(held),
+    });
+    let grip = crate::app::testkit::hold_shut(&file);
+    assert!(history_update(&mut s, 0, "b", false).is_err());
+    drop(grip);
+    assert!(s.nocr.is_none(), "ฐานที่แก้แล้วแต่ไม่ได้บันทึกต้องถูกทิ้ง");
+    s.nocr = Some(("ลอง".into(), load_nocr(&d, "nocr", "ลอง").unwrap()));
+    assert_eq!(s.nocr.as_ref().unwrap().1.chars[0].text, "a");
+    history_update(&mut s, 0, "b", false).unwrap();
+    assert_eq!(s.history[0].text, "b");
+}

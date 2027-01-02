@@ -36,3 +36,27 @@ fn english_lists_load() {
     assert!(load_abbreviations(&dir, "en_US").contains("mr."));
     assert!(load_split_list(&dir, "eng", &w.all_names()).len() > 1000);
 }
+
+/// เขียนไฟล์ไม่ได้ ใช้ในงานได้เลย แล้วกดเพิ่มซ้ำต้องลองเขียนอีก ไม่ตอบว่ามีแล้ว (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 69)
+#[test]
+fn a_word_that_was_not_written_is_tried_again() {
+    let t = crate::app::testkit::TempDir::new("dict-retry");
+    let (bundled, user) = (t.path().join("a"), t.path().join("b"));
+    std::fs::create_dir_all(&user).unwrap();
+    let mut w = WordLists::load(&bundled, &user, "en_US");
+    let (words, names) = (user.join("en_US_user.xml"), w.names.user_file.clone());
+    for f in [&words, &names] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, "<names></names><words></words>").unwrap();
+    }
+    let grips = [&words, &names].map(|f| crate::app::testkit::hold_shut(f));
+    assert!(w.add_user_word("zorbix").is_err());
+    assert!(w.user_words.contains("zorbix"), "ใช้ในงานนี้แล้ว");
+    assert!(w.add_name("Zorbina").is_err());
+    drop(grips);
+    assert_eq!(w.add_user_word("zorbix"), Ok(true));
+    assert_eq!(w.add_user_word("zorbix"), Ok(false));
+    assert_eq!(w.add_name("Zorbina"), Ok(true));
+    assert!(std::fs::read_to_string(&words).unwrap().contains("zorbix"));
+    assert!(std::fs::read_to_string(&names).unwrap().contains("Zorbina"));
+}

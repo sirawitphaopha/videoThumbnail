@@ -20,31 +20,36 @@ fn time(s: &str) -> Option<f64> {
     Some(h * 3600.0 + m * 60.0 + sec)
 }
 
-/// เอาแท็กออก <i> </font> {\an8} · \N \n เป็นขึ้นบรรทัด \h เป็นเว้นวรรค
-fn clean(t: &str) -> String {
-    let mut out = String::new();
-    let mut depth_angle = false;
-    let mut depth_brace = false;
-    let t = t
-        .replace("\\N", "\n")
-        .replace("\\n", "\n")
-        .replace("\\h", " ");
-    for c in t.chars() {
-        match c {
-            '<' if !depth_brace => depth_angle = true,
-            '>' if depth_angle => depth_angle = false,
-            '{' => depth_brace = true,
-            '}' if depth_brace => depth_brace = false,
-            _ if !depth_angle && !depth_brace => out.push(c),
-            _ => {}
-        }
-    }
-    out.lines()
+/// ข้อความที่คนอ่าน ไม่มีแท็ก {\an8} <i> </font> ไม่มีโค้ดรูปวาด (\p1) · \N \n เป็นขึ้นบรรทัด \h เป็นเว้นวรรค
+/// ส่วนปีกกาใช้ตัวเดียวกับตัวแปลงชนิดซับ เดิมป้ายวาดของอนิเมะขึ้นเป็นตัวเลขเต็มรายการ (BUGS ข้อ 1534)
+pub(crate) fn clean(t: &str) -> String {
+    let text = crate::subtitle::subdoc::bare(&crate::subtitle::subdoc::ass_to_srt_text(t));
+    without_angles(&text)
+        .lines()
         .map(str::trim_end)
         .collect::<Vec<_>>()
         .join("\n")
         .trim()
         .to_string()
+}
+
+/// ตัดแท็กแบบ <font color=…> · < ที่ไม่ได้ตามด้วยชื่อแท็ก หรือไม่มีตัวปิด เป็นข้อความธรรมดา เช่น 1 < 2
+fn without_angles(t: &str) -> String {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some((head, tail)) = rest.split_once('<') {
+        out.push_str(head);
+        let named = tail.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/');
+        match tail.split_once('>').filter(|_| named) {
+            Some((_, after)) => rest = after,
+            None => {
+                out.push('<');
+                rest = tail;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 pub fn kind_of(raw: &str, ext: &str) -> &'static str {

@@ -63,7 +63,7 @@ export default function SimgGrid({ v, close }: { v: SimgPages; close: ReactNode 
             <Phr>กำลังถอดซับรูปเป็นภาพ ครั้งแรกต้องอ่านทั้งไฟล์ หนังยาวจึงใช้เวลาสักครู่ แต่ครั้งต่อไปจะเปิดได้ทันที</Phr>
           ) : total ? (
             <>
-              {`ภาพที่ ${start + 1}–${Math.min(total, start + per)} จาก ${total.toLocaleString("en-US")} ภาพ ${data.broken ? `อ่านจากไฟล์ไม่ได้อีก ${data.broken.toLocaleString("en-US")} ภาพ ` : ""}กดภาพเพื่อดูเต็ม`}{" "}
+              {`ภาพที่ ${start + 1}–${Math.min(total, start + per)} จาก ${total.toLocaleString("en-US")} ภาพ ${data.broken ? `อ่านจากไฟล์ไม่ได้อีก ${data.broken.toLocaleString("en-US")} ภาพ ` : ""}${data.cut ? "ไฟล์ซับขาดท้าย หลังภาพสุดท้ายอาจยังมีอีก " : ""}กดภาพเพื่อดูเต็ม`}{" "}
               <InfoTip title="ดูซับรูป" tip={SIMG_TIP} />
             </>
           ) : (

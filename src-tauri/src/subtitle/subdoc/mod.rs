@@ -164,13 +164,14 @@ pub async fn subdoc_open(
             .flatten()
             .and_then(|raw| crate::subtitle::subs::note_for(&tools, &p, &raw))
             .unwrap_or_default();
-        let plain = !in_movie && matches!(hint.as_str(), "srt" | "ass" | "ssa" | "vtt" | "txt");
+        // .smi .ttml .sbv เป็นไฟล์ซับเหมือนกัน แค่ต้องบันทึกเป็นไฟล์ใหม่ (save กันทับไว้แล้ว)
+        // เดิมติดธงว่าอยู่ในหนัง กดบันทึกแล้วได้หน้าต่างใส่กลับเข้าหนัง (BUGS ข้อ 1534)
         doc.source = Some(Source {
             path,
-            in_movie: !plain,
+            in_movie,
             size,
             mtime,
-            tid: (!plain).then_some(tid),
+            tid: in_movie.then_some(tid),
         });
         Ok(doc)
     })

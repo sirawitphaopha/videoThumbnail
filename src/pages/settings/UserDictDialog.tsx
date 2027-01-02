@@ -35,7 +35,7 @@ export default function UserDictDialog({
               ["en_US_user.xml", "en_US"],
             ]
               .filter(([f]) => !l.some((x) => x.file === f))
-              .map(([file, lang]): UserDictFile => ({ file, lang, kind: "words", entries: [] })),
+              .map(([file, lang]): UserDictFile => ({ file, lang, kind: "words", entries: [], error: null })),
           ].sort((a, b) => a.file.localeCompare(b.file)),
         ),
       () => setFiles("bad"),
@@ -84,10 +84,15 @@ export default function UserDictDialog({
                   {kindName(f)} ภาษา {f.lang}
                 </b>
                 <span className="small">
-                  {f.file} มี {f.entries.length.toLocaleString("en-US")} รายการ
+                  {f.file} {f.error ? "" : `มี ${f.entries.length.toLocaleString("en-US")} รายการ`}
                 </span>
               </div>
-              <div className="udwords">
+              {f.error && (
+                <div className="toolbad" role="alert" data-udict-bad>
+                  อ่านไฟล์นี้ไม่ได้ คำเดิมยังอยู่ในไฟล์ ปิดโปรแกรมที่เปิดไฟล์นี้อยู่แล้วเปิดหน้าต่างนี้ใหม่ ({f.error})
+                </div>
+              )}
+              <div className="udwords" hidden={!!f.error}>
                 {f.entries.map((w) =>
                   edit && edit.file === f.file && edit.from === w ? (
                     <span key={w} className="udword on">

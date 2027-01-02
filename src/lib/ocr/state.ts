@@ -40,6 +40,8 @@ export type OcrJob = {
   total: number;
   /** ภาพในไฟล์ซับที่เสียจนถอดไม่ได้ ไม่อยู่ใน rows */
   broken: number;
+  /** ไฟล์ซับขาดท้าย ภาพหลังจากที่เห็นอ่านไม่ได้ */
+  cut: boolean;
   /** ผลที่ทำค้างไว้ถูกนำกลับมาตอนเปิด กี่ภาพ เก็บไว้เมื่อไหร่ (keep.ts) */
   restored: { n: number; at: number } | null;
   opening: boolean;
@@ -139,6 +141,7 @@ export let j: OcrJob = {
   rows: [],
   total: 0,
   broken: 0,
+  cut: false,
   restored: null,
   opening: false,
   openPercent: 0,

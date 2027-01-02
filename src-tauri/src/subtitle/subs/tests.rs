@@ -701,3 +701,98 @@ fn a_cropped_pgs_object_shows_only_its_part() {
     assert_eq!(shown(Some([3, 1, 50, 50])), Some(((1, 1), 100)));
     assert_eq!(shown(Some([9, 0, 2, 2])), None);
 }
+
+/// ป้ายวาดของอนิเมะไม่ขึ้นเป็นตัวเลข · เครื่องหมายน้อยกว่าไม่กินข้อความ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 55)
+#[test]
+fn drawings_and_less_than_signs_read_right() {
+    for (raw, want) in [
+        (r"{\an7\p1}m 0 0 l 100 0{\p0}ป้าย", "ป้าย"),
+        (r"{\p1}m 0 0 l 100 0", ""),
+        ("1 < 2 ใช่ไหม", "1 < 2 ใช่ไหม"),
+        ("1 < 2 และ 3 > 2", "1 < 2 และ 3 > 2"),
+        ("<i>เอียง</i> <font color=\"#fff\">ขาว</font>", "เอียง ขาว"),
+        ("{ไม่มีตัวปิด", "{ไม่มีตัวปิด"),
+        (r"บน\Nล่าง\hห่าง", "บน\nล่าง ห่าง"),
+    ] {
+        assert_eq!(clean(raw), want, "{raw}");
+    }
+}
+
+/// ชุดแสดงหนึ่งชุดของ PGS มีภาพหนึ่งภาพ หรือเป็นชุดที่ซับหาย
+fn pgs_set(at: u32, size: Option<(u16, u16)>) -> Vec<u8> {
+    let mut out = vec![];
+    let mut seg = |kind: u8, body: &[u8]| {
+        out.extend(b"PG");
+        out.extend((at * 90).to_be_bytes());
+        out.extend([0; 4]);
+        out.push(kind);
+        out.extend((body.len() as u16).to_be_bytes());
+        out.extend(body);
+    };
+    let mut pcs = vec![7, 128, 4, 56, 0x10, 0, 0, 0x80, 0, 0];
+    pcs.push(u8::from(size.is_some()));
+    if size.is_some() {
+        pcs.extend([0, 1, 0, 0, 0, 10, 0, 20]);
+    }
+    seg(0x16, &pcs);
+    if let Some((w, h)) = size {
+        seg(0x14, &[0, 0, 1, 235, 128, 128, 255]);
+        let mut ods = vec![0, 1, 0, 0xC0, 0, 0, 0];
+        ods.extend(w.to_be_bytes());
+        ods.extend(h.to_be_bytes());
+        for _ in 0..h {
+            ods.extend([0, 0x80 | w as u8, 1, 0, 0]);
+        }
+        seg(0x15, &ods);
+    }
+    seg(0x80, &[]);
+    out
+}
+
+/// อ่านทีละภาพได้เท่ากับอ่านทั้งหมด · ไฟล์ขาดท้ายต้องรู้ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 56 57)
+#[test]
+fn a_sup_cut_short_is_told_apart_from_a_whole_one() {
+    let mut whole = vec![];
+    for k in 0..5u32 {
+        whole.extend(pgs_set(k * 2000, Some((20 + k as u16, 6))));
+        whole.extend(pgs_set(k * 2000 + 1000, None));
+    }
+    let times = |data: &[u8]| {
+        let mut got = vec![];
+        let ok = read_sup(data, &mut |s| got.push((s.start, s.end, s.img.width())));
+        (ok, got)
+    };
+    let (ok, got) = times(&whole);
+    assert!(ok);
+    assert_eq!(got.len(), 5);
+    assert_eq!(got[4], (8.0, Some(9.0), 24));
+    assert_eq!(parse_sup(&whole).len(), 5);
+    let mut padded = whole.clone();
+    padded.extend([0; 64]);
+    assert!(times(&padded).0, "ศูนย์ท้ายไฟล์ไม่ใช่ขาด");
+    // ขาดตรงรอยต่อของท่อน และขาดกลางท่อน
+    for cut in [50, 45] {
+        let (ok, got) = times(&whole[..whole.len() - cut]);
+        assert!(!ok && got.len() >= 4, "{cut} {got:?}");
+    }
+}
+
+/// เปิดไฟล์ .sup ที่ขาดท้ายแล้วจดไว้ · ลบภาพไปหนึ่งไฟล์ เปิดใหม่ต้องถอดใหม่ให้ครบ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 56)
+#[test]
+fn missing_picture_files_are_made_again() {
+    let t = crate::app::testkit::TempDir::new("sup-again");
+    let sup = t.path().join("a.sup");
+    let mut data = vec![];
+    for k in 0..3u32 {
+        data.extend(pgs_set(k * 2000, Some((20, 6))));
+        data.extend(pgs_set(k * 2000 + 1000, None));
+    }
+    std::fs::write(&sup, &data[..data.len() - 5]).unwrap();
+    let work = t.path().join("work");
+    let open = || images_with(&tools(), &work, &sup, 0, &|_| {}).unwrap();
+    let first = open();
+    assert_eq!(first.len(), 3);
+    assert!(cut_of(&work, &sup, 0));
+    std::fs::remove_file(&first[1].file).unwrap();
+    assert!(open().iter().all(|i| i.file.is_file()));
+}

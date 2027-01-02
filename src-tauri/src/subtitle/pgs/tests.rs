@@ -1299,3 +1299,31 @@ fn outside_tools_never_write_the_real_name() {
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "one");
     assert!(!tmp.exists());
 }
+
+/// โปรแกรมที่พิมพ์ข้อความยาวกว่าท่อต้องจบได้ ไม่ต่างคนต่างรอ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 48)
+#[test]
+fn a_tool_that_talks_a_lot_still_ends() {
+    use std::os::windows::process::CommandExt;
+    let line = "x".repeat(200);
+    let mut child = std::process::Command::new("cmd")
+        .raw_arg(format!("/d /c for /L %i in (1,1,1500) do @echo {line}"))
+        .creation_flags(0x0800_0000)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let began = std::time::Instant::now();
+    let (ok, said) = hear_out(&mut child, &|| began.elapsed().as_secs() > 30).unwrap();
+    assert!(ok);
+    assert_eq!(said.lines().count(), 1500);
+}
+
+/// ได้ศูนย์ภาพไม่ใช่สำเร็จ และไม่เหลือไฟล์เปล่า (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 48)
+#[test]
+fn a_file_with_no_pictures_is_not_a_result() {
+    let t = crate::app::testkit::TempDir::new("pgs-none");
+    let tmp = t.path().join("a.1.partial.sup");
+    std::fs::write(&tmp, b"").unwrap();
+    assert!(has_pictures(3, &tmp).is_ok() && tmp.exists());
+    assert!(has_pictures(0, &tmp).is_err() && !tmp.exists());
+}

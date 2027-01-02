@@ -12,6 +12,7 @@
 
 use crate::app::lock::LockExt;
 use image::RgbaImage;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -93,7 +94,8 @@ pub struct NOcrDb {
 
 #[derive(Hash, PartialEq, Eq)]
 struct CacheKey {
-    px: Vec<u8>,
+    /// SHA-256 ของจุดสีทั้งภาพ 32 ไบต์ไม่ว่าภาพใหญ่แค่ไหน เดิมเก็บภาพทั้งภาพ ซับ 4K กินได้ราว 200 MB (BUGS ข้อ 1534)
+    px: [u8; 32],
     w: u32,
     top: i32,
     max: i32,
@@ -152,7 +154,7 @@ impl NOcrDb {
         let item = &list[idx];
         let bmp = item.bmp.as_ref()?;
         let key = CacheKey {
-            px: bmp.as_raw().clone(),
+            px: Sha256::digest(bmp.as_raw()).into(),
             w: bmp.width(),
             top,
             max: max_wrong,

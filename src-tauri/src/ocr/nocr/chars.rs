@@ -213,8 +213,8 @@ impl NChar {
 
     /// เขียนตัวอักษรลงไฟล์ · ค่าทุกค่าไม่เกินหนึ่งไบต์ใช้แบบสั้น ไม่งั้นแบบสองไบต์ · ตาม Save
     pub fn write(&self, out: &mut Vec<u8>) {
-        let text = self.text.as_bytes();
-        let tlen = text.len().min(255);
+        let text = crate::ocr::short_text(&self.text).as_bytes();
+        let tlen = text.len();
         if self.all_byte() {
             out.push(
                 0b0001_0000
@@ -227,7 +227,7 @@ impl NChar {
                 self.margin_top as u8,
                 tlen as u8,
             ]);
-            out.extend(&text[..tlen]);
+            out.extend(text);
             for l in [&self.fg, &self.bg] {
                 out.push(l.len() as u8);
                 for p in l {
@@ -249,7 +249,7 @@ impl NChar {
             w16(out, self.height);
             w16(out, self.margin_top);
             out.push(tlen as u8);
-            out.extend(&text[..tlen]);
+            out.extend(text);
             for l in [&self.fg, &self.bg] {
                 w16(out, l.len() as i32);
                 for p in l {

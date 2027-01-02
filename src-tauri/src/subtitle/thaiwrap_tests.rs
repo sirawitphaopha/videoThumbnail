@@ -127,3 +127,18 @@ fn a_short_name_does_not_break_other_words() {
         assert!(both.is_empty(), "{e} {both:?}");
     }
 }
+
+/// บรรทัดล่างต้องไม่ขึ้นต้นด้วยไม้ยมกหรือเครื่องหมายปิด (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 51)
+#[test]
+fn the_second_line_never_starts_with_a_clinging_mark() {
+    for text in [
+        "เขาวิ่งเร็วมาก ๆ ไปที่ตลาด",
+        "นายกเทศมนตรีนคร ฯ มาแล้วจ้า",
+        "เธอพูดว่าไปเถอะ ! แล้วก็ไป",
+    ] {
+        let out = wrap_one(text, None, 10, "\\N");
+        let (_, low) = out.split_once("\\N").expect(text);
+        assert!(!low.starts_with(CLINGS), "{out}");
+    }
+    assert_eq!(wrap_one("กกกกกกกกกกกก ๆ", None, 10, "|"), "กกกกกกกกกกกก ๆ");
+}

@@ -158,20 +158,8 @@ pub fn convert(
                 .map(|e| e.path())
                 .ok_or("ไม่มีไฟล์ xml ในผล")?;
             let s = std::fs::read_to_string(&xml).map_err(|e| e.to_string())?;
-            let fmt = |k: &str| {
-                s.split(&format!("{k}=\""))
-                    .nth(1)
-                    .and_then(|r| r.split('"').next())
-                    .unwrap_or("")
-                    .to_string()
-            };
-            let vf = fmt("VideoFormat");
-            let h: u32 = vf.trim_end_matches(['p', 'i']).parse().unwrap_or(0);
-            (
-                s.matches("<Event").count(),
-                if h > 0 { h * 16 / 9 } else { 0 },
-                h,
-            )
+            let ((w, h), events) = parse_bdn(&s);
+            (events.len(), w, h)
         }
     };
     if images == 0 {

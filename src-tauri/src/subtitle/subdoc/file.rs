@@ -47,6 +47,15 @@ pub fn backup_name(target: &Path) -> PathBuf {
         .unwrap_or_else(|| long_path::beside(target, ".bak"))
 }
 
+/// ชนิดไฟล์ที่หน้าแก้ซับเขียนเองได้ นอกนั้นแปลงตอนเปิด เขียนทับแล้วเนื้อไม่ตรงนามสกุล
+fn written_here(file: &Path) -> bool {
+    file.extension().is_some_and(|e| {
+        ["srt", "ass", "ssa", "vtt", "txt"]
+            .iter()
+            .any(|k| e.eq_ignore_ascii_case(k))
+    })
+}
+
 /// บันทึก · mode "replace" เขียนทับไฟล์ที่เปิดอยู่ (ไฟล์เดิมลงถังขยะ) · "new" ไฟล์ใหม่ห้ามมีอยู่แล้ว (ตอบ "exists")
 /// ก่อนเขียนทับเช็กว่าไฟล์ไม่ได้ถูกแก้จากที่อื่นหลังเปิด (ตอบ "changed") เว้นแต่ force
 pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Saved, String> {
@@ -59,6 +68,9 @@ pub fn save(doc: &SubDoc, target: &Path, mode: &str, force: bool) -> Result<Save
             .ok_or("ซับนี้อยู่ในไฟล์หนัง บันทึกทับไม่ได้ ต้องบันทึกเป็นไฟล์ใหม่")?;
         if Path::new(&src.path) != target {
             return Err("บันทึกทับได้เฉพาะไฟล์ที่เปิดอยู่".into());
+        }
+        if !written_here(target) {
+            return Err("ซับชนิดนี้เปิดดูได้อย่างเดียว ต้องบันทึกเป็นไฟล์ใหม่ชนิดอื่น".into());
         }
         if !target.exists() {
             return Err("missing".into());

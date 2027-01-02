@@ -1,6 +1,11 @@
 //! เทสของ userdict.rs (BUGS ข้อ 242.2)
 use super::*;
 
+/// เพิ่มคำอย่างเดียว แบบที่หน้าจอส่ง from ว่างมา
+fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
+    set_in(dir, file, "", entry)
+}
+
 #[test]
 fn add_list_edit_remove_round_trip() {
     let dir = std::env::temp_dir().join(format!("ชั้นหนัง-userdict-{}", std::process::id()));
@@ -148,4 +153,35 @@ fn word_commands_do_not_freeze_the_window() {
         let src = src.replace('\r', "");
         assert!(!src.contains("#[tauri::command]\npub fn "));
     }
+}
+
+/// แก้คำแล้วขั้นใส่คำใหม่ล้ม คำเดิมต้องยังอยู่ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 69)
+#[test]
+fn an_edit_that_fails_keeps_the_old_word() {
+    let t = crate::app::testkit::TempDir::new("dict-edit");
+    let file = "th_TH_user.xml";
+    add_in(t.path(), file, "เดิม").unwrap();
+    assert!(set_in(t.path(), file, "เดิม", "  ").is_err());
+    let words = || list_in(t.path()).remove(0).entries;
+    assert_eq!(words(), ["เดิม"]);
+    set_in(t.path(), file, "เดิม", "ใหม่").unwrap();
+    assert_eq!(words(), ["ใหม่"]);
+    // ไฟล์ผิดรูปแบบ ไม่มีที่ใส่คำใหม่ คำเดิมต้องไม่ถูกลบ
+    let p = t.path().join("en_US_user.xml");
+    std::fs::write(&p, "<w><word>old</word></w>").unwrap();
+    assert!(set_in(t.path(), "en_US_user.xml", "old", "new").is_err());
+    assert!(std::fs::read_to_string(&p).unwrap().contains("old"));
+}
+
+/// ไฟล์ที่อ่านไม่ได้ต้องขึ้นรายการพร้อมเหตุ ไม่ใช่หายไป (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 72)
+#[test]
+fn an_unreadable_dictionary_says_so() {
+    let t = crate::app::testkit::TempDir::new("dict-held");
+    add_in(t.path(), "th_TH_user.xml", "คำ").unwrap();
+    assert_eq!(list_in(t.path())[0].error, None);
+    let grip = crate::app::testkit::hold_shut(&t.path().join("th_TH_user.xml"));
+    let list = list_in(t.path());
+    drop(grip);
+    assert_eq!(list.len(), 1);
+    assert!(list[0].error.is_some() && list[0].entries.is_empty());
 }

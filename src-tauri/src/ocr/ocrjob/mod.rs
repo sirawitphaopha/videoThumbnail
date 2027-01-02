@@ -315,16 +315,48 @@ pub fn ocr_db_delete(app: tauri::AppHandle, kind: &str, name: &str) -> Result<()
 /// ฐานที่โหลดค้างในงานนี้ปิดทิ้ง ให้อ่านครั้งต่อไปโหลดจากไฟล์ใหม่ (หลังลบ เปลี่ยนชื่อ แก้ฐานจากหน้าต่างอื่น)
 pub(crate) fn forget_db(kind: &str, name: &str) {
     if let Some(s) = session().as_mut() {
-        if s.nocr.as_ref().is_some_and(|x| x.0 == name) && kind == "nocr" {
-            s.nocr = None;
-        }
-        if s.bin.as_ref().is_some_and(|x| x.0 == name) && kind == "binary" {
-            s.bin = None;
-        }
-        if s.own.as_ref().is_some_and(|x| x.0 == name) && kind == "own" {
-            s.own = None;
+        s.forget(kind, name);
+    }
+}
+
+impl Session {
+    /// ทิ้งฐานที่โหลดอยู่ รอบหน้าโหลดจากไฟล์ใหม่
+    fn forget(&mut self, kind: &str, name: &str) {
+        let same = |loaded: Option<&String>| loaded.is_some_and(|n| n == name);
+        match kind {
+            "nocr" if same(self.nocr.as_ref().map(|x| &x.0)) => self.nocr = None,
+            "binary" if same(self.bin.as_ref().map(|x| &x.0)) => self.bin = None,
+            "own" if same(self.own.as_ref().map(|x| &x.0)) => self.own = None,
+            _ => {}
         }
     }
+
+    /// ผลบันทึกฐานที่เพิ่งแก้ในงาน · บันทึกไม่ได้ทิ้งฐานที่แก้แล้ว รอบหน้าโหลดของเดิมจากไฟล์
+    /// เดิมจอบอกว่าไม่สำเร็จแต่งานใช้ค่าใหม่ไปแล้ว และรายการในประวัติหายเพราะหาตัวเดิมไม่เจอ (BUGS ข้อ 1534)
+    fn kept(&mut self, kind: &str, name: &str, saved: Result<(), String>) -> Result<(), String> {
+        if saved.is_err() {
+            self.forget(kind, name);
+        }
+        saved
+    }
+
+    /// แบบเดียวกับ kept ของฐานเส้นที่โหลดอยู่ตอนนี้ (nOCR หรือตัวสอนเอง)
+    fn kept_loaded(&mut self, kind: &str, saved: Result<(), String>) -> Result<(), String> {
+        let loaded = if kind == "own" { &self.own } else { &self.nocr };
+        let name = loaded.as_ref().map(|x| x.0.clone()).unwrap_or_default();
+        self.kept(kind, &name, saved)
+    }
+}
+
+/// เขียนฐานลงไฟล์ของผู้ใช้
+fn store_nocr(db: &NOcrDb) -> Result<(), String> {
+    ensure_parent(&db.file)?;
+    db.save()
+}
+
+fn store_bin(db: &BinDb) -> Result<(), String> {
+    ensure_parent(&db.file)?;
+    db.save()
 }
 
 /// คัดลอกภาพซับลงคลิปบอร์ด (dest copy) หรือบันทึกเป็น PNG ที่ path (dest save) · ปุ่มคัดลอกภาพ บันทึกภาพ ของ Subtitle Edit

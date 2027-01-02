@@ -37,16 +37,17 @@ pub fn parse_hocr(html: &str) -> TessOut {
     let mut confs: Vec<f32> = vec![];
     let find =
         |s: &str, pat: &str, from: usize| s.get(from..).and_then(|t| t.find(pat)).map(|i| i + from);
-    let line_pat = "<span class='ocr_line'";
+    // บรรทัดมีสี่ชนิด บรรทัดปกติ หัวเรื่อง คำบรรยายภาพ ข้อความลอย · เดิมรู้จักสองชนิดแรก ชนิดอื่นถูกข้ามหรือต่อกับบรรทัดก่อน (BUGS ข้อ 1534)
+    let next_line = |from: usize| {
+        ["ocr_line", "ocr_header", "ocr_caption", "ocr_textfloat"]
+            .iter()
+            .filter_map(|class| find(html, &format!("<span class='{class}'"), from))
+            .min()
+    };
     let word_pat = "<span class='ocrx_word'";
-    let mut line = find(html, line_pat, 0);
-    if let Some(h) = find(html, "<span class='ocr_header'", 0)
-        && line.is_none_or(|l| h < l)
-    {
-        line = Some(h);
-    }
+    let mut line = next_line(0);
     while let Some(ls) = line {
-        let max = find(html, line_pat, ls + 1).unwrap_or(html.len());
+        let max = next_line(ls + 1).unwrap_or(html.len());
         let mut ws = find(html, word_pat, ls);
         while let Some(w) = ws.filter(|w| *w <= max) {
             if let Some(gt) = find(html, ">", w + 1) {
@@ -76,7 +77,7 @@ pub fn parse_hocr(html: &str) -> TessOut {
             ws = find(html, word_pat, w + 1);
         }
         sb.push('\n');
-        line = find(html, line_pat, ls + 1);
+        line = next_line(ls + 1);
     }
     let mut t = sb
         .replace("<em>", "<i>")

@@ -638,3 +638,19 @@ fn pulling_from_a_film_can_be_stopped() {
     let why = input_file(&tools(), t.path(), &r, &|| true).err();
     assert_eq!(why.as_deref(), Some("stopped"));
 }
+
+/// จอของแผ่นดีวีดีกว้าง 720 ไม่ใช่ 16 : 9 ของความสูง (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 66)
+#[test]
+fn screen_size_comes_from_the_format_table() {
+    for (format, size) in [
+        ("480p", (720, 480)),
+        ("576i", (720, 576)),
+        ("1440x1080", (1440, 1080)),
+    ] {
+        let xml =
+            format!(r#"<BDN><Description><Format VideoFormat="{format}"/></Description></BDN>"#);
+        assert_eq!(parse_bdn(&xml).0, size);
+    }
+    let src = include_str!("mod.rs");
+    assert!(src.contains("parse_bdn(&s)") && !src.contains("* 16 / 9"));
+}

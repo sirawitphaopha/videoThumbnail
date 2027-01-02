@@ -74,6 +74,15 @@ pub(super) fn half_made(target: &Path) -> Result<(PathBuf, crate::app::inflight:
     Ok((tmp, tracked))
 }
 
+/// ไฟล์ที่ไม่มีภาพสักภาพไม่ใช่ผลสำเร็จ ลบทิ้งแล้วบอกเหตุ · ทุกตัวสร้างใช้ตัวนี้
+pub(super) fn has_pictures(images: usize, tmp: &Path) -> Result<(), String> {
+    if images > 0 {
+        return Ok(());
+    }
+    let _ = std::fs::remove_file(tmp);
+    Err("ซับนี้ไม่มีบรรทัดที่ขึ้นบนภาพ จึงไม่มีภาพให้ส่งออก".into())
+}
+
 /// ทำเสร็จแล้วย้ายเข้าชื่อจริง ไม่ทับไฟล์ที่มีอยู่
 pub(super) fn settle(
     tmp: &Path,

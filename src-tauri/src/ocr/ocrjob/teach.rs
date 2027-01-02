@@ -73,9 +73,9 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
                         .ok_or("สร้างภาพตัวอักษรไม่ได้")?;
                     let key = b.key();
                     db.add(b)?;
-                    ensure_parent(&db.file)?;
-                    db.save()?;
-                    (name.clone(), HistKey::B(key))
+                    let (name, saved) = (name.clone(), store_bin(db));
+                    s.kept("binary", &name, saved)?;
+                    (name, HistKey::B(key))
                 }
                 "own" => {
                     let (name, db) = s.own.as_mut().ok_or("ยังไม่ได้โหลดฐานของตัวสอนเอง")?;
@@ -101,18 +101,18 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
                         db.chars.first()
                     }
                     .cloned();
-                    ensure_parent(&db.file)?;
-                    db.save()?;
-                    (name.clone(), added.map(HistKey::N).unwrap_or_default())
+                    let (name, saved) = (name.clone(), store_nocr(db));
+                    s.kept("own", &name, saved)?;
+                    (name, added.map(HistKey::N).unwrap_or_default())
                 }
                 _ => {
                     let (name, db) = s.nocr.as_mut().ok_or("ยังไม่ได้โหลดฐาน nOCR")?;
                     let c = nocr_char(&p, n, (&text, italic), lines.as_ref(), cfg, rng)
                         .ok_or("สร้างตัวอักษรไม่ได้")?;
                     db.add(c.clone())?;
-                    ensure_parent(&db.file)?;
-                    db.save()?;
-                    (name.clone(), HistKey::N(c))
+                    let (name, saved) = (name.clone(), store_nocr(db));
+                    s.kept("nocr", &name, saved)?;
+                    (name, HistKey::N(c))
                 }
             };
             let preview = if n <= 1 {

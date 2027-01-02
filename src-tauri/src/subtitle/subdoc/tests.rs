@@ -768,3 +768,89 @@ fn autosaves_survive_a_moved_folder() {
     assert_eq!(list.len(), 1);
     assert!(open_autosave(&new, Path::new(&list[0].path)).is_ok());
 }
+
+/// เปิด .smi มาแก้แล้วเขียนทับไม่ได้ เนื้อเป็น SRT ในชื่อ .smi โปรแกรมเล่นอ่านไม่ออก (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 49)
+#[test]
+fn a_converted_subtitle_is_never_written_over_its_source() {
+    let t = crate::app::testkit::TempDir::new("smi");
+    let file = t.path().join("a.smi");
+    std::fs::write(&file, "<SAMI></SAMI>").unwrap();
+    let (size, mtime) = stamp(&file);
+    let mut doc = parse_doc(
+        "1\n00:00:01,000 --> 00:00:02,000\nก\n".as_bytes(),
+        "srt",
+        None,
+    );
+    doc.source = Some(Source {
+        path: file.display().to_string(),
+        in_movie: false,
+        size,
+        mtime,
+        tid: None,
+    });
+    assert!(save(&doc, &file, "replace", false).is_err_and(|e| e.contains("ไฟล์ใหม่")));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "<SAMI></SAMI>");
+}
+
+/// แม่แบบ ASS ที่ยังไม่มีบรรทัดซับ เพิ่มบรรทัดแล้วหัวข้อไม่ซ้ำ · ไม่แก้อะไรได้ไบต์เดิม (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 54)
+#[test]
+fn an_empty_ass_gets_its_lines_under_its_own_headers() {
+    let blank = "[Script Info]\nTitle: t\n\n[V4+ Styles]\nFormat: Name, Fontname\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n\n[Fonts]\nx\n";
+    let full = parse_doc(
+        "[V4+ Styles]\nFormat: Name, Fontname\nStyle: A,Tahoma\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,0:00:01.00,0:00:02.00,A,ก\n".as_bytes(),
+        "ass",
+        None,
+    );
+    let mut doc = parse_doc(blank.as_bytes(), "ass", None);
+    assert_eq!(render(&doc), blank);
+    doc.styles.clone_from(&full.styles);
+    doc.events.clone_from(&full.events);
+    let out = render(&doc);
+    assert_eq!(out.matches("[Events]").count(), 1, "{out}");
+    assert_eq!(out.matches("[V4+ Styles]").count(), 1);
+    let at = |s: &str| out.find(s).unwrap();
+    assert!(at("Style: A") < at("[Events]") && at("Dialogue:") < at("[Fonts]"));
+    // ไม่มีหัวข้อไหนเลย สไตล์ใหม่ก็ต้องลงไฟล์
+    let mut bare = parse_doc(b"[Script Info]\nTitle: t", "ass", None);
+    bare.styles.clone_from(&full.styles);
+    bare.events.clone_from(&full.events);
+    let out = render(&bare);
+    assert!(
+        out.contains("Title: t\n") && out.contains("Style: A"),
+        "{out}"
+    );
+    assert!(out.find("Style: A") < out.find("[Events]"));
+}
+
+/// ฉบับที่ไฟดับก่อนเขียนไฟล์ข้างกันยังขึ้นรายการและเปิดได้ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 58)
+#[test]
+fn an_autosave_without_its_notes_is_still_listed() {
+    let t = crate::app::testkit::TempDir::new("auto-orphan");
+    let doc = parse_doc(
+        "1\n00:00:01,000 --> 00:00:02,000\nก\n".as_bytes(),
+        "srt",
+        None,
+    );
+    let made = autosave_to(t.path(), &doc, "ซับ.th").unwrap();
+    std::fs::remove_file(format!("{}.json", made.path)).unwrap();
+    std::fs::write(t.path().join("บันทึก.txt"), "x").unwrap();
+    let list = list_autosaves(t.path());
+    assert_eq!(list.len(), 1);
+    assert_eq!((list[0].name.as_str(), &list[0].at), ("ซับ.th", &made.at));
+    let back = open_autosave(t.path(), Path::new(&list[0].path)).unwrap();
+    assert_eq!(back.events.len(), 1);
+}
+
+/// เขียนไฟล์ข้างกันไม่ได้ ตัวซับต้องไม่ค้างเป็นฉบับที่ไม่มีใครลบ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 58)
+#[test]
+fn a_failed_autosave_leaves_nothing() {
+    let t = crate::app::testkit::TempDir::new("auto-fail");
+    let (file, notes) = (t.path().join("ก.srt"), t.path().join("ก.srt.json"));
+    // ชื่อไฟล์ข้างกันถูกโฟลเดอร์ยึดไว้ก่อน
+    std::fs::create_dir(&notes).unwrap();
+    assert!(write_pair((&file, b"1"), (&notes, b"{}")).is_err());
+    assert!(!file.exists());
+    std::fs::remove_dir(&notes).unwrap();
+    write_pair((&file, b"1"), (&notes, b"{}")).unwrap();
+    assert!(file.exists() && notes.exists());
+}

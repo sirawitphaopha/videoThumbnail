@@ -18,7 +18,12 @@ export type OcrItem = {
   forced: boolean;
   an: number;
 };
-export type OcrSource = { kind: "pgs" | "vobsub" | "bdn" | "png" | "other"; items: OcrItem[]; broken?: number };
+export type OcrSource = {
+  kind: "pgs" | "vobsub" | "bdn" | "png" | "other";
+  items: OcrItem[];
+  broken?: number;
+  cut?: boolean;
+};
 export type OcrEngine = "paddle" | "tesseract" | "nocr" | "binary" | "own";
 export type OcrPrep = {
   cropTransparent: boolean;
@@ -246,7 +251,14 @@ export type TessEdition = "best" | "standard" | "fast";
 /** โมเดลภาษาของ PaddleOCR ที่โหลดเพิ่มได้ (BUGS ข้อ 152) · mb ขนาดที่ต้องโหลด · have มีในเครื่องแล้ว */
 export type OcrPaddleLang = { code: string; name: string; mb: number; have: boolean };
 /** ไฟล์คำของผู้ใช้หนึ่งไฟล์ (BUGS ข้อ 242.2) */
-export type UserDictFile = { file: string; kind: "words" | "names"; lang: string; entries: string[] };
+export type UserDictFile = {
+  file: string;
+  kind: "words" | "names";
+  lang: string;
+  entries: string[];
+  /** อ่านไฟล์นี้ไม่ได้เพราะอะไร คำเดิมยังอยู่ในไฟล์ */
+  error: string | null;
+};
 
 export const ocrApi = {
   /** คำที่ผู้ใช้เพิ่มลงพจนานุกรมของตัวแก้คำ ทุกไฟล์ (BUGS ข้อ 242.2) */

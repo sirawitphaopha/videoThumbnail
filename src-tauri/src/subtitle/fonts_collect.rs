@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use super::{FontWant, ass_font_wants, find_styled, font_faces};
+use super::{ass_font_wants, files_for};
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -16,24 +16,13 @@ pub struct Collected {
     pub lost: Vec<String>,
 }
 
-/// ฟอนต์ในโฟลเดอร์ที่ดึงจากไฟล์แนบของหนัง ใช้เมื่อเครื่องนี้ไม่ได้ลงไว้
-fn from_film(dir: Option<&Path>, want: &FontWant) -> Option<PathBuf> {
-    std::fs::read_dir(dir?)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| font_faces(p).iter().any(|f| want.matches(f)))
-}
-
 fn collect(sub: &Path, text: &str, film: Option<&Path>) -> Result<Collected, String> {
     let folder = sub.parent().ok_or("หาโฟลเดอร์ของซับไม่เจอ")?.join("fonts");
     let mut lost = vec![];
     let mut found: Vec<PathBuf> = vec![];
-    for want in ass_font_wants(text) {
-        let here = find_styled(sub, std::slice::from_ref(&want))
-            .into_iter()
-            .find_map(|h| h.file.map(PathBuf::from));
-        match here.or_else(|| from_film(film, &want)) {
+    let wanted = ass_font_wants(text);
+    for (want, file) in wanted.iter().zip(files_for(sub, film, &wanted)) {
+        match file {
             Some(f) if !found.contains(&f) => found.push(f),
             None => lost.push(want.label()),
             Some(_) => {}

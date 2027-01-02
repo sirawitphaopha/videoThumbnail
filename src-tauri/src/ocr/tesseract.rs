@@ -126,8 +126,16 @@ pub fn ocr_once(
             crate::app::tools::explain_fail("tesseract", &lines, Some(&o.status)).line()
         ));
     }
-    Ok(text.map(|t| parse_hocr(&t)).unwrap_or_default())
+    result_of(text)
 }
+
+/// ผลจากเนื้อไฟล์ hOCR
+fn result_of(hocr: Option<String>) -> Result<TessOut, String> {
+    hocr.map(|t| parse_hocr(&t)).ok_or_else(|| NO_RESULT.into())
+}
+
+/// Tesseract บอกว่าเสร็จแต่ไม่มีไฟล์ผล · เดิมนับว่าอ่านได้ข้อความว่าง (BUGS ข้อ 1534)
+const NO_RESULT: &str = "Tesseract ไม่ได้เขียนไฟล์ผล ตรวจที่ว่างของไดรฟ์ที่เก็บข้อมูลโปรแกรม";
 
 /// ตัวนับคำของผลอ่าน (คำที่ไม่รู้จัก, คำที่ถูก, รายการคำที่ไม่รู้จัก) จากตัวแก้คำ (ขั้น 8) · None = ไม่ได้ใช้พจนานุกรม
 pub type Scorer<'a> = &'a dyn Fn(&str) -> Option<(usize, usize, Vec<String>)>;

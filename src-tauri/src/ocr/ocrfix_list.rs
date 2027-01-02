@@ -56,11 +56,7 @@ impl ReplaceList {
     pub fn from_lang(dict_dir: &Path, user_dir: &Path, lang3: &str) -> Self {
         let file = dict_dir.join(format!("{lang3}_OCRFixReplaceList.xml"));
         let user_file = user_dir.join(format!("{lang3}_OCRFixReplaceList_User.xml"));
-        let read = |p: &Path| {
-            std::fs::read_to_string(p)
-                .map(|s| s.trim_start_matches('\u{feff}').to_string())
-                .unwrap_or_default()
-        };
+        let read = |p: &Path| crate::ocr::ocrfix_words::read(p).unwrap_or_default();
         let (doc, user) = (read(&file), read(&user_file));
         let mut l = ReplaceList {
             greek: lang3 == "ell",
@@ -239,7 +235,9 @@ impl ReplaceList {
         t
     }
 
-    /// แก้หนึ่งคำ อักษรควบ อะพอสทรอฟีโค้ง ทั้งคำ ส่วนของคำเสมอ ? กลางคำ I 1 0 l ในคำ · ตาม FixCommonWordErrors
+    /// แก้หนึ่งคำ อักษรควบ อะพอสทรอฟีโค้ง ทั้งคำ ส่วนของคำเสมอ · ตาม FixCommonWordErrors
+    /// แยกวรรคหลัง ? กลางคำ กับแก้ I 1 0 l ในคำ ใช้แค่ค้นรายการอีกรอบ ไม่เจอคืนคำก่อนแก้ ตั้งใจให้เหมือนต้นทาง
+    /// (เทียบซอร์ส Subtitle Edit แล้ว 2 ม.ค. 2570 ต้นทางคืน preWordPost ที่ประกอบไว้ก่อนแก้ · BUGS ข้อ 1534)
     pub fn fix_common_word_errors(&self, input: &str) -> String {
         let mut word = input.to_string();
         if self.hardcoded {

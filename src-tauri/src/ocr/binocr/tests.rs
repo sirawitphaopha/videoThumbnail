@@ -326,3 +326,26 @@ fn a_glyph_with_too_much_ink_is_refused() {
     let back = BinDb::load(&db.file).unwrap();
     assert!(back.find_exact(&of(255, 257)).is_some());
 }
+
+/// สอนภาพเดียวกันข้อความเดียวกันทั้งชิ้นเดียวและสองชิ้น ลบตัวเดี่ยวแล้วตัวขยายต้องอยู่ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 65)
+#[test]
+fn removing_one_piece_keeps_the_wide_twin() {
+    let one = BBmp {
+        w: 2,
+        h: 1,
+        colors: vec![1, 1],
+        colored: 2,
+        text: Some("x".into()),
+        ..Default::default()
+    };
+    let wide = BBmp {
+        expand: 2,
+        expanded: vec![one.clone()],
+        ..one.clone()
+    };
+    let mut db = BinDb::empty(Path::new("ไม่เขียน.db"));
+    db.add(one.clone()).unwrap();
+    db.add(wide).unwrap();
+    db.remove(&one.key());
+    assert_eq!((db.images.len(), db.expanded.len()), (0, 1));
+}

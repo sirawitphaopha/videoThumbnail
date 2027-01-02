@@ -28,7 +28,7 @@ pub fn inspect_update(
             .and_then(|p| p.bm.get(li).cloned().flatten())
             .and_then(|m| m.name)
             .ok_or("ตัวนี้ไม่มีคู่ในฐาน")?;
-        let (_, db) = s
+        let (name, db) = s
             .bin
             .as_mut()
             .ok_or("ฐานไม่ได้โหลดอยู่ เปิดหน้าต่างตรวจบรรทัดใหม่")?;
@@ -40,8 +40,8 @@ pub fn inspect_update(
             .ok_or("ตัวนี้ไม่อยู่ในฐานแล้ว")?;
         b.text = Some(text.into());
         b.italic = italic;
-        ensure_parent(&db.file)?;
-        db.save()?;
+        let (name, saved) = (name.clone(), store_bin(db));
+        s.kept("binary", &name, saved)?;
     } else {
         let disp = {
             let p = s.insp.as_ref().ok_or("ยังไม่ได้เปิดหน้าต่างตรวจบรรทัด")?;
@@ -75,8 +75,8 @@ pub fn inspect_update(
                     .collect();
         }
         db.clear_cache();
-        ensure_parent(&db.file)?;
-        db.save()?;
+        let saved = store_nocr(db);
+        s.kept_loaded(&engine, saved)?;
     }
     s.insp_match(cfg)?;
     s.insp_view()
@@ -97,13 +97,13 @@ pub fn inspect_delete(s: &mut Session, cfg: &OcrCfg, li: usize) -> Result<InspVi
             .and_then(|p| p.bm.get(li).cloned().flatten())
             .and_then(|m| m.name)
             .ok_or("ตัวนี้ไม่มีคู่ในฐาน")?;
-        let (_, db) = s
+        let (name, db) = s
             .bin
             .as_mut()
             .ok_or("ฐานไม่ได้โหลดอยู่ เปิดหน้าต่างตรวจบรรทัดใหม่")?;
         db.remove(&key);
-        ensure_parent(&db.file)?;
-        db.save()?;
+        let (name, saved) = (name.clone(), store_bin(db));
+        s.kept("binary", &name, saved)?;
     } else {
         let (db, k) = s.insp_ndb(li)?;
         let nc = db.chars.len();
@@ -113,8 +113,8 @@ pub fn inspect_delete(s: &mut Session, cfg: &OcrCfg, li: usize) -> Result<InspVi
             db.expanded.remove(k - nc);
         }
         db.clear_cache();
-        ensure_parent(&db.file)?;
-        db.save()?;
+        let saved = store_nocr(db);
+        s.kept_loaded(&engine, saved)?;
     }
     s.insp_match(cfg)?;
     s.insp_view()

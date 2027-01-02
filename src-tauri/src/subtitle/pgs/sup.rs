@@ -291,10 +291,7 @@ fn finish(
     target: &Path,
     tracked: &crate::app::inflight::Tracked,
 ) -> Result<PgsOut, String> {
-    if st.images == 0 {
-        let _ = std::fs::remove_file(partial);
-        return Err("ซับนี้ไม่มีบรรทัดที่ขึ้นบนภาพ จึงไม่มีภาพให้ส่งออก".into());
-    }
+    has_pictures(st.images, partial)?;
     settle(partial, target, tracked)?;
     Ok(PgsOut {
         images: st.images,

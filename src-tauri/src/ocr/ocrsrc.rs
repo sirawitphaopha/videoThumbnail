@@ -32,6 +32,8 @@ pub struct OcrSource {
     pub items: Vec<OcrItem>,
     /// ภาพที่ไฟล์บอกว่ามีแต่อ่านไม่ได้ ต้องเตือน ไม่ขึ้นเหมือนครบ
     pub broken: usize,
+    /// ไฟล์ซับขาดท้าย ภาพหลังจากที่เห็นอ่านไม่ได้
+    pub cut: bool,
 }
 
 /// ตำแหน่งบนจอแบบสัมพัทธ์ (0 ซ้ายบน 1 ขวาล่าง) เป็นช่องตาราง 3 × 3 ของ ASS · ตาม GetAssaPositionFromScreen
@@ -182,6 +184,7 @@ pub fn open(
     let imgs = crate::subtitle::subs::images_with(tools, work, path, ff, on)?;
     Ok(OcrSource {
         broken: 0,
+        cut: false,
         kind: kind.into(),
         items: items_of(imgs),
     })
@@ -195,6 +198,9 @@ fn own_dir(work: &Path, key: &str) -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// ตำแหน่งบนจอที่ไกลสุดที่รับ เกินจอ 8K แล้วคือเลขเสีย
+const FAR: u32 = 8192;
+
 /// BDN XML กับภาพ PNG ข้างไฟล์ · เหตุการณ์ที่มีหลายภาพรวมเป็นภาพเดียวตามตำแหน่ง แล้วครอปเหลือตัวหนังสือ
 pub fn from_bdn(work: &Path, xml: &Path) -> Result<OcrSource, String> {
     let raw = std::fs::read(xml).map_err(|e| format!("อ่านไฟล์ BDN XML ไม่ได้ {e}"))?;
@@ -206,11 +212,14 @@ pub fn from_bdn(work: &Path, xml: &Path) -> Result<OcrSource, String> {
     let base = xml.parent().unwrap_or(Path::new("."));
     let dir = own_dir(work, &crate::subtitle::subs::cache_key(xml, 0))?;
     let mut out = Vec::new();
+    // ภาพที่ไฟล์บอกว่ามีแต่เปิดไม่ได้ หรือบอกตำแหน่งนอกจอจนวาดไม่ได้ ต้องนับแล้วบอก ไม่หายเงียบ (BUGS ข้อ 1534)
+    let mut broken = 0;
     for ev in events {
         let mut parts = Vec::new();
         for (f, x, y, _, _) in &ev.graphics {
-            if let Ok(i) = image::open(base.join(f)) {
-                parts.push((*x, *y, i.to_rgba8()));
+            match image::open(base.join(f)) {
+                Ok(i) if (*x).max(*y) <= FAR => parts.push((*x, *y, i.to_rgba8())),
+                _ => broken += 1,
             }
         }
         let (Some(x0), Some(y0), Some(x1), Some(y1)) = (
@@ -252,7 +261,8 @@ pub fn from_bdn(work: &Path, xml: &Path) -> Result<OcrSource, String> {
         return Err("เปิดภาพในไฟล์ BDN XML ไม่ได้สักภาพ ภาพ PNG ต้องอยู่โฟลเดอร์เดียวกับไฟล์ XML".into());
     }
     Ok(OcrSource {
-        broken: 0,
+        broken,
+        cut: false,
         kind: "bdn".into(),
         items: items_of(out),
     })
@@ -286,15 +296,32 @@ pub fn png_times(stem: &str) -> Option<(f64, f64)> {
     Some((t(&a), t(&b[..4])))
 }
 
+/// กุญแจเรียงชื่อแบบที่คนนับ 2.png มาก่อน 10.png · ตัวเลขเทียบตามค่า ตัวอักษรไม่สนพิมพ์เล็กใหญ่
+fn by_number(name: &str) -> Vec<(u64, String)> {
+    let mut out = vec![];
+    let mut rest = name.to_lowercase();
+    while !rest.is_empty() {
+        let word = rest
+            .find(|c: char| c.is_ascii_digit())
+            .unwrap_or(rest.len());
+        let tail = rest.split_off(word);
+        let digits = tail
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(tail.len());
+        out.push((tail[..digits].parse().unwrap_or(u64::MAX), rest));
+        rest = tail[digits..].to_string();
+    }
+    // คำหน้าตัวเลขเทียบก่อนตัวเลข
+    out.into_iter()
+        .flat_map(|(n, word)| [(0, word), (n, String::new())])
+        .collect()
+}
+
 /// ภาพ PNG ทีละไฟล์ เรียงตามชื่อ · ไม่รู้ตำแหน่งบนจอกับขนาดจอ (แบบ Subtitle Edit) ตำแหน่งเป็นกลางล่าง
 /// ชื่อไฟล์ไม่บอกเวลา เวลาเป็นศูนย์ทุกภาพให้ผู้ใช้ตั้งเองในหน้าแก้ซับ
 pub fn from_pngs(work: &Path, files: &[PathBuf]) -> Result<OcrSource, String> {
     let mut files = files.to_vec();
-    files.sort_by_key(|f| {
-        f.file_name()
-            .map(|n| n.to_string_lossy().to_lowercase())
-            .unwrap_or_default()
-    });
+    files.sort_by_key(|f| by_number(&f.file_name().unwrap_or_default().to_string_lossy()));
     let key = format!(
         "png-{}",
         crate::subtitle::subs::cache_key(files.first().ok_or("ยังไม่ได้เลือกภาพ")?, files.len() as u64)
@@ -336,6 +363,7 @@ pub fn from_pngs(work: &Path, files: &[PathBuf]) -> Result<OcrSource, String> {
     }
     Ok(OcrSource {
         broken: 0,
+        cut: false,
         kind: "png".into(),
         items: items_of(out),
     })
@@ -401,6 +429,7 @@ pub async fn ocr_source(app: AppHandle, path: String, ff: u64) -> Result<OcrSour
         }
         let mut src = open(&tools, &work, &p, ff, &on)?;
         src.broken = crate::subtitle::subs::broken_of(&work, &p, ff);
+        src.cut = crate::subtitle::subs::cut_of(&work, &p, ff);
         crate::ocr::ocrjob::set_source(src.items.clone());
         Ok(src)
     })
@@ -424,3 +453,7 @@ pub async fn ocr_source_pngs(app: AppHandle, files: Vec<String>) -> Result<OcrSo
 #[cfg(test)]
 #[path = "ocrsrc_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "ocrsrc_bdn_tests.rs"]
+mod bdn_tests;

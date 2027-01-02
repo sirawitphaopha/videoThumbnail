@@ -175,6 +175,9 @@
   gap: 6px;
   align-items: center;
 }
+.udwords[hidden] {
+  display: none;
+}
 .udword {
   display: inline-flex;
   align-items: center;

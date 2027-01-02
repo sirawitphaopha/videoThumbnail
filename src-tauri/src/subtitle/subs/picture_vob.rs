@@ -52,8 +52,18 @@ pub fn broken_of(work: &Path, path: &Path, ff: u64) -> usize {
     said.and_then(|n| n.trim().parse().ok()).unwrap_or(0)
 }
 
+/// ป้ายว่าไฟล์ซับขาดท้าย เก็บข้างรายการภาพ
+pub(super) const CUT: &str = "cut.txt";
+
+/// ซับที่ถอดไว้แล้วมาจากไฟล์ที่ขาดท้ายไหม · เดิมดูเหมือนซับจบแค่นั้น (BUGS ข้อ 1534)
+pub fn cut_of(work: &Path, path: &Path, ff: u64) -> bool {
+    picture_shelf::folder(work, &cache_key(path, ff))
+        .join(CUT)
+        .exists()
+}
+
 /// จำนวนภาพต่อชุดที่เขียนลงดิสก์
-const AT_ONCE: usize = 64;
+pub(super) const AT_ONCE: usize = 64;
 
 /// ภาพที่วาดด้วยสีที่ผู้ใช้เลือก กับตำแหน่ง · ครอปแล้วว่างใช้ทั้งกรอบ
 fn tinted(

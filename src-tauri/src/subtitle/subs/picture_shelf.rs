@@ -25,6 +25,15 @@ pub(super) fn touch(index: &Path) {
     }
 }
 
+/// ไฟล์ภาพของชุดนี้อยู่ครบตามรายการไหม · อ่านรายชื่อของโฟลเดอร์ครั้งเดียว
+pub(super) fn whole(dir: &Path, items: &[super::SubImg]) -> bool {
+    let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let have: std::collections::HashSet<_> = files.map(|e| e.file_name()).collect();
+    items
+        .iter()
+        .all(|i| i.file.file_name().is_some_and(|n| have.contains(n)))
+}
+
 fn size_of(dir: &Path) -> u64 {
     let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
     files

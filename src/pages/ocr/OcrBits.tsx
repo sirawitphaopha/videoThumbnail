@@ -72,7 +72,8 @@ export function OcrSum({ pg }: { pg: OcrPagePg }) {
 export function OcrBrokenSay({ pg }: { pg: OcrPagePg }) {
   const { broken, job, rows } = pg;
   const lost = rows.length ? job.broken : 0;
-  if (!lost && !broken.length) return null;
+  const cut = rows.length > 0 && job.cut;
+  if (!lost && !cut && !broken.length) return null;
   return (
     <div className="stat warn" data-ocr-broken>
       <CardIcon kind="warn" />
@@ -81,6 +82,7 @@ export function OcrBrokenSay({ pg }: { pg: OcrPagePg }) {
         {lost > 0 && (
           <Phr>{`ไฟล์ซับเสีย ${lost.toLocaleString("en-US")} ภาพ ถอดออกมาไม่ได้ ภาพเหล่านี้ไม่อยู่ในรายการข้างล่าง`}</Phr>
         )}
+        {cut && <Phr>ไฟล์ซับขาดท้าย หลังภาพสุดท้ายในรายการอาจยังมีซับอีก ควรหาไฟล์ที่ครบมาใช้แทน</Phr>}
         {broken.map((b) => (
           <Phr key={b.name}>{`${b.name} ใช้ไม่ได้ ${b.n.toLocaleString("en-US")} ภาพ ${b.why}`}</Phr>
         ))}

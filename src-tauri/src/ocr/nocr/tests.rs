@@ -168,3 +168,37 @@ fn what_is_added_is_there_after_reopening() {
     db.save().unwrap();
     assert_eq!((db.total(), NOcrDb::load(&file).unwrap().total()), (1, 1));
 }
+
+/// ภาพขนาดเท่ากันแต่หมึกคนละที่ ต้องไม่ได้คำตอบที่จำไว้ของอีกภาพ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 62)
+#[test]
+fn two_pictures_of_one_size_do_not_share_an_answer() {
+    let mut db = NOcrDb::empty(Path::new("x.nocr"));
+    let stroke = |x| vec![NLine::new(x, 0, x, 19)];
+    for (text, ink, clear) in [("a", 2, 7), ("b", 7, 2)] {
+        let letter = NChar {
+            text: text.into(),
+            width: 10,
+            height: 20,
+            fg: stroke(ink),
+            bg: stroke(clear),
+            ..Default::default()
+        };
+        db.add(letter).unwrap();
+    }
+    let read = |left: bool| {
+        let white = Rgba([255, 255, 255, 255]);
+        let img = RgbaImage::from_fn(
+            10,
+            20,
+            |x, _| {
+                if (x < 5) == left { white } else { Rgba([0; 4]) }
+            },
+        );
+        let list = [Piece::glyph(0, 0, img.clone())];
+        let found = db.get_match(&img, &list, 0, 0, Look::new(false, 10, false));
+        found.map(|c| c.text)
+    };
+    assert_eq!(read(true).as_deref(), Some("a"));
+    assert_eq!(read(false).as_deref(), Some("b"));
+    assert_eq!(read(true).as_deref(), Some("a"), "ครั้งที่สองมาจากที่จำไว้");
+}

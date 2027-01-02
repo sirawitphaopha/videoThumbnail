@@ -75,8 +75,8 @@ pub fn history_update(s: &mut Session, k: usize, text: &str, italic: bool) -> Re
             slot.italic = italic;
             let nk = slot.clone();
             db.clear_cache();
-            ensure_parent(&db.file)?;
-            db.save()?;
+            let saved = store_nocr(db);
+            s.kept(&t.engine, &t.db, saved)?;
             HistKey::N(nk)
         }
         HistKey::B(kk) => {
@@ -94,8 +94,8 @@ pub fn history_update(s: &mut Session, k: usize, text: &str, italic: bool) -> Re
             b.text = Some(text.into());
             b.italic = italic;
             let nk = b.key();
-            ensure_parent(&db.file)?;
-            db.save()?;
+            let saved = store_bin(db);
+            s.kept("binary", &t.db, saved)?;
             HistKey::B(nk)
         }
         HistKey::None => return Err("ตัวนี้สอนก่อนเปิดหน้าต่าง แก้จากหน้าต่างฐานตัวอักษรแทน".into()),
@@ -125,8 +125,8 @@ pub fn history_delete(s: &mut Session, k: usize) -> Result<(), String> {
                 return Err("ตัวนี้ไม่อยู่ในฐานแล้ว".into());
             }
             db.clear_cache();
-            ensure_parent(&db.file)?;
-            db.save()?;
+            let saved = store_nocr(db);
+            s.kept(&t.engine, &t.db, saved)?;
         }
         HistKey::B(kk) => {
             let (_, db) = s
@@ -135,8 +135,8 @@ pub fn history_delete(s: &mut Session, k: usize) -> Result<(), String> {
                 .filter(|o| o.0 == t.db)
                 .ok_or_else(|| format!("ฐาน {} ไม่ได้โหลดอยู่ เลือกฐานนี้ในแถวตัวอ่านก่อน", t.db))?;
             db.remove(kk);
-            ensure_parent(&db.file)?;
-            db.save()?;
+            let saved = store_bin(db);
+            s.kept("binary", &t.db, saved)?;
         }
         HistKey::None => return Err("ตัวนี้สอนก่อนเปิดหน้าต่าง ลบจากหน้าต่างฐานตัวอักษรแทน".into()),
     }

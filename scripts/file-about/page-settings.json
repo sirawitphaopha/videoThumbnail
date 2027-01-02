@@ -104,6 +104,12 @@
     ],
     "words": 157
   },
+  "src/pages/settings/UserDictDialog.tsx": {
+    "say": [
+      "หน้าต่างดู แก้ ลบ และเพิ่มคำที่สอน OCR ไว้ แยกตามภาษา"
+    ],
+    "words": 507
+  },
   "src/pages/settings/ctxSamples.tsx": {
     "say": [
       "ตัวอย่างเมนูคลิกขวาทุกแบบในหน้าตั้งค่า ใช้เมนูตัวจริงกับข้อมูลสมมุติ"

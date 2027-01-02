@@ -17,6 +17,8 @@ pub struct UserDictFile {
     /// ภาษาจากชื่อไฟล์ เช่น th_TH th en_US
     pub lang: String,
     pub entries: Vec<String>,
+    /// อ่านไฟล์นี้ไม่ได้เพราะอะไร คำเดิมยังอยู่ในไฟล์ · เดิมไฟล์หายจากรายการ เห็นเหมือนคำหายหมด (BUGS ข้อ 1534)
+    pub error: Option<String>,
 }
 
 fn tag_of(file: &str) -> &'static str {
@@ -46,12 +48,11 @@ pub fn list_in(dir: &Path) -> Vec<UserDictFile> {
             if !valid_file(&file) {
                 return None;
             }
-            let doc = std::fs::read_to_string(e.path())
-                .ok()?
-                .trim_start_matches('\u{feff}')
-                .to_string();
+            let read = std::fs::read_to_string(e.path());
+            let error = read.as_ref().err().map(ToString::to_string);
+            let doc = read.unwrap_or_default();
             let tag = tag_of(&file);
-            let mut entries = xml_tags(&doc, tag);
+            let mut entries = xml_tags(doc.trim_start_matches('\u{feff}'), tag);
             entries.sort();
             entries.dedup();
             let lang = file
@@ -67,6 +68,7 @@ pub fn list_in(dir: &Path) -> Vec<UserDictFile> {
                 lang,
                 file,
                 entries,
+                error,
             })
         })
         .collect();
@@ -90,6 +92,13 @@ fn write(file: &Path, doc: &str) -> Result<(), String> {
     crate::app::outfile::save_over(file, doc.as_bytes(), false)
 }
 
+/// เอกสารที่เอาคำนี้ออกแล้ว
+fn without(doc: &str, tag: &str, entry: &str) -> String {
+    entry_forms(entry).iter().fold(doc.to_string(), |d, form| {
+        d.replace(&format!("<{tag}>{form}</{tag}>"), "")
+    })
+}
+
 /// ลบคำออกจากไฟล์ · คืนว่าเจอและลบไหม
 pub fn remove_in(dir: &Path, file: &str, entry: &str) -> Result<bool, String> {
     if !valid_file(file) {
@@ -97,11 +106,7 @@ pub fn remove_in(dir: &Path, file: &str, entry: &str) -> Result<bool, String> {
     }
     let p = dir.join(file);
     let doc = std::fs::read_to_string(&p).map_err(|e| format!("อ่านไฟล์ไม่ได้ {e}"))?;
-    let tag = tag_of(file);
-    let mut out = doc.clone();
-    for form in entry_forms(entry) {
-        out = out.replace(&format!("<{tag}>{form}</{tag}>"), "");
-    }
+    let out = without(&doc, tag_of(file), entry);
     if out == doc {
         return Ok(false);
     }
@@ -156,8 +161,9 @@ pub(crate) fn insert_in(doc: &mut String, root: &str, item: &str) -> Result<(), 
     Ok(())
 }
 
-/// เพิ่มคำลงไฟล์ (สร้างไฟล์ใหม่ถ้ายังไม่มี) · มีอยู่แล้วไม่เพิ่มซ้ำ
-pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
+/// แก้คำ from เป็น entry ในการเขียนครั้งเดียว · from ว่างคือเพิ่มอย่างเดียว ไม่มีไฟล์สร้างใหม่ มีคำนี้อยู่แล้วไม่เพิ่มซ้ำ
+/// เดิมลบก่อนแล้วค่อยเพิ่ม เขียนสองรอบ รอบสองล้มคำเดิมหาย (BUGS ข้อ 1534)
+pub fn set_in(dir: &Path, file: &str, from: &str, entry: &str) -> Result<(), String> {
     if !valid_file(file) {
         return Err("ชื่อไฟล์พจนานุกรมไม่ถูกต้อง".into());
     }
@@ -168,7 +174,7 @@ pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
     let p = dir.join(file);
     let tag = tag_of(file);
     let root = if tag == "name" { "names" } else { "words" };
-    let mut doc = read_or_new(
+    let old = read_or_new(
         &p,
         if tag == "name" {
             "<names><blacklist></blacklist></names>"
@@ -176,14 +182,21 @@ pub fn add_in(dir: &Path, file: &str, entry: &str) -> Result<(), String> {
             "<words></words>"
         },
     )?;
-    if xml_tags(&doc, tag).iter().any(|x| x == entry) {
+    let mut doc = if from.is_empty() {
+        old.clone()
+    } else {
+        without(&old, tag, from)
+    };
+    if !xml_tags(&doc, tag).iter().any(|x| x == entry) {
+        insert_in(
+            &mut doc,
+            root,
+            &format!("<{tag}>{}</{tag}>", xml_escape(entry)),
+        )?;
+    }
+    if doc == old {
         return Ok(());
     }
-    insert_in(
-        &mut doc,
-        root,
-        &format!("<{tag}>{}</{tag}>", xml_escape(entry)),
-    )?;
     write(&p, &doc)
 }
 
@@ -205,7 +218,7 @@ pub fn user_dict_remove(app: tauri::AppHandle, file: &str, entry: &str) -> Resul
     Ok(r)
 }
 
-/// แก้คำ = ลบคำเดิมแล้วเพิ่มคำใหม่ · from ว่างคือเพิ่มอย่างเดียว
+/// แก้คำ from เป็น to · from ว่างคือเพิ่มอย่างเดียว
 #[tauri::command(async)]
 pub fn user_dict_set(
     app: tauri::AppHandle,
@@ -213,11 +226,7 @@ pub fn user_dict_set(
     from: &str,
     to: &str,
 ) -> Result<(), String> {
-    let d = dir_of(&app)?;
-    if !from.is_empty() {
-        remove_in(&d, file, from)?;
-    }
-    let r = add_in(&d, file, to);
+    let r = set_in(&dir_of(&app)?, file, from, to);
     crate::ocr::ocrjob::forget_fix();
     r
 }

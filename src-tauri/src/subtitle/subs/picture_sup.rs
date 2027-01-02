@@ -83,17 +83,28 @@ impl Shown {
 /// เดิมเปิดดูซับ PGS ของหนังหนึ่งเรื่องนานมาก (พี่กันทัก 15 พ.ย. 2569 "เราเปิดดู PGS นานมากกก")
 /// ภาพที่เหมือนภาพก่อนหน้า (แสดงซ้ำ) รวมเป็นภาพเดียว · สีแปลงตาม BT.709 เมื่อจอสูงตั้งแต่ 720 นอกนั้น BT.601 แบบ pgs::rgb_of
 pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
+    let mut out = vec![];
+    read_sup(data, &mut |s| out.push(s));
+    out
+}
+
+/// แบบเดียวกัน แต่ส่งทีละภาพเมื่อรู้เวลาจบ ไม่ถือทุกภาพไว้ในแรม สองพันภาพเคยกินเกิน 1 GB (BUGS ข้อ 1534)
+/// คืนว่าอ่านถึงท้ายไฟล์ไหม · ไฟล์เสียกลางทาง โหลดมาไม่ครบ หรือชุดแสดงสุดท้ายไม่มีตัวปิดได้ false
+pub(crate) fn read_sup(data: &[u8], give: &mut dyn FnMut(SupShow)) -> bool {
     let be16 = |p: &[u8], i: usize| -> usize {
         p.get(i..i + 2)
             .map_or(0, |b| ((b[0] as usize) << 8) | b[1] as usize)
     };
-    let mut out: Vec<SupShow> = Vec::new();
+    // ภาพล่าสุด ยังไม่ส่งจนกว่าจะรู้ว่าจบเมื่อไร หรือต่อเวลาด้วยภาพเดิม
+    let mut last: Option<SupShow> = None;
     let mut pals: std::collections::HashMap<u8, [[u8; 4]; 256]> = Default::default();
     let mut objs: std::collections::HashMap<u16, (usize, usize, Vec<u8>)> = Default::default();
     // องค์ประกอบของชุดแสดงที่กำลังอ่าน (เวลา จอ จานสี และวัตถุพร้อมตำแหน่ง)
     type Pcs = (f64, (u32, u32), u8, Vec<Shown>, bool);
     let mut pcs: Option<Pcs> = None;
     let mut i = 0usize;
+    // ชุดแสดงล่าสุดปิดด้วย END แล้ว
+    let mut closed = true;
     while i + 13 <= data.len() {
         if &data[i..i + 2] != b"PG" {
             break;
@@ -102,8 +113,11 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
             / 90000.0;
         let kind = data[i + 10];
         let size = be16(data, i + 11);
-        let p = data.get(i + 13..i + 13 + size).unwrap_or(&[]);
+        let Some(p) = data.get(i + 13..i + 13 + size) else {
+            break;
+        };
         i += 13 + size;
+        closed = kind == 0x80;
         match kind {
             0x16 => {
                 let (w, h) = (be16(p, 0) as u32, be16(p, 2) as u32);
@@ -158,7 +172,7 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                     continue;
                 };
                 // ชุดแสดงที่ไม่มีวัตถุคือซับหาย ปิดภาพก่อนหน้า
-                if let Some(prev) = out.last_mut()
+                if let Some(prev) = &mut last
                     && prev.end.is_none()
                 {
                     prev.end = Some(t);
@@ -193,7 +207,7 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                     continue;
                 }
                 // ภาพเดิมแสดงซ้ำ (เริ่ม epoch ใหม่) ต่อเวลาภาพเดิม ไม่นับเป็นภาพใหม่
-                if let Some(prev) = out.last_mut()
+                if let Some(prev) = &mut last
                     && prev.end == Some(t)
                     && prev.at == (x0, y0)
                     && prev.img == img
@@ -201,19 +215,29 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                     prev.end = None;
                     continue;
                 }
-                out.push(SupShow {
+                let next = SupShow {
                     start: t,
                     end: None,
                     canvas,
                     at: (x0, y0),
                     img,
                     forced,
-                });
+                };
+                if let Some(done) = last.replace(next) {
+                    give(done);
+                }
             }
             _ => {}
         }
     }
-    out
+    if let Some(done) = last {
+        give(done);
+    }
+    // ศูนย์ท้ายไฟล์ไม่ใช่ซับ บางโปรแกรมเติมไว้
+    closed
+        && data
+            .get(i..)
+            .is_none_or(|rest| rest.iter().all(|b| *b == 0))
 }
 
 /// ความยาวของไฟล์ (วินาที) ไว้คิดเปอร์เซ็นต์ของ ffmpeg · ไม่รู้คืน 0
@@ -272,15 +296,17 @@ pub(crate) fn images_from_sup(
         let _ = std::fs::remove_file(&sup);
         d
     };
-    let shows = parse_sup(&data);
-    if shows.is_empty() {
-        return None;
-    }
-    let mut out = Vec::with_capacity(shows.len());
-    let mut pics = Vec::with_capacity(shows.len());
-    for s in shows {
+    save_sup(dir, &data, &|f| on(85.0 + f * 15.0))
+}
+
+/// เขียนภาพของไฟล์ .sup ลงโฟลเดอร์ทีละชุด คืนรายการภาพ · ไม่มีภาพหรือเขียนไม่ได้ได้ None
+fn save_sup(dir: &Path, data: &[u8], on: &dyn Fn(f64)) -> Option<Vec<SubImg>> {
+    let mut out: Vec<SubImg> = Vec::new();
+    let mut pics = Vec::with_capacity(AT_ONCE);
+    let mut ok = true;
+    let whole = read_sup(data, &mut |s| {
         let Some((at, img)) = crop_ink(&s.img, s.at, s.canvas) else {
-            continue;
+            return;
         };
         let n = out.len() + 1;
         let file = dir.join(format!("c{n:06}.png"));
@@ -301,7 +327,14 @@ pub(crate) fn images_from_sup(
             file: file.clone(),
         });
         pics.push((file, img));
+        if pics.len() >= AT_ONCE {
+            ok &= save_pngs(std::mem::take(&mut pics), &|_| {}).is_ok();
+        }
+    });
+    ok &= save_pngs(pics, on).is_ok();
+    if !whole {
+        // ขีดเตือนหาย ตัวเตือนหายไปด้วย ภาพยังใช้ได้
+        let _ = std::fs::write(dir.join(CUT), "");
     }
-    save_pngs(pics, &|f| on(85.0 + f * 15.0)).ok()?;
-    Some(out)
+    (ok && !out.is_empty()).then_some(out)
 }
