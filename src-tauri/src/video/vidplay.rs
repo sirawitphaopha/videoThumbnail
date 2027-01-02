@@ -16,10 +16,24 @@ use tauri::AppHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::app::tools::tools_dir;
+use crate::grab::calc::full_filter;
+use crate::grab::hdr::{ColorInfo, color_of, sdr_pre};
 use crate::video::seek::{opening, runway};
+use crate::video::vidframes::frames_filter;
 
 /// รุ่นของการเล่น · เล่นใหม่หรือหยุดแล้วเพิ่มเลข ตัวที่รุ่นไม่ตรงปิดเอง
 static GEN: AtomicU64 = AtomicU64::new(0);
+
+/// แสงและสัดส่วนเดียวกับภาพตอนหยุด (frames_filter) ไม่งั้นกดเล่นแล้วหนัง HDR สีซีดและภาพ DVD แคบลง (BUGS ข้อ 1526)
+/// แปลงแสงหลังย่อ ภาพ 4K จะได้ทันเวลาจริง
+fn play_filter(color: &ColorInfo, h: u32) -> String {
+    if !color.hdr {
+        return frames_filter(color, h);
+    }
+    let light = sdr_pre(color);
+    let light = light.trim_end_matches(',');
+    format!("{},scale=-2:{h},{light}", full_filter())
+}
 
 /// คำสั่ง ffmpeg อ่านภาพต่อเนื่องจากเวลา ss (คิดแบบ seekOf ของหน้าจอ เฟรมแรกที่ได้คือเฟรมที่ขอ) สูง h จุด ทุกเฟรมตามไฟล์ (passthrough)
 pub fn play_args(tools: &Path, movie: &str, ss: f64, h: u32) -> Vec<String> {
@@ -45,7 +59,7 @@ pub fn play_args(tools: &Path, movie: &str, ss: f64, h: u32) -> Vec<String> {
         s("-fps_mode"),
         s("passthrough"),
         s("-vf"),
-        format!("scale=-2:{h}"),
+        play_filter(&color_of(tools, film), h),
         s("-f"),
         s("image2pipe"),
         s("-c:v"),

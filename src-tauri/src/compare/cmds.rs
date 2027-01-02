@@ -17,8 +17,10 @@ use super::pick::{Pick, Want};
 use super::score::cmds::{Ask, score};
 use super::score::{ScoreKind, ScoreRun};
 use super::shots::ROOM;
+use super::store::Store;
 use super::tool::Miss;
 use super::{CompareSet, CompareShot, key};
+use crate::app::actlog;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::app::jobs::Jobs;
 use crate::app::library::LibraryStore;
@@ -68,6 +70,22 @@ fn desk(app: &AppHandle) -> Result<Arc<Desk>, String> {
     // เรียกพร้อมกันสองทาง ตัวที่มาทีหลังถูกทิ้ง ทุกคนได้ตัวเดียวกัน
     app.manage(Arc::new(Desk::new(tools_dir(app)?, pictures, book, ROOM)));
     Ok(app.state::<Arc<Desk>>().inner().clone())
+}
+
+/// ไฟล์เปลี่ยนชื่อ ย้าย หรือถูกแก้จากในโปรแกรม (app/moved.rs)
+pub fn followed(app: &AppHandle, pairs: &[(String, String)]) {
+    // ยังไม่เคยเปิดหน้าเทียบ ไม่ต้องตั้งโต๊ะทั้งชุด แก้แค่สมุด
+    let done = match app.try_state::<Arc<Desk>>() {
+        Some(desk) => desk.followed(pairs),
+        None => app
+            .path()
+            .app_data_dir()
+            .map_err(|e| e.to_string())
+            .and_then(|data| Store::new(data.join("compares.json")).followed(pairs)),
+    };
+    if let Err(why) = done {
+        actlog::note("จดที่อยู่ใหม่ของชุดเทียบไม่ได้", &why);
+    }
 }
 
 async fn blocking<T: Send + 'static>(

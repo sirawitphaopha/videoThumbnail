@@ -276,8 +276,8 @@ export const delayApi = {
     cols: number,
   ) => call<DelayView>("delay_view", { req: { movie, movieStream, file, fileStream, at, len, margin, speed, cols } }),
   /** dry มีผลเฉพาะรุ่นทดสอบ ทำไฟล์แต่ไม่เปิดโปรแกรมเล่น */
-  preview: (movie: string, file: string, tid: number, delay: number, at: number, dry?: boolean) =>
-    call<DelayPreview>("delay_preview", { movie, file, tid, delay, at, dry: dry ?? null }),
+  preview: (movie: string, file: string, stream: number, delay: number, at: number, dry?: boolean) =>
+    call<DelayPreview>("delay_preview", { movie, file, stream, delay, at, dry: dry ?? null }),
 };
 
 export const mergeApi = {

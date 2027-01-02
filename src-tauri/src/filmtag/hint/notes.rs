@@ -1,5 +1,6 @@
 //! ผลของ AI เรื่องละหนึ่งไฟล์ scene-tags/ai/<คีย์เดียวกับไฟล์แท็ก>.json (BUGS ข้อ 1231) · แยกจากแท็กของผู้ใช้ ลบทิ้งได้โดยแท็กไม่หาย
 //! 🔴 ไฟล์ที่อ่านไม่ได้ทั้งตัวหลักและตัวสำรองไม่ถือว่าว่าง บอกหน้าจอ · ให้ AI ดูใหม่แล้วไฟล์เดิมถูกเก็บไว้ชื่ออื่น ไม่ทับหาย
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -17,6 +18,7 @@ use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
 use crate::filmtag::book::Place;
+use crate::scene;
 
 /// คะแนนของทุกภาพ ภาพที่ n อยู่กลางช่วงที่ n ยาวช่วงละ every วินาที
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -276,57 +278,92 @@ impl Notes {
     }
 
     /// ไฟล์หนังย้ายจากในโปรแกรม · key_of คีย์ของไฟล์แท็กตามที่อยู่ใหม่ · คืนว่ามีเรื่องไหนตามไปไหม
+    /// อ่านโฟลเดอร์รอบเดียว เดิมอ่านทุกไฟล์ซ้ำทุกเรื่องที่ย้าย ย้ายทั้งคลังแล้วกดรับช่วงไม่ไปเป็นชั่วโมง (BUGS ข้อ 1526)
+    /// เรื่องที่ตามไม่ได้ไม่ทำให้เรื่องอื่นค้าง
     pub fn moved(
         &self,
         pairs: &[(String, String)],
         key_of: &dyn Fn(&Place, &str) -> Result<String, String>,
     ) -> Result<bool, String> {
-        let _turn = self.turn.lock_or_recover();
-        let mut any = false;
+        let mut homes = self.homes();
+        let (mut any, mut bad) = (false, vec![]);
         for (from, to) in pairs {
-            for key in self.about(from) {
-                let Some(mut note) = self.read(&key)? else {
-                    continue;
-                };
-                if crate::scene::key(&note.file.path) != crate::scene::key(from) {
-                    continue;
-                }
-                note.key = key_of(&note.file, to)?;
-                note.file.path.clone_from(to);
-                note.file.movie = note
-                    .file
-                    .movie
-                    .map(|_| crate::app::library::id_of(Path::new(to)));
-                // เรื่องปลายทางมีผลของตัวเองอยู่แล้ว ไม่ทับ
-                if note.key != key && self.file(&note.key).exists() {
-                    continue;
-                }
-                self.write(&note)?;
-                if note.key != key {
-                    let old = self.file(&key);
-                    for old in [old.with_extension("json.bak"), old] {
-                        let _ = std::fs::remove_file(old);
+            for key in homes.remove(&scene::key(from)).unwrap_or_default() {
+                match self.follow(&key, (from, to), key_of) {
+                    Ok(Some(new)) => {
+                        homes.entry(scene::key(to)).or_default().push(new);
+                        any = true;
                     }
+                    Ok(None) => {}
+                    Err(why) => bad.push(format!("{to} {why}")),
                 }
-                any = true;
             }
+        }
+        if !bad.is_empty() {
+            actlog::note("ผลของ AI บางเรื่องไม่ตามไฟล์ที่ย้าย", &bad.join(" · "));
         }
         Ok(any)
     }
 
-    /// คีย์ของไฟล์ที่เอ่ยถึงที่อยู่นี้ · หาจากตัวหนังสือก่อน ไฟล์มีคะแนนทุกภาพ แปลงทุกไฟล์ช้า
-    fn about(&self, path: &str) -> Vec<String> {
-        let sought = Value::from(path).to_string();
+    /// ผลของเรื่องเดียวตามไป คืนคีย์ใหม่ · ถือล็อกเฉพาะเรื่องนี้ ระหว่างย้ายทั้งคลังยังกดรับและบันทึกผลได้
+    fn follow(
+        &self,
+        key: &str,
+        (from, to): (&str, &str),
+        key_of: &dyn Fn(&Place, &str) -> Result<String, String>,
+    ) -> Result<Option<String>, String> {
+        let _turn = self.turn.lock_or_recover();
+        let Some(mut note) = self.read(key)? else {
+            return Ok(None);
+        };
+        if scene::key(&note.file.path) != scene::key(from) {
+            return Ok(None);
+        }
+        note.key = key_of(&note.file, to)?;
+        note.file.path = to.into();
+        note.file.movie = note
+            .file
+            .movie
+            .map(|_| crate::app::library::id_of(Path::new(to)));
+        // เรื่องปลายทางมีผลของตัวเองอยู่แล้ว ไม่ทับ
+        if note.key != key && self.file(&note.key).exists() {
+            return Ok(None);
+        }
+        self.write(&note)?;
+        if note.key != key {
+            let old = self.file(key);
+            for old in [old.with_extension("json.bak"), old] {
+                let _ = std::fs::remove_file(old);
+            }
+        }
+        Ok(Some(note.key))
+    }
+
+    /// ที่อยู่หนังไปหาคีย์ของผลที่เก็บไว้ · แกะเฉพาะช่องที่อยู่ ไฟล์มีคะแนนทุกภาพ แปลงทั้งไฟล์ช้า
+    fn homes(&self) -> HashMap<String, Vec<String>> {
+        #[derive(Deserialize)]
+        struct Where {
+            file: Place,
+        }
+        let mut homes: HashMap<String, Vec<String>> = HashMap::new();
         let files = std::fs::read_dir(&self.dir).into_iter().flatten().flatten();
-        let named = files.filter_map(|entry| {
+        for entry in files {
             let name = entry.file_name().to_string_lossy().to_string();
-            let key = name
-                .strip_suffix(".json")
-                .filter(|key| !key.contains('.'))?;
-            let text = std::fs::read_to_string(entry.path()).ok()?;
-            text.contains(&sought).then(|| key.to_string())
-        });
-        named.collect()
+            let Some(key) = name.strip_suffix(".json").filter(|key| !key.contains('.')) else {
+                continue;
+            };
+            let bytes = std::fs::read(entry.path()).unwrap_or_default();
+            let path = match serde_json::from_slice::<Where>(&bytes) {
+                Ok(found) => found.file.path,
+                // ไฟล์หลักเสีย ตัวอ่านปกติใช้ไฟล์สำรองให้
+                Err(_) => match self.read(key) {
+                    Ok(Some(note)) => note.file.path,
+                    _ => continue,
+                },
+            };
+            homes.entry(scene::key(&path)).or_default().push(key.into());
+        }
+        homes
     }
 }
 

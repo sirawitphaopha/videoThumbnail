@@ -140,7 +140,7 @@ pub(crate) fn full_args(
         "image2".into(),
         "-atomic_writing".into(),
         "1".into(),
-        dir.join("%d.png").into_os_string(),
+        calc::numbered_out(dir, "%d.png"),
     ]);
     a
 }

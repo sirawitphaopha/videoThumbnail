@@ -29,9 +29,10 @@ fn aspect(size: Size) -> f64 {
 }
 
 /// ปรับให้เนื้อภาพใหญ่เท่ากัน สัดส่วนเดิม · ไฟล์ที่ตัดขอบดำบนล่างกว้างเท่ากันแล้วเตี้ยกว่า ไม่ยืดให้เต็ม
-/// ต้นฉบับจอกว้างแต่ไฟล์นี้สี่ต่อสาม คือขอบดำซ้ายขวาถูกตัด จึงปรับที่ความสูงแทน
+/// ข้างหนึ่งจอกว้างอีกข้างสี่ต่อสาม คือขอบดำซ้ายขวาถูกตัด จึงปรับที่ความสูงแทน · ต้นฉบับเป็นข้างไหนก็ได้ (BUGS ข้อ 1526)
 pub fn fitted(own: Size, base: Size) -> Size {
-    let by_height = lost_pillars(aspect(own), aspect(base));
+    let (ours, theirs) = (aspect(own), aspect(base));
+    let by_height = lost_pillars(ours, theirs) || lost_pillars(theirs, ours);
     let scaled = |side: u32, to: u32, from: u32| {
         (f64::from(side) * f64::from(to) / f64::from(from.max(1))).round() as u32
     };

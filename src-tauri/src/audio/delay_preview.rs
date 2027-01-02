@@ -64,55 +64,34 @@ pub struct Preview {
     pub opened: bool,
 }
 
-pub(super) fn hms(t: f64) -> String {
-    let t = t.max(0.0);
-    format!(
-        "{:02}:{:02}:{:06.3}",
-        (t / 3600.0) as u64,
-        ((t % 3600.0) / 60.0) as u64,
-        t % 60.0
-    )
-}
-
-/// อาร์กิวเมนต์ mkvmerge ของไฟล์ลองฟัง · ภาพจากหนังอย่างเดียว เสียงใหม่ใส่ดีเลย์ ตัดเฉพาะช่วง [at, at + len]
+/// อาร์กิวเมนต์ ffmpeg ของไฟล์ลองฟัง · ภาพจากหนังอย่างเดียว เสียงใหม่เลื่อนตามดีเลย์ ตัดเฉพาะช่วง [at, at + len]
+/// กระโดดไปช่วงนั้นเลยทั้งสองไฟล์ เดิมให้ mkvmerge ตัด ซึ่งอ่านตั้งแต่ต้นเรื่อง หนัง 10 GB ใช้ 48 วินาที หนัง 60 GB เกินเวลาทุกครั้ง (BUGS ข้อ 1526)
+/// เวลานับตามที่จดในไฟล์ (-seek_timestamp) แบบเดียวกับ --sync ของ mkvmerge แทร็กที่เริ่มช้าอยู่แล้วจึงไม่คลาด
 pub fn preview_args(
     movie: &Path,
     file: &Path,
-    tid: u64,
+    stream: u64,
     delay_ms: f64,
     at: f64,
     len: f64,
     out: &Path,
 ) -> Vec<OsString> {
-    vec![
-        "--ui-language".into(),
-        "en".into(),
-        "-q".into(),
-        "-o".into(),
-        out.into(),
-        "--split".into(),
-        format!("parts:{}-{}", hms(at), hms(at + len)).into(),
-        "-A".into(),
-        "-S".into(),
-        "-B".into(),
-        "-M".into(),
-        "--no-chapters".into(),
-        "--no-global-tags".into(),
-        movie.into(),
-        "-a".into(),
-        tid.to_string().into(),
-        "-D".into(),
-        "-S".into(),
-        "-B".into(),
-        "-M".into(),
-        "--no-chapters".into(),
-        "--no-global-tags".into(),
-        "--sync".into(),
-        format!("{tid}:{}", delay_ms.round() as i64).into(),
-        "--default-track-flag".into(),
-        format!("{tid}:1").into(),
-        file.into(),
-    ]
+    let late = delay_ms / 1000.0;
+    // เสียงของวินาทีที่ at ในหนังอยู่ที่ at ลบดีเลย์ · ก่อนต้นไฟล์ไม่มีเสียงให้อ่าน เลื่อนจุดฟังออกไป
+    let at = at.max(late).max(0.0);
+    let from = |sec: f64| {
+        let line = format!("-seek_timestamp 1 -ss {sec:.3} -t {len:.3} -i");
+        crate::app::tools::words(&line)
+    };
+    let mut a = crate::app::tools::words("-v error -nostdin -y");
+    a.extend(from(at));
+    a.push(movie.into());
+    a.extend(from(at - late));
+    a.push(file.into());
+    let line = format!("-map 0:V:0 -map 1:{stream} -c copy -f matroska");
+    a.extend(crate::app::tools::words(&line));
+    a.push(out.into());
+    a
 }
 
 pub(super) fn quote(a: &OsString) -> String {
@@ -129,7 +108,7 @@ pub(super) fn make_preview(
     app: &AppHandle,
     movie: &Path,
     file: &Path,
-    tid: u64,
+    stream: u64,
     delay_ms: f64,
     at: f64,
     dry: bool,
@@ -156,34 +135,15 @@ pub(super) fn make_preview(
         "delay-preview-{}.mkv",
         crate::cover::poster_image::unique()
     ));
-    let args = preview_args(movie, file, tid, delay_ms, at, 20.0, &base);
-    let o = run_tool_timeout(&tools, "mkvmerge", &args, Duration::from_secs(120))?;
-    if !tool_succeeded("mkvmerge", &o.status) {
-        return Err(format!(
-            "ทำไฟล์ลองฟังไม่ได้  {}",
-            String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .rfind(|l| l.contains("Error"))
-                .unwrap_or("")
-        ));
+    let args = preview_args(movie, file, stream, delay_ms, at, 20.0, &base);
+    let o = run_tool_timeout(&tools, "ffmpeg", &args, Duration::from_secs(120))?;
+    if !tool_succeeded("ffmpeg", &o.status) || !base.is_file() {
+        let why = crate::app::tools::output_fail("ffmpeg", &o, true);
+        return Err(format!("ทำไฟล์ลองฟังไม่ได้  {why}"));
     }
-    // mkvmerge ตอนตัดช่วงเติมเลขลำดับท้ายชื่อ (-001)
-    let stem = base
-        .file_stem()
-        .ok_or("หาไฟล์ลองฟังที่ทำไว้ไม่เจอ")?
-        .to_string_lossy()
-        .to_string();
-    let made = std::fs::read_dir(&tmp)
-        .ok()
-        .and_then(|rd| {
-            rd.flatten().map(|e| e.path()).find(|p| {
-                p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with(&stem))
-            })
-        })
-        .ok_or("ทำไฟล์ลองฟังไม่สำเร็จ หาไฟล์ที่ได้ไม่เจอ")?;
+    let made = base;
     let mut cmd = format!(
-        "mkvmerge {}",
+        "ffmpeg {}",
         args.iter().map(quote).collect::<Vec<_>>().join(" ")
     );
     let player = crate::media::check::player_for(app, &made)?;

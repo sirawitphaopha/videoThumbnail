@@ -55,6 +55,7 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
         score: Score::refused(kind, why),
         points: vec![],
         partial: false,
+        moved: false,
     };
     let ready = match whole.ready(cx, &scratch) {
         Ok(ready) => ready,
@@ -97,6 +98,12 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
             fmt_time(ready.seconds)
         ));
     }
+    let shift = whole.moved(cx);
+    if let Some(beats) = shift {
+        notes.push(format!(
+            "วัดตอนเลื่อนไฟล์เองไป {beats} เฟรมจากตำแหน่งที่ตรงกัน คะแนนนี้จึงไม่ใช่ของไฟล์และไม่ได้จดไว้"
+        ));
+    }
     for spot in &mut spots {
         spot.at += ready.from;
     }
@@ -104,6 +111,7 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
         points: tally::points(kind, &spots, POINTS),
         score: Score::of(kind, &spots, notes),
         partial,
+        moved: shift.is_some(),
     })
 }
 
@@ -120,6 +128,13 @@ impl From<Miss> for No {
 }
 
 impl Whole<'_> {
+    /// หน้าจอเลื่อนไฟล์ไปกี่เฟรมจากระยะที่โปรแกรมรู้จริง · ไม่รู้ระยะจริงถือว่าไม่ได้เลื่อน (BUGS ข้อ 1526)
+    fn moved(&self, cx: &Ctx) -> Option<i64> {
+        let known = self.origins.between(cx.tools, self.base, self.film)?;
+        let beats = ((self.offset? - known) / self.film.beat()).round() as i64;
+        (beats != 0).then_some(beats.abs())
+    }
+
     fn ready(&self, cx: &Ctx, scratch: &Scratch) -> Result<Ready, No> {
         if let Some(why) = [self.base, self.film]
             .iter()

@@ -63,10 +63,16 @@ pub(crate) fn decode(
     ];
     // เวลาเริ่มกับความยาวส่งทศนิยม 6 หลัก (ไมโครวินาที) · เดิม 3 หลัก ซูมลึกแล้วภาพคลาดจากเวลาบนแกนได้ถึงครึ่งมิลลิวินาที
     // (เทียบกับเสียงที่ถอดแยกด้วย ffmpeg พบเลื่อน 18 ตัวอย่างที่ 44.1 kHz · พี่กันถาม 11 พ.ย. 2569 "มันคือกราฟเสียงจริงไหม ไม่ได้ใช่มโนเนอะ")
-    if let Some(s) = start {
-        args.extend(["-ss".into(), format!("{s:.6}").into()]);
+    // ต้นไฟล์ไม่ถึงสองวินาทีถอดแล้วตัดทิ้ง ไม่กระโดด ไฟล์อัดทีวีกระโดดแล้วได้เสียงว่าง (แบบ cut_args ของ subaudio.rs)
+    let seek = start.map(|s| [OsString::from("-ss"), format!("{s:.6}").into()]);
+    let early = start.is_some_and(|s| s < 2.0);
+    if !early {
+        args.extend(seek.clone().into_iter().flatten());
     }
     args.extend(["-i".into(), path.into()]);
+    if early {
+        args.extend(seek.into_iter().flatten());
+    }
     if let Some(l) = len {
         args.extend(["-t".into(), format!("{l:.6}").into()]);
     }

@@ -15,12 +15,17 @@ use crate::app::tools::{CREATE_NO_WINDOW, run_command_timeout};
 
 /// ที่อยู่ไฟล์ส่งทางตัวแปร ชื่อที่มีเครื่องหมายคำพูดจึงไม่ปนกับคำสั่ง
 const FILE: &str = "MEDIKAMMER_ISO";
+/// เครื่องเต็มแล้ว Windows เปิดเสร็จก่อนให้ตัวอักษรไดรฟ์ ต้องถามซ้ำ ไม่ใช่บอกว่าเปิดไม่ได้ (BUGS ข้อ 1526.51)
 const OPEN: &str = "$ErrorActionPreference='Stop'
 $p=$env:MEDIKAMMER_ISO
 $was=(Get-DiskImage -ImagePath $p).Attached
 if(-not $was){Mount-DiskImage -ImagePath $p -Access ReadOnly | Out-Null}
-$v=Get-DiskImage -ImagePath $p | Get-Volume
-\"$was $($v.DriveLetter)\"";
+$drive=''
+foreach($n in 1..20){
+$v=Get-DiskImage -ImagePath $p | Get-Volume -ErrorAction SilentlyContinue
+if($v.DriveLetter){$drive=$v.DriveLetter;break}
+Start-Sleep -Milliseconds 250}
+\"$was $drive\"";
 /// มีโปรแกรมอื่นเปิดดูแผ่นอยู่ Windows ไม่ถอดให้และไม่บอกว่าล้ม ต้องเช็กเองแล้วสั่งซ้ำ
 /// เครื่องเต็มแล้ว Windows ไม่ตอบว่ายังเปิดอยู่ไหม นับว่ายังไม่รู้ ไม่ใช่ถอดแล้ว (BUGS ข้อ 1281.1) · ไฟล์ที่หายไปแล้วไม่มีอะไรให้ถอด
 const CLOSE: &str = "$p=$env:MEDIKAMMER_ISO

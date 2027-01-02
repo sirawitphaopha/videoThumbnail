@@ -27,16 +27,8 @@ export const finishHdr = (p: RichPlan | null) => {
   r?.done(p);
 };
 
-const colors = new Map<string, Promise<ColorInfo | null>>();
-/** ข้อมูลสีของหนัง จำไว้จนปิดโปรแกรม · อ่านไม่ได้นับเป็นหนังธรรมดา */
-export const colorOf = (movie: string) => {
-  let p = colors.get(movie);
-  if (!p) {
-    p = grabApi.color(movie).catch(() => null);
-    colors.set(movie, p);
-  }
-  return p;
-};
+/** ข้อมูลสีของหนัง · ฝั่ง Rust จำให้และรู้เมื่อไฟล์เปลี่ยน ไม่จำซ้ำที่นี่ (BUGS ข้อ 1526) · อ่านไม่ได้ได้ null ตอนบันทึกจะบอกเหตุเอง */
+export const colorOf = (movie: string): Promise<ColorInfo | null> => grabApi.color(movie).catch(() => null);
 
 /** กุญแจของคำตอบที่จำไว้ เลขเรื่องบนชั้นวาง หรือที่อยู่ตัวเล็ก */
 export const hdrKey = (movie: string, id: string | null) => id ?? movie.toLowerCase();

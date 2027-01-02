@@ -60,7 +60,8 @@ pub async fn mpv_play(app: AppHandle, req: PlayReq) -> Result<(), String> {
         m.set("pause", "yes")?;
         m.set("volume", &format!("{:.1}", volume.clamp(0.0, 200.0)))?;
         // ค่าตั้งการเล่นวิดีโอของหน้าดูหนังไม่ติดมาหน้าแก้ซับ (ขนาดซับ ตัดขอบ ภาษา) mpv ตัวเดียวกัน (BUGS ข้อ 256.1)
-        for (k, v) in crate::video::mpvwatch::default_props() {
+        let plain = crate::video::mpvwatch::default_props().into_iter();
+        for (k, v) in plain.chain(crate::video::mpvwatch::fresh_props(1.0)) {
             let _ = m.set(k, &v);
         }
         m.view(zoom, pan_x, pan_y);

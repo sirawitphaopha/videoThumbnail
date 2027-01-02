@@ -96,8 +96,12 @@ pub fn hint_of(format: &str, e: &EncInfo) -> Option<String> {
         if low(&app).contains("nero") || low(&lib).contains("nero") {
             return Some("Nero AAC".into());
         }
-        if lib.starts_with("Lavc") || lib.starts_with("Lavf") || low(&app).starts_with("lavf") {
+        if lib.starts_with("Lavc") {
             return Some("ตัวเข้ารหัสในตัวของ ffmpeg".into());
+        }
+        // Lavf คือตัวเขียนกล่องไฟล์ เสียงของ Apple ที่แค่ย้ายกล่องก็มีชื่อนี้ (BUGS ข้อ 1526)
+        if lib.starts_with("Lavf") || low(&app).starts_with("lavf") {
+            return Some("กล่องไฟล์เขียนด้วย ffmpeg ไม่รู้ว่าตัวไหนเข้ารหัสเสียง".into());
         }
     }
     if format == "FLAC" {

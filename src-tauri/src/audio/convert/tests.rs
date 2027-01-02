@@ -1,4 +1,5 @@
 //! เทสของ convert.rs · แยกออกจากท้ายไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
+use super::run::{drop_old_gain, forget_gain, louder};
 use super::*;
 use serde_json::json;
 
@@ -13,9 +14,14 @@ fn tags_from_id3_flac_and_ogg_names() {
             "artist",
             "album_artist",
             "track",
-            "replaygain_track_gain"
+            "replaygain_track_gain",
+            "TXXX"
         ]
     );
+    let more = json!({"TITLE": "A", "LYRICS": "ลา ลา", "ISRC": "TH-A01", "MUSICBRAINZ_TRACKID": "9f",
+        "major_brand": "M4A ", "BPS-eng": "9", "_STATISTICS_TAGS": "BPS", "DURATION": "1"});
+    let keys: Vec<String> = canon_tags(&more).into_iter().map(|t| t.key).collect();
+    assert_eq!(keys, ["title", "ISRC", "LYRICS", "MUSICBRAINZ_TRACKID"]);
     let vorbis = json!({"TITLE": "A", "ALBUMARTIST": "B", "TRACKNUMBER": "2", "DATE": "2025", "DESCRIPTION": "c"});
     let t = canon_tags(&vorbis);
     assert_eq!(
@@ -904,4 +910,69 @@ fn a_raw_aac_is_measured_by_its_sound() {
             .unwrap()
             .contains("120.0 วินาที")
     );
+}
+
+/// ปรับความดังแล้ว ค่า ReplayGain เดิมใช้ไม่ได้ โปรแกรมเล่นจะลดเสียงซ้ำ (BUGS ข้อ 1526)
+#[test]
+fn old_gain_does_not_follow_a_new_loudness() {
+    let t = crate::app::testkit::TempDir::new("old-gain");
+    let (a, b) = (t.path().join("a.flac"), t.path().join("b.flac"));
+    let ff = |line: &str, out: &Path| {
+        let args = line.split(' ').map(OsStr::new).chain([out.as_os_str()]);
+        let made = crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+    };
+    let tags = "-metadata title=A -metadata REPLAYGAIN_TRACK_GAIN=-8dB -metadata LYRICS=la";
+    ff(&format!("-v error -f lavfi -i sine=d=1 {tags}"), &a);
+    let mut f = probe(&tools(), &a).unwrap();
+    assert_eq!(f.tags.len(), 3);
+    assert!(drop_old_gain(&mut f).is_some() && drop_old_gain(&mut f).is_none());
+    assert_eq!(f.tags.len(), 2);
+    let (from, to) = (a.to_string_lossy(), b.to_string_lossy());
+    let mut args = remux_args(&from, &from, &to, "flac", &f, false);
+    forget_gain(&mut args);
+    crate::app::tools::run_tool(&tools(), "ffmpeg", args.iter().map(OsStr::new)).unwrap();
+    let keys: Vec<String> = probe(&tools(), &b)
+        .unwrap()
+        .tags
+        .into_iter()
+        .map(|t| t.key)
+        .collect();
+    assert_eq!(keys, ["title", "LYRICS"]);
+    let mut spec = EncodeSpec {
+        speed: Some([24.0, 25.0]),
+        ..EncodeSpec::default()
+    };
+    assert!(!louder(&spec));
+    spec.gain = -6.0;
+    assert!(louder(&spec));
+}
+
+/// เสียง 5.1 แบบแผ่นแปลงเป็น Opus ด้วย ffmpeg ได้ (BUGS ข้อ 1526)
+#[test]
+fn disc_surround_becomes_opus() {
+    let t = crate::app::testkit::TempDir::new("opus-side");
+    let (a, b) = (t.path().join("a.wav"), t.path().join("b.opus"));
+    let line = "-v error -f lavfi -i anullsrc=cl=5.1(side):d=1 -t 1";
+    let args = line.split(' ').map(OsStr::new).chain([a.as_os_str()]);
+    crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+    let f = probe(&tools(), &a).unwrap();
+    for gain in [0.0, -3.0] {
+        let spec = EncodeSpec {
+            codec: "opus".into(),
+            encoder: "ffmpeg".into(),
+            gain,
+            ..Default::default()
+        };
+        let (from, to) = (a.to_string_lossy(), b.to_string_lossy());
+        let plan = encode::build(&spec, &from, f.stream, &to, Some(6), f.bits).unwrap();
+        let done = encode::run(&|_| tools(), &plan, None, &|| false, &mut |_| {}).unwrap();
+        assert!(matches!(done, encode::Done::Ok), "gain {gain}");
+        assert_eq!(probe(&tools(), &b).unwrap().channels, 6);
+        std::fs::remove_file(&b).unwrap();
+    }
 }

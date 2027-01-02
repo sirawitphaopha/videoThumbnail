@@ -113,7 +113,7 @@ fn tail_args(vf: String, dir: &Path) -> Vec<OsString> {
         "mjpeg".into(),
         "-q:v".into(),
         "6".into(),
-        dir.join("%d.jpg").into_os_string(),
+        super::calc::numbered_out(dir, "%d.jpg"),
     ]
 }
 

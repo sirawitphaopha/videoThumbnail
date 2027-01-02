@@ -178,3 +178,56 @@ fn color_probe_skips_cover_art() {
     assert_eq!(COLOR_STREAM, "V:0");
     assert!(include_str!("hdr.rs").contains("\"-select_streams\", COLOR_STREAM,"));
 }
+
+/// ถามสีไม่ได้ครั้งเดียวต้องไม่จำ และไฟล์ใหม่ทับชื่อเดิมต้องอ่านใหม่ (BUGS ข้อ 1526)
+#[test]
+fn a_failed_question_is_not_an_answer() {
+    let (t, tools) = (
+        crate::app::testkit::TempDir::new("hdr-cache"),
+        crate::app::testkit::tools(),
+    );
+    let film = t.path().join("a.mkv");
+    assert!(read_color(&tools, &film).is_err());
+    assert_eq!(color_of(&tools, &film), ColorInfo::default());
+    let make = |pix: &str, tags: &str| {
+        let line = format!(
+            "-v error -y -f lavfi -i testsrc=s=1280x720:r=5:d=1 -c:v ffv1 -pix_fmt {pix} {tags}"
+        );
+        let mut args = crate::app::tools::words(&line);
+        args.push(film.clone().into());
+        let made = crate::app::tools::run_tool(&tools, "ffmpeg", args).unwrap();
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+    };
+    make("yuv420p", "");
+    assert!(!read_color(&tools, &film).unwrap().deep);
+    make("yuv420p10le", "");
+    let color = read_color(&tools, &film).unwrap();
+    assert!(color.deep && color.width == 1280, "{color:?}");
+}
+
+/// หนังที่ไม่ติดป้ายสี ภาพ 16 บิตต้องใช้เมทริกซ์เดียวกับภาพ 8 บิตของเฟรมเดียวกัน (BUGS ข้อ 1526)
+#[test]
+fn deep_pictures_keep_the_screen_colours() {
+    let (t, tools) = (
+        crate::app::testkit::TempDir::new("hdr-matrix"),
+        crate::app::testkit::tools(),
+    );
+    let film = t.path().join("a.mkv");
+    let line = "-v error -f lavfi -i color=red:s=1280x720:r=5:d=1 -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le,setparams=colorspace=unknown -c:v ffv1";
+    let mut args = crate::app::tools::words(line);
+    args.push(film.clone().into());
+    crate::app::tools::run_tool(&tools, "ffmpeg", args).unwrap();
+    let color = read_color(&tools, &film).unwrap();
+    assert!(untagged(&color).is_some(), "{color:?}");
+    let png = frame_png16(&tools, &film, 0.0, &color).unwrap();
+    let px = image::load_from_memory(&png).unwrap().to_rgb8();
+    let [r, g, b] = px.get_pixel(640, 360).0;
+    assert!(
+        r > 250 && g < 6 && b < 6,
+        "แดงล้วนต้องยังแดงล้วน ได้ {r} {g} {b}"
+    );
+}

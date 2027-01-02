@@ -80,3 +80,20 @@ fn sixteen_times_is_really_sixteen() {
     assert_eq!(of(1.5), ["vo", "1.50"], "ความเร็วปกติเห็นครบทุกเฟรมที่ถอดทัน");
     assert_eq!(of(f64::NAN), ["vo", "1.00"]);
 }
+
+/// หน้าแก้ซับกับหน้าดูหนังใช้ mpv ตัวเดียวกัน เปิดไฟล์ทุกครั้งต้องล้างค่าที่อีกหน้าตั้งไว้ (BUGS ข้อ 1526)
+#[test]
+fn nothing_is_left_from_the_other_page() {
+    let value = |speed: f64, name: &str| {
+        let props = fresh_props(speed);
+        props.into_iter().find(|(k, _)| *k == name).map(|(_, v)| v)
+    };
+    assert_eq!(value(1.0, "sub-delay").as_deref(), Some("0"));
+    assert_eq!(value(1.0, "speed").as_deref(), Some("1.00"));
+    assert_eq!(value(1.0, "framedrop").as_deref(), Some("vo"));
+    assert_eq!(
+        value(4.0, "speed").as_deref(),
+        Some("4.00"),
+        "ความเร็วของหน้าดูหนังกลับมาเอง"
+    );
+}

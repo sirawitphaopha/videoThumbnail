@@ -114,6 +114,38 @@ fn half_a_film_is_not_scored_as_the_whole() {
     assert!(!sound.partial, "{:?}", sound.score.notes);
 }
 
+/// เลื่อนเฟรมเองแล้ววัด คะแนนเป็นของคนละเฟรม ต้องบอกและไม่จดเป็นของไฟล์ (BUGS ข้อ 1526)
+#[test]
+fn a_shifted_measure_is_not_the_score_of_the_file() {
+    let dir = crate::app::testkit::TempDir::new("score-shifted");
+    let src = film(dir.path(), "ต้น.mkv", 2, 2);
+    let made = film(dir.path(), "แปลง.mkv", 2, 2);
+    let trial = crate::vencode::lab::TrialFile {
+        path: made.clone(),
+        src: src.to_string_lossy().into(),
+        from: 0.0,
+        label: "crf 18".into(),
+    };
+    let origins = Origins::default().with_trials(vec![trial]);
+    let [base, film] = [&src, &made].map(|path| crate::compare::testkit::film(path));
+    let run = |offset: f64| {
+        let whole = Whole {
+            base: &base,
+            film: &film,
+            offset: Some(offset),
+            origins: &origins,
+            made: None,
+        };
+        let run = super::super::testkit::with_cx(|cx| score(ScoreKind::Xpsnr, &whole, cx, "ลอง"));
+        run.unwrap()
+    };
+    let (own, shifted) = (run(0.0), run(3.0 / 24.0));
+    assert!(!own.moved, "{:?}", own.score.notes);
+    let told = shifted.score.notes.join(" ");
+    assert!(shifted.moved && told.contains("ไป 3 เฟรม"), "{told}");
+    assert!(shifted.score.mean < own.score.mean);
+}
+
 /// ไฟล์ที่รวมจากหลายฉากไม่มีระยะเดียวให้เทียบทั้งไฟล์ ต้องบอกเหตุ ไม่ใช่ให้คะแนนของคนละฉาก (AUDIT encode ข้อ 47)
 #[test]
 fn a_file_of_many_scenes_is_not_scored() {

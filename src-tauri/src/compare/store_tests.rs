@@ -59,7 +59,11 @@ fn broken_file_is_never_overwritten() {
     assert!(store.sets().unwrap_err().contains("compares.json"));
     assert!(store.save(set("ใหม่"), 1).is_err());
     assert!(store.remove("c1").is_err());
-    assert!(store.link("1-1", "2-2", 1.0, Sure::Manual).is_err());
+    assert!(
+        store
+            .link(["1-1", "2-2"], ["a", "b"], 1.0, Sure::Manual)
+            .is_err()
+    );
     assert_eq!(store.linked("1-1", "2-2"), None);
     assert_eq!(std::fs::read_to_string(&store.file).unwrap(), "{ เสีย");
     assert_eq!(std::fs::read_to_string(&backup).unwrap(), "เสียด้วย");
@@ -69,12 +73,16 @@ fn broken_file_is_never_overwritten() {
 fn pairs_work_from_both_sides() {
     let dir = TempDir::new("cmp-pairs");
     let store = store(&dir);
-    store.link("1-1", "2-2", 1.5, Sure::Matched).unwrap();
+    store
+        .link(["1-1", "2-2"], ["a", "b"], 1.5, Sure::Matched)
+        .unwrap();
     assert_eq!(store.linked("1-1", "2-2"), Some((1.5, Sure::Matched)));
     assert_eq!(store.linked("2-2", "1-1"), Some((-1.5, Sure::Matched)));
     assert_eq!(store.linked("1-1", "2-3"), None, "ไฟล์เปลี่ยนแล้วหาใหม่");
     // จำใหม่จากอีกฝั่ง ของเก่าต้องไม่ค้าง
-    store.link("2-2", "1-1", -2.0, Sure::Manual).unwrap();
+    store
+        .link(["2-2", "1-1"], ["b", "a"], -2.0, Sure::Manual)
+        .unwrap();
     assert_eq!(store.linked("1-1", "2-2"), Some((2.0, Sure::Manual)));
     let book: Book = jsonfile::load(&store.file).unwrap().data;
     assert_eq!(book.pairs.len(), 1);
@@ -88,7 +96,9 @@ fn old_pairs_leave_first() {
     let pairs: Vec<Value> = (0..PAIRS).map(pair).collect();
     let book = json!({ "sets": [], "pairs": pairs, "ของรุ่นหน้า": { "ก": 1 } });
     std::fs::write(&store.file, book.to_string()).unwrap();
-    store.link("0-0", "ใหม่-1", 5.0, Sure::Manual).unwrap();
+    store
+        .link(["0-0", "ใหม่-1"], ["", ""], 5.0, Sure::Manual)
+        .unwrap();
     assert_eq!(store.linked("0-0", "0-1"), None);
     assert_eq!(store.linked("0-0", "1-1"), Some((1.0, Sure::Manual)));
     assert_eq!(store.linked("0-0", "ใหม่-1"), Some((5.0, Sure::Manual)));
@@ -128,4 +138,55 @@ fn set_json_matches_the_screen() {
         serde_json::from_value::<CompareSet>(made).unwrap(),
         set("ก")
     );
+}
+
+/// เปลี่ยนชื่อหนังหรือใส่ปกจากในโปรแกรม ชุดที่บันทึกกับระยะที่เลื่อนเองต้องตามไป (BUGS ข้อ 1526)
+#[test]
+fn sets_and_offsets_follow_the_file() {
+    let dir = TempDir::new("cmp-follow");
+    let store = store(&dir);
+    let (a, b, moved) = (
+        dir.path().join("ก.mkv"),
+        dir.path().join("ข.mkv"),
+        dir.path().join("ก ใหม่.mkv"),
+    );
+    std::fs::write(&a, b"1").unwrap();
+    std::fs::write(&b, b"22").unwrap();
+    let text = |p: &Path| p.to_string_lossy().into_owned();
+    let mut saved = set("ชุด");
+    (saved.base, saved.files[0].path) = (text(&a), text(&a));
+    store.save(saved, 1).unwrap();
+    let prints = |a: &Path| [a, b.as_path()].map(|p| print_of(p).unwrap());
+    let old = prints(&a);
+    let places = [text(&a), text(&b)];
+    store
+        .link(
+            [&old[0], &old[1]],
+            [&places[0], &places[1]],
+            2.5,
+            Sure::Manual,
+        )
+        .unwrap();
+    std::fs::rename(&a, &moved).unwrap();
+    store
+        .followed(&[(text(&a).to_uppercase(), text(&moved))])
+        .unwrap();
+    let now = &store.sets().unwrap()[0];
+    assert_eq!(
+        (&now.base, &now.files[0].path),
+        (&text(&moved), &text(&moved))
+    );
+    // ใส่ปก ขนาดไฟล์เปลี่ยน
+    std::fs::write(&moved, b"1 with a cover").unwrap();
+    let fresh = prints(&moved);
+    assert_eq!(store.linked(&fresh[0], &fresh[1]), None);
+    store.followed(&[(text(&moved), text(&moved))]).unwrap();
+    assert_eq!(
+        store.linked(&fresh[0], &fresh[1]),
+        Some((2.5, Sure::Manual))
+    );
+    // ไฟล์ที่ไม่เกี่ยว ไม่เขียนสมุดใหม่
+    let before = std::fs::read(&store.file).unwrap();
+    store.followed(&[("D:\\อื่น.mkv".into(), text(&b))]).unwrap();
+    assert_eq!(std::fs::read(&store.file).unwrap(), before);
 }

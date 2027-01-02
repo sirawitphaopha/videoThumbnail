@@ -138,6 +138,12 @@ pub fn frame_stem(dir: &Path, stem: &str) -> String {
     crate::cover::rename::fit_stem(dir, stem, FRAME_TAIL)
 }
 
+/// ที่อยู่ที่ ffmpeg เขียนภาพทีละไฟล์ · name มีรูปแบบเลขเช่น %d.png ส่วน % ในชื่อโฟลเดอร์ของผู้ใช้ไม่ใช่รูปแบบ (BUGS ข้อ 1526)
+pub fn numbered_out(dir: &Path, name: &str) -> std::ffi::OsString {
+    let folder = dir.to_string_lossy().replace('%', "%%");
+    format!("{}\\{name}", folder.trim_end_matches('\\')).into()
+}
+
 /// ชื่อโฟลเดอร์ย่อยของเรื่อง
 pub fn dir_name(stem: &str) -> String {
     format!("{stem}{DIR_SUFFIX}")
@@ -157,7 +163,16 @@ pub fn save_dir(movie: &Path, folder: Option<&Path>) -> PathBuf {
         || movie.parent().map(Path::to_path_buf).unwrap_or_default(),
         Path::to_path_buf,
     );
-    base.join(dir_name(&stem))
+    let whole = base.join(dir_name(&stem));
+    // ชื่อหนังยาวเต็มที่แล้วสร้างโฟลเดอร์ไม่ได้ หรือไฟล์ข้างในยาวจนโปรแกรมอื่นเปิดไม่ได้ · เผื่อชื่อไฟล์สั้นสุดไว้ (BUGS ข้อ 1526)
+    let inside = DIR_SUFFIX.len() + 1 + crate::cover::rename::SHORT_STEM + FRAME_TAIL;
+    let short = crate::cover::rename::fit_stem(&base, &stem, inside);
+    // ภาพที่เคยบันทึกไว้ในโฟลเดอร์ชื่อเต็มยังอยู่ที่เดิม
+    if short == stem || whole.is_dir() {
+        whole
+    } else {
+        base.join(dir_name(&short))
+    }
 }
 
 /// ชื่อรอบของแคช ตัวอักษรอังกฤษ ตัวเลข ขีด ไม่เกิน 40 ตัว · กันที่อยู่หลุดออกนอกโฟลเดอร์แคช

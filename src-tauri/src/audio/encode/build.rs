@@ -79,6 +79,15 @@ pub fn build(
     })
 }
 
+/// libopus ไม่รับผังช่องแบบแผ่น 5.1(side) ที่ AC-3 กับ DTS ใช้ · ติดป้ายเป็นผังที่รับ เสียงแต่ละช่องเท่าเดิม (BUGS ข้อ 1526)
+fn opus_layout(ff: &mut Vec<String>) {
+    let fit = "aformat=channel_layouts=7.1|6.1|5.1|5.0|quad|3.0|stereo|mono";
+    match ff.iter().position(|a| a == "-af") {
+        Some(at) => ff[at + 1] = format!("{},{fit}", ff[at + 1]),
+        None => ff.extend(["-af".into(), fit.into()]),
+    }
+}
+
 /// ชนิดที่เสียคุณภาพ Opus กับ MP3 ทั้งตัวเข้ารหัสของผู้ทำและของ ffmpeg · ชนิดอื่นส่งต่อ lossy_more
 /// แยกจาก build ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) เนื้อโค้ดของแต่ละชนิดเดิมทุกบรรทัด
 fn lossy(
@@ -132,6 +141,7 @@ fn lossy(
         }
         ("opus", false, _) => {
             let mut ff = ff_head(src, stream, spec, false, None);
+            opus_layout(&mut ff);
             let vbr = match spec.s("mode", "VBR").as_str() {
                 "Constrained VBR" => "constrained",
                 "Hard CBR" => "off",

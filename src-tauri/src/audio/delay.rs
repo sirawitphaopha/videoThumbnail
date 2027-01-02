@@ -200,7 +200,8 @@ pub fn xcorr(a: &[f32], b: &[f32]) -> Option<(f64, f64)> {
             pos += (0.5 * (l - r) / d).clamp(-0.5, 0.5);
         }
     }
-    Some((pos, bs.max(0.0)))
+    // เงียบทั้งช่วง ทุกตำแหน่งได้ศูนย์ ตำแหน่งแรกไม่ใช่คำตอบ (BUGS ข้อ 1526)
+    (bs > 0.0).then_some((pos, bs))
 }
 
 /// ดีเลย์ของช่วงหนึ่ง · เสียงเดิม [p, p + win] · เสียงใหม่ [p − MARGIN, p + win + MARGIN] ยืดตาม s
@@ -248,6 +249,23 @@ fn spots(dur: f64) -> (Vec<f64>, f64) {
     let p2 = (dur / 2.0 - win / 2.0).max(p1);
     let p3 = (dur * 0.9 - win).min(dur - win - MARGIN).max(p2);
     (vec![p1, p2, p3], win)
+}
+
+/// ตรงกันต่ำกว่านี้คือเทียบไม่ได้ เงียบหรือคนละเสียง · เลขเดียวกับหน้าจอ (src/lib/delayWins.ts)
+const WEAK: f64 = 0.3;
+
+/// ค่ากลาง คะแนนกลาง และค่าต่างกันเกินไหม คิดจากช่วงที่เทียบได้เท่านั้น · เทียบไม่ได้สักช่วงใช้ทุกช่วง คะแนนต่ำบอกเองว่าหาไม่เจอ
+fn verdict(wins: &[Win]) -> (f64, f64, bool) {
+    let good: Vec<&Win> = wins.iter().filter(|w| w.score >= WEAK).collect();
+    let used = if good.is_empty() {
+        wins.iter().collect()
+    } else {
+        good
+    };
+    let delays = || used.iter().map(|w| w.delay);
+    let spread = delays().fold(f64::MIN, f64::max) - delays().fold(f64::MAX, f64::min);
+    let score = median(used.iter().map(|w| w.score).collect());
+    (median(delays().collect()), score, spread > 40.0)
 }
 
 /// หาค่าดีเลย์ของเสียงใหม่เทียบเสียงเดิมในหนัง
@@ -313,13 +331,11 @@ pub fn find(
             )?
         });
     }
-    let ds: Vec<f64> = wins.iter().map(|w| w.delay).collect();
-    let spread =
-        ds.iter().cloned().fold(f64::MIN, f64::max) - ds.iter().cloned().fold(f64::MAX, f64::min);
+    let (delay, score, uneven) = verdict(&wins);
     Ok(Found {
-        delay: median(ds),
-        score: median(wins.iter().map(|w| w.score).collect()),
-        uneven: spread > 40.0,
+        delay,
+        score,
+        uneven,
         windows: wins,
         speed: best.0,
         direct: direct.score,
@@ -396,14 +412,14 @@ pub async fn delay_preview(
     app: AppHandle,
     movie: String,
     file: String,
-    tid: u64,
+    stream: u64,
     delay: f64,
     at: f64,
     dry: Option<bool>,
 ) -> Result<Preview, String> {
     let dry = cfg!(debug_assertions) && dry.unwrap_or(false);
     tauri::async_runtime::spawn_blocking(move || {
-        make_preview(&app, &need(&movie)?, &need(&file)?, tid, delay, at, dry)
+        make_preview(&app, &need(&movie)?, &need(&file)?, stream, delay, at, dry)
     })
     .await
     .map_err(|e| e.to_string())?

@@ -248,9 +248,7 @@ fn args(
     args.extend(words(format!(
         "-fps_mode passthrough -f image2 -atomic_writing 1 -c:v mjpeg -q:v 5 -start_number {first}"
     )));
-    // ชื่อไฟล์ของ image2 อ่าน % เป็นรูปแบบ โฟลเดอร์ของเราเป็นเลขฐานสิบหก ส่วนที่อยู่ก่อนหน้านั้นอาจมี %
-    let folder = home.to_string_lossy().replace('%', "%%");
-    args.push(format!("{folder}\\s%03d.jpg").into());
+    args.push(crate::grab::calc::numbered_out(home, "s%03d.jpg"));
     args
 }
 

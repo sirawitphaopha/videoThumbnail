@@ -73,6 +73,11 @@ pub struct Ask<'a> {
     pub spec: &'a AnimSpec,
 }
 
+/// หนังเสียตรงช่วงที่เลือก บอกก่อนเอาไปใช้
+fn flaw_note(flaws: u64) -> Option<String> {
+    (flaws > 0).then(|| format!("หนังมีจุดเสียตรงช่วงนี้ {flaws} จุด ภาพบางเฟรมอาจแตก เปิดดูทั้งไฟล์ก่อนใช้"))
+}
+
 impl Desk {
     /// ข้อมูลหนัง จำไว้จนไฟล์เปลี่ยน
     pub fn source(&self, path: &str, tools: &Path) -> Result<Arc<SourceInfo>, String> {
@@ -167,6 +172,7 @@ impl Desk {
         let wanted = PathBuf::from(format!("{name}.{}", spec.kind.ext()));
         let file = settle(&piece.file, || free_name(dir, &wanted))?;
         let mut notes = remarks(spec, plan.size, cx);
+        notes.extend(flaw_note(roll.flaws));
         notes.extend(piece.notes.iter().cloned());
         done(1.0);
         Ok(Made {

@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
+use crate::app::lock::LockExt;
+
 use super::mpvplay::{Mpv, PLAY, SUB_ID, cur, load, open_new, place, slot};
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -247,7 +249,8 @@ pub async fn mpv_watch_open(app: AppHandle, req: WatchOpenReq) -> Result<Vec<Wat
         m.set("sid", "auto")?;
         m.set("aid", "auto")?;
         // ค่าตั้งการเล่นวิดีโอ ตั้งก่อนเปิดไฟล์ mpv เลือกแทร็กตามภาษาที่ตั้งเอง (BUGS ข้อ 256.1)
-        for (k, v) in prefs_props(&prefs) {
+        let speed = *SPEED.lock_or_recover();
+        for (k, v) in prefs_props(&prefs).into_iter().chain(fresh_props(speed)) {
             let _ = m.set(k, &v);
         }
         if !open_new(&m, &movie) {
@@ -321,6 +324,16 @@ pub fn mpv_watch_pause(paused: bool) -> Result<(), String> {
         .set("pause", if paused { "yes" } else { "no" })
 }
 
+/// ความเร็วที่หน้าดูหนังตั้งไว้ ค้างข้ามเรื่องโดยตั้งใจ · จำที่นี่เพราะหน้าแก้ซับใช้ mpv ตัวเดียวกันและเล่นความเร็วปกติเสมอ
+static SPEED: Mutex<f64> = Mutex::new(1.0);
+
+/// ค่าที่ค้างข้ามหน้าได้ ตั้งก่อนเปิดไฟล์ทุกครั้งทั้งสองหน้า · เดิมซับทุกเรื่องในหน้าดูหนังเหลื่อมเท่าที่หน้าแก้ซับตั้งไว้ (BUGS ข้อ 1526)
+pub(super) fn fresh_props(speed: f64) -> Vec<(&'static str, String)> {
+    let mut props = vec![("sub-delay", "0".to_string())];
+    props.extend(speed_props(speed));
+    props
+}
+
 /// ค่า mpv ของความเร็วนี้ · เร่งเกินสองเท่าให้ข้ามเฟรมตั้งแต่ตอนถอด เครื่องจะได้ทันที่ 16 เท่า (BUGS ข้อ 1229)
 fn speed_props(speed: f64) -> [(&'static str, String); 2] {
     let speed = if speed.is_finite() { speed } else { 1.0 };
@@ -335,6 +348,7 @@ fn speed_props(speed: f64) -> [(&'static str, String); 2] {
 #[tauri::command(async)]
 pub fn mpv_watch_speed(speed: f64) -> Result<(), String> {
     let mpv = cur().ok_or("ยังไม่ได้เปิดหนัง")?;
+    *SPEED.lock_or_recover() = speed;
     for (name, value) in speed_props(speed) {
         mpv.set(name, &value)?;
     }

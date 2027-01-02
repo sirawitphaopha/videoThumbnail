@@ -2,6 +2,12 @@
 //! แยกจาก audiograph/mod.rs ตามเกณฑ์ไฟล์ยาว 450 บรรทัด ตอนแก้ AUDIT ข้อ 23 107 108 · ย้ายมาทั้งก้อน
 use super::*;
 
+/// ถอดจากวินาทีไหน ยาวเท่าไหร่ และต้องเติมเงียบหน้ากี่วินาทีเพราะเสียงยังไม่เริ่ม · เวลานับจากต้นไฟล์
+fn aim(track: &GTrack, start: f64, len: f64) -> (f64, f64, f64) {
+    let lead = (track.start - start).clamp(0.0, len);
+    (start + lead, (len - lead).max(0.001), lead)
+}
+
 /// อ่านเฉพาะช่วง t0–t1 · cols คอลัมน์ · ความถี่แบบล็อก (แถบทุกช่อง) หรือเส้นตรง (แบบวิเคราะห์)
 /// full = ตอนบันทึกรูป อ่านความถี่ต่อเนื่องครบทุกช่วงไม่สุ่มข้าม คอลัมน์ถึง 8,192 (พี่กันเคาะ 9 พ.ย. 2569 "เอาเท่านี้")
 /// ดูบนจอยังสุ่มคอลัมน์ละ 3 ครั้ง ซูมจะได้ไม่ช้าลง
@@ -44,15 +50,24 @@ pub fn window_read(
     let post = (n_fft / 2) as f64 / rate;
     let mut an =
         Analyzer::new(ch, track.rate, total, cols, n_fft, spec_cols, per_col).centered(pre);
-    let mut feed = |f: &[f32]| an.push(f);
-    let Some(_) = decode(
+    let (from, long, lead) = aim(track, start, len + (t0.max(0.0) - start) + post);
+    let quiet = vec![0.0; ch];
+    for _ in 0..(lead * rate).round() as u64 {
+        an.push(&quiet);
+    }
+    let mut got = false;
+    let mut feed = |f: &[f32]| {
+        got = true;
+        an.push(f);
+    };
+    let Some(run) = decode(
         tools,
         path,
         &Cut {
             track: track.index,
             ch,
-            start: Some(start),
-            len: Some(len + (t0.max(0.0) - start) + post),
+            start: Some(from),
+            len: Some(long),
             loudness: false,
         },
         &mut feed,
@@ -61,6 +76,9 @@ pub fn window_read(
     else {
         return Ok(None);
     };
+    if let Some(why) = run.tail.last().filter(|_| !got) {
+        return Err(format!("ช่วงนี้อ่านเสียงไม่ได้ {why}"));
+    }
     an.finish();
     Ok(Some(Window {
         t0,
@@ -156,14 +174,15 @@ pub fn psd(
             hop_i += 1;
         }
     };
-    let Some(_) = decode(
+    let (from, long, _) = aim(track, t0.max(0.0), len);
+    let Some(run) = decode(
         tools,
         path,
         &Cut {
             track: track.index,
             ch,
-            start: Some(t0.max(0.0)),
-            len: Some(len),
+            start: Some(from),
+            len: Some(long),
             loudness: false,
         },
         &mut feed,
@@ -174,7 +193,14 @@ pub fn psd(
     };
     // ช่วงสั้นกว่าขนาด FFT ยังไม่ได้คิดสักครั้ง คิดหนึ่งครั้งจากเสียงที่มี ส่วนที่ขาดเป็นศูนย์ และบอกหน้าจอว่าสั้นเกิน
     // (AUDIT ข้อ 107 · เดิมได้ −140 dB ทุกช่อง กราฟแบนติดพื้น กล่องตรวจบอกว่าไม่พบอะไรน่าสงสัย)
-    let short = count == 0 && frame > 0;
+    // ไม่มีเสียงให้อ่านสักตัวอย่าง เดิมได้เส้นแบนแล้วตัวตรวจ FLAC ปลอมบอกว่าไม่พบอะไรน่าสงสัย (BUGS ข้อ 1526)
+    if frame == 0 {
+        let why = run.tail.last().cloned().unwrap_or_default();
+        return Err(format!("ช่วงนี้ไม่มีเสียงให้อ่าน เลือกช่วงอื่น ไฟล์อาจขาดตรงนี้ {why}")
+            .trim_end()
+            .into());
+    }
+    let short = count == 0;
     if short {
         step(&ring, pos, &mut sp, &mut tmp, &mut one, &mut acc);
         count = 1;

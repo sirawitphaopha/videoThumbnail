@@ -71,7 +71,7 @@ pub(super) fn save_rich(
     ext: &str,
 ) -> Result<(Vec<u8>, u32, u32), String> {
     let c = one.color;
-    let png = crate::grab::hdr::frame_png16(one.tools, one.movie, it.ss)?;
+    let png = crate::grab::hdr::frame_png16(one.tools, one.movie, it.ss, one.color)?;
     let mut img = image::load_from_memory(&png)
         .map_err(|e| format!("อ่านภาพเฟรมไม่ได้ {e}"))?
         .to_rgb16();

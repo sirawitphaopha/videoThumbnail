@@ -156,6 +156,12 @@ impl Films {
 
     /// ไฟล์ที่กำลังดูอยู่แต่ไม่ได้อยู่บนชั้น
     pub fn with_guest(mut self, path: &str, size: u64) -> Self {
+        self.welcome(path, size);
+        self
+    }
+
+    /// ไฟล์ที่ไม่ได้อยู่บนชั้นเข้ามาอยู่ในตารางด้วย อยู่แล้วไม่ทำอะไร
+    pub fn welcome(&mut self, path: &str, size: u64) {
         if !self.by_path.contains_key(&key(path)) {
             let name = file_name(path);
             let title = name
@@ -171,7 +177,6 @@ impl Films {
                 missing: false,
             });
         }
-        self
     }
 
     fn at(&self, path: &str) -> Option<&Film> {

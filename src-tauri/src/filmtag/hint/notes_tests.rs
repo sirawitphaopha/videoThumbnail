@@ -172,9 +172,7 @@ fn hints_follow_a_moved_film() {
     notes.save(note("k2", vec![], vec![])).unwrap();
     let pairs = [("d:\\หนัง\\K1.mkv".to_string(), "E:\\ใหม่.mkv".to_string())];
     let key_of = |_: &Place, _: &str| Ok("k9".to_string());
-    // ที่อยู่ที่เขียนคนละตัวใหญ่เล็กหาไม่เจอจากตัวหนังสือ โปรแกรมส่งที่อยู่เดิมตรงตัวเสมอ
-    assert!(!notes.moved(&pairs, &key_of).unwrap());
-    let pairs = [("D:\\หนัง\\k1.mkv".to_string(), "E:\\ใหม่.mkv".to_string())];
+    // Windows ไม่แยกตัวใหญ่ตัวเล็ก
     assert!(notes.moved(&pairs, &key_of).unwrap());
     let moved = notes.read("k9").unwrap().unwrap();
     assert_eq!(
@@ -261,4 +259,35 @@ fn a_half_watched_film_says_where_it_stopped() {
     notes.save(half).unwrap();
     assert_eq!(cut("ครบ"), None);
     assert_eq!(Raw::default().cut(7200.0), None, "ยังไม่ได้ทำอะไรไม่ใช่ทำไม่จบ");
+}
+
+/// ย้ายทั้งคลัง ไฟล์ผลเดียวที่อ่านไม่ได้ต้องไม่ทำให้เรื่องที่เหลือค้าง ย้ายสองต่อก็ตามไปถึงปลายทาง (BUGS ข้อ 1526)
+#[test]
+fn one_broken_result_does_not_hold_the_others_back() {
+    let dir = TempDir::new("hint-many");
+    let notes = Notes::new(dir.path().into());
+    for key in ["ก", "ข", "ค"] {
+        notes.save(note(key, vec![], vec![])).unwrap();
+    }
+    let from = |key: &str| format!("D:\\หนัง\\{key}.mkv");
+    let to = |key: &str| format!("E:\\ใหม่\\{key}.mkv");
+    let refuse = |place: &Place, _: &str| match place.path.contains("ข") {
+        true => Err("อ่านแท็กไม่ได้".to_string()),
+        false => Ok(place.path.replace(['\\', ':', '.'], "-")),
+    };
+    std::fs::write(dir.path().join("เสีย.json"), "{ เสีย").unwrap();
+    let pairs = vec![
+        (from("ข"), to("ข")),
+        (from("ก"), "D:\\พัก.mkv".into()),
+        ("D:\\พัก.mkv".into(), to("ก")),
+        (from("ค"), to("ค")),
+    ];
+    assert!(notes.moved(&pairs, &refuse).unwrap());
+    let homes = notes.homes();
+    assert!(homes.contains_key(&scene::key(&to("ก"))), "{homes:?}");
+    assert!(homes.contains_key(&scene::key(&to("ค"))));
+    assert!(
+        homes.contains_key(&scene::key(&from("ข"))),
+        "ตามไม่ได้ต้องอยู่ที่เดิม"
+    );
 }

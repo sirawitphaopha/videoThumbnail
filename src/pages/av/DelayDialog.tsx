@@ -7,6 +7,7 @@ import Dialog from "../../components/Dialog";
 import { CardIcon, Keep, Phr, Range } from "../../components/ui";
 import { delayApi, type DelayFound, type DelayPreview, type DelayView } from "../../lib/api";
 import type { AvTrack } from "../../lib/avJob";
+import { goodWins, winsText } from "../../lib/delayWins";
 import { IcSearch, IbTick, IbPlay } from "../../components/icons";
 
 const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
@@ -125,10 +126,7 @@ export default function DelayDialog(p: {
   const showDelay = text ?? sign(delay);
   const sameAsName = found && t.delayFromName != null && Math.abs(found.delay - t.delayFromName) <= 20;
   const ws = found?.windows ?? [];
-  const wText =
-    ws.length === 3
-      ? `ต้นเรื่อง ${sign(ws[0].delay)} ms กลางเรื่อง ${sign(ws[1].delay)} ms และท้ายเรื่อง ${sign(ws[2].delay)} ms`
-      : "";
+  const wText = winsText(ws, sign);
   const moved = found && found.score >= 0.3 && Math.abs(delay - found.delay) > 20;
   const pairText = found?.speed ? `${found.speed[0]} → ${found.speed[1]}` : "";
 
@@ -194,7 +192,7 @@ export default function DelayDialog(p: {
       <div className="stat warn" data-delay-res="uneven">
         <CardIcon kind="warn" />
         <div>
-          <b>{`ค่าสามช่วงไม่เท่ากัน โดย${wText}`}</b>
+          <b>{`ค่าแต่ละช่วงไม่เท่ากัน โดย${wText}`}</b>
           <Phr>{`ตั้งไว้ที่ค่ากลาง ${sign(found.delay)} ms  เสียงอาจถูกตัดต่อไม่เหมือนหนังหรือเป็นหนังคนละรุ่น ควรลองฟังหลายช่วงก่อนใช้`}</Phr>
         </div>
       </div>
@@ -205,7 +203,7 @@ export default function DelayDialog(p: {
         <CardIcon kind="ok" />
         <div>
           <b>{`โปรแกรมหาให้ได้ ${sign(found.delay)} ms และตรงกัน ${pct(found.score)}`}</b>
-          <Phr>{`${sameAsName ? "ตรงกับค่าในชื่อไฟล์ และ" : ""}เทียบ 3 ช่วงได้ค่าเดียวกัน โดย${wText} แปลว่าไม่ต้องตั้งความเร็วเสียง`}</Phr>
+          <Phr>{`${sameAsName ? "ตรงกับค่าในชื่อไฟล์ และ" : ""}เทียบได้ ${goodWins(ws)} ช่วง ได้ค่าเดียวกัน โดย${wText} แปลว่าไม่ต้องตั้งความเร็วเสียง`}</Phr>
         </div>
       </div>
     );
@@ -248,7 +246,7 @@ export default function DelayDialog(p: {
                   .preview(
                     p.movie.path,
                     t.src,
-                    t.tid,
+                    newStream,
                     delay,
                     view.at,
                     (window as unknown as { __delayDry?: boolean }).__delayDry,

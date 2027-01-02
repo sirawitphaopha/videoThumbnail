@@ -132,3 +132,10 @@ fn closing_while_trying_leaves_nothing() {
     }
     assert!(stopped > 0);
 }
+
+/// ช่วงที่หนังเสีย ภาพครบทุกเฟรมแต่แตก ต้องบอกตอนบันทึก (BUGS ข้อ 1526)
+#[test]
+fn broken_pictures_are_told() {
+    assert_eq!(flaw_note(0), None);
+    assert!(flaw_note(3).unwrap().contains("3 จุด"));
+}

@@ -61,8 +61,25 @@ pub(super) fn rms_db(sq: f64, n: u64) -> f32 {
 /// หน้าต่าง FFT ของภาพรวม
 const N_FFT: usize = 1024;
 
-/// อ่านทั้งไฟล์ครั้งเดียว · on ได้ 0–100
+/// อ่านทั้งไฟล์ · on ได้ 0–100 · เสียงยาวกว่าที่หัวไฟล์บอก อ่านอีกรอบด้วยความยาวจริง ไม่งั้นส่วนเกินกองท้ายกราฟ (BUGS ข้อ 1526)
 pub fn overview(
+    tools: &Path,
+    path: &Path,
+    track: &GTrack,
+    duration: f64,
+    on: &dyn Fn(f64),
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Overview>, String> {
+    let first = read_all(tools, path, track, duration, on, stop)?;
+    match first {
+        Some(o) if o.read_to > duration * 1.01 + 0.5 => {
+            read_all(tools, path, track, o.read_to, on, stop)
+        }
+        done => Ok(done),
+    }
+}
+
+fn read_all(
     tools: &Path,
     path: &Path,
     track: &GTrack,
@@ -80,6 +97,13 @@ pub fn overview(
     // ความดังวัดในโปรแกรมไปพร้อมกัน ไม่ให้ ffmpeg วัด (ตัววัดของ ffmpeg ช้ากว่าการถอดเสียง 20 เท่า BUGS ข้อ 145)
     let mut r128 = crate::audio::loudness::R128::new(&track.names, track.rate);
     let mut last = Instant::now();
+    // เสียงเริ่มช้ากว่าต้นไฟล์ เติมเงียบให้ตรงเวลาเดียวกับกราฟตอนซูม (BUGS ข้อ 1526)
+    let lead = (track.start * f64::from(track.rate)).round() as u64;
+    let quiet = vec![0.0; ch];
+    for _ in 0..lead {
+        an.push(&quiet);
+        r128.push(&quiet);
+    }
     let mut feed = |f: &[f32]| {
         an.push(f);
         r128.push(f);
@@ -102,7 +126,7 @@ pub fn overview(
     else {
         return Ok(None);
     };
-    if an.frame == 0 {
+    if an.frame <= lead {
         return Err(format!(
             "อ่านเสียงไม่ได้  {}",
             run.tail.last().cloned().unwrap_or_default()

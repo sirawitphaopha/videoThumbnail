@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{CompareSet, Sure};
+use super::{CompareSet, Sure, key};
 use crate::app::javmeta::jsonfile;
 use crate::app::lock::LockExt;
 
@@ -31,6 +31,24 @@ struct Pair {
     file: String,
     offset: f64,
     sure: Sure,
+    /// ที่อยู่ของสองไฟล์ตอนจำ ไว้ตามเมื่อโปรแกรมแก้ไฟล์เอง · ของที่จำก่อนรุ่นนี้ไม่มี
+    #[serde(default)]
+    at: [String; 2],
+}
+
+impl Pair {
+    /// ไฟล์ที่ from ไปอยู่ที่ to แล้ว ลายนิ้วมือตอนนี้คือ print · คืนว่าแก้อะไรไหม
+    fn follow(&mut self, from: &str, to: &str, print: &str) -> bool {
+        let sides = [&mut self.base, &mut self.file]
+            .into_iter()
+            .zip(&mut self.at);
+        let mut any = false;
+        for (own, at) in sides.filter(|(_, at)| key(at) == key(from)) {
+            any |= own != print || at != to;
+            (*own, *at) = (print.into(), to.into());
+        }
+        any
+    }
 }
 
 pub struct Store {
@@ -100,7 +118,48 @@ impl Store {
         })
     }
 
-    pub fn link(&self, base: &str, file: &str, offset: f64, sure: Sure) -> Result<(), String> {
+    /// ไฟล์เปลี่ยนชื่อ ย้าย ห่อใหม่ หรือถูกแก้จากในโปรแกรม ชุดที่บันทึกกับระยะที่จำตามไป (BUGS ข้อ 1526)
+    /// pairs ที่เดิมกับที่ใหม่ เหมือนกันคือแก้โดยอยู่ที่เดิม
+    pub fn followed(&self, pairs: &[(String, String)]) -> Result<(), String> {
+        if !self.file.exists() {
+            return Ok(());
+        }
+        let prints: Vec<Option<String>> = pairs
+            .iter()
+            .map(|(_, to)| print_of(Path::new(to)))
+            .collect();
+        let edit = |book: &mut Book| {
+            let mut any = false;
+            for ((from, to), print) in pairs.iter().zip(&prints) {
+                for path in book.sets.iter_mut().flat_map(CompareSet::places) {
+                    if key(path) == key(from) && path != to {
+                        path.clone_from(to);
+                        any = true;
+                    }
+                }
+                let Some(print) = print else { continue };
+                for pair in &mut book.pairs {
+                    any |= pair.follow(from, to, print);
+                }
+            }
+            any
+        };
+        // ไล่ดูก่อน ไม่เกี่ยวกับหน้าเทียบเลยไม่ต้องเขียนไฟล์
+        let mut seen = jsonfile::load::<Book>(&self.file)?.data;
+        if edit(&mut seen) {
+            self.change(edit)?;
+        }
+        Ok(())
+    }
+
+    /// at ที่อยู่ของสองไฟล์
+    pub fn link(
+        &self,
+        [base, file]: [&str; 2],
+        at: [&str; 2],
+        offset: f64,
+        sure: Sure,
+    ) -> Result<(), String> {
         self.change(|book| {
             let of = |p: &Pair| [p.base.clone(), p.file.clone()];
             book.pairs.retain(|p| {
@@ -112,6 +171,7 @@ impl Store {
                 file: file.into(),
                 offset,
                 sure,
+                at: at.map(String::from),
             });
             let extra = book.pairs.len().saturating_sub(PAIRS);
             book.pairs.drain(..extra);

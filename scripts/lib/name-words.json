@@ -1180,6 +1180,7 @@
     "window": ["", "หน้าต่าง"],
     "windows": ["", "ระบบ Windows"],
     "winfit": ["window fit", "ปรับหน้าต่างให้พอดีจอ"],
+    "wins": ["windows", "ช่วงที่เอามาเทียบ"],
     "winshot": ["window shot", "ถ่ายภาพหน้าต่าง"],
     "winstate": ["window state", "สถานะของหน้าต่าง"],
     "winutil": ["window utility", "ตัวช่วยเรื่องหน้าต่าง"],

@@ -94,7 +94,19 @@ impl Desk {
 
     fn remember(&self, base: &Film, film: &Film, offset: f64, sure: Sure) -> Result<(), String> {
         let print = |f: &Film| print_of(&f.path).ok_or("หาไฟล์ไม่เจอ อาจถูกย้ายหรือลบ");
-        self.store.link(&print(base)?, &print(film)?, offset, sure)
+        let prints = [print(base)?, print(film)?];
+        let places = [base, film].map(|f| f.path.to_string_lossy());
+        self.store.link(
+            prints.each_ref().map(String::as_str),
+            places.each_ref().map(AsRef::as_ref),
+            offset,
+            sure,
+        )
+    }
+
+    /// ไฟล์เปลี่ยนที่หรือถูกแก้จากในโปรแกรม
+    pub fn followed(&self, pairs: &[(String, String)]) -> Result<(), String> {
+        self.store.followed(pairs)
     }
 
     /// บัตรคิวของคำขอภาพ หยิบตั้งแต่คำสั่งมาถึง ก่อนแยกเธรด

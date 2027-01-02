@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::Plan;
-use crate::app::tools::{is_time_note, tool_command, torn};
+use crate::app::tools::{explain_fail, is_time_note, tool_command, tool_lines, torn};
 
 pub enum Done {
     Ok,
@@ -46,6 +46,17 @@ pub(in crate::audio) fn finished(said: &str) -> Done {
     };
     let count = bad.map(|l| times(l).unwrap_or(1)).sum();
     Done::Flawed(Flaws { count, first })
+}
+
+/// ffmpeg เขียนต่อไม่ได้เพราะปลายท่อปิดไปแล้ว ไม่ใช่เพราะอ่านต้นฉบับไม่ได้
+fn lost_pipe(said: &str) -> bool {
+    let wrote = [
+        "Broken pipe",
+        "Error writing",
+        "Error muxing",
+        "av_interleaved_write_frame",
+    ];
+    said.trim().is_empty() || wrote.iter().any(|w| said.contains(w))
 }
 
 /// ตัดป้ายหน้าบรรทัดแบบ [ac3 @ 0000015535b56800] ที่คนอ่านไม่ได้ใช้
@@ -151,12 +162,13 @@ pub fn run_heard(
     });
     let enc_err = enc.as_mut().and_then(|c| c.stderr.take()).map(|mut e| {
         std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = e.read_to_string(&mut s);
-            s
+            let mut s = vec![];
+            let _ = e.read_to_end(&mut s);
+            String::from_utf8_lossy(&s).into_owned()
         })
     });
     let mut last = Instant::now() - Duration::from_secs(1);
+    let mut killed = false;
     let status = loop {
         while let Ok(us) = rx.try_recv() {
             heard.set(us / 1e6);
@@ -188,6 +200,7 @@ pub fn run_heard(
             (Some(a), Some(b)) => break (a, b),
             // ตัวแปลงตายก่อน ffmpeg จะค้างเขียนลงท่อที่ไม่มีคนอ่าน · ฆ่า ffmpeg ด้วย
             (None, Some(Some(b))) if !b.success() => {
+                killed = true;
                 let _ = ff.kill();
                 let a = ff.wait().map_err(|e| e.to_string())?;
                 break (a, Some(b));
@@ -201,25 +214,18 @@ pub fn run_heard(
     }
     let enc_msg = enc_err.and_then(|h| h.join().ok()).unwrap_or_default();
     let (a, b) = status;
+    // ตัวแปลงล้มก่อน ffmpeg ล้มตามเพราะท่อขาด เหตุจริงอยู่ที่ตัวแปลง (BUGS ข้อ 1526)
+    if let Some(b) = b.filter(|b| !b.success())
+        && (killed || a.success() || lost_pipe(&ff_msg))
+    {
+        let tool = &plan.steps[1].tool;
+        let why = explain_fail(tool, &tool_lines(&enc_msg), Some(&b)).line();
+        return Ok(Done::Failed(format!("{tool} บีบเสียงไม่สำเร็จ {why}")));
+    }
     if !a.success() {
         return Ok(Done::Failed(format!(
             "ffmpeg ถอดเสียงไม่สำเร็จ {}",
             ff_msg
-                .lines()
-                .find(|l| !l.trim().is_empty())
-                .unwrap_or("")
-                .chars()
-                .take(160)
-                .collect::<String>()
-        )));
-    }
-    if let Some(b) = b
-        && !b.success()
-    {
-        return Ok(Done::Failed(format!(
-            "{} บีบเสียงไม่สำเร็จ {}",
-            plan.steps[1].tool,
-            enc_msg
                 .lines()
                 .find(|l| !l.trim().is_empty())
                 .unwrap_or("")

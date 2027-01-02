@@ -99,6 +99,14 @@ pub struct CompareSet {
     pub frames: Vec<f64>,
 }
 
+impl CompareSet {
+    /// ที่อยู่ไฟล์ทุกช่องในชุดนี้
+    fn places(&mut self) -> impl Iterator<Item = &mut String> {
+        let files = self.files.iter_mut().map(|f| &mut f.path);
+        std::iter::once(&mut self.base).chain(files)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Size {
     pub width: u32,

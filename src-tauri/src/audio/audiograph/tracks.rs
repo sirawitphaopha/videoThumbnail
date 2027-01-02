@@ -54,6 +54,8 @@ pub struct GTrack {
     pub rate: u32,
     pub bits: Option<u32>,
     pub bitrate: Option<u64>,
+    /// เสียงเริ่มหลังต้นไฟล์กี่วินาที · กราฟทั้งเรื่อง กราฟตอนซูม และตัวเล่น นับเวลาจากต้นไฟล์เหมือนกัน (BUGS ข้อ 1526)
+    pub start: f64,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -79,6 +81,7 @@ pub fn parse_info(j: &Value) -> GInfo {
     let streams = j["streams"].as_array().cloned().unwrap_or_default();
     let mut tracks = Vec::new();
     let mut video = false;
+    let zero = num::<f64>(&j["format"], "start_time").unwrap_or(0.0);
     let audio_only_rate = num::<u64>(&j["format"], "bit_rate");
     for st in &streams {
         match st["codec_type"].as_str() {
@@ -113,6 +116,7 @@ pub fn parse_info(j: &Value) -> GInfo {
                     rate: num::<u32>(st, "sample_rate").unwrap_or(48000),
                     bits,
                     bitrate: num::<u64>(st, "bit_rate"),
+                    start: num::<f64>(st, "start_time").map_or(0.0, |at| (at - zero).max(0.0)),
                 });
             }
             _ => {}
@@ -130,13 +134,32 @@ pub fn parse_info(j: &Value) -> GInfo {
     }
 }
 
+/// ความยาวจากการอ่านทั้งไฟล์โดยไม่ถอด · ใช้เมื่อหัวไฟล์ไม่บอก หรือ ffprobe บอกเองว่าเดาจากบิตเรต
+/// เดิมได้ความยาวเป็นศูนย์ กราฟทั้งเพลงกองอยู่คอลัมน์เดียว (BUGS ข้อ 1526)
+fn measured(tools: &Path, path: &Path) -> Option<f64> {
+    let mut args = crate::app::tools::words("-nostdin -v error -progress pipe:1 -i");
+    args.push(path.into());
+    args.extend(crate::app::tools::words("-map 0:a:0 -c copy -f null -"));
+    let out = run_tool_timeout(tools, "ffmpeg", &args, Duration::from_secs(900)).ok()?;
+    let said = String::from_utf8_lossy(&out.stdout);
+    let last = said
+        .lines()
+        .rev()
+        .find_map(|l| l.strip_prefix("out_time_us="))?;
+    last.trim()
+        .parse::<f64>()
+        .ok()
+        .map(|us| us / 1e6)
+        .filter(|s| *s > 0.0)
+}
+
 pub fn info(tools: &Path, path: &Path) -> Result<GInfo, String> {
     let out = run_tool_timeout(
         tools,
         "ffprobe",
         [
             OsStr::new("-v"),
-            OsStr::new("error"),
+            OsStr::new("warning"),
             OsStr::new("-print_format"),
             OsStr::new("json"),
             OsStr::new("-show_format"),
@@ -154,9 +177,13 @@ pub fn info(tools: &Path, path: &Path) -> Result<GInfo, String> {
     }
     let j: Value =
         serde_json::from_slice(&out.stdout).map_err(|e| format!("อ่านผลของ ffprobe ไม่ได้: {e}"))?;
-    let g = parse_info(&j);
+    let mut g = parse_info(&j);
     if g.tracks.is_empty() {
         return Err("ไฟล์นี้ไม่มีแทร็กเสียง".into());
+    }
+    let said = String::from_utf8_lossy(&out.stderr);
+    if g.duration <= 0.0 || said.contains("Estimating duration from bitrate") {
+        g.duration = measured(tools, path).unwrap_or(g.duration);
     }
     Ok(g)
 }

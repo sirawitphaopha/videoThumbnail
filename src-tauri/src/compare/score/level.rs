@@ -86,9 +86,11 @@ pub fn trim(base: &Side, film: &Side) -> Option<Trim> {
     }
     // ขอบซ้ายขวาหายไป เหลือภาพสี่ต่อสาม
     let pillars = lost_pillars(narrow, wide);
+    // ต้นฉบับเองเป็นสี่ต่อสาม อีกไฟล์ยังมีขอบดำซ้ายขวา (BUGS ข้อ 1526)
+    let extra = lost_pillars(wide, narrow);
     let (of_base, tall) = if pillars || (clear && a.height == b.height && a.width > b.width) {
         (true, false)
-    } else if clear && a.height == b.height {
+    } else if extra || (clear && a.height == b.height) {
         (false, false)
     } else {
         (wide < narrow, true)

@@ -144,3 +144,12 @@ fn hdr_is_said_in_words() {
     assert_eq!(dim.filter, real.filter);
     assert!(dim.notes[0].contains("สว่างเกินภาพธรรมดา"));
 }
+
+/// ต้นฉบับสี่ต่อสาม อีกไฟล์ใส่ขอบดำซ้ายขวา เนื้อภาพต้องใหญ่เท่ากัน (BUGS ข้อ 1526)
+#[test]
+fn added_pillars_are_fitted_by_height() {
+    let (disc, web) = (size(1440, 1080), size(1280, 720));
+    assert_eq!(fitted(web, disc), size(1920, 1080));
+    assert_eq!(fitted(disc, web), size(960, 720));
+    assert_eq!(fitted(size(1920, 800), size(1920, 1080)), size(1920, 800));
+}

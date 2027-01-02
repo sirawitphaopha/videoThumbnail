@@ -910,3 +910,94 @@ fn half_a_film_is_not_a_graph() {
     assert!(said("[aac @ 000001] Error submitting packet to decoder").is_ok());
     assert!(said("[in#0/mpegts @ 000001] Error during demuxing: Invalid data found").is_ok());
 }
+
+/// เสียงที่เริ่มช้ากว่าภาพหนึ่งวินาที กราฟทั้งเรื่อง กราฟตอนซูม และตัวเล่นต้องเห็นเวลาเดียวกัน (BUGS ข้อ 1526)
+#[test]
+fn a_late_track_has_one_clock() {
+    let t = crate::app::testkit::TempDir::new("graph-late");
+    let film = t.path().join("ช้า.mkv");
+    let line = "-v error -f lavfi -i testsrc=s=64x64:r=25:d=8 -itsoffset 1 -f lavfi -i sine=f=440:d=6 -c:a pcm_s16le";
+    let args = line.split(' ').map(OsStr::new).chain([film.as_os_str()]);
+    let made = crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let g = info(&tools(), &film).unwrap();
+    let track = &g.tracks[0];
+    assert!((track.start - 1.0).abs() < 0.05, "{}", track.start);
+    let first = |env: &[f32], span: f64, from: f64| {
+        let at = env.iter().position(|v| v.abs() > 0.01).unwrap();
+        from + at as f64 / env.len() as f64 * span
+    };
+    let all = overview(&tools(), &film, track, g.duration, &|_| {}, &|| false)
+        .unwrap()
+        .unwrap();
+    let env = |rows: &Vec<Vec<f32>>| rows[0].clone();
+    let whole = first(&env(&all.env)[..], g.duration, 0.0);
+    let req = |t0: f64, t1: f64| WindowReq {
+        path: String::new(),
+        track: 0,
+        t0,
+        t1,
+        cols: 400,
+        bins: 64,
+        log: false,
+        full: None,
+        nospec: None,
+    };
+    let zoom = window_read(&tools(), &film, track, &req(0.5, 1.5), &|| false)
+        .unwrap()
+        .unwrap();
+    let near = first(&env(&zoom.env)[..], 1.0, 0.5);
+    assert!(
+        (whole - 1.0).abs() < 0.06 && (near - 1.0).abs() < 0.06,
+        "{whole} {near}"
+    );
+    // ตัวเล่นขอสี่วินาทีแรก ต้องได้เต็มสี่วินาที เงียบนำหน้า
+    let pcm = play_whole::pcm_with(
+        &tools(),
+        t.path(),
+        t.path(),
+        (&film, 0),
+        (0.0, 4.0),
+        1,
+        "ffmpeg",
+    )
+    .unwrap();
+    assert!(
+        (pcm.len() as f64 / 96_000.0 - 4.0).abs() < 0.02,
+        "{}",
+        pcm.len()
+    );
+    assert!(pcm[..90_000].iter().all(|b| *b == 0) && pcm[100_000..].iter().any(|b| *b != 0));
+    // ช่วงที่ไม่มีเสียงให้อ่าน ต้องไม่ผ่านการตรวจเงียบ ๆ
+    let ask = PsdReq {
+        path: String::new(),
+        track: 0,
+        t0: 7.5,
+        t1: 7.9,
+        series: vec![vec![0]],
+        size: 1024,
+        ms: None,
+    };
+    assert!(psd(&tools(), &film, track, &ask, &|| false).is_err());
+}
+
+/// ไฟล์ที่หัวไม่บอกความยาว หรือบอกผิดเพราะเดาจากบิตเรต ต้องวัดจากตัวไฟล์ (BUGS ข้อ 1526)
+#[test]
+fn a_file_without_a_length_is_measured() {
+    let t = crate::app::testkit::TempDir::new("graph-length");
+    let raw = t.path().join("a.aac");
+    let line = "-v error -f lavfi -i sine=f=300:d=60,apad=whole_dur=120 -c:a aac -f adts";
+    let args = line.split(' ').map(OsStr::new).chain([raw.as_os_str()]);
+    crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+    let g = info(&tools(), &raw).unwrap();
+    assert!((g.duration - 120.0).abs() < 0.3, "{}", g.duration);
+    // หัวไฟล์บอกสั้นไป ไม่มีเสียงกองท้ายกราฟ
+    let o = overview(&tools(), &raw, &g.tracks[0], 30.0, &|_| {}, &|| false)
+        .unwrap()
+        .unwrap();
+    assert!((o.duration - 120.0).abs() < 0.3, "{}", o.duration);
+}

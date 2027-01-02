@@ -150,3 +150,17 @@ fn an_even_cut_leaves_the_colour_alone() {
     assert!(steps(140).contains("format=yuv420p10le,crop=1920:800:0:140"));
     assert!(steps(139).contains("format=yuv444p10le,crop=1920:800:0:139"));
 }
+
+/// ต้นฉบับสี่ต่อสาม อีกไฟล์ยังมีขอบดำซ้ายขวา ตัดขอบของไฟล์นั้น ไม่ตัดบนล่างของต้นฉบับ (BUGS ข้อ 1526)
+#[test]
+fn pillars_of_the_other_file_are_cut() {
+    let disc = side(1440, 1080);
+    assert_eq!(
+        kept(&disc, &side(1280, 720)),
+        Some((false, false, 960, 720, 160))
+    );
+    assert_eq!(
+        kept(&side(1280, 720), &disc),
+        Some((true, false, 960, 720, 160))
+    );
+}

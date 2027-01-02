@@ -576,3 +576,43 @@ fn full_filter_keeps_square_pixels_exact() {
             && f.ends_with("setsar=1")
     );
 }
+
+/// โฟลเดอร์ที่มีเครื่องหมาย % ภาพต้องเขียนได้ และชื่อหนังยาวเต็มที่ต้องมีที่เก็บภาพที่โปรแกรมอื่นเปิดได้ (BUGS ข้อ 1526)
+#[test]
+fn odd_folders_still_take_pictures() {
+    let t = crate::app::testkit::TempDir::new("งาน 100%");
+    let out = calc::numbered_out(t.path(), "%d.png");
+    let line = "-v error -f lavfi -i testsrc=s=64x64:r=5:d=1 -start_number 7";
+    let args = crate::app::tools::words(line).into_iter().chain([out]);
+    let made = crate::app::tools::run_tool(&crate::app::testkit::tools(), "ffmpeg", args).unwrap();
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    assert!(t.path().join("7.png").exists() && t.path().join("11.png").exists());
+
+    let long = "ย".repeat(250);
+    let movie = t.path().join(format!("{long}.mkv"));
+    let dir = calc::save_dir(&movie, None);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(format!(
+        "{}{}",
+        calc::frame_stem(&dir, &long),
+        "x".repeat(48)
+    ));
+    let length = file.to_string_lossy().encode_utf16().count();
+    assert!(length < 260, "{length}");
+    assert!(calc::is_frames_dir(
+        &dir.file_name().unwrap().to_string_lossy()
+    ));
+    // โฟลเดอร์ชื่อเต็มที่มีภาพอยู่แล้วใช้ต่อ
+    let old = "ชื่อยาวพอควร ".repeat(12);
+    let old = old.trim();
+    let whole = t.path().join(calc::dir_name(old));
+    std::fs::create_dir_all(&whole).unwrap();
+    assert_eq!(
+        calc::save_dir(&t.path().join(format!("{old}.mkv")), None),
+        whole
+    );
+}

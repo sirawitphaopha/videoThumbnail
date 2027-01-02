@@ -23,6 +23,29 @@ pub(super) const CANON: [(&str, &[&str]); 14] = [
     ("replaygain_album_peak", &["replaygain_album_peak"]),
 ];
 
+/// ช่องที่ตัวเขียนไฟล์จดเรื่องของตัวมันเอง ไม่ใช่ข้อมูลเพลง ใส่ต่อแล้วโกหก
+const OF_THE_BOX: [&str; 13] = [
+    "encoder",
+    "encoder_options",
+    "major_brand",
+    "minor_version",
+    "compatible_brands",
+    "creation_time",
+    "handler_name",
+    "vendor_id",
+    "language",
+    "duration",
+    "bps",
+    "number_of_frames",
+    "number_of_bytes",
+];
+
+fn of_the_box(key: &str) -> bool {
+    let plain = key.split('-').next().unwrap_or(key);
+    OF_THE_BOX.contains(&plain) || key.starts_with("_statistics")
+}
+
+/// ช่องที่รู้จักใช้ชื่อกลาง ช่องอื่นใช้ชื่อเดิม เนื้อเพลง ISRC เลข MusicBrainz ต้องติดไปด้วย (BUGS ข้อ 1526)
 pub fn canon_tags(obj: &Value) -> Vec<Tag> {
     let Some(map) = obj.as_object() else {
         return vec![];
@@ -41,6 +64,17 @@ pub fn canon_tags(obj: &Value) -> Vec<Tag> {
                     value: v.into(),
                 });
             }
+        }
+    }
+    let known = |key: &str| CANON.iter().any(|(_, alias)| alias.contains(&key));
+    for (key, value) in map {
+        let low = key.to_lowercase();
+        let value = value.as_str().unwrap_or("").trim();
+        if !value.is_empty() && !known(&low) && !of_the_box(&low) {
+            out.push(Tag {
+                key: key.clone(),
+                value: value.into(),
+            });
         }
     }
     out

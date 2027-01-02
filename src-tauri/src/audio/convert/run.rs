@@ -46,10 +46,12 @@ pub(super) fn convert(
             vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()],
         ));
     }
-    let f = probe_track(&tools, &src, req.track)
+    let mut f = probe_track(&tools, &src, req.track)
         .map_err(|e| fail("badsource", "อ่านไฟล์เสียงไม่ได้", vec![e, untouched.clone()]))?;
     let spec = &req.spec;
     let codec = spec.codec.as_str();
+    let louder = louder(&encode::settled(spec, Some(f.channels)));
+    let gain_note = louder.then(|| drop_old_gain(&mut f)).flatten();
     let dir = match &req.out_dir {
         Some(d) if !d.is_empty() => PathBuf::from(d),
         _ => src.parent().map(Path::to_path_buf).unwrap_or_default(),
@@ -125,6 +127,9 @@ pub(super) fn convert(
         f.bits,
     )
     .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.clone()]))?;
+    if louder && codec == "opus" && !opus_native {
+        forget_gain(&mut plan.steps[0].args);
+    }
     add_tag_args(&mut plan, &f, cover_file.as_ref(), own_tag, opus_native);
     let (cmd, tool) = cmd_and_tool(&ctx, &spec_r, req, &f, &plan);
     let (flaw_note, heard) = run_encode(&ctx, &plan, &f, codec, (base, span))?;
@@ -146,6 +151,7 @@ pub(super) fn convert(
         .into_iter()
         .chain(flaw_note)
         .chain(late_note)
+        .chain(gain_note)
         .chain(length_note(&f, heard, speedk))
         .collect();
     let (tags_n, cover_ok, final_tmp, _g3) = add_meta(
@@ -162,6 +168,7 @@ pub(super) fn convert(
             cover_file: cover_file.as_ref(),
             opus_native,
             own_tag,
+            louder,
         },
         &mut notes,
     );
@@ -209,5 +216,7 @@ mod steps;
 use steps::*;
 pub(super) use steps::{delay_ms, length_note};
 use tags::*;
+#[cfg(test)]
+pub(super) use tags::{drop_old_gain, forget_gain, louder};
 #[path = "run_tags.rs"]
 mod tags;

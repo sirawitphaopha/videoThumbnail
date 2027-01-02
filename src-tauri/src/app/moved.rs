@@ -15,7 +15,7 @@ use crate::app::store::SettingsStore;
 use crate::media::check::lookalike;
 use crate::ocr::ocrwork;
 use crate::vencode::{auto, queue, shelf};
-use crate::{filmtag, intro, scene};
+use crate::{compare, filmtag, intro, scene};
 
 /// ที่เดิมกับที่ใหม่ของไฟล์หนึ่งไฟล์ · เหมือนกันคือไฟล์ใหม่ทับชื่อเดิม
 pub type Pair = (String, String);
@@ -57,6 +57,7 @@ fn tell_places(app: &AppHandle, pairs: &[Pair], ends: &[Pair]) {
     filmtag::followed(app, pairs);
     intro::followed(app, ends);
     ocrwork::followed(app, ends);
+    compare::cmds::followed(app, ends);
 }
 
 /// ระบบที่จำเลขเรื่อง
@@ -112,7 +113,9 @@ pub fn file_edited(app: &AppHandle, path: &Path) {
     queue::edited(app, path);
     auto::edited(app, path);
     let place = path.to_string_lossy().to_string();
-    intro::followed(app, &[(place.clone(), place)]);
+    let here = [(place.clone(), place)];
+    intro::followed(app, &here);
+    compare::cmds::followed(app, &here);
 }
 
 /// ย้ายหลายต่อเหลือต้นทางกับปลายทางสุดท้าย ใช้พร้อมกันได้ทุกคู่ แม้สองไฟล์สลับชื่อกันผ่านชื่อชั่วคราว

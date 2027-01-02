@@ -90,6 +90,11 @@ fn starts(tools: &std::path::Path, path: &std::path::Path, map: &str) -> Option<
     Some(v)
 }
 
+/// เวลาเริ่มของไฟล์ · ส่งเป็น zero แล้วเวลา 0 คือต้นไฟล์ ช่วงที่เสียงยังไม่เริ่มได้เงียบ ไม่ใช่ก้อนสั้น (BUGS ข้อ 1526)
+pub fn file_start(tools: &std::path::Path, path: &std::path::Path, map: &str) -> Option<f64> {
+    starts(tools, path, map).map(|(file, _)| file)
+}
+
 /// จุดที่ต้องสั่ง ffmpeg ให้เสียงตรงเวลาของภาพ (BUGS ข้อ 115 แบบ FFMS_DELAY_FIRST_VIDEO_TRACK ของ Aegisub)
 /// เวลา t ของหน้าแก้ซับนับจากเฟรมแรกของภาพ · zero คือเวลาเฟรมแรกของภาพในไฟล์ (วินาที) · s เวลาเริ่มของไฟล์ · a เวลาเริ่มของแทร็กเสียง
 /// คืน (ค่า -ss ของ ffmpeg ซึ่งนับจากเวลาเริ่มของไฟล์, ความยาวเงียบที่ต้องเติมหน้า เพราะเสียงยังไม่เริ่ม)

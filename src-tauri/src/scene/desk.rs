@@ -160,16 +160,28 @@ impl Desk {
 
     /// ไฟล์ที่หน้าจอเปิดอยู่ บนชั้นหรือไม่ก็ได้ · ความยาวที่คลังไม่รู้อ่านจากไฟล์
     pub fn film(&self, path: &str, movie: Option<&str>) -> Result<Film, String> {
-        let gone = "หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่";
-        let file = std::fs::metadata(path).map_err(|_| gone)?;
-        let films = self.films().with_guest(path, file.len());
-        let mut film = films.of_file(movie, path).cloned().ok_or(gone)?;
-        if film.duration <= 0.0
-            && let Ok(head) = head_of(&tools_dir(&self.app)?, Path::new(path), PATIENCE)
-        {
-            film.duration = head.duration;
-        }
-        Ok(film)
+        let one = self.films_at([(path, movie)]).pop();
+        one.unwrap_or_else(|| Err(GONE.into()))
+    }
+
+    /// หลายไฟล์พร้อมกัน ลำดับเดิม · ตั้งตารางของคลังครั้งเดียว เดิมเลือกทั้งชั้นแล้วตั้งใหม่ทุกเรื่อง รอเป็นนาที (BUGS ข้อ 1526)
+    pub fn films_at<'a>(
+        &self,
+        wanted: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+    ) -> Vec<Result<Film, String>> {
+        let mut films = self.films();
+        let one = |(path, movie): (&str, Option<&str>)| {
+            let file = std::fs::metadata(path).map_err(|_| GONE)?;
+            films.welcome(path, file.len());
+            let mut film = films.of_file(movie, path).cloned().ok_or(GONE)?;
+            if film.duration <= 0.0
+                && let Ok(head) = head_of(&tools_dir(&self.app)?, Path::new(path), PATIENCE)
+            {
+                film.duration = head.duration;
+            }
+            Ok(film)
+        };
+        wanted.into_iter().map(one).collect()
     }
 
     /// ไฟล์ที่จำไว้อยู่ไหนตอนนี้ กับหาเจอไหม ลำดับตรงกับ sought
@@ -326,6 +338,8 @@ pub fn view(mut scene: Scene, home: Home, here: bool, covers: &Path) -> SavedSce
         unsure: home.unsure,
     }
 }
+
+const GONE: &str = "หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่";
 
 impl World for Desk {
     fn films(&self, scenes: &[Scene]) -> Vec<PathBuf> {

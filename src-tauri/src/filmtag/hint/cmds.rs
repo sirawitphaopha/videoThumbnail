@@ -67,7 +67,8 @@ pub async fn filmhint_guess(
     blocking(app, move |app, desk| {
         let films = scene::Desk::of(app)?;
         let rates = desk.hints.pace.rates();
-        let long = paths.iter().filter_map(|path| films.film(path, None).ok());
+        let found = films.films_at(paths.iter().map(|path| (path.as_str(), None)));
+        let long = found.into_iter().flatten();
         Ok(long.map(|film| rates.guess(&set, film.duration)).sum())
     })
     .await
@@ -86,8 +87,11 @@ pub async fn filmhint_add(
 ) -> Result<HintQueue, String> {
     blocking(app, move |app, desk| {
         let known = scene::Desk::of(app)?;
-        let wanted = films.into_iter().map(|Pick { path, movie }| Wanted {
-            title: known.film(&path, movie.as_deref()).map(|film| film.title),
+        let asked = films.iter().map(|p| (p.path.as_str(), p.movie.as_deref()));
+        let found = known.films_at(asked);
+        let wanted = films.into_iter().zip(found);
+        let wanted = wanted.map(|(Pick { path, movie }, found)| Wanted {
+            title: found.map(|film| film.title),
             path,
             movie,
         });

@@ -100,6 +100,12 @@
     ],
     "words": 1146
   },
+  "src-tauri/src/subtitle/subaudio.rs": {
+    "say": [
+      "ถอดเสียงของช่วงที่หน้าแก้ซับเล่นและวาดคลื่น"
+    ],
+    "words": 1450
+  },
   "src-tauri/src/subtitle/subdoc/autosave.rs": {
     "say": [
       "ฉบับบันทึกอัตโนมัติของหน้าแก้ซับ เขียน ตัดฉบับเก่า และเปิดคืน",

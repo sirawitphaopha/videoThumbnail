@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::play::*;
-use crate::subtitle::subaudio::pcm_ch;
+use crate::subtitle::subaudio::{file_start, pcm_ch};
 
 // ---------------------------------------------------------------- lame กับ Takc ถอดทั้งไฟล์ครั้งเดียว
 
@@ -156,8 +156,14 @@ pub fn pcm_with(
     dec: &str,
 ) -> Result<Vec<u8>, String> {
     let ch = ch.clamp(1, 8);
+    // เสียงที่เริ่มช้ากว่าไฟล์ต้องได้เงียบนำหน้า ก้อนสั้นกว่าที่ขอแปลว่าถึงท้ายไฟล์ หน้าจอหยุดเล่น (BUGS ข้อ 1526)
+    let by_ffmpeg = || {
+        let map = format!("0:a:{track}");
+        let zero = file_start(tools, path, &map);
+        pcm_ch(tools, path, &map, t0, dur, zero, ch)
+    };
     if !fits(dec, path, track) {
-        return pcm_ch(tools, path, &format!("0:a:{track}"), t0, dur, None, ch);
+        return by_ffmpeg();
     }
     match dec {
         "flac" | "wvunpack" => stream(tools, dec, path, t0, dur, ch),
@@ -166,6 +172,6 @@ pub fn pcm_with(
             let w = whole(tools, user, work, dec, path)?;
             pcm_ch(tools, &w, "0:a:0", t0, dur, None, ch)
         }
-        _ => pcm_ch(tools, path, &format!("0:a:{track}"), t0, dur, None, ch),
+        _ => by_ffmpeg(),
     }
 }

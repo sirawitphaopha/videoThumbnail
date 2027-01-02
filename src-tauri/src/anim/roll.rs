@@ -27,6 +27,8 @@ pub struct Roll {
     pub frames: u64,
     pub rate: Rational,
     pub size: Size,
+    /// ตัวถอดบ่นว่าภาพเสียกี่ครั้ง จำนวนเฟรมครบแต่ภาพอาจแตก (BUGS ข้อ 1526)
+    pub flaws: u64,
     /// ลบทั้งโฟลเดอร์เมื่อเลิกใช้ม้วน · อยู่ใน Mutex เพราะม้วนที่จำไว้ใช้ข้ามเธรด
     _home: Mutex<Scratch>,
 }
@@ -60,7 +62,7 @@ pub fn shoot(plan: &Plan, cx: &Ctx, beside: &Path, done: &dyn Fn(f64)) -> Result
         }
     })?;
     let log = match end {
-        // หนังเสียตรงช่วงนี้ เฟรมหายนับข้างล่าง ภาพแตกเห็นในตัวอย่างก่อนบันทึก
+        // หนังเสียตรงช่วงนี้ เฟรมหายนับข้างล่าง ภาพแตกบอกตอนบันทึก ตัวอย่างบนจอลองแค่ต้นช่วง
         End::Clean(log) | End::Flawed(log) => log,
         End::Cancelled => return Err(Miss::Stopped),
         End::Failed(why) => return Err(Miss::Broken(why.line())),
@@ -84,6 +86,7 @@ pub fn shoot(plan: &Plan, cx: &Ctx, beside: &Path, done: &dyn Fn(f64)) -> Result
         frames,
         rate: plan.rate,
         size: plan.size,
+        flaws: log.error_count,
         _home: Mutex::new(scratch),
     })
 }

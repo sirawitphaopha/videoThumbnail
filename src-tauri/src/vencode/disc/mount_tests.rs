@@ -55,6 +55,18 @@ function Dismount-DiskImage{if($global:told++ -lt 1){return};Storage\\Dismount-D
     assert!(!attached(&iso));
 }
 
+/// เครื่องเต็ม Windows เปิดเสร็จแล้วแต่ยังไม่ให้ตัวอักษรไดรฟ์ ต้องรอถามซ้ำ ไม่ใช่บอกว่าเปิดไม่ได้ (BUGS ข้อ 1526.51)
+#[test]
+fn a_late_drive_letter_is_waited_for() {
+    // จำลองทั้งสามคำสั่ง ไม่เปิดแผ่นจริง เปิดปิดถี่แล้วตัวขับไดรฟ์แผ่นของ Windows ค้างจนต้องรีสตาร์ต
+    const LATE: &str = "$global:asked=0
+function Get-DiskImage{@{Attached=$false}}
+function Mount-DiskImage{}
+function Get-Volume{if($global:asked++ -lt 2){return};@{DriveLetter='Q'}}";
+    let said = windows(&format!("{LATE}\n{OPEN}"), Path::new("แผ่น.iso")).unwrap();
+    assert_eq!(said, "False Q");
+}
+
 /// สองงานใช้แผ่นเดียวกัน งานแรกจบก่อนต้องไม่ถอดไดรฟ์ของอีกงาน จบทั้งคู่ต้องไม่เหลือไดรฟ์ค้าง
 #[test]
 fn a_disc_is_let_go_after_its_last_user() {

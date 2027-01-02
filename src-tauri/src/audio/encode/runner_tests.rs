@@ -38,3 +38,28 @@ fn a_lost_drive_is_a_failure() {
     let said = "[in#0/matroska @ 01] Error during demuxing: Input/output error";
     assert!(matches!(finished(said), Done::Failed(why) if why.contains("ไดรฟ์")));
 }
+
+/// ตัวแปลงล้ม ต้องบอกเหตุของตัวแปลง ไม่โทษว่า ffmpeg ถอดเสียงไม่ได้ (BUGS ข้อ 1526)
+#[test]
+fn the_encoder_is_blamed_for_its_own_failure() {
+    let tools = crate::app::testkit::tools();
+    let step = |tool: &str, line: &str| super::super::Step {
+        tool: tool.into(),
+        args: line.split(' ').map(String::from).collect(),
+    };
+    let sound = "-v error -progress pipe:2 -nostats -f lavfi -i sine=d=600 -c:a pcm_s24le -f wav -";
+    let plan = Plan {
+        steps: vec![step("ffmpeg", sound), step("flac", "--ไม่มีค่านี้ - -o x.flac")],
+        piped: true,
+        text: String::new(),
+        note: String::new(),
+    };
+    let done = run(&|_| tools.clone(), &plan, None, &|| false, &mut |_| {}).unwrap();
+    let Done::Failed(why) = done else {
+        panic!("ตัวแปลงที่ได้ค่าผิดต้องล้ม");
+    };
+    assert!(why.starts_with("flac บีบเสียงไม่สำเร็จ"), "{why}");
+    assert!(!lost_pipe(
+        "x.mkv: Invalid data found when processing input"
+    ));
+}

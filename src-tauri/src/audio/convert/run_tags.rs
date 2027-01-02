@@ -29,6 +29,65 @@ pub(super) fn cover_for_tags(
     (cover_file, g2)
 }
 
+/// ค่าความดังที่วัดจากเสียงเดิม ใช้กับเสียงที่ดังเปลี่ยนไปแล้วไม่ได้ โปรแกรมเล่นจะปรับซ้ำ
+const OLD_GAIN: [&str; 6] = [
+    "replaygain_track_gain",
+    "replaygain_track_peak",
+    "replaygain_album_gain",
+    "replaygain_album_peak",
+    "r128_track_gain",
+    "r128_album_gain",
+];
+
+/// เสียงใหม่ดังไม่เท่าเดิมไหม · เปลี่ยนความเร็วกับอัตราสุ่มดังเท่าเดิม
+pub(in crate::audio::convert) fn louder(spec: &EncodeSpec) -> bool {
+    spec.gain.abs() > 1e-9 || spec.loudnorm || !spec.polish.is_off() || spec.channels.is_some()
+}
+
+/// เอาค่าความดังเก่าออกจากข้อมูลเพลง · คืนคำบอกเมื่อมีให้เอาออก (BUGS ข้อ 1526)
+pub(in crate::audio::convert) fn drop_old_gain(f: &mut AudioFile) -> Option<String> {
+    let before = f.tags.len();
+    f.tags
+        .retain(|t| !OLD_GAIN.contains(&t.key.to_lowercase().as_str()));
+    (f.tags.len() < before)
+        .then(|| "เอาค่า ReplayGain เดิมออก เพราะเสียงใหม่ดังไม่เท่าเดิม ให้โปรแกรมเล่นวัดใหม่".into())
+}
+
+/// ให้ ffmpeg ที่คัดลอกข้อมูลเพลงทั้งก้อน ลบค่าความดังเก่า
+pub(in crate::audio::convert) fn forget_gain(args: &mut Vec<String>) {
+    let blank = OLD_GAIN.iter();
+    let blank = blank.flat_map(|key| ["-metadata".to_string(), format!("{key}=")]);
+    insert_before(args, "-n", blank.collect());
+}
+
+/// Windows รับคำสั่งยาวราวสามหมื่นตัวอักษร เนื้อเพลงยาวมากใส่ทางคำสั่งไม่ได้
+const ROOM: usize = 24_000;
+
+/// ชื่อช่องที่ Opus กับ APEv2 รับ เป็นอักษรอังกฤษล้วน
+fn plain_name(key: &str) -> bool {
+    key.len() >= 2 && key.bytes().all(|b| (0x20..0x7F).contains(&b) && b != b'=')
+}
+
+/// แยกช่องที่ใส่ได้กับชื่อช่องที่ใส่ไม่ได้ · room ที่ว่างรวมของค่าทุกช่อง
+fn fits(tags: &[Tag], room: usize) -> (Vec<&Tag>, Vec<&str>) {
+    let (mut used, mut kept, mut left) = (0, vec![], vec![]);
+    for t in tags {
+        let size = t.key.len() + t.value.encode_utf16().count() + 20;
+        if plain_name(&t.key) && used + size <= room {
+            used += size;
+            kept.push(t);
+        } else {
+            left.push(t.key.as_str());
+        }
+    }
+    (kept, left)
+}
+
+fn left_note(left: &[&str]) -> Option<String> {
+    let names = left.join(" ");
+    (!left.is_empty()).then(|| format!("ข้อมูลเพลงที่ไฟล์ชนิดนี้เก็บไม่ได้ ไม่ติดไปด้วย {names}"))
+}
+
 /// ชนิดที่โปรแกรมใส่ข้อมูลเพลงเอง ให้ ffmpeg ไม่ส่งข้อมูลเพลง · Opus ส่งแท็กกับรูปปกให้ opusenc
 pub(super) fn add_tag_args(
     plan: &mut encode::Plan,
@@ -46,7 +105,7 @@ pub(super) fn add_tag_args(
     }
     if opus_native && plan.steps.len() > 1 {
         let mut add = vec![];
-        for t in &f.tags {
+        for t in fits(&f.tags, ROOM).0 {
             add.extend([
                 "--comment".to_string(),
                 format!("{}={}", vorbis_key(&t.key), t.value),
@@ -72,6 +131,8 @@ pub(super) struct Meta<'a> {
     pub(super) cover_file: Option<&'a (PathBuf, Vec<u8>)>,
     pub(super) opus_native: bool,
     pub(super) own_tag: bool,
+    /// เสียงดังไม่เท่าเดิม ค่าความดังเก่าใช้ไม่ได้
+    pub(super) louder: bool,
 }
 
 /// ผลของการใส่ข้อมูลเพลง จำนวนแท็ก ใส่ปกได้ไหม ไฟล์ที่ได้ และตัวลบไฟล์ชั่วคราวรอบสอง
@@ -96,6 +157,7 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
         cover_file,
         opus_native,
         own_tag,
+        louder,
     } = *m;
     let mut tags_n = 0usize;
     let mut cover_ok = false;
@@ -116,7 +178,7 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
             .is_some_and(|c| matches!(c.codec.as_str(), "mjpeg" | "png"));
         let try_once = |with_cover: bool| -> bool {
             let _ = std::fs::remove_file(&p2);
-            let a = remux_args(
+            let mut a = remux_args(
                 &partial.to_string_lossy(),
                 &req.path,
                 &p2.to_string_lossy(),
@@ -124,6 +186,9 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
                 f,
                 with_cover,
             );
+            if louder {
+                forget_gain(&mut a);
+            }
             // ฟังตัวหยุดระหว่างคัดลอกเสียงลงไฟล์ชั่วคราวที่สอง · ปิดโปรแกรมแล้วงานจบเอง ลบไฟล์ทำค้างได้ (ผู้ช่วยตรวจขั้น 10 ข้อ 10 · เดิมรอได้ถึง 600 วินาที)
             let a: Vec<std::ffi::OsString> = a.iter().map(std::ffi::OsString::from).collect();
             matches!(crate::app::outfile::run_live(c.tools, "ffmpeg", &a, c.stop, &mut |_| {}), Ok(crate::app::outfile::Run::Done(st, _)) if tool_succeeded("ffmpeg", &st))
@@ -149,8 +214,11 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
             ));
         }
     } else if codec == "opus" {
+        let (kept, left) = fits(&f.tags, ROOM);
         tags_n = f.tags.len();
         if opus_native {
+            tags_n = kept.len();
+            notes.extend(left_note(&left));
             cover_ok = cover_file.is_some();
         } else if f.cover.is_some() {
             notes.push("Opus ที่แปลงด้วย ffmpeg ใส่รูปปกไม่ได้  ถ้าอยากได้รูปปกให้ใช้ตัวต้นฉบับ opusenc".into());
@@ -159,8 +227,9 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
         if crate::audio::ape::has_ape_tag(&final_tmp) {
             notes.push("ตัวแปลงเขียนข้อมูลเพลงไว้แล้ว ไม่เขียนซ้อน".into());
         } else {
-            let mut items: Vec<crate::audio::ape::ApeItem> = f
-                .tags
+            let (kept, left) = fits(&f.tags, usize::MAX);
+            notes.extend(left_note(&left));
+            let mut items: Vec<crate::audio::ape::ApeItem> = kept
                 .iter()
                 .map(|t| crate::audio::ape::ApeItem {
                     key: ape_key(&t.key),
@@ -185,7 +254,7 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
             }
             match crate::audio::ape::append_tag(&final_tmp, &items) {
                 Ok(()) => {
-                    tags_n = f.tags.len();
+                    tags_n = kept.len();
                     cover_ok = cover_file.is_some();
                 }
                 Err(e) => notes.push(e),

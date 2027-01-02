@@ -45,6 +45,20 @@
     ],
     "words": 886
   },
+  "src-tauri/src/vencode/disc/mount.rs": {
+    "say": [
+      "เปิดไฟล์ ISO เป็นไดรฟ์ชั่วคราวแล้วถอดให้ตอนเลิกใช้",
+      "เครื่องหนักแล้ว Windows ให้ตัวอักษรไดรฟ์ช้า รอถามซ้ำ"
+    ],
+    "words": 817
+  },
+  "src-tauri/src/vencode/disc/mount_tests.rs": {
+    "say": [
+      "เทสเปิดและถอดไฟล์ ISO กับ Windows จริง",
+      "รวมตอนไดรฟ์มาช้าและตอนโปรแกรมล้มกลางทาง"
+    ],
+    "words": 740
+  },
   "src-tauri/src/vencode/dynamic/pull.rs": {
     "say": [
       "อ่านข้อมูล HDR ที่เปลี่ยนไปทีละเฟรมออกจากหนัง โดยไม่ต้องถอดภาพ"

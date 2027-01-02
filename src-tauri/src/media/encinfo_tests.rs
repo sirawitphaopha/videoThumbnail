@@ -77,3 +77,19 @@ fn flac_without_md5_that_fails_is_bad() {
     assert_eq!(st, "bad", "ถอดล้มต้องเป็น bad แม้ไม่มี MD5");
     assert!(!d.contains("ผ่าน"), "{d}");
 }
+
+/// เสียงที่แค่ย้ายกล่องด้วย ffmpeg ไม่ได้เข้ารหัสด้วย ffmpeg (BUGS ข้อ 1526)
+#[test]
+fn a_repacked_file_does_not_name_an_encoder() {
+    let hint = |general: serde_json::Value, track: serde_json::Value| {
+        enc_info(&general, &track).hint.unwrap()
+    };
+    let packed = hint(
+        json!({ "Encoded_Application": "Lavf61.1.100" }),
+        json!({ "Format": "AAC" }),
+    );
+    assert!(
+        packed.contains("กล่องไฟล์") && packed.contains("ไม่รู้"),
+        "{packed}"
+    );
+}

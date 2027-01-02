@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
+use crate::app::tools::{run_tool_timeout, tool_json, tool_succeeded, tools_dir};
 
 /// ข้อมูลสีของภาพในหนัง (ffprobe แทร็กภาพแรก)
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
@@ -82,36 +82,41 @@ pub const COLOR_STREAM: &str = "V:0";
 
 static CACHE: Mutex<Option<HashMap<String, ColorInfo>>> = Mutex::new(None);
 
-/// ข้อมูลสีของหนัง จำไว้ตามที่อยู่จนปิดโปรแกรม · อ่านไม่ได้ได้ค่าว่าง (นับเป็นหนังธรรมดา)
+/// ข้อมูลสีของหนังสำหรับภาพบนจอ · อ่านไม่ได้นับเป็นหนังธรรมดาไปก่อน ไม่จำ รอบหน้าถามใหม่
 pub fn color_of(tools: &Path, movie: &Path) -> ColorInfo {
-    let key = movie.to_string_lossy().to_string();
+    read_color(tools, movie).unwrap_or_else(|why| {
+        crate::app::actlog::note("อ่านสีของหนังไม่ได้ ภาพบนจอใช้สีแบบหนังธรรมดา", &why);
+        ColorInfo::default()
+    })
+}
+
+/// ข้อมูลสีของหนัง · จำตามที่อยู่ ขนาด และเวลาแก้ หนังที่ถูกแทนด้วยไฟล์ใหม่ชื่อเดิมจึงอ่านใหม่
+/// เดิมถามไม่ทันครั้งเดียวแล้วจำค่าว่างจนปิดโปรแกรม หนัง HDR ทุกภาพซีด (BUGS ข้อ 1526)
+pub fn read_color(tools: &Path, movie: &Path) -> Result<ColorInfo, String> {
+    let key = crate::scene::head::print_of(movie);
     if let Some(c) = CACHE
         .lock()
         .ok()
         .and_then(|m| m.as_ref().and_then(|m| m.get(&key).cloned()))
     {
-        return c;
+        return Ok(c);
     }
     // V:0 ข้ามรูปปกที่ฝังอยู่ก่อนแทร็กภาพ ตรงกับตัวถอดภาพที่ใช้ 0:V:0 (AUDIT 2026-12-12 ข้อ 48 · เดิม v:0 MP4 ที่ปกมาก่อน หนัง HDR ถูกอ่านเป็นสีของรูปปก)
     let a: Vec<OsString> = ["-v", "error", "-select_streams", COLOR_STREAM, "-show_entries", "stream=pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,color_space,color_range,width,height", "-of", "json"]
         .iter().map(OsString::from).chain(std::iter::once(movie.as_os_str().to_os_string())).collect();
-    let c = run_tool_timeout(tools, "ffprobe", &a, std::time::Duration::from_secs(30))
-        .ok()
-        .filter(|o| tool_succeeded("ffprobe", &o.status))
-        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
-        .map(|v| parse_color(&v))
-        .unwrap_or_default();
+    let out = run_tool_timeout(tools, "ffprobe", &a, std::time::Duration::from_secs(30))?;
+    let c = parse_color(&tool_json("ffprobe", &out)?);
     if let Ok(mut m) = CACHE.lock() {
         m.get_or_insert_with(HashMap::new).insert(key, c.clone());
     }
-    c
+    Ok(c)
 }
 
 /// ข้อมูลสีของหนัง (หน้าเฟรมถามก่อนบันทึก)
 #[tauri::command]
 pub async fn grab_color(app: AppHandle, movie: String) -> Result<ColorInfo, String> {
     let tools = tools_dir(&app)?;
-    tauri::async_runtime::spawn_blocking(move || Ok(color_of(&tools, Path::new(&movie))))
+    tauri::async_runtime::spawn_blocking(move || read_color(&tools, Path::new(&movie)))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -123,14 +128,18 @@ pub fn sdr_pre(c: &ColorInfo) -> String {
     if c.hdr {
         return "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=pc,format=gbrp,".into();
     }
-    if !matches!(c.matrix.as_str(), "" | "unknown" | "unspecified") {
-        return String::new();
+    untagged(c).map_or_else(String::new, |scale| format!("{scale},format=rgb24,"))
+}
+
+/// ตัวกรองที่บอก ffmpeg ว่าหนังที่ไม่ติดป้ายใช้เมทริกซ์ไหน · ติดป้ายแล้วหรือเป็น HDR ไม่ต้องบอก
+/// ใช้ทั้งภาพ 8 บิตกับ 16 บิต เฟรมเดียวกันบันทึกแบบไหนก็ได้สีเดียวกัน (BUGS ข้อ 1526)
+fn untagged(c: &ColorInfo) -> Option<String> {
+    if c.hdr || !matches!(c.matrix.as_str(), "" | "unknown" | "unspecified") {
+        return None;
     }
     let range = if c.range == "pc" { "pc" } else { "tv" };
-    format!(
-        "scale=in_color_matrix={}:in_range={range},format=rgb24,",
-        guess_matrix(c)
-    )
+    let matrix = guess_matrix(c);
+    Some(format!("scale=in_color_matrix={matrix}:in_range={range}"))
 }
 
 /// เมทริกซ์ของไฟล์ที่ไม่ติดป้าย เดาแบบ mpv · กว้าง 1280 ขึ้นไปหรือสูงเกิน 576 เป็น BT.709 · นอกนั้น (DVD SD) BT.601
@@ -276,13 +285,21 @@ pub fn overlay16(
 }
 
 /// ภาพเต็ม 16 bit ไม่แปลงแสงของเฟรมจากไฟล์หนัง (ต้นฉบับของ HEIC HDR)
-pub fn frame_png16(tools: &Path, movie: &Path, ss: f64) -> Result<Vec<u8>, String> {
+pub fn frame_png16(
+    tools: &Path,
+    movie: &Path,
+    ss: f64,
+    color: &ColorInfo,
+) -> Result<Vec<u8>, String> {
+    // แปลงเป็น RGB 16 บิตด้วยเมทริกซ์ที่ถูกก่อน ไม่แวะ 8 บิต
+    let first = untagged(color).map(|scale| format!("{scale},format=rgb48be,"));
+    let first = first.unwrap_or_default();
     let mut a = crate::video::vidframes::seek_args(tools, movie, ss, 1);
     a.extend([
         "-an".into(),
         "-sn".into(),
         "-vf".into(),
-        format!("{},format=rgb48be", super::calc::full_filter()).into(),
+        format!("{first}{},format=rgb48be", super::calc::full_filter()).into(),
         "-f".into(),
         "image2pipe".into(),
         "-c:v".into(),

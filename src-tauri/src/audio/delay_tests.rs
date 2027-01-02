@@ -204,9 +204,9 @@ fn spots_and_args() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(
-        s.contains("--split parts:00:00:24.000-00:00:44.000")
-            && s.contains("-A -S -B -M")
-            && s.contains("--sync 0:-120 --default-track-flag 0:1 D:\\พากย์ไทย.ac3"),
+        s.contains("-seek_timestamp 1 -ss 24.000 -t 20.000 -i D:\\หนัง\\ดาวตก (2024).mkv")
+            && s.contains("-ss 24.120 -t 20.000 -i D:\\พากย์ไทย.ac3")
+            && s.contains("-map 0:V:0 -map 1:0 -c copy"),
         "{s}"
     );
 }
@@ -255,4 +255,79 @@ fn finds_real_delay_and_speed() {
         v.b.len()
     );
     assert!(v.a.iter().any(|&x| x > 0.99) && v.b.iter().all(|&x| (0.0..=1.0).contains(&x)));
+}
+
+/// ช่วงที่เงียบสนิทไม่มีคำตอบ ไม่ใช่ดีเลย์ห้าวินาที และไม่ทำให้อีกสองช่วงที่ตรงกันถูกเตือน (BUGS ข้อ 1526)
+#[test]
+fn a_silent_window_has_no_say() {
+    assert!(xcorr(&[0.0; 100], &[0.0; 400]).is_none());
+    let win = |delay: f64, score: f64| Win {
+        at: 0.0,
+        delay,
+        score,
+    };
+    let quiet_end = [win(120.0, 0.9), win(122.0, 0.8), win(0.0, 0.0)];
+    assert_eq!(verdict(&quiet_end), (122.0, 0.9, false));
+    let cut = [win(120.0, 0.9), win(900.0, 0.8), win(0.0, 0.0)];
+    assert!(verdict(&cut).2, "สองช่วงที่เทียบได้ไม่ตรงกัน ยังต้องเตือน");
+    let none = [win(5.0, 0.1), win(0.0, 0.0), win(9.0, 0.2)];
+    assert!(verdict(&none).1 < WEAK);
+}
+
+/// ไฟล์ลองฟังต้องได้เสียงเลื่อนตามดีเลย์จริง ทั้งที่กระโดดเข้ากลางเรื่องทั้งสองไฟล์ (BUGS ข้อ 1526)
+#[test]
+fn the_preview_sounds_where_the_delay_puts_it() {
+    let t = crate::app::testkit::TempDir::new("delay-preview");
+    let (film, sound, out) = (
+        t.path().join("ภาพ.mkv"),
+        t.path().join("เสียง.wav"),
+        t.path().join("ลอง.mkv"),
+    );
+    let ff = |line: &str, to: &Path| {
+        let args = crate::app::tools::words(line).into_iter();
+        let args = args.chain([to.into()]);
+        let made = crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+    };
+    ff(
+        "-v error -f lavfi -i testsrc=s=64x64:r=25:d=20 -g 1 -c:v mpeg4",
+        &film,
+    );
+    // เสียงเริ่มดังที่วินาทีที่ 10 ของไฟล์เสียง
+    ff(
+        "-v error -f lavfi -i sine=f=500:r=8000:d=5,adelay=10000,apad=whole_dur=20 -ac 1",
+        &sound,
+    );
+    for delay in [500.0, -500.0] {
+        let args = preview_args(&film, &sound, 0, delay, 8.0, 6.0, &out);
+        let made = crate::app::tools::run_tool(&tools(), "ffmpeg", args).unwrap();
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+        let mut args = crate::app::tools::words("-v error -i");
+        args.push(out.clone().into());
+        args.extend(crate::app::tools::words(
+            "-map 0:a -af aresample=async=1:first_pts=0 -ar 8000 -f s16le -",
+        ));
+        let pcm = crate::app::tools::run_tool(&tools(), "ffmpeg", args)
+            .unwrap()
+            .stdout;
+        let loud = pcm
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .position(|b| i16::from_le_bytes(*b).unsigned_abs() > 500);
+        let heard = loud.unwrap() as f64 / 8000.0;
+        let want = 10.0 + delay / 1000.0 - 8.0;
+        assert!(
+            (heard - want).abs() < 0.06,
+            "ดีเลย์ {delay} ได้ยินที่ {heard} ควรเป็น {want}"
+        );
+    }
 }

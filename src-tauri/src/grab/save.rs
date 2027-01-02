@@ -162,7 +162,9 @@ pub async fn grab_save(
             .map(|d| crate::subtitle::subshot::paint_fonts(&tools, &work, Some(&movie), d.home()))
             .transpose()?
             .flatten();
-        let color = super::hdr::color_of(&tools, &movie);
+        // บันทึกด้วยสีที่เดาแล้วภาพผิดถาวร อ่านไม่ได้บอกก่อน (BUGS ข้อ 1526)
+        let color = super::hdr::read_color(&tools, &movie)
+            .map_err(|why| format!("อ่านสีของหนังไม่ได้ จึงยังไม่บันทึก ลองใหม่อีกครั้ง {why}"))?;
         let pre = &super::hdr::sdr_pre(&color);
         let fmt = req
             .format
