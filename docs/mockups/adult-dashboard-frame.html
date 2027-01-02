@@ -259,7 +259,7 @@
     media_info: (x) => { const src = "D:\\dev\\tmp\\ชั้นข้อมูลไฟล์\\ดาวเหนือ (2023).mkv"; const r = JSON.parse(JSON.stringify(MI_REAL)); const swap = (v) => String(v).split(src).join(x.path); r.sections.forEach((c) => { c.rows = c.rows.map(([k, v]) => [k, swap(v)]); }); r.text = swap(r.text); return r; },
     encode_preview: (a) => ({ steps: [], piped: false, text: CMDS[a.spec?.codec] ?? CMDS.flac, note: "" }),
     poster_view: (a) => { const hit = T.find(([t, y, c]) => c && String(a.path).includes(slug(t, y))) ?? T[0]; const [t, y, c1, c2, c3] = hit; return { preview: poster(t, y, c1, c2, c3, 2000, 3000), width: 2000, height: 3000, fileSize: 1840000, ext: "jpg" }; },
-    get_settings: () => ({ settings, loadedFrom: "file" }),
+    get_settings: () => ({ settings, loadedFrom: "file", recovered: { folders: 0, adult: null }, resetFields: [] }),
     set_settings: (a) => { if (a.patch.tone) { try { localStorage.setItem("theme-pink", a.patch.tone); } catch { /* ไม่จำก็ได้ */ } } return Object.assign(settings, a.patch); },
     // เปลี่ยนชื่อหนังในระบบจำลอง (หน้าต่างเปลี่ยนชื่อของหน้าดูหนังกับหน้าเฟรม BUGS ข้อ 170.5 ①) · ชื่อ ชน ใช้ไม่ได้
     check_rename: (a) => (/ชน/.test(a.stem) ? { kind: "duplicate", title: "มีไฟล์ชื่อนี้อยู่แล้ว", detail: null } : null),
