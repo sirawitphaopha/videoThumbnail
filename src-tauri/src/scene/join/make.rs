@@ -1,6 +1,6 @@
 //! รวมฉากเป็นไฟล์เดียวแบบไม่เข้ารหัสใหม่จนตรวจผ่าน (BUGS ข้อ 1112 · แผน encode ชั้น 2.5) · ไม่รู้จัก Tauri เทสเรียกเองได้
 //! ตัดทีละฉากลงโฟลเดอร์ชั่วคราว ตรวจกับหนัง แล้วต่อ · ฉากที่ใช้ซ้ำตัดครั้งเดียว
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use super::super::cut::check;
@@ -41,9 +41,8 @@ pub fn make(
         let folder = Folder::open(dir)?;
         let scratch = Scratch::new(dir, name, cx.work).map_err(Miss::Broken)?;
         let pieces = cut_all(shots, &slices, (cx, &scratch), &|v| done(v * CUTTING))?;
-        let first = first_film(shots, cx.tools)?;
         let trim = Trim {
-            fonts: first,
+            fonts: fonts_of(shots, cx.tools)?,
             cover: cover.filter(|file| file.is_file()),
         };
         let file = paste::run(&pieces, &trim, (cx, &scratch), &|v| {
@@ -66,13 +65,20 @@ pub fn make(
         .inspect(|_| done(1.0))
 }
 
-/// ฟอนต์ของซับ ASS มาจากหนังของฉากแรก
-fn first_film<'a>(shots: &'a [Shot], tools: &Path) -> Result<Option<(&'a Path, usize)>, Miss> {
-    let Some(shot) = shots.first() else {
-        return Ok(None);
-    };
-    let fonts = parts_of(tools, shot.path()).map_err(Miss::Broken)?.fonts;
-    Ok((fonts > 0).then_some((shot.path(), fonts)))
+/// ฟอนต์ของซับ ASS มาจากหนังทุกเรื่องในชุด ฟอนต์เดียวกันเอาครั้งเดียว · เรื่องที่ไม่มีอะไรเพิ่มไม่อยู่ในรายการ
+/// เดิมเอาจากเรื่องแรกเรื่องเดียว ป้ายในฉากของเรื่องหลังได้ฟอนต์แทน (BUGS ข้อ 1532)
+fn fonts_of<'a>(shots: &'a [Shot], tools: &Path) -> Result<Vec<(&'a Path, Vec<u64>)>, Miss> {
+    let (mut films, mut have) = (HashSet::new(), HashSet::new());
+    let mut all = vec![];
+    for film in shots.iter().map(Shot::path).filter(|f| films.insert(*f)) {
+        let parts = parts_of(tools, film).map_err(Miss::Broken)?;
+        let new = parts.fonts.iter().filter(|f| have.insert(f.print.clone()));
+        let streams: Vec<u64> = new.map(|f| f.stream).collect();
+        if !streams.is_empty() {
+            all.push((film, streams));
+        }
+    }
+    Ok(all)
 }
 
 fn cut_all(

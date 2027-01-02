@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::packets::PATIENCE;
 use crate::app::lock::LockExt;
+use crate::app::streams::attached_name;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, words};
 use crate::scene::head::print_of;
 
@@ -28,14 +29,21 @@ pub struct Chapter {
     pub title: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Font {
+    pub stream: u64,
+    /// ชื่อไฟล์กับลายนิ้วมือของเนื้อ เหมือนกันคือฟอนต์เดียวกัน
+    pub print: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parts {
     /// ลายนิ้วมือของค่าหัว (extradata) ตามเลขสตรีม แทร็กที่ไม่มีค่าหัวไม่อยู่ในนี้
     pub heads: HashMap<u64, String>,
     /// ขนาดบล็อกที่หัวของ FLAC บอกไว้ น้อยสุดกับมากสุด ตามเลขสตรีม
     pub blocks: HashMap<u64, [u16; 2]>,
-    /// จำนวนไฟล์แนบที่ไม่ใช่รูป
-    pub fonts: usize,
+    /// ไฟล์แนบที่ไม่ใช่รูป
+    pub fonts: Vec<Font>,
     pub pictures: Vec<Picture>,
     pub chapters: Vec<Chapter>,
 }
@@ -115,7 +123,14 @@ fn parse(read: &Value) -> Parts {
         if let Some(head) = stream["extradata_hash"].as_str() {
             parts.heads.insert(index, head.into());
         }
-        parts.fonts += usize::from(stream["codec_type"] == "attachment");
+        if stream["codec_type"] == "attachment" {
+            let name = stream["tags"]["filename"].as_str().unwrap_or_default();
+            let head = stream["extradata_hash"].as_str().unwrap_or_default();
+            parts.fonts.push(Font {
+                stream: index,
+                print: format!("{} {head}", attached_name(name).to_lowercase()),
+            });
+        }
         if stream["disposition"]["attached_pic"] == 1 {
             parts.pictures.extend(picture(index, stream));
         }

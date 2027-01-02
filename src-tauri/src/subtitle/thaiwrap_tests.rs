@@ -108,3 +108,22 @@ fn counts_what_eyes_see() {
     assert_eq!(seen(line), 11);
     assert_eq!(wrap_one(line, None, 20, "\\N"), line);
 }
+
+/// ชื่อสั้นที่ผู้ใช้เพิ่มไม่ทำให้คำอื่นที่มีตัวอักษรนั้นอยู่ข้างในโดนฟ้อง และไม่กลบคำที่ผิดจริงในบรรทัดเดียวกัน (BUGS ข้อ 1532)
+#[test]
+fn a_short_name_does_not_break_other_words() {
+    let names = |all: &[&str]| -> Vec<String> { all.iter().map(ToString::to_string).collect() };
+    for e in ["kham", "nlpo3"] {
+        let line = "มิตรภาพของเราสองคน";
+        assert!(check_with(line, e, &[]).is_empty(), "{e}");
+        assert!(
+            check_with(line, e, &names(&["มิ", "รา", "นา"])).is_empty(),
+            "{e}"
+        );
+        let bare = check_with("มิตรภาพฉันกินขัาว", e, &[]);
+        let named = check_with("มิตรภาพฉันกินขัาว", e, &names(&["มิ"]));
+        assert!(!bare.is_empty() && bare == named, "{e} {bare:?} {named:?}");
+        let both = check_with("มิคาสะมาแล้ว", e, &names(&["มิ", "มิคาสะ"]));
+        assert!(both.is_empty(), "{e} {both:?}");
+    }
+}

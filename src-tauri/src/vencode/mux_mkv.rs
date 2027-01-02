@@ -10,6 +10,7 @@ use super::sound::Sound;
 use super::source::{PROBE_TIMEOUT, TrackTag};
 use super::tracks::AudioOut;
 use crate::app::frameserver::is_script;
+use crate::app::streams::one_file;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded};
 use crate::subtitle::fonts::mime_of;
 
@@ -167,7 +168,7 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
     let mut file = 1;
     if needs_rest(w, p) {
         a.extend(rest_args(w, p, &kept, own));
-        a.push(p.rest.path.to_string_lossy().to_string());
+        a.push(only(&p.rest.path));
         file += 1;
     }
 
@@ -189,7 +190,7 @@ pub fn mkv_args(w: &Work, p: &Parts, shift: f64, out: &Path) -> Vec<String> {
         && let Some(ids) = own.map(|o| wanted_files(w, o)).filter(|i| !i.is_empty())
     {
         a.extend(words("-D -A -S -B -T --no-global-tags --no-chapters -m"));
-        a.extend([joined(&ids), w.src.path.clone()]);
+        a.extend([joined(&ids), only(Path::new(&w.src.path))]);
     }
     if let Some((path, mime)) = &p.extras.cover {
         let ext = path.extension().unwrap_or_default().to_string_lossy();
@@ -248,6 +249,11 @@ impl Kept {
                 .collect(),
         }
     }
+}
+
+/// ต้นฉบับที่เป็น VOB ไม่ต่อไฟล์ถัดไปของแผ่นมาด้วย เสียงจะยาวเกินภาพที่แปลง
+fn only(file: &Path) -> String {
+    one_file(file).to_string_lossy().into()
 }
 
 /// มีอะไรให้เอาจากไฟล์นี้ไหม · ไม่มีแล้วยังใส่ในคำสั่ง ไฟล์ชนิดที่ mkvmerge ไม่รู้จัก เช่น WMV กับสคริปต์ ล้มทั้งงานหลังเข้ารหัสภาพจบ (BUGS ข้อ 1235)

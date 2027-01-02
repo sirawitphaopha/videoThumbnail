@@ -161,7 +161,7 @@ impl Desk {
     }
 
     /// เฟรมเรตไม่เท่าต้นฉบับ เวลาเดียวกันอาจตกบนช่องของภาพข้างเคียง (AUDIT encode ข้อ 49)
-    /// ไฟล์ที่เฟรมเรตแปรผันไม่มีจังหวะให้คิด เลือกเฟรมที่ใกล้สุดเหมือนเดิม
+    /// ไฟล์ที่เฟรมเรตแปรผันไม่มีจังหวะให้คิด ได้ภาพที่อยู่บนจอ ณ เวลานั้น (still.rs)
     fn shift(&self, set: &CompareSet, film: &Film) -> f64 {
         let even = |f: &Film| !f.info.video.vfr;
         let base = self.film(&set.base).ok().filter(even);

@@ -30,6 +30,12 @@
     ],
     "words": 400
   },
+  "src-tauri/src/compare/score/crew.rs": {
+    "say": [
+      "แบ่งเฟรมที่จับคู่แล้วให้หลายเธรดช่วยกันให้คะแนน SSIMULACRA2 กับ Butteraugli"
+    ],
+    "words": 703
+  },
   "src-tauri/src/compare/score/level.rs": {
     "say": [
       "ตัดขอบและปรับขนาดสองไฟล์ให้ตรงกันก่อนวัดคะแนน"
@@ -49,11 +55,23 @@
     ],
     "words": 545
   },
+  "src-tauri/src/compare/score/pairs.rs": {
+    "say": [
+      "จับคู่เฟรมของหนังสองไฟล์ด้วยเวลา และนับเฟรมที่อีกไฟล์ไม่มี"
+    ],
+    "words": 247
+  },
   "src-tauri/src/compare/score/whole.rs": {
     "say": [
       "วัดคะแนนทั้งเรื่องหรือหลายช่วง บอกเมื่อวัดตอนที่เลื่อนเฟรมเอง"
     ],
     "words": 1082
+  },
+  "src-tauri/src/compare/still.rs": {
+    "say": [
+      "ถอดภาพที่อยู่บนจอ ณ เวลาที่ขอในหน้าเทียบ ภาพที่ค้างนานได้ภาพนั้นเหมือนเครื่องเล่นหนัง"
+    ],
+    "words": 558
   },
   "src-tauri/src/compare/store.rs": {
     "say": [

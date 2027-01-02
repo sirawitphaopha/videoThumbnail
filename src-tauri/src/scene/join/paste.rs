@@ -9,8 +9,8 @@ use super::super::cut::SLACK;
 use super::super::cut::check::{prints, times, wrong};
 use super::super::cut::copy::{Grumbles, attach, clean_tags, ffmpeg, text};
 use super::super::cut::packets::PATIENCE;
+use super::super::head::ask_tool;
 use super::super::shots::Miss;
-use crate::app::tools::run_tool_timeout;
 use crate::vencode::Ctx;
 use crate::vencode::args::head;
 use crate::vencode::args::words;
@@ -27,8 +27,8 @@ pub struct Piece {
 /// ของที่ใส่เพิ่มในไฟล์รวม
 #[derive(Default)]
 pub struct Trim<'a> {
-    /// หนังที่ให้ฟอนต์ ไม่มีคือไม่เอาฟอนต์ · จำนวนฟอนต์ในนั้น
-    pub fonts: Option<(&'a Path, usize)>,
+    /// หนังที่ให้ฟอนต์ กับเลขสตรีมของฟอนต์ที่เอาจากเรื่องนั้น
+    pub fonts: Vec<(&'a Path, Vec<u64>)>,
     /// รูปที่เป็นปก
     pub cover: Option<&'a Path>,
 }
@@ -57,16 +57,20 @@ pub fn run(
     let mut a = head();
     a.extend(words("-f concat -safe 0 -i"));
     a.push(text(&names));
-    if let Some((film, _)) = trim.fonts {
+    for (film, _) in &trim.fonts {
         a.extend(["-i".into(), text(film)]);
     }
     a.extend(words("-map 0:V -map 0:a? -map 0:s?"));
     let mut attached = 0;
-    if let Some((_, count)) = trim.fonts {
-        a.extend(words("-map 1:t?"));
-        attached = count;
+    // ไฟล์ที่ 0 คือรายชื่อชิ้น
+    for (input, (_, fonts)) in (1..).zip(&trim.fonts) {
+        for font in fonts {
+            a.extend(["-map".into(), format!("{input}:{font}")]);
+        }
+        attached += fonts.len();
     }
-    a.extend(words("-map_metadata -1:g -map_chapters -1 -c copy"));
+    // ทิ้งเฉพาะป้ายของทั้งไฟล์ · เขียน -1:g แทน ffmpeg ทิ้งป้ายของทุกแทร็กด้วย ภาษากับชื่อแทร็กหาย และหนังที่มีฟอนต์ต่อไม่ได้เลย (BUGS ข้อ 1532)
+    a.extend(words("-map_metadata:g -1 -map_chapters -1 -c copy"));
     a.extend(clean_tags());
     if let Some(cover) = trim.cover {
         a.extend(attach(cover, "cover.jpg", "image/jpeg", attached));
@@ -86,13 +90,14 @@ const AROUND: usize = 16;
 const LISTEN: f64 = 2.0;
 
 /// ก้อนเสียงที่ถอดออกมาได้จริงของแต่ละแทร็ก ตั้งแต่วินาทีนี้ไป LISTEN วินาที · ก้อนที่ถอดไม่ได้ไม่นับ
+/// เปิดไฟล์ไม่ได้คือตรวจไม่ได้ ไม่ใช่ไม่มีแทร็ก · เดิม ffprobe ตอบก้อนว่างแล้วถือว่าผ่าน (BUGS ข้อ 1532)
 fn heard(tools: &Path, file: &Path, from: f64) -> Result<Vec<u64>, Miss> {
     let line = format!(
         "-v error -of json -count_frames -select_streams a -read_intervals {from:.6}%+{LISTEN} -show_entries stream=nb_read_frames"
     );
     let mut args: Vec<OsString> = words(&line).into_iter().map(OsString::from).collect();
     args.push(file.into());
-    let out = run_tool_timeout(tools, "ffprobe", &args, PATIENCE).map_err(Miss::Broken)?;
+    let out = ask_tool(tools, "ffprobe", &args, PATIENCE, "ถอดเสียงมาตรวจไม่ได้")?;
     let read: Value = serde_json::from_slice(&out.stdout)
         .map_err(|e| Miss::Broken(format!("ถอดเสียงมาตรวจไม่ได้ {e}")))?;
     let tracks = read["streams"].as_array().into_iter().flatten();

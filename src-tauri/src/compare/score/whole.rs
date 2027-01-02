@@ -5,8 +5,8 @@ use super::super::key;
 use super::super::known::Origins;
 use super::level::{Level, trim};
 use super::{
-    Bout, Film, Miss, Score, ScoreKind, ScoreRun, Side, Tool, kind_note, measure, one_in, place,
-    refusal, tally, unmeasurable,
+    Bout, Film, Measured, Miss, Score, ScoreKind, ScoreRun, Side, Tool, kind_note, measure, one_in,
+    place, refusal, tally, unmeasurable,
 };
 use crate::media::check::fmt_time;
 use crate::vencode::Ctx;
@@ -88,7 +88,7 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
             ..Default::default()
         });
     };
-    let mut spots = measure(kind, &bout, cx, &mut on)?;
+    let Measured { mut spots, missing } = measure(kind, &bout, cx, &mut on)?;
     let reached = spots.last().map_or(0.0, |spot| spot.at);
     let partial = whole.stopped_early(cx, &ready, reached, every);
     if partial {
@@ -98,6 +98,7 @@ pub fn score(kind: ScoreKind, whole: &Whole, cx: &Ctx, phase: &str) -> Result<Sc
             fmt_time(ready.seconds)
         ));
     }
+    notes.extend(whole.missing_note(missing));
     let shift = whole.moved(cx);
     if let Some(beats) = shift {
         notes.push(format!(
@@ -127,7 +128,21 @@ impl From<Miss> for No {
     }
 }
 
+/// เฟรมไม่มีคู่ไม่ถึงส่วนนี้ไม่ต้องบอก เฟรมเดียวที่หายกลางเรื่องไม่เปลี่ยนคะแนน
+const FEW: f64 = 0.01;
+
 impl Whole<'_> {
+    /// อีกไฟล์ขาดเฟรมไปมาก คะแนนเป็นของเฟรมที่เหลือเท่านั้น · เดิมไฟล์ที่เฟรมหายหนึ่งในสามได้คะแนนสูงโดยไม่บอกอะไร (BUGS ข้อ 1532)
+    /// เฟรมเรตต่างกันอยู่แล้ว เฟรมที่ไม่มีคู่เป็นเรื่องปกติ (pace_note)
+    fn missing_note(&self, missing: f64) -> Option<String> {
+        (missing >= FEW && pace_note(self.base, self.film).is_none()).then(|| {
+            format!(
+                "เฟรมของต้นฉบับ {:.0}% ไม่มีเฟรมเดียวกันในไฟล์นี้ เฟรมอาจหาย คะแนนนี้นับเฉพาะเฟรมที่มีคู่",
+                missing * 100.0
+            )
+        })
+    }
+
     /// หน้าจอเลื่อนไฟล์ไปกี่เฟรมจากระยะที่โปรแกรมรู้จริง · ไม่รู้ระยะจริงถือว่าไม่ได้เลื่อน (BUGS ข้อ 1526)
     fn moved(&self, cx: &Ctx) -> Option<i64> {
         let known = self.origins.between(cx.tools, self.base, self.film)?;

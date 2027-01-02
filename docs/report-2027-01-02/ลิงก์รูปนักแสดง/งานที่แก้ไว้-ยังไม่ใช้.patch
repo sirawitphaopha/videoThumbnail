@@ -1,0 +1,1129 @@
+diff --git a/scripts/file-about/rust-app.json b/scripts/file-about/rust-app.json
+index 004447ed..e985820e 100644
+--- a/scripts/file-about/rust-app.json
++++ b/scripts/file-about/rust-app.json
+@@ -178,6 +178,12 @@
+     ],
+     "words": 445
+   },
++  "src-tauri/src/app/javmeta/covers_url.rs": {
++    "say": [
++      "สร้างลิงก์ปกจากรหัสหนัง โหลดรูป และตรวจว่าได้รูปจริง ไม่ใช่ภาพแทนที่ของเว็บ"
++    ],
++    "words": 497
++  },
+   "src-tauri/src/app/javmeta/entity.rs": {
+     "say": [
+       "ถอดรหัสของหน้าเว็บที่ค้างในชื่อเรื่องและข้อความอื่น ก่อนเก็บข้อมูลหนังผู้ใหญ่ลงคลัง"
+@@ -326,6 +332,12 @@
+     ],
+     "words": 352
+   },
++  "src-tauri/src/app/javmeta/latest.rs": {
++    "say": [
++      "รายชื่อหนังออกใหม่จากเว็บ พร้อมรูปปกเล็ก"
++    ],
++    "words": 812
++  },
+   "src-tauri/src/app/javmeta/localcovers.rs": {
+     "say": [
+       "หารูปปกที่โหลดไว้ในโฟลเดอร์ จับคู่กับเรื่องด้วยรหัส แล้วเทียบกับปกที่เลือกอยู่",
+@@ -390,6 +402,12 @@
+     ],
+     "words": 944
+   },
++  "src-tauri/src/app/javmeta/names_seed.rs": {
++    "say": [
++      "ตารางชื่อนักแสดงของ Javinizer ที่ฝังมากับโปรแกรม ใช้เทียบชื่อญี่ปุ่นกับชื่อโรมัน และเป็นลิงก์รูปสำรอง"
++    ],
++    "words": 683
++  },
+   "src-tauri/src/app/javmeta/net_seen.rs": {
+     "say": [
+       "นับว่าระหว่างงานหนึ่งเว็บตอบกลับมากี่ครั้ง",
+@@ -411,6 +429,12 @@
+     ],
+     "words": 666
+   },
++  "src-tauri/src/app/javmeta/now_printing.rs": {
++    "say": [
++      "จับภาพ NOW PRINTING ที่เว็บส่งมาแทนรูปที่ไม่มีแล้ว ไม่ให้เก็บหรือขึ้นเป็นรูปจริง"
++    ],
++    "words": 107
++  },
+   "src-tauri/src/app/javmeta/pace.rs": {
+     "say": [
+       "เว้นระยะระหว่างคำขอแยกตามเว็บ",
+diff --git a/src-tauri/data/javinizer-actresses.csv b/src-tauri/data/javinizer-actresses.csv
+index 46b49a93..dbac2ece 100644
+--- a/src-tauri/data/javinizer-actresses.csv
++++ b/src-tauri/data/javinizer-actresses.csv
+@@ -23,7 +23,7 @@
+ "Akira Elly","Akira","Elly","晶エリー","https://pics.dmm.co.jp/mono/actjpgs/oosawa_yuka2.jpg",""
+ "Rinne Touka","Rinne","Touka","凛音とうか","https://pics.dmm.co.jp/mono/actjpgs/rinne_touka.jpg",""
+ "Sakura Momo","Sakura","Momo","桜空もも","https://pics.dmm.co.jp/mono/actjpgs/sakura_momo4.jpg",""
+-"Shibuya Kaho","Shibuya","Kaho","澁谷果歩","https://pics.dmm.co.jp/mono/actjpgs/sibuya_kaho.jpg",""
++"Shibuya Kaho","Shibuya","Kaho","澁谷果歩","",""
+ "Shiina Sora","Shiina","Sora","椎名そら","https://pics.dmm.co.jp/mono/actjpgs/siina_sora.jpg",""
+ "Shinoda Yu","Shinoda","Yu","篠田ゆう","https://pics.dmm.co.jp/mono/actjpgs/sinoda_yuu.jpg",""
+ "Hitomi","","Hitomi","Hitomi","https://pics.dmm.co.jp/mono/actjpgs/tanaka_hitomi3.jpg",""
+@@ -247,7 +247,7 @@
+ "Hatsukawa Minami","Hatsukawa","Minami","初川みなみ","https://pics.dmm.co.jp/mono/actjpgs/hatukawa_minami.jpg",""
+ "Hatsumi Rin","Hatsumi","Rin","初美りん","https://pics.dmm.co.jp/mono/actjpgs/hatumi_rin.jpg",""
+ "Himekawa Yuna","Himekawa","Yuna","姫川ゆうな","https://pics.dmm.co.jp/mono/actjpgs/himekawa_yuuna.jpg",""
+-"Ichinose Azusa","Ichinose","Azusa","一ノ瀬梓","https://pics.dmm.co.jp/mono/actjpgs/itinose_azusa.jpg",""
++"Ichinose Azusa","Ichinose","Azusa","一ノ瀬梓","",""
+ "Mitsuki Kamiya","Mitsuki","Kamiya","神谷充希","https://pics.dmm.co.jp/mono/actjpgs/kamiya_mitsuki.jpg",""
+ "Natsuki Kaoru","Natsuki","Kaoru","加藤ツバキ","https://pics.dmm.co.jp/mono/actjpgs/katou_tubaki.jpg",""
+ "Mitsuha","","Mitsuha","みつ葉","https://pics.dmm.co.jp/mono/actjpgs/kikukawa_mituha.jpg",""
+@@ -257,7 +257,7 @@
+ "Meguro Megumi","Meguro","Megumi","目黒めぐみ","https://pics.dmm.co.jp/mono/actjpgs/meguro_megumi.jpg",""
+ "Minami Riona","Minami","Riona","南梨央奈","https://pics.dmm.co.jp/mono/actjpgs/minami_riona.jpg",""
+ "Nagano Ichika","Nagano","Ichika","永野いち夏","https://pics.dmm.co.jp/mono/actjpgs/nagano_ichika.jpg",""
+-"Nakamura Tomoe","Nakamura","Tomoe","中村知恵","https://pics.dmm.co.jp/mono/actjpgs/nakamura_tomoe.jpg",""
++"Nakamura Tomoe","Nakamura","Tomoe","中村知恵","",""
+ "Nanami Yua","Nanami","Yua","七海ゆあ","https://pics.dmm.co.jp/mono/actjpgs/nanami_yua.jpg",""
+ "Natsuki Maron","Natsuki","Maron","夏希まろん","https://pics.dmm.co.jp/mono/actjpgs/natuki_maron.jpg",""
+ "Nishida Karina","Nishida","Karina","西田カリナ","https://pics.dmm.co.jp/mono/actjpgs/nisida_karina.jpg",""
+@@ -445,7 +445,7 @@
+ "Takeda Shin","Takeda","Shin","武田真","https://pics.dmm.co.jp/mono/actjpgs/takeda_makoto2.jpg",""
+ "Tsuruta Kana","Tsuruta","Kana","鶴田かな","https://pics.dmm.co.jp/mono/actjpgs/turuta_kana.jpg",""
+ "Tsujimoto An","Tsujimoto","An","辻本杏","https://pics.dmm.co.jp/mono/actjpgs/tuzimoto_an.jpg",""
+-"Uehara Karen","Uehara","Karen","上原花恋","https://pics.dmm.co.jp/mono/actjpgs/uehara_karen.jpg",""
++"Uehara Karen","Uehara","Karen","上原花恋","",""
+ "Usagi Aida","Usagi","Aida","宇佐木あいか","https://pics.dmm.co.jp/mono/actjpgs/usagi_aika.jpg",""
+ "Usami Nana","Usami","Nana","宇佐美なな","https://pics.dmm.co.jp/mono/actjpgs/usami_nana2.jpg",""
+ "Yanagida Yayoi","Yanagida","Yayoi","柳田やよい","https://pics.dmm.co.jp/mono/actjpgs/yanagida_yayoi.jpg",""
+@@ -826,7 +826,7 @@
+ "Miori Mai","Miori","Mai","みおり舞","https://pics.dmm.co.jp/mono/actjpgs/miori_mai.jpg",""
+ "Mitsui Hikari","Mitsui","Hikari","光井ひかり","https://pics.dmm.co.jp/mono/actjpgs/mitui_hikari.jpg",""
+ "Miyashita Kana","Miyashita","Kana","宮下華奈","https://pics.dmm.co.jp/mono/actjpgs/miyasita_kana2.jpg",""
+-"Mochida Akane","Mochida","Akane","持田茜","https://pics.dmm.co.jp/mono/actjpgs/motida_akane.jpg",""
++"Mochida Akane","Mochida","Akane","持田茜","",""
+ "Mochizuki Risa","Mochizuki","Risa","望月りさ","https://pics.dmm.co.jp/mono/actjpgs/motiduki_risa.jpg",""
+ "Niyama Saya","Niyama","Saya","新山沙弥","https://pics.dmm.co.jp/mono/actjpgs/niiyama_saya.jpg",""
+ "Tsukushi","","Tsukushi","つくし","https://pics.dmm.co.jp/mono/actjpgs/oosawa_tukusi.jpg",""
+@@ -870,7 +870,7 @@
+ "Yamaguchi Nao","Yamaguchi","Nao","山口菜穂","https://pics.dmm.co.jp/mono/actjpgs/yamaguti_naho.jpg",""
+ "Yoshikawa Ren","Yoshikawa","Ren","吉川蓮","https://pics.dmm.co.jp/mono/actjpgs/yosikawa_ren.jpg",""
+ "Aoi Shiho","Aoi","Shiho","葵紫穂","https://pics.dmm.co.jp/mono/actjpgs/aoi_siho.jpg",""
+-"Ayashiro Yurina","Ayashiro","Yurina","彩城ゆりな","https://pics.dmm.co.jp/mono/actjpgs/ayasiro_yurina.jpg",""
++"Ayashiro Yurina","Ayashiro","Yurina","彩城ゆりな","",""
+ "Hanamiya Ami","Hanamiya","Ami","花宮あみ","https://pics.dmm.co.jp/mono/actjpgs/hanamiya_ami.jpg",""
+ "Harusaki Azumi","Harusaki","Azumi","春咲あずみ","https://pics.dmm.co.jp/mono/actjpgs/harusaki_azumi.jpg",""
+ "Hashino Airu","Hashino","Airu","橋野愛琉","https://pics.dmm.co.jp/mono/actjpgs/hasino_airu.jpg",""
+@@ -1041,7 +1041,7 @@
+ "Matsushima Aoi","Matsushima","Aoi","松嶋葵","https://pics.dmm.co.jp/mono/actjpgs/matusima_aoi.jpg",""
+ "Matsushita Mika","Matsushita","Mika","松下美香","https://pics.dmm.co.jp/mono/actjpgs/matusita_mika.jpg",""
+ "Matsushita Yuki","Matsushita","Yuki","松下美雪","https://pics.dmm.co.jp/mono/actjpgs/matusita_miyuki.jpg",""
+-"Mimori Kei","Mimori","Kei","美森けい","https://pics.dmm.co.jp/mono/actjpgs/mimori_kei.jpg",""
++"Mimori Kei","Mimori","Kei","美森けい","",""
+ "Misaka Mei","Misaka","Mei","御坂恵衣","https://pics.dmm.co.jp/mono/actjpgs/misaka_mei.jpg",""
+ "Mizusaki Karen","Mizusaki","Karen","水咲カレン","https://pics.dmm.co.jp/mono/actjpgs/mizusaki_karen.jpg",""
+ "Mizushima Ai","Mizushima","Ai","水嶋あい","https://pics.dmm.co.jp/mono/actjpgs/mizusima_ai.jpg",""
+@@ -1174,7 +1174,7 @@
+ "Asakura Momoka","Asakura","Momoka","朝倉桃菜","https://pics.dmm.co.jp/mono/actjpgs/asakura_momona.jpg",""
+ "Higuchi Mitsuha","Higuchi","Mitsuha","樋口みつは","https://pics.dmm.co.jp/mono/actjpgs/higuti_mituha.jpg",""
+ "Himemiya Yuri","Himemiya","Yuri","妃宮侑里","https://pics.dmm.co.jp/mono/actjpgs/himemiya_yuri.jpg",""
+-"Fukusaki Ren","Fukusaki","Ren","福咲れん","https://pics.dmm.co.jp/mono/actjpgs/hukusaki_ren.jpg",""
++"Fukusaki Ren","Fukusaki","Ren","福咲れん","",""
+ "Imai Mai","Imai","Mai","今井麻衣","https://pics.dmm.co.jp/mono/actjpgs/imai_mai2.jpg",""
+ "Aoki Riko","Aoki","Riko","青木莉子","https://pics.dmm.co.jp/mono/actjpgs/kataoka_saki.jpg",""
+ "Kinoshita Yuzuka","Kinoshita","Yuzuka","木下柚花","https://pics.dmm.co.jp/mono/actjpgs/kinoshita_yuzuka.jpg",""
+@@ -1202,7 +1202,7 @@
+ "Aika Mirei","Aika","Mirei","愛華みれい","https://pics.dmm.co.jp/mono/actjpgs/aika_mirei.jpg",""
+ "Fujii Airi","Fujii","Airi","藤井あいり","https://pics.dmm.co.jp/mono/actjpgs/fuzii_airi.jpg",""
+ "Haneda Yuka","Haneda","Yuka","羽田夕夏","https://pics.dmm.co.jp/mono/actjpgs/haneda_yuka.jpg",""
+-"Hayakawa Mashiro","Hayakawa","Mashiro","早川真白","https://pics.dmm.co.jp/mono/actjpgs/hayakawa_masiro.jpg",""
++"Hayakawa Mashiro","Hayakawa","Mashiro","早川真白","",""
+ "Kotzuki Yaya","Kotzuki","Yaya","光月夜也","https://pics.dmm.co.jp/mono/actjpgs/hayasi_eri.jpg",""
+ "Hinata Airi","Hinata","Airi","日向あいり","https://pics.dmm.co.jp/mono/actjpgs/hinata_airi.jpg",""
+ "Izumi Tsukasa","Izumi","Tsukasa","和泉つかさ","https://pics.dmm.co.jp/mono/actjpgs/izumi_tukasa.jpg",""
+@@ -1280,7 +1280,7 @@
+ "Matsuoka Suzu","Matsuoka","Suzu","松岡すず","https://pics.dmm.co.jp/mono/actjpgs/matuoka_suzu.jpg",""
+ "Nanase Mai","Nanase","Mai","ななせ麻衣","https://pics.dmm.co.jp/mono/actjpgs/nanase_mai3.jpg",""
+ "Nene","","Nene","寧々","https://pics.dmm.co.jp/mono/actjpgs/nene.jpg",""
+-"Ririka","","Ririka","Ririca","https://pics.dmm.co.jp/mono/actjpgs/ririca.jpg",""
++"Ririka","","Ririka","Ririca","",""
+ "Sanada Miki","Sanada","Miki","真田美樹","https://pics.dmm.co.jp/mono/actjpgs/sanada_miki.jpg",""
+ "Sanae Miu","Sanae","Miu","紗凪美羽","https://pics.dmm.co.jp/mono/actjpgs/sanae_miu.jpg",""
+ "Shiratori Keiko","Shiratori","Keiko","白鳥景子","https://pics.dmm.co.jp/mono/actjpgs/shiratori_keiko.jpg",""
+@@ -1409,7 +1409,7 @@
+ "Yoshizaki Nao","Yoshizaki","Nao","吉崎直緒","https://pics.dmm.co.jp/mono/actjpgs/yosizaki_nao.jpg",""
+ "Yuino","","Yuino","ゆいの","https://pics.dmm.co.jp/mono/actjpgs/yuino2.jpg",""
+ "Kawasara Lily","Kawasara","Lily","百合川さら","https://pics.dmm.co.jp/mono/actjpgs/yurikawa_sara.jpg",""
+-"Agatsuma Mio","Agatsuma","Mio","我妻澪","https://pics.dmm.co.jp/mono/actjpgs/agatsuma_mio.jpg",""
++"Agatsuma Mio","Agatsuma","Mio","我妻澪","",""
+ "Akane Yui","Akane","Yui","朱音ゆい","https://pics.dmm.co.jp/mono/actjpgs/akane_yui.jpg",""
+ "Akino Chihiro","Akino","Chihiro","秋野千尋","https://pics.dmm.co.jp/mono/actjpgs/akino_tihiro.jpg",""
+ "Anto Wako","Anto","Wako","庵叶和子","https://pics.dmm.co.jp/mono/actjpgs/an_towako.jpg",""
+@@ -1561,10 +1561,10 @@
+ "Yumoto Chinatsu","Yumoto","Chinatsu","湯本千夏","https://pics.dmm.co.jp/mono/actjpgs/yumoto_tika.jpg",""
+ "Aitsuki Haruna","Aitsuki","Haruna","逢月はるな","https://pics.dmm.co.jp/mono/actjpgs/aituki_haruna.jpg",""
+ "Akasaka Runa","Akasaka","Runa","赤坂ルナ","https://pics.dmm.co.jp/mono/actjpgs/akasaka_runa.jpg",""
+-"Araki Fumika","Araki","Fumika","新木ふみか","https://pics.dmm.co.jp/mono/actjpgs/araki_fumika.jpg",""
++"Araki Fumika","Araki","Fumika","新木ふみか","",""
+ "Asahina Rumina","Asahina","Rumina","朝日奈るみな","https://pics.dmm.co.jp/mono/actjpgs/asahina_rumina.jpg",""
+ "Hakuto Kokorona","Hakuto","Kokorona","白桃心奈","https://pics.dmm.co.jp/mono/actjpgs/hakutou_kokona.jpg",""
+-"Hamasaki Maria","Hamasaki","Maria","浜崎まりあ","https://pics.dmm.co.jp/mono/actjpgs/hamasaki_maria.jpg",""
++"Hamasaki Maria","Hamasaki","Maria","浜崎まりあ","",""
+ "Haruka Yu","Haruka","Yu","はるか悠","https://pics.dmm.co.jp/mono/actjpgs/haruka_yuu.jpg",""
+ "Horikawa Nami","Horikawa","Nami","堀川奈美","https://pics.dmm.co.jp/mono/actjpgs/horikawa_nami.jpg",""
+ "Hoshi Anna","Hoshi","Anna","星杏奈","https://pics.dmm.co.jp/mono/actjpgs/hosi_anna.jpg",""
+@@ -1670,7 +1670,7 @@
+ "Miyazaki Ayaka","Miyazaki","Ayaka","宮崎彩香","https://pics.dmm.co.jp/mono/actjpgs/miyazaki_ayaka.jpg",""
+ "Natori Sumika","Natori","Sumika","汝鳥すみか","https://pics.dmm.co.jp/mono/actjpgs/natori_sumika.jpg",""
+ "Niizuki Sanae","Niizuki","Sanae","新月さなえ","https://pics.dmm.co.jp/mono/actjpgs/niiduki_sanae.jpg",""
+-"Nishihara Yu","Nishihara","Yu","西原ゆう","https://pics.dmm.co.jp/mono/actjpgs/nishihara_yu.jpg",""
++"Nishihara Yu","Nishihara","Yu","西原ゆう","",""
+ "Nishino Erika","Nishino","Erika","西野エリカ","https://pics.dmm.co.jp/mono/actjpgs/nisino_erika.jpg",""
+ "Okina Anna","Okina","Anna","奥菜アンナ","https://pics.dmm.co.jp/mono/actjpgs/okuna_anna.jpg",""
+ "Sakai Nozomi","Sakai","Nozomi","堺希美","https://pics.dmm.co.jp/mono/actjpgs/sakai_nozomi.jpg",""
+@@ -1783,7 +1783,7 @@
+ "Kiriya Aya","Kiriya","Aya","桐谷あや","https://pics.dmm.co.jp/mono/actjpgs/kiriya_aya.jpg",""
+ "Kudo Reika","Kudo","Reika","工藤れいか","https://pics.dmm.co.jp/mono/actjpgs/kudou_reika2.jpg",""
+ "Kuroki Mio","Kuroki","Mio","黒木澪","https://pics.dmm.co.jp/mono/actjpgs/kuroki_mio.jpg",""
+-"Maijima Akari","Maijima","Akari","舞島あかり","https://pics.dmm.co.jp/mono/actjpgs/maizima_akari.jpg",""
++"Maijima Akari","Maijima","Akari","舞島あかり","",""
+ "Matsuura Yukina","Matsuura","Yukina","松浦ゆきな","https://pics.dmm.co.jp/mono/actjpgs/matuura_yukina.jpg",""
+ "Mikami Runa","Mikami","Runa","美神ルナ","https://pics.dmm.co.jp/mono/actjpgs/mikami_runa.jpg",""
+ "Mitsuki Shinobu","Mitsuki","Shinobu","美月しのぶ","https://pics.dmm.co.jp/mono/actjpgs/mituki_sinobu.jpg",""
+@@ -1940,7 +1940,7 @@
+ "Sakura Ayame","Sakura","Ayame","桜あやめ","https://pics.dmm.co.jp/mono/actjpgs/sakura_ayame2.jpg",""
+ "Sandaimeaoi Mari","Sandaimeaoi","Mari","三代目葵マリー","https://pics.dmm.co.jp/mono/actjpgs/sandaime_aoi_marii.jpg",""
+ "Saotome Yuka","Saotome","Yuka","早乙女優華","https://pics.dmm.co.jp/mono/actjpgs/saotome_yuuka.jpg",""
+-"Suzumori Rosa","Suzumori","Rosa","鈴森ローサ","https://pics.dmm.co.jp/mono/actjpgs/suzumori_roosa.jpg",""
++"Suzumori Rosa","Suzumori","Rosa","鈴森ローサ","",""
+ "Tsutsumi Sayaka","Tsutsumi","Sayaka","堤さやか","https://pics.dmm.co.jp/mono/actjpgs/tutumi_sayaka.jpg",""
+ "Uehara Chika","Uehara","Chika","上原千佳","https://pics.dmm.co.jp/mono/actjpgs/uehara_tika.jpg",""
+ "Umemiya Ayano","Umemiya","Ayano","梅宮彩乃","https://pics.dmm.co.jp/mono/actjpgs/umemiya_ayano.jpg",""
+@@ -1979,7 +1979,7 @@
+ "Tokiwa Erena","Tokiwa","Erena","常磐エレナ","https://pics.dmm.co.jp/mono/actjpgs/tokiwa_erena.jpg",""
+ "Toyosaki Misato","Toyosaki","Misato","豊崎みさと","https://pics.dmm.co.jp/mono/actjpgs/toyosaki_misato.jpg",""
+ "Tsukino Luna","Tsukino","Luna","月乃ルナ","https://pics.dmm.co.jp/mono/actjpgs/tukino_runa2.jpg",""
+-"Akane Aoi","Akane","Aoi","あかね葵","https://pics.dmm.co.jp/mono/actjpgs/akane_aoi.jpg",""
++"Akane Aoi","Akane","Aoi","あかね葵","",""
+ "Araki Hitomi","Araki","Hitomi","荒木瞳","https://pics.dmm.co.jp/mono/actjpgs/araki_hitomi.jpg",""
+ "Asagi Rie","Asagi","Rie","麻木莉恵","https://pics.dmm.co.jp/mono/actjpgs/asagi_rie2.jpg",""
+ "Asuka","","Asuka","ASUKA","https://pics.dmm.co.jp/mono/actjpgs/asuka6.jpg",""
+@@ -2088,7 +2088,7 @@
+ "Fukutomi Misae","Fukutomi","Misae","福元美砂恵","https://pics.dmm.co.jp/mono/actjpgs/nakama_reina.jpg",""
+ "Namiki Yuria","Namiki","Yuria","並樹ゆりあ","https://pics.dmm.co.jp/mono/actjpgs/namiki_yuria.jpg",""
+ "Ninomiya Serina","Ninomiya","Serina","二宮せりな","https://pics.dmm.co.jp/mono/actjpgs/ninomiya_serina.jpg",""
+-"Ozawa Mana","Ozawa","Mana","小澤まな","https://pics.dmm.co.jp/mono/actjpgs/ozawa_mana.jpg",""
++"Ozawa Mana","Ozawa","Mana","小澤まな","",""
+ "Riko","","Riko","Rico","https://pics.dmm.co.jp/mono/actjpgs/riko.jpg",""
+ "Sakaguchi Rena","Sakaguchi","Rena","坂口れな","https://pics.dmm.co.jp/mono/actjpgs/sakaguti_rena.jpg",""
+ "Shimazaki Mayu","Shimazaki","Mayu","島崎麻友","https://pics.dmm.co.jp/mono/actjpgs/simazaki_mayu.jpg",""
+@@ -2288,7 +2288,7 @@
+ "Hiragi Reiko","Hiragi","Reiko","柊麗子","https://pics.dmm.co.jp/mono/actjpgs/hiiragi_reiko.jpg",""
+ "Himeno Yuri","Himeno","Yuri","姫野ゆうり","https://pics.dmm.co.jp/mono/actjpgs/himeno_yuuri.jpg",""
+ "Hitomi Ren","Hitomi","Ren","瞳れん","https://pics.dmm.co.jp/mono/actjpgs/hitomi_ren.jpg",""
+-"Hoshino Ramu","Hoshino","Ramu","星野来夢","https://pics.dmm.co.jp/mono/actjpgs/hosino_ramu.jpg",""
++"Hoshino Ramu","Hoshino","Ramu","星野来夢","",""
+ "Futaba Yuna","Futaba","Yuna","双葉ゆな","https://pics.dmm.co.jp/mono/actjpgs/hutaba_yuna.jpg",""
+ "Fuji Aya","Fuji","Aya","藤井彩","https://pics.dmm.co.jp/mono/actjpgs/huzii_aya.jpg",""
+ "Fujisaki Sakura","Fujisaki","Sakura","藤咲さくら","https://pics.dmm.co.jp/mono/actjpgs/huzisaki_sakura.jpg",""
+@@ -2310,7 +2310,7 @@
+ "Watanabe Miu","Watanabe","Miu","渡辺美羽","https://pics.dmm.co.jp/mono/actjpgs/watanabe_miu.jpg",""
+ "Yamaguchi Tomomi","Yamaguchi","Tomomi","山口智美","https://pics.dmm.co.jp/mono/actjpgs/yamaguti_tomomi.jpg",""
+ "Aine Yu","Aine","Yu","愛音ゆう","https://pics.dmm.co.jp/mono/actjpgs/aine_yuu.jpg",""
+-"Ringo Akai","Ringo","Akai","紅りんご","https://pics.dmm.co.jp/mono/actjpgs/akai_ringo.jpg",""
++"Ringo Akai","Ringo","Akai","紅りんご","",""
+ "Akimoto Miyu","Akimoto","Miyu","秋元美由","https://pics.dmm.co.jp/mono/actjpgs/akimoto_miyu.jpg",""
+ "Amairo Sui","Amairo","Sui","天色翠","https://pics.dmm.co.jp/mono/actjpgs/amairo_sui.jpg",""
+ "Amane Emiru","Amane","Emiru","天音エミル","https://pics.dmm.co.jp/mono/actjpgs/amane_emiru.jpg",""
+@@ -2500,7 +2500,7 @@
+ "Ikeido Emiri","Ikeido","Emiri","池井戸エミリ","https://pics.dmm.co.jp/mono/actjpgs/ikeido_emiri.jpg",""
+ "Ichigo Miku","Ichigo","Miku","苺ミク","https://pics.dmm.co.jp/mono/actjpgs/itigo_miku.jpg",""
+ "Koizumi Maki","Koizumi","Maki","小泉真希","https://pics.dmm.co.jp/mono/actjpgs/koizumi_maki.jpg",""
+-"Mikuriya Aoi","Mikuriya","Aoi","御厨あおい","https://pics.dmm.co.jp/mono/actjpgs/mikuriya_aoi.jpg",""
++"Mikuriya Aoi","Mikuriya","Aoi","御厨あおい","",""
+ "Minami Nami","Minami","Nami","美波なみ","https://pics.dmm.co.jp/mono/actjpgs/minami_nami4.jpg",""
+ "Mitsuki Ren","Mitsuki","Ren","美月恋","https://pics.dmm.co.jp/mono/actjpgs/mituki_ren.jpg",""
+ "Miyashita Mai","Miyashita","Mai","宮下まい","https://pics.dmm.co.jp/mono/actjpgs/miyasita_mai2.jpg",""
+@@ -2748,7 +2748,7 @@
+ "Nakatani Yuki","Nakatani","Yuki","中谷有希","https://pics.dmm.co.jp/mono/actjpgs/nakatani_yuki.jpg",""
+ "Oshima Hina","Oshima","Hina","大島ひな","https://pics.dmm.co.jp/mono/actjpgs/oosima_hina.jpg",""
+ "Sada Ayumi","Sada","Ayumi","佐田あゆみ","https://pics.dmm.co.jp/mono/actjpgs/sada_ayumi.jpg",""
+-"Sakura Saki","Sakura","Saki","さくら紗希","https://pics.dmm.co.jp/mono/actjpgs/sakura_saki.jpg",""
++"Sakura Saki","Sakura","Saki","さくら紗希","",""
+ "Sakurai Maho","Sakurai","Maho","桜井まほ","https://pics.dmm.co.jp/mono/actjpgs/sakurai_maho.jpg",""
+ "Sara","","Sara","SARAH","https://pics.dmm.co.jp/mono/actjpgs/sarah.jpg",""
+ "Sendo Yuria","Sendo","Yuria","千堂ゆりあ","https://pics.dmm.co.jp/mono/actjpgs/sendou_yuria.jpg",""
+@@ -2865,7 +2865,7 @@
+ "Komiya Suzuna","Komiya","Suzuna","小宮涼菜","https://pics.dmm.co.jp/mono/actjpgs/komiya_suzuna2.jpg",""
+ "Kondo Yuki","Kondo","Yuki","近藤ユキ","https://pics.dmm.co.jp/mono/actjpgs/kondou_yuki.jpg",""
+ "Koda Risa","Koda","Risa","倖田梨紗","https://pics.dmm.co.jp/mono/actjpgs/kouda_risa.jpg",""
+-"Mii Kurii","Mii","Kurii","栗衣みい","https://pics.dmm.co.jp/mono/actjpgs/kurii_mii.jpg",""
++"Mii Kurii","Mii","Kurii","栗衣みい","",""
+ "Makise Misa","Makise","Misa","牧瀬みさ","https://pics.dmm.co.jp/mono/actjpgs/makise_misa.jpg",""
+ "Mamiya Izumi","Mamiya","Izumi","間宮いずみ","https://pics.dmm.co.jp/mono/actjpgs/mamiya_izumi.jpg",""
+ "Mano Sakura","Mano","Sakura","眞野さくら","https://pics.dmm.co.jp/mono/actjpgs/mano_sakura.jpg",""
+@@ -2981,7 +2981,7 @@
+ "Kazuki Sayaka","Kazuki","Sayaka","和希さやか","https://pics.dmm.co.jp/mono/actjpgs/kazuki_sayaka.jpg",""
+ "Kusumoto Yukari","Kusumoto","Yukari","楠本ゆかり","https://pics.dmm.co.jp/mono/actjpgs/kusumoto_yukari.jpg",""
+ "Mineyuki Haruka","Mineyuki","Haruka","峰雪はるか","https://pics.dmm.co.jp/mono/actjpgs/mineyuki_haruka.jpg",""
+-"Miyakawa Arisa","Miyakawa","Arisa","宮川ありさ","https://pics.dmm.co.jp/mono/actjpgs/miyagawa_arisa.jpg",""
++"Miyakawa Arisa","Miyakawa","Arisa","宮川ありさ","",""
+ "Mizuki Risa","Mizuki","Risa","水樹りさ","https://pics.dmm.co.jp/mono/actjpgs/mizuki_risa.jpg",""
+ "Morino Aoba","Morino","Aoba","森野あおば","https://pics.dmm.co.jp/mono/actjpgs/morino_aoba.jpg",""
+ "Nanase Nana","Nanase","Nana","七瀬ナナ","https://pics.dmm.co.jp/mono/actjpgs/nanase_nana.jpg",""
+@@ -3052,7 +3052,7 @@
+ "Okada Hiromi","Okada","Hiromi","岡田裕美","https://pics.dmm.co.jp/mono/actjpgs/okada_hiromi.jpg",""
+ "Oshiba Harumi","Oshiba","Harumi","大柴ルミ","https://pics.dmm.co.jp/mono/actjpgs/oosiba_rumi.jpg",""
+ "Otoha Kanade","Otoha","Kanade","音羽かなで","https://pics.dmm.co.jp/mono/actjpgs/otoha_kanade.jpg",""
+-"Rinka","","Rinka","梨杏","https://pics.dmm.co.jp/mono/actjpgs/rian.jpg",""
++"Rinka","","Rinka","梨杏","",""
+ "Sasaki Karina","Sasaki","Karina","佐々木香里奈","https://pics.dmm.co.jp/mono/actjpgs/sasaki_karina.jpg",""
+ "Sugisaki Rika","Sugisaki","Rika","杉崎りか","https://pics.dmm.co.jp/mono/actjpgs/sugisaki_rika.jpg",""
+ "Takagi Risa","Takagi","Risa","高城梨沙","https://pics.dmm.co.jp/mono/actjpgs/takagi_risa2.jpg",""
+@@ -3488,7 +3488,7 @@
+ "Ichinose Aiko","Ichinose","Aiko","一ノ瀬愛子","https://pics.dmm.co.jp/mono/actjpgs/itinose_aiko.jpg",""
+ "Ichinose Nono","Ichinose","Nono","一の瀬のの","https://pics.dmm.co.jp/mono/actjpgs/itinose_nono.jpg",""
+ "Kashiwagi Aoi","Kashiwagi","Aoi","柏木あおい","https://pics.dmm.co.jp/mono/actjpgs/kasiwagi_aoi.jpg",""
+-"Kashiwagi Yurina","Kashiwagi","Yurina","柏木ゆり菜","https://pics.dmm.co.jp/mono/actjpgs/kasiwagi_yurina.jpg",""
++"Kashiwagi Yurina","Kashiwagi","Yurina","柏木ゆり菜","",""
+ "Kinoshita Nene","Kinoshita","Nene","木下寧々","https://pics.dmm.co.jp/mono/actjpgs/kinosita_nene.jpg",""
+ "Kitano Haruka","Kitano","Haruka","北乃はるか","https://pics.dmm.co.jp/mono/actjpgs/kitano_haruka.jpg",""
+ "Kuramochi Akane","Kuramochi","Akane","倉持茜","https://pics.dmm.co.jp/mono/actjpgs/kuramoti_akane2.jpg",""
+@@ -3517,7 +3517,7 @@
+ "Asano Yui","Asano","Yui","浅野唯","https://pics.dmm.co.jp/mono/actjpgs/asano_yui2.jpg",""
+ "Ganaha Rina","Ganaha","Rina","我那覇りな","https://pics.dmm.co.jp/mono/actjpgs/ganaha_rina.jpg",""
+ "Igarashi Kokoro","Igarashi","Kokoro","五十嵐こころ","https://pics.dmm.co.jp/mono/actjpgs/igarasi_kokoro.jpg",""
+-"Igarashi Noriko","Igarashi","Noriko","五十嵐紀子","https://pics.dmm.co.jp/mono/actjpgs/igarasi_noriko4.jpg",""
++"Igarashi Noriko","Igarashi","Noriko","五十嵐紀子","",""
+ "Ito Sarara","Ito","Sarara","伊藤さらら","https://pics.dmm.co.jp/mono/actjpgs/itou_sarara.jpg",""
+ "Kawanami Maika","Kawanami","Maika","川並舞夏","https://pics.dmm.co.jp/mono/actjpgs/kawanami_maika.jpg",""
+ "Kinari Ui","Kinari","Ui","生成うい","https://pics.dmm.co.jp/mono/actjpgs/kinari_ui.jpg",""
+@@ -3911,7 +3911,7 @@
+ "Kodaka Tojo","Kodaka","Tojo","小高里保","https://pics.dmm.co.jp/mono/actjpgs/kodaka_riho.jpg",""
+ "Komiyama Kanako","Komiyama","Kanako","小宮山加奈子","https://pics.dmm.co.jp/mono/actjpgs/komiyama_kanako.jpg",""
+ "Minato Momo","Minato","Momo","みなともも","https://pics.dmm.co.jp/mono/actjpgs/minato_momo.jpg",""
+-"Mizuno Kana","Mizuno","Kana","水野夏海","https://pics.dmm.co.jp/mono/actjpgs/mizuno_kana2.jpg",""
++"Mizuno Kana","Mizuno","Kana","水野夏海","",""
+ "Momozono Rena","Momozono","Rena","桃園怜奈","https://pics.dmm.co.jp/mono/actjpgs/momozono_rena.jpg",""
+ "Mochizuki Kanon","Mochizuki","Kanon","望月かのん","https://pics.dmm.co.jp/mono/actjpgs/motiduki_kanon.jpg",""
+ "Nishihara Ami","Nishihara","Ami","西原亜実","https://pics.dmm.co.jp/mono/actjpgs/nisihara_ami.jpg",""
+@@ -4661,7 +4661,7 @@
+ "Kato Mika","Kato","Mika","加藤美佳","https://pics.dmm.co.jp/mono/actjpgs/katou_mika.jpg",""
+ "Kubo Rin","Kubo","Rin","久保凛","https://pics.dmm.co.jp/mono/actjpgs/kubo_rin.jpg",""
+ "Minakami Mai","Minakami","Mai","水上まい","https://pics.dmm.co.jp/mono/actjpgs/minakami_mai.jpg",""
+-"Momotarara","","Momotarara","ももたらら","https://pics.dmm.co.jp/mono/actjpgs/momota_rara.jpg",""
++"Momotarara","","Momotarara","ももたらら","",""
+ "Momojiri Kaname","Momojiri","Kaname","桃尻かなめ","https://pics.dmm.co.jp/mono/actjpgs/momoziri_kaname.jpg",""
+ "Mori Hinako","Mori","Hinako","森日向子","https://pics.dmm.co.jp/mono/actjpgs/mori_hinako.jpg",""
+ "Nanami Shiori","Nanami","Shiori","ななみしおり","https://pics.dmm.co.jp/mono/actjpgs/nanami_siori.jpg",""
+@@ -4708,7 +4708,7 @@
+ "Chitose Ria","Chitose","Ria","千歳りあ","https://pics.dmm.co.jp/mono/actjpgs/titose_ria.jpg",""
+ "Tono Arisa","Tono","Arisa","遠野ありさ","https://pics.dmm.co.jp/mono/actjpgs/tono_arisa.jpg",""
+ "Tsukishiro Ran","Tsukishiro","Ran","月城らん","https://pics.dmm.co.jp/mono/actjpgs/tukisiro_ran.jpg",""
+-"Yuki Nozomi","Yuki","Nozomi","結城のぞみ","https://pics.dmm.co.jp/mono/actjpgs/yuuki_nozomi2.jpg",""
++"Yuki Nozomi","Yuki","Nozomi","結城のぞみ","",""
+ "Aoi Reina","Aoi","Reina","蒼井れいな","https://pics.dmm.co.jp/mono/actjpgs/aoi_reina.jpg",""
+ "Ashina Rinka","Ashina","Rinka","芦名梨花","https://pics.dmm.co.jp/mono/actjpgs/asina_rika.jpg",""
+ "Azusa Hikari","Azusa","Hikari","梓ヒカリ","https://pics.dmm.co.jp/mono/actjpgs/azusa_hikari.jpg",""
+@@ -4760,14 +4760,14 @@
+ "Nikaidou Yuka","Nikaidou","Yuka","二階堂ゆか","https://pics.dmm.co.jp/mono/actjpgs/nikaidou_yuka.jpg",""
+ "Nonaka Moe","Nonaka","Moe","野中萌","https://pics.dmm.co.jp/mono/actjpgs/nonaka_moe.jpg",""
+ "Ochiai Reika","Ochiai","Reika","落合麗香","https://pics.dmm.co.jp/mono/actjpgs/otiai_reika.jpg",""
+-"Saeki Akane","Saeki","Akane","佐伯あかね","https://pics.dmm.co.jp/mono/actjpgs/saeki_akane.jpg",""
++"Saeki Akane","Saeki","Akane","佐伯あかね","",""
+ "Shimizu Anna","Shimizu","Anna","清水杏南","https://pics.dmm.co.jp/mono/actjpgs/simizu_anna.jpg",""
+ "Takigawa Honoka","Takigawa","Honoka","滝川ほのか","https://pics.dmm.co.jp/mono/actjpgs/takigawa_honoka2.jpg",""
+ "Tamasa Niko","Tamasa","Niko","環ニコ","https://pics.dmm.co.jp/mono/actjpgs/tamaki_niko.jpg",""
+ "Tsukinaga Yura","Tsukinaga","Yura","月永ゆら","https://pics.dmm.co.jp/mono/actjpgs/tukinaga_yura.jpg",""
+ "Watanabe Mio","Watanabe","Mio","渡辺みお","https://pics.dmm.co.jp/mono/actjpgs/watanabe_mio2.jpg",""
+ "Yoshioka Iori","Yoshioka","Iori","吉岡伊織","https://pics.dmm.co.jp/mono/actjpgs/yosioka_iori.jpg",""
+-"Yuki HImari","Yuki","HImari","優希ひまり","https://pics.dmm.co.jp/mono/actjpgs/yuuki_himari.jpg",""
++"Yuki HImari","Yuki","HImari","優希ひまり","",""
+ "Yuzuna Rei","Yuzuna","Rei","柚奈れい","https://pics.dmm.co.jp/mono/actjpgs/yuzuna_rei.jpg",""
+ "Atzumi","","Atzumi","あづみ","https://pics.dmm.co.jp/mono/actjpgs/adumi.jpg",""
+ "Amano Rei","Amano","Rei","天野玲","https://pics.dmm.co.jp/mono/actjpgs/amano_rei.jpg",""
+@@ -4782,7 +4782,7 @@
+ "Kazeno Non","Kazeno","Non","風野のん","https://pics.dmm.co.jp/mono/actjpgs/kazeno_non.jpg",""
+ "Kuroki Mai","Kuroki","Mai","黒木麻衣","https://pics.dmm.co.jp/mono/actjpgs/kuroki_mai.jpg",""
+ "Mabaru Miko","Mabaru","Miko","馬原美鼓","https://pics.dmm.co.jp/mono/actjpgs/mahara_miko.jpg",""
+-"Matsui Yu","Matsui","Yu","松井悠","https://pics.dmm.co.jp/mono/actjpgs/matui_yuu.jpg",""
++"Matsui Yu","Matsui","Yu","松井悠","",""
+ "Mayumi","","Mayumi","まゆみ","https://pics.dmm.co.jp/mono/actjpgs/mayumi2.jpg",""
+ "Megumi","","Megumi","めぐみ","https://pics.dmm.co.jp/mono/actjpgs/megumi2.jpg",""
+ "Nakashiro Aoi","Nakashiro","Aoi","中城葵","https://pics.dmm.co.jp/mono/actjpgs/nakazyo_aoi.jpg",""
+@@ -4795,7 +4795,7 @@
+ "Sawaga Mei","Sawaga","Mei","沢賀名","https://pics.dmm.co.jp/mono/actjpgs/sawaga_mei.jpg",""
+ "Shintani Mirai","Shintani","Mirai","新谷未来","https://pics.dmm.co.jp/mono/actjpgs/sintani_mirai.jpg",""
+ "Takami Ena","Takami","Ena","高見えな","https://pics.dmm.co.jp/mono/actjpgs/takami_ena.jpg",""
+-"Takita Alice","Takita","Alice","滝田アリス","https://pics.dmm.co.jp/mono/actjpgs/takita_arisu.jpg",""
++"Takita Alice","Takita","Alice","滝田アリス","",""
+ "Tsukioka Miho","Tsukioka","Miho","月丘みほ","https://pics.dmm.co.jp/mono/actjpgs/tukioka_miho.jpg",""
+ "Uehara Sayuri","Uehara","Sayuri","上原さゆり","https://pics.dmm.co.jp/mono/actjpgs/uehara_sayuri.jpg",""
+ "Yukino","","Yukino","雪乃","https://pics.dmm.co.jp/mono/actjpgs/yukino3.jpg",""
+@@ -4845,7 +4845,7 @@
+ "Kurara","","Kurara","くらら","https://pics.dmm.co.jp/mono/actjpgs/kurara.jpg",""
+ "Mishima Saki","Mishima","Saki","三嶋沙希","https://pics.dmm.co.jp/mono/actjpgs/misima_saki.jpg",""
+ "Miu","","Miu","美優","https://pics.dmm.co.jp/mono/actjpgs/miu.jpg",""
+-"Moritaka Chiharu","Moritaka","Chiharu","森高千春","https://pics.dmm.co.jp/mono/actjpgs/moritaka_tiharu2.jpg",""
++"Moritaka Chiharu","Moritaka","Chiharu","森高千春","",""
+ "Natsumi","","Natsumi","なつみ","https://pics.dmm.co.jp/mono/actjpgs/natumi3.jpg",""
+ "Ogawa Tsugumi","Ogawa","Tsugumi","小川つぐみ","https://pics.dmm.co.jp/mono/actjpgs/ogawa_tugumi.jpg",""
+ "Rika","","Rika","RIKA","https://pics.dmm.co.jp/mono/actjpgs/rika.jpg",""
+@@ -4911,8 +4911,8 @@
+ "Rina","","Rina","RINA","https://pics.dmm.co.jp/mono/actjpgs/rina02.jpg",""
+ "Sasaki Yume","Sasaki","Yume","佐々木ゆめ","https://pics.dmm.co.jp/mono/actjpgs/sasaki_yume.jpg",""
+ "Sonohara Nanako","Sonohara","Nanako","園原奈々子","https://pics.dmm.co.jp/mono/actjpgs/sonohara_nanako.jpg",""
+-"Terakawa Ayane","Terakawa","Ayane","寺川彩音","https://pics.dmm.co.jp/mono/actjpgs/terakawa_ayane.jpg",""
+-"Tomomi Natsuka","Tomomi","Natsuka","友光夏華","https://pics.dmm.co.jp/mono/actjpgs/tomomitu_natuka.jpg",""
++"Terakawa Ayane","Terakawa","Ayane","寺川彩音","",""
++"Tomomi Natsuka","Tomomi","Natsuka","友光夏華","",""
+ "Tsurumi Asuka","Tsurumi","Asuka","鶴見あすか","https://pics.dmm.co.jp/mono/actjpgs/turumi_asuka.jpg",""
+ "Watanabe Anri","Watanabe","Anri","渡辺杏莉","https://pics.dmm.co.jp/mono/actjpgs/watanabe_anri.jpg",""
+ "Watanabe Haruna","Watanabe","Haruna","渡辺陽菜","https://pics.dmm.co.jp/mono/actjpgs/watanabe_haruna.jpg",""
+@@ -4935,7 +4935,7 @@
+ "Oka Eri","Oka","Eri","岡英里","https://pics.dmm.co.jp/mono/actjpgs/oka_eri.jpg",""
+ "Okuhara Rino","Okuhara","Rino","奥原莉乃","https://pics.dmm.co.jp/mono/actjpgs/okuhara_rino.jpg",""
+ "Otsuka Mari","Otsuka","Mari","大塚麻里","https://pics.dmm.co.jp/mono/actjpgs/ootsuka_mari.jpg",""
+-"Otake Yuzuki","Otake","Yuzuki","大竹柚季","https://pics.dmm.co.jp/mono/actjpgs/otake_yuzuki.jpg",""
++"Otake Yuzuki","Otake","Yuzuki","大竹柚季","",""
+ "Saito Yuika","Saito","Yuika","斉藤ゆいか","https://pics.dmm.co.jp/mono/actjpgs/saitou_yuika.jpg",""
+ "Sakuma Rui","Sakuma","Rui","佐久間ルイ","https://pics.dmm.co.jp/mono/actjpgs/sakuma_rui.jpg",""
+ "Sera Ayame","Sera","Ayame","瀬良あやめ","https://pics.dmm.co.jp/mono/actjpgs/sera_ayame.jpg",""
+@@ -4957,7 +4957,7 @@
+ "Kimiiro Kana","Kimiiro","Kana","君色華奈","https://pics.dmm.co.jp/mono/actjpgs/kimiiro_kana.jpg",""
+ "Kitagawa Yui","Kitagawa","Yui","北川ゆい","https://pics.dmm.co.jp/mono/actjpgs/kitagawa_yui.jpg",""
+ "Koyanagi Ayumi","Koyanagi","Ayumi","小柳歩","https://pics.dmm.co.jp/mono/actjpgs/koyanagi_ayumi.jpg",""
+-"Matsushita Miori","Matsushita","Miori","松下美織","https://pics.dmm.co.jp/mono/actjpgs/matusita_miori.jpg",""
++"Matsushita Miori","Matsushita","Miori","松下美織","",""
+ "Minazuki Chihiro","Minazuki","Chihiro","水奈月千尋","https://pics.dmm.co.jp/mono/actjpgs/minaduki_tihiro.jpg",""
+ "Mita Ui","Mita","Ui","三田羽衣","https://pics.dmm.co.jp/mono/actjpgs/mita_ui.jpg",""
+ "Miu Flora","Miu","Flora","美羽フローラ","https://pics.dmm.co.jp/mono/actjpgs/miu_huroora.jpg",""
+@@ -5033,7 +5033,7 @@
+ "Ogata Elena","Ogata","Elena","緒方エレナ","https://pics.dmm.co.jp/mono/actjpgs/ogata_erena.jpg",""
+ "Sakura Haru","Sakura","Haru","さくらはる","https://pics.dmm.co.jp/mono/actjpgs/sakura_haru.jpg",""
+ "Sakuragi Seira","Sakuragi","Seira","桜木セイラ","https://pics.dmm.co.jp/mono/actjpgs/sakuragi_seira.jpg",""
+-"Shinoda Reiko","Shinoda","Reiko","篠田れいこ","https://pics.dmm.co.jp/mono/actjpgs/sinoda_reiko.jpg",""
++"Shinoda Reiko","Shinoda","Reiko","篠田れいこ","",""
+ "Suzukawa Kaoru","Suzukawa","Kaoru","鈴川カヲル","https://pics.dmm.co.jp/mono/actjpgs/suzukawa_kaoru.jpg",""
+ "Takagi Keiko","Takagi","Keiko","高城佳子","https://pics.dmm.co.jp/mono/actjpgs/takagi_keiko.jpg",""
+ "Takasaki Megumi","Takasaki","Megumi","高崎恵美","https://pics.dmm.co.jp/mono/actjpgs/takasaki_megumi.jpg",""
+@@ -5065,7 +5065,7 @@
+ "Shina Reika","Shina","Reika","椎名れいか","https://pics.dmm.co.jp/mono/actjpgs/siina_reika.jpg",""
+ "Shimada Misaki","Shimada","Misaki","島田美咲","https://pics.dmm.co.jp/mono/actjpgs/simada_misaki.jpg",""
+ "Shiomi Yuna","Shiomi","Yuna","汐見ゆうな","https://pics.dmm.co.jp/mono/actjpgs/siomi_yuuna.jpg",""
+-"Takenaka Yui","Takenaka","Yui","竹中ゆい","https://pics.dmm.co.jp/mono/actjpgs/takenaka_yui.jpg",""
++"Takenaka Yui","Takenaka","Yui","竹中ゆい","",""
+ "Tsutsumi Ami","Tsutsumi","Ami","堤あみ","https://pics.dmm.co.jp/mono/actjpgs/tutumi_ami.jpg",""
+ "Yokokawa Aino","Yokokawa","Aino","横川あいの","https://pics.dmm.co.jp/mono/actjpgs/yokokawa_aino.jpg",""
+ "Akane Riko","Akane","Riko","あかねりこ","https://pics.dmm.co.jp/mono/actjpgs/akane_riko.jpg",""
+@@ -5134,7 +5134,7 @@
+ "Hino Mikoto","Hino","Mikoto","日野みこと","https://pics.dmm.co.jp/mono/actjpgs/hino_mikoto.jpg",""
+ "Hoshimiya Minami","Hoshimiya","Minami","星宮みなみ","https://pics.dmm.co.jp/mono/actjpgs/hosimiya_minami.jpg",""
+ "Fujimoto Misaki","Fujimoto","Misaki","藤本美咲","https://pics.dmm.co.jp/mono/actjpgs/huzimoto_misaki.jpg",""
+-"Itoshino Haruka","Itoshino","Haruka","糸篠遥","https://pics.dmm.co.jp/mono/actjpgs/itosino_haruka.jpg",""
++"Itoshino Haruka","Itoshino","Haruka","糸篠遥","",""
+ "Kaname Yukina","Kaname","Yukina","叶芽ゆきな","https://pics.dmm.co.jp/mono/actjpgs/kaname_yukina.jpg",""
+ "Kaneko Miteki","Kaneko","Miteki","兼子美笛","https://pics.dmm.co.jp/mono/actjpgs/kaneko_miteki.jpg",""
+ "Kanno Sayo","Kanno","Sayo","菅野紗世","https://pics.dmm.co.jp/mono/actjpgs/kanno_sayo1.jpg",""
+@@ -5288,7 +5288,7 @@
+ "Ishikawa Maya","Ishikawa","Maya","石川麻弥","https://pics.dmm.co.jp/mono/actjpgs/isikawa_maya.jpg",""
+ "Kadowaki Miki","Kadowaki","Miki","門脇みき","https://pics.dmm.co.jp/mono/actjpgs/kadowaki_miki.jpg",""
+ "Kamiki Mio","Kamiki","Mio","神木澪","https://pics.dmm.co.jp/mono/actjpgs/kamiki_mio.jpg",""
+-"Kase Kanako","Kase","Kanako","加瀬かなこ","https://pics.dmm.co.jp/mono/actjpgs/kase_kanako.jpg",""
++"Kase Kanako","Kase","Kanako","加瀬かなこ","",""
+ "Kishi Yuki","Kishi","Yuki","希志優希","https://pics.dmm.co.jp/mono/actjpgs/kisi_yuuki.jpg",""
+ "Kitano Hotaru","Kitano","Hotaru","北野ほたる","https://pics.dmm.co.jp/mono/actjpgs/kitano_hotaru.jpg",""
+ "Kojima Ami","Kojima","Ami","小嶋亜美","https://pics.dmm.co.jp/mono/actjpgs/kozima_ami.jpg",""
+@@ -5595,7 +5595,7 @@
+ "Maeda Haruka","Maeda","Haruka","前田はるか","https://pics.dmm.co.jp/mono/actjpgs/maeda_haruka.jpg",""
+ "Maezono Mai","Maezono","Mai","前園麻衣","https://pics.dmm.co.jp/mono/actjpgs/maezono_mai.jpg",""
+ "Miki Madoka","Miki","Madoka","三季まどか","https://pics.dmm.co.jp/mono/actjpgs/miki_madoka.jpg",""
+-"Mikuru Miku","Mikuru","Miku","みくるみく","https://pics.dmm.co.jp/mono/actjpgs/mikurumiku.jpg",""
++"Mikuru Miku","Mikuru","Miku","みくるみく","",""
+ "Minami Rico","Minami","Rico","みなみりこ","https://pics.dmm.co.jp/mono/actjpgs/minami_riko.jpg",""
+ "Mio","","Mio","MIO","https://pics.dmm.co.jp/mono/actjpgs/mio1.jpg",""
+ "Momoshita Sara","Momoshita","Sara","桃下沙良","https://pics.dmm.co.jp/mono/actjpgs/momosita_sara.jpg",""
+@@ -5935,7 +5935,7 @@
+ "Takaoka Mayumi","Takaoka","Mayumi","高岡まゆみ","https://pics.dmm.co.jp/mono/actjpgs/takaoka_mayumi.jpg",""
+ "Takase Yuki","Takase","Yuki","高瀬ゆき","https://pics.dmm.co.jp/mono/actjpgs/takase_yuki.jpg",""
+ "Tamura Hitomi","Tamura","Hitomi","田村ひとみ","https://pics.dmm.co.jp/mono/actjpgs/tamura_hitomi.jpg",""
+-"Tanaka Yuki","Tanaka","Yuki","田中ゆき","https://pics.dmm.co.jp/mono/actjpgs/tanaka_yuki.jpg",""
++"Tanaka Yuki","Tanaka","Yuki","田中ゆき","",""
+ "Yamamoto Reiko","Yamamoto","Reiko","山本麗子","https://pics.dmm.co.jp/mono/actjpgs/yamamoto_reiko.jpg",""
+ "Yoshizawa Momo","Yoshizawa","Momo","吉沢もも","https://pics.dmm.co.jp/mono/actjpgs/yosizawa_momo.jpg",""
+ "Ayaka Miyu","Ayaka","Miyu","彩花みゆ","https://pics.dmm.co.jp/mono/actjpgs/ayaka_miyu.jpg",""
+@@ -5992,7 +5992,7 @@
+ "Natsuki Shizuku","Natsuki","Shizuku","夏木しずく","https://pics.dmm.co.jp/mono/actjpgs/natuki_sizuku.jpg",""
+ "Lemon","","Lemon","檸檬.","https://pics.dmm.co.jp/mono/actjpgs/remondotto.jpg",""
+ "Sazanami Fu","Sazanami","Fu","小波風","https://pics.dmm.co.jp/mono/actjpgs/sazanami_huu.jpg",""
+-"Takai Yuka","Takai","Yuka","高井有香","https://pics.dmm.co.jp/mono/actjpgs/takai_yuuka.jpg",""
++"Takai Yuka","Takai","Yuka","高井有香","",""
+ "Chigasaki Rion","Chigasaki","Rion","茅ヶ崎りおん","https://pics.dmm.co.jp/mono/actjpgs/tigasaki_rion.jpg",""
+ "Ueki Midori","Ueki","Midori","植木緑俚","https://pics.dmm.co.jp/mono/actjpgs/ueki_midori.jpg",""
+ "Yabuki Ryoka","Yabuki","Ryoka","矢吹涼華","https://pics.dmm.co.jp/mono/actjpgs/yabuki_suzuka.jpg",""
+@@ -6080,7 +6080,7 @@
+ "Nishino Noa","Nishino","Noa","西野のあ","https://pics.dmm.co.jp/mono/actjpgs/nisino_noa.jpg",""
+ "Shirogane Serika","Shirogane","Serika","白金せりか","https://pics.dmm.co.jp/mono/actjpgs/oohara_remi.jpg",""
+ "Osawa Misaki","Osawa","Misaki","大澤美咲","https://pics.dmm.co.jp/mono/actjpgs/oosawa_misaki.jpg",""
+-"Otomo Mei","Otomo","Mei","大友芽衣","https://pics.dmm.co.jp/mono/actjpgs/ootomo_mei.jpg",""
++"Otomo Mei","Otomo","Mei","大友芽衣","",""
+ "Saeki Yukina","Saeki","Yukina","佐伯ゆきな","https://pics.dmm.co.jp/mono/actjpgs/saeki_yukina.jpg",""
+ "Shinomiya Harumi","Shinomiya","Harumi","篠宮遥美","https://pics.dmm.co.jp/mono/actjpgs/sinomiya_harumi.jpg",""
+ "Chocolat","","Chocolat","ショコラ","https://pics.dmm.co.jp/mono/actjpgs/syokora.jpg",""
+@@ -6213,7 +6213,7 @@
+ "Amikura Kana","Amikura","Kana","あみくらかな","https://pics.dmm.co.jp/mono/actjpgs/amikura_kana.jpg",""
+ "Aoyama Ami","Aoyama","Ami","青山亜美","https://pics.dmm.co.jp/mono/actjpgs/aoyama_ami.jpg",""
+ "Hagiwara Sayaka","Hagiwara","Sayaka","萩原さやか","https://pics.dmm.co.jp/mono/actjpgs/hagiwara_sayaka.jpg",""
+-"Hayakawa Midori","Hayakawa","Midori","早川みどり","https://pics.dmm.co.jp/mono/actjpgs/hayakawa_midori.jpg",""
++"Hayakawa Midori","Hayakawa","Midori","早川みどり","",""
+ "Hinomoto Aki","Hinomoto","Aki","陽ノ下あき","https://pics.dmm.co.jp/mono/actjpgs/hinomoto_aki.jpg",""
+ "Horiguchi Maki","Horiguchi","Maki","河合優衣","https://pics.dmm.co.jp/mono/actjpgs/kawai_yui4.jpg",""
+ "Kawamura Emiko","Kawamura","Emiko","川村恵美子","https://pics.dmm.co.jp/mono/actjpgs/kawamura_emiko.jpg",""
+@@ -6282,7 +6282,7 @@
+ "Kuninaka Alice","Kuninaka","Alice","国仲ありす","https://pics.dmm.co.jp/mono/actjpgs/kuninaka_arisu.jpg",""
+ "Mamiya Rieko","Mamiya","Rieko","間宮怜子","https://pics.dmm.co.jp/mono/actjpgs/mamiya_reiko.jpg",""
+ "Mikami Rion","Mikami","Rion","三上リオン","https://pics.dmm.co.jp/mono/actjpgs/mikami_rion.jpg",""
+-"Minami Yuka","Minami","Yuka","美波優香","https://pics.dmm.co.jp/mono/actjpgs/minami_yuuka.jpg",""
++"Minami Yuka","Minami","Yuka","美波優香","",""
+ "Misaki Mayuka","Misaki","Mayuka","岬まゆか","https://pics.dmm.co.jp/mono/actjpgs/misaki_mayuka.jpg",""
+ "Mitsuya Ren","Mitsuya","Ren","光矢れん","https://pics.dmm.co.jp/mono/actjpgs/mituya_ren.jpg",""
+ "Monma Yuki","Monma","Yuki","門真ゆき","https://pics.dmm.co.jp/mono/actjpgs/monma_yuki.jpg",""
+@@ -6568,7 +6568,7 @@
+ "Tsukamoto Sayuri","Tsukamoto","Sayuri","塚本さゆり","https://pics.dmm.co.jp/mono/actjpgs/tukamoto_sayuri.jpg",""
+ "Yasuda Saya","Yasuda","Saya","安田沙耶","https://pics.dmm.co.jp/mono/actjpgs/yasuda_saya.jpg",""
+ "Yokomine Misako","Yokomine","Misako","横峯美佐子","https://pics.dmm.co.jp/mono/actjpgs/yokomine_misako.jpg",""
+-"Aikawa Miu","Aikawa","Miu","愛川みう","https://pics.dmm.co.jp/mono/actjpgs/aikawa_miu.jpg",""
++"Aikawa Miu","Aikawa","Miu","愛川みう","",""
+ "Aoi Eri","Aoi","Eri","葵えり","https://pics.dmm.co.jp/mono/actjpgs/aoi_eri.jpg",""
+ "Asada Mami","Asada","Mami","浅田まみ","https://pics.dmm.co.jp/mono/actjpgs/asada_mami.jpg",""
+ "Kurosaki Cecile","Kurosaki","Cecile","黒崎セシル","https://pics.dmm.co.jp/mono/actjpgs/ayase_tiara.jpg",""
+@@ -6969,7 +6969,7 @@
+ "Hoshino Miku","Hoshino","Miku","星野みく","https://pics.dmm.co.jp/mono/actjpgs/hosino_miku.jpg",""
+ "Hoshiza Aika","Hoshiza","Aika","星崎あいか","https://pics.dmm.co.jp/mono/actjpgs/hosizaki_aika.jpg",""
+ "Ichimura Miwa","Ichimura","Miwa","市村美和","https://pics.dmm.co.jp/mono/actjpgs/itimura_miwa.jpg",""
+-"Kamiya Rino","Kamiya","Rino","神谷りの","https://pics.dmm.co.jp/mono/actjpgs/kamiya_rino.jpg",""
++"Kamiya Rino","Kamiya","Rino","神谷りの","",""
+ "Kanzaki Anna","Kanzaki","Anna","神咲アンナ","https://pics.dmm.co.jp/mono/actjpgs/kanzaki_anna.jpg",""
+ "Katsuragi Reika","Katsuragi","Reika","桂木レイカ","https://pics.dmm.co.jp/mono/actjpgs/katuragi_reika.jpg",""
+ "Kinoshita Chinatsu","Kinoshita","Chinatsu","木下千夏","https://pics.dmm.co.jp/mono/actjpgs/kinosita_tinatu.jpg",""
+@@ -8926,7 +8926,7 @@
+ "Nakahara Miyu","Nakahara","Miyu","中原美佑","https://pics.dmm.co.jp/mono/actjpgs/nakahara_miyu.jpg",""
+ "Nanase Ayumi","Nanase","Ayumi","七瀬あゆみ","https://pics.dmm.co.jp/mono/actjpgs/nanase_ayumi.jpg",""
+ "Natsukawa Hikaru","Natsukawa","Hikaru","夏川ひかる","https://pics.dmm.co.jp/mono/actjpgs/natukawa_hikaru.jpg",""
+-"Sakagami Miai","Sakagami","Miai","坂上亜衣","https://pics.dmm.co.jp/mono/actjpgs/sakagami_ai.jpg",""
++"Sakagami Miai","Sakagami","Miai","坂上亜衣","",""
+ "Sakuragi Izumi","Sakuragi","Izumi","桜木いずみ","https://pics.dmm.co.jp/mono/actjpgs/sakuragi_izumi.jpg",""
+ "Sugihara Miri","Sugihara","Miri","すぎはら美里","https://pics.dmm.co.jp/mono/actjpgs/sugihara_miri.jpg",""
+ "Sugiyama Mami","Sugiyama","Mami","杉山まみ","https://pics.dmm.co.jp/mono/actjpgs/sugiyama_mami.jpg",""
+@@ -9398,7 +9398,7 @@
+ "Shimaku Miko","Shimaku","Miko","島久美子","https://pics.dmm.co.jp/mono/actjpgs/sima_kumiko.jpg",""
+ "Shimada Naomi","Shimada","Naomi","嶋田琴美","https://pics.dmm.co.jp/mono/actjpgs/simada_kotomi.jpg",""
+ "Shimatzuka Koaru","Shimatzuka","Koaru","島塚薫","https://pics.dmm.co.jp/mono/actjpgs/simaduka_kaoru.jpg",""
+-"Tadokoro Makoto","Tadokoro","Makoto","田所真琴","https://pics.dmm.co.jp/mono/actjpgs/tadokoro_makoto.jpg",""
++"Tadokoro Makoto","Tadokoro","Makoto","田所真琴","",""
+ "Tadokoro Yumiko","Tadokoro","Yumiko","田所裕美子","https://pics.dmm.co.jp/mono/actjpgs/tadokoro_yumiko.jpg",""
+ "Taguchi Ayaka","Taguchi","Ayaka","田口綾香","https://pics.dmm.co.jp/mono/actjpgs/taguti_ayaka.jpg",""
+ "Tamaru Ai","Tamaru","Ai","田丸愛","https://pics.dmm.co.jp/mono/actjpgs/tamaru_ai.jpg",""
+@@ -10192,7 +10192,7 @@
+ "Hinako","","Hinako","ひなこ","https://pics.dmm.co.jp/mono/actjpgs/hinako.jpg",""
+ "Kamisaki Aki","Kamisaki","Aki","神崎あい","https://pics.dmm.co.jp/mono/actjpgs/kamisaki_ai.jpg",""
+ "Misaki Rie","Misaki","Rie","みさき理絵","https://pics.dmm.co.jp/mono/actjpgs/misaki_rie.jpg",""
+-"Nagomi Moe","Nagomi","Moe","なごみもえ","https://pics.dmm.co.jp/mono/actjpgs/nagomi_moe.jpg",""
++"Nagomi Moe","Nagomi","Moe","なごみもえ","",""
+ "Shibuya Ami","Shibuya","Ami","渋谷亜美","https://pics.dmm.co.jp/mono/actjpgs/sibuya_ami.jpg",""
+ "Tanabe Mari","Tanabe","Mari","田辺真莉","https://pics.dmm.co.jp/mono/actjpgs/tanabe_mari.jpg",""
+ "Tomosaka Ai","Tomosaka","Ai","ともさか愛","https://pics.dmm.co.jp/mono/actjpgs/tomosaka_ai.jpg",""
+@@ -10226,7 +10226,7 @@
+ "Nagasawa Yukino","Nagasawa","Yukino","永澤ゆきの","https://pics.dmm.co.jp/mono/actjpgs/nagasawa_yukino.jpg",""
+ "Nagisa Yukino","Nagisa","Yukino","凪沙ゆきの","https://pics.dmm.co.jp/mono/actjpgs/nagisa_yukino.jpg",""
+ "Nanase Arisu","Nanase","Arisu","七瀬アリス","https://pics.dmm.co.jp/mono/actjpgs/nanase_arisu.jpg",""
+-"Sada Mariko","Sada","Mariko","佐田茉莉子","https://pics.dmm.co.jp/mono/actjpgs/sada_mariko.jpg",""
++"Sada Mariko","Sada","Mariko","佐田茉莉子","",""
+ "Sakura Yumiko","Sakura","Yumiko","佐倉由美子","https://pics.dmm.co.jp/mono/actjpgs/sakura_yumiko.jpg",""
+ "Suzuno Hiroka","Suzuno","Hiroka","鈴乃広香","https://pics.dmm.co.jp/mono/actjpgs/suzuno_hiroka.jpg",""
+ "Taira Alice","Taira","Alice","平アリス","https://pics.dmm.co.jp/mono/actjpgs/taira_arisu.jpg",""
+@@ -10277,7 +10277,7 @@
+ "Konishi Hikaru","Konishi","Hikaru","小西ひかる","https://pics.dmm.co.jp/mono/actjpgs/konisi_hikaru.jpg",""
+ "Konoha Miu","Konoha","Miu","木ノ葉みう","https://pics.dmm.co.jp/mono/actjpgs/konoha_miu.jpg",""
+ "Minami Mizuki","Minami","Mizuki","南みずき","https://pics.dmm.co.jp/mono/actjpgs/minami_mizuki.jpg",""
+-"Minato Himeka","Minato","Himeka","湊ひめか","https://pics.dmm.co.jp/mono/actjpgs/minato_himeka.jpg",""
++"Minato Himeka","Minato","Himeka","湊ひめか","",""
+ "Ninomiya Suzuka","Ninomiya","Suzuka","二の宮すずか","https://pics.dmm.co.jp/mono/actjpgs/ninomiya_suzuka.jpg",""
+ "Saito Marina","Saito","Marina","斎藤まりな","https://pics.dmm.co.jp/mono/actjpgs/saitou_marina.jpg",""
+ "Sakura Hinano","Sakura","Hinano","紗倉ひなの","https://pics.dmm.co.jp/mono/actjpgs/sakura_hinano.jpg",""
+@@ -10375,83 +10375,83 @@
+ "MIRANO","","MIRANO","","https://pics.dmm.co.jp/mono/actjpgs/mirano.jpg",""
+ "Minazuki Hikaru","Minazuki","Hikaru","皆月ひかる","https://pics.dmm.co.jp/mono/actjpgs/minazuki_hikaru.jpg",""
+ "Morishita Mirei","Morishita","Mirei","森下美怜","https://pics.dmm.co.jp/mono/actjpgs/morisita_mirei.jpg",""
+-"","","","大沢真司","http://manbooo.com/wp-content/uploads/2018/03/b06b3a70febba8c51be902986d598e58.jpg",""
+-"","","","鈴木一徹","http://manbooo.com/wp-content/uploads/2018/03/95f0b9e56fa36fda90bbe0a4973c03f5.jpg",""
+-"","","","ウルフ田中","http://manbooo.com/wp-content/uploads/2018/03/5294ecd390dd3816a001ee00a125e0ae.jpg",""
+-"","","","戸川夏也","http://manbooo.com/wp-content/uploads/2018/03/d3269cd60b6a4ed6ea80cf6cefc9c02a.jpg",""
+-"","","","しみけん","http://manbooo.com/wp-content/uploads/2018/03/8f140223643d3bbc46b1fff3b5a67b4c.jpg",""
+-"","","","貞松大輔","http://manbooo.com/wp-content/uploads/2018/03/ae580d0a1e7dce193408cf9afab0bc20.jpg",""
+-"","","","田淵正浩","http://manbooo.com/wp-content/uploads/2018/03/a245b4364259266183dad511bfd2e084.jpg",""
+-"","","","セツネヒデユキ","http://manbooo.com/wp-content/uploads/2018/03/2de157a5fd4309058d41f6ceb59ab153.jpg",""
++"","","","大沢真司","",""
++"","","","鈴木一徹","",""
++"","","","ウルフ田中","",""
++"","","","戸川夏也","",""
++"","","","しみけん","",""
++"","","","貞松大輔","",""
++"","","","田淵正浩","",""
++"","","","セツネヒデユキ","",""
+ "","","","志戸哲也",http://manbooo.com/wp-content/uploads/2018/03/aa37ac88c6aed9485fce78b6ddd22739.jpg",""
+-"","","","沢井亮","http://manbooo.com/wp-content/uploads/2018/03/3169d4cb9bc33a211f63dde2ee5c81e7.jpg",""
+-"","","","沢木和也","http://manbooo.com/wp-content/uploads/2018/03/15a7d856d004d44e3440957838462f8b.jpg",""
+-"","","","ピエール剣","http://manbooo.com/wp-content/uploads/2018/03/ba0bcd8a63538130983c3a70f97e43ca.jpg",""
+-"","","","森林原人","http://manbooo.com/wp-content/uploads/2018/03/9cd0a6e8f14c0f61ff05494bb019f7d9.jpg",""
+-"","","","大島丈","http://manbooo.com/wp-content/uploads/2018/03/dca4bbe4f8a1ca7ffe41cff6663196d3.jpg",""
+-"","","","黒田悠斗","http://manbooo.com/wp-content/uploads/2018/03/a70682bd3b816bccdcf7278ad18b363e.jpg",""
+-"","","","小田切ジュン","http://manbooo.com/wp-content/uploads/2018/03/ba181fb61fe1b0765348e164b1b8ee41.jpg",""
+-"","","","南佳也","http://manbooo.com/wp-content/uploads/2018/03/3cd673d529990f3aba01f14532b0f9fe.jpg",""
+-"","","","花岡じった","http://manbooo.com/wp-content/uploads/2018/03/117a5cad30162107543f81f96f922313.jpg",""
+-"","","","奥村友真","http://manbooo.com/wp-content/uploads/2018/03/d8a33ee8efa8a4373a64eca341937fed.jpg",""
+-"","","","イェーイ高島","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000068s.jpg",""
+-"","","","押井敬之","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000048s.jpg",""
+-"","","","野島誠","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000055.jpg",""
+-"","","","ジャック天野","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/2012012016192073es.jpg",""
+-"","","","ダイナマイト幸男","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/20120120161919a14s.jpg",""
+-"","","","山形健","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000091s.jpg",""
+-"","","","吉村卓","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000008s.jpg",""
+-"","","","今井勇太","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000028s.jpg",""
+-"","","","杉浦ボッ樹","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000010s.jpg",""
+-"","","","徳田重男","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000100s.jpg",""
+-"","","","徳田重男","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000108s.jpg",""
+-"","","","マンボウ","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000108s.jpg",""
+-"","","","くるみ太郎","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000109s.jpg",""
+-"","","","小池イットク","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000111s.jpg",""
+-"","","","三浦屋助六","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000111s.jpg",""
+-"","","","上田昌宏","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000113s.jpg",""
+-"","","","畑中哲也","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000016s.jpg",""
+-"","","","山田万次郎","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000115s.jpg",""
+-"","","","トニー大木","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000116s.jpg",""
+-"","","","佐川銀次","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000117s.jpg",""
+-"","","","澤地真人","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000135s.jpg",""
+-"","","","山田裕二","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000145s.jpg",""
+-"","","","山田伸夫","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000146s.jpg",""
+-"","","","富田","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000156s.jpg",""
+-"","","","金田たかお","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000205s.jpg",""
+-"","","","タケル","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000021.jpg",""
+-"","","","染島貢","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000163s.jpg",""
+-"","","","幸野賀一","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000161s.jpg",""
+-"","","","小沢とおる","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000151s.jpg",""
+-"","","","天河","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000155s.jpg",""
+-"","","","志良玉弾吾","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000206s.jpg",""
+-"","","","栗原良","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000207s.jpg",""
+-"","","","江戸川啓示","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000152s.jpg",""
+-"","","","川本英雄","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000209s.jpg",""
+-"","","","矢吹涼","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000208s.jpg",""
+-"","","","一条真斗","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000220s.jpg",""
+-"","","","片山邦生","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000218s.jpg",""
+-"","","","桜木駿","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000215s.jpg",""
+-"","","","桜井ちんたろう","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000214s.jpg",""
+-"","","","笹木良一","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000211s.jpg",""
+-"","","","小野晃","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000210s.jpg",""
+-"","","","工藤健太","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000221s.jpg",""
+-"","","","頭田光","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000223s.jpg",""
+-"","","","星出","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000225s.jpg",""
+-"","","","渡辺琢磨","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000241s.jpg",""
+-"","","","玉木玲","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000000s.jpg",""
+-"","","","まーくん","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000242s.jpg",""
+-"","","","横山大輔","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000245s.jpg",""
+-"","","","チャラスヨシムラ","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000243s.jpg",""
+-"","","","ジョニー岡本","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000229s.jpg",""
+-"","","","氷崎健人","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000247s.jpg",""
+-"","","","宮崎","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000258s.jpg",""
+-"","","","堀尾","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000252s.jpg",""
+-"","","","今岡爽紫郎","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000256.jpg",""
+-"","","","原口","https://blog-imgs-56.fc2.com/k/i/m/kimomenav/WS000255.jpg",""
+-"","","","冴山トシキ","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000001s.jpg",""
+-"","","","鮫島","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000002s.jpg",""
+-"","","","ゴロー(鳴沢賢一)","https://blog-imgs-43.fc2.com/k/i/m/kimomenav/WS000004s.jpg",""
++"","","","沢井亮","",""
++"","","","沢木和也","",""
++"","","","ピエール剣","",""
++"","","","森林原人","",""
++"","","","大島丈","",""
++"","","","黒田悠斗","",""
++"","","","小田切ジュン","",""
++"","","","南佳也","",""
++"","","","花岡じった","",""
++"","","","奥村友真","",""
++"","","","イェーイ高島","",""
++"","","","押井敬之","",""
++"","","","野島誠","",""
++"","","","ジャック天野","",""
++"","","","ダイナマイト幸男","",""
++"","","","山形健","",""
++"","","","吉村卓","",""
++"","","","今井勇太","",""
++"","","","杉浦ボッ樹","",""
++"","","","徳田重男","",""
++"","","","徳田重男","",""
++"","","","マンボウ","",""
++"","","","くるみ太郎","",""
++"","","","小池イットク","",""
++"","","","三浦屋助六","",""
++"","","","上田昌宏","",""
++"","","","畑中哲也","",""
++"","","","山田万次郎","",""
++"","","","トニー大木","",""
++"","","","佐川銀次","",""
++"","","","澤地真人","",""
++"","","","山田裕二","",""
++"","","","山田伸夫","",""
++"","","","富田","",""
++"","","","金田たかお","",""
++"","","","タケル","",""
++"","","","染島貢","",""
++"","","","幸野賀一","",""
++"","","","小沢とおる","",""
++"","","","天河","",""
++"","","","志良玉弾吾","",""
++"","","","栗原良","",""
++"","","","江戸川啓示","",""
++"","","","川本英雄","",""
++"","","","矢吹涼","",""
++"","","","一条真斗","",""
++"","","","片山邦生","",""
++"","","","桜木駿","",""
++"","","","桜井ちんたろう","",""
++"","","","笹木良一","",""
++"","","","小野晃","",""
++"","","","工藤健太","",""
++"","","","頭田光","",""
++"","","","星出","",""
++"","","","渡辺琢磨","",""
++"","","","玉木玲","",""
++"","","","まーくん","",""
++"","","","横山大輔","",""
++"","","","チャラスヨシムラ","",""
++"","","","ジョニー岡本","",""
++"","","","氷崎健人","",""
++"","","","宮崎","",""
++"","","","堀尾","",""
++"","","","今岡爽紫郎","",""
++"","","","原口","",""
++"","","","冴山トシキ","",""
++"","","","鮫島","",""
++"","","","ゴロー(鳴沢賢一)","",""
+ "","","","のび太","https://blog-imgs-57.fc2.com/k/i/m/kimomenav/WS000000_20130418160336s.jpg",""
+ "","","","吉野篤史","https://blog-imgs-57.fc2.com/k/i/m/kimomenav/WS000001_20130418160336s.jpg",""
+ "","","","ジャイアント廣田","https://blog-imgs-57.fc2.com/k/i/m/kimomenav/WS000003_20130418160336s.jpg",""
+@@ -10468,54 +10468,54 @@
+ "","","","原","https://blog-imgs-57.fc2.com/k/i/m/kimomenav/WS011337s.jpg",""
+ "","","","左曲かおる","https://blog-imgs-57.fc2.com/k/i/m/kimomenav/WS011338s.jpg",""
+ "","","","藍井優太","https://blog-imgs-57.fc2.com/k/i/m/kimomenav/WS011339s.jpg",""
+-"","","","ザーメン二郎","https://blog-imgs-70.fc2.com/k/i/m/kimomenav/WS000004_2014080207214921bs.jpg",""
+-"","","","真田京","https://blog-imgs-70.fc2.com/k/i/m/kimomenav/WS000005_20140802072148ca0s.jpg",""
+-"","","","羽田","https://blog-imgs-70.fc2.com/k/i/m/kimomenav/WS000006_2014080207214783ds.jpg",""
+-"","","","柏木純吉","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000024s.jpg",""
+-"","","","中田一平","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000023s.jpg",""
+-"","","","結城結弦","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000027s.jpg",""
+-"","","","イセドン内村","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000028_20150422175620306s.jpg",""
+-"","","","一馬","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000026s.jpg",""
+-"","","","園田","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000025s.jpg",""
+-"","","","井口","https://blog-imgs-75.fc2.com/k/i/m/kimomenav/WS000029s.jpg",""
+-"","","","ゆうき","https://blog-imgs-76.fc2.com/k/i/m/kimomenav/WS000034s.jpg",""
+-"","","","山本いくお","https://blog-imgs-84.fc2.com/k/i/m/kimomenav/WS000000_20151015100938139s.jpg",""
+-"","","","平田司","https://blog-imgs-84.fc2.com/k/i/m/kimomenav/WS000001_2015101510300734es.jpg",""
+-"","","","望月","https://blog-imgs-84.fc2.com/k/i/m/kimomenav/WS000002_20151108234456b67s.jpg",""
+-"","","","たむらあゆむ","https://blog-imgs-87.fc2.com/k/i/m/kimomenav/WS000032s.jpg",""
+-"","","","盛高見","https://blog-imgs-87.fc2.com/k/i/m/kimomenav/WS000033_201605291820329bas.jpg",""
+-"","","","インフィニティ","https://avdanyuwiki.com/wp-content/uploads/%E3%82%A4%E3%83%B3%E3%83%95%E3%82%A3%E3%83%8B%E3%83%86%E3%82%A3-125x125.jpg",""
+-"","","","ムールかいせ","https://avdanyuwiki.com/wp-content/uploads/%E3%83%A0%E3%83%BC%E3%83%AB%E3%81%8B%E3%81%84%E3%81%9B-125x125.jpg",""
+-"","","","優生","https://avdanyuwiki.com/wp-content/uploads/WS000052-125x125.jpg",""
+-"","","","ゆーきゅん","https://avdanyuwiki.com/wp-content/uploads/WS000066-125x125.jpg",""
+-"","","","ナルシス小林","https://avdanyuwiki.com/wp-content/uploads/WS000065-125x125.jpg",""
+-"","","","辻隼人","https://avdanyuwiki.com/wp-content/uploads/DyyXyv9UYAAT64B-e1554201343950.jpg",""
+-"","","","神けんたろう","https://avdanyuwiki.com/wp-content/uploads/e5890caac6efc65880f9555efe4986479bfccb0c_w500_h330_tr_hs440c29acab192192c4c3d11dd1c96407.jpeg-e1554204497326.jpg",""
+-"","","","羽目白武","https://avdanyuwiki.com/wp-content/uploads/WS000115-e1554206445376.jpg",""
+-"","","","ダウ兄","https://avdanyuwiki.com/wp-content/uploads/DJhM9dqVAAABvmk-e1554206822592.jpg",""
+-"","","","えりぐち","https://avdanyuwiki.com/wp-content/uploads/WS000117-e1554208089491.jpg",""
+-"","","","瀧口","https://avdanyuwiki.com/wp-content/uploads/vec00232jp-1-e1554210948604.jpg",""
+-"","","","梅田吉雄","https://avdanyuwiki.com/wp-content/uploads/Did6cVcV4AEyGVV-e1554211228299.jpg",""
+-"","","","西島雄介","https://avdanyuwiki.com/wp-content/uploads/CeT_t6cVIAADF1l-e1554211577691.jpg",""
+-"","","","滝本","https://avdanyuwiki.com/wp-content/uploads/13gvg00790jp-3-e1554212193407.jpg",""
+-"","","","市川哲也","https://avdanyuwiki.com/wp-content/uploads/h_237avop00429jp-7-e1554212565793.jpg",""
+-"","","","春風ドギー","https://avdanyuwiki.com/wp-content/uploads/h_237hdka00159jp-18-e1554212897923.jpg",""
+-"","","","カルロス","https://avdanyuwiki.com/wp-content/uploads/CPbXqhEU8AEkMIo-e1554213086586.jpg",""
+-"","","","市川潤","https://avdanyuwiki.com/wp-content/uploads/DB4QEM2UMAA158D-e1554213326997.jpg",""
+-"","","","保坂順","https://avdanyuwiki.com/wp-content/uploads/WS000038-e1554214079598.jpg",""
+-"","","","アロハ前田","https://avdanyuwiki.com/wp-content/uploads/DphHgeGU4AAVltX-e1554214764689.jpg",""
+-"","","","真琴","https://avdanyuwiki.com/wp-content/uploads/36d6205b-e1554216233931.jpg",""
+-"","","","マッスル澤野","https://avdanyuwiki.com/wp-content/uploads/Dz2tzeAVsAEyizZ-e1554217070822.jpg",""
+-"","","","Qべぇ","https://avdanyuwiki.com/wp-content/uploads/1rctd00189jp-1-e1554220454680.jpg",""
+-"","","","北こうじ","https://avdanyuwiki.com/wp-content/uploads/WS000119-e1554221214794.jpg",""
+-"","","","羽村鈍器","https://avdanyuwiki.com/wp-content/uploads/CwZreNAUAAAjdpR-e1554221463972.jpg",""
+-"","","","細田あつし","https://avdanyuwiki.com/wp-content/uploads/WS000124-e1555555538670.jpg",""
+-"","","","たこにゃん","https://avdanyuwiki.com/wp-content/uploads/WS000135-e1559078455326.jpg",""
+-"","","","ハッピー池田","https://avdanyuwiki.com/wp-content/uploads/WS000136-e1559163086892.jpg",""
+-"","","","テツ神山","https://avdanyuwiki.com/wp-content/uploads/WS000137-e1559163188767.jpg",""
+-"","","","大塚玉堂","https://avdanyuwiki.com/wp-content/uploads/WS000138-e1559163300590.jpg",""
+-"","","","岩下たろう","https://avdanyuwiki.com/wp-content/uploads/WS000002-e1569890282163.jpg",""
+-"","","","向理来","https://avdanyuwiki.com/wp-content/uploads/WS000000-e1569890387630.jpg",""
+-"","","","堀内ハジメ","https://avdanyuwiki.com/wp-content/uploads/WS000001-e1569890470583.jpg",""
+-"","","","アーミー","https://avdanyuwiki.com/wp-content/uploads/WS000006-e1574000992439.jpg",""
+-"","","","タラオ","https://avdanyuwiki.com/wp-content/uploads/WS000019-1-e1581851237210-125x125.jpg",""
++"","","","ザーメン二郎","",""
++"","","","真田京","",""
++"","","","羽田","",""
++"","","","柏木純吉","",""
++"","","","中田一平","",""
++"","","","結城結弦","",""
++"","","","イセドン内村","",""
++"","","","一馬","",""
++"","","","園田","",""
++"","","","井口","",""
++"","","","ゆうき","",""
++"","","","山本いくお","",""
++"","","","平田司","",""
++"","","","望月","",""
++"","","","たむらあゆむ","",""
++"","","","盛高見","",""
++"","","","インフィニティ","",""
++"","","","ムールかいせ","",""
++"","","","優生","",""
++"","","","ゆーきゅん","",""
++"","","","ナルシス小林","",""
++"","","","辻隼人","",""
++"","","","神けんたろう","",""
++"","","","羽目白武","",""
++"","","","ダウ兄","",""
++"","","","えりぐち","",""
++"","","","瀧口","",""
++"","","","梅田吉雄","",""
++"","","","西島雄介","",""
++"","","","滝本","",""
++"","","","市川哲也","",""
++"","","","春風ドギー","",""
++"","","","カルロス","",""
++"","","","市川潤","",""
++"","","","保坂順","",""
++"","","","アロハ前田","",""
++"","","","真琴","",""
++"","","","マッスル澤野","",""
++"","","","Qべぇ","",""
++"","","","北こうじ","",""
++"","","","羽村鈍器","",""
++"","","","細田あつし","",""
++"","","","たこにゃん","",""
++"","","","ハッピー池田","",""
++"","","","テツ神山","",""
++"","","","大塚玉堂","",""
++"","","","岩下たろう","",""
++"","","","向理来","",""
++"","","","堀内ハジメ","",""
++"","","","アーミー","",""
++"","","","タラオ","",""
+diff --git a/src-tauri/src/app/javmeta/actors.rs b/src-tauri/src/app/javmeta/actors.rs
+index 75a9abd0..ec4a12d3 100644
+--- a/src-tauri/src/app/javmeta/actors.rs
++++ b/src-tauri/src/app/javmeta/actors.rs
+@@ -58,8 +58,7 @@ pub fn plan(meta: &JavMeta, movie_path: &Path) -> Vec<(String, PathBuf)> {
+             continue;
+         }
+         // รูปชั่วคราว Now Printing ไม่เก็บ เก็บไว้แล้วครั้งหน้าไม่โหลดรูปจริง (Gemini ชี้ BUGS ข้อ 539)
+-        let low = url.to_ascii_lowercase();
+-        if low.contains("nowprinting") || low.contains("now_printing") {
++        if super::now_printing::in_link(url) {
+             continue;
+         }
+         let Some(f) = file_name(super::nfo::nfo_name(a)) else {
+diff --git a/src-tauri/src/app/javmeta/actress_photos.rs b/src-tauri/src/app/javmeta/actress_photos.rs
+index f23d8bd4..23e3df66 100644
+--- a/src-tauri/src/app/javmeta/actress_photos.rs
++++ b/src-tauri/src/app/javmeta/actress_photos.rs
+@@ -110,7 +110,7 @@ pub(crate) fn list_in(dir: &Path, key: &str) -> Vec<String> {
+                 .file_stem()
+                 .is_some_and(|s| is_photo_of(key, &s.to_string_lossy()))
+         })
+-        .filter(|e| is_picture(&e.path()))
++        .filter(|e| is_picture(&e.path()) && !super::now_printing::in_file(&e.path()))
+         .map(|e| {
+             (
+                 e.metadata()
+diff --git a/src-tauri/src/app/javmeta/covers_url.rs b/src-tauri/src/app/javmeta/covers_url.rs
+index 21f238b6..64900683 100644
+--- a/src-tauri/src/app/javmeta/covers_url.rs
++++ b/src-tauri/src/app/javmeta/covers_url.rs
+@@ -80,15 +80,17 @@ pub(super) fn fetch_image(
+     want_wide: bool,
+ ) -> Result<Option<(u32, u32)>, String> {
+     // รูปชั่วคราว Now Printing ไม่โหลด (เดิมโหลดมาแล้วลบ · Gemini ชี้ BUGS ข้อ 546)
+-    let low = url.to_ascii_lowercase();
+-    if low.contains("now_printing") || low.contains("nowprinting") {
++    if super::now_printing::in_link(url) {
+         return Ok(None);
+     }
+     // ส่งชื่อเบราว์เซอร์กับหน้าที่มา เว็บที่กันการดึงรูป (JavBus) ไม่ตอบ 403 · ได้ทางสำรอง Cloudflare ด้วย (เดิม download_file บอกว่าเป็น Medikammer · Gemini ชี้ BUGS ข้อ 546)
+     let referer = super::actors::referer_of(url);
+-    pace::call("pics", || {
++    let kept = pace::call("pics", || {
+         download_with(url, dest, proxy, BROWSER_UA, referer.as_deref())
+     })?;
++    if !kept {
++        return Ok(None);
++    }
+     checked(dest, want_wide)
+ }
+ 
+diff --git a/src-tauri/src/app/javmeta/fetch_net.rs b/src-tauri/src/app/javmeta/fetch_net.rs
+index 0c270231..954e2d7c 100644
+--- a/src-tauri/src/app/javmeta/fetch_net.rs
++++ b/src-tauri/src/app/javmeta/fetch_net.rs
+@@ -171,7 +171,7 @@ pub(super) fn http_get(url: &str, proxy: &str) -> Result<String, String> {
+ }
+ 
+ pub(crate) fn download_file(url: &str, dest: &Path, proxy: &str) -> Result<(), String> {
+-    download_with(url, dest, proxy, "Medikammer/0.12", None)
++    download_with(url, dest, proxy, "Medikammer/0.12", None).map(|_| ())
+ }
+ 
+ /// โหลดไฟล์แบบกำหนดตัวตนเบราว์เซอร์กับหน้าที่อ้างอิง · รูปของ JavBus ต้องบอกว่ามาจากหน้าเว็บของเขา ไม่งั้น Cloudflare ตอบ 403 (BUGS ข้อ 369.8)
+@@ -191,20 +191,21 @@ pub(crate) fn url_part(s: &str) -> String {
+ static PARTIAL_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+ 
+ /// โหลดไฟล์ลง dest · DNS ในบ้านหาเว็บไม่เจอลองซ้ำผ่าน Cloudflare แบบเดียวกับ curl_bytes · บอกเหตุผลที่โหลดไม่ได้ (Gemini ชี้ BUGS ข้อ 527)
++/// คืน false เมื่อเว็บพาไปภาพ NOW PRINTING แทน ไม่ได้เก็บไฟล์และไม่แตะของเดิม
+ pub(crate) fn download_with(
+     url: &str,
+     dest: &Path,
+     proxy: &str,
+     ua: &str,
+     referer: Option<&str>,
+-) -> Result<(), String> {
++) -> Result<bool, String> {
+     match download_once(url, dest, proxy, ua, referer, false) {
+         Err(e) if proxy.trim().is_empty() && dns_failed(&e) => {
+             download_once(url, dest, proxy, ua, referer, true)
+                 .map_err(|e2| format!("โหลดรูปปกไม่สำเร็จ {}", classify_net_err(&e2)))
+         }
+         Err(e) => Err(format!("โหลดรูปปกไม่สำเร็จ {}", classify_net_err(&e))),
+-        Ok(()) => Ok(()),
++        Ok(kept) => Ok(kept),
+     }
+ }
+ 
+@@ -247,7 +248,7 @@ fn download_once(
+     ua: &str,
+     referer: Option<&str>,
+     doh: bool,
+-) -> Result<(), String> {
++) -> Result<bool, String> {
+     if let Some(p) = dest.parent() {
+         fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์ไม่ได้ {e}"))?;
+     }
+@@ -261,6 +262,8 @@ fn download_once(
+     cmd.creation_flags(CREATE_NO_WINDOW);
+     cmd.args(["-fsSL", "--connect-timeout", CONNECT_SECS]);
+     cmd.args(["--max-time", "25", "-A", ua]);
++    // ที่อยู่ปลายทางจริงหลังเว็บพาไปที่อื่น
++    cmd.args(["-w", "%{url_effective}"]);
+     if let Some(r) = referer {
+         cmd.args(["-e", r]);
+     }
+@@ -280,6 +283,12 @@ fn download_once(
+         let _ = fs::remove_file(&tmp);
+         return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+     }
++    if super::now_printing::in_link(&String::from_utf8_lossy(&out.stdout)) {
++        let _ = fs::remove_file(&tmp);
++        return Ok(false);
++    }
+     let _ = fs::remove_file(dest);
+-    fs::rename(&tmp, dest).map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))
++    fs::rename(&tmp, dest)
++        .map(|()| true)
++        .map_err(|e| format!("บันทึกรูปปกไม่ได้ {e}"))
+ }
+diff --git a/src-tauri/src/app/javmeta/latest.rs b/src-tauri/src/app/javmeta/latest.rs
+index bd8b5521..9bbd6199 100644
+--- a/src-tauri/src/app/javmeta/latest.rs
++++ b/src-tauri/src/app/javmeta/latest.rs
+@@ -141,7 +141,7 @@ pub async fn jav_latest_thumb(app: AppHandle, url: String, code: String) -> Resu
+         let dest = dir.join(format!("{key}.jpg"));
+         // แคชต้องเป็นรูปที่อ่านได้ · โหลดมาแล้วไม่ใช่รูป (หน้า HTML ผิดพลาด) ลบทิ้ง ไม่ค้างถาวร (Gemini ชี้ BUGS ข้อ 561)
+         if !(dest.is_file() && super::covers_url::image_dims(&dest).is_ok()) {
+-            pace::call("pics", || {
++            let kept = pace::call("pics", || {
+                 download_with(
+                     &url,
+                     &dest,
+@@ -150,6 +150,9 @@ pub async fn jav_latest_thumb(app: AppHandle, url: String, code: String) -> Resu
+                     Some("https://www.javbus.com/"),
+                 )
+             })?;
++            if !kept {
++                return Err("เว็บยังไม่มีรูปของเรื่องนี้".into());
++            }
+             if let Err(e) = super::covers_url::image_dims(&dest) {
+                 let _ = fs::remove_file(&dest);
+                 return Err(format!("รูปที่โหลดมาเปิดไม่ได้ {e}"));
+diff --git a/src-tauri/src/app/javmeta/mod.rs b/src-tauri/src/app/javmeta/mod.rs
+index 2e1b4a01..763ec1cc 100644
+--- a/src-tauri/src/app/javmeta/mod.rs
++++ b/src-tauri/src/app/javmeta/mod.rs
+@@ -72,6 +72,7 @@ pub mod net_country;
+ mod net_seen;
+ pub mod nfo;
+ pub mod nfo_import;
++mod now_printing;
+ pub mod pace;
+ mod page_tap;
+ pub mod prefix;
+diff --git a/src-tauri/src/app/javmeta/names_seed.rs b/src-tauri/src/app/javmeta/names_seed.rs
+index 70e7774f..32edc4ba 100644
+--- a/src-tauri/src/app/javmeta/names_seed.rs
++++ b/src-tauri/src/app/javmeta/names_seed.rs
+@@ -2,6 +2,7 @@
+ //! (AUDIT-2026-12-12 ข้อ 75 · BUGS ข้อ 469.2 พี่กันสั่ง "งั้นเอาเข้ามาเลย")
+ //! เดิมโปรแกรมรู้ชื่ออักษรโรมันของนักแสดงทีละคน ต้องรอดึงเรื่องที่เว็บบอกทั้งสองภาษาก่อน เรื่องที่ได้แต่ชื่อญี่ปุ่น (JavDB ค่ายที่ไม่ลง FANZA) การ์ดขึ้นแต่คันจิ
+ //! ตารางนี้ฝังมากับโปรแกรม ใช้เมื่อชื่อที่เรียนเองยังไม่มี (ชื่อที่เรียนจากข้อมูลจริงชนะเสมอ) เติมชื่ออักษรโรมัน ชื่อญี่ปุ่น และลิงก์รูปนักแสดง
++//! ลิงก์รูป 125 × 125 จุด เปิดเช็กครบทุกลิงก์ 2 ม.ค. 2570 ที่ไม่มีรูปแล้ว 181 ลิงก์ล้างเป็นค่าว่าง ชื่อไม่แตะ (BUGS ข้อ 1529)
+ //! ชื่อญี่ปุ่นเดียวกันที่ตารางให้อักษรโรมันต่างกัน (56 ชื่อ คนละคนที่ชื่อซ้ำ) ไม่เติม กันเติมผิดคน
+ //! ห้ามใช้ unsafe / unwrap / expect
+ 
+diff --git a/src-tauri/src/app/javmeta/now_printing.rs b/src-tauri/src/app/javmeta/now_printing.rs
+new file mode 100644
+index 00000000..fe69f23a
+--- /dev/null
++++ b/src-tauri/src/app/javmeta/now_printing.rs
+@@ -0,0 +1,32 @@
++//! ภาพ NOW PRINTING ที่ DMM ส่งมาแทนรูปที่ไม่มีแล้ว ไม่ใช่รูปจริง (BUGS ข้อ 1529)
++//! ลิงก์ของรูปที่หายยังดูเหมือนลิงก์ปกติ DMM พาไปที่ now_printing.jpg ทีหลัง ดูจากลิงก์ตอนต้นอย่างเดียวไม่พอ
++//! เดิมภาพนี้ถูกเก็บเป็นรูปนักแสดง 76 ไฟล์ในเครื่องจริง
++//! ห้ามใช้ unsafe / unwrap / expect
++use std::path::Path;
++
++use sha1::{Digest, Sha1};
++
++/// ขนาดกับ SHA-1 ของ pics.dmm.com/mono/noimage/now_printing.jpg
++const SIZE: u64 = 2732;
++const SHA: &str = "97d573a5b0cc474eb1e95265960b4a066f3aa4b7";
++
++/// ลิงก์นี้คือภาพแทนที่เอง
++pub(super) fn in_link(url: &str) -> bool {
++    let low = url.to_ascii_lowercase();
++    low.contains("now_printing") || low.contains("nowprinting")
++}
++
++/// ไฟล์นี้คือภาพแทนที่ที่เก็บมาก่อนมีตัวกัน
++pub(super) fn in_file(path: &Path) -> bool {
++    same(path, SIZE, SHA)
++}
++
++/// ดูขนาดก่อน อ่านเนื้อเฉพาะไฟล์ที่ขนาดเท่ากัน
++fn same(path: &Path, size: u64, sha: &str) -> bool {
++    std::fs::metadata(path).is_ok_and(|m| m.len() == size)
++        && std::fs::read(path).is_ok_and(|b| format!("{:x}", Sha1::digest(&b)) == sha)
++}
++
++#[cfg(test)]
++#[path = "now_printing_tests.rs"]
++mod tests;
+diff --git a/src-tauri/src/app/javmeta/now_printing_tests.rs b/src-tauri/src/app/javmeta/now_printing_tests.rs
+new file mode 100644
+index 00000000..d80d68ce
+--- /dev/null
++++ b/src-tauri/src/app/javmeta/now_printing_tests.rs
+@@ -0,0 +1,100 @@
++//! เทสภาพ NOW PRINTING (BUGS ข้อ 1529) · เว็บจำลองในเครื่อง ไม่ออกเน็ต
++use super::super::covers_url::fetch_image;
++use super::super::names_seed::{CSV, split_csv};
++use super::*;
++use crate::app::testkit::TempDir;
++use std::io::{Read, Write};
++
++/// ภาพเล็กขนาดเท่าภาพแทนที่จริง
++fn picture() -> Vec<u8> {
++    let mut out = std::io::Cursor::new(vec![]);
++    image::RgbImage::new(90, 122)
++        .write_to(&mut out, image::ImageFormat::Jpeg)
++        .unwrap();
++    out.into_inner()
++}
++
++/// เว็บที่รูป gone.jpg หายแล้ว พาไป now_printing.jpg แบบ DMM · here.jpg ยังอยู่
++fn site() -> String {
++    let web = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
++    let home = format!("http://{}", web.local_addr().unwrap());
++    let base = home.clone();
++    std::thread::spawn(move || {
++        for link in web.incoming() {
++            let mut link = link.unwrap();
++            let mut ask = [0u8; 2048];
++            let n = link.read(&mut ask).unwrap();
++            if String::from_utf8_lossy(&ask[..n]).contains("/gone.jpg") {
++                let to = format!("Location: {base}/noimage/now_printing.jpg");
++                write!(
++                    link,
++                    "HTTP/1.1 302 Found\r\n{to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
++                )
++                .unwrap();
++            } else {
++                let body = picture();
++                write!(
++                    link,
++                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
++                    body.len()
++                )
++                .unwrap();
++                link.write_all(&body).unwrap();
++            }
++        }
++    });
++    home
++}
++
++/// ลิงก์ดูปกติแต่ปลายทางเป็นภาพแทนที่ ไม่เก็บ และไม่ทับรูปเดิมที่มีอยู่
++#[test]
++fn a_link_that_leads_to_the_blank_picture_is_not_kept() {
++    let t = TempDir::new("now-printing");
++    let (home, dest) = (site(), t.path().join("aoi--web-1.jpg"));
++    assert_eq!(
++        fetch_image(&format!("{home}/gone.jpg"), &dest, "", false),
++        Ok(None)
++    );
++    assert_eq!(
++        std::fs::read_dir(t.path()).unwrap().count(),
++        0,
++        "ไม่เหลือไฟล์ค้าง"
++    );
++    std::fs::write(&dest, "รูปเดิม").unwrap();
++    assert_eq!(
++        fetch_image(&format!("{home}/gone.jpg"), &dest, "", false),
++        Ok(None)
++    );
++    assert_eq!(std::fs::read(&dest).unwrap(), "รูปเดิม".as_bytes());
++    let real = fetch_image(&format!("{home}/here.jpg"), &dest, "", false);
++    assert_eq!(real, Ok(Some((90, 122))));
++}
++
++/// จับไฟล์ที่เหมือนภาพแทนที่ทุกไบต์ · ขนาดเท่ากันแต่คนละภาพไม่ใช่ · ตัวภาพของ DMM ไม่เก็บในที่เก็บโค้ด
++#[test]
++fn only_the_same_bytes_count_as_the_blank_picture() {
++    let t = TempDir::new("now-printing-old");
++    let (blank, other) = (t.path().join("a.jpg"), t.path().join("b.jpg"));
++    std::fs::write(&blank, "abc").unwrap();
++    std::fs::write(&other, "abd").unwrap();
++    let sha = "a9993e364706816aba3e25717850c26c9cd0d89d";
++    assert!(same(&blank, 3, sha));
++    assert!(!same(&other, 3, sha));
++    assert!(!same(&blank, 4, sha));
++    assert!(!in_file(&blank));
++}
++
++/// ตารางชื่อของ Javinizer เหลือเฉพาะลิงก์ที่เปิดเช็กแล้วว่ามีรูป (2 ม.ค. 2570) เว็บที่รูปหายหมดไม่มีในตาราง
++#[test]
++fn the_bundled_table_has_only_live_picture_sites() {
++    let rows = CSV.lines().skip(1).map(split_csv);
++    let links: Vec<String> = rows
++        .filter_map(|r| r.get(4).cloned())
++        .filter(|u| !u.is_empty())
++        .collect();
++    assert!(links.len() > 10_000, "{}", links.len());
++    for u in &links {
++        let live = ["://pics.dmm.co.jp/", "://blog-imgs-57.fc2.com/"];
++        assert!(live.iter().any(|host| u.contains(host)), "{u}");
++    }
++}

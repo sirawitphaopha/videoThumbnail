@@ -89,12 +89,15 @@ fn parse_part(json: &str, start: usize) -> Result<Part, String> {
     Ok(p)
 }
 
-/// อ่านทุกท่อนต่อกันจนครบความยาว
-async fn read_parts(w: &Webview, len: usize) -> Result<String, String> {
+/// อ่านทุกท่อนต่อกันจนครบความยาว ท่อนไหนไม่มาคืนข้อผิดพลาด ไม่คืนครึ่งเดียว · ask ขอท่อนที่เริ่มตำแหน่งนี้
+async fn read_parts<F: Future<Output = Result<String, String>>>(
+    len: usize,
+    ask: impl Fn(usize) -> F,
+) -> Result<String, String> {
     let mut html = String::with_capacity(len);
     let mut at = 0;
     while at < len {
-        let json = eval_in(w, &chunk_js(at))
+        let json = ask(at)
             .await
             .map_err(|e| format!("ท่อนที่ตำแหน่ง {at} จาก {len} {e}"))?;
         let p = parse_part(&json, at)?;
@@ -108,7 +111,11 @@ async fn read_parts(w: &Webview, len: usize) -> Result<String, String> {
 /// ปุ่มอ่านทั้งหน้า ลากกรอบ และหน้าเว็บดิบใช้ทางเดียวกัน ยาวแค่ไหนก็ไม่ขาด (BUGS ข้อ 1526)
 pub(super) async fn left_in_page(w: &Webview, head: &str) -> Result<PageHtml, String> {
     let head = parse_head(head)?;
-    let res = read_parts(w, head.len).await;
+    let res = read_parts(
+        head.len,
+        |at| async move { eval_in(w, &chunk_js(at)).await },
+    )
+    .await;
     // ล้างที่เก็บในหน้าทุกทางออก ล้างไม่ได้ก็ไม่เสียหาย หน้าถัดไปที่เปิดล้างเอง
     w.eval(CLEAR_JS).ok();
     Ok(PageHtml {

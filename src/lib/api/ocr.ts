@@ -230,7 +230,17 @@ export interface OcrDbChars {
 export type OcrDbList = { nocr: string[]; binary: string[]; own: string[] };
 
 /** ชุดภาษาของ Tesseract · have bundled แนบมา downloaded โหลดแล้ว ว่างคือยังไม่มี */
-export type OcrTessLang = { code: string; name: string; have: "" | "bundled" | "downloaded" };
+export type OcrTessLang = {
+  code: string;
+  name: string;
+  have: "" | "bundled" | "downloaded";
+  /** รุ่นของไฟล์ที่มีในเครื่อง · null คือไม่มีไฟล์หรือไม่ตรงรุ่นไหน */
+  edition: TessEdition | null;
+  /** รุ่นที่โหลดได้ เรียง best มาตรฐาน fast · size เป็นไบต์ */
+  packs: { edition: TessEdition; size: number }[];
+};
+/** รุ่นของชุดภาษาบนที่เก็บของ Tesseract (BUGS ข้อ 1528) */
+export type TessEdition = "best" | "standard" | "fast";
 /** โมเดลภาษาของ PaddleOCR ที่โหลดเพิ่มได้ (BUGS ข้อ 152) · mb ขนาดที่ต้องโหลด · have มีในเครื่องแล้ว */
 export type OcrPaddleLang = { code: string; name: string; mb: number; have: boolean };
 /** ไฟล์คำของผู้ใช้หนึ่งไฟล์ (BUGS ข้อ 242.2) */
@@ -253,7 +263,7 @@ export const ocrApi = {
   paddleCancel: () => call<void>("ocr_paddle_cancel"),
   tessLangs: () => call<OcrTessLang[]>("ocr_tess_langs"),
   /** โหลดชุดภาษา · ความคืบหน้าทางเหตุการณ์ ocr-tess-progress { code percent } */
-  tessDownload: (code: string) => call<void>("ocr_tess_download", { code }),
+  tessDownload: (code: string, edition: TessEdition) => call<void>("ocr_tess_download", { code, edition }),
   tessCancel: () => call<void>("ocr_tess_cancel"),
   /** เปิดซับรูป · ความคืบหน้าทางเหตุการณ์ subimg-progress · ภาพเก็บไว้ฝั่ง Rust ให้ read อ่านต่อ */
   source: (path: string, ff: number) => call<OcrSource>("ocr_source", { path, ff }),

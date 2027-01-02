@@ -3,6 +3,8 @@
 //! thai_check  คำไทยที่ไม่อยู่ในรายการคำ ขึ้นใต้ช่องแก้ข้อความ
 //! ตัวตัดคำ kham หรือ nlpo3 ตามค่าตั้ง (ocr/thaiseg.rs) · ไม่เลือกตัวตัดคำ ตัดได้เฉพาะตรงเว้นวรรค
 
+use std::ops::Range;
+
 use crate::ocr::thaiseg::{self, ThaiEngine};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -81,7 +83,8 @@ pub fn thai_check(app: tauri::AppHandle, text: &str, engine: &str) -> Vec<String
     check_with(text, engine, &user)
 }
 
-/// ตัวตรวจจริง แยกจากคำสั่งให้เทสได้ · คำของผู้ใช้ที่อยู่ในข้อความถูกตัดออกก่อนตัดคำ
+/// ตัวตรวจจริง แยกจากคำสั่งให้เทสได้ · คำของผู้ใช้ตัดออกเฉพาะตรงที่ตัวตัดคำไม่รู้จัก แล้วตรวจที่เหลืออีกครั้ง
+/// เดิมตัดทุกที่ที่ตัวอักษรตรงกัน เพิ่มชื่อ มิ แล้ว มิตร เหลือ ตร โดนฟ้องว่าสะกดผิด (BUGS ข้อ 1532)
 pub fn check_with(text: &str, engine: &str, user: &[String]) -> Vec<String> {
     let Some(e) = ThaiEngine::from_cfg(engine) else {
         return vec![];
@@ -89,11 +92,35 @@ pub fn check_with(text: &str, engine: &str, user: &[String]) -> Vec<String> {
     if !thaiseg::has_thai(text) {
         return vec![];
     }
-    let mut plain: String = strip_tags(text);
-    for w in user.iter().filter(|w| !w.is_empty()) {
-        plain = plain.replace(w.as_str(), " ");
+    let plain = strip_tags(text);
+    let odd = thaiseg::unknown_ranges(e, &plain);
+    let mut names: Vec<&str> = user.iter().map(|w| w.trim()).collect();
+    names.retain(|w| !w.is_empty());
+    // ชื่อยาวก่อน มิ ไม่ไปตัดหัวของ มิคาสะ
+    names.sort_by_key(|w| std::cmp::Reverse(w.len()));
+    let mut taken: Vec<Range<usize>> = vec![];
+    let touches = |a: &Range<usize>, b: &Range<usize>| a.start < b.end && b.start < a.end;
+    for name in names {
+        for (at, _) in plain.match_indices(name) {
+            let here = at..at + name.len();
+            let free = !taken.iter().any(|t| touches(t, &here));
+            if free && odd.iter().any(|o| touches(o, &here)) {
+                taken.push(here);
+            }
+        }
     }
-    thaiseg::unknown_spans(e, &plain)
+    if taken.is_empty() {
+        return thaiseg::unknown_spans(e, &plain);
+    }
+    taken.sort_by_key(|t| t.start);
+    let (mut left, mut from) = (String::new(), 0);
+    for name in taken {
+        left.push_str(&plain[from..name.start]);
+        left.push(' ');
+        from = name.end;
+    }
+    left.push_str(&plain[from..]);
+    thaiseg::unknown_spans(e, &left)
 }
 
 /// ตัดแท็ก {…} กับ <…> และตัวขึ้นบรรทัด \N \n \h ออกก่อนตรวจคำ

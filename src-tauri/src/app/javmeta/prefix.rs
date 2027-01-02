@@ -233,13 +233,16 @@ pub fn lookup(app: &AppHandle, label: &str) -> Option<String> {
 /// จดเลขค่ายหลายค่ายในการเขียนไฟล์ครั้งเดียว · เช็กค่าเดิมใต้ล็อกเดียวกับที่เขียน สองงานพร้อมกันไม่จดซ้ำ (Gemini ชี้ BUGS ข้อ 534) · คืนรายการที่จดใหม่ "ค่าย เลข"
 /// ไม่มีอะไรใหม่ไม่เขียนไฟล์ · เดิมเปิดชั้นวางทีไรเขียนไฟล์เดิมซ้ำเป็นร้อยครั้ง สำเนาสำรองถูกทับด้วยของเดียวกันจนหมดความหมาย (BUGS ข้อ 1526)
 fn learn_many(app: &AppHandle, items: &BTreeMap<String, String>, from: Told) -> Vec<String> {
-    let Some(path) = file_of(app).filter(|_| !items.is_empty()) else {
-        return vec![];
-    };
+    file_of(app)
+        .filter(|_| !items.is_empty())
+        .map_or_else(Vec::new, |path| learn_at(&path, items, from))
+}
+
+fn learn_at(path: &Path, items: &BTreeMap<String, String>, from: Told) -> Vec<String> {
     let _one = LOCK.lock_or_recover();
     let mut learned: Vec<String> = vec![];
     // บันทึกแบบปลอดภัย อ่านของเดิมไม่ได้ไม่ทับ (AUDIT-2026-12-12 ข้อ 35 · BUGS ข้อ 450.8)
-    let ok = super::jsonfile::update_if::<BTreeMap<String, Learned>>(&path, |map| {
+    let ok = super::jsonfile::update_if::<BTreeMap<String, Learned>>(path, |map| {
         learned = take_in(map, items, from);
         !learned.is_empty()
     })

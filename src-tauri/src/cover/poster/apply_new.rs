@@ -226,7 +226,7 @@ fn mkv_args(job: &ApplyJob, notes: &mut Vec<String>) -> Vec<OsString> {
     } else if !old_pics.is_empty() {
         notes.push("ปกที่ฝังในไฟล์ต้นทางไม่ได้ยกมา ใช้รูปที่ใส่แทน".into());
     }
-    a.push(src.as_os_str().to_owned());
+    a.push(crate::app::streams::one_file(src));
     a.extend([
         "--attachment-name".into(),
         cover_name.into(),

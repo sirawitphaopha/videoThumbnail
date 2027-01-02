@@ -62,3 +62,33 @@ fn chunk_scripts_never_restore_title_on_a_timer() {
     assert!(!chunk_js(0).contains("setTimeout"));
     assert!(CLEAR_JS.contains("__mkPrev"));
 }
+
+/// กรอบใหญ่กับหน้าที่นักแสดงเยอะยาวเกินชื่อหน้าหลายเท่า ต้องมาครบทุกตัว · ท่อนกลางไม่มาต้องเป็นข้อผิดพลาด ไม่ใช่ข้อมูลครึ่งเดียว (AUDIT รอบ 1 ข้อ 48 49 · BUGS ข้อ 1532)
+#[test]
+fn long_results_arrive_whole_or_not_at_all() {
+    let page: Vec<char> = "夏目彩春 ก้อนใหญ่ ".chars().cycle().take(23_456).collect();
+    let read = |broken: Option<usize>| {
+        let page = &page;
+        tauri::async_runtime::block_on(read_parts(page.len(), |at| async move {
+            if broken.is_some_and(|b| (at..at + CHUNK).contains(&b)) {
+                return Err("หมดเวลา".to_string());
+            }
+            let next = (at + CHUNK).min(page.len());
+            let part: String = page[at..next].iter().collect();
+            Ok(serde_json::json!({ "part": part, "next": next }).to_string())
+        }))
+    };
+    assert_eq!(read(None).unwrap(), page.iter().collect::<String>());
+    let why = read(Some(12_000)).unwrap_err();
+    assert!(why.contains("หมดเวลา") && why.contains("23456"), "{why}");
+}
+
+/// ทั้งปุ่มอ่านทั้งหน้าและลากกรอบฝากผลไว้ในหน้า ส่งแค่ความยาวทางชื่อหน้า
+#[test]
+fn both_readers_leave_the_result_in_the_page() {
+    use super::super::webview_js::{GRAB_JS, REGION_JS};
+    for js in [GRAB_JS, REGION_JS] {
+        assert!(js.contains("window.__mkHtml = JSON.stringify("));
+        assert!(js.contains("len: window.__mkHtml.length"));
+    }
+}

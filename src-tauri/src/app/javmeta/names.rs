@@ -71,24 +71,13 @@ pub(crate) fn fix_actresses(
         if is_latin(&a.romaji) {
             a.romaji = super::names_split::fold_macrons(a.romaji.trim());
         }
-        let mut kanji = if !a.kanji.trim().is_empty() && !is_latin(&a.kanji) {
+        let kanji = if !a.kanji.trim().is_empty() && !is_latin(&a.kanji) {
             a.kanji.trim().to_string()
         } else if !a.name.trim().is_empty() && !is_latin(&a.name) {
             a.name.trim().to_string()
         } else {
             String::new()
         };
-        // ชื่ออังกฤษล้วน (JavLibrary ภาษาอังกฤษ) หาคันจิกับรูปจากตารางตั้งต้นก่อนจัดชื่อ · เดิมเติมหลังจัดชื่อ ชื่อจึงค้างแบบชื่อต้นก่อน (Gemini ชี้ BUGS ข้อ 524)
-        if kanji.is_empty() {
-            let probe = if is_latin(&a.romaji) {
-                a.romaji.clone()
-            } else {
-                a.name.trim().to_string()
-            };
-            if let Some(sd) = seed_by_romaji_any(&probe) {
-                kanji = sd.kanji;
-            }
-        }
         let seed = if kanji.is_empty() {
             None
         } else {
@@ -100,7 +89,12 @@ pub(crate) fn fix_actresses(
         {
             a.thumb = sd.thumb.clone();
         }
-        let seed_romaji = seed.as_ref().map(|s| s.romaji.clone());
+        // ชื่อโรมันล้วน ตารางบอกแค่ว่าคำไหนเป็นนามสกุล ไม่เติมคันจิกับรูป คนละคนชื่อโรมันตรงกันได้ (พี่กันสั่ง BUGS ข้อ 1528)
+        let seed_romaji = match &seed {
+            Some(s) => Some(s.romaji.clone()),
+            None if kanji.is_empty() => seed_by_romaji_any(&a.romaji).map(|s| s.romaji),
+            None => None,
+        };
         // ชื่อที่เคยจดไว้ของคันจินี้ ใช้เป็นหลักฐานจัดชื่อด้วย ชื่อติดกันหรือกลับลำดับจากเว็บจะไม่จดทับชื่อดีที่มีอยู่ (Gemini เสนอ BUGS ข้อ 584.208)
         // ใช้เฉพาะชื่อที่มีวรรค ชื่อคำเดียวไปทำให้ตัวจัดชื่อคิดว่าคนนี้ชื่อคำเดียว
         let known = if kanji.is_empty() {

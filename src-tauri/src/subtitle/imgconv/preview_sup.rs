@@ -93,6 +93,17 @@ pub(super) fn sup_shows(work: &Path, src: &Path, data: &[u8]) -> Vec<(f64, Optio
     shows
 }
 
+/// ชื่อ keep มีได้เฉพาะไฟล์ที่คัดลอกครบ คนถัดไปเห็นชื่อนี้แล้วใช้เลย · ล้มกลางทางไม่เหลือไฟล์ครึ่งเดียว (AUDIT รอบ 2 ข้อ 40)
+fn keep_copy(from: &Path, keep: &Path) -> Result<(), String> {
+    let part = keep.with_extension("sup.part");
+    std::fs::copy(from, &part)
+        .and_then(|_| std::fs::rename(&part, keep))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part);
+            e.to_string()
+        })
+}
+
 /// แทร็ก PGS ในหนังดึงออกมาครั้งเดียวแล้วเก็บไว้ ภาพตัวอย่างครั้งต่อไปไม่ต้องอ่านหนังทั้งไฟล์อีก · ไฟล์หนังเปลี่ยน (ขนาดหรือเวลาแก้ไข) ดึงใหม่
 pub(super) fn sup_source(
     tools: &Path,
@@ -129,10 +140,7 @@ pub(super) fn sup_source(
     }
     // คำขอแรกดึงจนจบแม้ตัวเลือกเปลี่ยนแล้ว ผลใช้กับทุกตัวเลือกได้ หยุดแล้วเริ่มใหม่ทุกครั้งจะช้ากว่า
     let (input, _tmp) = input_file(tools, work, req, &|| false)?;
-    let part = keep.with_extension("sup.part");
-    std::fs::copy(&input, &part)
-        .and_then(|_| std::fs::rename(&part, &keep))
-        .map_err(|e| e.to_string())?;
+    keep_copy(&input, &keep)?;
     // เก็บไว้ 3 แทร็กล่าสุด
     let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work)
         .into_iter()
@@ -154,3 +162,7 @@ pub(super) fn sup_source(
     }
     Ok(keep)
 }
+
+#[cfg(test)]
+#[path = "preview_sup_tests.rs"]
+mod tests;

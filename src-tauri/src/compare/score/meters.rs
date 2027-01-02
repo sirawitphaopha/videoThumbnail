@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use super::super::small::field;
 use super::level::Which;
 use super::side::{Take, time_of};
-use super::{Bout, Miss, ScoreKind, Side, Spot};
+use super::{Bout, Measured, Miss, ScoreKind, Side, Spot, share};
 use crate::app::tools::words;
 use crate::vencode::Ctx;
 use crate::vencode::proc::{self, End};
@@ -36,7 +36,7 @@ pub fn measure(
     bout: &Bout,
     cx: &Ctx,
     on: &mut dyn FnMut(f64),
-) -> Result<Vec<Spot>, Miss> {
+) -> Result<Measured, Miss> {
     let args = args(kind, bout);
     let mut heard = Heard::of(bout.level.size.width);
     let mut listen = |line: &str| {
@@ -63,12 +63,17 @@ pub fn measure(
         text.map_err(|e| format!("อ่านผลของ {} ไม่ได้ {e}", kind.title()))
     };
     let originals: Vec<f64> = read(BASE_TIMES)?.lines().filter_map(frame_time).collect();
+    let reach = bout.film.reach(bout.base);
+    let missing = missing(&originals, &heard.times, reach);
     let spots = if kind == ScoreKind::Xpsnr {
         heard.after_a_neighbour(bout.base.beat.max(bout.film.beat))
     } else {
         vmaf_table(&read(LOG)?, &heard.times)?
     };
-    Ok(paired(spots, &originals, bout.film.reach(bout.base)))
+    Ok(Measured {
+        spots: paired(spots, &originals, reach),
+        missing,
+    })
 }
 
 /// เวลาของเฟรมจากบรรทัดหัวที่ตัวพิมพ์ของ ffmpeg เขียน
@@ -77,13 +82,28 @@ fn frame_time(line: &str) -> Option<f64> {
     field(line, "pts:").and_then(time_of)
 }
 
+/// ในรายการที่เรียงตามเวลา มีเฟรมเดียวกับเฟรมที่เวลานี้ไหม
+fn has(times: &[f64], wanted: f64, reach: f64) -> bool {
+    let next = times.partition_point(|at| *at < wanted - reach);
+    times.get(next).is_some_and(|at| *at <= wanted + reach)
+}
+
 /// เหลือเฉพาะเฟรมที่ต้นฉบับมีเฟรมเดียวกันจริง กฎเดียวกับ pairs.rs · originals เรียงตามเวลา (AUDIT encode ข้อ 93)
 fn paired(mut spots: Vec<Spot>, originals: &[f64], reach: f64) -> Vec<Spot> {
-    spots.retain(|spot| {
-        let next = originals.partition_point(|at| *at < spot.at - reach);
-        originals.get(next).is_some_and(|at| *at <= spot.at + reach)
-    });
+    spots.retain(|spot| has(originals, spot.at, reach));
     spots
+}
+
+/// ส่วนของเฟรมต้นฉบับระหว่างคู่แรกกับคู่สุดท้ายที่อีกไฟล์ไม่มี นับแบบเดียวกับ pairs.rs · ทั้งสองรายการเรียงตามเวลา
+fn missing(originals: &[f64], others: &[f64], reach: f64) -> f64 {
+    let found: Vec<bool> = originals.iter().map(|at| has(others, *at, reach)).collect();
+    let first = found.iter().position(|hit| *hit);
+    let last = found.iter().rposition(|hit| *hit);
+    let Some(shared) = first.zip(last).and_then(|(a, b)| found.get(a..=b)) else {
+        return 0.0;
+    };
+    let alone = shared.iter().filter(|hit| !**hit).count();
+    share(alone, shared.len() - alone)
 }
 
 fn args(kind: ScoreKind, bout: &Bout) -> Vec<OsString> {

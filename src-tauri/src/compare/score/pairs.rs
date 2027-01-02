@@ -13,6 +13,10 @@ pub struct Pairs<'a> {
     /// เฟรมของ film ที่ใกล้สุดตอนนี้ กับเฟรมถัดจากนั้น
     held: Option<Frame>,
     after: Option<Frame>,
+    /// เฟรมของ base ที่ข้ามไประหว่างคู่แรกกับคู่ล่าสุด
+    pub alone: usize,
+    /// ข้ามมาแล้วตั้งแต่คู่ล่าสุด ยังไม่รู้ว่าเป็นท้ายเรื่องหรือเปล่า · None คือยังไม่เจอคู่แรก
+    since: Option<usize>,
 }
 
 /// เฟรมถัดไปที่รู้เวลา
@@ -33,6 +37,8 @@ impl<'a> Pairs<'a> {
             reach,
             held: None,
             after: None,
+            alone: 0,
+            since: None,
         }
     }
 
@@ -53,12 +59,14 @@ impl<'a> Pairs<'a> {
                 self.held = self.after.take();
             }
             if far(&self.held) <= self.reach {
+                self.alone += self.since.replace(0).unwrap_or(0);
                 return Ok(self.held.take().map(|film| (base, film)));
             }
             let past = self.held.as_ref().is_none_or(|f| f.at < base.at);
             if self.after.is_none() && past {
                 return Ok(None);
             }
+            self.since = self.since.map(|skipped| skipped + 1);
         }
         Ok(None)
     }

@@ -1,6 +1,6 @@
 //! แทร็กกับไฟล์แนบในไฟล์หนัง อ่านด้วย ffprobe และ mkvmerge · แทร็กไหนใส่ MP4 ได้ นับแทร็ก ความยาว ปกที่ฝัง
 //! แยกจาก outfile.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.5) เนื้อโค้ดเดิม · outfile.rs ส่งต่อชื่อเดิมให้ ผู้เรียกไม่ต้องแก้
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::time::Duration;
 
@@ -214,7 +214,20 @@ pub fn kind_word(k: &str) -> &'static str {
     }
 }
 
+/// ไฟล์ที่ส่งให้ mkvmerge รวม ใช้ไฟล์นี้ไฟล์เดียว · ไม่มี = ข้างหน้าแล้ว VTS_01_1.VOB ถูกต่อด้วย VTS_01_2.VOB ให้เองโดยไม่บอก (BUGS ข้อ 1532)
+pub fn one_file(src: impl AsRef<OsStr>) -> OsString {
+    let mut only = OsString::from("=");
+    only.push(src);
+    only
+}
+
 /// ไฟล์แนบใน MKV (ชื่อ ชนิด เลข) จาก mkvmerge -J
+/// ชื่อไฟล์แนบแบบไม่รวมโฟลเดอร์ แบบเดียวกับที่ mkvmerge เขียนลงไฟล์ใหม่
+/// ffmpeg บน Windows ใส่ที่อยู่เต็มของเครื่องที่ทำไฟล์เป็นชื่อฟอนต์ที่แนบ (BUGS ข้อ 1532)
+pub fn attached_name(name: &str) -> &str {
+    name.rsplit(['\\', '/']).next().unwrap_or(name)
+}
+
 pub fn mkv_attachments(tools: &Path, file: &Path) -> Result<Vec<(String, String, u64)>, String> {
     let out = run_tool_timeout(
         tools,

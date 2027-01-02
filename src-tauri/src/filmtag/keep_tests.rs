@@ -321,3 +321,35 @@ fn an_older_copy_in_use_is_told() {
     assert_eq!(opened.book.spans.len(), 1);
     assert!(opened.aged.unwrap().contains("สำรอง"));
 }
+
+/// เล่มหนึ่งเขียนไม่ได้ เล่มอื่นยังตามหนังไป แล้วบอกเหตุ · เล่มไหนถูกทำก่อนเลือกไม่ได้ จึงให้ติดทีละเล่มจนครบ (AUDIT รอบ 3 ข้อ 98 · BUGS ข้อ 1532)
+#[test]
+fn one_stuck_book_does_not_hold_the_others_back() {
+    const ALL: [&str; 4] = ["a", "b", "c", "d"];
+    for stuck in ALL {
+        let dir = TempDir::new("filmtag-stuck");
+        let keep = Keep::new(dir.path().into());
+        keep.save(&film(stuck), 0, body(2)).unwrap();
+        let held = files(dir.path())[0].0.replace(".json", ".json.tmp");
+        let others = ALL.into_iter().filter(|id| *id != stuck);
+        for id in others.clone() {
+            keep.save(&film(id), 0, body(3)).unwrap();
+        }
+        // ชื่อไฟล์ชั่วคราวของเล่มนี้ถูกโฟลเดอร์จองไว้ จึงเขียนไม่ได้
+        fs::create_dir(dir.path().join(held)).unwrap();
+        let to = |id: &str| format!("E:\\ใหม่\\{id}.mkv");
+        let pairs = ALL.map(|id| (film(id).path, to(id)));
+        keep.moved(&pairs, |path| format!("ใหม่ {path}"))
+            .unwrap_err();
+        let again = Keep::new(dir.path().into());
+        for id in others {
+            let mut now = film(id);
+            (now.id, now.path, now.size) = (Some(format!("ใหม่ {}", to(id))), to(id), 999);
+            assert_eq!(
+                again.open(&now).unwrap().book.spans.len(),
+                3,
+                "{stuck} {id}"
+            );
+        }
+    }
+}

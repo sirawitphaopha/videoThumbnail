@@ -325,6 +325,13 @@
   gap: 10px;
   align-items: start;
 }
+/* สองคอลัมน์ไล่ลงมาแยกกัน การ์ดข้างหนึ่งยาวขึ้นไม่ทิ้งที่ว่างอีกข้าง (BUGS ข้อ 1528) */
+.ocr-mcol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
 .ocr-mcard {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -395,6 +402,13 @@
 .ocr-mrow.ocr-mdl > .dd,
 .ocr-mrow.ocr-mdl > div:first-child {
   min-width: 0;
+}
+/* ช่องเลือกภาษาเต็มแถว แถวเลือกรุ่นกับปุ่มโหลดอยู่ใต้กันเป็นเรื่องเดียว ไม่มีเส้นคั่น (BUGS ข้อ 1528) */
+.ocr-mrow.ocr-mwide > :first-child {
+  grid-column: 1 / -1;
+}
+.ocr-mrow.ocr-mnext {
+  border-top: 0;
 }
 /* การ์ดสี่ใบเห็นครบไม่ต้องเลื่อนที่หน้าต่าง 1280 × 800 (พี่กันสั่งตอนมอคอัป "เกลาใหม่ ให้เเบบไม่ต้องเลื่อนลง") */
 .ocr-models .ocr-mrow {

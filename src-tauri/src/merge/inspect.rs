@@ -2,6 +2,7 @@
 //! แยกจาก merge/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
 use crate::app::outfile::{drive_letter, free_space};
+use crate::app::streams::attached_name;
 
 // ---------------------------------------------------------------- เปิดไฟล์หนัง · เพิ่มไฟล์
 
@@ -30,6 +31,7 @@ pub struct MergeMovie {
     pub(crate) mp4_ok: bool,
 }
 
+/// ชื่อไม่รวมโฟลเดอร์ · เดิมเทียบทั้งที่อยู่ หนังที่แนบฟอนต์ด้วย ffmpeg รวมแล้วตรวจไม่ผ่านทุกครั้ง (BUGS ข้อ 1532)
 pub(crate) fn attachments_of(j: &Value) -> Vec<Attachment> {
     j["attachments"]
         .as_array()
@@ -37,7 +39,7 @@ pub(crate) fn attachments_of(j: &Value) -> Vec<Attachment> {
             a.iter()
                 .map(|x| Attachment {
                     id: x["id"].as_u64().unwrap_or(0),
-                    name: x["file_name"].as_str().unwrap_or("").to_string(),
+                    name: attached_name(x["file_name"].as_str().unwrap_or("")).to_string(),
                     mime: x["content_type"].as_str().unwrap_or("").to_string(),
                     size: x["size"].as_u64().unwrap_or(0),
                 })
@@ -171,7 +173,11 @@ pub fn add_file(
         let raw = std::fs::read(&p).map_err(|e| format!("อ่านไฟล์ไม่ได้ {e}"))?;
         let srt =
             crate::subtitle::subconv::to_srt(&ext, &crate::subtitle::subs::decode_text(&raw).0)?;
-        let lines = srt.split("\r\n\r\n").filter(|b| b.contains("-->")).count() as u64;
+        let lines = srt
+            .text
+            .split("\r\n\r\n")
+            .filter(|b| b.contains("-->"))
+            .count() as u64;
         vec![Track {
             src: p.to_string_lossy().to_string(),
             tid: 0,

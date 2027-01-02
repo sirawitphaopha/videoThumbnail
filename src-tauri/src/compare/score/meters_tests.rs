@@ -81,3 +81,14 @@ fn the_large_screen_model_is_told() {
     assert_eq!(model_note(ScoreKind::Vmaf, 1920), None);
     assert_eq!(model_note(ScoreKind::Xpsnr, 3840), None);
 }
+
+/// นับแบบเดียวกับ pairs.rs เฟรมที่หายกลางเรื่องเท่านั้น (BUGS ข้อ 1532)
+#[test]
+fn lost_frames_are_counted_between_the_first_and_last_match() {
+    let base: Vec<f64> = (0..12).map(f64::from).collect();
+    assert_eq!(missing(&base, &base, 0.5), 0.0);
+    assert_eq!(missing(&base, &base[3..9], 0.5), 0.0);
+    // เฟรม 3 4 7 หาย จากเฟรม 1 ถึง 8
+    assert_eq!(missing(&base, &[1.0, 2.0, 5.1, 6.0, 8.0], 0.5), 3.0 / 8.0);
+    assert_eq!(missing(&base, &[], 0.5), 0.0);
+}

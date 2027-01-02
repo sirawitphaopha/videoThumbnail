@@ -393,6 +393,25 @@ fn loudness_matches_ffmpeg() {
     if let Some(f) = media("ดาวเหนือ (2023).mkv") {
         check(&f, None);
     }
+    // PCM ใน MKV ไม่บอกผังช่อง เสียงเบสดังกว่าช่องอื่นมากและต้องไม่ถูกนับ · 6.1 ช่องหลังกลางหนัก 1.41 (BUGS ข้อ 1532)
+    let dir = crate::app::testkit::TempDir::new("graph-layout");
+    let tone = |name: &str, mix: &str, codec: &str| {
+        let file = dir.path().join(name);
+        crate::scene::testkit::ffmpeg(
+            &format!("-f lavfi -i sine=f=440:r=48000:d=5 -af pan={mix} -c:a {codec}"),
+            &file,
+        );
+        file
+    };
+    let pcm = tone(
+        "51.mkv",
+        "5.1|FL=0.1*c0|FR=0.1*c0|FC=0.1*c0|LFE=4*c0|BL=0.3*c0|BR=0.3*c0",
+        "pcm_s16le",
+    );
+    let names = &info(&tools(), &pcm).unwrap().tracks[0].names;
+    assert_eq!(names.join(" "), "FL FR FC LFE BL BR");
+    check(&pcm, None);
+    check(&tone("61.flac", "6.1|FL=0.1*c0|BC=c0", "flac"), None);
     if let Ok(p) = std::env::var("MOVIE_SHELF_LOUD_FILE") {
         check(Path::new(&p), Some(300.0));
     }

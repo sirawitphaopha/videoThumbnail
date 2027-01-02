@@ -291,6 +291,31 @@ fn tags_between_srt_and_ass() {
         ass_to_srt_text("{\\pos(1,2)\\bord3\\blur2}ป้าย{\\p1}m 0 0 l 1 1{\\p0} จบ"),
         "ป้าย จบ"
     );
+    // ปีกกาที่ไม่มีตัวปิดเป็นข้อความธรรมดาแบบที่ libass วาด (BUGS ข้อ 1532)
+    assert_eq!(ass_to_srt_text("ราคา {ลด 50"), "ราคา {ลด 50");
+    assert_eq!(ass_to_srt_text("{\\i1}ก{\\i0} {ข {ค"), "<i>ก</i> {ข {ค");
+    assert_eq!(ass_to_srt_text("{"), "{");
+}
+
+/// ป้ายที่เป็นรูปวาดกับบรรทัดที่มีแต่แท็กไม่ได้บล็อกว่างใน SRT และบอกว่าตัดไปกี่บรรทัด (BUGS ข้อ 1532)
+#[test]
+fn drawings_do_not_become_empty_blocks() {
+    let line = |text: &str| format!("Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{text}\r\n");
+    let text = [
+        "[Script Info]\r\nScriptType: v4.00+\r\n\r\n[Events]\r\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\n",
+        &line("{\\p1}m 0 0 l 100 0 100 100{\\p0}"),
+        &line("{\\b1}{\\b0}"),
+        &line("{\\i1}{\\p1}m 0 0{\\p0}"),
+        &line("ราคา {ลด 50"),
+    ]
+    .concat();
+    let (made, lost) = to_srt(&parse_doc(text.as_bytes(), "ass", None));
+    let texts: Vec<&str> = made.events.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(texts, ["ราคา {ลด 50"]);
+    assert_eq!(made.events[0].id, 1);
+    let n = |key: &str| lost.iter().find(|l| l.key == key).map(|l| l.n);
+    assert_eq!(n("empty"), Some(3));
+    assert_eq!(n("tags"), Some(2), "ปีกกาที่ไม่มีตัวปิดไม่ใช่แท็ก {lost:?}");
 }
 
 #[test]

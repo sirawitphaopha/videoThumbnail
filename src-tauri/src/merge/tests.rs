@@ -725,11 +725,11 @@ fn mkvmerge_command_order_flags_delay() {
     let s = args.join(" ");
     assert!(s.starts_with("--gui-mode --ui-language en -o OUT.mkv.partial -d 0 -a 1 -S --attachments 3 --language 0:und"), "{s}");
     assert!(
-        s.contains("--track-name 1: --default-track-flag 1:0 --forced-display-flag 1:0 M.mkv"),
+        s.contains("--track-name 1: --default-track-flag 1:0 --forced-display-flag 1:0 =M.mkv"),
         "ชื่อว่างกับธงของเสียงเดิม {s}"
     );
-    assert!(s.contains("-D -a 0 -S --no-attachments --no-chapters --no-global-tags --language 0:tha --track-name 0:พากย์ไทย 5.1 --default-track-flag 0:1 --forced-display-flag 0:0 --sync 0:-120 D.ac3"), "{s}");
-    assert!(s.contains("-D -A -s 0 --no-attachments --no-chapters --no-global-tags --language 0:tha --track-name 0: --default-track-flag 0:0 --forced-display-flag 0:0 --sync 0:500 --sub-charset 0:CP874 S.srt"), "{s}");
+    assert!(s.contains("-D -a 0 -S --no-attachments --no-chapters --no-global-tags --language 0:tha --track-name 0:พากย์ไทย 5.1 --default-track-flag 0:1 --forced-display-flag 0:0 --sync 0:-120 =D.ac3"), "{s}");
+    assert!(s.contains("-D -A -s 0 --no-attachments --no-chapters --no-global-tags --language 0:tha --track-name 0: --default-track-flag 0:0 --forced-display-flag 0:0 --sync 0:500 --sub-charset 0:CP874 =S.srt"), "{s}");
     assert!(s.contains("--attachment-name cover_land.jpg --attachment-mime-type image/jpeg --attach-file C.jpg --attachment-name f01.ttf --attachment-mime-type font/ttf --attach-file F.ttf"), "ฟอนต์ของซับแนบต่อจากปก {s}");
     assert!(
         s.ends_with("--track-order 0:0,1:0,0:1,2:0"),
@@ -1740,4 +1740,82 @@ fn only_covers_this_job_used_are_let_go() {
     };
     assert!(plan.takes_new("portrait") && !plan.takes_new("land"));
     assert!(!CoverPlan::default().takes_new("portrait"));
+}
+
+/// ไฟล์ VOB ของแผ่นต้องได้ไฟล์ที่เลือกไฟล์เดียว · mkvmerge ต่อ VTS_01_2.VOB ให้เองถ้าไม่ห้าม (BUGS ข้อ 1532)
+#[test]
+fn one_vob_does_not_bring_the_next_one() {
+    let dir = temp_dir("vob");
+    let make = |name: &str, long: u32| {
+        let file = dir.0.join(name);
+        crate::scene::testkit::ffmpeg(
+            &format!(
+                "-f lavfi -i testsrc=s=320x240:d={long}:r=25 -f lavfi -i sine=d={long} -c:v mpeg2video -c:a ac3 -f vob"
+            ),
+            &file,
+        );
+        file
+    };
+    let first = make("VTS_01_1.VOB", 4);
+    make("VTS_01_2.VOB", 6);
+    let tracks = inspect(&tools(), &first).unwrap().tracks;
+    let out = dir.0.join("v.mkv.partial");
+    let (made, _) = run(&req(&first, tracks, "mkv"), &HashMap::new(), &out, &dir.0);
+    made.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    let long = duration_of(&ffprobe_json(&tools(), &out).unwrap()).unwrap();
+    assert!((3.9..4.3).contains(&long), "{long}");
+}
+
+/// เพิ่มซับจากหนังอีกรุ่นที่แนบฟอนต์ชุดเดียวกัน ต้องผ่าน ฟอนต์ไม่ซ้ำ ฟอนต์ที่มีแค่ในรุ่นนั้นยังมา (BUGS ข้อ 1532)
+#[test]
+fn the_same_font_from_another_release_is_not_doubled() {
+    let dir = temp_dir("samefont");
+    let font = |name: &str, bytes: u8| {
+        let file = dir.0.join(name);
+        std::fs::write(&file, vec![bytes; 4000]).unwrap();
+        file
+    };
+    let (shared, extra) = (font("Shared.ttf", 1), font("Extra.ttf", 2));
+    let film = |name: &str, what: &str, fonts: &[&PathBuf]| {
+        let file = dir.0.join(name);
+        let attach: String = fonts
+            .iter()
+            .enumerate()
+            .map(|(n, f)| {
+                format!(
+                    " -attach {} -metadata:s:t:{n} mimetype=font/ttf",
+                    f.display()
+                )
+            })
+            .collect();
+        crate::scene::testkit::ffmpeg(&format!("{what}{attach}"), &file);
+        file
+    };
+    let srt = dir.0.join("s.srt");
+    std::fs::write(&srt, "1\n00:00:01,000 --> 00:00:02,000\nสวัสดี\n").unwrap();
+    let movie = film(
+        "หนัง.mkv",
+        "-f lavfi -i testsrc=s=160x90:r=24:d=3 -c:v libx264 -preset ultrafast",
+        &[&shared],
+    );
+    let other = film(
+        "อีกรุ่น.mkv",
+        &format!("-i {} -c:s srt", srt.display()),
+        &[&shared, &extra],
+    );
+    let tl = tools();
+    let m = inspect(&tl, &movie).unwrap();
+    let mut tracks = m.tracks.clone();
+    tracks.extend(add_file(&tl, &other, m.duration).unwrap().tracks);
+    let out = dir.0.join("f.mkv.partial");
+    let (made, _) = run(&req(&movie, tracks, "mkv"), &HashMap::new(), &out, &dir.0);
+    made.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
+    // ffmpeg ใส่ที่อยู่เต็มเป็นชื่อฟอนต์ เทสนี้จึงคุมเรื่องนั้นด้วย
+    assert!(m.attachments.iter().all(|a| a.name == "Shared.ttf"));
+    let names: Vec<String> = mkv_attachments(&tl, &out)
+        .unwrap()
+        .into_iter()
+        .map(|a| a.0)
+        .collect();
+    assert_eq!(names, ["Shared.ttf", "Extra.ttf"]);
 }

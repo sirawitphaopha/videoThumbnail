@@ -256,7 +256,7 @@ pub fn mkv_args(
                 a.push(format!("{}:{cs}", t.tid).into());
             }
         }
-        a.push(src.into());
+        a.push(crate::app::streams::one_file(src));
     }
     for c in covers.iter().chain(fonts) {
         a.extend([

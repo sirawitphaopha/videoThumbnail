@@ -285,6 +285,19 @@ fn film_length(tools: &Path, path: &Path) -> f64 {
     length.parse().unwrap_or(0.0)
 }
 
+/// เรื่องที่ต้องบอกคนที่เปิดไฟล์ซับนี้ · เฟรมเรตที่เลือกให้ หรือบรรทัดที่แปลงมาไม่ได้
+pub fn note_for(tools: &Path, sub: &Path, raw: &[u8]) -> Option<String> {
+    if let Some(rate) = rate_for(tools, sub, raw) {
+        return Some(rate.note);
+    }
+    let ext = sub.extension()?.to_string_lossy().to_lowercase();
+    if !OWN_TEXT.contains(&ext.as_str()) {
+        return None;
+    }
+    let made = crate::subtitle::subconv::to_srt(&ext, &decode_text(raw).0).ok()?;
+    Some(made.note())
+}
+
 /// แบบเดียวกัน พร้อมบอกความคืบหน้าตอนอ่านทั้งหนัง 0 ถึง 100
 pub fn bytes_with(
     tools: &Path,
@@ -305,7 +318,9 @@ pub fn bytes_with(
     if !in_movie && OWN_TEXT.contains(&ext.as_str()) {
         let raw = std::fs::read(path).map_err(|e| format!("อ่านไฟล์ซับไม่ได้ {e}"))?;
         return Ok((
-            crate::subtitle::subconv::to_srt(&ext, &decode_text(&raw).0)?.into_bytes(),
+            crate::subtitle::subconv::to_srt(&ext, &decode_text(&raw).0)?
+                .text
+                .into_bytes(),
             "srt".into(),
         ));
     }

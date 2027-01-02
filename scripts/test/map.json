@@ -290,6 +290,7 @@
         "scene-page-live",
         "compare",
         "compare-live",
+        "compare-held-live",
         "lab",
         "lab-live",
         "anim",
@@ -363,7 +364,7 @@
       "id": "ocr",
       "name": "อ่านซับภาพ OCR",
       "files": ["src/pages/ocr/", "src/lib/(ocr|paddle)", "src-tauri/src/ocr/"],
-      "checks": ["ocr", "ocr-ram-real", "ocr-keep-real", "sub-ocr-switch", "audit-461"]
+      "checks": ["ocr", "ocr-ram-real", "ocr-keep-real", "ocr-langs-real", "sub-ocr-switch", "audit-461"]
     },
     {
       "id": "framegrab",

@@ -1,8 +1,8 @@
-//! เช็กก่อนทำไฟล์ใหม่ข้างไฟล์หนัง · ไฟล์ยังอยู่ ไม่ถูกเปิดอยู่ ที่ว่างพอ อ่านได้จนจบ · ไม่เขียนไฟล์ใดทั้งนั้น
+//! เช็กก่อนทำไฟล์ใหม่ข้างไฟล์หนัง · ไฟล์ยังอยู่ ไม่ถูกเปิดอยู่ ที่ว่างพอ อ่านได้จนจบ · ไม่แตะไฟล์หนัง · และเช็กก่อนวางไฟล์ใหม่ว่าหนังไม่ถูกแก้ระหว่างทำ
 //! หน้าใส่โปสเตอร์กับหน้าเสียงและซับใช้ชุดเดียวกัน เดิมเขียนแยกกันสองที่ เนื้อเหมือนกัน แก้ที่หนึ่งแล้วลืมอีกที่ได้ (BUGS ข้อ 840.1)
 use std::ffi::OsString;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::app::outfile::{
     ApplyProblem, Run, cancelled, drive_letter, eta, fail, fmt_gb, free_space, run_live,
@@ -13,15 +13,43 @@ use crate::app::tool_reason::is_time_note;
 /// ตัวบอกความคืบหน้า (ขั้น เปอร์เซ็นต์ เวลาที่เหลือ ขั้นถัดไป)
 pub type EmitFn<'a> = &'a dyn Fn(&str, f64, Option<f64>, Option<&str>);
 
-/// ขนาดไฟล์หนัง · หาไฟล์ไม่เจอบอกเหตุที่น่าจะเป็น
-pub fn movie_size(src: &Path) -> Result<u64, ApplyProblem> {
-    std::fs::metadata(src).map(|m| m.len()).map_err(|_| {
+/// ไฟล์หนังตอนเริ่มงาน · เทียบอีกครั้งก่อนย้ายไฟล์เดิมออก
+#[derive(Clone, Copy, PartialEq)]
+pub struct MovieSeen {
+    pub size: u64,
+    changed: Option<SystemTime>,
+}
+
+/// หาไฟล์ไม่เจอบอกเหตุที่น่าจะเป็น
+pub fn movie_seen(src: &Path) -> Result<MovieSeen, ApplyProblem> {
+    let facts = std::fs::metadata(src).map_err(|_| {
         fail(
             "other",
             "หาไฟล์หนังไม่เจอ",
             vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()],
         )
+    })?;
+    Ok(MovieSeen {
+        size: facts.len(),
+        changed: facts.modified().ok(),
     })
+}
+
+/// หนังยังเป็นไฟล์เดียวกับตอนเริ่ม · เปลี่ยนปกจากอีกหน้าระหว่างนั้น ไฟล์ใหม่ที่ทำไว้ไม่มีปกนั้น ลบทิ้งแล้วบอก
+/// เดิมย้ายไฟล์ที่เพิ่งแก้ออกไป เหลือไฟล์ใหม่ที่ไม่มีของที่เพิ่งแก้ โดยไม่บอก (BUGS ข้อ 1532)
+pub fn must_be_unchanged(src: &Path, seen: MovieSeen, partial: &Path) -> Result<(), ApplyProblem> {
+    if movie_seen(src)? == seen {
+        return Ok(());
+    }
+    let _ = std::fs::remove_file(partial);
+    Err(fail(
+        "changed",
+        "ไฟล์หนังถูกแก้ระหว่างทำ",
+        vec![
+            "ไฟล์ใหม่ไม่มีของที่เพิ่งแก้ จึงลบไฟล์ใหม่แล้ว กดทำอีกครั้งจะได้ของล่าสุด".into(),
+            "ไฟล์หนังอยู่ที่เดิมพร้อมของที่เพิ่งแก้".into(),
+        ],
+    ))
 }
 
 /// ไฟล์ต้องไม่มีใครเปิดอยู่ ทั้งโปรแกรมอื่นและงานเบื้องหลังของโปรแกรมเอง

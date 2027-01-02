@@ -254,7 +254,7 @@ fn args(film: Film, slice: &Slice, (extras, ahead): (&Extras, f64), out: &Path) 
     }
     a.extend(clean_tags());
     for (n, (file, name, mime)) in extras.pictures.iter().enumerate() {
-        let nth = film.parts.fonts + n;
+        let nth = film.parts.fonts.len() + n;
         a.extend(attach(file, name, mime, nth));
     }
     a.extend(words("-f matroska"));

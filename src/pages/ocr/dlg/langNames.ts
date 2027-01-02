@@ -1,5 +1,5 @@
 /* ชื่อภาษาไทยของโมเดล PP-OCRv5 กับชุดภาษา Tesseract (แยกจาก OcrDialogs.tsx BUGS ข้อ 1194) */
-import type { OcrTessLang } from "../../../lib/api";
+import type { OcrTessLang, TessEdition } from "../../../lib/api";
 
 /* ---------- ตัวอ่านและชุดภาษา ---------- */
 /** ชื่อภาษาไทยของโมเดล PP-OCRv5 (ชื่อโฟลเดอร์) กับชุดภาษา Tesseract ที่ใช้บ่อย · ที่เหลือใช้ชื่ออังกฤษจากรายการของ Subtitle Edit */
@@ -42,4 +42,11 @@ const TESS_TH: Record<string, string> = {
   ara: "อาหรับ",
   hin: "ฮินดี",
 };
-export const tessName = (l: OcrTessLang) => TESS_TH[l.code] ?? l.name;
+export const tessName = (l: Pick<OcrTessLang, "code" | "name">) => TESS_TH[l.code] ?? l.name;
+
+/** ชื่อรุ่นของชุดภาษา Tesseract · row ในแถวที่มีแล้ว pick ในช่องเลือก (BUGS ข้อ 1528) */
+export const EDITIONS: Record<TessEdition, { row: string; pick: string }> = {
+  best: { row: "รุ่น best", pick: "best แม่นที่สุด" },
+  standard: { row: "รุ่นมาตรฐาน", pick: "มาตรฐาน" },
+  fast: { row: "รุ่น fast", pick: "fast เล็กและเร็ว" },
+};

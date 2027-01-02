@@ -195,3 +195,53 @@ fn src32_pass_or_say_cut() {
         Some(32)
     ));
 }
+
+/// แปลงจริงด้วยตัวเข้ารหัสของ ffmpeg · ต้นทาง 16 บิตที่เปลี่ยนอัตราสุ่ม ลดช่อง หรือปรับความดัง ได้ไฟล์ 24 บิตที่มีเนื้อครบจริงตามที่จอบอก
+/// เดิมสองแบบแรกได้ไฟล์ 16 บิต ปัดทิ้งโดยไม่มี dither (BUGS ข้อ 1532)
+#[test]
+fn ffmpeg_keeps_the_bits_the_screen_says() {
+    use crate::app::testkit::{TempDir, tools};
+    use crate::app::tools::run_tool;
+    use crate::scene::testkit::{ffmpeg, probe};
+    let dir = TempDir::new("encode-bits");
+    let src = dir.path().join("ต้น.flac");
+    ffmpeg(
+        // สองช่องคนละเสียง ช่องเหมือนกันรวมแล้วได้ค่า 16 บิตเดิม ไม่มีเศษให้เก็บ
+        "-f lavfi -i aevalsrc=0.3*sin(6264*t)|0.2*sin(9418*t):s=48000:d=1 -c:a flac -sample_fmt s16",
+        &src,
+    );
+    let make = |codec: &str, ext: &str, how: &str| {
+        let mut s = sp(codec, "ffmpeg");
+        s.src_rate = Some(48000);
+        match how {
+            "อัตราสุ่ม" => s.rate = Some(44100),
+            "ลดช่อง" => s.channels = Some(1),
+            "ความดัง" => s.gain = -3.0,
+            _ => {}
+        }
+        let out = dir.path().join(format!("{codec}-{how}.{ext}"));
+        let (from, to) = (src.to_string_lossy(), out.to_string_lossy());
+        let plan = build(&s, &from, 0, &to, Some(2), Some(16)).unwrap();
+        let ran = run_tool(&tools(), "ffmpeg", &plan.steps[0].args).unwrap();
+        assert!(ran.status.success(), "{codec} {how} {}", plan.text);
+        (out, plan.note)
+    };
+    let bits = |file: &std::path::Path| {
+        let told = probe(file, "stream=bits_per_raw_sample");
+        told.trim().replace("bits_per_raw_sample=", "")
+    };
+    for (codec, ext) in [("flac", "flac"), ("alac", "m4a"), ("wv", "wv")] {
+        let (plain, _) = make(codec, ext, "เฉย");
+        assert_eq!(bits(&plain), "16", "{codec}");
+        for how in ["อัตราสุ่ม", "ลดช่อง", "ความดัง"] {
+            let (out, note) = make(codec, ext, how);
+            assert!(note.contains("ส่ง 24 บิต"), "{codec} {how} {note}");
+            assert_eq!(bits(&out), "24", "{codec} {how}");
+            let raw = dir.path().join("raw.pcm");
+            ffmpeg(&format!("-i {} -f s24le", out.display()), &raw);
+            let raw = std::fs::read(&raw).unwrap();
+            let fine = raw.as_chunks::<3>().0.iter().filter(|s| s[0] != 0).count();
+            assert!(fine * 3 > raw.len() / 3, "{codec} {how} แปดบิตล่างว่าง");
+        }
+    }
+}

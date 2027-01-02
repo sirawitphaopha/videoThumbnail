@@ -76,7 +76,7 @@ pub struct R128 {
 fn weight_of(name: &str) -> f64 {
     match name.to_ascii_uppercase().as_str() {
         "LFE" | "LFE2" => 0.0,
-        "SL" | "SR" | "BL" | "BR" | "LS" | "RS" | "SBL" | "SBR" => 1.41,
+        "SL" | "SR" | "BL" | "BR" | "BC" | "LS" | "RS" | "SBL" | "SBR" => 1.41,
         _ => 1.0,
     }
 }

@@ -85,6 +85,33 @@ fn a_frame_missing_from_one_side_is_skipped() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// เฟรมหายหนึ่งในสามกระจายทั้งไฟล์ เฟรมที่เหลือเหมือนต้นฉบับ คะแนนจึงยังสูง ต้องบอกว่าหายไปเท่าไหร่ · ไฟล์ครบไม่บอก (BUGS ข้อ 1532)
+#[test]
+fn many_missing_frames_are_told() {
+    let dir = TempDir::new("score-sparse");
+    let whole = picture(dir.path(), "a.mkv", "320x180", 3);
+    let full = crf(&whole, 18);
+    // ทิ้งเป็นช่วงไม่เท่ากัน เฟรมเรตในหัวไฟล์ยังเป็น 24
+    let sparse = remake(
+        &full,
+        "b.mkv",
+        "select='not(eq(mod(n,10),3)+eq(mod(n,10),4)+eq(mod(n,10),8))'",
+        "-c:v libx264 -preset veryfast -qp 0 -pix_fmt yuv420p",
+    );
+    for kind in KINDS {
+        let told = |film: &Path| {
+            let score = score(kind, &whole, film, None).score;
+            let note = score.notes.into_iter().find(|n| n.contains("เฟรมอาจหาย"));
+            (score.mean.unwrap(), note)
+        };
+        assert_eq!(told(&full).1, None, "{}", kind.title());
+        let (mean, note) = told(&sparse);
+        let note = note.unwrap_or_else(|| panic!("{} {mean} ไม่บอก", kind.title()));
+        let share: f64 = note.split(['%', ' ']).find_map(|w| w.parse().ok()).unwrap();
+        assert!((27.0..=31.0).contains(&share), "{} {note}", kind.title());
+    }
+}
+
 /// เลื่อนหนึ่งเฟรมแล้วคะแนนตกชัดทุกแบบ · ถ้าตัวจับคู่เลื่อนไปหนึ่งเฟรม เทสนี้คือที่ที่จะเห็น
 #[test]
 fn one_frame_off_is_obvious() {
@@ -379,7 +406,7 @@ fn sampling_measures_the_same_frames() {
                 every,
                 cwd: work.path(),
             };
-            measure(kind, &bout, &cx, &mut |_| {}).unwrap()
+            measure(kind, &bout, &cx, &mut |_| {}).unwrap().spots
         };
         let (all, few) = (run(1), run(5));
         let share = few.len() as f64 / all.len() as f64;

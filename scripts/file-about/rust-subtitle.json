@@ -106,6 +106,13 @@
     ],
     "words": 1450
   },
+  "src-tauri/src/subtitle/subconv.rs": {
+    "say": [
+      "แปลงซับ TTML กับ SBV เป็น SRT เก็บตัวเอียงกับตัวหนาไว้",
+      "นับบรรทัดที่เวลาใช้ไม่ได้ไว้บอกผู้ใช้"
+    ],
+    "words": 1686
+  },
   "src-tauri/src/subtitle/subdoc/autosave.rs": {
     "say": [
       "ฉบับบันทึกอัตโนมัติของหน้าแก้ซับ เขียน ตัดฉบับเก่า และเปิดคืน",
@@ -212,6 +219,12 @@
       "ฟอนต์ที่ใช้วาดซับ ASS รวมฟอนต์ที่แนบในหนังกับโฟลเดอร์ fonts ข้างไฟล์ซับ"
     ],
     "words": 963
+  },
+  "src-tauri/src/subtitle/thaiwrap.rs": {
+    "say": [
+      "ตัดบรรทัดซับไทยตรงรอยต่อของคำ และหาคำที่สะกดผิด"
+    ],
+    "words": 586
   },
   "src-tauri/src/subtitle/vobidx.rs": {
     "say": [

@@ -277,7 +277,7 @@ fn non_ascii_names_never_panic_and_macrons_fold() {
     assert_eq!(spaced("Satōshiori", img).as_deref(), Some("Sato Shiori"));
 }
 
-/// ข้อ 524 จัดชื่อทั้งรายการ · ชื่ออังกฤษล้วนหาคันจิจากตารางแล้วเรียงนามสกุลก่อน · ชื่อมีขีดไม่ถูกนับเป็นคันจิ · ช่องว่างหัวท้ายไม่ทำให้จดซ้ำ · บันทึกเฉพาะคู่ที่เปลี่ยน
+/// ข้อ 524 จัดชื่อทั้งรายการ · ชื่ออังกฤษล้วนใช้ตารางเรียงนามสกุลก่อน ไม่เติมคันจิกับรูป (ข้อ 1528) · ชื่อมีขีดไม่ถูกนับเป็นคันจิ · ช่องว่างหัวท้ายไม่ทำให้จดซ้ำ · บันทึกเฉพาะคู่ที่เปลี่ยน
 #[test]
 fn fix_actresses_handles_english_only_macrons_and_spaces() {
     use super::super::Actress;
@@ -295,12 +295,17 @@ fn fix_actresses_handles_english_only_macrons_and_spaces() {
     let added = fix_actresses(&mut l, &BTreeMap::new());
     assert_eq!(
         (l[0].romaji.as_str(), l[0].kanji.as_str()),
-        ("Ono Rikka", "小野六花"),
+        ("Ono Rikka", ""),
         "{:?}",
         l[0]
     );
+    assert!(l[0].thumb.is_empty(), "ชื่อโรมันตรงกันไม่ได้แปลว่าคนเดียวกัน");
+    assert!(added.is_empty());
+    // ①.๕ เว็บให้คันจิมา ตารางเติมชื่อโรมันกับรูปให้เหมือนเดิม
+    let mut l = vec![act("小野六花", "", "小野六花", "")];
+    fix_actresses(&mut l, &BTreeMap::new());
+    assert_eq!(l[0].romaji, "Ono Rikka");
     assert!(l[0].thumb.starts_with("http"), "เติมรูปจากตารางตั้งต้น");
-    assert_eq!(added.get("小野六花").map(String::as_str), Some("Ono Rikka"));
     // ② ชื่อมีขีดเสียงยาว ไม่ถูกนับเป็นคันจิ ไม่โดนล้าง ขีดตัดทิ้ง
     let mut l = vec![act("Satō Shiori", "Satō Shiori", "", "")];
     let added = fix_actresses(&mut l, &BTreeMap::new());

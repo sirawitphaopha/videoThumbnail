@@ -180,6 +180,27 @@ level("ไฟล์ 700 บรรทัด แก้ 20 บรรทัด", ["�
 level("ไฟล์ 700 บรรทัด แก้ 21 บรรทัด", ["บังคับ"], "src/big.ts", turned(21));
 git("commit", "-qam", "c");
 level("แก้ 21 บรรทัดแล้ว commit ไปในคำตอบนี้ ยังนับ", ["บังคับ"], "src/big.ts", turned(21));
+// เตือนไฟล์ละครั้งต่อแชท ข้อความอัตโนมัติเข้ามานับเป็นคำตอบใหม่ก็ไม่เตือนไฟล์เดิมซ้ำ (BUGS ข้อ 1527)
+/** คำตอบรอบใหม่ เริ่มวินาทีที่เท่าไหร่ แล้วแก้ไฟล์ไหนบ้าง */
+function again(name, want, sec, rels) {
+  for (const rel of rels) utimesSync(join(repo, rel), new Date(T0 + (sec + 5) * 1000), new Date(T0 + (sec + 5) * 1000));
+  const list = [prompt(sec), ...rels.flatMap((rel) => editOf(join(repo, rel), sec + 5))];
+  writeFileSync(join(chats, "me.jsonl"), list.map((x) => JSON.stringify(x)).join("\n"));
+  const out = stop(),
+    got = [kindOf(out), ...rels.filter((rel) => out.stdout.includes(rel))].join(" ");
+  if (got === want) pass++;
+  else fail++;
+  console.log(`${got === want ? "✅" : "❌"} ${want} · ${name}${got === want ? "" : `  ได้ ${got}`}`);
+}
+fresh();
+writeFileSync(join(repo, "src/one.ts"), ts(460));
+writeFileSync(join(repo, "src/two.ts"), ts(470));
+writeFileSync(join(repo, "src/huge.ts"), ts(601));
+again("ไฟล์แรกของแชท", "เตือน src/one.ts", 100, ["src/one.ts"]);
+again("คำตอบใหม่ แก้ไฟล์เดิมอีก", "เงียบ", 200, ["src/one.ts"]);
+again("คำตอบใหม่ แก้ไฟล์เดิมกับไฟล์ใหม่ เตือนเฉพาะไฟล์ใหม่", "เตือน src/two.ts", 300, ["src/one.ts", "src/two.ts"]);
+again("ไฟล์เกิน 600 บรรทัด ยังบังคับทุกคำตอบ", "บังคับ src/huge.ts", 400, ["src/huge.ts"]);
+again("คำตอบถัดไป ไฟล์เกิน 600 บรรทัดยังบังคับ", "บังคับ src/huge.ts", 500, ["src/huge.ts"]);
 rmSync(dir, { recursive: true, force: true });
 console.log(`\nผ่าน ${pass} ตก ${fail}`);
 process.exit(fail ? 1 : 0);

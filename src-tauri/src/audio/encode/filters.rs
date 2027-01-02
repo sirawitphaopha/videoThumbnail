@@ -59,17 +59,7 @@ pub(super) fn mix_first(
     if spec.src_channels.is_some_and(|src| src <= out) {
         return None;
     }
-    Some(match out {
-        1 => "mono",
-        2 => "stereo",
-        3 => "2.1",
-        4 => "4.0",
-        5 => "5.0",
-        6 => "5.1",
-        7 => "6.1",
-        8 => "7.1",
-        _ => return None,
-    })
+    crate::media::probe::usual_layout(out.into())
 }
 
 /// ตัวกรองเสียงของ ffmpeg ตามลำดับ รวมช่อง ความเร็ว ความดัง ความดังมาตรฐาน ลดบิต

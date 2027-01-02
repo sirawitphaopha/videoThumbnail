@@ -643,3 +643,16 @@ fn a_film_that_stops_halfway_keeps_no_pictures() {
     let why = images_by_render(&tools, &dir, &raw, &bad, 0, &|_| {}).unwrap_err();
     assert!(why.contains("ไม่จบ"), "{why}");
 }
+
+/// เปิดไฟล์ที่มีบรรทัดเวลาใช้ไม่ได้ต้องมีข้อความบอก ไฟล์ครบไม่มี (BUGS ข้อ 1532)
+#[test]
+fn opening_says_when_lines_were_left_out() {
+    let note = |name: &str, raw: &str| note_for(Path::new(""), Path::new(name), raw.as_bytes());
+    let bad = "0:00:01.000,0:00:02.000\nดี\n\n0:00:05.000,0:00:04.000\nกลับข้าง\n";
+    assert!(note("a.SBV", bad).is_some_and(|n| n.contains("1 บรรทัด")));
+    assert_eq!(
+        note("a.sbv", "0:00:01.000,0:00:02.000\nดี\n").as_deref(),
+        Some("")
+    );
+    assert_eq!(note("a.srt", bad), None);
+}

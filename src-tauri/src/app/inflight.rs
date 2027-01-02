@@ -51,6 +51,21 @@ static STATE: Mutex<State> = Mutex::new(State {
     main_ok: false,
 });
 
+/// รอจนเนื้อไฟล์ลงดิสก์จริง · เครื่องมือจบแล้ว Windows ยังถือท้ายไฟล์ไว้ในแรมได้หลายวินาที ตัวตรวจก็อ่านจากแรมจึงผ่าน
+/// ไฟดับตอนนั้นไฟล์ใหม่ขาดท้ายทั้งที่ไฟล์เดิมย้ายออกไปแล้ว (BUGS ข้อ 1532)
+fn on_disk(file: &Path) -> Result<(), String> {
+    match std::fs::OpenOptions::new().write(true).open(file) {
+        Ok(f) => f
+            .sync_all()
+            .map_err(|e| format!("เขียนไฟล์ใหม่ลงดิสก์ไม่ครบ ไดรฟ์อาจเต็มหรือหลุด {e}")),
+        // โปรแกรมกันไวรัสจับไฟล์อยู่ ไม่ใช่ไฟล์เสีย ตัวย้ายไฟล์บอกเหตุเองถ้ายังถูกจับ
+        Err(e) => {
+            actlog::note("รอไฟล์ลงดิสก์ไม่ได้", &format!("{} {e}", file.display()));
+            Ok(())
+        }
+    }
+}
+
 /// จดไม่ได้ งานเดินต่อ เสียแค่ตัวกวาดครั้งหน้าไม่รู้จักไฟล์นี้
 fn persist(s: &mut State) {
     let Some(f) = &s.file else { return };
@@ -90,8 +105,9 @@ pub struct Tracked {
 
 impl Tracked {
     /// ไฟล์เขียนและตรวจครบแล้ว ไฟดับหลังจากนี้ ถ้าปลายทางหาย ย้ายเข้าชื่อจริงให้ตอนเปิดครั้งหน้า
-    /// ทะเบียนเสียคืนข้อผิดพลาด งานหยุดก่อนแตะไฟล์เดิม
+    /// เนื้อไฟล์ลงดิสก์ไม่ครบหรือทะเบียนเสียคืนข้อผิดพลาด งานหยุดก่อนแตะไฟล์เดิม
     pub fn ready(&self) -> Result<(), String> {
+        on_disk(Path::new(&self.path))?;
         let mut s = STATE.lock_strict()?;
         if let Some(e) = s.items.iter_mut().find(|e| e.path == self.path) {
             e.kind = Kind::Ready;

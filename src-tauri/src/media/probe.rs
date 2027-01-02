@@ -253,6 +253,21 @@ fn sub_name(codec: &str) -> String {
     }
 }
 
+/// ผังช่องที่ ffmpeg ใช้เมื่อไฟล์บอกแค่จำนวนช่อง ชุดเดียวกับที่ -ac เลือก · เช่น PCM หลายช่องใน MKV
+pub(crate) fn usual_layout(channels: u64) -> Option<&'static str> {
+    Some(match channels {
+        1 => "mono",
+        2 => "stereo",
+        3 => "2.1",
+        4 => "4.0",
+        5 => "5.0",
+        6 => "5.1",
+        7 => "6.1",
+        8 => "7.1",
+        _ => return None,
+    })
+}
+
 pub(crate) fn layout(ch: u64) -> String {
     match ch {
         1 => "1.0".into(),

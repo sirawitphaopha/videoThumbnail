@@ -52,10 +52,14 @@ impl Named {
     }
 
     /// นักแสดงในข้อมูลหนังคือชื่อนี้ไหม · มีชื่อญี่ปุ่นดูชื่อญี่ปุ่นอย่างเดียว คนละคนที่ชื่อโรมันตรงกันไม่โดนแก้ตาม
+    /// เว็บให้มาแต่ชื่อโรมัน เทียบเฉพาะกับชื่อที่จดไว้แบบไม่มีคันจิเหมือนกัน ไม่เอาคันจิของคนชื่อพ้องมาใส่ (BUGS ข้อ 1528)
     fn is(&self, a: &Actress) -> bool {
         let kanji = bare(&a.kanji);
         if !kanji.is_empty() {
             return kanji == bare(&self.kanji);
+        }
+        if !self.kanji.is_empty() {
+            return false;
         }
         let roman = if a.romaji.trim().is_empty() {
             &a.name

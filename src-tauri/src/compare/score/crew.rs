@@ -11,7 +11,7 @@ use super::feed::{Feed, Frame};
 use super::level::Which;
 use super::pairs::Pairs;
 use super::side::Take;
-use super::{Bout, Miss, ScoreKind, Side, Spot};
+use super::{Bout, Measured, Miss, ScoreKind, Side, Spot, share};
 use crate::app::lock::LockExt;
 use crate::app::tools::words;
 use crate::app::winutil::lower_this_thread;
@@ -69,7 +69,7 @@ pub fn measure(
     bout: &Bout,
     cx: &Ctx,
     on: &mut dyn FnMut(f64),
-) -> Result<Vec<Spot>, Miss> {
+) -> Result<Measured, Miss> {
     let Bout {
         base, film, level, ..
     } = *bout;
@@ -121,7 +121,10 @@ pub fn measure(
     fed?;
     let mut spots = std::mem::take(&mut *judge.scored.lock_or_recover());
     spots.sort_by(|a, b| a.at.total_cmp(&b.at));
-    Ok(spots)
+    Ok(Measured {
+        missing: share(pairs.alone, spots.len()),
+        spots,
+    })
 }
 
 type Pair = (Frame, Frame);

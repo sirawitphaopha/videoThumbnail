@@ -89,6 +89,11 @@ pub fn parse_info(j: &Value) -> GInfo {
             Some("audio") => {
                 let ch = num::<usize>(st, "channels").unwrap_or(2).max(1);
                 let lay = st["channel_layout"].as_str().unwrap_or("");
+                // ไม่มีผังช่องมาด้วย ใช้ผังเดียวกับที่ ffmpeg ถอดให้ · เดิมช่องเบสถูกนับเข้าความดัง (BUGS ข้อ 1532)
+                let named = match lay {
+                    "" => crate::media::probe::usual_layout(ch as u64).unwrap_or(""),
+                    told => told,
+                };
                 let short = match lay {
                     "mono" => "1.0".to_string(),
                     "stereo" => "2.0".to_string(),
@@ -105,7 +110,7 @@ pub fn parse_info(j: &Value) -> GInfo {
                         st["profile"].as_str().unwrap_or(""),
                     ),
                     layout: short,
-                    names: layout_names(lay, ch),
+                    names: layout_names(named, ch),
                     lang: crate::media::probe::lang_th(
                         st["tags"]["language"].as_str().unwrap_or(""),
                     ),

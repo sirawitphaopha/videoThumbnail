@@ -162,8 +162,8 @@ pub async fn subdoc_open(
         doc.note = (!in_movie)
             .then(|| std::fs::read(&p).ok())
             .flatten()
-            .and_then(|raw| crate::subtitle::subs::rate_for(&tools, &p, &raw))
-            .map_or_else(String::new, |r| r.note);
+            .and_then(|raw| crate::subtitle::subs::note_for(&tools, &p, &raw))
+            .unwrap_or_default();
         let plain = !in_movie && matches!(hint.as_str(), "srt" | "ass" | "ssa" | "vtt" | "txt");
         doc.source = Some(Source {
             path,

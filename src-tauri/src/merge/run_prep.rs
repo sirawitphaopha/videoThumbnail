@@ -127,11 +127,14 @@ pub(super) fn kept_attachments<'a>(
 }
 
 /// ไฟล์แนบของไฟล์ที่เพิ่ม (เช่น MKS ที่มีฟอนต์ของซับ) ไม่เอารูปปก · คืนเลขไฟล์แนบตามไฟล์ กับชื่อทั้งหมด
+/// ฟอนต์ไฟล์เดียวกันที่หนังหรือไฟล์ก่อนหน้ามีแล้วไม่เอาซ้ำ mkvmerge ก็ใส่ให้ชุดเดียว · เดิมนับว่าต้องมีสองชุด รวมกับซับจากอีกรุ่นแล้วตรวจไม่ผ่านทุกครั้ง (BUGS ข้อ 1532)
 pub(super) fn other_attachments(
     tools: &Path,
     req: &MergeReq,
     tracks: &[Track],
+    kept: &[&Attachment],
 ) -> (HashMap<String, Vec<u64>>, Vec<String>) {
+    let mut have: HashSet<(String, u64)> = kept.iter().map(|a| (a.name.clone(), a.size)).collect();
     let mut other_atts: HashMap<String, Vec<u64>> = HashMap::new();
     let mut other_names: Vec<String> = vec![];
     for src in inputs_of(&req.movie, tracks).iter().skip(1) {
@@ -145,6 +148,7 @@ pub(super) fn other_attachments(
             let keep: Vec<Attachment> = attachments_of(&j)
                 .into_iter()
                 .filter(|a| cover_slot(&a.name).is_none())
+                .filter(|a| have.insert((a.name.clone(), a.size)))
                 .collect();
             other_names.extend(keep.iter().map(|a| a.name.clone()));
             other_atts.insert(src.clone(), keep.iter().map(|a| a.id).collect());

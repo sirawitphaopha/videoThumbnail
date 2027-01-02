@@ -6,7 +6,8 @@ fn sbv_reads_blocks() {
     let s = sbv_to_srt(
         "0:00:01.000,0:00:03.500\nสวัสดีค่ะ\nบรรทัดสอง\n\n0:00:04.250,0:00:06.000\nHello[br]World\n",
     )
-    .unwrap();
+    .unwrap()
+    .text;
     assert_eq!(
         s,
         "1\r\n00:00:01,000 --> 00:00:03,500\r\nสวัสดีค่ะ\r\nบรรทัดสอง\r\n\r\n2\r\n00:00:04,250 --> 00:00:06,000\r\nHello\r\nWorld\r\n\r\n"
@@ -24,7 +25,7 @@ fn ttml_reads_times_breaks_spans() {
 <p begin="70000000t" end="90000000t">Tick</p>
 <param begin="1s" end="2s"/>
 </div></body></tt>"#;
-    let s = ttml_to_srt(t).unwrap();
+    let s = ttml_to_srt(t).unwrap().text;
     assert_eq!(
         s,
         "1\r\n00:00:01,500 --> 00:00:03,000\r\nสวัสดี\r\nบรรทัด & สอง\r\n\r\n2\r\n00:00:04,200 --> 00:00:06,200\r\n<i>ตัวเอียง</i> ปกติ\r\n\r\n3\r\n00:00:07,000 --> 00:00:09,000\r\nTick\r\n\r\n"
@@ -37,7 +38,7 @@ fn ttml_reads_times_breaks_spans() {
 #[test]
 fn ttml_broken_p_and_nested_spans() {
     let t = r#"<tt><body><div><p </p><p begin="1s" end="2s"><span tts:fontStyle="italic" tts:fontWeight="bold">หนาเอียง</span> <span tts:fontWeight="bold">หนา</span> <span>ธรรมดา</span></p></div></body></tt>"#;
-    let s = ttml_to_srt(t).unwrap();
+    let s = ttml_to_srt(t).unwrap().text;
     assert_eq!(
         s,
         "1\r\n00:00:01,000 --> 00:00:02,000\r\n<i><b>หนาเอียง</b></i> <b>หนา</b> ธรรมดา\r\n\r\n"
@@ -52,7 +53,7 @@ fn ttml_broken_p_and_nested_spans() {
 #[test]
 fn ttml_parent_begin_offsets() {
     let t = r#"<tt><body begin="10s"><div begin="00:00:05.000"><p begin="1s" end="2s">ฉากแรก</p><p/></div><div begin="60s"><p begin="0.5s" dur="1s">ฉากสอง</p></div></body></tt>"#;
-    let s = ttml_to_srt(t).unwrap();
+    let s = ttml_to_srt(t).unwrap().text;
     assert_eq!(
         s,
         "1\r\n00:00:16,000 --> 00:00:17,000\r\nฉากแรก\r\n\r\n2\r\n00:01:10,500 --> 00:01:11,500\r\nฉากสอง\r\n\r\n"
@@ -61,6 +62,54 @@ fn ttml_parent_begin_offsets() {
     assert!(
         ttml_to_srt(n)
             .unwrap()
+            .text
             .contains("00:00:04,000 --> 00:00:05,000")
     );
+}
+
+/// บรรทัดที่เวลาใช้ไม่ได้ต้องนับและบอก บรรทัดว่างไม่นับ (BUGS ข้อ 1532)
+#[test]
+fn lines_with_unusable_times_are_counted() {
+    let t = r#"<tt><body><div><p begin="1s" end="2s">ดี</p><p begin="5s" end="4s">จบก่อนเริ่ม</p><p begin="x" end="y">อ่านไม่ออก</p><p begin="7s" end="7s"> </p></div></body></tt>"#;
+    let made = ttml_to_srt(t).unwrap();
+    assert_eq!((made.text.matches("-->").count(), made.lost), (1, 2));
+    assert!(made.note().contains("2 บรรทัด"), "{}", made.note());
+    let sbv =
+        sbv_to_srt("0:00:01.000,0:00:02.000\nดี\n\n0:00:05.000,0:00:04.000\nจบก่อนเริ่ม\n").unwrap();
+    assert_eq!(sbv.lost, 1);
+    let fine = sbv_to_srt("0:00:01.000,0:00:02.000\nดี\n").unwrap();
+    assert_eq!(fine.note(), "");
+}
+
+/// ตัวเอียงกับตัวหนาที่ตั้งชื่อไว้ในหัวไฟล์ ใช้กับ <p> <div> <span> อ้างต่อกันได้ และในแท็กเองชนะ (BUGS ข้อ 1532)
+#[test]
+fn named_styles_reach_the_text() {
+    let of = |body: &str| {
+        let t = format!(
+            r#"<tt><head><styling><style xml:id="it" tts:fontStyle="italic"/><style xml:id="both" style="it" tts:fontWeight="bold"/><style xml:id="a" style="b"/><style xml:id="b" style="a"/></styling></head><body>{body}</body></tt>"#
+        );
+        let made = ttml_to_srt(&t).unwrap().text;
+        made.split("\r\n").nth(2).unwrap().to_string()
+    };
+    let line = |p: &str, text: &str| {
+        of(&format!(
+            r#"<div><p begin="1s" end="2s"{p}>{text}</p></div>"#
+        ))
+    };
+    assert_eq!(line(r#" style="it""#, "คิดในใจ"), "<i>คิดในใจ</i>");
+    assert_eq!(line("", r#"พูด <span style="it">คิด</span>"#), "พูด <i>คิด</i>");
+    assert_eq!(line(r#" style="both""#, "หนาเอียง"), "<i><b>หนาเอียง</b></i>");
+    assert_eq!(
+        line(
+            r#" style="it""#,
+            r#"คิด <span tts:fontStyle="normal">พูด</span>"#
+        ),
+        "<i>คิด </i>พูด"
+    );
+    assert_eq!(
+        of(r#"<div style="it"><p begin="1s" end="2s">ทั้งฉาก</p></div>"#),
+        "<i>ทั้งฉาก</i>"
+    );
+    // สไตล์อ้างวนกลับหากัน ต้องจบ
+    assert_eq!(line(r#" style="a""#, "วน"), "วน");
 }

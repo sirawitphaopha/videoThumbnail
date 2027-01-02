@@ -76,9 +76,9 @@ fn another_frame_rate_gives_the_same_picture_at_the_same_time() {
     }
 }
 
-/// เฟรมเรตแปรผัน เฟรมที่ค้างนานยังเป็นเฟรมที่ใกล้เวลานั้นที่สุด
+/// เฟรมเรตแปรผัน ได้ภาพที่อยู่บนจอ ณ เวลานั้นแบบเครื่องเล่น ไม่ใช่ภาพถัดไปที่เวลาใกล้กว่า (BUGS ข้อ 1530)
 #[test]
-fn uneven_frames_give_the_nearest_one() {
+fn uneven_frames_give_the_one_on_screen() {
     let dir = TempDir::new("cmp-vfr");
     // ยี่สิบสี่เฟรมแรก 24 ต่อวินาที หลังจากนั้นเฟรมละ 0.1 วินาที
     let timing = ",settb=1/1000,setpts='if(lt(N,24),N*41.667,1000+(N-24)*100)'";
@@ -91,25 +91,50 @@ fn uneven_frames_give_the_nearest_one() {
         (0.5, 12),
         (1.0, 24),
         (1.04, 24),
-        (1.06, 25),
+        (1.06, 24),
+        (1.09, 25),
         (3.0, 44),
-        (3.049, 44),
-        (3.051, 45),
+        (3.051, 44),
+        (3.09, 45),
         (5.7, 71),
     ] {
         assert_eq!(number_at(&film, at), n, "วินาทีที่ {at}");
     }
 }
 
-/// เฟรมที่ขาดกลางเรื่องแบบไฟล์อัดทีวี
+/// ภาพที่ค้างหลายวินาที กดดูกลางช่วงค้างต้องได้ภาพนั้น เดิมได้ภาพถัดไปหรือขึ้นว่าอยู่นอกไฟล์ (รายงานตรวจรอบ 3 ข้อ 58)
 #[test]
-fn a_hole_in_the_film_gives_the_nearest_side() {
+fn a_picture_held_for_seconds_stays_until_the_next_one() {
+    let dir = TempDir::new("cmp-held");
+    // เฟรม 24 ขึ้นวินาทีที่ 1 ค้างถึง 7 · เฟรม 48 ขึ้นวินาทีที่ 8 ค้างถึง 30 · เฟรมสุดท้ายขึ้นวินาทีที่ 31
+    let timing = ",settb=1/1000,setpts='N*41.667+if(gt(N,24),6000-41.667,0)+if(gt(N,48),22000,0)'";
+    let how = format!("{X264} -enc_time_base 1/1000");
+    let film = film(&numbered(dir.path(), "ค้าง.mkv", timing, &how));
+    let next = 25.0 / 24.0 + 6.0 - 1.0 / 24.0;
+    let after = 49.0 / 24.0 + 6.0 - 1.0 / 24.0 + 22.0;
+    for (at, n) in [
+        (1.5, 24),
+        (4.0, 24),
+        (next - 0.5, 24),
+        (next, 25),
+        (20.0, 48),
+        (after - 0.1, 48),
+        (after, 49),
+    ] {
+        assert_eq!(number_at(&film, at), n, "วินาทีที่ {at}");
+    }
+}
+
+/// เฟรมที่ขาดกลางเรื่องแบบไฟล์อัดทีวี ภาพก่อนช่วงที่ขาดค้างอยู่จนถึงภาพถัดไป
+#[test]
+fn a_hole_in_the_film_holds_the_picture_before_it() {
     let dir = TempDir::new("cmp-hole");
     let timing = ",select='not(between(n,30,45))'";
     let film = film(&numbered(dir.path(), "ขาด.mkv", timing, X264));
-    // เฟรม 30 ถึง 45 ไม่มี เฟรม 29 กับ 46 ใกล้สุดของแต่ละข้าง
+    // เฟรม 30 ถึง 45 ไม่มี · หน้าจอส่งเวลาคลาดได้ไม่ถึงครึ่งเฟรม 45.6 จึงเป็นเฟรม 46
     assert_eq!(number_at(&film, 32.0 / 24.0), 29);
-    assert_eq!(number_at(&film, 44.0 / 24.0), 46);
+    assert_eq!(number_at(&film, 44.0 / 24.0), 29);
+    assert_eq!(number_at(&film, 45.6 / 24.0), 46);
     assert_eq!(number_at(&film, 60.0 / 24.0), 60);
 }
 
@@ -132,10 +157,15 @@ fn time_outside_the_file_is_refused_in_thai() {
 fn opening_lands_between_frames() {
     let times = [0.0, 0.5, 1.0, 3.0];
     let beat = 0.5;
-    assert_eq!(opening(&times, 0.9, beat), Some(0.75));
+    let open = |at| opening(&times, at, beat, 0.0);
+    assert_eq!(open(0.9), Some(0.25));
+    assert_eq!(open(0.99), Some(0.75));
     // เฟรมที่ค้างนานเปิดก่อนไม่เกินครึ่งเฟรม ไม่ถอยไปถึงครึ่งทางของช่องว่างยาว
-    assert_eq!(opening(&times, 2.8, beat), Some(2.75));
-    assert_eq!(opening(&times, 1.9, beat), Some(0.75));
-    assert_eq!(opening(&times, 3.6, beat), None);
-    assert_eq!(opening(&[], 1.0, beat), None);
+    assert_eq!(open(2.8), Some(0.75));
+    assert_eq!(open(3.0), Some(2.75));
+    assert_eq!(open(3.6), None);
+    // เฟรมสุดท้ายค้างถึงจบไฟล์
+    assert_eq!(opening(&times, 3.6, beat, 5.0), Some(2.75));
+    assert_eq!(opening(&times, 5.1, beat, 5.0), None);
+    assert_eq!(opening(&[], 1.0, beat, 5.0), None);
 }

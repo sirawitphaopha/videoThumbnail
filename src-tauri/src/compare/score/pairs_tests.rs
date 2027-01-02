@@ -117,3 +117,20 @@ fn a_frame_without_a_time_is_passed_over() {
     let found = pair(&base, &film, BEAT / 2.0);
     assert_eq!(found, [(0, 0), (1, 1), (3, 3), (4, 4), (5, 5)]);
 }
+
+/// นับเฉพาะเฟรมที่หายกลางเรื่อง ต้นหรือท้ายที่อีกไฟล์ไม่มีไม่ใช่เฟรมหาย (BUGS ข้อ 1532)
+#[test]
+fn only_frames_lost_in_the_middle_are_counted() {
+    let base = every(BEAT, 12);
+    let alone = |film: &[f64]| {
+        let (mut a, mut b) = (reel(&base), reel(film));
+        let mut pairs = Pairs::new(&mut a, &mut b, BEAT / 2.0);
+        while pairs.next().unwrap().is_some() {}
+        pairs.alone
+    };
+    assert_eq!(alone(&base), 0);
+    assert_eq!(alone(&base[3..9]), 0);
+    let holed: Vec<f64> = [1, 2, 5, 6, 8].map(|n| base[n]).to_vec();
+    assert_eq!(alone(&holed), 3);
+    assert_eq!(alone(&[]), 0);
+}

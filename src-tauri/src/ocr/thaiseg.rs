@@ -6,6 +6,7 @@
 //! ใช้รายการคำชุดเดียวกันทั้งสองตัว ผลต่างกันแค่วิธีแบ่งคำตอนคำกำกวม
 
 use std::collections::HashSet;
+use std::ops::Range;
 use std::sync::OnceLock;
 
 use nlpo3::tokenizer::newmm::NewmmTokenizer;
@@ -89,12 +90,32 @@ pub fn unknown_words(engine: ThaiEngine, text: &str, extra: &dyn Fn(&str) -> boo
 /// คำที่ไม่รู้จักแบบที่คนอ่านรู้เรื่อง ใช้ขึ้นป้ายในหน้าแก้ซับ (BUGS ข้อ 242.6)
 /// ชิ้นไม่รู้จักที่ติดกันรวมเป็นก้อนเดียว ก้อนที่สั้นกว่า 3 ตัวอักษร (เช่น "ง" จาก พรุ/ง/นี้) รวมชิ้นไทยข้างหน้าและข้างหลังเข้าด้วย
 pub fn unknown_spans(engine: ThaiEngine, text: &str) -> Vec<String> {
-    let segs = segment(engine, text);
+    let mut out: Vec<String> = Vec::new();
+    for at in unknown_ranges(engine, text) {
+        let word = text[at].trim().to_string();
+        if !word.is_empty() && !out.contains(&word) {
+            out.push(word);
+        }
+    }
+    out
+}
+
+/// ช่วงไบต์ของคำที่ไม่รู้จัก เรียงจากซ้ายไปขวา
+pub fn unknown_ranges(engine: ThaiEngine, text: &str) -> Vec<Range<usize>> {
+    let mut from = 0;
+    let segs: Vec<(String, bool, Range<usize>)> = segment(engine, text)
+        .into_iter()
+        .filter_map(|(piece, known)| {
+            let at = from + text.get(from..)?.find(piece.as_str())?;
+            from = at + piece.len();
+            Some((piece, known, at..from))
+        })
+        .collect();
     let thai_piece = |i: usize| {
         segs.get(i)
-            .is_some_and(|(p, _)| has_thai(p) && !p.trim().is_empty())
+            .is_some_and(|(p, ..)| has_thai(p) && !p.trim().is_empty())
     };
-    let mut out: Vec<String> = Vec::new();
+    let mut out = vec![];
     let mut i = 0;
     while i < segs.len() {
         if segs[i].1 {
@@ -105,7 +126,7 @@ pub fn unknown_spans(engine: ThaiEngine, text: &str) -> Vec<String> {
         while b + 1 < segs.len() && !segs[b + 1].1 {
             b += 1;
         }
-        let n: usize = segs[a..=b].iter().map(|(p, _)| base_len(p)).sum();
+        let n: usize = segs[a..=b].iter().map(|(p, ..)| base_len(p)).sum();
         if n < 3 {
             if a > 0 && thai_piece(a - 1) {
                 a -= 1;
@@ -114,11 +135,7 @@ pub fn unknown_spans(engine: ThaiEngine, text: &str) -> Vec<String> {
                 b += 1;
             }
         }
-        let w: String = segs[a..=b].iter().map(|(p, _)| p.as_str()).collect();
-        let w = w.trim().to_string();
-        if !w.is_empty() && !out.contains(&w) {
-            out.push(w);
-        }
+        out.push(segs[a].2.start..segs[b].2.end);
         i = b + 1;
     }
     out

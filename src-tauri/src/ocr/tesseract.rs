@@ -15,7 +15,7 @@
 //! ซับญี่ปุ่นแนวตั้งใช้ชุดภาษา jpn_vert กับการแบ่งหน้าแบบข้อความแนวตั้ง (psm 5)
 // ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียกตัวอ่าน ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
 
-use crate::app::tools::{run_tool_timeout, tool_command};
+use crate::app::tools::tool_command;
 use image::{Rgba, RgbaImage};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -28,10 +28,6 @@ pub const PSM_BLOCK: u32 = 6;
 pub const PSM_AUTO: u32 = 3;
 pub const PSM_LINE: u32 = 7;
 pub const PSM_VERTICAL: u32 = 5;
-
-/// ที่อยู่โหลดชุดภาษาแบบที่ Subtitle Edit ใช้ (tessdata มาตรฐาน มีทั้งเครื่องยนต์แบบเก่าและแบบใหม่)
-pub const DOWNLOAD_URL: &str =
-    "https://raw.githubusercontent.com/tesseract-ocr/tessdata/main/{}.traineddata";
 
 /// ภาพที่ส่งให้ Tesseract · เผื่อขอบใส 10 จุด แล้วทำเป็นตัวดำบนพื้นขาว (ทึบตั้งแต่ 100 และค่าสว่างสุดของ RGB ตั้งแต่ 90 คือตัวหนังสือ)
 /// ดูค่าสว่างสุดของสามช่อง ซับสีเหลืองหรือแดงจึงไม่หาย · ยืดภาพ sx × sy เท่าด้วยตัวย่อขยายแบบลูกบาศก์ · ตาม PrepareImage
@@ -367,3 +363,6 @@ pub use hocr::*;
 /// โหลดชุดภาษากับคำสั่งหน้าจอ (แยกไฟล์ BUGS ข้อ 977.2)
 #[path = "tesseract_download.rs"]
 pub mod download;
+
+#[path = "tesseract_editions.rs"]
+pub mod editions;

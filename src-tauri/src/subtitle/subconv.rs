@@ -3,6 +3,7 @@
 //! ชนิดที่ ffmpeg อ่านได้ (SAMI MicroDVD LRC RealText JACOsub และอื่น ๆ) แปลงด้วย ffmpeg เป็น ASS ใน subs.rs bytes_of
 //! ไฟล์นี้ทำสองชนิดที่ ffmpeg ไม่มีตัวอ่าน คือ SBV ของ YouTube กับ TTML (DFXP) · อ่านอย่างเดียว ไม่เขียนกลับเป็นชนิดเดิม
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 /// เวลา ms เป็นเวลาแบบ SRT
@@ -17,9 +18,34 @@ fn srt_time(ms: i64) -> String {
     )
 }
 
-/// บรรทัดซับ (เริ่ม จบ ข้อความหลายบรรทัด) เป็นข้อความ SRT
-fn to_srt_text(items: &[(i64, i64, String)]) -> String {
+/// ผลที่แปลงแล้ว
+#[derive(Debug, PartialEq)]
+pub struct Srt {
+    pub text: String,
+    /// บรรทัดที่มีข้อความแต่เวลาอ่านไม่ออก หรือจบไม่หลังเริ่ม จึงไม่อยู่ใน text
+    pub lost: usize,
+}
+
+impl Srt {
+    /// บอกคนที่เปิดไฟล์ว่าขาดไปกี่บรรทัด ว่างคือครบ · เดิมหายโดยไม่บอก (BUGS ข้อ 1532)
+    pub fn note(&self) -> String {
+        if self.lost == 0 {
+            return String::new();
+        }
+        format!(
+            "มี {} บรรทัดที่เวลาในไฟล์ใช้ไม่ได้ จึงไม่ขึ้นในตาราง ดูได้จากไฟล์เดิม",
+            self.lost
+        )
+    }
+}
+
+/// บรรทัดซับ (เริ่ม จบ ข้อความหลายบรรทัด) เป็นข้อความ SRT · lost บรรทัดที่ตัวอ่านทิ้งไปแล้วก่อนถึงตรงนี้
+fn to_srt_text(items: &[(i64, i64, String)], lost: usize) -> Srt {
     let mut out = String::new();
+    let wrong = items
+        .iter()
+        .filter(|x| x.1 <= x.0 && !x.2.trim().is_empty())
+        .count();
     for (n, (s, e, t)) in items
         .iter()
         .filter(|x| x.1 > x.0 && !x.2.trim().is_empty())
@@ -34,7 +60,10 @@ fn to_srt_text(items: &[(i64, i64, String)]) -> String {
             t.trim().replace('\n', "\r\n")
         );
     }
-    out
+    Srt {
+        text: out,
+        lost: lost + wrong,
+    }
 }
 
 /// เวลาแบบ ชม:นาที:วินาที.มิลลิวินาที (ชั่วโมงไม่ต้องมีก็ได้) · อ่านไม่ออกได้ None
@@ -55,7 +84,7 @@ fn clock(t: &str) -> Option<i64> {
 }
 
 /// SBV ของ YouTube · บล็อกละบรรทัดเวลา "0:00:01.000,0:00:03.500" ตามด้วยข้อความ คั่นบล็อกด้วยบรรทัดว่าง
-pub fn sbv_to_srt(text: &str) -> Result<String, String> {
+pub fn sbv_to_srt(text: &str) -> Result<Srt, String> {
     let mut items = vec![];
     let mut cur: Option<(i64, i64, Vec<String>)> = None;
     for line in text
@@ -88,7 +117,7 @@ pub fn sbv_to_srt(text: &str) -> Result<String, String> {
     if items.is_empty() {
         return Err("อ่านไฟล์ SBV ไม่ออก ไม่เจอบรรทัดเวลาแบบ 0:00:01.000,0:00:03.000".into());
     }
-    Ok(to_srt_text(&items))
+    Ok(to_srt_text(&items, 0))
 }
 
 /// ค่าของแอตทริบิวต์ในแท็ก เช่น begin="1s" · ไม่สนคำนำหน้าเนมสเปซ (ttp:frameRate frameRate)
@@ -182,52 +211,131 @@ fn unescape(s: &str) -> String {
     out
 }
 
-/// ข้อความใน <p> ของ TTML · <br/> เป็นขึ้นบรรทัด · span ตัวเอียง ตัวหนา เป็นแท็ก <i> <b> ของ SRT · แท็กอื่นทิ้ง
-fn ttml_text(body: &str) -> String {
+/// ตัวเอียงกับตัวหนา ที่แท็กหนึ่งสั่ง None คือไม่ได้พูดถึง ใช้ของแท็กที่ครอบอยู่
+#[derive(Clone, Copy, Default)]
+struct Look {
+    italic: Option<bool>,
+    bold: Option<bool>,
+}
+
+impl Look {
+    /// ที่แท็กนี้ไม่ได้สั่ง เอาจาก under
+    fn over(self, under: Self) -> Self {
+        Self {
+            italic: self.italic.or(under.italic),
+            bold: self.bold.or(under.bold),
+        }
+    }
+
+    fn shown(self) -> [bool; 2] {
+        [self.italic, self.bold].map(|on| on.unwrap_or(false))
+    }
+}
+
+/// สไตล์ที่ตั้งชื่อไว้ในหัวไฟล์ อ้างด้วย style="ชื่อ" ซับจากบริการสตรีมเขียนแบบนี้ · เดิมอ่านเฉพาะที่เขียนในแท็ก ตัวเอียงหายทั้งเรื่อง (BUGS ข้อ 1532)
+struct Styles<'a>(HashMap<&'a str, &'a str>);
+
+/// สไตล์อ้างสไตล์อื่นต่อได้ ไฟล์เพี้ยนที่อ้างวนกลับหยุดที่เท่านี้ชั้น
+const STYLE_DEPTH: usize = 8;
+
+impl<'a> Styles<'a> {
+    fn of(text: &'a str) -> Self {
+        let tags = text.split('<').filter_map(|t| t.split('>').next());
+        let named = tags.filter(|t| tag_name(t) == "style" && !t.starts_with('/'));
+        Self(named.filter_map(|t| Some((attr(t, "id")?, t))).collect())
+    }
+
+    /// ที่เขียนในแท็กเองชนะสไตล์ที่อ้าง · อ้างหลายชื่อ ชื่อหลังชนะ
+    fn look(&self, tag: &str, depth: usize) -> Look {
+        let told = |name: &str, on: [&str; 2]| {
+            attr(tag, name).map(|v| on.iter().any(|on| v.eq_ignore_ascii_case(on)))
+        };
+        let own = Look {
+            italic: told("fontStyle", ["italic", "oblique"]),
+            bold: told("fontWeight", ["bold", "bold"]),
+        };
+        if depth == 0 {
+            return own;
+        }
+        let names = attr(tag, "style").unwrap_or_default();
+        names
+            .split_whitespace()
+            .rev()
+            .filter_map(|name| self.0.get(name))
+            .fold(own, |look, style| look.over(self.look(style, depth - 1)))
+    }
+}
+
+/// ชื่อแท็กไม่รวมเนมสเปซ ตัวเล็ก
+fn tag_name(tag: &str) -> String {
+    let name = tag
+        .trim_start_matches('/')
+        .split(|c: char| c.is_whitespace() || c == '/')
+        .next()
+        .unwrap_or("");
+    name.rsplit(':').next().unwrap_or("").to_ascii_lowercase()
+}
+
+/// เปิดปิดแท็ก <i> <b> ให้ตรงกับข้อความที่กำลังจะเขียน · ปิดตัวในก่อนเสมอ
+fn turn(out: &mut String, now: &mut [bool; 2], want: [bool; 2]) {
+    if *now == want {
+        return;
+    }
+    if now[1] {
+        out.push_str("</b>");
+        now[1] = false;
+    }
+    if now[0] && !want[0] {
+        out.push_str("</i>");
+    }
+    if want[0] && !now[0] {
+        out.push_str("<i>");
+    }
+    if want[1] {
+        out.push_str("<b>");
+    }
+    *now = want;
+}
+
+/// ข้อความใน <p> ของ TTML · <br/> เป็นขึ้นบรรทัด · ตัวเอียงกับตัวหนาเป็นแท็ก <i> <b> ของ SRT · แท็กอื่นทิ้ง
+/// around หน้าตาที่ได้จาก <body> <div> <p> ที่ครอบอยู่
+fn ttml_text(body: &str, around: Look, styles: &Styles) -> String {
     let mut out = String::new();
-    let mut stack: Vec<&'static str> = vec![];
+    let mut stack: Vec<Look> = vec![around];
+    let mut now = [false; 2];
+    let mut write = |out: &mut String, text: &str, stack: &[Look]| {
+        if text.is_empty() {
+            return;
+        }
+        turn(
+            out,
+            &mut now,
+            stack.last().copied().unwrap_or(around).shown(),
+        );
+        out.push_str(&text.replace(['\r', '\n'], " "));
+    };
     let mut rest = body;
     while let Some(i) = rest.find('<') {
-        out.push_str(&rest[..i].replace(['\r', '\n'], " "));
+        write(&mut out, &rest[..i], &stack);
         let Some(j) = rest[i..].find('>') else { break };
         let tag = &rest[i + 1..i + j];
-        let name = tag
-            .trim_start_matches('/')
-            .split(|c: char| c.is_whitespace() || c == '/')
-            .next()
-            .unwrap_or("")
-            .rsplit(':')
-            .next()
-            .unwrap_or("")
-            .to_ascii_lowercase();
+        let name = tag_name(tag);
         if name == "br" {
             out.push('\n');
         } else if name == "span" {
             if tag.starts_with('/') {
-                if let Some(close) = stack.pop() {
-                    out.push_str(close);
+                if stack.len() > 1 {
+                    stack.pop();
                 }
             } else if !tag.ends_with('/') {
-                let it = attr(tag, "fontStyle").is_some_and(|v| v.eq_ignore_ascii_case("italic"));
-                let bo = attr(tag, "fontWeight").is_some_and(|v| v.eq_ignore_ascii_case("bold"));
-                if it {
-                    out.push_str("<i>");
-                }
-                if bo {
-                    out.push_str("<b>");
-                }
-                // แท็กปิดมีได้สี่แบบ ใช้ข้อความคงที่ เดิมสร้างข้อความใหม่แล้ว Box::leak หน่วยความจำรั่วทุก <span> (BUGS ข้อ 334.3 รายงาน Gemini ข้อ 9)
-                stack.push(match (it, bo) {
-                    (true, true) => "</b></i>",
-                    (true, false) => "</i>",
-                    (false, true) => "</b>",
-                    (false, false) => "",
-                });
+                let under = stack.last().copied().unwrap_or(around);
+                stack.push(styles.look(tag, STYLE_DEPTH).over(under));
             }
         }
         rest = &rest[i + j + 1..];
     }
-    out.push_str(&rest.replace(['\r', '\n'], " "));
+    write(&mut out, rest, &stack);
+    turn(&mut out, &mut now, [false; 2]);
     let text = unescape(&out);
     text.lines()
         .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -236,7 +344,7 @@ fn ttml_text(body: &str) -> String {
 }
 
 /// TTML หรือ DFXP · อ่านทุก <p> ที่มีเวลา begin กับ end หรือ dur · อัตราเฟรมกับ tickRate อ่านจากแท็กราก
-pub fn ttml_to_srt(text: &str) -> Result<String, String> {
+pub fn ttml_to_srt(text: &str) -> Result<Srt, String> {
     let root = text
         .find("<tt")
         .map_or("", |i| &text[i..i + text[i..].find('>').unwrap_or(0)]);
@@ -254,8 +362,10 @@ pub fn ttml_to_srt(text: &str) -> Result<String, String> {
         .unwrap_or(10_000_000.0);
     // ไล่แท็กตามลำดับ จำเวลาเริ่มของ <body> <div> ที่ครอบอยู่เป็นกองซ้อน · เวลาของ <p> นับต่อจากพ่อ (แบบ TimedText10 ของ Subtitle Edit)
     // (AUDIT 2026-12-12 ข้อ 64 · เดิมไม่อ่านเวลาของพ่อ ไฟล์ที่แบ่ง <div> ตามฉาก ซับฉากที่สองขึ้นตั้งแต่ต้นเรื่อง) · <p/> เปล่าข้ามไป
+    let styles = Styles::of(text);
     let mut items = vec![];
-    let mut stack: Vec<i64> = vec![];
+    let mut lost = 0;
+    let mut stack: Vec<(i64, Look)> = vec![];
     let mut pos = 0;
     while let Some(rel) = text[pos..].find('<') {
         let at = pos + rel;
@@ -277,11 +387,12 @@ pub fn ttml_to_srt(text: &str) -> Result<String, String> {
             .next()
             .unwrap_or("");
         match (name.rsplit(':').next().unwrap_or(name), closing) {
-            ("body" | "div", false) if !self_close => stack.push(
-                attr(tag, "begin")
-                    .and_then(|v| ttml_time(v, fps, tick))
-                    .unwrap_or(0),
-            ),
+            ("body" | "div", false) if !self_close => {
+                let begin = attr(tag, "begin").and_then(|v| ttml_time(v, fps, tick));
+                let under = stack.last().map_or_else(Look::default, |s| s.1);
+                let look = styles.look(tag, STYLE_DEPTH).over(under);
+                stack.push((begin.unwrap_or(0), look));
+            }
             ("body" | "div", true) => {
                 stack.pop();
             }
@@ -292,13 +403,18 @@ pub fn ttml_to_srt(text: &str) -> Result<String, String> {
                 };
                 let body = &text[pos..pos + close];
                 pos += close + name.len() + 3;
-                let base: i64 = stack.iter().sum();
+                let base: i64 = stack.iter().map(|s| s.0).sum();
+                let under = stack.last().map_or_else(Look::default, |s| s.1);
+                let look = styles.look(tag, STYLE_DEPTH).over(under);
+                let words = ttml_text(body, look, &styles);
                 let b = attr(tag, "begin").and_then(|v| ttml_time(v, fps, tick));
                 let e = attr(tag, "end")
                     .and_then(|v| ttml_time(v, fps, tick))
                     .or_else(|| Some(b? + attr(tag, "dur").and_then(|v| ttml_time(v, fps, tick))?));
                 if let (Some(b), Some(e)) = (b, e) {
-                    items.push((base + b, base + e, ttml_text(body)));
+                    items.push((base + b, base + e, words));
+                } else if !words.trim().is_empty() {
+                    lost += 1;
                 }
             }
             _ => {}
@@ -308,11 +424,11 @@ pub fn ttml_to_srt(text: &str) -> Result<String, String> {
         return Err("อ่านไฟล์ TTML ไม่ออก ไม่เจอบรรทัด <p> ที่มีเวลา begin กับ end".into());
     }
     items.sort_by_key(|x| x.0);
-    Ok(to_srt_text(&items))
+    Ok(to_srt_text(&items, lost))
 }
 
 /// แปลงตามนามสกุล sbv ttml dfxp เป็น SRT
-pub fn to_srt(ext: &str, text: &str) -> Result<String, String> {
+pub fn to_srt(ext: &str, text: &str) -> Result<Srt, String> {
     match ext {
         "sbv" => sbv_to_srt(text),
         "ttml" | "dfxp" => ttml_to_srt(text),

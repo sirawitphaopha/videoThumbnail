@@ -77,6 +77,21 @@ pub struct Spot {
     pub value: f64,
 }
 
+/// ผลของการวัดหนึ่งรอบ
+#[derive(Debug, Default)]
+pub(crate) struct Measured {
+    /// คะแนนทีละเฟรม เวลานับจากเฟรมแรกที่เทียบ เรียงตามเวลา
+    pub spots: Vec<Spot>,
+    /// ในเฟรมของต้นฉบับระหว่างคู่แรกกับคู่สุดท้าย มีส่วนเท่านี้ (0 ถึง 1) ที่อีกไฟล์ไม่มีเฟรมเดียวกัน
+    /// ตัววัดบางตัวไม่ให้คะแนนทุกคู่ จึงนับจากคู่ ไม่ใช่จากจำนวนคะแนน
+    pub missing: f64,
+}
+
+/// ส่วนของเฟรมที่ไม่มีคู่ ในเฟรมทั้งหมด
+fn share(alone: usize, paired: usize) -> f64 {
+    alone as f64 / (alone + paired).max(1) as f64
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Score {
     pub kind: ScoreKind,
@@ -131,13 +146,13 @@ pub(crate) fn one_in(frames: f64, size: Size, most: f64) -> usize {
     (frames * big / most).ceil().max(1.0) as usize
 }
 
-/// คะแนนทีละเฟรม เวลานับจากเฟรมแรกที่เทียบ เรียงตามเวลา · on ได้เวลาของเฟรมที่ถึงแล้ว
+/// on ได้เวลาของเฟรมที่ถึงแล้ว
 pub(crate) fn measure(
     kind: ScoreKind,
     bout: &Bout,
     cx: &Ctx,
     on: &mut dyn FnMut(f64),
-) -> Result<Vec<Spot>, Miss> {
+) -> Result<Measured, Miss> {
     match kind {
         ScoreKind::Ssimulacra2 | ScoreKind::Butteraugli => crew::measure(kind, bout, cx, on),
         ScoreKind::Vmaf | ScoreKind::Xpsnr => meters::measure(kind, bout, cx, on),

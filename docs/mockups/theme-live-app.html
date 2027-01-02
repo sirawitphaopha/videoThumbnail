@@ -278,7 +278,11 @@
     mpv_available: () => true,
     // หน้า OCR ซับรูป ใช้ภาพซับตัวอย่างชุดเดียวกับ sub_images
     ocr_paddle_langs: () => [["en", "English", 0], ["japan", "日本語 Japanese", 0], ["ch", "中文 Chinese", 0], ["th", "ไทย Thai", 0], ["korean", "한국어 Korean", 12.4], ["latin", "Latin", 8.1]].map(([code, name, mb]) => ({ code, name, mb, have: mb === 0 })),
-    ocr_tess_langs: () => [{ code: "eng", name: "English", have: "bundled" }, { code: "tha", name: "Thai", have: "bundled" }, { code: "jpn", name: "Japanese", have: "" }],
+    ocr_tess_langs: () => [
+      { code: "eng", name: "English", have: "bundled", edition: "best", packs: [{ edition: "best", size: 15400601 }, { edition: "standard", size: 23466654 }, { edition: "fast", size: 4113088 }] },
+      { code: "tha", name: "Thai", have: "bundled", edition: "best", packs: [{ edition: "best", size: 7614571 }, { edition: "standard", size: 1072519 }, { edition: "fast", size: 1072600 }] },
+      { code: "kor", name: "Korean", have: "", edition: null, packs: [{ edition: "best", size: 12528128 }, { edition: "standard", size: 15317715 }, { edition: "fast", size: 1677415 }] },
+    ],
     ocr_dbs: () => ({ nocr: ["Latin"], binary: ["Latin"], own: [] }),
     ocr_export_formats: () => [{ id: "srt", name: "SubRip", ext: ".srt" }, { id: "ass", name: "Advanced Sub Station Alpha", ext: ".ass" }, { id: "vtt", name: "WebVTT", ext: ".vtt" }],
     ocr_source: () => ({ kind: "pgs", items: OCR_SAMPLE.all().map(({ png, line, ...x }) => ({ ...x, forced: false, an: 2 })) }),

@@ -98,8 +98,8 @@ pub fn whole(src: &Path, made: &str, kind: ScoreKind) -> Score {
         every: 1,
         cwd: work.path(),
     };
-    let spots = score::measure(kind, &bout, &cx, &mut |_| {}).ok().unwrap();
-    Score::of(kind, &spots, vec![])
+    let seen = score::measure(kind, &bout, &cx, &mut |_| {}).ok().unwrap();
+    Score::of(kind, &seen.spots, vec![])
 }
 
 /// crf ที่เครื่องยนต์ปลอมของคิวหาได้ทุกเรื่อง

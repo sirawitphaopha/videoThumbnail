@@ -61,6 +61,18 @@ fn kanji_decides_who_it_is() {
     assert_eq!(l[1], act("Mihon Hanako", "見本華子"));
 }
 
+/// เว็บส่งมาแต่ชื่อโรมัน ตรงกับคนที่แก้ไว้ซึ่งมีคันจิ ไม่เติมคันจิให้ อาจเป็นคนละคน (BUGS ข้อ 1528)
+#[test]
+fn a_roman_name_alone_never_gets_someone_elses_kanji() {
+    let mut t = vec![];
+    let new = named("Mihon Hanako", "見本花子", "みほんはなこ");
+    remember(&mut t, &named("Mihon Hana", "見本花子", ""), &new);
+    let web = [act("Mihon Hanako", ""), act("Mihon Hana", "")];
+    let mut l = web.to_vec();
+    assert!(!apply(&mut l, &t));
+    assert_eq!(l, web);
+}
+
 /// ช่องที่เว้นว่างไม่ลบของเดิม · ช่องชื่อที่เก็บเป็นคันจิยังเป็นคันจิ
 #[test]
 fn blank_fields_keep_what_was_there() {

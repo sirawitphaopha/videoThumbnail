@@ -63,7 +63,7 @@ impl Trial {
             every,
             cwd: self.cwd(),
         };
-        let spots = score::measure(kind, &bout, cx, on)?;
+        let spots = score::measure(kind, &bout, cx, on)?.spots;
         let mut notes = self.reference.notes.clone();
         notes.extend_from_slice(&level.notes);
         notes.extend(score::kind_note(kind, &level));

@@ -69,7 +69,7 @@ pub(crate) fn produce(
     // ไฟล์แนบของหนังที่เก็บไว้ · ปกช่องที่ใส่ใหม่หรือเอาออก ไม่เก็บ · ไฟล์แนบอื่น (ฟอนต์ของซับ ASS) เก็บทั้งหมด
     let kept_atts = kept_attachments(req, &movie_atts, &covers, notes);
     // ไฟล์แนบของไฟล์ที่เพิ่ม (เช่น MKS ที่มีฟอนต์ของซับ) เก็บเฉพาะที่ไม่ใช่รูปปก
-    let (other_atts, other_names) = other_attachments(tools, req, &tracks);
+    let (other_atts, other_names) = other_attachments(tools, req, &tracks, &kept_atts);
 
     // ฟอนต์ของซับ ASS ที่เลือกฝัง · MP4 ใส่ไม่ได้
     let fonts: Vec<NewCover> = if mp4 {

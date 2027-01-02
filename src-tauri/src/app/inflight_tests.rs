@@ -249,3 +249,22 @@ fn an_old_file_the_bin_refuses_is_not_deleted() {
         .any(|f| std::fs::read(f.path()).unwrap() == "รุ่นนี้".as_bytes());
     assert!(kept);
 }
+
+/// รอให้เนื้อลงดิสก์ก่อนบอกว่าพร้อม · ไฟล์ที่โปรแกรมอื่นจับอยู่ไม่ใช่ไฟล์เสีย งานไปต่อได้ เนื้อไม่เปลี่ยน (BUGS ข้อ 1532)
+#[test]
+fn waiting_for_the_disk_never_harms_the_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = tmpdir("disk");
+    let file = d.join("a.partial");
+    std::fs::write(&file, b"whole").unwrap();
+    assert_eq!(on_disk(&file), Ok(()));
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&file)
+        .unwrap();
+    assert_eq!(on_disk(&file), Ok(()));
+    drop(held);
+    assert_eq!(std::fs::read(&file).unwrap(), b"whole");
+    let _ = std::fs::remove_dir_all(&d);
+}

@@ -46,9 +46,8 @@ pub fn ass_to_srt_text(text: &str) -> String {
     let mut drawing = false;
     let mut rest = text;
     while !rest.is_empty() {
-        if let Some(stripped) = rest.strip_prefix('{') {
-            let close = stripped.find('}');
-            let block = &stripped[..close.unwrap_or(stripped.len())];
+        let block = rest.strip_prefix('{').and_then(|t| t.split_once('}'));
+        if let Some((block, after)) = block {
             for (name, val) in tags_of(block) {
                 if name == "p" {
                     drawing = val.parse::<i32>().unwrap_or(0) > 0;
@@ -68,12 +67,11 @@ pub fn ass_to_srt_text(text: &str) -> String {
                     st.1 = on;
                 }
             }
-            rest = match close {
-                Some(k) => &stripped[k + 1..],
-                None => "",
-            };
+            rest = after;
         } else {
-            let k = rest.find('{').unwrap_or(rest.len());
+            // ปีกกาที่ไม่มีตัวปิดเป็นข้อความธรรมดาแบบที่ libass วาด · เดิมข้อความตั้งแต่ตรงนั้นหายทั้งบรรทัด (BUGS ข้อ 1532)
+            let open = usize::from(rest.starts_with('{'));
+            let k = rest[open..].find('{').map_or(rest.len(), |k| k + open);
             if !drawing {
                 out.push_str(
                     &rest[..k]
@@ -91,6 +89,16 @@ pub fn ass_to_srt_text(text: &str) -> String {
         }
     }
     out
+}
+
+/// ข้อความที่เห็นบนจอจริง ไม่นับแท็กตัวหนา ตัวเอียง ขีดเส้นใต้ ขีดฆ่า ที่ ass_to_srt_text ใส่ให้
+fn bare(text: &str) -> String {
+    let tags = ['b', 'i', 's', 'u'].map(|c| [format!("<{c}>"), format!("</{c}>")]);
+    let plain = tags
+        .iter()
+        .flatten()
+        .fold(text.to_string(), |t, tag| t.replace(tag, ""));
+    plain.trim().into()
 }
 
 /// สี SRT (#RRGGBB ชื่อสีพื้นฐาน) เป็นสีแท็ก ASS &HBBGGRR&
@@ -271,12 +279,13 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
                 .filter(|e| {
                     let mut t = e.text.as_str();
                     let mut other = false;
-                    while let Some(k) = t.find('{') {
-                        let end = t[k..].find('}').map_or(t.len(), |x| k + x);
-                        other |= tags_of(&t[k + 1..end])
+                    while let Some((block, after)) =
+                        t.split_once('{').and_then(|(_, t)| t.split_once('}'))
+                    {
+                        other |= tags_of(block)
                             .iter()
                             .any(|(n, _)| !matches!(n.as_str(), "b" | "i" | "u" | "s"));
-                        t = &t[(end + 1).min(t.len())..];
+                        t = after;
                     }
                     other
                 })
@@ -301,20 +310,33 @@ pub fn to_srt(doc: &SubDoc) -> (SubDoc, Vec<Lost>) {
     }
     let mut keep: Vec<&Event> = ev.iter().filter(|e| !e.comment).collect();
     keep.sort_by_key(|e| e.start);
-    let events = keep
+    let mut kept: Vec<(&Event, String)> = keep
         .into_iter()
-        .enumerate()
-        .map(|(k, e)| Event {
-            id: k as u32 + 1,
-            start: e.start,
-            end: e.end,
-            text: if is_ass {
+        .map(|e| {
+            let text = if is_ass {
                 ass_to_srt_text(&e.text)
             } else if is_vtt {
                 vtt_tags::plain(&e.text).text
             } else {
                 e.text.clone()
-            },
+            };
+            (e, text)
+        })
+        .collect();
+    if is_ass {
+        // ป้ายที่เป็นรูปวาดไม่มีข้อความ เดิมได้บล็อกว่างในไฟล์ SRT หลายร้อยบล็อก (BUGS ข้อ 1532)
+        let all = kept.len();
+        kept.retain(|(_, text)| !bare(text).is_empty());
+        count("empty", all - kept.len());
+    }
+    let events = kept
+        .into_iter()
+        .enumerate()
+        .map(|(k, (e, text))| Event {
+            id: k as u32 + 1,
+            start: e.start,
+            end: e.end,
+            text,
             ..Default::default()
         })
         .collect();

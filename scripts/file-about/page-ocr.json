@@ -48,6 +48,13 @@
     ],
     "words": 497
   },
+  "src/pages/ocr/dlg/ModelsDialog.tsx": {
+    "say": [
+      "หน้าต่างตัวอ่านและชุดภาษา ดูว่ามีภาษาไหนแล้ว และโหลดเพิ่ม",
+      "Tesseract เลือกรุ่นของชุดภาษาก่อนโหลดได้"
+    ],
+    "words": 1132
+  },
   "src/pages/ocr/dlg/TrainFonts.tsx": {
     "say": [
       "เลือกฟอนต์ที่ใช้ฝึกตัวอ่าน OCR และผลหลังฝึก"
@@ -59,6 +66,12 @@
       "ของที่ใช้ร่วมในหน้าต่างส่งออก OCR ชนิดไฟล์ รหัสอักษร และผล"
     ],
     "words": 392
+  },
+  "src/pages/ocr/dlg/langNames.ts": {
+    "say": [
+      "ชื่อภาษาไทยของชุดภาษา OCR และชื่อรุ่นของชุดภาษา Tesseract"
+    ],
+    "words": 160
   },
   "src/pages/ocr/dlg/useExport.ts": {
     "say": [

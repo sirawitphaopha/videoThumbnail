@@ -70,6 +70,9 @@ fn every_track_keeps_its_language() {
     };
     let (japanese, thai) = (largest(1), largest(2));
     assert!(japanese < 64 && thai > 200, "ญี่ปุ่น {japanese} ไทย {thai}");
+    let tags = probe(Path::new(&made.path), "stream_tags=language");
+    let order = tags.find("jpn").zip(tags.find("tha"));
+    assert!(order.is_some_and(|(a, b)| a < b), "ป้ายภาษาหาย {tags}");
 }
 
 /// สามฉากจากสองไฟล์ ฉากหนึ่งใช้ซ้ำ เฟรมครบเรียงกัน ภาพห่างเท่ากันทุกเฟรม เสียงไม่ขาดที่รอยต่อ
@@ -148,4 +151,58 @@ fn nothing_is_made_when_it_cannot_join_or_is_stopped() {
     let made = make(&same, None, (&out, "รวม"), &cx, &|_| {});
     assert!(matches!(made, Err(Miss::Stopped)), "{made:?}");
     assert!(!out.exists());
+}
+
+/// ฟอนต์มาจากหนังทุกเรื่องในชุด ฟอนต์เดียวกันมาครั้งเดียว ปกยังเป็นปก (BUGS ข้อ 1532)
+#[test]
+fn fonts_come_from_every_film() {
+    let room = TempDir::new("scene-join-fonts");
+    let dir = room.path();
+    let film = |name: &str, fonts: [&str; 2]| {
+        let plain = with_sound(dir, &format!("เปล่า-{name}"), "flac");
+        let out = dir.join(name);
+        // ffmpeg เก็บที่อยู่เต็มเป็นชื่อฟอนต์ ฟอนต์เดียวกันของสองเรื่องจึงได้ชื่อคนละโฟลเดอร์แบบของจริง
+        let room = dir.join(format!("ฟอนต์-{name}"));
+        std::fs::create_dir(&room).unwrap();
+        for font in fonts {
+            std::fs::write(room.join(font), font.repeat(400)).unwrap();
+        }
+        let attach: String = (0..)
+            .zip(fonts)
+            .map(|(n, f)| {
+                let f = room.join(f);
+                format!(
+                    " -attach {} -metadata:s:t:{n} mimetype=font/ttf",
+                    f.display()
+                )
+            })
+            .collect();
+        ffmpeg(
+            &format!("-i {} -map 0 -c copy{attach}", plain.display()),
+            &out,
+        );
+        out
+    };
+    let (a, b) = (
+        film("ก.mkv", ["one.ttf", "both.ttf"]),
+        film("ข.mkv", ["both.ttf", "two.ttf"]),
+    );
+    let shots = [shot("a", &a, 1.0, 1.5), shot("b", &b, 1.0, 1.5)];
+    let (cover, out) = (dir.join("ปก.jpg"), dir.join("ออก"));
+    ffmpeg("-f lavfi -i color=red:s=32x48 -frames:v 1", &cover);
+    let tools = tools();
+    let made = make(
+        &shots,
+        Some(&cover),
+        (&out, "รวม"),
+        &ctx(&tools, dir),
+        &|_| {},
+    )
+    .unwrap();
+    let held = crate::app::streams::mkv_attachments(&tools, Path::new(&made.path)).unwrap();
+    let names: Vec<&str> = held
+        .iter()
+        .map(|a| crate::app::streams::attached_name(&a.0))
+        .collect();
+    assert_eq!(names, ["one.ttf", "both.ttf", "two.ttf", "cover.jpg"]);
 }

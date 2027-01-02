@@ -14,7 +14,7 @@ fn reads_heads_pictures_fonts_and_chapters() {
               "tags": { "filename": "cover_land.jpg" } },
             { "index": 3, "codec_type": "video", "codec_name": "png", "disposition": { "attached_pic": 1 } },
             { "index": 4, "codec_type": "video", "codec_name": "bmp", "disposition": { "attached_pic": 1 } },
-            { "index": 5, "codec_type": "attachment", "extradata_hash": "MD5:bb" },
+            { "index": 5, "codec_type": "attachment", "extradata_hash": "MD5:bb", "tags": { "filename": "Sarabun.TTF" } },
         ],
         "chapters": [
             { "start_time": "1.500000", "end_time": "11.500000", "tags": { "title": "เปิดเรื่อง" } },
@@ -23,7 +23,11 @@ fn reads_heads_pictures_fonts_and_chapters() {
     }));
     assert_eq!(parts.heads.get(&0).map(String::as_str), Some("MD5:aa"));
     assert!(!parts.heads.contains_key(&1));
-    assert_eq!(parts.fonts, 1);
+    let font = Font {
+        stream: 5,
+        print: "sarabun.ttf MD5:bb".into(),
+    };
+    assert_eq!(parts.fonts, [font]);
     let names: Vec<_> = parts
         .pictures
         .iter()

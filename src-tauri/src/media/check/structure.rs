@@ -211,7 +211,11 @@ fn boxes(f: &mut File, size: u64) -> std::io::Result<Structure> {
     })
 }
 
+/// ท้ายไฟล์ AVI มีของที่โปรแกรมอื่นเติมไว้ได้เท่านี้ไบต์ เกินนี้คือเนื้อหนังที่หัวไฟล์ไม่ได้นับ
+const AVI_TAIL: u64 = 16 * 1024;
+
 /// AVI · ก้อน RIFF ต่อกัน (ก้อนแรก AVI ก้อนต่อไป AVIX สำหรับไฟล์ใหญ่) ก้อนไหนยาวเลยท้ายไฟล์ = ขาดท้าย
+/// โปรแกรมอัดเขียนขนาดจริงตอนปิดไฟล์ ดับกลางทางขนาดยังเป็นศูนย์ บอกไม่ได้ว่าครบไหม · เดิมขึ้นว่าโครงไฟล์ครบ (BUGS ข้อ 1532)
 fn riff(f: &mut File, size: u64) -> std::io::Result<Structure> {
     let (mut pos, mut first) = (0u64, true);
     while pos + 12 <= size {
@@ -230,6 +234,9 @@ fn riff(f: &mut File, size: u64) -> std::io::Result<Structure> {
             return Ok(Structure::Broken("หัวไฟล์ไม่ใช่แบบ AVI".into()));
         }
         let len = u32::from_le_bytes([h[4], h[5], h[6], h[7]]) as u64;
+        if len == 0 {
+            return Ok(Structure::Unknown(UNKNOWN_SIZE));
+        }
         let end = pos + 8 + len + (len & 1);
         // ก้อนสุดท้ายยาวคี่ บางโปรแกรมไม่เติมไบต์ปิดท้าย ไม่นับว่าขาด
         if end > size && !(len & 1 == 1 && end == size + 1) {
@@ -240,6 +247,8 @@ fn riff(f: &mut File, size: u64) -> std::io::Result<Structure> {
     }
     Ok(if first {
         Structure::Broken("ไฟล์สั้นผิดปกติ".into())
+    } else if size.saturating_sub(pos) > AVI_TAIL {
+        Structure::Unknown(UNKNOWN_SIZE)
     } else {
         Structure::Complete
     })

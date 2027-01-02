@@ -759,6 +759,16 @@ fn structure_edge_cases() {
     let mut cut = [riff(b"AVI ", 8), riff(b"AVIX", 8)].concat();
     cut.truncate(cut.len() - 3);
     assert!(matches!(one("cut.avi", cut), Ok(Structure::Truncated(_))));
+    // โปรแกรมอัดดับก่อนเขียนขนาด และเนื้อที่หัวไฟล์ไม่ได้นับ บอกไม่ได้ว่าครบ · ป้ายเล็ก ๆ ต่อท้ายยังครบ (BUGS ข้อ 1532)
+    let mut open = riff(b"AVI ", 64 * 1024);
+    open[4..8].fill(0);
+    assert!(matches!(one("open.avi", open), Ok(Structure::Unknown(_))));
+    let more = |extra: usize| [riff(b"AVI ", 8), vec![0u8; extra]].concat();
+    assert!(matches!(
+        one("more.avi", more(64 * 1024)),
+        Ok(Structure::Unknown(_))
+    ));
+    assert!(matches!(one("tag.avi", more(128)), Ok(Structure::Complete)));
     let mut flv = b"FLV\x01\x05\0\0\0\x09".to_vec();
     flv.extend([0u8; 40]);
     flv.extend(7u32.to_be_bytes());
@@ -805,4 +815,26 @@ fn a_bad_film_stays_bad_after_the_program_edits_it() {
     let other = carried(Some(&bad), (1000, 99), &film).unwrap();
     assert!(!keep_deep_bad("bad", Some(&other), "quick", "ok", after));
     assert_eq!(carried(None, (1000, 50), &film), None);
+}
+
+/// AVI จริงที่ขนาดในหัวไฟล์ยังเป็นศูนย์แบบโปรแกรมอัดดับกลางทาง ตรวจแบบเร็วต้องไม่ขึ้นเขียว · ไฟล์เดียวกันที่ปิดเรียบร้อยยังเขียว (BUGS ข้อ 1532)
+#[test]
+fn an_avi_that_was_never_closed_is_not_called_complete() {
+    let dir = crate::app::testkit::TempDir::new("check-open-avi");
+    let whole = dir.path().join("ปิดแล้ว.avi");
+    crate::scene::testkit::ffmpeg("-f lavfi -i testsrc=s=320x240:d=4:r=25 -c:v mpeg4", &whole);
+    let verdict = |file: &Path| {
+        quick(file, None, false, &|_| {}, &|| false)
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(verdict(&whole).result, "ok");
+    let mut bytes = std::fs::read(&whole).unwrap();
+    bytes[4..8].fill(0);
+    bytes.truncate(bytes.len() * 2 / 3);
+    let open = dir.path().join("อัดค้าง.avi");
+    std::fs::write(&open, bytes).unwrap();
+    let told = verdict(&open);
+    assert_eq!(told.result, "partial", "{}", told.summary);
+    assert!(told.summary.contains("ตรวจละเอียด"), "{}", told.summary);
 }

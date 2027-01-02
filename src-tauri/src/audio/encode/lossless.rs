@@ -5,6 +5,13 @@
 use super::depth::Depth;
 use super::{EncodeSpec, Step, ff_head, ff_pipe_tail, fmt_num};
 
+/// บอกตัวเข้ารหัสของ ffmpeg ว่าเก็บกี่บิต ตรงกับที่ depth.rs ตัดสินและที่บอกบนจอ · names ชื่อรูปแบบ 16 บิตกับ 32 บิตของตัวนั้น
+/// ไม่บอกแล้วตัวเปลี่ยนอัตราสุ่มกับตัวลดช่องคงแบบ 16 บิตของต้นทาง จอบอก 24 บิตแต่ไฟล์ได้ 16 (BUGS ข้อ 1532)
+fn keep_bits(a: &mut Vec<String>, pipe: u32, [short, long]: [&str; 2]) {
+    let format = if pipe == 16 { short } else { long };
+    a.extend(["-sample_fmt".into(), format.into()]);
+}
+
 /// ขั้นตอน ส่งทางท่อไหม คำอธิบายใต้คำสั่ง · ชนิดที่ไม่ใช่แบบไม่เสียคุณภาพคืน None ให้ build ทำต่อ
 pub(super) fn steps(
     spec: &EncodeSpec,
@@ -75,9 +82,7 @@ pub(super) fn steps(
             if block >= 16.0 {
                 ff.extend(["-frame_size".into(), fmt_num(block)]);
             }
-            if pcm16 {
-                ff.extend(["-sample_fmt".into(), "s16".into()]);
-            }
+            keep_bits(&mut ff, pipe, ["s16", "s32"]);
             ff.extend(["-n".into(), out.into()]);
             (
                 vec![Step {
@@ -122,9 +127,7 @@ pub(super) fn steps(
             if spec.s("speed", "Normal") == "Fast" {
                 ff.extend(["-compression_level".into(), "1".into()]);
             }
-            if pcm16 {
-                ff.extend(["-sample_fmt".into(), "s16p".into()]);
-            }
+            keep_bits(&mut ff, pipe, ["s16p", "s32p"]);
             ff.extend(["-n".into(), out.into()]);
             (
                 vec![Step {
@@ -199,8 +202,13 @@ fn steps_more(
                 "-compression_level".into(),
                 cl.to_string(),
             ]);
-            if pcm16 {
-                ff.extend(["-sample_fmt".into(), "s16p".into()]);
+            // ต้นทางเกิน 16 บิตให้ ffmpeg เลือกตามต้นทางเอง ตัวนี้เก็บ 32 บิตกับ float ได้ (depth.rs)
+            if pcm16 || depth.src16 {
+                keep_bits(&mut ff, pipe, ["s16p", "s32p"]);
+            }
+            if depth.src16 && !pcm16 {
+                // ไม่บอกแล้วเก็บครบ 32 บิต ไฟล์ใหญ่ขึ้นเปล่า ๆ
+                ff.extend(["-bits_per_raw_sample".into(), pipe.to_string()]);
             }
             ff.extend(["-n".into(), out.into()]);
             (

@@ -123,3 +123,25 @@ fn a_deleted_prefix_stays_deleted() {
     assert!(take_in(&mut map, &item, Told::FilmName).is_empty());
     assert_eq!(take_in(&mut map, &item, Told::R18), ["QQQ 55"]);
 }
+
+/// แกะรหัสทั้งคลังซ้ำโดยไม่มีอะไรใหม่ ไฟล์เลขค่ายกับไฟล์สำรองต้องไม่ถูกเขียน · มีของใหม่ถึงเขียน (AUDIT รอบ 1 ข้อ 40 · BUGS ข้อ 1532)
+#[test]
+fn nothing_new_writes_nothing() {
+    let dir = crate::app::testkit::TempDir::new("prefix-write");
+    let file = dir.path().join("prefix.json");
+    let learn = |label: &str, prefix: &str| {
+        let item = BTreeMap::from([(label.to_string(), prefix.to_string())]);
+        learn_at(&file, &item, Told::FilmName)
+    };
+    assert_eq!(learn("QQQ", "55"), ["QQQ 55"]);
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    let stamp = || std::fs::metadata(&file).unwrap().modified().unwrap();
+    let f = std::fs::File::options().write(true).open(&file).unwrap();
+    f.set_modified(old).unwrap();
+    drop(f);
+    assert!(learn("QQQ", "55").is_empty());
+    assert_eq!(stamp(), old, "ไม่มีอะไรใหม่ต้องไม่เขียน");
+    assert!(!file.with_extension("json.bak").exists());
+    assert_eq!(learn("WWW", "66"), ["WWW 66"]);
+    assert_ne!(stamp(), old);
+}

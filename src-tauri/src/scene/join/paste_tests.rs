@@ -73,3 +73,24 @@ fn a_joined_file_whose_second_scene_is_silent_is_refused() {
         }
     }
 }
+
+/// เปิดชิ้นหรือไฟล์รวมไม่ได้คือตรวจเสียงไม่ได้ ต้องบอก ไม่ใช่ผ่าน · เดิม ffprobe ตอบก้อนว่าง นับว่าไม่มีแทร็กให้ตรวจ (BUGS ข้อ 1532)
+#[test]
+fn sound_that_cannot_be_read_is_not_passed() {
+    let room = TempDir::new("scene-paste-unread");
+    let good = room.path().join("ดี.mkv");
+    ffmpeg("-f lavfi -i sine=d=3 -c:a flac", &good);
+    let bad = room.path().join("เสีย.mkv");
+    std::fs::write(&bad, [7u8; 4096]).unwrap();
+    let piece = |file: &PathBuf| Piece {
+        file: file.clone(),
+        seconds: 3.0,
+    };
+    for (second, made) in [(&bad, &good), (&good, &bad)] {
+        let said = check_sound(&tools(), &[piece(&good), piece(second)], made);
+        let Err(Miss::Broken(why)) = said else {
+            panic!("ปล่อยทั้งที่เปิดไฟล์ไม่ได้");
+        };
+        assert!(why.contains("ถอดเสียงมาตรวจไม่ได้"), "{why}");
+    }
+}

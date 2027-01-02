@@ -6,7 +6,7 @@ use super::*;
 use crate::app::lock::LockExt;
 use crate::app::mux_log::original_after;
 use crate::app::precheck::{
-    SourceCheck, movie_size, must_be_free, must_have_space, must_read_to_end,
+    SourceCheck, movie_seen, must_be_free, must_be_unchanged, must_have_space, must_read_to_end,
 };
 
 // ---------------------------------------------------------------- ใส่โปสเตอร์
@@ -105,7 +105,7 @@ pub(crate) fn apply(
     if let Some(p) = chosen_problem(&poster, req.chosen_sha.as_deref(), &untouched) {
         return Err(p);
     }
-    let src_size = movie_size(&src)?;
+    let seen = movie_seen(&src)?;
     let mode = mode_of(&req.output, &src);
 
     // ไฟล์ถูกเปิดอยู่ · แก้ในไฟล์เดิม (cover) ต้องเช็กก่อนเสมอ · ห่อเป็น MKV ใหม่ก็เช็ก เพราะตอนจบต้องย้ายไฟล์เดิม
@@ -135,7 +135,7 @@ pub(crate) fn apply(
     let mut tracked: Option<crate::app::inflight::Tracked> = None;
     must_have_space(
         &dir,
-        space_need(mode, src_size, poster.len() as u64),
+        space_need(mode, seen.size, poster.len() as u64),
         &untouched,
     )?;
 
@@ -228,8 +228,12 @@ pub(crate) fn apply(
     let mut original = "none".to_string();
     let mut original_to = None;
     if mode != "cover" {
+        must_be_unchanged(&src, seen, &partial)?;
         if let Some(t) = &tracked {
-            t.ready().map_err(|e| fail("other", e, vec![]))?;
+            t.ready().map_err(|e| {
+                let _ = std::fs::remove_file(&partial);
+                fail("other", e, vec![untouched.clone()])
+            })?;
         }
         (original, original_to) = finish_output(
             app,

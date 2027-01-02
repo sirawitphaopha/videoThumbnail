@@ -7,12 +7,12 @@ use std::cell::RefCell;
 fn missing_movie_is_reported() {
     let d = TempDir::new("pre");
     assert_eq!(
-        movie_size(&d.path().join("ไม่มี.mkv")).unwrap_err().title,
+        movie_seen(&d.path().join("ไม่มี.mkv")).err().unwrap().title,
         "หาไฟล์หนังไม่เจอ"
     );
     let f = d.path().join("a.mkv");
     std::fs::write(&f, b"12345").unwrap();
-    assert_eq!(movie_size(&f).unwrap(), 5);
+    assert_eq!(movie_seen(&f).ok().unwrap().size, 5);
 }
 
 #[test]
@@ -83,4 +83,25 @@ fn stop_is_cancelled_not_damaged() {
         check(&movie(d.path(), "ดี.mkv"), true).0.unwrap_err().kind,
         "cancelled"
     );
+}
+
+/// แก้ไฟล์หนังระหว่างทำ ไฟล์ใหม่ใช้ไม่ได้ ลบทิ้งแล้วบอก หนังไม่ถูกแตะ · ไม่มีใครแก้ไปต่อได้ (BUGS ข้อ 1532)
+#[test]
+fn a_movie_edited_meanwhile_is_not_replaced() {
+    let d = TempDir::new("pre-edited");
+    let (film, partial) = (d.path().join("a.mkv"), d.path().join("a.mkv.partial"));
+    std::fs::write(&film, b"12345").unwrap();
+    std::fs::write(&partial, b"new").unwrap();
+    let seen = movie_seen(&film).ok().unwrap();
+    // เปิดอ่านอย่างเดียวไม่ใช่การแก้
+    let _ = std::fs::read(&film).unwrap();
+    assert!(must_be_unchanged(&film, seen, &partial).is_ok() && partial.exists());
+    // ปกใหม่ขนาดเท่าเดิม ต่างแค่เวลาแก้
+    let later = std::time::SystemTime::now() + Duration::from_secs(5);
+    let f = std::fs::File::options().write(true).open(&film).unwrap();
+    f.set_modified(later).unwrap();
+    drop(f);
+    let told = must_be_unchanged(&film, seen, &partial).err().unwrap();
+    assert!(told.title.contains("ถูกแก้ระหว่างทำ") && told.detail[0].contains("กดทำอีกครั้ง"));
+    assert!(!partial.exists() && std::fs::read(&film).unwrap() == b"12345");
 }

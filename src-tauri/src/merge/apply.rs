@@ -4,7 +4,9 @@ use super::precheck::{Space, movie_path, mp4_ready, target_of, target_ready, tra
 use super::*;
 use crate::app::lock::LockExt;
 use crate::app::outfile::finish_output;
-use crate::app::precheck::{SourceCheck, movie_size, must_be_free, must_read_to_end};
+use crate::app::precheck::{
+    SourceCheck, movie_seen, must_be_free, must_be_unchanged, must_read_to_end,
+};
 
 pub(super) fn apply(
     app: &AppHandle,
@@ -46,7 +48,7 @@ pub(super) fn apply(
         .unwrap_or_default();
     let untouched = format!("ไฟล์เดิม {src_name} ไม่ถูกแตะ");
     let dir = src.parent().map(Path::to_path_buf).unwrap_or_default();
-    let src_size = movie_size(&src)?;
+    let seen = movie_seen(&src)?;
     tracks_ready(req, &untouched)?;
     must_be_free(&src, &untouched)?;
     if req.output == "mp4" {
@@ -63,7 +65,7 @@ pub(super) fn apply(
         .values()
         .map(|c| c.0.len() as u64)
         .sum();
-    let need = Space::of(req, src_size, covers);
+    let need = Space::of(req, seen.size, covers);
     need.ready(&dir, work.parent().unwrap_or(&work), &untouched)?;
     // ตรวจไฟล์ต้นทางก่อน · อ่านทุกแพ็กเก็ตโดยไม่ถอดภาพ (แบบหน้าใส่โปสเตอร์)
     if req.check_source {
@@ -110,10 +112,12 @@ pub(super) fn apply(
     // จากนี้ไฟล์เดิมจะถูกย้าย หยุดไม่ได้แล้ว บอกหน้าจอก่อนแตะไฟล์เดิม (AUDIT ข้อ 14)
     // เดิมปุ่มหยุดยังอยู่จนจบ กล่องยืนยันบอกว่าไฟล์เดิมไม่ถูกแตะ ทั้งที่ไฟล์เดิมย้ายไปแล้วและงานไม่หยุด
     emit_final("กำลังย้ายไฟล์ใหม่เข้าที่", 100.0);
+    must_be_unchanged(&src, seen, &partial)?;
     // เช็กซ้ำก่อนย้ายไฟล์เดิม · ระหว่างรวมผู้ใช้อาจเปิดหนังเรื่องนี้ดู
-    tracked
-        .ready()
-        .map_err(|e| fail("other", e, vec![untouched.clone()]))?;
+    tracked.ready().map_err(|e| {
+        let _ = std::fs::remove_file(&partial);
+        fail("other", e, vec![untouched.clone()])
+    })?;
     let (original, original_to) = finish_output(
         app,
         &src,
