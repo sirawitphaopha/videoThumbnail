@@ -3,9 +3,9 @@
 
 use super::JavMeta;
 use super::fetch_html::{
-    attr_value, between, extract_anchors, not_a_film, push_actress, strip_tags,
+    attr_value, between, extract_anchors, full_url, not_a_film, push_actress, strip_tags,
 };
-use super::fields::{minutes_of, without_code};
+use super::fields::{minutes_of, real_date, without_code};
 
 /// แกะหน้าข้อมูลหนังของ JavBus (`https://www.javbus.com/{CODE}`) เป็น `JavMeta`
 pub fn parse_javbus_detail(html: &str, movie_id: &str) -> Result<JavMeta, String> {
@@ -22,15 +22,7 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str) -> Result<JavMeta, String
             attr_value(&html[start..end], "href")
         })
         // //cdn... เติมแค่ https: ไม่ต่อชื่อเว็บซ้ำ (Gemini ชี้ BUGS ข้อ 555)
-        .map(|u| {
-            if u.starts_with("//") {
-                format!("https:{u}")
-            } else if u.starts_with('/') {
-                format!("https://www.javbus.com{u}")
-            } else {
-                u
-            }
-        })
+        .map(|u| full_url("https://www.javbus.com", &u))
         .unwrap_or_default();
 
     let mut release_date = String::new();
@@ -78,7 +70,7 @@ pub fn parse_javbus_detail(html: &str, movie_id: &str) -> Result<JavMeta, String
             // JavBus บอกความยาวเป็น 120分鐘 (AUDIT-2026-12-12 ข้อ 70)
             set(&mut runtime, minutes_of(&value(&txt)));
         } else if txt.contains("發行日期:") || txt.contains("Release Date:") {
-            set(&mut release_date, value(&txt).chars().take(10).collect());
+            set(&mut release_date, real_date(&value(&txt)));
         } else if txt.contains("導演:") || txt.contains("Director:") {
             set(
                 &mut director,

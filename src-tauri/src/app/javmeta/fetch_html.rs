@@ -1,9 +1,8 @@
 //! ตัวแกะ HTML สำหรับแหล่งข้อมูลเสริม (JavDB และ MGStage) โดยไม่เพิ่ม crate
 //! ใช้ร่วมกับ fetch.rs · ห้ามใช้ unsafe / unwrap / expect
 
-use crate::app::xml::unescape;
-
-use super::fields::{minutes_of, rating10};
+use super::entity;
+use super::fields::{minutes_of, rating10, real_date};
 use super::{Actress, JavMeta};
 
 // ตัวแกะหน้า JavLibrary แยกไป fetch_javlibrary.rs 12 ธ.ค. 2569 ตอนเพิ่มชื่ออื่นของนักแสดง (BUGS ข้อ 395 ไฟล์นี้เกิน 450 บรรทัด)
@@ -11,22 +10,49 @@ pub use super::fetch_javlibrary::{parse_javlibrary_detail, parse_javlibrary_sear
 // ตัวแกะหน้า MGStage แยกไป fetch_mgstage.rs ตอนจัดบรรทัดทั้งโปรเจกต์ (BUGS ข้อ 977.1 ไฟล์นี้เกิน 450 บรรทัด)
 pub use super::fetch_mgstage::parse_mgstage_detail;
 
-pub(super) fn strip_tags(s: &str) -> String {
+/// ตัดแท็กออก `<br>` เป็นขึ้นบรรทัด
+fn without_tags(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    let mut in_tag = false;
+    let mut tag: Option<String> = None;
     for ch in s.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
+        match (&mut tag, ch) {
+            (_, '<') => tag = Some(String::new()),
+            (Some(name), '>') => {
+                let name = name.trim_end_matches('/').trim_end();
+                if name
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("br"))
+                {
+                    out.push('\n');
+                }
+                tag = None;
+            }
+            (Some(name), _) => name.push(ch),
+            (None, '>') => {}
+            (None, _) => out.push(ch),
         }
     }
-    clean_text(&out)
+    out
+}
+
+/// ข้อความบรรทัดเดียวในก้อน HTML · สองฝั่งของ `<br>` ไม่ติดกันเป็นคำเดียว (BUGS ข้อ 1534)
+pub(super) fn strip_tags(s: &str) -> String {
+    clean_text(&without_tags(s))
+}
+
+/// เรื่องย่อ ขึ้นบรรทัดตามที่เว็บเขียน · บรรทัดว่างตัดทิ้ง
+pub(super) fn story(s: &str) -> String {
+    without_tags(s)
+        .split('\n')
+        .map(clean_text)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub(super) fn clean_text(s: &str) -> String {
-    let dec = unescape(s).replace("&nbsp;", " ").replace('\u{a0}', " ");
+    let dec = entity::plain(s).replace('\u{a0}', " ");
     dec.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -61,13 +87,14 @@ pub(super) fn value_span(block: &str) -> Option<&str> {
     Some(&rest[..rest.rfind("</span>")?])
 }
 
-/// วันที่แบบ ปปปป-ดด-วว จากข้อความ ทับเปลี่ยนเป็นขีด · ไม่ขึ้นต้นด้วยปีสี่หลักได้ค่าว่าง (----/--/-- N/A)
-pub(super) fn real_date(s: &str) -> String {
-    let d: String = s.trim().replace('/', "-").chars().take(10).collect();
-    if d.len() >= 4 && d.as_bytes()[..4].iter().all(u8::is_ascii_digit) {
-        d
+/// ลิงก์เต็มของที่อยู่ที่เว็บเขียนไว้ · //โฮสต์ เติม https: · /ที่อยู่ ต่อท้ายชื่อเว็บ site เช่น `https://www.javbus.com`
+pub(super) fn full_url(site: &str, u: &str) -> String {
+    if u.starts_with("//") {
+        format!("https:{u}")
+    } else if u.starts_with('/') {
+        format!("{site}{u}")
     } else {
-        String::new()
+        u.to_string()
     }
 }
 
@@ -103,6 +130,11 @@ pub(super) fn extract_anchors(html: &str, only_class: Option<&str>) -> Vec<Strin
         rest = &body_start[close + 4..];
     }
     out
+}
+
+/// ข้อความในลิงก์ทุกตัวของก้อนนี้ ตัดซ้ำ
+pub(super) fn anchor_texts(block: &str) -> Vec<String> {
+    extract_anchors(block, None)
 }
 
 pub(super) fn norm_code(s: &str) -> String {
@@ -186,6 +218,7 @@ pub fn parse_javdb_detail(html: &str, movie_id: &str) -> Result<JavMeta, String>
                     attr_value(&rest[j..k], "src").filter(|u| !u.is_empty())
                 })
         })
+        .map(|u| full_url("https://javdb.com", &u))
         .unwrap_or_default();
 
     let mut code = String::new();
@@ -301,17 +334,22 @@ pub(super) fn push_actress(actresses: &mut Vec<Actress>, name: String) {
     if name.is_empty() || actresses.iter().any(|a| a.name == name) {
         return;
     }
-    // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน ไม่ใช่คันจิ (Gemini รอบสอง BUGS ข้อ 584.239)
-    let is_ascii = super::names_split::fold_macrons(&name).is_ascii();
-    actresses.push(Actress {
-        name: name.clone(),
-        romaji: if is_ascii {
-            name.clone()
-        } else {
-            String::new()
-        },
-        kanji: if is_ascii { String::new() } else { name },
-        aliases: vec![],
+    actresses.push(person(name, String::new()));
+}
+
+/// นักแสดงจากชื่อที่เว็บเขียน ใส่ช่องโรมันหรือช่องคันจิตามตัวอักษร · romaji ชื่อโรมันที่เว็บบอกแยกมา ไม่มีส่งค่าว่าง
+/// ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน ไม่ใช่คันจิ (Gemini รอบสอง BUGS ข้อ 584.239) · ทุกเว็บใช้ตัวนี้ (BUGS ข้อ 1534)
+pub(super) fn person(name: String, romaji: String) -> Actress {
+    let latin = super::names_split::fold_macrons(&name).is_ascii();
+    let (romaji, kanji) = if latin {
+        (name.clone(), String::new())
+    } else {
+        (romaji, name.clone())
+    };
+    Actress {
+        name,
+        romaji,
+        kanji,
         ..Default::default()
-    });
+    }
 }

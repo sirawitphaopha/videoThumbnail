@@ -129,6 +129,21 @@ pub(crate) fn migrate_movie(
     notes: &mut Vec<String>,
     edit: &mut EditMovie<'_>,
 ) -> Result<(bool, bool), String> {
+    let (bad_main, moved) = move_main(env, m, to, notes, edit)?;
+    let had_fresh = moved.is_some();
+    let now = moved.unwrap_or_else(|| m.linked.clone());
+    let (bad_copy, had_copies) = match_copies(env, m, &now, (to, want_copy), notes, edit)?;
+    Ok((bad_main || bad_copy, had_fresh || had_copies))
+}
+
+/// ย้ายที่เก็บแบบหลัก · คืนว่ามีช่องที่ย้ายไม่ได้ไหม กับปกทั้งหมดของเรื่องหลังย้าย (None เมื่อไม่มีช่องไหนย้าย)
+fn move_main(
+    env: &WriteEnv,
+    m: &Movie,
+    to: &str,
+    notes: &mut Vec<String>,
+    edit: &mut EditMovie<'_>,
+) -> Result<(bool, Option<Vec<LinkedCover>>), String> {
     let mut fresh = vec![];
     let mut bad = false;
     for c in m.linked.iter().filter(|c| c.store != to) {
@@ -235,22 +250,32 @@ pub(crate) fn migrate_movie(
             }
         }
     }
-    let had_fresh = !fresh.is_empty();
-    let mut now = m.linked.clone();
-    if had_fresh {
-        // จดคลังก่อน แล้วค่อยเอาไฟล์ของปกเก่าออก
-        let mut gone = vec![];
-        let mut fresh = Some(fresh);
-        let up =
-            edit(&mut |x: &mut Movie| gone = merge_covers(x, fresh.take().unwrap_or_default()))?;
-        for g in &gone {
-            if let Some(n) = remove_cover(g) {
-                notes.push(n);
-            }
-        }
-        now = up.map(|x| x.linked).unwrap_or_default();
+    if fresh.is_empty() {
+        return Ok((bad, None));
     }
-    // สำเนาในโปรแกรมของปกที่อยู่แบบหลักแล้ว เพิ่มหรือเอาออกให้ตรงกับที่ติ๊ก
+    // จดคลังก่อน แล้วค่อยเอาไฟล์ของปกเก่าออก
+    let mut gone = vec![];
+    let mut fresh = Some(fresh);
+    let up = edit(&mut |x: &mut Movie| gone = merge_covers(x, fresh.take().unwrap_or_default()))?;
+    for g in &gone {
+        if let Some(n) = remove_cover(g) {
+            notes.push(n);
+        }
+    }
+    Ok((bad, Some(up.map(|x| x.linked).unwrap_or_default())))
+}
+
+/// สำเนาในโปรแกรมของปกที่อยู่แบบหลักแล้ว เพิ่มหรือเอาออกให้ตรงกับที่ติ๊ก
+/// คืนว่ามีสำเนาที่ทำไม่ได้ไหม กับว่ามีอะไรเปลี่ยนไหม
+fn match_copies(
+    env: &WriteEnv,
+    m: &Movie,
+    now: &[LinkedCover],
+    (to, want_copy): (&str, bool),
+    notes: &mut Vec<String>,
+    edit: &mut EditMovie<'_>,
+) -> Result<(bool, bool), String> {
+    let mut bad = false;
     let mut copies: Vec<(String, Option<String>)> = vec![];
     for c in now
         .iter()
@@ -311,7 +336,7 @@ pub(crate) fn migrate_movie(
             }
         })?;
     }
-    Ok((bad, had_fresh || had_copies))
+    Ok((bad, had_copies))
 }
 
 /// ตัวแก้เรื่องในคลัง รับตัวแก้หนึ่งเรื่องแล้วคืนเรื่องที่แก้แล้ว (clippy type_complexity BUGS ข้อ 500.7)

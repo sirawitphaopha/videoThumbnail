@@ -20,8 +20,8 @@ use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::store::write_atomic;
 
-/// หน้าเว็บหลังคลายบีบใหญ่สุดที่ยอมอ่าน เกินคืนข้อผิดพลาด ไม่ตัดเงียบ
-const MAX_PAGE: u64 = 8_000_000;
+/// หน้าเว็บหลังคลายบีบใหญ่สุดที่ยอมเก็บและอ่าน เกินคืนข้อผิดพลาด ไม่ตัดเงียบ · เพดานเดียวกับตัวดึง
+const MAX_PAGE: u64 = super::fetch_net::PAGE_CAP;
 /// อ่านแล้วเขียนไฟล์ของเรื่องเดียวกันทีละงาน ตัวดึงกับหน้าต่างเว็บเก็บพร้อมกันได้
 static LOCK: Mutex<()> = Mutex::new(());
 
@@ -94,9 +94,13 @@ fn gunzip(raw: &[u8]) -> Result<Vec<u8>, String> {
         .read_to_end(&mut out)
         .map_err(|e| format!("คลายหน้าเว็บที่เก็บไว้ไม่ได้ {e}"))?;
     if out.len() as u64 > MAX_PAGE {
-        return Err(format!("หน้าเว็บที่เก็บไว้ใหญ่เกิน {MAX_PAGE} ไบต์"));
+        return Err(too_big());
     }
     Ok(out)
+}
+
+fn too_big() -> String {
+    format!("หน้าเว็บใหญ่เกิน {MAX_PAGE} ไบต์")
 }
 
 /// เว็บญี่ปุ่นบางเว็บ (DLgetchu Caribbeancom) ส่ง EUC-JP ที่เหลือเป็น UTF-8
@@ -130,6 +134,8 @@ fn now_ms() -> String {
 /// เก็บหน้าเว็บ คืนขนาดหลังบีบ
 fn put_page(dir: &Path, code: &str, site: &str, body: Body) -> Result<u64, String> {
     let gz = match body {
+        // เก็บได้แต่เปิดดูไม่ได้ ไม่เก็บตั้งแต่แรก (BUGS ข้อ 1534)
+        Body::Plain(b) if b.len() as u64 > MAX_PAGE => return Err(too_big()),
         Body::Plain(b) => gzip(&b).map_err(|e| format!("บีบหน้าเว็บไม่ได้ {e}"))?,
         // หน้าต่างเว็บส่งมาไม่ครบ คลายไม่ออก ไม่เก็บ
         Body::Gz(b) => gunzip(&b).map(|_| b)?,
@@ -184,6 +190,7 @@ pub(super) fn put(
 }
 
 /// เก็บผลดึงทั้งรอบ · เว็บที่ไม่ได้รอบนี้จดเหตุผลไว้ ของที่เคยได้จากเว็บนั้นไม่ลบ
+/// เว็บไหนเก็บไม่ได้ เว็บที่เหลือยังเก็บต่อ แล้วค่อยบอกเหตุแรก (BUGS ข้อ 1534)
 pub(super) fn put_round(
     dir: &Path,
     code: &str,
@@ -191,22 +198,25 @@ pub(super) fn put_round(
     mut pages: BTreeMap<String, Page>,
     asked: &[AskedSite],
 ) -> Result<(), String> {
+    let mut failed = None;
     for m in got {
         let page = pages
             .remove(&m.source)
             .map(|p| (p.url, Body::Plain(p.bytes)));
-        put(dir, code, m.clone(), page)?;
+        if let Err(e) = put(dir, code, m.clone(), page) {
+            failed.get_or_insert(e);
+        }
     }
     edit(dir, code, |book| {
         for a in asked.iter().filter(|a| !a.err.is_empty()) {
             book.errs.insert(a.site.clone(), a.err.clone());
         }
-    })
-    .map(|_| ())
+    })?;
+    failed.map_or(Ok(()), Err)
 }
 
 /// ทุกเรื่องที่เก็บไว้ เรียงตามชื่อไฟล์ · ไฟล์ที่อ่านไม่ได้ข้าม ตารางยังขึ้นเรื่องอื่น
-pub(super) fn list(dir: &Path) -> Vec<SiteBook> {
+fn list(dir: &Path) -> Vec<SiteBook> {
     let mut files: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()

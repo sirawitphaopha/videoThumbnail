@@ -28,7 +28,7 @@ pub(crate) fn images_from_vobsub(
         return Err("อ่านภาพในซับ VobSub ไม่ได้สักภาพ ไฟล์ .sub อาจไม่ตรงกับไฟล์ .idx".into());
     }
     let t1 = t0.elapsed();
-    let out = save_vob_shows(dir, &shows, None, None, &|f| on(85.0 + f * 15.0));
+    let out = save_vob_shows(dir, &shows, None, &|f| on(85.0 + f * 15.0));
     // เวลาของแต่ละช่วงไว้ไล่ข้อ 151 ตอนพี่กันลองกับไฟล์จริง (ขึ้นในบันทึกของโหมดพัฒนา)
     eprintln!(
         "[ซับรูป VobSub] {} ภาพ อ่าน {:?} เก็บภาพ {:?}",
@@ -47,7 +47,7 @@ const BROKEN: &str = "broken.txt";
 
 /// ซับที่ถอดไว้แล้วขาดไปกี่ภาพ · ไฟล์ขาดท้ายเดิมขึ้นเหมือนครบ (BUGS ข้อ 1526)
 pub fn broken_of(work: &Path, path: &Path, ff: u64) -> usize {
-    let dir = work.join(format!("subimg-v3-{}", cache_key(path, ff)));
+    let dir = picture_shelf::folder(work, &cache_key(path, ff));
     let said = std::fs::read_to_string(dir.join(BROKEN)).ok();
     said.and_then(|n| n.trim().parse().ok()).unwrap_or(0)
 }
@@ -55,13 +55,21 @@ pub fn broken_of(work: &Path, path: &Path, ff: u64) -> usize {
 /// จำนวนภาพต่อชุดที่เขียนลงดิสก์
 const AT_ONCE: usize = 64;
 
+/// ภาพที่วาดด้วยสีที่ผู้ใช้เลือก กับตำแหน่ง · ครอปแล้วว่างใช้ทั้งกรอบ
+fn tinted(
+    s: &crate::subtitle::vobsub::VobShow,
+    colors: [[u8; 4]; 4],
+) -> ((u32, u32), image::RgbaImage) {
+    let full = s.picture(Some(colors));
+    crop_ink(&full, s.at, s.canvas).unwrap_or((s.at, full))
+}
+
 /// เก็บภาพของ VobSub ทีละภาพเป็น c000001.png · ภาพที่ครอปด้วยสีจากจานสีแล้วว่างตัดทิ้ง (ลำดับภาพจึงตรงกันทุกครั้ง)
-/// custom สีสี่ช่องที่ผู้ใช้เลือก (พื้น ตัว เน้น 1 เน้น 2) วาดใหม่จากข้อมูลดิบ ครอปแล้วว่างใช้ทั้งกรอบ · only เก็บเฉพาะภาพลำดับนั้น ไม่เขียนไฟล์
+/// custom สีสี่ช่องที่ผู้ใช้เลือก (พื้น ตัว เน้น 1 เน้น 2) วาดใหม่จากข้อมูลดิบ ครอปแล้วว่างใช้ทั้งกรอบ
 pub(crate) fn save_vob_shows(
     dir: &Path,
     shows: &[crate::subtitle::vobsub::VobShow],
     custom: Option<[[u8; 4]; 4]>,
-    only: Option<usize>,
     on: &dyn Fn(f64),
 ) -> Result<Vec<SubImg>, String> {
     let mut out = Vec::with_capacity(shows.len());
@@ -73,20 +81,11 @@ pub(crate) fn save_vob_shows(
             save_pngs(std::mem::take(&mut pics), &|_| {})?;
             on(k as f64 / shows.len() as f64);
         }
-        let Some((at0, img0)) = crop_ink(&s.picture(None), s.at, s.canvas) else {
+        let Some(plain) = crop_ink(&s.picture(None), s.at, s.canvas) else {
             continue;
         };
         n += 1;
-        if only.is_some_and(|k| k != n) {
-            continue;
-        }
-        let (at, img) = match custom {
-            Some(_) => {
-                let full = s.picture(custom);
-                crop_ink(&full, s.at, s.canvas).unwrap_or((s.at, full))
-            }
-            None => (at0, img0),
-        };
+        let (at, img) = custom.map_or(plain, |c| tinted(s, c));
         let f = dir.join(format!("c{n:06}.png"));
         let r = |v: f64| (v * 1000.0).round() / 1000.0;
         out.push(SubImg {
@@ -100,11 +99,7 @@ pub(crate) fn save_vob_shows(
             forced: s.forced,
             file: f.clone(),
         });
-        if only.is_some() {
-            img.save(&f).ok();
-        } else {
-            pics.push((f, img));
-        }
+        pics.push((f, img));
     }
     save_pngs(pics, &|_| {})?;
     on(1.0);
@@ -113,7 +108,7 @@ pub(crate) fn save_vob_shows(
 
 /// คู่ไฟล์ .idx .sub กับโฟลเดอร์ภาพของซับรูปที่เปิด · ไฟล์ .idx ที่เปิดตรงใช้คู่เดิม ซับในหนังใช้คู่ที่ดึงเก็บไว้ตอนถอดภาพ (ไม่ดึงจากหนังซ้ำ)
 fn vob_pair(work: &Path, path: &Path, ff: u64) -> Result<(PathBuf, PathBuf, PathBuf), String> {
-    let dir = work.join(format!("subimg-v3-{}", cache_key(path, ff)));
+    let dir = picture_shelf::folder(work, &cache_key(path, ff));
     let (i, s) = match (crate::subtitle::vobsub::pair_of(path), ff) {
         (Some(p), 0) => p,
         _ => (dir.join("track.idx"), dir.join("track.sub")),
@@ -144,9 +139,9 @@ pub fn vobsub_recolor(
     let (i, s, dir) = vob_pair(work, path, ff)?;
     let shows = vob_shows(&i, &s)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let out = save_vob_shows(&dir, &shows, custom, None, &|_| {})?;
+    let out = save_vob_shows(&dir, &shows, custom, &|_| {})?;
     std::fs::write(
-        dir.join("index.json"),
+        dir.join(picture_shelf::INDEX),
         serde_json::to_string(&out).unwrap_or_default(),
     )
     .map_err(|e| e.to_string())?;
@@ -154,6 +149,7 @@ pub fn vobsub_recolor(
 }
 
 /// ภาพตัวอย่างลำดับ n ที่วาดด้วยสีที่เลือก ไม่เขียนทับรายการ · หน้าต่างสีของ VobSub
+/// ทำในหน่วยความจำ เดิมทุกคำขอเขียนไฟล์ชื่อเดียวกัน ลากสีเร็ว ๆ ได้ภาพของสีก่อนหน้า (BUGS ข้อ 1534)
 pub fn vobsub_preview(
     work: &Path,
     path: &Path,
@@ -163,13 +159,17 @@ pub fn vobsub_preview(
 ) -> Result<String, String> {
     let (i, s, _) = vob_pair(work, path, ff)?;
     let shows = vob_shows(&i, &s)?;
-    let tmp = work.join("vobcolor-preview");
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let v = save_vob_shows(&tmp, &shows, custom, Some(n.max(1)), &|_| {})?;
-    let f = v.first().ok_or("ไม่มีภาพลำดับนี้")?.file.clone();
-    let b = std::fs::read(&f).map_err(|e| e.to_string())?;
+    let (show, (_, plain)) = shows
+        .iter()
+        .filter_map(|s| Some((s, crop_ink(&s.picture(None), s.at, s.canvas)?)))
+        .nth(n.max(1) - 1)
+        .ok_or("ไม่มีภาพลำดับนี้")?;
+    let img = custom.map_or(plain, |c| tinted(show, c).1);
+    let mut png = std::io::Cursor::new(vec![]);
+    img.write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|e| format!("ทำภาพตัวอย่างไม่ได้ {e}"))?;
     Ok(format!(
         "data:image/png;base64,{}",
-        crate::audio::audiograph::b64(&b)
+        crate::audio::audiograph::b64(png.get_ref())
     ))
 }

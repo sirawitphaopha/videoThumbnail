@@ -85,9 +85,10 @@ fn libre_ask_retries_new_code_after_pending() {
     let pend = r#"{"err":"processing"}"#;
     let works = r#"{"works":[{"code":"ABC-001~2","preferred":true}]}"#;
     let r = script(vec![pend, pend, works, found]);
-    assert!(
-        r.is_ok() || r.as_ref().is_err_and(|e| !e.contains("ถามเกิน")),
-        "ต้องได้ถามรหัสใหม่หลังรอสองครั้ง {r:?}"
+    assert_eq!(
+        r.map(|m| m.title_orig).as_deref(),
+        Ok("T"),
+        "ต้องได้ถามรหัสใหม่หลังรอสองครั้ง"
     );
     let r = script(vec![pend, pend, pend]);
     assert!(r.is_err_and(|e| e.contains("ยังเตรียมข้อมูลไม่เสร็จ")));

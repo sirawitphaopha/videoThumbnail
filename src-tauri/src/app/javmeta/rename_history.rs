@@ -148,18 +148,34 @@ pub(crate) fn csv_line(cols: &[&str]) -> String {
 
 pub(crate) const LOG_HEAD: [&str; 5] = ["เวลา", "ชุด", "การกระทำ", "ชื่อเดิม", "ชื่อใหม่"];
 
-/// ต่อท้ายไฟล์บันทึก ไฟล์ใหม่ใส่ BOM กับหัวตาราง · เขียนไม่ได้ปล่อยผ่าน งานหลักต้องไม่ล้มเพราะบันทึก
+/// ต่อท้ายไฟล์บันทึก · เขียนไม่ได้ (เปิดค้างใน Excel) งานหลักไม่ล้ม แต่จดทุกคู่ลงบันทึกการใช้งานแทน เดิมรอบนั้นหายเงียบ (BUGS ข้อ 1534)
 pub(crate) fn append_log(path: &Path, rows: &[[String; 5]]) {
-    if rows.is_empty() {
+    let Err(e) = write_rows(path, rows) else {
         return;
+    };
+    let pairs: Vec<String> = rows
+        .iter()
+        .map(|[_, _, done, from, to]| format!("{done} {from} → {to}"))
+        .collect();
+    crate::app::actlog::note(
+        "จดลงตารางเปลี่ยนชื่อไม่ได้",
+        &format!("{e} · {}", pairs.join(" | ")),
+    );
+}
+
+/// ไฟล์ใหม่ใส่ BOM กับหัวตาราง
+fn write_rows(path: &Path, rows: &[[String; 5]]) -> std::io::Result<()> {
+    if rows.is_empty() {
+        return Ok(());
     }
     // สร้างโฟลเดอร์แม่ให้ · ไฟล์ว่าง 0 ไบต์ก็ใส่ BOM กับหัวตาราง (เดิมดูแค่ว่ามีไฟล์ไหม · Gemini ชี้ BUGS ข้อ 535)
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) else {
-        return;
-    };
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
     let fresh = f.metadata().is_ok_and(|m| m.len() == 0);
     let mut s = String::new();
     if fresh {
@@ -169,7 +185,7 @@ pub(crate) fn append_log(path: &Path, rows: &[[String; 5]]) {
     for r in rows {
         s.push_str(&csv_line(&[&r[0], &r[1], &r[2], &r[3], &r[4]]));
     }
-    let _ = f.write_all(s.as_bytes());
+    f.write_all(s.as_bytes())
 }
 
 fn load_all(app: &AppHandle) -> Result<(PathBuf, Vec<Batch>), String> {

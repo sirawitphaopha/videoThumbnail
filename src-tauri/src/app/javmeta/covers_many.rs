@@ -202,6 +202,17 @@ fn plan(
     out
 }
 
+/// ปกขึ้นชั้นแล้วแต่จดทะเบียนปกไม่ได้ ทุกรหัสกลับไปรอจับคู่พร้อมเหตุ
+/// หนังที่เปลี่ยนยังต้องส่งให้ชั้น เดิมชั้นไม่เปลี่ยนทั้งที่ปกลงแล้ว (BUGS ข้อ 1534)
+fn unkept(recs: &mut Vec<CoverRec>, why: &str) -> Vec<CoverFail> {
+    recs.drain(..)
+        .map(|r| CoverFail {
+            code: r.code,
+            why: format!("ปกขึ้นชั้นแล้ว แต่จดทะเบียนปกไม่ได้ {why}"),
+        })
+        .collect()
+}
+
 /// จับคู่ปกของทุกรหัส จดทะเบียนปกครั้งเดียว · คืนปกที่จับคู่แล้วกับหนังที่เปลี่ยน
 fn link_codes(
     app: &AppHandle,
@@ -248,14 +259,17 @@ fn link_codes(
         }
         recs.push(rec);
     }
-    edit_all(app, |all| {
+    let kept = edit_all(app, |all| {
         for r in &mut recs {
             let row = all.entry(r.code.clone()).or_insert_with(|| r.clone());
             mark_linked(row, r);
             r.clone_from(row);
         }
         !recs.is_empty()
-    })?;
+    });
+    if let Err(why) = kept {
+        failed.extend(unkept(&mut recs, &why));
+    }
     Ok((recs, changed))
 }
 

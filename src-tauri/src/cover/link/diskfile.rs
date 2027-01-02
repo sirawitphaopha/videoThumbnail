@@ -66,12 +66,24 @@ pub(super) fn write_thumb(
     Ok((out, w as f32 / h.max(1) as f32))
 }
 
+/// เขียนไฟล์ชั่วคราวให้เสร็จ · เขียนไม่จบ (ดิสก์เต็ม ไดรฟ์หลุด) ลบของที่ค้างทันที
+/// งานจบแล้วชื่อออกจากทะเบียน ตัวกวาดตอนเปิดครั้งหน้าไม่รู้จัก เดิมค้างข้างหนังเรื่องละไฟล์ กดซ้ำได้เพิ่มอีกชุด (BUGS ข้อ 1534)
+pub(super) fn fill(
+    temp: &Path,
+    write: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Result<(), String> {
+    write(temp).map_err(|e| {
+        let _ = fs::remove_file(temp);
+        crate::app::drives::write_failed("เขียนไฟล์รูปไม่ได้", temp, &e)
+    })
+}
+
 /// วางไบต์ลงไฟล์ใหม่แบบไม่มีจังหวะทับ · เขียนไฟล์ชั่วคราวข้าง ๆ แล้วย้ายแบบไม่แทนที่
-pub(super) fn write_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_new(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let temp = with_tail(target, &format!(".{}.partial", pi::unique()));
     // จดไว้ ไฟดับกลางทาง ตอนเปิดครั้งหน้าลบหรือย้ายเข้าชื่อจริง (BUGS ข้อ 162.4)
     let t = inflight::track(&temp, Some(target), inflight::Kind::Temp)?;
-    fs::write(&temp, bytes).map_err(|e| e.to_string())?;
+    fill(&temp, |f| fs::write(f, bytes))?;
     t.ready()?;
     if let Err(p) = crate::cover::rename::move_no_replace(&temp, target) {
         let _ = fs::remove_file(&temp);
@@ -93,7 +105,7 @@ pub(crate) fn old_name(target: &Path) -> PathBuf {
 pub(crate) fn replace_own(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let temp = with_tail(target, &format!(".{}.partial", pi::unique()));
     let t = inflight::track(&temp, Some(target), inflight::Kind::Temp)?;
-    fs::write(&temp, bytes).map_err(|e| e.to_string())?;
+    fill(&temp, |f| fs::write(f, bytes))?;
     t.ready()?;
     let old = old_name(target);
     // ปกรุ่นก่อนที่ย้ายหลบ ไฟดับก่อนไฟล์ใหม่เข้าที่ ตอนเปิดครั้งหน้าย้ายกลับ (BUGS ข้อ 162.4)
@@ -139,3 +151,7 @@ pub(crate) fn trash_own(f: &Path, sha: &Option<String>) -> Option<String> {
         )
     })
 }
+
+#[cfg(test)]
+#[path = "diskfile_tests.rs"]
+mod tests;

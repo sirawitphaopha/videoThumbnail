@@ -81,10 +81,23 @@ fn english_name_beside_the_japanese_one_links_the_studio() {
             studio_en: "Aozora Film".into(),
             ..Default::default()
         };
-        assert!(site_store::put(&dir, code, m, None).is_ok());
+        assert!(super::super::site_store::put(&dir, code, m, None).is_ok());
     }
     let all = studios(&dir);
     let s = find(&all, "青空フィルム");
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(s.en, "Aozora Film");
+}
+
+/// ไฟล์รวมกับหน้าเว็บที่เก็บไว้เปลี่ยน ไม่ใช่ข้อมูลเปลี่ยน ใช้รายชื่อเดิมได้ (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 101)
+#[test]
+fn only_film_files_ask_for_a_new_list() {
+    let t = crate::app::testkit::TempDir::new("studio-stamp");
+    std::fs::write(t.path().join("AAA-001.json"), "{}").unwrap();
+    let before = stamp(t.path());
+    std::fs::write(t.path().join("list.cache"), "x").unwrap();
+    std::fs::create_dir(t.path().join("pages")).unwrap();
+    assert_eq!(stamp(t.path()), before);
+    std::fs::write(t.path().join("AAA-002.json"), "{}").unwrap();
+    assert_ne!(stamp(t.path()), before);
 }

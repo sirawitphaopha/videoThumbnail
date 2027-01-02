@@ -173,3 +173,16 @@ fn pairs_are_noted_first_then_trimmed_to_what_happened() {
     add_pairs(&file, "1", "เวลา", &[pair("c")]).expect("จดได้");
     assert_eq!(read()[0].pairs, [pair("a"), pair("c")]);
 }
+
+/// ตารางเปิดค้างใน Excel เขียนต่อท้ายไม่ได้ ต้องรู้ว่าเขียนไม่ได้ ไม่ใช่เงียบ (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 114)
+#[test]
+fn a_table_held_by_excel_is_reported() {
+    let t = crate::app::testkit::TempDir::new("rename-csv");
+    let file = t.path().join("log.csv");
+    let row = ["t", "1", "เปลี่ยน", "a.mkv", "b.mkv"].map(String::from);
+    write_rows(&file, std::slice::from_ref(&row)).unwrap();
+    let grip = crate::app::testkit::hold_shut(&file);
+    assert!(write_rows(&file, std::slice::from_ref(&row)).is_err());
+    drop(grip);
+    assert_eq!(std::fs::read_to_string(&file).unwrap().lines().count(), 2);
+}

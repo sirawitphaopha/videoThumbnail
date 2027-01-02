@@ -34,7 +34,7 @@ impl Elem {
 }
 
 /// ถอดตัวหนี (&amp; &lt; &#10; &#xD; …) · ข้อความที่ถอดไม่ได้คืนตามเดิม
-pub fn unescape(s: &str) -> String {
+fn unescape(s: &str) -> String {
     quick_xml::escape::unescape(s).map_or_else(|_| s.to_string(), std::borrow::Cow::into_owned)
 }
 

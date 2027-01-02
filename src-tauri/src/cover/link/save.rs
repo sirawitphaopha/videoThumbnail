@@ -81,20 +81,23 @@ fn is_existing_art(movie: &Path, orient: &str, pick: &Pick, target: &Path, w: u3
         )
 }
 
+/// ไฟล์นี้เป็นช่องปกนอนไหม ดูท้ายชื่อไฟล์ ไม่ดูชื่อโฟลเดอร์
+pub(crate) fn names_wide(art: &Path) -> bool {
+    art.file_stem()
+        .is_some_and(|s| s.to_string_lossy().to_lowercase().ends_with("-landscape"))
+}
+
 /// ไฟล์ชื่อ -poster ที่เป็นรูปแนวนอน หรือ -landscape ที่เป็นแนวตั้ง · อ่านขนาดไม่ได้ถือว่าใช้ได้ ให้ตอนยืนยันตัดสิน
 pub(crate) fn wrong_way(art: &Path) -> bool {
-    let wide_name = art
-        .file_stem()
-        .is_some_and(|s| s.to_string_lossy().to_lowercase().ends_with("-landscape"));
     let (w, h) = header_size(art);
-    w > 0 && (w > h) != wide_name
+    w > 0 && (w > h) != names_wide(art)
 }
 
 /// ข้อความตอนชื่อไฟล์ปกชนกับไฟล์ที่โปรแกรมไม่ได้ทำ
 fn taken(target: &Path) -> CoverProblem {
     let name = target.file_name().unwrap_or_default().to_string_lossy();
     let why = if wrong_way(target) {
-        let (is, slot) = if name.to_lowercase().contains("-landscape.") {
+        let (is, slot) = if names_wide(target) {
             ("แนวตั้ง", "ปกนอน")
         } else {
             ("แนวนอน", "ปกตั้ง")

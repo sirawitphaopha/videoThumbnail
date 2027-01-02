@@ -109,3 +109,15 @@ fn ready_cover_is_used_only_while_it_matches() {
     std::fs::remove_file(&thumb).expect("ลบไฟล์เทส");
     assert!(got(&r).is_none(), "ภาพเล็กหายต้องทำใหม่");
 }
+
+/// ปกขึ้นชั้นแล้วแต่จดทะเบียนไม่ได้ ทุกรหัสบอกเหตุ ไม่ใช่ทั้งงานล้ม (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 112)
+#[test]
+fn covers_that_could_not_be_noted_are_named_one_by_one() {
+    let mut recs = vec![rec()];
+    let code = recs[0].code.clone();
+    let failed = unkept(&mut recs, "ไดรฟ์เต็ม");
+    assert!(recs.is_empty());
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].code, code);
+    assert!(failed[0].why.contains("ขึ้นชั้นแล้ว") && failed[0].why.contains("ไดรฟ์เต็ม"));
+}

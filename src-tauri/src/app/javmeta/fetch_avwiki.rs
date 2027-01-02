@@ -5,11 +5,13 @@
 //! เน็ตบ้านหาเว็บนี้ไม่เจอ ตัวโหลดของโปรแกรมสลับไปถาม DNS ของ Cloudflare ให้เอง · ห้ามใช้ unsafe / unwrap / expect
 
 use super::fetch_html::{between, strip_tags};
+use super::fields::real_date;
 use super::{Actress, JavMeta};
 
 /// ที่อยู่หน้าเรื่อง · รหัสตัวเล็ก
 pub fn avwiki_url(code: &str) -> String {
-    format!("https://av-wiki.net/{}/", code.trim().to_ascii_lowercase())
+    let code = super::fetch::url_part(&code.trim().to_ascii_lowercase());
+    format!("https://av-wiki.net/{code}/")
 }
 
 /// ค่าในช่อง <dt>ชื่อ</dt><dd>…</dd> ของตารางรายละเอียด (HTML ดิบของ dd)
@@ -91,8 +93,7 @@ pub fn parse_avwiki(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         .trim()
         .to_string();
     let release = dd(table, "配信開始日")
-        .map(strip_tags)
-        .filter(|d| d.len() == 10 && d.as_bytes().get(4) == Some(&b'-'))
+        .map(|d| real_date(&strip_tags(d)))
         .unwrap_or_default();
     let acts = dd(table, "AV女優名").map(actresses).unwrap_or_default();
     if acts.is_empty() && title.is_empty() {

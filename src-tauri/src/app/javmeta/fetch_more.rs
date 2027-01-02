@@ -247,8 +247,7 @@ pub(super) fn late_sources<'a>(
                         return Err(format!("AVEntertainment {}", site_rest::ASKS_HUMAN));
                     }
                     let mut why = vec![];
-                    // ผลค้นหายาวลองแค่ 5 ลิงก์แรก ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
-                    for pro in links.into_iter().take(5) {
+                    for pro in links {
                         match pace::call("AVEntertainment", || get(&format!("https://www.aventertainments.com/ppv/detail?pro={pro}&lang=2&v=1"), proxy)).and_then(|t| parse_ave(&t, movie_id, code, house)) {
                         Ok(m) => return Ok(m),
                         Err(e) => why.push(e),

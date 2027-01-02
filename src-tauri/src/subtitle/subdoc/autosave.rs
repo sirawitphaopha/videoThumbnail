@@ -167,28 +167,25 @@ pub(crate) fn autosave_capped(
 /// ตัดฉบับเก่า · ฉบับที่เพิ่งเขียนไม่ถูกตัดเสมอ นาฬิกาเครื่องถอยหลัง (ซิงก์เวลา) ลำดับของฉบับใหม่น้อยกว่าฉบับเก่า
 /// เดิมถูกลบทันทีหลังเขียนทั้งที่ตอบว่าบันทึกอัตโนมัติแล้ว (ผู้ช่วยตรวจทาน R11)
 fn prune(dir: &Path, item: &AutoItem, max_n: usize, max_bytes: u64) {
-    let rest: Vec<AutoItem> = list_autosaves(dir)
-        .into_iter()
-        .filter(|a| a.path != item.path)
-        .collect();
+    // ใหม่สุดก่อน อ่านรายการครั้งเดียว แต่ละฉบับต้องเปิดไฟล์
+    let mut rest = list_autosaves(dir);
+    rest.retain(|a| a.path != item.path);
     // ① ฉบับของไฟล์เดียวกันเกิน 10 ฉบับรวมฉบับใหม่ ตัดเก่าสุดออก
-    let same: Vec<&AutoItem> = rest
-        .iter()
-        .filter(|a| a.quota_key() == item.quota_key())
-        .collect();
-    let keep = keep_n();
-    if same.len() >= keep {
-        for old in &same[keep - 1..] {
-            remove(old);
+    let mut same = 1;
+    rest.retain(|a| {
+        if a.quota_key() != item.quota_key() {
+            return true;
         }
-    }
+        same += 1;
+        if same > keep_n() {
+            remove(a);
+        }
+        same <= keep_n()
+    });
     // ③ เพดานรวมทั้งโฟลเดอร์ นับฉบับใหม่ก่อน แล้วเก็บจากใหม่ไปเก่าจนเต็มเพดาน ที่เหลือลบ
     let mut count = 1;
     let mut total = bytes_of(item);
-    for a in list_autosaves(dir)
-        .into_iter()
-        .filter(|a| a.path != item.path)
-    {
+    for a in rest {
         let b = bytes_of(&a);
         if count + 1 > max_n || total + b > max_bytes {
             remove(&a);

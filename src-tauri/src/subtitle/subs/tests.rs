@@ -15,7 +15,7 @@ fn vobsub_open_timing() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let t2 = std::time::Instant::now();
-    let out = save_vob_shows(&dir, &shows, None, None, &|_| {}).unwrap();
+    let out = save_vob_shows(&dir, &shows, None, &|_| {}).unwrap();
     let t3 = t2.elapsed();
     eprintln!("ภาพ {} อ่าน {:?} ครอปและบันทึก {:?}", out.len(), t1, t3);
     let _ = std::fs::remove_dir_all(&dir);
@@ -108,10 +108,13 @@ fn vobsub_custom_colors() {
         images_with(&tools, &work, &idx, 0, &|_| {}).unwrap().len(),
         first.len()
     );
-    assert!(
-        vobsub_preview(&work, &idx, 0, 1, Some(red))
-            .unwrap()
-            .starts_with("data:image/png")
+    let shown = vobsub_preview(&work, &idx, 0, 1, Some(red)).unwrap();
+    let png = shown.strip_prefix("data:image/png;base64,").unwrap();
+    let png = crate::audio::audiograph::unb64(png).unwrap();
+    assert_eq!(
+        image::load_from_memory(&png).unwrap().to_rgba8(),
+        img,
+        "ภาพตัวอย่างต้องเป็นสีที่เลือก"
     );
     let back = vobsub_recolor(&work, &idx, 0, None).unwrap();
     assert_eq!(

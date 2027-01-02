@@ -136,3 +136,20 @@ fn a_held_file_is_not_replaced_by_its_old_copy() {
     let now = load::<BTreeMap<String, u32>>(&p).unwrap();
     assert_eq!((now.ok, now.data["A"], now.data.len()), (true, 2, 1));
 }
+
+/// ทิ้งเฉพาะไฟล์ที่เนื้อเสีย ไฟล์ดีที่โปรแกรมอื่นจับอยู่ต้องรอด (BUGS ข้อ 1534)
+#[test]
+fn only_a_broken_scratch_file_is_dropped() {
+    let d = dir("drop-broken");
+    let (file, held) = (d.join("a.json"), d.join("b.json"));
+    std::fs::write(&file, "{ พัง").unwrap();
+    std::fs::write(file.with_extension("json.bak"), "[1]").unwrap();
+    std::fs::write(&held, "[2]").unwrap();
+    drop_broken::<Vec<u32>>(&file);
+    assert!(!file.exists() && file.with_extension("json.bak").exists());
+    let grip = crate::app::testkit::hold_shut(&held);
+    drop_broken::<Vec<u32>>(&held);
+    drop(grip);
+    assert!(held.exists());
+    let _ = std::fs::remove_dir_all(&d);
+}

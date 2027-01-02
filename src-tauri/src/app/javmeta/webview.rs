@@ -237,19 +237,9 @@ pub async fn jav_web_grab(
                 .or_else(|| p.actress_aliases.get(raw.trim()))
                 .cloned()
                 .unwrap_or_default();
-            let name = raw.trim().to_string();
-            // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน (Gemini ชุดแรก BUGS ข้อ 588.2)
-            let is_ascii = super::names_split::fold_macrons(&name).is_ascii();
             Actress {
-                name: name.clone(),
-                romaji: if is_ascii {
-                    name.clone()
-                } else {
-                    String::new()
-                },
-                kanji: if is_ascii { String::new() } else { name },
                 aliases,
-                ..Default::default()
+                ..super::fetch_html::person(raw.trim().to_string(), String::new())
             }
         })
         .collect();

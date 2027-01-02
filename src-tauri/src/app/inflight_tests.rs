@@ -268,3 +268,48 @@ fn waiting_for_the_disk_never_harms_the_file() {
     assert_eq!(std::fs::read(&file).unwrap(), b"whole");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// โฟลเดอร์ของตัวแปลงซับภาพลบทั้งโฟลเดอร์ ไฟล์ข้างในชื่อตามซับของผู้ใช้ · ชื่อคล้ายกันแต่ไม่ใช่ของโปรแกรมไม่แตะ (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 41)
+#[test]
+fn a_half_made_subtitle_folder_goes_whole() {
+    let d = tmpdir("workshop");
+    let ours = d.join(".imgconv-12-3.partial");
+    std::fs::create_dir_all(ours.join("ซับ")).unwrap();
+    std::fs::write(ours.join("ซับ").join("ซับ_0001.png"), b"half").unwrap();
+    let theirs = d.join("งาน.imgconv-1.partial");
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("ของผู้ใช้.png"), b"x").unwrap();
+    sweep(&[e(&ours, None, Kind::Temp), e(&theirs, None, Kind::Temp)]);
+    assert!(!ours.exists());
+    assert!(theirs.join("ของผู้ใช้.png").exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// ทุกที่ที่ตั้งชื่อ .partial ข้างไฟล์ของผู้ใช้ต้องจดทะเบียน ไม่งั้นไฟดับแล้วค้างตลอดไป (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 41)
+#[test]
+fn every_partial_beside_a_user_file_is_in_the_ledger() {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = vec![];
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    let missed: Vec<_> = files
+        .iter()
+        .filter(|p| !p.to_string_lossy().ends_with("tests.rs"))
+        .filter(|p| {
+            let src = std::fs::read_to_string(p).unwrap();
+            src.contains("subdoc::partial_of(") && !src.contains("inflight::track(")
+        })
+        .collect();
+    assert!(missed.is_empty(), "{missed:?}");
+}

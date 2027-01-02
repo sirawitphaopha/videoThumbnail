@@ -18,7 +18,7 @@ fn dlgetchu_pick_and_detail() {
     assert_eq!(m.title_orig, "【GCOS-012】作品の題名");
     assert_eq!(m.release_date, "2023-05-01");
     assert_eq!(m.runtime, "65");
-    assert_eq!(m.plot, "説明一 説明二");
+    assert_eq!(m.plot, "説明一\n説明二");
     assert_eq!(m.studio, "サークル名");
     assert_eq!(m.tags, vec!["ジャンル一", "ジャンル二"]);
     assert_eq!(
@@ -42,4 +42,13 @@ fn dlgetchu_tighter_matching() {
     assert!(!contains_code("ABC-123", "ABC12"));
     assert_eq!(fw_minutes("3分の1 収録時間 １２０分"), "120");
     assert_eq!(fw_minutes("0分 収録 95分"), "95", "เลขใช้ไม่ได้ดูตัวถัดไป");
+}
+
+/// ป้ายลดราคาบนหน้าเขียนวันหมดเขตกับเวลาไว้ก่อน วันออกกับความยาวต้องมาจากช่องของมัน (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 104)
+#[test]
+fn a_sale_banner_is_not_the_release_day() {
+    let page = format!("<div>セール 2026/12/31 23時59分まで</div>{DLG}");
+    let m = parse_dlgetchu(&page, "m3", "GCOS-012").unwrap_or_default();
+    assert_eq!(m.release_date, "2023-05-01");
+    assert_eq!(m.runtime, "65");
 }

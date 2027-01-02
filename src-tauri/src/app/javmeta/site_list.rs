@@ -71,11 +71,18 @@ fn kept(text: &str) -> HashMap<&str, (Stamp, &str)> {
         .collect()
 }
 
-/// เนื้อของเรื่องหนึ่ง เรื่องย่อตัดออก ตารางไม่ใช้ · อ่านไม่ได้ได้ None ตารางยังขึ้นเรื่องอื่น
+/// เนื้อของเรื่องที่ไฟล์เสีย จำไว้ว่าอ่านแล้ว ไม่ขึ้นตาราง
+const TORN: &str = "";
+
+/// เนื้อของเรื่องหนึ่ง เรื่องย่อตัดออก ตารางไม่ใช้ · เนื้อเสียได้ TORN · เปิดไฟล์ไม่ได้ตอนนี้ได้ None รอบหน้าลองใหม่
+/// ไม่จำว่าเสีย ไฟล์เดียวทำให้ไฟล์รวมถูกเขียนใหม่ทุกครั้งที่เปิดหน้า (BUGS ข้อ 1534)
 fn read(path: &Path) -> Option<String> {
-    let mut book = jsonfile::load::<SiteBook>(path).ok()?.data;
+    let Ok(got) = jsonfile::load::<SiteBook>(path) else {
+        return fs::read(path).is_ok().then(|| TORN.into());
+    };
+    let mut book = got.data;
     if book.code.is_empty() {
-        return None;
+        return Some(TORN.into());
     }
     for r in book.sites.values_mut() {
         r.meta.plot.clear();
@@ -98,6 +105,11 @@ fn read_many(dir: &Path, names: &[&str]) -> Vec<Option<String>> {
             .flat_map(|(n, job)| job.join().unwrap_or_else(|_| vec![None; n]))
             .collect()
     })
+}
+
+/// ทุกเรื่องที่เก็บแยกเว็บไว้ ไม่มีเรื่องย่อ · อ่านจากไฟล์รวม ไม่เปิดไฟล์รายเรื่อง
+pub(super) fn books(dir: &Path) -> Vec<SiteBook> {
+    serde_json::from_str(&json(dir)).unwrap_or_default()
 }
 
 /// ทุกเรื่องที่เก็บแยกเว็บไว้ เป็น JSON พร้อมส่งให้หน้าจอ
@@ -131,8 +143,10 @@ pub(super) fn json(dir: &Path) -> String {
                 None => continue,
             },
         };
-        out.push(if out.is_empty() { '[' } else { ',' });
-        out.push_str(book);
+        if book != TORN {
+            out.push(if out.is_empty() { '[' } else { ',' });
+            out.push_str(book);
+        }
         if let Some(Stamp { size, at }) = stamp {
             count += 1;
             // เขียนลงข้อความในหน่วยความจำ ไม่มีทางไม่สำเร็จ
@@ -140,11 +154,11 @@ pub(super) fn json(dir: &Path) -> String {
         }
     }
     if out.is_empty() {
-        return "[]".into();
+        out.push('[');
     }
     out.push(']');
     // มีเรื่องที่อ่านใหม่ หรือมีเรื่องหายไป
-    if !stale.is_empty() || count != old.len() {
+    if !files.is_empty() && (!stale.is_empty() || count != old.len()) {
         let _one = site_store::hold();
         if let Err(e) = write_atomic(&path, cache.as_bytes(), false) {
             actlog::note("เก็บรายการแยกเว็บไม่ได้", &e.to_string());

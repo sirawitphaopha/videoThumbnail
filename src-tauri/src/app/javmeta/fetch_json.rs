@@ -3,6 +3,8 @@
 
 use serde_json::Value;
 
+use super::fetch_html::full_url;
+use super::fields::real_date;
 use super::{Actress, JavMeta};
 use crate::media::javcode::same_code;
 
@@ -56,20 +58,13 @@ pub fn parse_r18dev_json(
     Ok(parse_r18dev_value(&v, movie_id, fallback_code))
 }
 
-/// วันที่ 2021/02/18 หรือมีเวลาต่อท้าย เป็น 2021-02-18
-fn date10(s: &str) -> String {
-    s.trim().replace('/', "-").chars().take(10).collect()
-}
-
 /// รูปนักแสดงของ r18.dev · รูปแทนที่ nowprinting ไม่เก็บ · ลิงก์ // เติม https: (Gemini ชี้ BUGS ข้อ 558)
 pub(crate) fn r18_thumb(img: &str) -> String {
     let img = img.trim();
     if img.is_empty() || img.to_ascii_lowercase().contains("nowprinting") {
         String::new()
-    } else if img.starts_with("http") {
-        img.to_string()
-    } else if img.starts_with("//") {
-        format!("https:{img}")
+    } else if img.starts_with("http") || img.starts_with("//") {
+        full_url("", img)
     } else {
         format!(
             "https://pics.dmm.co.jp/mono/actjpgs/{}",
@@ -118,7 +113,7 @@ fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta
         if ja.is_empty() { jstr(v, "title") } else { ja }
     };
     let title_en = jstr(v, "title_en");
-    let release_date = date10(&jstr(v, "release_date"));
+    let release_date = real_date(&jstr(v, "release_date"));
     let (studio, studio_en) = r18_names(v, "maker");
     let (label, label_en) = r18_names(v, "label");
     let (series, series_en) = r18_names(v, "series");
@@ -313,7 +308,7 @@ pub fn parse_fanza_json(
         code: fallback_code.trim().to_ascii_uppercase(),
         title_orig: jstr(item, "title"),
         title_en: String::new(),
-        release_date: date10(&jstr(item, "date")),
+        release_date: real_date(&jstr(item, "date")),
         studio: first_name("maker"),
         label: first_name("label"),
         series: first_name("series"),

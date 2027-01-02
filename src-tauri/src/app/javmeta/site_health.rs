@@ -9,9 +9,11 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::actlog;
+use crate::app::lock::LockExt;
+use crate::app::store::SettingsStore;
 
 use super::fetch::cache_dir;
 use super::fetch_net::{NO_ANSWER, NO_HOST};
@@ -155,9 +157,26 @@ pub(crate) fn run_day() -> String {
 }
 
 /// ผลย้อนหลังทั้งหมด
-#[tauri::command]
+#[tauri::command(async)]
 pub fn jav_site_health_get(app: AppHandle) -> Result<HealthLog, String> {
     Ok(jsonfile::read_or_default(&file_of(&app)?))
+}
+
+/// เว็บที่ต้องลอง กับผลของเว็บที่ปิดไว้ในหน้าตั้งค่าซึ่งไม่ถาม (BUGS ข้อ 1534)
+fn to_try(off: &[String], today: &str) -> (Vec<(&'static str, &'static str)>, Vec<SiteResult>) {
+    let (closed, open): (Vec<_>, Vec<_>) = SAMPLES
+        .iter()
+        .copied()
+        .partition(|(site, _)| off.iter().any(|o| o == site));
+    let skipped = closed.into_iter().map(|(site, code)| SiteResult {
+        site: site.into(),
+        code: code.into(),
+        status: "skip".into(),
+        msg: "ปิดเว็บนี้ไว้ในหน้าตั้งค่า".into(),
+        at: today.into(),
+        ..Default::default()
+    });
+    (open, skipped.collect())
 }
 
 /// ลองทุกเว็บตอนนี้ แล้วจดผลของวันนี้ทับผลเดิมของวันนี้ · ส่งเหตุการณ์ jav-site-health บอกว่ากำลังลองเว็บไหน
@@ -168,9 +187,13 @@ pub async fn jav_site_health_run(app: AppHandle) -> Result<Vec<SiteResult>, Stri
         return Err("กำลังทดสอบเว็บอยู่แล้ว รอให้เสร็จก่อน".into());
     };
     let today = run_day();
-    let list: Vec<(&str, &str)> = SAMPLES.to_vec();
+    let off = {
+        let s = app.state::<SettingsStore>();
+        let g = s.current.lock_or_recover();
+        g.jav_site_skip.clone()
+    };
+    let (list, mut out) = to_try(&off, &today);
     let total = list.len();
-    let mut out: Vec<SiteResult> = vec![];
     for (i, (site, code)) in list.iter().enumerate() {
         let _ = app.emit(
             "jav-site-health",

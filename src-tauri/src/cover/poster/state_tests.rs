@@ -186,3 +186,21 @@ fn a_picture_is_drawn_once_for_the_same_settings() {
     assert_eq!(draw(true).img.get_pixel(0, 0).0, [9, 9, 9]);
     assert_eq!(made.get(), 3);
 }
+
+/// รูปผิดแนวต้องรู้ก่อนลบภาพตัวอย่างใบเดิม (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 93)
+#[test]
+fn a_picture_that_does_not_fit_is_refused_before_the_old_one_goes() {
+    use super::picture::fits_slot;
+    assert!(fits_slot("cover", false).is_ok() && fits_slot("cover_land", true).is_ok());
+    assert!(fits_slot("link", true).is_ok() && fits_slot("link", false).is_ok());
+    assert!(fits_slot("cover", true).is_err_and(|e| e.contains("แนวตั้ง")));
+    assert!(fits_slot("cover_land", false).is_err_and(|e| e.contains("แนวนอน")));
+    assert!(fits_slot("back", true).is_err_and(|e| e.contains("back")));
+    // ตรวจก่อนเก็บภาพตัวอย่างใหม่ ซึ่งลบใบเก่า
+    let src = include_str!("picture.rs");
+    let (check, keep) = (
+        src.find("fits_slot(slot"),
+        src.find("match (merge, req.choose)"),
+    );
+    assert!(check.is_some() && check < keep);
+}

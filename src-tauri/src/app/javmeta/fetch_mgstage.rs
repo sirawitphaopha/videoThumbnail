@@ -3,9 +3,9 @@
 
 use super::JavMeta;
 use super::fetch_html::{
-    attr_value, between, extract_anchors, not_a_film, push_actress, real_date, strip_tags,
+    attr_value, between, extract_anchors, full_url, not_a_film, push_actress, story, strip_tags,
 };
-use super::fields::minutes_of;
+use super::fields::{minutes_of, real_date};
 
 /// แกะหน้าสินค้าของ MGStage (`https://www.mgstage.com/product/product_detail/{CODE}/`) เป็น `JavMeta`
 pub fn parse_mgstage_detail(html: &str, movie_id: &str) -> Result<JavMeta, String> {
@@ -24,6 +24,7 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str) -> Result<JavMeta, Strin
             (tag.starts_with("<a") || tag.starts_with("<img"))
                 .then(|| attr_value(tag, attr))
                 .flatten()
+                .map(|u| full_url("", &u))
                 .filter(|u| u.starts_with("http"))
         })
     };
@@ -50,7 +51,7 @@ pub fn parse_mgstage_detail(html: &str, movie_id: &str) -> Result<JavMeta, Strin
     let mut runtime = String::new();
     // เรื่องย่อของ MGStage อยู่ใน <p class="txt introduction"> (AUDIT-2026-12-12 ข้อ 70)
     let plot = between(html, "class=\"txt introduction\">", "</p>")
-        .map(strip_tags)
+        .map(story)
         .unwrap_or_default();
 
     // อ่านแค่ตารางรายละเอียดถึง </table> ไม่วิ่งไปตารางอื่นท้ายหน้าแล้วเขียนทับ (Gemini ชี้ BUGS ข้อ 553)

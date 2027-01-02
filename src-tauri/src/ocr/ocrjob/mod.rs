@@ -366,12 +366,7 @@ pub async fn ocr_image_out(
             .to_path_buf();
         let out = crate::app::outfile::free_name(&dir, &want);
         // เขียนไฟล์ชั่วคราวแล้วย้ายแบบไม่ทับ ตามกฎไฟล์ของโปรแกรม (ผู้ช่วยตรวจทาน R14 · เดิมเขียนตรงที่ชื่อว่าง)
-        let part = crate::subtitle::subdoc::partial_of(&out);
-        std::fs::write(&part, &png).map_err(|e| format!("บันทึกภาพไม่ได้ {e}"))?;
-        crate::cover::rename::move_no_replace(&part, &out).map_err(|p| {
-            let _ = std::fs::remove_file(&part);
-            format!("บันทึกภาพไม่ได้ {}", p.title)
-        })?;
+        crate::cover::link::write_new(&out, &png).map_err(|e| format!("บันทึกภาพไม่ได้ {e}"))?;
         Ok(out.display().to_string())
     })
     .await

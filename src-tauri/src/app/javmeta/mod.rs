@@ -276,12 +276,12 @@ impl JavMetaStore {
     }
 
     pub fn list(&self) -> Vec<JavMeta> {
-        self.items.lock_or_recover().map.values().cloned().collect()
+        self.items.lock_peek().map.values().cloned().collect()
     }
 
     /// ให้หน้าจอ · ไฟล์เสียตอนเปิดบอกตรง ๆ ไม่ขึ้นเหมือนยังไม่เคยดึงสักเรื่อง แล้วคนกดดึงใหม่ทั้งหมด (BUGS ข้อ 1526)
     pub fn list_or_why(&self) -> Result<Vec<JavMeta>, String> {
-        let why = self.items.lock_or_recover().load_err.clone();
+        let why = self.items.lock_peek().load_err.clone();
         why.map_or_else(|| Ok(self.list()), Err)
     }
 
@@ -292,14 +292,14 @@ impl JavMetaStore {
             return false;
         };
         self.items
-            .lock_or_recover()
+            .lock_peek()
             .map
             .values()
             .any(|m| label(&m.code).as_ref() == Some(&want))
     }
 
     pub fn get(&self, movie_id: &str) -> Option<JavMeta> {
-        self.items.lock_or_recover().map.get(movie_id).cloned()
+        self.items.lock_peek().map.get(movie_id).cloned()
     }
 
     /// เขียนทั้งคลังลงดิสก์ · ไฟล์เสียตอนเปิดไม่เขียน · กู้จาก .bak รอบแรกไม่คัดลอกไฟล์หลักที่เสียทับ .bak
@@ -358,7 +358,7 @@ impl JavMetaStore {
         &self,
         work: impl FnOnce(&BTreeMap<String, JavMeta>) -> Vec<JavMeta>,
     ) -> Result<Vec<JavMeta>, String> {
-        let mut g = self.items.lock_or_recover();
+        let mut g = self.items.lock_strict()?;
         let metas = work(&g.map)
             .into_iter()
             .map(Self::tidy)
@@ -379,7 +379,7 @@ impl JavMetaStore {
 
     pub fn upsert(&self, meta: JavMeta) -> Result<JavMeta, String> {
         let meta = Self::tidy(meta)?;
-        let mut g = self.items.lock_or_recover();
+        let mut g = self.items.lock_strict()?;
         let prev = g.map.insert(meta.movie_id.clone(), meta.clone());
         // เขียนไม่สำเร็จ คืนของเดิมในหน่วยความจำ หน้าจอไม่เห็นของที่ไม่ได้ลงดิสก์ (Gemini ชี้ BUGS ข้อ 567)
         if let Err(e) = self.save(&mut g) {
@@ -399,10 +399,11 @@ impl JavMetaStore {
     /// แก้ทุกเรื่องในคลังทีเดียว f คืน true เมื่อเรื่องนั้นเปลี่ยน · บันทึกไม่สำเร็จคืนของเดิมทั้งคลัง · คืนจำนวนเรื่องที่เปลี่ยน
     /// ใช้แก้ลำดับชื่อนักแสดงทั้งคลัง (BUGS ข้อ 584.189 names_order.rs)
     pub fn edit_all(&self, mut f: impl FnMut(&mut JavMeta) -> bool) -> Result<usize, String> {
-        let mut g = self.items.lock_or_recover();
-        let before = g.map.clone();
+        let mut g = self.items.lock_strict()?;
+        // แก้บนสำเนา ตัวแก้ล้มกลางทางแล้วของจริงไม่ถูกแตะ ไม่มีครึ่งคลังไปลงดิสก์ (BUGS ข้อ 1534)
+        let mut next = g.map.clone();
         let mut n = 0;
-        for m in g.map.values_mut() {
+        for m in next.values_mut() {
             if f(m) {
                 entity::fix(m);
                 n += 1;
@@ -411,6 +412,7 @@ impl JavMetaStore {
         if n == 0 {
             return Ok(0);
         }
+        let before = std::mem::replace(&mut g.map, next);
         if let Err(e) = self.save(&mut g) {
             g.map = before;
             return Err(e);
@@ -419,7 +421,7 @@ impl JavMetaStore {
     }
 
     pub fn remove(&self, movie_id: &str) -> Result<bool, String> {
-        let mut g = self.items.lock_or_recover();
+        let mut g = self.items.lock_strict()?;
         let Some(prev) = g.map.remove(movie_id) else {
             return Ok(false);
         };

@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use super::site_store::{self, dir_of};
+use super::site_store::dir_of;
 use crate::app::lock::LockExt;
 use crate::media::javcode::to_halfwidth;
 
@@ -140,20 +140,22 @@ fn link(titles: &[Vec<String>]) -> Vec<Studio> {
         .collect()
 }
 
-/// จำนวนไฟล์กับเวลาแก้ล่าสุด ไม่เปลี่ยนคือใช้ผลเดิมได้
+/// จำนวนไฟล์รายเรื่องกับเวลาแก้ล่าสุด ไม่เปลี่ยนคือใช้ผลเดิมได้
+/// ไม่นับไฟล์รวม list.cache กับโฟลเดอร์หน้าเว็บ สองอย่างนั้นเขียนใหม่ได้โดยข้อมูลไม่เปลี่ยน (BUGS ข้อ 1534)
 type Stamp = (usize, Option<SystemTime>);
 fn stamp(dir: &Path) -> Stamp {
     let times: Vec<_> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
         .filter_map(|e| e.metadata().ok()?.modified().ok())
         .collect();
     (times.len(), times.into_iter().max())
 }
 
 fn studios(dir: &Path) -> Vec<Studio> {
-    let titles: Vec<Vec<String>> = site_store::list(dir)
+    let titles: Vec<Vec<String>> = super::site_list::books(dir)
         .into_iter()
         .map(|b| {
             b.sites

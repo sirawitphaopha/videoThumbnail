@@ -94,3 +94,22 @@ fn broken_cache_and_broken_book_are_survived() {
     fs::write(t.0.join("AAA-002.json"), "{พัง").unwrap();
     assert_eq!(t.titles(), [pair("AAA-001", "題名")]);
 }
+
+/// ไฟล์เสียหนึ่งไฟล์ไม่ทำให้เขียนไฟล์รวมใหม่ทุกครั้ง · แก้ให้ดีแล้วกลับขึ้นตาราง (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 102)
+#[test]
+fn one_torn_film_is_remembered_as_torn() {
+    let t = Tmp::new("torn");
+    t.put("AAA-001", "題名");
+    fs::write(t.0.join("AAA-002.json"), "{ พัง").unwrap();
+    assert_eq!(t.titles().len(), 1);
+    // แก้เนื้อไฟล์รวมให้ต่างจากของจริง เปิดอีกครั้งต้องไม่ถูกเขียนทับ
+    let cache = t.0.join(FILE);
+    let marked = fs::read_to_string(&cache).unwrap().replace("題名", "印");
+    assert!(marked.contains("AAA-002.json"), "ไม่จำเรื่องที่เสียไว้");
+    fs::write(&cache, &marked).unwrap();
+    assert_eq!(t.titles(), [pair("AAA-001", "印")]);
+    assert_eq!(fs::read_to_string(&cache).unwrap(), marked);
+    fs::remove_file(t.0.join("AAA-002.json")).unwrap();
+    t.put("AAA-002", "直った題名");
+    assert_eq!(t.titles().len(), 2);
+}

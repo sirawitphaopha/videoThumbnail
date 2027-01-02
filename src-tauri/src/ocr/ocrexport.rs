@@ -5,6 +5,7 @@
 //! ④ ภาพทุกภาพพร้อมหน้า HTML ค้นคำได้ แปลจาก OcrHtmlExporter.cs
 //! Subtitle Edit · Copyright (c) Nikolaj Olsson · MIT License (ข้อความเต็มใน tools/licenses)
 
+use crate::app::inflight;
 use crate::app::tools::tools_dir;
 use crate::subtitle::subdoc::{self, Enc, Event, Item, SubDoc};
 use serde::{Deserialize, Serialize};
@@ -233,6 +234,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
     // ผลของ SeConv อยู่ในโฟลเดอร์ทำงานของโปรแกรม (ไดรฟ์ C) ที่เก็บอาจอยู่คนละไดรฟ์ ย้ายข้ามไดรฟ์ไม่ได้
     // จึงลอกเป็นไฟล์ชั่วคราวข้างที่เก็บก่อน แล้วเปลี่ยนชื่อในไดรฟ์เดียวกันแบบไม่ทับ (เจอตอนตรวจขั้น 12 ส่งออก WebVTT ไปไดรฟ์ D)
     let partial = subdoc::partial_of(target);
+    let noted = inflight::track(&partial, Some(target), inflight::Kind::Temp)?;
     let r = std::fs::write(
         &input,
         subdoc::to_bytes(&SubDoc {
@@ -248,6 +250,7 @@ pub fn export(tools: &Path, work: &Path, req: &ExpReq, target: &Path) -> Result<
             .map(|_| ())
             .map_err(|e| format!("เขียนไฟล์ไม่ได้ {e}"))
     })
+    .and_then(|_| noted.ready())
     .and_then(|_| {
         crate::cover::rename::move_no_replace(&partial, target).map_err(|e| {
             if e.kind == "duplicate" {

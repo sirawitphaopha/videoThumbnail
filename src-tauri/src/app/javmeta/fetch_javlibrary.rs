@@ -3,9 +3,10 @@
 //! ตามด้วย Mochino Yogi กับ Shitara Yuuhi (BUGS ข้อ 395 พี่กันส่งภาพ) · ห้ามใช้ unsafe / unwrap / expect
 
 use super::fetch_html::{
-    attr_value, between, extract_anchors, norm_code, not_a_film, push_actress, strip_tags,
+    attr_value, between, extract_anchors, full_url, norm_code, not_a_film, person, push_actress,
+    strip_tags,
 };
-use super::fields::{by_language, minutes_of, rating10, without_code};
+use super::fields::{by_language, minutes_of, rating10, real_date, without_code};
 use super::{Actress, JavMeta};
 
 /// ตำแหน่งชิ้นชื่ออื่นตัวแรก · id="alias…" แบบหน้าจริง หรือ class="alias" แบบเดิม
@@ -55,14 +56,9 @@ pub(super) fn parse_cast(c: &str) -> Vec<Actress> {
                 }
                 ar = &tail[gt + 1 + close..];
             }
-            // ชื่อมีขีดเสียงยาว Satō Shiori ยังเป็นอักษรโรมัน (Gemini ชุดแรก BUGS ข้อ 588.2)
-            let latin = super::names_split::fold_macrons(&name).is_ascii();
             out.push(Actress {
-                romaji: if latin { name.clone() } else { String::new() },
-                kanji: if latin { String::new() } else { name.clone() },
-                name,
                 aliases,
-                ..Default::default()
+                ..person(name, String::new())
             });
         }
         rest = &after[end..];
@@ -129,27 +125,12 @@ pub fn parse_javlibrary_detail(html: &str, movie_id: &str) -> Result<JavMeta, St
             let end = html[i..].find('>')? + i + 1;
             attr_value(&html[start..end], "src").filter(|u| !u.is_empty())
         })
-        .map(|u| {
-            if u.starts_with("//") {
-                format!("https:{u}")
-            } else if u.starts_with('/') {
-                format!("https://www.javlibrary.com{u}")
-            } else {
-                u
-            }
-        })
+        .map(|u| full_url("https://www.javlibrary.com", &u))
         .unwrap_or_default();
 
     let release_date = between(html, "id=\"video_date\"", "</tr>")
         .and_then(|s| between(s, "class=\"text\">", "</td>"))
-        .map(|s| {
-            strip_tags(s)
-                .trim()
-                .replace('/', "-")
-                .chars()
-                .take(10)
-                .collect()
-        })
+        .map(|s| real_date(&strip_tags(s)))
         .unwrap_or_default();
     let director = between(html, "id=\"video_director\"", "</tr>")
         .and_then(|s| extract_anchors(s, None).into_iter().next())

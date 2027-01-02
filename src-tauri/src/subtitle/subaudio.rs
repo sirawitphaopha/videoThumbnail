@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use tauri::AppHandle;
 
+use crate::app::inflight;
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 
 /// อัตราตัวอย่างเสียงที่ส่งให้หน้าจอ · หน้าจอสร้าง AudioBuffer ที่อัตรานี้
@@ -361,6 +362,7 @@ pub async fn sub_audio_save(
             return Err("ไฟล์เสียงที่บันทึกต้องเป็นไฟล์ .wav".into());
         }
         let partial = crate::subtitle::subdoc::partial_of(&target);
+        let noted = inflight::track(&partial, Some(&target), inflight::Kind::Temp)?;
         let map = map_ok(&map)?;
         // เวลาเดียวกับคลื่นเสียง ช่วงที่เสียงยังไม่เริ่มเติมเงียบหน้าไฟล์ (BUGS ข้อ 115)
         let (ss, lead) = place_of(&tools, &src, &map, zero, t0);
@@ -389,6 +391,9 @@ pub async fn sub_audio_save(
                     .unwrap_or("")
             ));
         }
+        noted.ready().inspect_err(|_| {
+            let _ = std::fs::remove_file(&partial);
+        })?;
         crate::app::outfile::replace_with(&partial, &target)?;
         crate::app::actlog::note(
             "บันทึกเสียงของบรรทัดซับ",

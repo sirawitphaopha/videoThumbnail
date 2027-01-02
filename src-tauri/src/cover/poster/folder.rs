@@ -15,14 +15,16 @@ pub struct FolderPage {
     pub matched: usize,
 }
 
+/// ชื่อไฟล์เหลือแต่ตัวอักษรกับตัวเลข ตัวเล็ก เทียบกันได้ไม่ว่าจะคั่นด้วยอะไร
+fn squash(name: &str) -> String {
+    name.chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect::<String>()
+        .to_lowercase()
+}
+
 /// คำจากชื่อหนังที่ใช้หารูปของเรื่องนี้ · ชื่อไฟล์ทั้งชื่อ กับรหัสแบบตัวอักษรตามด้วยตัวเลข (SSIS-001) ตัดขีดตัดช่องว่าง ตัวเล็ก
 pub(crate) fn movie_keys(stem: &str) -> Vec<String> {
-    let squash = |s: &str| {
-        s.chars()
-            .filter(|c| c.is_alphanumeric())
-            .collect::<String>()
-            .to_lowercase()
-    };
     let mut keys = vec![squash(stem)];
     let chars: Vec<char> = stem.chars().collect();
     let mut i = 0;
@@ -58,12 +60,6 @@ pub(crate) fn movie_keys(stem: &str) -> Vec<String> {
 pub(crate) fn order_images(names: &[String], movie_stem: &str, query: &str) -> (Vec<usize>, usize) {
     let keys = movie_keys(movie_stem);
     let q = query.trim().to_lowercase();
-    let squash = |s: &str| {
-        s.chars()
-            .filter(|c| c.is_alphanumeric())
-            .collect::<String>()
-            .to_lowercase()
-    };
     let mut idx: Vec<(bool, String, usize)> = names
         .iter()
         .enumerate()

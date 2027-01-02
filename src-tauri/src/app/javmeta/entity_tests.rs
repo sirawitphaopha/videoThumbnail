@@ -28,6 +28,7 @@ fn peels_every_layer_and_keeps_bare_ampersand() {
         ("R&B; Q&A", "R&B; Q&A"),
         ("ไทย&nbsp;ไทย", "ไทย ไทย"),
         ("&", "&"),
+        ("続く&hellip; 3&times;2 &hearts;", "続く… 3×2 ♥"),
         ("&;", "&;"),
         ("&#x110000; &#0; &#-1;", "&#x110000; &#0; &#-1;"),
         ("", ""),

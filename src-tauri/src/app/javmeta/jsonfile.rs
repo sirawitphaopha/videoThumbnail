@@ -104,6 +104,16 @@ pub fn update_if<T: DeserializeOwned + Serialize + Default>(
     })
 }
 
+/// ทิ้งไฟล์ที่เนื้อเสีย ใช้กับของที่คำนวณใหม่ได้เท่านั้น รอบหน้าเริ่มสมุดใหม่ ไม่ใช่จำไม่ได้ตลอดไป
+/// ไฟล์ที่ถูกโปรแกรมอื่นจับอยู่ไม่ใช่ไฟล์เสีย ไม่แตะ (BUGS ข้อ 1534)
+pub fn drop_broken<T: DeserializeOwned>(path: &Path) {
+    for file in [path.to_path_buf(), path.with_extension("json.bak")] {
+        if matches!(held::json::<T>(&file), Kept::Broken(_)) {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "jsonfile_tests.rs"]
 mod tests;

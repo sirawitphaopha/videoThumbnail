@@ -204,8 +204,10 @@ pub struct Converted {
     pub lost: Vec<Lost>,
 }
 
+// คำสั่งข้างล่างเป็น command(async) ทำนอกเธรดหน้าจอ · เอกสารทั้งก้อนมากับคำสั่ง แปลงและเขียนไฟล์ระหว่างพิมพ์ หน้าต่างต้องไม่สะดุด (BUGS ข้อ 1534)
+
 /// เปลี่ยนชนิดในหน่วยความจำ (ยังไม่เขียนไฟล์) · to = srt หรือ ass · play_res ขนาดภาพของหนังสำหรับหัวไฟล์ ASS
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_convert(
     doc: SubDoc,
     to: &str,
@@ -225,7 +227,7 @@ pub fn subdoc_convert(
 }
 
 /// ชื่อไฟล์ที่ยังไม่มีในโฟลเดอร์ ต่อท้าย (2) (3) แบบไฟล์เดิมในโปรแกรม
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_free_name(path: &str) -> String {
     let p = PathBuf::from(&path);
     let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -235,14 +237,14 @@ pub fn subdoc_free_name(path: &str) -> String {
 }
 
 /// ข้อความทั้งไฟล์ตามที่จะบันทึก (แบบ notepad กับตัวตรวจ)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_render(doc: SubDoc) -> String {
     render(&doc)
 }
 
 /// ซับที่แก้เป็นไฟล์ชั่วคราวในโฟลเดอร์ tmp ของโปรแกรม ใช้ใส่กลับเข้าหนัง (แผนหน้าแก้ซับ ขั้น 9)
 /// ชื่อขึ้นต้น sub- โปรแกรมกวาดทิ้งเองตอนเปิดครั้งหน้า (lib.rs) · เขียนด้วยรหัสอักษรเดิมของเอกสาร เก็บไม่ได้ใช้ UTF-8 (to_bytes)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_temp(app: AppHandle, doc: SubDoc) -> Result<String, String> {
     let dir = work_dir(&app)?;
     let ext = match doc.kind.as_str() {
@@ -261,7 +263,7 @@ pub fn subdoc_temp(app: AppHandle, doc: SubDoc) -> Result<String, String> {
 }
 
 /// ข้อความทั้งไฟล์ที่พิมพ์ในแบบ notepad เป็นเอกสาร · ใช้รหัสอักษร ตัวจบบรรทัด และที่มาเดิม
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_parse_text(text: &str, kind: &str, enc: Enc, source: Option<Source>) -> SubDoc {
     let lines = split_lines(text);
     let eol = main_eol(&lines);
@@ -319,7 +321,7 @@ fn autosave_dir(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 // ฉบับบันทึกอัตโนมัติ (เขียน ตัดฉบับเก่า เปิดคืน) อยู่ autosave.rs · คำสั่งของหน้าจออยู่ที่นี่
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_autosave(
     app: AppHandle,
     doc: SubDoc,
@@ -330,15 +332,18 @@ pub fn subdoc_autosave(
     if let Some(k) = keep {
         autosave::set_keep(k);
     }
+    // ทีละฉบับ สองฉบับในวินาทีเดียวกันไม่ได้ชื่อเดียวกัน
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock_or_recover();
     autosave_to(&autosave_dir(&app)?, &doc, name)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_autosaves(app: AppHandle) -> Result<Vec<AutoItem>, String> {
     Ok(list_autosaves(&autosave_dir(&app)?))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn subdoc_open_autosave(app: AppHandle, path: &str) -> Result<SubDoc, String> {
     open_autosave(&autosave_dir(&app)?, Path::new(&path))
 }

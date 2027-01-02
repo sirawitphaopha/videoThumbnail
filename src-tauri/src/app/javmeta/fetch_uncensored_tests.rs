@@ -139,7 +139,7 @@ fn tokyohot_search_and_detail() {
     assert_eq!(parse_tokyohot_search(TH_LIST, "n1001"), None);
     let m = parse_tokyohot_detail(TH_ITEM, "m4", "n1000").unwrap_or_default();
     assert_eq!(m.title_orig, "題名テスト");
-    assert_eq!(m.plot, "一行目 二行目");
+    assert_eq!(m.plot, "一行目\n二行目");
     assert_eq!(
         m.actresses
             .iter()
@@ -212,7 +212,7 @@ fn carib_english_fills_title_and_names() {
     let page = CARIB_EN.replace('@', "\u{fffd}");
     let one = |code: &str, n: usize| JavMeta {
         code: code.into(),
-        actresses: vec![actress("見本花子".into(), String::new()); n],
+        actresses: vec![person("見本花子".into(), String::new()); n],
         ..Default::default()
     };
     let mut m = one("010123-001", 1);

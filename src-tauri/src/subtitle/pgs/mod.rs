@@ -80,7 +80,9 @@ pub(super) fn settle(
     target: &Path,
     tracked: &crate::app::inflight::Tracked,
 ) -> Result<(), String> {
-    tracked.ready()?;
+    tracked.ready().inspect_err(|_| {
+        let _ = std::fs::remove_file(tmp);
+    })?;
     crate::cover::rename::move_no_replace(tmp, target).map_err(|p| {
         let _ = std::fs::remove_file(tmp);
         if p.kind == "duplicate" {

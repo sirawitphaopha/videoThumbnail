@@ -3,8 +3,8 @@
 //! ช่องอยู่ใน div col-md-9 เป็น `<b>ชื่อช่อง</b>: ค่า<br>` · มีรูปนักแสดงจาก FANZA ในแผงล่าง เติมให้ .actors ได้
 //! ห้ามใช้ unsafe / unwrap / expect
 
-use super::fetch_html::{between, strip_tags};
-use super::fields::{minutes_of, rating10};
+use super::fetch_html::{anchor_texts, between, person, story, strip_tags};
+use super::fields::{minutes_of, rating10, real_date};
 use super::{Actress, JavMeta};
 
 /// ค่าของช่องในก้อน col-md-9 · ตัดที่ `<br>` ตัวถัดไป
@@ -13,18 +13,6 @@ fn field<'a>(info: &'a str, name: &str) -> Option<&'a str> {
     let rest = &info[i + name.len() + 7..];
     let rest = rest.trim_start_matches(|c: char| c == ':' || c == '：' || c.is_whitespace());
     Some(&rest[..rest.find("<br").unwrap_or(rest.len())])
-}
-
-fn anchors(block: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for part in block.split("<a ").skip(1) {
-        let Some(gt) = part.find('>') else { continue };
-        let t = strip_tags(part[gt + 1..].split("</a>").next().unwrap_or(""));
-        if !t.is_empty() && !out.contains(&t) {
-            out.push(t);
-        }
-    }
-    out
 }
 
 pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> {
@@ -41,7 +29,7 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
     // นักแสดงที่ไม่ได้ทำเป็นลิงก์ ใช้ข้อความในช่อง (Gemini ชี้ BUGS ข้อ 554)
     let names = field(info, "出演者")
         .map(|b| {
-            let a = anchors(b);
+            let a = anchor_texts(b);
             if !a.is_empty() {
                 return a;
             }
@@ -89,17 +77,10 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
     };
     let actresses = names
         .iter()
-        .map(|n| {
-            let ascii = n.is_ascii();
-            Actress {
-                name: n.clone(),
-                romaji: if ascii { n.clone() } else { String::new() },
-                kanji: if ascii { String::new() } else { n.clone() },
-                aliases: vec![],
-                thumb: thumb_of(n),
-                dmm_id: id_of(n),
-                ..Default::default()
-            }
+        .map(|n| Actress {
+            thumb: thumb_of(n),
+            dmm_id: id_of(n),
+            ..person(n.clone(), String::new())
         })
         .collect();
     // หาในกล่อง col-md-3 ก่อนแล้วค่อยหา <img ข้างใน มีวรรคหรือขึ้นบรรทัดก็ยังเจอ (เดิมต้องติดกันเป๊ะ · Gemini ชี้ BUGS ข้อ 554)
@@ -119,7 +100,7 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
                 .skip(1)
                 .map(|b| b.split("</div>").next().unwrap_or(""))
                 .find(|b| !b.trim_start().starts_with('<') && b.chars().count() > 20)
-                .map(strip_tags)
+                .map(story)
                 .unwrap_or_default()
         })
         .unwrap_or_default();
@@ -130,20 +111,15 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
         // 2021/02/18 เป็น 2021-02-18 สิบตัวแรก ให้ตรงกับเว็บอื่น (Gemini ชี้ BUGS ข้อ 554)
         release_date: field(info, "配信開始日")
             .or_else(|| field(info, "発売日"))
-            .map(|d| {
-                strip_tags(d)
-                    .trim()
-                    .replace('/', "-")
-                    .chars()
-                    .take(10)
-                    .collect()
-            })
+            .map(|d| real_date(&strip_tags(d)))
             .unwrap_or_default(),
         studio: field(info, "メーカー").map(strip_tags).unwrap_or_default(),
         label: field(info, "レーベル").map(strip_tags).unwrap_or_default(),
         series: field(info, "シリーズ").map(strip_tags).unwrap_or_default(),
         actresses,
-        tags: field(info, "ジャンル").map(anchors).unwrap_or_default(),
+        tags: field(info, "ジャンル")
+            .map(anchor_texts)
+            .unwrap_or_default(),
         cover_url: cover,
         plot,
         runtime: field(info, "収録時間")

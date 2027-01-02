@@ -217,7 +217,8 @@ pub(crate) fn apply(
     if mode == Way::Cover {
         // ① MKV อยู่แล้ว แก้รูปแนบในไฟล์เดิม (apply_cover.rs)
         result_counts = replace_cover(&job, &mut notes)?;
-        verified = true;
+        // ทางนี้ตรวจปกกับจำนวนแทร็กเสมอ แต่ไม่ได้อ่านทั้งไฟล์ ปิดตัวเลือกตรวจไว้ก็ไม่บอกว่าตรวจไฟล์ใหม่ผ่าน (BUGS ข้อ 1534)
+        verified = req.check_output;
     } else {
         // ② ③ ทำไฟล์ใหม่เป็น .partial ในโฟลเดอร์เดียวกัน (apply_new.rs)
         let made = make_new(&job, &mut notes)?;

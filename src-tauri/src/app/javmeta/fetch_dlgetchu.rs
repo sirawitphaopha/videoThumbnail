@@ -2,8 +2,8 @@
 //! ค้น search_list.php แล้วเปิด /i/item<เลข> (หน้าเป็น EUC-JP ถอดรหัสก่อนส่งมา) · ห้ามใช้ unsafe / unwrap / expect
 
 use super::JavMeta;
-use super::fetch_html::{between, clean_text, norm_code, strip_tags};
-use super::fields::minutes_of;
+use super::fetch_html::{between, clean_text, norm_code, story, strip_tags};
+use super::fields::{minutes_of, real_date};
 
 /// เลขสินค้าในหน้าค้นหาที่ชื่อเรื่องมีรหัสที่ขอ · ไม่มีรหัสในชื่อไม่รับ (DLgetchu ไม่มีช่องรหัส กันได้เรื่องอื่น)
 /// ข้อความมีรหัสนี้เต็มตัวไหม · ไม่สนขีดและวรรค แต่ตัวที่ติดหน้ารหัสในข้อความจริงต้องไม่ใช่ตัวอักษร ตัวที่ติดท้ายต้องไม่ใช่เลข
@@ -102,19 +102,11 @@ pub fn parse_dlgetchu(html: &str, movie_id: &str, code: &str) -> Result<JavMeta,
     if norm_code(code).is_empty() || !contains_code(&title, &norm_code(code)) {
         return Err(format!("DLgetchu ไม่มีเรื่อง {code}"));
     }
-    let plot = between(html, "作品内容</td>", "</td>")
-        .map(|b| strip_tags(&b.replace("<br>", " ").replace("<br />", " ")))
-        .unwrap_or_default();
-    let release = html
-        .split(|c: char| !(c.is_ascii_digit() || c == '/'))
-        .find(|s| {
-            s.len() == 10
-                && s.as_bytes().get(4) == Some(&b'/')
-                && s.as_bytes().get(7) == Some(&b'/')
-        })
-        .map(|s| s.replace('/', "-"))
-        .unwrap_or_default();
-    let runtime = fw_minutes(html);
+    // ตารางเป็นคู่ <td>ชื่อช่อง</td><td>ค่า</td> · อ่านจากช่องของมัน เดิมเอาวันที่ตัวแรกของทั้งหน้า ได้วันหมดเขตลดราคา (BUGS ข้อ 1534)
+    let cell = |name: &str| between(html, &format!("{name}</td>"), "</td>").unwrap_or_default();
+    let plot = story(cell("作品内容"));
+    let release = real_date(&strip_tags(cell("配信開始日")));
+    let runtime = fw_minutes(&strip_tags(cell("収録時間")));
     let maker = html
         .split("dojin_circle_detail.php?id=")
         .nth(1)

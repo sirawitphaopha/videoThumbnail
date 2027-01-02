@@ -147,6 +147,24 @@ pub(super) fn remove(extra: &[PathBuf]) -> (usize, u64) {
     (n, bytes)
 }
 
+/// ไฟล์ในโฟลเดอร์ปก เรียงตามชื่อตัวเล็ก
+fn by_name(dir: &Path) -> BTreeMap<String, PathBuf> {
+    let files = fs::read_dir(dir).into_iter().flatten().flatten();
+    files
+        .map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path()))
+        .collect()
+}
+
+/// ไฟล์ของเรื่องนี้ · ชื่อเรียงไว้แล้ว ดูเฉพาะช่วงที่ขึ้นต้นด้วยรหัส เดิมไล่ทั้งโฟลเดอร์ทุกเรื่องระหว่างถือทะเบียนปก (BUGS ข้อ 1534)
+fn files_of(names: &BTreeMap<String, PathBuf>, key: &str) -> Vec<(u8, PathBuf)> {
+    let low = key.to_lowercase();
+    names
+        .range(low.clone()..)
+        .take_while(|(n, _)| n.starts_with(&low))
+        .filter_map(|(n, p)| rank(n, &low).map(|r| (r, p.clone())))
+        .collect()
+}
+
 /// ไล่ของเดิมทั้งคลัง · เรื่องที่มีไฟล์เพิ่งเขียนข้ามไปก่อน
 pub(super) fn sweep(app: &AppHandle) {
     let Ok(dir) = dir_of(app) else { return };
@@ -156,20 +174,12 @@ pub(super) fn sweep(app: &AppHandle) {
             .and_then(|m| m.modified())
             .is_ok_and(|t| t.elapsed().is_ok_and(|e| e > FRESH))
     };
-    let names: Vec<String> = fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
+    let names = by_name(&dir);
     let mut extra = vec![];
     let saved = edit_all(app, |all| {
         for rec in all.values_mut() {
             let key = file_key(&rec.code);
-            let files: Vec<_> = names
-                .iter()
-                .filter_map(|n| rank(n, &key).map(|r| (r, dir.join(n))))
-                .collect();
+            let files = files_of(&names, &key);
             if files.iter().all(|(_, p)| old(p)) {
                 extra.extend(settle_files(files, rec, &used));
             }

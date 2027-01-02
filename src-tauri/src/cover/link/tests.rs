@@ -1804,3 +1804,12 @@ fn unreadable_pairs_are_kept_and_told() {
     blind.save().unwrap();
     assert_eq!(kept("pending.unread-"), [good]);
 }
+
+/// ช่องของไฟล์ดูที่ท้ายชื่อ โฟลเดอร์ชื่อ -landscape. ไม่เกี่ยว (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 96)
+#[test]
+fn the_slot_comes_from_the_file_name_only() {
+    assert!(names_wide(Path::new(r"D:\หนัง\เรื่อง-Landscape.jpg")));
+    assert!(!names_wide(Path::new(
+        r"D:\ภาพ-landscape.เก่า\เรื่อง-poster.jpg"
+    )));
+}

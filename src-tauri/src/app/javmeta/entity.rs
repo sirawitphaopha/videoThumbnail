@@ -16,6 +16,17 @@ fn symbol(name: &str) -> Option<char> {
         "quot" => Some('"'),
         "apos" => Some('\''),
         "nbsp" => Some(' '),
+        "hellip" => Some('…'),
+        "middot" => Some('·'),
+        "bull" => Some('•'),
+        "times" => Some('×'),
+        "hearts" => Some('♥'),
+        "ndash" => Some('–'),
+        "mdash" => Some('—'),
+        "lsquo" => Some('‘'),
+        "rsquo" => Some('’'),
+        "ldquo" => Some('“'),
+        "rdquo" => Some('”'),
         _ => {
             let number = name.strip_prefix('#')?;
             let code = match number.strip_prefix(['x', 'X']) {

@@ -60,5 +60,11 @@ fn broken_memo_only_costs_a_new_look() {
     let (file, image) = (d.0.join("memo.json"), d.0.join("a.jpg"));
     std::fs::write(&image, b"one").unwrap();
     std::fs::write(&file, "{ไม่ใช่ json").unwrap();
-    assert!(recall(&file, &image.to_string_lossy(), None).is_none());
+    let image = image.to_string_lossy();
+    assert!(recall(&file, &image, None).is_none());
+    // เสียทั้งไฟล์หลักและสำรอง รอบหน้าเริ่มสมุดใหม่ ไม่ใช่จำไม่ได้ตลอดไป (BUGS ข้อ 1534)
+    std::fs::write(file.with_extension("json.bak"), "พัง").unwrap();
+    remember(&file, &image, None, &help(0.4));
+    remember(&file, &image, None, &help(0.4));
+    assert_eq!(recall(&file, &image, None), Some(help(0.4)));
 }

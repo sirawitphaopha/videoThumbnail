@@ -205,14 +205,15 @@ pub fn images_with(
     let key = cache_key(path, ff);
     // v2 ใส่ -copyts แล้ว ผลที่ถอดไว้ก่อนหน้านี้เวลาเริ่มที่ศูนย์ผิด ใช้ชื่อใหม่ไม่ให้หยิบของเก่า (BUGS ข้อ 125 เจอ 15 พ.ย. 2569)
     // v3 อ่าน VobSub เองและเก็บธงซับบังคับ ผลเก่าของ VobSub เป็นภาพที่ ffmpeg วาด ไม่มีคู่ไฟล์ให้ OCR วาดสีใหม่ (แผน OCR ขั้น 1)
-    let dir = work.join(format!("subimg-v3-{key}"));
-    let idx = dir.join("index.json");
+    let dir = picture_shelf::folder(work, &key);
+    let idx = dir.join(picture_shelf::INDEX);
     let cached = || -> Option<Vec<SubImg>> {
         let mut v =
             serde_json::from_str::<Vec<SubImg>>(&std::fs::read_to_string(&idx).ok()?).ok()?;
         for i in &mut v {
             i.file = dir.join(format!("c{:06}.png", i.n));
         }
+        picture_shelf::touch(&idx);
         Some(v)
     };
     // คำขอนี้ได้ตัวหยุดของตัวเอง ยกเลิกด้วยไฟล์กับแทร็กเดียวกัน · ไม่ล้างตัวหยุดของรอบที่ยกเลิกไปแล้ว (AUDIT-2026-12-12 ข้อ 22 · BUGS ข้อ 438.5)

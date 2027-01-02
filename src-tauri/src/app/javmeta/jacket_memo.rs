@@ -74,6 +74,7 @@ pub fn remember(file: &Path, image: &str, has_spine: Option<bool>, help: &Help) 
         );
     });
     if let Err(e) = saved {
+        super::jsonfile::drop_broken::<Memo>(file);
         crate::app::actlog::note("จำผลหาสันไม่ได้", &e);
     }
 }

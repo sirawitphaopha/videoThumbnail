@@ -216,3 +216,12 @@ fn wide_cover_is_whole_jacket() {
         "เต็มใบอยู่แล้ว"
     );
 }
+
+/// รหัสไทยหรือญี่ปุ่นยาวเท่ากันต้องได้คนละไฟล์ รหัสอังกฤษชื่อไฟล์เหมือนเดิม (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 114)
+#[test]
+fn typed_codes_in_any_language_get_their_own_file() {
+    assert_eq!(file_key("ABC-001"), "ABC-001");
+    assert_eq!(file_key("FC2 PPV/1"), "FC2_PPV_1");
+    assert_ne!(file_key("試験一号"), file_key("試験二号"));
+    assert!(file_key("งานแต่ง").is_ascii());
+}

@@ -64,6 +64,33 @@ pub fn year_of(date: &str) -> String {
     }
 }
 
+/// วันที่แบบ ปปปป-ดด-วว จากข้อความที่ขึ้นต้นด้วยปี คั่นด้วยอะไรก็ได้ เช่น 2023/3/21 10:00
+/// ไม่ใช่วันที่จริงได้ค่าว่าง (----/--/-- N/A 0000-00-00 2023-02-30) · ทุกเว็บใช้ตัวนี้ (BUGS ข้อ 1534)
+pub(super) fn real_date(text: &str) -> String {
+    let mut parts = text.trim().split(|c: char| !c.is_ascii_digit());
+    let mut next = || parts.next().and_then(|n| n.parse::<u32>().ok());
+    match (next(), next(), next()) {
+        (Some(y), Some(m), Some(d))
+            if (1900..=2100).contains(&y) && (1..=days_in(y, m)).contains(&d) =>
+        {
+            format!("{y}-{m:02}-{d:02}")
+        }
+        _ => String::new(),
+    }
+}
+
+/// เดือนนี้มีกี่วัน เดือนที่ไม่มีจริงได้ศูนย์
+pub(super) fn days_in(year: u32, month: u32) -> u32 {
+    let leap = year.is_multiple_of(4) && !year.is_multiple_of(100) || year.is_multiple_of(400);
+    match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => 0,
+    }
+}
+
 /// ตัดรหัสหนังที่เว็บเขียนนำหน้าชื่อเรื่อง
 pub(super) fn without_code(title: &str, code: &str) -> String {
     let title = title.trim();

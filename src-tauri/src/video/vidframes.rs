@@ -301,6 +301,8 @@ pub fn vid_keys_save(path: &str, keys: Vec<u32>) -> Result<String, String> {
     }
     let bytes = keys_text(&keys).into_bytes();
     let partial = crate::subtitle::subdoc::partial_of(&target);
+    let kind = crate::app::inflight::Kind::Temp;
+    let _noted = crate::app::inflight::track(&partial, Some(&target), kind)?;
     {
         let mut f = std::fs::OpenOptions::new()
             .write(true)

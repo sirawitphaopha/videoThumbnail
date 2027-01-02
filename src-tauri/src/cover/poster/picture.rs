@@ -129,6 +129,12 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
         let merge = req.target.is_some();
         let drawn = st.draw(merge, &req.geo, shrink, pi::render)?;
         let (img, crop) = (&*drawn.img, drawn.crop);
+        // ตรวจก่อนทำภาพตัวอย่างใหม่ ไม่รับรูปนี้แล้วรูปที่เลือกไว้ก่อนหน้าบนการ์ดต้องยังอยู่ (BUGS ข้อ 1534)
+        if req.choose
+            && let Some(slot) = &req.target
+        {
+            fits_slot(slot, img.width() > img.height())?;
+        }
         let format = if req.format == "png" { "png" } else { "jpg" };
         let bytes = pi::encode(img, format, req.quality)?;
         std::fs::create_dir_all(&d.previews).map_err(|e| e.to_string())?;
@@ -174,34 +180,40 @@ pub async fn poster_render(app: AppHandle, req: RenderReq) -> Result<RenderInfo,
             if !st.still_open(merge, &drawn.from) {
                 return Err("รูปถูกเปลี่ยนหรือล้างไประหว่างทำ เลือกรูปแล้วกดใช้อีกครั้ง".into());
             }
-            // ระบบจับคู่รูปปกเก็บแค่ค่าครอปไว้ในแถว ยังไม่เก็บรูป รูปจริงทำตอนยืนยัน
-            if req.target.as_deref() == Some("link") {
-            } else if let Some(slot) = &req.target {
-                // ปกตั้งต้องเป็นรูปแนวตั้งหรือจัตุรัส ปกนอนต้องเป็นรูปแนวนอน ชั้นวางกับตัวอ่านปกแยกแนวด้วยชื่อ cover กับ cover_land
-                let land = img.width() > img.height();
-                if slot == "cover_land" && !land {
-                    return Err("ปกนอนต้องเป็นรูปแนวนอน เลือกแบบปก ตามรูปเดิม กับรูปแนวนอน".into());
+            match req.target.as_deref() {
+                // จับคู่รูปปกเก็บแค่ค่าครอปไว้ในแถว รูปจริงทำตอนยืนยัน ไม่มีรูปให้เก็บที่นี่
+                Some(LINK_SLOT) => {}
+                Some(slot) => {
+                    app.state::<crate::merge::MergeState>()
+                        .covers
+                        .lock_or_recover()
+                        .insert(slot.to_string(), (bytes, format.to_string()));
                 }
-                if slot == "cover" && land {
-                    return Err("ปกตั้งต้องเป็นรูปแนวตั้ง เลือกแบบปก ตัดให้พอดีปก".into());
+                None => {
+                    *st.chosen.lock_or_recover() = Some((bytes, format.to_string()));
+                    // กดใช้รูปใหม่แล้ว ไม่ต้องจำรูปเดิมไว้คืน
+                    st.drop_prev();
                 }
-                if slot != "cover" && slot != "cover_land" {
-                    return Err(format!("ไม่รู้จักช่องปก {slot}"));
-                }
-                app.state::<crate::merge::MergeState>()
-                    .covers
-                    .lock_or_recover()
-                    .insert(slot.clone(), (bytes, format.to_string()));
-            } else {
-                *st.chosen.lock_or_recover() = Some((bytes, format.to_string()));
-                // กดใช้รูปใหม่แล้ว ไม่ต้องจำรูปเดิมไว้คืน
-                st.drop_prev();
             }
         }
         Ok(info)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// ช่องของหน้าต่างจับคู่รูปปก
+const LINK_SLOT: &str = "link";
+
+/// รูปแนวนี้ใส่ช่องนี้ได้ไหม · ปกตั้งต้องเป็นรูปแนวตั้งหรือจัตุรัส ปกนอนต้องเป็นรูปแนวนอน
+/// ชั้นวางกับตัวอ่านปกแยกแนวด้วยชื่อ cover กับ `cover_land`
+pub(super) fn fits_slot(slot: &str, land: bool) -> Result<(), String> {
+    match (slot, land) {
+        ("cover", false) | ("cover_land", true) | (LINK_SLOT, _) => Ok(()),
+        ("cover", true) => Err("ปกตั้งต้องเป็นรูปแนวตั้ง เลือกแบบปก ตัดให้พอดีปก".into()),
+        ("cover_land", false) => Err("ปกนอนต้องเป็นรูปแนวนอน เลือกแบบปก ตามรูปเดิม กับรูปแนวนอน".into()),
+        _ => Err(format!("ไม่รู้จักช่องปก {slot}")),
+    }
 }
 
 /// รูปใหญ่ของตัวดูรูปเต็มจอ

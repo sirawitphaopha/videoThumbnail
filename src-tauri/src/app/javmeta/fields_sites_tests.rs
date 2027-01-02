@@ -2,10 +2,10 @@
 //! ตัวอย่างหน้าเว็บเขียนตามโครงที่ Javinizer กับ JavSP อ่าน ยังไม่ได้เทียบกับหน้าจริงของทุกเว็บ ต้องลองดึงจริงบนคอม
 use super::fetch_html::{
     attr_value, parse_javdb_detail, parse_javlibrary_detail, parse_mgstage_detail, push_actress,
-    real_date,
 };
 use super::fetch_javbus::parse_javbus_detail;
 use super::fetch_json::{parse_fanza_json, parse_r18dev_json};
+use super::fields::real_date;
 
 #[test]
 fn r18_runtime_and_actress_photo() {
@@ -150,4 +150,41 @@ fn macron_name_goes_to_romaji() {
     push_actress(&mut list, "Satō Shiori".into());
     assert_eq!(list[0].romaji, "Satō Shiori");
     assert_eq!(list[0].kanji, "");
+}
+
+/// ขึ้นบรรทัดในเรื่องย่อยังอยู่ ช่องอื่นคำสองฝั่งไม่ติดกัน · & ลอยตัวเดียวไม่ทำให้ทั้งข้อความไม่ถูกถอดรหัส (BUGS ข้อ 1534)
+#[test]
+fn line_breaks_keep_words_and_stories_apart() {
+    use super::fetch_html::{clean_text, story, strip_tags};
+    assert_eq!(strip_tags("<b>一</b><br>二<BR />三"), "一 二 三");
+    assert_eq!(story("一<br>二<br/><br />&nbsp;<br>三"), "一\n二\n三");
+    assert_eq!(
+        strip_tags("<broom>一</broom>二"),
+        "一二",
+        "แท็กอื่นไม่ใช่ขึ้นบรรทัด"
+    );
+    assert_eq!(clean_text("Q & A&#39;s"), "Q & A's");
+}
+
+/// ทุกเว็บใส่ชื่อนักแสดงลงช่องเดียวกัน โรมันมีขีดเสียงยาวก็คือโรมัน (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 106)
+#[test]
+fn a_name_goes_to_the_same_field_from_every_site() {
+    use super::fetch_html::person;
+    let a = person("Satō Shiori".into(), String::new());
+    assert_eq!((a.romaji.as_str(), a.kanji.as_str()), ("Satō Shiori", ""));
+    let b = person("見本花子".into(), "Mihon Hanako".into());
+    assert_eq!(
+        (b.romaji.as_str(), b.kanji.as_str()),
+        ("Mihon Hanako", "見本花子")
+    );
+}
+
+#[test]
+fn links_become_whole_links() {
+    use super::fetch_html::full_url;
+    let site = "https://a.test";
+    assert_eq!(full_url(site, "//c.test/x.jpg"), "https://c.test/x.jpg");
+    assert_eq!(full_url(site, "/x.jpg"), "https://a.test/x.jpg");
+    assert_eq!(full_url(site, "http://b.test/x"), "http://b.test/x");
+    assert_eq!(full_url(site, ""), "");
 }

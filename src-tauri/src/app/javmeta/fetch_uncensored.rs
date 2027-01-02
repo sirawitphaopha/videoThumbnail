@@ -4,9 +4,11 @@
 
 use serde_json::Value;
 
-use super::fetch_html::{attr_value, between, clean_text, strip_tags};
+use super::fetch_html::{
+    anchor_texts, attr_value, between, clean_text, full_url, person, story, strip_tags,
+};
 use super::fetch_json::jstr;
-use super::fields::{minutes_of, rating10};
+use super::fields::{minutes_of, rating10, real_date};
 use super::{Actress, JavMeta};
 
 /// ความยาวจากข้อความ นาที:วินาที หรือ ชั่วโมง:นาที:วินาที (FC2 เขียน 47:41 แปลว่า 47 นาที ไม่ใช่ 47 ชั่วโมง)
@@ -43,40 +45,9 @@ pub fn date_of_mmddyy(code: &str) -> String {
         return String::new();
     }
     let (mm, dd, yy) = (d[0] * 10 + d[1], d[2] * 10 + d[3], d[4] * 10 + d[5]);
-    if !(1..=12).contains(&mm) || !(1..=31).contains(&dd) {
-        return String::new();
-    }
     // ค่ายพวกนี้เริ่มราวปี 2000 ปีสองหลักเกิน 90 ถือว่าเป็น 19xx
     let year = if yy > 90 { 1900 + yy } else { 2000 + yy };
-    format!("{year}-{mm:02}-{dd:02}")
-}
-
-fn actress(name: String, romaji: String) -> Actress {
-    let (kanji, romaji) = if name.is_ascii() {
-        (String::new(), name.clone())
-    } else {
-        (name.clone(), romaji)
-    };
-    Actress {
-        name,
-        romaji,
-        kanji,
-        ..Default::default()
-    }
-}
-
-/// ข้อความในแท็ก `<a>` ทุกตัวในก้อนนี้ ตัดซ้ำ
-fn anchor_texts(block: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for part in block.split("<a ").skip(1) {
-        let Some(gt) = part.find('>') else { continue };
-        let inner = &part[gt + 1..];
-        let t = strip_tags(inner.split("</a>").next().unwrap_or(""));
-        if !t.is_empty() && !out.contains(&t) {
-            out.push(t);
-        }
-    }
-    out
+    real_date(&format!("{year}-{mm}-{dd}"))
 }
 
 // ---------------------------------------------------------------- FC2
@@ -125,7 +96,7 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
     let plot = strip_code(clean_text(&meta("twitter:description")));
     let cover = meta("og:image");
     let release = between(html, "販売日 : ", "<")
-        .map(|d| d.trim().replace('/', "-"))
+        .map(real_date)
         .unwrap_or_default();
     let runtime = between(html, "items_article_MainitemThumb", "</div>")
         .and_then(|b| between(b, "class=\"items_article_info\">", "<"))
@@ -152,11 +123,7 @@ pub fn parse_fc2(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, Stri
         studio: seller,
         label: "FC2".into(),
         tags,
-        cover_url: if cover.starts_with("//") {
-            format!("https:{cover}")
-        } else {
-            cover
-        },
+        cover_url: full_url("https://adult.contents.fc2.com", &cover),
         plot,
         runtime,
         source: "FC2".into(),
@@ -183,14 +150,14 @@ pub fn parse_carib(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, St
         .map(strip_tags)
         .unwrap_or_default();
     let plot = between(info, "itemprop=\"description\">", "</p>")
-        .map(strip_tags)
+        .map(story)
         .unwrap_or_default();
     let mut actresses = vec![];
     for part in info.split("itemprop=\"actor\"").skip(1) {
         if let Some(n) = between(part, "<span itemprop=\"name\">", "</span>").map(strip_tags)
             && !n.is_empty()
         {
-            actresses.push(actress(n, String::new()));
+            actresses.push(person(n, String::new()));
         }
     }
     // ช่องต่าง ๆ อยู่ใน li ที่มี spec-title นำหน้า
@@ -304,18 +271,18 @@ pub fn parse_d2pass_json(
     let mut actresses: Vec<Actress> = ja
         .iter()
         .enumerate()
-        .map(|(i, n)| actress(n.clone(), en.get(i).cloned().unwrap_or_default()))
+        .map(|(i, n)| person(n.clone(), en.get(i).cloned().unwrap_or_default()))
         .collect();
     // ไม่มีชื่อญี่ปุ่น ใช้ชื่ออังกฤษ · ตกไปใช้ Actor หลายคนคั่นจุลภาคแยกเป็นรายคน (Gemini ชี้ BUGS ข้อ 531)
     if actresses.is_empty() {
-        actresses = en.iter().map(|n| actress(n.clone(), n.clone())).collect();
+        actresses = en.iter().map(|n| person(n.clone(), n.clone())).collect();
     }
     if actresses.is_empty() {
         actresses = jstr(&v, "Actor")
             .split([',', '、', '，'])
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .map(|s| actress(s.to_string(), String::new()))
+            .map(|s| person(s.to_string(), String::new()))
             .collect();
     }
     let secs = v.get("Duration").and_then(Value::as_u64).unwrap_or(0);
@@ -346,13 +313,13 @@ pub fn parse_d2pass_json(
         code: code.into(),
         title_orig: jstr(&v, "Title"),
         title_en: jstr(&v, "TitleEn"),
-        release_date: jstr(&v, "Release"),
+        release_date: real_date(&jstr(&v, "Release")),
         studio: site.into(),
         series: jstr(&v, "Series"),
         actresses,
         tags,
         cover_url: jstr(&v, "ThumbHigh"),
-        plot: clean_text(&jstr(&v, "Desc")),
+        plot: story(&jstr(&v, "Desc")),
         runtime: if secs >= 60 {
             (secs / 60).to_string()
         } else {
@@ -397,13 +364,13 @@ pub fn parse_tokyohot_detail(html: &str, movie_id: &str, code: &str) -> Result<J
         .map(strip_tags)
         .unwrap_or_default();
     let plot = between(contents, "<div class=\"sentence\">", "</div>")
-        .map(|s| strip_tags(&s.replace("<br />", " ").replace("<br>", " ")))
+        .map(story)
         .unwrap_or_default();
     let actresses = field("出演者")
         .map(anchor_texts)
         .unwrap_or_default()
         .into_iter()
-        .map(|n| actress(n, String::new()))
+        .map(|n| person(n, String::new()))
         .collect();
     let mut tags = field("タグ").map(anchor_texts).unwrap_or_default();
     for t in field("プレイ内容").map(anchor_texts).unwrap_or_default() {
@@ -420,7 +387,7 @@ pub fn parse_tokyohot_detail(html: &str, movie_id: &str, code: &str) -> Result<J
         .and_then(|v| v.into_iter().next())
         .unwrap_or_default();
     let release = field("配信開始日")
-        .map(|d| strip_tags(d).replace('/', "-"))
+        .map(|d| real_date(&strip_tags(d)))
         .unwrap_or_default();
     let runtime = field("収録時間")
         .map(|d| minutes_mmss(&strip_tags(d)))

@@ -299,10 +299,29 @@ fn retry(
     (oem, psm): (u32, u32),
     score: Option<Scorer>,
 ) -> Result<TessOut, String> {
-    let first = ocr_once(ocr, data, work, img, lang, (oem, psm), (1, 1))?;
-    // กดหยุดแล้ว ไม่ลองซ้ำ ใช้ผลรอบแรก
+    let read = |psm, zoom| ocr_once(ocr, data, work, img, lang, (oem, psm), zoom);
+    best_of(&read, psm, score, &stopped)
+}
+
+/// ผลที่ดีที่สุดของรอบแรกกับรอบลองซ้ำ · `read` อ่านหนึ่งรอบตามแบบหน้ากระดาษกับอัตราขยาย
+/// กดหยุดแล้วไม่ลองซ้ำ มีข้อความใช้รอบแรก ยังว่างอยู่คือยังอ่านไม่จบ คืน STOPPED ให้หน้าจอตั้งเป็นรออ่าน
+/// เดิมคืนผลว่างเป็นอ่านเสร็จ กดอ่านต่อแล้วข้ามภาพนั้น (BUGS ข้อ 1534)
+fn best_of(
+    read: &dyn Fn(u32, (u32, u32)) -> Result<TessOut, String>,
+    psm: u32,
+    score: Option<Scorer>,
+    stopped: &dyn Fn() -> bool,
+) -> Result<TessOut, String> {
+    let unless_cut = |out: TessOut| {
+        if out.text.trim().is_empty() && stopped() {
+            Err(STOPPED.to_string())
+        } else {
+            Ok(out)
+        }
+    };
+    let first = read(psm, (1, 1))?;
     if stopped() {
-        return Ok(first);
+        return unless_cut(first);
     }
     let blank = first.text.trim().is_empty();
     let s1 = if blank {
@@ -313,12 +332,12 @@ fn retry(
     if !blank && s1.as_ref().is_none_or(|s| s.0 == 0 && s.1 > 0) {
         return Ok(first);
     }
-    let mut again = ocr_once(ocr, data, work, img, lang, (oem, PSM_AUTO), (3, 2))?;
+    let mut again = read(PSM_AUTO, (3, 2))?;
     if again.text.trim().is_empty() && !stopped() {
-        again = ocr_once(ocr, data, work, img, lang, (oem, PSM_LINE), (4, 2))?;
+        again = read(PSM_LINE, (4, 2))?;
     }
     if again.text.trim().is_empty() {
-        return Ok(first);
+        return unless_cut(first);
     }
     if blank {
         return Ok(again);

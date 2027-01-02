@@ -10,7 +10,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use super::fetch::{BROWSER_UA, cache_dir, download_with, http_get_timeout};
-use super::fetch_html::{attr_value, between};
+use super::fetch_html::{attr_value, between, full_url};
 use super::pace;
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
@@ -29,12 +29,9 @@ pub struct LatestItem {
 
 /// ลิงก์รูปปกเล็กเป็นลิงก์เต็ม · // เติม https: · / เดี่ยวต่อชื่อเว็บ (Gemini ชี้ BUGS ข้อ 561)
 fn full_thumb(thumb: &str) -> String {
-    if thumb.starts_with("//") {
-        format!("https:{thumb}")
-    } else if thumb.starts_with("http://") || thumb.starts_with("https://") {
-        thumb.to_string()
-    } else if thumb.starts_with('/') {
-        format!("https://www.javbus.com{thumb}")
+    let url = full_url("https://www.javbus.com", thumb);
+    if url.starts_with("http://") || url.starts_with("https://") {
+        url
     } else {
         String::new()
     }

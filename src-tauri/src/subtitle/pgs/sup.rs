@@ -157,7 +157,8 @@ pub fn export(
             .fold((0, 0), |(u, d), m| (u.max(-m.2), d.max(m.2)))
     };
     let bases = fade_bases(tools, &sub.0, fonts.as_deref(), (w, h), &fades, &enc)?;
-    let partial = crate::subtitle::subdoc::partial_of(&target);
+    // ชื่อกับทะเบียนแบบเดียวกับตัวแปลงภายนอก (half_made) ปิดโปรแกรมหรือไฟดับกลางทาง เปิดครั้งหน้าลบให้ (BUGS ข้อ 1534)
+    let (partial, tracked) = half_made(&target)?;
     let file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -279,23 +280,22 @@ pub fn export(
         return fail(format!("เขียนไฟล์ไม่ได้ {e}"), &partial);
     }
     drop(wr);
-    settle(&plan.st, &partial, &target)
+    finish(&plan.st, &partial, &target, &tracked)
 }
 
 /// ย้ายไฟล์ที่ทำเสร็จไปชื่อจริง แล้วสรุปผล · ไม่มีภาพเลย หรือชื่อซ้ำ ลบไฟล์ที่ทำค้าง
-fn settle(st: &PlanStats, partial: &Path, target: &Path) -> Result<PgsOut, String> {
+/// เนื้อไฟล์ลงดิสก์จริงก่อนเปลี่ยนชื่อ เดิมไฟดับตอนนั้นได้ไฟล์ชื่อจริงที่เนื้อเป็นศูนย์ (BUGS ข้อ 1534)
+fn finish(
+    st: &PlanStats,
+    partial: &Path,
+    target: &Path,
+    tracked: &crate::app::inflight::Tracked,
+) -> Result<PgsOut, String> {
     if st.images == 0 {
         let _ = std::fs::remove_file(partial);
         return Err("ซับนี้ไม่มีบรรทัดที่ขึ้นบนภาพ จึงไม่มีภาพให้ส่งออก".into());
     }
-    if let Err(p) = crate::cover::rename::move_no_replace(partial, target) {
-        let _ = std::fs::remove_file(partial);
-        return Err(if p.kind == "duplicate" {
-            "exists".into()
-        } else {
-            p.title
-        });
-    }
+    settle(partial, target, tracked)?;
     Ok(PgsOut {
         images: st.images,
         pal_updates: st.pal_updates,

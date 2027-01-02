@@ -176,7 +176,7 @@ fn help_of(
 ) -> Result<Help, String> {
     let poster = |(w, h): (u32, u32)| (h as f32 * FRONT_ASPECT / w.max(1) as f32).clamp(0.01, 1.0);
     if let Some(look) = kept.as_ref().filter(|l| l.kind == Kind::Spine)
-        && let Ok(size) = image::image_dimensions(path)
+        && let Ok(size) = super::covers_url::image_dims(path)
     {
         return Ok(Help {
             look: look.clone(),

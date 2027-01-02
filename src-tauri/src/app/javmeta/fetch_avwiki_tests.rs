@@ -57,3 +57,11 @@ fn url_is_lowercase_code() {
         "https://av-wiki.net/200gana-2814/"
     );
 }
+
+/// รหัสที่พิมพ์เองมีวรรคหรือทับ ลิงก์ยังเป็นลิงก์เดียว (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 106)
+#[test]
+fn a_typed_code_is_safe_in_the_link() {
+    use super::fetch_avwiki::avwiki_url;
+    assert_eq!(avwiki_url(" ABC-001 "), "https://av-wiki.net/abc-001/");
+    assert_eq!(avwiki_url("A B/C"), "https://av-wiki.net/a%20b%2Fc/");
+}

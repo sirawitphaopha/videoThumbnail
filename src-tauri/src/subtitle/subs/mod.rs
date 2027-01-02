@@ -263,6 +263,8 @@ pub async fn sub_image_times(app: AppHandle, path: String, ff: u64) -> Result<Ve
 
 mod picture;
 pub use picture::*;
+// เพดานของภาพซับที่ถอดไว้ใช้ซ้ำ (BUGS ข้อ 1534)
+pub(crate) mod picture_shelf;
 /// อ่านไฟล์ .sup (แยกไฟล์ BUGS ข้อ 977.6)
 mod picture_sup;
 pub use picture_sup::*;

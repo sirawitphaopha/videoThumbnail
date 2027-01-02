@@ -119,3 +119,13 @@ fn numbers_in_a_code_are_not_a_status() {
     assert_eq!(classify("ดึงข้อมูล ABC-404 ไม่สำเร็จ"), "down");
     assert_eq!(classify("ดึงข้อมูล ABC-429 ไม่สำเร็จ"), "down");
 }
+
+/// เว็บที่ปิดไว้ในหน้าตั้งค่าไม่ถูกถาม ขึ้นว่าไม่ได้ลอง (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 102)
+#[test]
+fn a_site_turned_off_is_not_asked() {
+    let (open, closed) = to_try(&["FC2".into()], "2027-01-02");
+    assert_eq!(open.len() + 1, SAMPLES.len());
+    assert!(!open.iter().any(|(site, _)| *site == "FC2"));
+    assert_eq!((closed.len(), closed[0].site.as_str()), (1, "FC2"));
+    assert_eq!(closed[0].status, "skip");
+}

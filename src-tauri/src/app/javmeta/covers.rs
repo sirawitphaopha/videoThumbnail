@@ -108,8 +108,11 @@ pub(super) fn dir_of(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// ชื่อไฟล์ปกของรหัส · รหัสที่พิมพ์เองเป็นไทยหรือญี่ปุ่นทุกตัวกลายเป็น _ ต่อท้ายด้วยค่า hash ของรหัส
+/// เดิมรหัสยาวเท่ากันได้ชื่อเดียวกัน ปกทับกัน (BUGS ข้อ 1534) · รหัสอังกฤษชื่อไฟล์เหมือนเดิม
 pub(super) fn file_key(code: &str) -> String {
-    code.chars()
+    let plain: String = code
+        .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '-' {
                 c
@@ -117,7 +120,15 @@ pub(super) fn file_key(code: &str) -> String {
                 '_'
             }
         })
-        .collect()
+        .collect();
+    if code.is_ascii() {
+        return plain;
+    }
+    let sum: String = super::covers_cands::sha_hex(code.as_bytes())
+        .chars()
+        .take(8)
+        .collect();
+    format!("{plain}{sum}")
 }
 
 /// ค่ายจากรหัส CAWB-026 คือ CAWB

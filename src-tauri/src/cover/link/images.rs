@@ -108,7 +108,8 @@ pub(crate) fn make_src_thumb(
     let out = dir.join(format!("{}-{w}x{h}.jpg", thumb_key(path)));
     // เขียนชื่อชั่วคราวแล้วย้ายเข้าชื่อจริง ตัวทำภาพเล็กเบื้องหลังกับงานจับคู่ทำรูปเดียวกันพร้อมกันได้ ไม่มีใครอ่านเจอไฟล์ครึ่งเดียว
     let temp = dir.join(format!("{}.partial", pi::unique()));
-    fs::write(&temp, pi::encode(&small, "jpg", 85)?).map_err(|e| e.to_string())?;
+    let bytes = pi::encode(&small, "jpg", 85)?;
+    fill(&temp, |f| fs::write(f, bytes))?;
     fs::rename(&temp, &out).map_err(|e| {
         let _ = fs::remove_file(&temp);
         e.to_string()

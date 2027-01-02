@@ -67,3 +67,42 @@ fn an_unreadable_library_says_why() {
     let why = JavMetaStore::load(file).list_or_why();
     assert!(why.is_err_and(|e| e.contains("jav_meta.json")));
 }
+
+/// ตัวแก้ทั้งคลังล้มกลางทาง ครึ่งที่แก้แล้วต้องไม่ติดไปกับการบันทึกครั้งถัดไป (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 111)
+#[test]
+fn a_change_that_dies_halfway_changes_nothing() {
+    let t = crate::app::testkit::TempDir::new("meta-half");
+    let file = t.path().join("jav_meta.json");
+    let store = JavMetaStore::load(file.clone());
+    for id in ["a", "b"] {
+        let one = JavMeta {
+            movie_id: id.into(),
+            code: format!("ABC-00{id}"),
+            studio: "เดิม".into(),
+            ..Default::default()
+        };
+        store.upsert(one).expect("บันทึก");
+    }
+    let died = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut seen = 0;
+        store.edit_all(|m| {
+            seen += 1;
+            assert!(seen < 2, "ล้มที่เรื่องที่สอง");
+            m.studio = "ใหม่".into();
+            true
+        })
+    }));
+    assert!(died.is_err());
+    assert!(store.list().iter().all(|m| m.studio == "เดิม"));
+    let late = JavMeta {
+        movie_id: "c".into(),
+        ..Default::default()
+    };
+    assert!(store.upsert(late).is_err(), "ไม่บันทึกต่อจนกว่าจะเปิดใหม่");
+    assert!(
+        JavMetaStore::load(file)
+            .list()
+            .iter()
+            .all(|m| m.studio == "เดิม")
+    );
+}

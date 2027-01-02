@@ -149,3 +149,29 @@ fn broken_files_are_not_overwritten() {
     assert_eq!(b.sites["JavLibrary"].page_bytes, 0);
     assert_eq!(list(&t.0).len(), 1);
 }
+
+/// เว็บแรกเก็บไม่ได้ เว็บที่เหลือของเรื่องนั้นยังเก็บ แล้วบอกเหตุ (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 102)
+#[test]
+fn one_site_that_fails_does_not_stop_the_rest() {
+    let t = Tmp::new("rest");
+    let got = [meta("", "ไม่รู้เว็บ"), meta("FANZA", "題名")];
+    let why = put_round(&t.0, "ABC-001", &got, BTreeMap::new(), &[]);
+    assert!(why.is_err_and(|e| e.contains("ABC-001")));
+    assert!(load(&t.0, "ABC-001").unwrap().sites.contains_key("FANZA"));
+}
+
+/// หน้าที่ใหญ่จนเปิดดูไม่ได้ ไม่เก็บ ข้อมูลที่แกะแล้วยังอยู่ (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 99)
+#[test]
+fn a_page_too_big_to_open_is_not_kept() {
+    let t = Tmp::new("big");
+    let big = Body::Plain(vec![b' '; MAX_PAGE as usize + 1]);
+    let book = put(
+        &t.0,
+        "ABC-001",
+        meta("FANZA", "題名"),
+        Some(("u".into(), big)),
+    )
+    .unwrap();
+    assert_eq!(book.sites["FANZA"].page_bytes, 0);
+    assert!(!page_path(&t.0, "ABC-001", "FANZA").exists());
+}

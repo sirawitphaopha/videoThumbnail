@@ -225,8 +225,7 @@ fn keep(list: &Path, dir: &Path, new: Book) -> Result<(), String> {
     });
     if done.is_err() {
         // สมุดเสียทั้งสองไฟล์ เป็นแค่ของพัก ทิ้งแล้วรอบหน้าทำใหม่
-        let _ = fs::remove_file(list);
-        let _ = fs::remove_file(list.with_extension("json.bak"));
+        jsonfile::drop_broken::<Book>(list);
         return Ok(());
     }
     for f in old {

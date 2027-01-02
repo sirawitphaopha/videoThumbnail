@@ -203,8 +203,7 @@ pub async fn link_resolve(app: AppHandle, id: String, how: String) -> Result<Lin
             let mut x = store.data.lock_strict()?;
             let r = x.rows.iter_mut().find(|r| r.id == id).ok_or("ไม่เจอแถวนี้")?;
             if let Some(p) = existing {
-                let wide = conflict.to_lowercase().contains("-landscape.");
-                if wide {
+                if names_wide(Path::new(&conflict)) {
                     r.wide = Some(p);
                 } else {
                     r.tall = Some(p);

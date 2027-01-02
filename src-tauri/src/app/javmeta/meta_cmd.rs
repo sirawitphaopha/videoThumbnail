@@ -50,7 +50,8 @@ pub fn jav_meta_tidy(app: AppHandle, mut meta: JavMeta) -> JavMeta {
     meta
 }
 
-#[tauri::command]
+/// ออกจากเธรดหน้าจอ เขียนทั้งคลังลงดิสก์ ไดรฟ์หลับอยู่แล้วหน้าต่างไม่ค้าง (BUGS ข้อ 1534)
+#[tauri::command(async)]
 pub fn jav_meta_save(
     store: State<'_, Arc<JavMetaStore>>,
     mut meta: JavMeta,
@@ -64,7 +65,7 @@ pub fn jav_meta_save(
     Ok(saved)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn jav_meta_remove(
     store: State<'_, Arc<JavMetaStore>>,
     movie_id: &str,
@@ -77,7 +78,7 @@ pub fn jav_meta_remove(
 }
 
 /// ส่งออกข้อมูลของเรื่องเป็นไฟล์ .nfo ข้างไฟล์หนัง (เขียนผ่านไฟล์ชั่วคราวแล้วค่อยแทนที่)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn jav_nfo_export(
     app: AppHandle,
     store: State<'_, Arc<JavMetaStore>>,

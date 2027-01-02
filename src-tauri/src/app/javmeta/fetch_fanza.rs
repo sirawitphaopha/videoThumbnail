@@ -2,8 +2,9 @@
 //! ตัวเลือกรหัสภายในเรียงกัน เติมศูนย์ห้าหลัก → ตารางเลขค่าย → r18.dev บอก · วันออกแปลงเวลาสากลเป็นเวลาญี่ปุ่น · เก็บคำอ่านคานะของนักแสดง
 use serde_json::Value;
 
-use super::fetch_html::strip_tags;
+use super::fetch_html::story;
 use super::fetch_json::jstr;
+use super::fields::{days_in, real_date};
 use super::{Actress, JavMeta};
 
 /// ช่องที่ถาม ชุดเดียวกับสคริปต์ทดลอง
@@ -120,34 +121,27 @@ pub(super) fn jst_day(s: &str) -> String {
     let t = s.trim();
     let utc = t.ends_with('Z') && t.get(10..11) == Some("T");
     let (Some(d), true) = (t.get(..10), utc) else {
-        return t.replace('/', "-").chars().take(10).collect();
+        return real_date(t);
     };
     let hour: u32 = t.get(11..13).and_then(|h| h.parse().ok()).unwrap_or(0);
     if hour + 9 < 24 {
-        return d.to_string();
+        return real_date(d);
     }
-    next_day(d).unwrap_or_else(|| d.to_string())
+    next_day(d).unwrap_or_default()
 }
 
 /// วันถัดไปของ ปปปป-ดด-วว ตามปฏิทินสากล
 fn next_day(d: &str) -> Option<String> {
     let mut it = d.split('-').map(|x| x.parse::<u32>().ok());
     let (y, m, day) = (it.next()??, it.next()??, it.next()??);
-    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let last = match m {
-        2 if leap => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    let (y, m, day) = if day < last {
+    let (y, m, day) = if day < days_in(y, m) {
         (y, m, day + 1)
     } else if m < 12 {
         (y, m + 1, 1)
     } else {
         (y + 1, 1, 1)
     };
-    Some(format!("{y:04}-{m:02}-{day:02}"))
+    Some(real_date(&format!("{y}-{m}-{day}"))).filter(|d| !d.is_empty())
 }
 
 /// แกะคำตอบ · ได้เรื่องที่รหัสตรงคืนข้อมูล · ไม่มีเรื่องนี้หรือรหัสไม่ตรงคืน None · อ่านไม่ได้หรือเว็บตอบข้อผิดพลาดคืน Err
@@ -207,7 +201,7 @@ pub(super) fn parse(text: &str, movie_id: &str, code: &str) -> Result<Option<Jav
         movie_id: movie_id.to_string(),
         code: code.trim().to_ascii_uppercase(),
         title_orig: jstr(c, "title"),
-        plot: strip_tags(&jstr(c, "description")),
+        plot: story(&jstr(c, "description")),
         release_date: jst_day(&released),
         runtime,
         studio: one("maker"),

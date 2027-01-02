@@ -7,38 +7,10 @@ use serde_json::Value;
 
 use crate::media::javcode::date_house;
 
-use super::fetch_html::{between, clean_text, norm_code, strip_tags};
+use super::fetch_html::{anchor_texts, between, norm_code, person, story, strip_tags};
 use super::fetch_json::jstr;
-use super::fields::{minutes_of, rating10};
+use super::fields::{minutes_of, rating10, real_date};
 use super::{Actress, JavMeta};
-
-fn actress(name: String, romaji: String, thumb: String) -> Actress {
-    let (kanji, romaji) = if name.is_ascii() {
-        (String::new(), name.clone())
-    } else {
-        (name.clone(), romaji)
-    };
-    Actress {
-        name,
-        romaji,
-        kanji,
-        aliases: vec![],
-        thumb,
-        ..Default::default()
-    }
-}
-
-fn anchor_texts(block: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for part in block.split("<a ").skip(1) {
-        let Some(gt) = part.find('>') else { continue };
-        let t = strip_tags(part[gt + 1..].split("</a>").next().unwrap_or(""));
-        if !t.is_empty() && !out.contains(&t) {
-            out.push(t);
-        }
-    }
-    out
-}
 
 /// ชื่อเรื่องที่เว็บต่อชื่อนักแสดงไว้ท้าย ตัดออก · ชื่อเรื่องที่เป็นชื่อคนล้วนไม่ตัดจนว่าง (BUGS ข้อ 1533)
 pub(super) fn strip_names(title: &str, names: &[String]) -> String {
@@ -116,7 +88,8 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
                 .filter(|x| !jstr(x, "name").is_empty())
                 .map(|x| {
                     // เก็บคำอ่าน (ช่อง ruby) กับเลขนักแสดง DMM ด้วย เดิมทิ้งทั้งคู่ คานะหาย 1,127 จาก 1,127 ครั้ง (BUGS ข้อ 965 966)
-                    let mut a = actress(jstr(x, "name"), String::new(), jstr(x, "image_url"));
+                    let mut a = person(jstr(x, "name"), String::new());
+                    a.thumb = jstr(x, "image_url");
                     a.kana = jstr(x, "ruby");
                     a.dmm_id = x.get("id").and_then(Value::as_u64).unwrap_or(0);
                     a
@@ -168,7 +141,7 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
             got.to_ascii_uppercase()
         },
         title_orig: strip_names(&jstr(m, "title"), &act_names),
-        release_date: jstr(m, "release_date"),
+        release_date: real_date(&jstr(m, "release_date")),
         studio: first("makers"),
         label: first("labels"),
         series: first("series"),
@@ -176,7 +149,7 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
         actresses,
         tags,
         cover_url: m.get("cover").map(|c| jstr(c, "url")).unwrap_or_default(),
-        plot: clean_text(&jstr(m, "description")),
+        plot: story(&jstr(m, "description")),
         runtime,
         rating,
         source: "libredmm".into(),
@@ -186,7 +159,10 @@ pub fn parse_libredmm(text: &str, movie_id: &str, code: &str) -> Result<Libre, S
 
 // ---------------------------------------------------------------- AVEntertainment
 
-/// ที่อยู่หน้าเรื่องจากหน้าค้นหา ไม่ซ้ำ ตามลำดับที่เจอ (ไม่เกิน 6 เรื่อง แบบ Javinizer ที่ตรวจไม่เกิน 12)
+/// ผลค้นหายาวลองแค่นี้ ไม่ไล่ยิงหลายสิบหน้า (Gemini รอบสอง BUGS ข้อ 584.239)
+const AVE_TRIES: usize = 5;
+
+/// ที่อยู่หน้าเรื่องจากหน้าค้นหา ไม่ซ้ำ ตามลำดับที่เจอ ไม่เกิน AVE_TRIES เรื่อง
 pub fn ave_detail_links(html: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for part in html.split("/ppv/detail?pro=").skip(1) {
@@ -194,7 +170,7 @@ pub fn ave_detail_links(html: &str) -> Vec<String> {
         if !pro.is_empty() && !out.contains(&pro) {
             out.push(pro);
         }
-        if out.len() == 6 {
+        if out.len() == AVE_TRIES {
             break;
         }
     }
@@ -287,13 +263,8 @@ pub fn parse_ave(
                 .filter_map(|s| s.parse().ok())
                 .collect();
             match p.as_slice() {
-                // เดือนวันนอกช่วงไม่ใช้ (Gemini ชี้ BUGS ข้อ 550)
-                [m, dd, y, ..] if *y > 1990 && (1..=12).contains(m) && (1..=31).contains(dd) => {
-                    Some(format!("{y}-{m:02}-{dd:02}"))
-                }
-                [y, m, dd, ..] if *y > 1990 && (1..=12).contains(m) && (1..=31).contains(dd) => {
-                    Some(format!("{y}-{m:02}-{dd:02}"))
-                }
+                [m, dd, y, ..] if *y > 1990 => Some(real_date(&format!("{y}-{m}-{dd}"))),
+                [y, m, dd, ..] => Some(real_date(&format!("{y}-{m}-{dd}"))),
                 _ => None,
             }
         })
@@ -309,7 +280,7 @@ pub fn parse_ave(
         .unwrap_or_default();
     let plot = between(html, "<div class=\"product-description", "</div>")
         .and_then(|b| b.split_once('>'))
-        .map(|(_, b)| strip_tags(b))
+        .map(|(_, b)| story(b))
         .filter(|p| p != "--" && !p.is_empty())
         .unwrap_or_default();
     let cover = between(html, "id=\"PlayerCover\"", "</div>")
@@ -329,7 +300,7 @@ pub fn parse_ave(
             .unwrap_or_default(),
         actresses: names
             .into_iter()
-            .map(|n| actress(n, String::new(), String::new()))
+            .map(|n| person(n, String::new()))
             .collect(),
         tags,
         cover_url: cover,

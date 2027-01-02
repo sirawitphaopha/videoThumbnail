@@ -138,3 +138,29 @@ fn both_ways_of_naming_a_cover_are_known() {
         assert_eq!(of(other), None, "{other}");
     }
 }
+
+/// หาไฟล์ของเรื่องจากชื่อที่เรียงไว้ ได้เท่ากับไล่ทั้งโฟลเดอร์ (BUGS ข้อ 1534 รายงานตรวจรอบ 1 ข้อ 112)
+#[test]
+fn files_of_a_title_are_found_without_walking_the_folder() {
+    let d = Dir::new(&[
+        ("ABC-001.jpg", "a"),
+        ("abc-001-dvd.JPG", "b"),
+        ("ABC-001-c2.png", "c"),
+        ("ABC-0010.jpg", "d"),
+        ("ABB-001.jpg", "e"),
+        ("covers.json", "f"),
+    ]);
+    let names = by_name(&d.0);
+    for key in ["ABC-001", "abc-001", "ABC-0010", "ABD-001"] {
+        let mut want: Vec<_> = d
+            .names()
+            .iter()
+            .filter_map(|n| rank(n, key).map(|r| (r, d.0.join(n))))
+            .collect();
+        let mut got = files_of(&names, key);
+        want.sort();
+        got.sort();
+        assert_eq!(got, want, "{key}");
+    }
+    assert_eq!(files_of(&names, "ABC-001").len(), 3);
+}

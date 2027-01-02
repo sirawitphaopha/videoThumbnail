@@ -1,9 +1,9 @@
 //! ตัวอ่านหน้าเรื่องของ Heydouga (HEYDOUGA-4030-1594) เลขชุดแรกคือค่าย ชุดหลังคือเรื่อง (BUGS ข้อ 1396.9)
 //! เว็บอื่นที่โปรแกรมถามไม่มีรหัสแบบนี้ · โครงหน้าเว็บดูจากหน้าจริง 29 ธ.ค. 2569 · ห้ามใช้ unsafe / unwrap / expect
 
-use super::fetch_html::{between, strip_tags};
-use super::fields::minutes_of;
-use super::{Actress, JavMeta};
+use super::JavMeta;
+use super::fetch_html::{between, person, strip_tags};
+use super::fields::{minutes_of, real_date};
 
 /// ที่อยู่หน้าเรื่อง · รหัสไม่ใช่สองชุดเลขคืน None
 pub fn page_url(code: &str) -> Option<String> {
@@ -69,15 +69,12 @@ pub fn parse(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, String> 
         movie_id: movie_id.into(),
         code: code.into(),
         title_orig: title,
-        release_date: value("配信日"),
+        release_date: real_date(&value("配信日")),
         studio: "Heydouga".into(),
         label: links("提供元").into_iter().next().unwrap_or_default(),
         actresses: cast
             .into_iter()
-            .map(|name| Actress {
-                name,
-                ..Default::default()
-            })
+            .map(|name| person(name, String::new()))
             .collect(),
         cover_url: prop("og:image"),
         runtime: minutes_of(&value("動画再生時間")),

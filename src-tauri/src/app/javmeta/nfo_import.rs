@@ -133,7 +133,7 @@ fn plan(cur: Option<&JavMeta>, new: JavMeta, named: &str) -> Result<NfoImport, S
 }
 
 /// อ่านไฟล์ .nfo ข้างไฟล์หนัง (ออฟไลน์ 100%) เติมช่องที่ว่างแล้วบันทึกลงคลัง · ไม่มีอะไรให้เติม ไม่เขียน
-#[tauri::command]
+#[tauri::command(async)]
 pub fn jav_nfo_import(
     store: State<'_, Arc<JavMetaStore>>,
     movie_id: &str,

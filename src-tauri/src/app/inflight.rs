@@ -168,8 +168,21 @@ fn ours(p: &Path, kind: Kind) -> bool {
     }
 }
 
+/// โฟลเดอร์ทำงานของตัวแปลงซับภาพ ชื่อมีเลขไม่ซ้ำ โปรแกรมสร้างและทิ้งเองทั้งโฟลเดอร์ ไฟล์ข้างในชื่อตามซับของผู้ใช้
+pub const WORKSHOP: &str = ".imgconv-";
+
+fn is_workshop(dir: &Path) -> bool {
+    dir.file_name().is_some_and(|n| {
+        let n = n.to_string_lossy();
+        n.starts_with(WORKSHOP) && n.ends_with(".partial")
+    })
+}
+
 /// โฟลเดอร์ชั่วคราวที่ค้าง · มีไฟล์ที่ไม่ใช่ของโปรแกรมอยู่ข้างใน โฟลเดอร์กับไฟล์นั้นอยู่ต่อ
 fn remove_folder(dir: &Path) -> bool {
+    if is_workshop(dir) {
+        return std::fs::remove_dir_all(dir).is_ok();
+    }
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().to_lowercase();
         if name.starts_with("partial") && e.path().is_file() {
@@ -235,7 +248,7 @@ fn remains(e: &Entry) -> bool {
     if !ours(p, e.kind) {
         return false;
     }
-    if !p.is_dir() {
+    if !p.is_dir() || is_workshop(p) {
         return p.exists() || is_away(p);
     }
     let names = std::fs::read_dir(p).into_iter().flatten().flatten();

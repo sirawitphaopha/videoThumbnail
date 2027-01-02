@@ -134,8 +134,37 @@ fn tesseract_threads_capped_and_stop_checked() {
         .join(" ");
     assert!(src.contains("cmd.env(\"OMP_THREAD_LIMIT\", omp_threads().to_string());"));
     assert!(
-        src.contains("if stopped() { return Ok(first); }")
-            && src.contains("if stopped() { return Err(STOPPED.into()); }")
+        src.contains("if stopped() { return Err(STOPPED.into()); }"),
+        "อ่านทีละบรรทัดเช็กก่อนเรียกบรรทัดถัดไป"
+    );
+}
+
+/// รอบอ่านจำลอง ได้ข้อความตามลำดับที่ให้ · `cut` กดหยุดหลังอ่านไปแล้วกี่รอบ คืนผลกับจำนวนรอบที่อ่านจริง
+fn rounds(texts: &[&str], cut: usize) -> (Result<String, String>, usize) {
+    let done = std::cell::Cell::new(0);
+    let read = |_: u32, _: (u32, u32)| {
+        let text = texts.get(done.get()).copied().unwrap_or_default();
+        done.set(done.get() + 1);
+        Ok(TessOut {
+            text: text.into(),
+            ..Default::default()
+        })
+    };
+    let out = best_of(&read, PSM_BLOCK, None, &|| done.get() >= cut);
+    (out.map(|o| o.text), done.get())
+}
+
+/// กดหยุดตอนที่ยังอ่านไม่ได้ตัวอักษร ภาพนั้นต้องกลับไปรออ่าน ไม่ใช่เสร็จแบบว่าง (BUGS ข้อ 1534 รายงานตรวจรอบ 2 ข้อ 39)
+#[test]
+fn stopping_on_a_blank_read_is_not_a_result() {
+    assert_eq!(rounds(&["", "x"], 1), (Err(STOPPED.into()), 1));
+    assert_eq!(rounds(&["", "", "x"], 2), (Err(STOPPED.into()), 2));
+    assert_eq!(rounds(&["ได้แล้ว", "x"], 1), (Ok("ได้แล้ว".into()), 1));
+    assert_eq!(rounds(&["", "", "x"], 9), (Ok("x".into()), 3));
+    assert_eq!(
+        rounds(&["", "", ""], 9),
+        (Ok(String::new()), 3),
+        "ว่างจริงคือว่าง"
     );
 }
 

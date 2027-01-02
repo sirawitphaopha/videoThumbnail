@@ -22,6 +22,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
+use crate::app::inflight;
 use crate::app::tools::{run_tool_timeout, tool_command, tool_succeeded, tools_dir};
 use crate::cover::rename::{MAX_PATH_LEN, fit_stem};
 
@@ -67,7 +68,14 @@ pub fn convert(
     let cfg = work.join("bdsup2sub-cfg");
     let _ = std::fs::create_dir_all(&cfg);
     // ทำในโฟลเดอร์ชั่วคราวข้างปลายทาง ไดรฟ์เดียวกัน ย้ายชื่อได้ทันที
-    let stage = TmpDir(parent.join(format!(".imgconv-{}", crate::cover::poster_image::unique())));
+    // จดไว้ ปิดโปรแกรมหรือไฟดับกลางทาง เปิดครั้งหน้าลบทั้งโฟลเดอร์ (BUGS ข้อ 1534)
+    let stage = parent.join(format!(
+        "{}{}.partial",
+        inflight::WORKSHOP,
+        crate::cover::poster_image::unique()
+    ));
+    let _noted = inflight::track(&stage, None, inflight::Kind::Temp)?;
+    let stage = TmpDir(stage);
     std::fs::create_dir_all(&stage.0).map_err(|e| format!("เขียนในโฟลเดอร์ปลายทางไม่ได้ {e}"))?;
     // BDSup2Sub++ เขียนชื่อภาพที่ไม่ใช่อักษรอังกฤษลงใน xml เป็น ??? โปรแกรมอื่นหาภาพไม่เจอ
     // ให้ทำด้วยชื่ออังกฤษ แล้วเปลี่ยนเฉพาะชื่อไฟล์ xml กลับตอนท้าย (BUGS ข้อ 983.2)
