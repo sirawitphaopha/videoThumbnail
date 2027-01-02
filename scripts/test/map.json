@@ -171,6 +171,7 @@
         "src-tauri/src/audio/delay"
       ],
       "checks": [
+        "sound-merge-real",
         "av",
         "merge",
         "convert",
@@ -364,7 +365,15 @@
       "id": "ocr",
       "name": "อ่านซับภาพ OCR",
       "files": ["src/pages/ocr/", "src/lib/(ocr|paddle)", "src-tauri/src/ocr/"],
-      "checks": ["ocr", "ocr-ram-real", "ocr-keep-real", "ocr-langs-real", "sub-ocr-switch", "audit-461"]
+      "checks": [
+        "rename-ocr-real",
+        "ocr",
+        "ocr-ram-real",
+        "ocr-keep-real",
+        "ocr-langs-real",
+        "sub-ocr-switch",
+        "audit-461"
+      ]
     },
     {
       "id": "framegrab",
@@ -435,6 +444,7 @@
         "watch-fit",
         "watch-keys",
         "watch-seek",
+        "watch-lost-sub",
         "menu-black",
         "peek-black"
       ]

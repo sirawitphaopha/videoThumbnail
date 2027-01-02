@@ -63,3 +63,15 @@ fn the_encoder_is_blamed_for_its_own_failure() {
         "x.mkv: Invalid data found when processing input"
     ));
 }
+
+/// ไฟล์เสียทั้งเรื่องพิมพ์ได้เป็นแสนบรรทัด เก็บแค่ท้าย และเวลาที่ทำถึงต้องยังออกมา (BUGS ข้อ 1534)
+#[test]
+fn a_noisy_decoder_does_not_fill_the_memory() {
+    let noise = "[aac @ 0x1] channel element 0.0 is not allocated\n".repeat(20_000);
+    let log = format!("{noise}out_time_us=1500000\nspeed=1x\nสุดท้าย\n");
+    let (reader, rx) = hear(std::io::Cursor::new(log));
+    let said = reader.join().unwrap();
+    assert!(said.len() <= SAID_MAX + 200, "{}", said.len());
+    assert!(said.ends_with("สุดท้าย\n") && !said.contains("speed="));
+    assert_eq!(rx.iter().collect::<Vec<_>>(), [1_500_000.0]);
+}

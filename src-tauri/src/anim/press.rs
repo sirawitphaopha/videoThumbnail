@@ -9,9 +9,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use super::Miss;
-use super::feed::{Cut, Kin, Lens, feed, last_words, y4m_head};
+use super::feed::{Cut, Kin, Lens, feed, y4m_head};
 use super::roll::Roll;
 use super::spec::Play;
+use crate::app::last_words::last_words;
 use crate::app::tools::{explain_fail, tool_command, tool_succeeded};
 
 const LOOK: Duration = Duration::from_millis(20);

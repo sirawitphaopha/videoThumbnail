@@ -9,6 +9,24 @@ use serde::de::DeserializeOwned;
 use crate::app::held::{self, Kept};
 use crate::app::store::write_atomic;
 
+/// ไฟล์ที่อ่านไม่ได้กับไฟล์สำรองของมันไปอยู่ชื่ออื่น วันหลังยังแกะได้ แล้วเริ่มไฟล์ใหม่ได้ · ไม่มีไฟล์ไม่ใช่เรื่องผิด
+pub fn set_aside(path: &Path) -> Result<(), String> {
+    let at = crate::grab::now_ms();
+    for (from, tail) in [
+        (path.to_path_buf(), "json"),
+        (path.with_extension("json.bak"), "bak"),
+    ] {
+        let to = path.with_extension(format!("broken-{at}.{tail}.txt"));
+        match std::fs::rename(&from, to) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("เก็บไฟล์เดิมไว้ชื่ออื่นไม่ได้ {e}"));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// ผลอ่านทะเบียน · ok = ไฟล์หลักอ่านได้ (หรือยังไม่มีไฟล์) · false = ใช้ไฟล์สำรอง .bak แทน
 pub struct Loaded<T> {
     pub data: T,

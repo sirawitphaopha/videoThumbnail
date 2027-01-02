@@ -20,6 +20,7 @@ use std::process::Stdio;
 
 use tauri::{AppHandle, Manager};
 
+use crate::app::last_words::{last_words, why};
 use crate::app::tools::{CREATE_NO_WINDOW, tool_command, tool_succeeded, tools_dir};
 use crate::subtitle::subaudio::{PCM_RATE, need};
 
@@ -118,6 +119,9 @@ fn to_pcm(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("DECODER: เปิด ffmpeg ไม่ได้ {e}"))?;
+    crate::app::winutil::kill_with_app(&ff);
+    // อ่านข้อความระหว่างที่ทำงาน ท่อเต็มแล้ว ffmpeg ค้าง (BUGS ข้อ 1534)
+    let said = ff.stderr.take().map(last_words);
     let mut sin = ff.stdin.take().ok_or("DECODER: ต่อท่อไม่ได้")?;
     let w = std::thread::spawn(move || {
         let r = feed(&mut sin);
@@ -130,19 +134,14 @@ fn to_pcm(
         .ok_or("DECODER: ต่อท่อไม่ได้")?
         .read_to_end(&mut out)
         .map_err(|e| format!("DECODER: {e}"))?;
-    let o = ff.wait_with_output().map_err(|e| format!("DECODER: {e}"))?;
+    let status = ff.wait().map_err(|e| format!("DECODER: {e}"))?;
     let fed = w
         .join()
         .unwrap_or_else(|_| Err("DECODER: ตัวถอดหยุดกลางทาง".into()));
     fed?;
-    if !tool_succeeded("ffmpeg", &o.status) {
-        return Err(format!(
-            "DECODER: แปลงเสียงจากตัวถอดไม่ได้  {}",
-            String::from_utf8_lossy(&o.stderr)
-                .lines()
-                .last()
-                .unwrap_or("")
-        ));
+    if !tool_succeeded("ffmpeg", &status) {
+        let why = why(said, Some(&status));
+        return Err(format!("DECODER: แปลงเสียงจากตัวถอดไม่ได้  {why}"));
     }
     Ok(out)
 }
@@ -162,6 +161,8 @@ pub(super) fn stream(
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("DECODER: เปิด {dec} ไม่ได้ {e}"))?;
+    crate::app::winutil::kill_with_app(&d);
+    let said = d.stderr.take().map(last_words);
     let mut dout = d.stdout.take().ok_or("DECODER: ต่อท่อไม่ได้")?;
     let name = dec.to_string();
     let out = to_pcm(
@@ -178,16 +179,11 @@ pub(super) fn stream(
         },
         ch,
     );
-    let o = d.wait_with_output().map_err(|e| format!("DECODER: {e}"))?;
+    let status = d.wait().map_err(|e| format!("DECODER: {e}"))?;
     // ช่วงเลยท้ายไฟล์ flac กับ wvunpack ตอบผิดพลาด แต่ได้เสียงว่างตามจริง ถือว่าได้ก้อนสั้น
-    if !o.status.success() && out.as_ref().map_or(true, Vec::is_empty) {
-        let why = String::from_utf8_lossy(&o.stderr)
-            .lines()
-            .rev()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("")
-            .trim()
-            .to_string();
+    if !status.success() && out.as_ref().map_or(true, Vec::is_empty) {
+        let said = said.and_then(|s| s.join().ok()).unwrap_or_default();
+        let why = said.last().cloned().unwrap_or_default();
         if why.to_lowercase().contains("beyond") || why.to_lowercase().contains("past end") {
             return Ok(Vec::new());
         }

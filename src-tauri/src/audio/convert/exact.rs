@@ -1,14 +1,15 @@
 //! ตรวจว่าเสียงหลังแปลงตรงกับต้นฉบับทุกตัวอย่าง ด้วย MD5 ของเสียงล้วนที่ถอดแล้ว
 //! แยกจาก audio/convert/run.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R7 (BUGS ข้อ 977.7) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
+use crate::app::outfile::{Run, run_live};
 
 /// MD5 ของเสียงล้วนที่ถอดแล้ว · ถอดเป็นเสียงดิบความลึกบิตเดียวกันทั้งสองไฟล์ (16 หรือ 32 บิต) ไม่นับแท็กกับปก
 /// as_pcm รูปแบบที่ถอดลงมาเทียบ ต้องเก็บตัวอย่างของต้นฉบับได้ครบ ไม่งั้นสองไฟล์ที่ต่างกันเท่ากันได้
 pub(super) fn pcm_md5(
     tools: &Path,
     file: &Path,
-    map: &str,
-    as_pcm: &str,
+    (map, as_pcm): (&str, &str),
+    stop: &dyn Fn() -> bool,
 ) -> Result<String, String> {
     let mut a: Vec<std::ffi::OsString> = ["-v", "error", "-nostdin", "-i"]
         .iter()
@@ -22,21 +23,22 @@ pub(super) fn pcm_md5(
         .iter()
         .map(std::ffi::OsString::from),
     );
-    let o = run_tool_timeout(tools, "ffmpeg", &a, Duration::from_secs(1800))?;
-    if !tool_succeeded("ffmpeg", &o.status) {
-        return Err(String::from_utf8_lossy(&o.stderr)
-            .lines()
-            .rev()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("ถอดเสียงไม่ได้")
-            .trim()
-            .to_string());
+    let mut md5 = None;
+    let mut hear = |l: &str| {
+        if let Some(sum) = l.trim().strip_prefix("MD5=") {
+            md5 = Some(sum.to_lowercase());
+        }
+    };
+    match run_live(tools, "ffmpeg", &a, stop, &mut hear)? {
+        Run::Cancelled => Err("หยุดแล้ว".into()),
+        Run::Done(st, _) if tool_succeeded("ffmpeg", &st) => {
+            md5.ok_or_else(|| "อ่าน MD5 ไม่ได้".into())
+        }
+        Run::Done(st, said) => {
+            let lines = crate::app::tools::tool_lines(&said);
+            Err(crate::app::tools::explain_fail("ffmpeg", &lines, Some(&st)).line())
+        }
     }
-    String::from_utf8_lossy(&o.stdout)
-        .trim()
-        .strip_prefix("MD5=")
-        .map(str::to_lowercase)
-        .ok_or_else(|| "อ่าน MD5 ไม่ได้".into())
 }
 
 /// เทียบเสียงไฟล์ใหม่กับต้นฉบับทุกตัวอย่าง (BUGS ข้อ 121 · เพื่อนแคลร์เสนอ พี่กันสั่ง "เอาเข้าคิวเลยละกัน")
@@ -44,10 +46,10 @@ pub(super) fn pcm_md5(
 /// คืน Some(true) ตรงทุกบิต · Some(false) ไม่ตรง · None เทียบไม่ได้ พร้อมเหตุผล (ต้นฉบับเสียคุณภาพ หรือตั้งให้เสียงเปลี่ยนโดยตั้งใจ)
 pub fn bit_exact(
     tools: &Path,
-    src: &Path,
-    f: &AudioFile,
+    (src, f): (&Path, &AudioFile),
     out: &Path,
     spec: &EncodeSpec,
+    stop: &dyn Fn() -> bool,
 ) -> (Option<bool>, String) {
     if !is_lossless(&f.codec) {
         return (None, "ต้นฉบับเป็นแบบเสียคุณภาพ จึงไม่มีเสียงต้นฉบับก่อนบีบให้เทียบ".into());
@@ -102,8 +104,8 @@ pub fn bit_exact(
         _ => "pcm_s32le",
     };
     match (
-        pcm_md5(tools, src, &format!("0:{}", f.stream), as_pcm),
-        pcm_md5(tools, out, "0:a:0", as_pcm),
+        pcm_md5(tools, src, (&format!("0:{}", f.stream), as_pcm), stop),
+        pcm_md5(tools, out, ("0:a:0", as_pcm), stop),
     ) {
         (Ok(a), Ok(b)) if a == b => (Some(true), format!("MD5 ของเสียง {a}")),
         (Ok(a), Ok(b)) => (Some(false), format!("MD5 ของเสียงต้นฉบับ {a} ไฟล์ใหม่ {b}")),

@@ -176,14 +176,8 @@ fn lossy(
         }
         ("mp3", true, _) => {
             let mut ff = ff_head(src, stream, spec, false, channels_cap(spec, src_channels));
-            // lame รับเสียงดิบ 16 บิต
-            ff.extend([
-                "-c:a".into(),
-                "pcm_s16le".into(),
-                "-f".into(),
-                "wav".into(),
-                "-".into(),
-            ]);
+            // lame อ่าน WAV 24 บิตได้และคิดเป็นทศนิยมข้างใน ไม่ปัดเป็น 16 บิตก่อน (BUGS ข้อ 1534)
+            ff_pipe_tail(&mut ff, 24);
             let mut e = vec!["--quiet".to_string()];
             match spec.s("mode", "VBR").as_str() {
                 "ABR" => e.extend(["--abr".into(), fmt_num(spec.n("bitrate", 192.0))]),

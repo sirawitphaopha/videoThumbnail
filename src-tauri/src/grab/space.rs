@@ -61,7 +61,7 @@ pub fn judge(need: u64, free: u64, dir: &Path) -> SpaceOut {
 }
 
 /// ที่ว่างพอไหม · target "cache" แคชภาพเต็มของหน้าเฟรม (frames ภาพในหน้าต่างแคช) · "save" โฟลเดอร์ที่เก็บภาพของหนัง movie (frames ภาพที่จะบันทึก)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn grab_space(
     app: AppHandle,
     target: &str,

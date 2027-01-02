@@ -233,3 +233,22 @@ fn sizes_follow_a_file_the_program_changed() {
     moved(&mut all, &back, |_| "เลขใหม่".into(), |_| None);
     assert_eq!(all[0].file.size, 640);
 }
+
+/// ช่วงที่แก้มือมาจนกลับด้านไม่รับเข้า ฉากปกติยังกลับมา (BUGS ข้อ 1534)
+#[test]
+fn a_scene_with_its_ends_swapped_does_not_come_back() {
+    let back = |scene: Scene| SavedScene {
+        scene,
+        here: false,
+        known: None,
+        unsure: vec![],
+        flaw: None,
+    };
+    let mut all = vec![];
+    let good = scene("ดี", "D:\\a.mkv", 1.0, 2.0);
+    let mut frames = scene("เฟรมกลับ", "D:\\a.mkv", 1.0, 2.0);
+    frames.span.frames = [9, 3];
+    let times = scene("เวลากลับ", "D:\\a.mkv", 5.0, 2.0);
+    restore(&mut all, [good, frames, times].map(back).into());
+    assert_eq!(all.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ดี"]);
+}

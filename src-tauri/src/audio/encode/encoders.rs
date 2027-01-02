@@ -182,7 +182,17 @@ fn probe_one(dir: &Path, name: &str, arg: &str) -> Result<String, String> {
     if !out.status.success() && t.contains("CoreAudioToolbox") {
         return Err("ต้องติดตั้ง iTunes ก่อน  qaac ใช้ไฟล์ของ Apple (CoreAudioToolbox.dll) ที่มากับ iTunes หรือวางโฟลเดอร์ QTfiles64 ไว้ข้าง qaac64.exe".into());
     }
-    Ok(t)
+    answered(name, t, out.status.success())
+}
+
+/// ตอบรหัสผิดพลาดและไม่บอกรุ่นคือใช้ไม่ได้ · fdkaac ตอบ --help ด้วยรหัสผิดพลาดแต่บอกรุ่นมา ใช้ได้ตามปกติ
+/// เดิมจบแบบไหนก็นับว่าพร้อมใช้ (BUGS ข้อ 1534)
+pub(super) fn answered(name: &str, said: String, succeeded: bool) -> Result<String, String> {
+    if succeeded || version_of(name, &said).is_some() {
+        return Ok(said);
+    }
+    let why = crate::app::tools::explain_fail(name, &crate::app::tools::tool_lines(&said), None);
+    Err(format!("เปิดได้แต่ใช้ไม่ได้ {}", why.line()))
 }
 
 /// สถานะตัวแปลงทุกตัว · ตัวที่อยู่ทั้งสองที่ ใช้ตัวที่รุ่นใหม่กว่า
@@ -246,18 +256,15 @@ fn cli_status(tools: &Path, user: &Path) -> Vec<EncoderInfo> {
         .iter()
         .map(|(name, codecs, arg, bundled)| {
             // TAK ที่แนบมาอยู่ในโฟลเดอร์ที่แตกจาก zip ไม่ได้อยู่ในโฟลเดอร์เครื่องมือ
-            let bdir = if *name == "Takc" {
+            let (bdir, open) = if *name == "Takc" {
                 let d = tak_dir(user);
-                let _ = ensure_tak(tools, &d);
-                d
+                let open = ensure_tak(tools, &d);
+                (d, open)
             } else {
-                tools.to_path_buf()
+                (tools.to_path_buf(), Ok(()))
             };
-            let b_raw = if *bundled {
-                Some(probe_one(&bdir, name, arg))
-            } else {
-                None
-            };
+            // แตกชุด TAK ไม่ได้บอกเหตุนั้น ไม่ใช่บอกว่าไม่มีไฟล์ (BUGS ข้อ 1534)
+            let b_raw = bundled.then(|| open.and_then(|()| probe_one(&bdir, name, arg)));
             let b = b_raw
                 .as_ref()
                 .and_then(|r| r.as_ref().ok())

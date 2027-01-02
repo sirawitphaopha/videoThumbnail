@@ -5,7 +5,7 @@
 //! การจัดตาราง หัวภาพบอกชื่อไฟล์ ขนาด ความยาว codec กับเวลาบนแต่ละภาพ วาดในหน้าต่างปรับแต่ง (ContactSheetDialog.tsx) ด้วยฟอนต์ของโปรแกรม ภาษาไทยขึ้นถูก ปรับแล้วเห็นทันที
 //! หนัง HDR แปลงแสงเป็นภาพธรรมดาด้วยตัวกรองเดียวกับภาพเล็กของหน้าเฟรม (hdr::sdr_pre)
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -66,8 +66,8 @@ pub async fn grab_sheet_frames(
             return Err("หาไฟล์หนังไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string());
         }
         let duration = crate::media::probe::probe(&tools, &movie)
-            .ok()
-            .and_then(|p| p.duration)
+            .map_err(|why| format!("อ่านความยาวของหนังไม่ได้ {why}"))?
+            .duration
             .ok_or("อ่านความยาวของหนังไม่ได้")?;
         let w = width.clamp(80, 1920) & !1;
         let pre = super::hdr::sdr_pre(&super::hdr::color_of(&tools, &movie));
@@ -143,7 +143,7 @@ pub async fn grab_sheet_save(
         let stem = crate::cover::rename::fit_stem(&dir, &stem, 26);
         for k in 1..1000 {
             let p = dir.join(sheet_name(&stem, cols, rows, ext, k));
-            match write_new(&p, &bytes) {
+            match super::save::write_new(&p, &bytes) {
                 Ok(true) => return Ok(p.to_string_lossy().to_string()),
                 Ok(false) => continue,
                 Err(e) => return Err(e),
@@ -153,24 +153,4 @@ pub async fn grab_sheet_save(
     })
     .await
     .map_err(|e| e.to_string())?
-}
-
-/// เขียนไฟล์ใหม่ · มีไฟล์ชื่อนี้แล้วได้ false ไม่ทับ
-fn write_new(p: &Path, data: &[u8]) -> Result<bool, String> {
-    use std::io::Write;
-    let mut f = match std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(p)
-    {
-        Ok(f) => f,
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
-        Err(e) => return Err(format!("เขียนไฟล์ภาพไม่ได้ {e}")),
-    };
-    if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {
-        drop(f);
-        let _ = std::fs::remove_file(p);
-        return Err(format!("เขียนไฟล์ภาพไม่ได้ {e}"));
-    }
-    Ok(true)
 }

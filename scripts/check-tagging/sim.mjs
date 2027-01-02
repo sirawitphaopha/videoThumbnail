@@ -86,7 +86,7 @@ function playing(S) {
       Object.assign(P, { film: req.movie, t: req.t0, paused: !req.play, at: performance.now(), volume: req.volume });
       P.opens++;
       P.speed = 1;
-      return [];
+      return { tracks: [], lost: [] };
     },
     mpv_watch_speed: ({ speed }) => {
       hold({ speed });

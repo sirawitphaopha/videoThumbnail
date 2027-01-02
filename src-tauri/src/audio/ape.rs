@@ -9,15 +9,14 @@
 
 use std::cell::Cell;
 use std::ffi::{OsStr, c_char, c_void};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufReader, Read};
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::app::tools::tool_command;
-use crate::audio::encode::{Done, Plan, finished};
+use crate::audio::encode::{Done, Plan, finished, hear};
 
 // ---------------------------------------------------------------- MACDll64.dll
 
@@ -61,8 +60,12 @@ struct Mac {
 
 impl Drop for Mac {
     fn drop(&mut self) {
-        unsafe { windows_sys::Win32::Foundation::FreeLibrary(self.lib) };
+        close(self.lib);
     }
+}
+
+fn close(lib: windows_sys::Win32::Foundation::HMODULE) {
+    unsafe { windows_sys::Win32::Foundation::FreeLibrary(lib) };
 }
 
 fn wide(p: &OsStr) -> Vec<u16> {
@@ -101,8 +104,13 @@ fn sym(
 }
 
 impl Mac {
+    /// หาคำสั่งใน DLL ไม่ครบต้องปิด DLL ด้วย เดิมค้างเปิดไว้ วางไฟล์รุ่นใหม่ทับไม่ได้จนปิดโปรแกรม (BUGS ข้อ 1534)
     fn load(dir: &Path) -> Result<Mac, String> {
         let lib = load_lib(dir)?;
+        Self::bind(lib).inspect_err(|_| close(lib))
+    }
+
+    fn bind(lib: windows_sys::Win32::Foundation::HMODULE) -> Result<Mac, String> {
         let need = |n: &[u8]| {
             sym(lib, n).ok_or_else(|| {
                 format!(
@@ -143,7 +151,7 @@ pub fn version(dir: &Path) -> Result<String, String> {
                 std::ffi::CStr::from_ptr(p).to_string_lossy().to_string()
             }
         });
-        windows_sys::Win32::Foundation::FreeLibrary(lib);
+        close(lib);
         r
     };
     Ok(v.unwrap_or_default())
@@ -182,25 +190,7 @@ pub fn run(
     .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&ff);
     let err = ff.stderr.take().ok_or("อ่านผลของ ffmpeg ไม่ได้")?;
-    let (tx, rx) = mpsc::channel::<f64>();
-    let reader = std::thread::spawn(move || {
-        let mut other = String::new();
-        for line in BufReader::new(err).split(b'\n').flatten() {
-            let l = String::from_utf8_lossy(&line)
-                .trim_end_matches('\r')
-                .to_string();
-            if let Some(us) = l
-                .strip_prefix("out_time_us=")
-                .and_then(|v| v.parse::<f64>().ok())
-            {
-                let _ = tx.send(us);
-            } else if !l.contains('=') || l.starts_with('[') {
-                other.push_str(&l);
-                other.push('\n');
-            }
-        }
-        other
-    });
+    let (reader, rx) = hear(err);
     let from_ff = ff.stdout.take().ok_or("อ่านผลของ ffmpeg ไม่ได้")?;
     let mut pipe = BufReader::with_capacity(1 << 20, from_ff);
     let kill = |ff: &mut std::process::Child| {

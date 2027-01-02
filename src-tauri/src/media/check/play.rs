@@ -66,8 +66,6 @@ pub fn auto_player(found: &[PathBuf], file: &Path) -> Option<PathBuf> {
         })
 }
 
-/// โปรแกรมเล่นที่จะใช้เปิดไฟล์ · ตั้งไว้ในหน้าตั้งค่าใช้ตัวนั้น ไม่ได้ตั้งเลือกเอง (auto_player) · None = ใช้โปรแกรมหลักของ Windows
-/// ใช้ร่วมกับปุ่มเปิดเล่นบนชั้นวาง (library.rs) และปุ่มลองฟัง 20 วินาทีของตัวช่วยหาดีเลย์ (delay.rs)
 /// โปรแกรมเล่นที่เลือกเองแล้วจำไว้ต่อนามสกุลไฟล์ (BUGS ข้อ 601.9.2 ⑤ พี่กันเคาะ "เอาไปไว้ด้วยละกัน มีไวว้ดีกว่าไม่มี")
 /// ใช้ซ้ำเฉพาะเมื่อไฟล์โปรแกรมยังอยู่ ไม่อยู่หาใหม่ · ล้างทุกครั้งที่บันทึกค่าตั้ง (forget_auto_player ใน app/store.rs)
 pub(super) static AUTO_PLAYER: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
@@ -101,6 +99,8 @@ pub(super) fn auto_player_cached(file: &Path) -> Option<PathBuf> {
     found
 }
 
+/// โปรแกรมเล่นที่จะใช้เปิดไฟล์ · ตั้งไว้ในหน้าตั้งค่าใช้ตัวนั้น ไม่ได้ตั้งเลือกเอง (auto_player) · None = ใช้โปรแกรมหลักของ Windows
+/// ใช้ร่วมกับปุ่มเปิดเล่นบนชั้นวาง (library.rs) และปุ่มลองฟัง 20 วินาทีของตัวช่วยหาดีเลย์ (delay.rs)
 pub fn player_for(app: &AppHandle, file: &Path) -> Result<Option<PathBuf>, String> {
     let set = app
         .state::<SettingsStore>()

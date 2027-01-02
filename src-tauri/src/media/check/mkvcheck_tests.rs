@@ -70,12 +70,10 @@ fn run(bytes: &[u8], clusters: bool, tag: &str) -> Report {
     let p = std::env::temp_dir().join(format!("ms-mkvcheck-{tag}-{}.mkv", std::process::id()));
     // เขียนไม่ได้ต้องล้ม ไม่กลืนข้อผิดพลาดแล้วได้รายงานว่าง (BUGS ข้อ 601.8)
     std::fs::write(&p, bytes).unwrap();
-    let r = check(&p, clusters, &|| false)
-        .ok()
-        .flatten()
-        .unwrap_or_default();
+    let r = check(&p, clusters, &|| false);
     let _ = std::fs::remove_file(&p);
-    r
+    // ตรวจไม่ได้ต้องล้มด้วย เทสที่คาดว่ารายงานว่างจะได้ไม่ผ่านทั้งที่ไม่ได้ตรวจ (BUGS ข้อ 1534)
+    r.expect("ตรวจไม่ได้").expect("ไม่ได้กดหยุด")
 }
 
 #[test]

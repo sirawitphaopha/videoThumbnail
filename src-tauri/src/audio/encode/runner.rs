@@ -144,22 +144,7 @@ pub fn run_heard(
         }
         return Err("อ่านผลของ ffmpeg ไม่ได้".into());
     };
-    let (tx, rx) = mpsc::channel::<f64>();
-    let reader = std::thread::spawn(move || {
-        let mut other = String::new();
-        for line in BufReader::new(err).split(b'\n').flatten() {
-            let l = String::from_utf8_lossy(&line)
-                .trim_end_matches('\r')
-                .to_string();
-            if let Some(us) = l.strip_prefix("out_time_us=") {
-                let _ = us.parse().map(|us: f64| tx.send(us));
-            } else if !l.contains('=') || l.starts_with("[") {
-                other.push_str(&l);
-                other.push('\n');
-            }
-        }
-        other
-    });
+    let (reader, rx) = hear(err);
     let enc_err = enc.as_mut().and_then(|c| c.stderr.take()).map(|mut e| {
         std::thread::spawn(move || {
             let mut s = vec![];
@@ -236,6 +221,35 @@ pub fn run_heard(
     }
     progress(100.0);
     Ok(finished(&ff_msg))
+}
+
+/// เก็บข้อความของเครื่องมือไว้ราวเท่านี้ ที่เกินทิ้งจากต้น
+const SAID_MAX: usize = 64 << 10;
+
+/// อ่านช่องข้อผิดพลาดของ ffmpeg ที่มีความคืบหน้าปนมา (-progress pipe:2) · ได้ข้อความท้าย ๆ กับไมโครวินาทีที่ทำถึง
+/// ใช้ร่วมกับตัวเขียน .ape เดิมเขียนซ้ำสองที่และเก็บข้อความไม่จำกัด (BUGS ข้อ 1534)
+pub(in crate::audio) fn hear(
+    pipe: impl Read + Send + 'static,
+) -> (std::thread::JoinHandle<String>, mpsc::Receiver<f64>) {
+    let (tx, rx) = mpsc::channel::<f64>();
+    let reader = std::thread::spawn(move || {
+        let mut other = String::new();
+        for line in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
+            let line = String::from_utf8_lossy(&line);
+            let line = line.trim_end_matches('\r');
+            if let Some(us) = line.strip_prefix("out_time_us=") {
+                let _ = us.parse().map(|us: f64| tx.send(us));
+            } else if !line.contains('=') || line.starts_with('[') {
+                other.push_str(line);
+                other.push('\n');
+                if other.len() > SAID_MAX {
+                    other.drain(..other.ceil_char_boundary(SAID_MAX / 2));
+                }
+            }
+        }
+        other
+    });
+    (reader, rx)
 }
 
 #[cfg(test)]

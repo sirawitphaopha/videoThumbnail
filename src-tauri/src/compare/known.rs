@@ -166,7 +166,7 @@ impl Origins {
 }
 
 impl Origin {
-    /// เวลาในต้นทางของเฟรมแรก · ต้นทางไม่ได้เปิดอยู่ใช้เวลาที่จดไว้ · None คือไม่มีระยะเดียว
+    /// เวลาในต้นทางของเฟรมแรก · ต้นทางไม่ได้เปิดอยู่ใช้เวลาที่จดไว้ · None คือไม่มีระยะเดียวหรืออ่านเวลาเฟรมไม่ได้
     fn start_in(&self, tools: &Path, src: Option<&Film>) -> Option<f64> {
         Some(match (self.start, src) {
             (Start::Many, _) => return None,
@@ -176,9 +176,10 @@ impl Origin {
             (Start::Since(from), Some(src)) => {
                 let zero = src.info.start;
                 let least = cut_start(from, src.fps());
+                // อ่านเวลาเฟรมไม่ได้คือไม่รู้ ให้หาจากภาพ เดิมใช้เวลาที่ตั้งแล้วขึ้นป้ายว่ารู้แน่ (BUGS ข้อ 1534)
                 let times = shown_between(tools, &src.path, zero + least - 0.1, zero + from + 2.0);
-                let first = times.unwrap_or_default().into_iter().map(|t| t - zero);
-                first.into_iter().find(|t| *t >= least).unwrap_or(from)
+                let mut first = times.ok()?.into_iter().map(|t| t - zero);
+                first.find(|t| *t >= least)?
             }
         })
     }

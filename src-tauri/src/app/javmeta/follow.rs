@@ -17,17 +17,25 @@ use crate::media::javcode::parse_code;
 type NewIds = HashMap<String, String>;
 
 /// ย้ายแถวไปเลขใหม่ · เลขใหม่มีข้อมูลอยู่แล้วไม่ทับ · คืนจำนวนเรื่องที่ย้าย
+/// ถอนทุกแถวที่ต้องย้ายก่อนแล้วค่อยใส่ เลขที่ต่อกันเป็นทอดหรือสลับกันจึงไม่ขวางกันเอง (BUGS ข้อ 1534)
 fn carry_rows(map: &mut BTreeMap<String, JavMeta>, ids: &NewIds) -> usize {
-    let mut n = 0;
-    for (old, new) in ids {
-        if old == new || map.contains_key(new) {
-            continue;
-        }
-        if let Some(mut m) = map.remove(old) {
-            m.movie_id.clone_from(new);
-            map.insert(new.clone(), m);
-            n += 1;
-        }
+    let mut aimed = HashSet::new();
+    let moves = ids.iter().filter(|(old, new)| old != new);
+    let mut taken: Vec<_> = moves
+        .filter(|(old, new)| map.contains_key(*old) && aimed.insert(*new))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .filter_map(|(old, new)| Some((old, new, map.remove(old)?)))
+        .collect();
+    // ปลายทางมีแถวที่ไม่ได้ย้าย คืนที่เดิม ซึ่งอาจเป็นปลายทางของแถวอื่นอีกต่อหนึ่ง
+    while let Some(at) = taken.iter().position(|(_, new, _)| map.contains_key(*new)) {
+        let (old, _, row) = taken.swap_remove(at);
+        map.insert(old.clone(), row);
+    }
+    let n = taken.len();
+    for (_, new, mut row) in taken {
+        row.movie_id.clone_from(new);
+        map.insert(new.clone(), row);
     }
     n
 }

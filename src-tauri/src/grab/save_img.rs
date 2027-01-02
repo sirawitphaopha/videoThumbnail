@@ -1,6 +1,7 @@
 //! ทำภาพที่บันทึก ภาพเต็มของเฟรม วางซับรูปทับ ภาพพร้อมข้อมูล และเขียนไฟล์ใหม่โดยไม่ทับของเดิม
 //! แยกจาก grab/save.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R4 (BUGS ข้อ 977.4) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
+use crate::cover::rename::move_no_replace;
 
 /// ภาพเต็มของเฟรมจากไฟล์หนังตรงเฟรม เป็น PNG 8 bit · pre แปลงแสงของหนัง HDR เป็นภาพธรรมดา (hdr::sdr_pre)
 pub(super) fn frame_png(tools: &Path, movie: &Path, ss: f64, pre: &str) -> Result<Vec<u8>, String> {
@@ -113,17 +114,25 @@ pub(super) fn save_rich(
 /// ต้นข้อความผิดพลาดตอนชื่อหนังชนกับเรื่องอื่น ตามด้วยที่อยู่ของเรื่องที่ชนบรรทัดละเรื่อง (หน้าจอแยกจากข้อความนี้แล้วขึ้นหน้าต่างเปลี่ยนชื่อ)
 pub const CLASH: &str = "clash:";
 
-/// เขียนไฟล์ใหม่ ไม่ทับไฟล์เดิม
-pub(super) fn write_new(p: &Path, data: &[u8]) -> Result<(), String> {
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(p)
-        .map_err(|e| format!("เขียนไฟล์ภาพไม่ได้ {e}"))?;
-    if let Err(e) = f.write_all(data).and_then(|_| f.sync_all()) {
-        drop(f);
-        let _ = std::fs::remove_file(p);
-        return Err(format!("เขียนไฟล์ภาพไม่ได้ {e}"));
+/// เขียนไฟล์ภาพใหม่ มีไฟล์ชื่อนี้แล้วได้ false ไม่ทับ
+/// เขียนชื่อชั่วคราวให้ครบก่อนแล้วค่อยได้ชื่อจริง ไฟดับกลางทางจึงไม่เหลือไฟล์ครึ่งรูปที่นับว่าบันทึกแล้ว (BUGS ข้อ 1534)
+pub(in crate::grab) fn write_new(p: &Path, data: &[u8]) -> Result<bool, String> {
+    if p.exists() {
+        return Ok(false);
     }
-    Ok(())
+    let tail = format!(".{}.partial", crate::cover::poster_image::unique());
+    let partial = crate::app::long_path::beside(p, &tail);
+    let _noted = crate::app::inflight::track(&partial, Some(p), crate::app::inflight::Kind::Temp)?;
+    let made = std::fs::File::create(&partial)
+        .and_then(|mut f| f.write_all(data).and_then(|()| f.sync_all()))
+        .map_err(|e| format!("เขียนไฟล์ภาพไม่ได้ {e}"));
+    let put = made.and_then(|()| match move_no_replace(&partial, p) {
+        Ok(()) => Ok(true),
+        Err(why) if why.kind == "duplicate" => Ok(false),
+        Err(why) => Err(format!("ตั้งชื่อไฟล์ภาพไม่ได้ {}", why.title)),
+    });
+    if put != Ok(true) {
+        let _ = std::fs::remove_file(&partial);
+    }
+    put
 }

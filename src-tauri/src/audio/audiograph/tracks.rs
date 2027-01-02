@@ -112,7 +112,9 @@ pub fn parse_info(j: &Value) -> GInfo {
                         .as_str()
                         .map(ToString::to_string)
                         .filter(|s| !s.is_empty()),
-                    rate: num::<u32>(st, "sample_rate").unwrap_or(48000),
+                    rate: num::<u32>(st, "sample_rate")
+                        .filter(|r| *r > 0)
+                        .unwrap_or(48000),
                     bits,
                     bitrate: num::<u64>(st, "bit_rate"),
                     start: num::<f64>(st, "start_time").map_or(0.0, |at| (at - zero).max(0.0)),

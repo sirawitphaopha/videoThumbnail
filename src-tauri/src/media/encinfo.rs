@@ -63,16 +63,16 @@ pub fn hint_of(format: &str, e: &EncInfo) -> Option<String> {
     let set = e.settings.clone().unwrap_or_default();
     let low = |x: &str| x.to_lowercase();
     if lib.starts_with("LAME") {
-        if let Some(v) = opt_num(&set, "-V") {
-            return Some(format!("LAME โหมด VBR ระดับ V{v}"));
+        // MediaInfo เขียน -V ของค่าตั้งต้นให้ไฟล์ CBR กับ ABR ด้วย เช่น -V 4 -b 320 ดูโหมดก่อน (BUGS ข้อ 1534)
+        let fixed = e.mode.as_deref() == Some("CBR") || set.contains("--cbr");
+        if let Some(b) = opt_num(&set, "-b").filter(|_| fixed) {
+            return Some(format!("LAME โหมด CBR {b} kbps"));
         }
         if let Some(b) = opt_num(&set, "--abr") {
             return Some(format!("LAME โหมด ABR {b} kbps"));
         }
-        if let Some(b) = opt_num(&set, "-b")
-            && (e.mode.as_deref() == Some("CBR") || set.contains("--cbr"))
-        {
-            return Some(format!("LAME โหมด CBR {b} kbps"));
+        if let Some(v) = opt_num(&set, "-V") {
+            return Some(format!("LAME โหมด VBR ระดับ V{v}"));
         }
         return Some(match e.mode.as_deref() {
             Some("VBR") => "LAME โหมด VBR".into(),

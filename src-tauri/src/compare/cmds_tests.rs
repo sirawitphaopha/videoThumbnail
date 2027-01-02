@@ -38,3 +38,11 @@ fn shot_json_matches_the_screen() {
         })
     );
 }
+
+/// หน้าอื่นหยุดการอ่านตาราง หน้าเทียบต้องได้ก้อนว่าหยุดแล้วจึงขอใหม่เอง ล้มจริงต้องบอกเหตุ (BUGS ข้อ 1534)
+#[test]
+fn a_table_stopped_elsewhere_is_asked_again() {
+    assert!(matches!(table_lost("stopped".into()), Fault::Replaced(_)));
+    let lost = table_lost("อ่านเฟรมวิดีโอไม่ได้".into());
+    assert!(matches!(lost, Fault::Why(why) if why.contains("อ่านเฟรม")));
+}

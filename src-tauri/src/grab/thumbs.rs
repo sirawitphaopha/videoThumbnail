@@ -13,6 +13,7 @@ use std::time::Duration;
 use tauri::AppHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
+use crate::app::last_words::{last_words, why};
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 use crate::video::vidframes::seek_args;
 
@@ -134,10 +135,11 @@ pub async fn grab_thumbs(
             ),
         )
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
+        let said = child.stderr.take().map(last_words);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
         let size = (w * h * 3) as usize;
         let mut buf = vec![0u8; size];
@@ -159,9 +161,10 @@ pub async fn grab_thumbs(
             }
             sent += 1;
         }
-        let _ = child.wait();
+        let status = child.wait().ok();
         if sent == 0 && !stopped(job) {
-            return Err("แตกภาพจากไฟล์หนังไม่ได้".into());
+            let why = why(said, status.as_ref());
+            return Err(format!("แตกภาพจากไฟล์หนังไม่ได้ {why}"));
         }
         Ok(sent)
     })

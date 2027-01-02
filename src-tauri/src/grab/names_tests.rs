@@ -348,3 +348,27 @@ fn frames_of_a_long_film_fit_windows_and_are_still_its_own() {
     assert_eq!(crate::grab::found_in(&d.join("ดาว frames"), "ดาว").len(), 2);
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// ตั้งโฟลเดอร์ภาพเคลื่อนไหวแยกไว้ ต้องได้ตามชื่อหนังทั้งสองที่ ตั้งที่เดียวกันไม่ทำซ้ำ (BUGS ข้อ 1534)
+#[test]
+fn moving_pictures_kept_apart_follow_too() {
+    let mut set = Settings::default();
+    let frames = set.frame_img.folder();
+    assert_eq!(folders_of(&set), std::slice::from_ref(&frames));
+    set.anim.dir = "E:\\GIF".into();
+    assert_eq!(folders_of(&set), [frames, Some("E:\\GIF".into())]);
+    let d = tmp("apart");
+    let (old, new) = (d.join("เก่า.mkv"), d.join("ใหม่.mkv"));
+    let home = d.join("GIF");
+    let was = calc::save_dir(&old, Some(&home));
+    std::fs::create_dir_all(&was).unwrap();
+    std::fs::write(was.join("ช็อตเด็ด.gif"), b"x").unwrap();
+    let done = rename_frames(&old, &new, Some(&home), &mv).unwrap();
+    assert!(
+        calc::save_dir(&new, Some(&home))
+            .join("ช็อตเด็ด.gif")
+            .is_file()
+    );
+    assert_eq!(done.moved.len(), 1);
+    let _ = std::fs::remove_dir_all(&d);
+}

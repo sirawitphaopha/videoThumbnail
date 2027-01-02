@@ -89,7 +89,8 @@ pub(super) fn convert(
     let has_meta = !f.tags.is_empty() || f.cover.is_some();
     check_space(spec, &f, secs, &dir, &untouched)?;
 
-    let user = encode::user_dir(app).unwrap_or_default();
+    let user = encode::user_dir(app)
+        .map_err(|e| fail(Trouble::Other, "แปลงไม่สำเร็จ", vec![e, untouched.clone()]))?;
     let encs = encode::status(&tools, &user);
     let partial = dir.join(format!(
         "{temp_stem}.partial-{}.{ext}",
@@ -108,7 +109,8 @@ pub(super) fn convert(
         emit: &emit,
         untouched: &untouched,
     };
-    let (cover_file, _g2) = cover_for_tags(&ctx, &src, &work, &f, opus_native || own_tag);
+    let cover = f.cover.as_ref().filter(|_| opus_native || own_tag);
+    let (cover_file, _g2, cover_note) = cover_for_tags((&tools, &src), &work, cover);
 
     let mut spec_r = spec.clone();
     spec_r.src_rate = Some(f.rate);
@@ -144,7 +146,7 @@ pub(super) fn convert(
     }
     add_tag_args(&mut plan, &f, cover_file.as_ref(), own_tag, opus_native);
     let (cmd, tool) = cmd_and_tool(&ctx, &spec_r, req, &f, &plan);
-    let (flaw_note, heard) = run_encode(&ctx, &plan, &f, codec, (base, span))?;
+    let (flaw_note, heard) = run_encode(&ctx, &plan, secs, codec, (base, span))?;
 
     // ข้อมูลเพลงกับปก
     emit("กำลังใส่ข้อมูลเพลง", 97.0, None);
@@ -164,6 +166,7 @@ pub(super) fn convert(
         .chain(flaw_note)
         .chain(late_note)
         .chain(gain_note)
+        .chain(cover_note)
         .chain(length_note(&f, heard, speedk))
         .collect();
     let (tags_n, cover_ok, final_tmp, _g3) = add_meta(
@@ -191,7 +194,7 @@ pub(super) fn convert(
     // เสียงเหมือนต้นฉบับทุกบิตไหม (BUGS ข้อ 121) · แปลงแบบไม่เสียคุณภาพแล้วถอดเสียงทั้งสองไฟล์มาเทียบ MD5
     let (same, same_note) = if lossless {
         emit("กำลังเทียบเสียงกับต้นฉบับ", 99.5, None);
-        bit_exact(&tools, &src, &f, &final_tmp, &spec_r)
+        bit_exact(&tools, (&src, &f), &final_tmp, &spec_r, &stop)
     } else {
         (None, String::new())
     };
@@ -229,6 +232,6 @@ use steps::*;
 pub(super) use steps::{delay_ms, length_note};
 use tags::*;
 #[cfg(test)]
-pub(super) use tags::{drop_old_gain, forget_gain, louder};
+pub(super) use tags::{cover_for_tags, drop_old_gain, forget_gain, louder};
 #[path = "run_tags.rs"]
 mod tags;

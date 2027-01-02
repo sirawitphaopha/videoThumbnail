@@ -5,8 +5,10 @@
 //! ② SeekHead แต่ละรายการ ตำแหน่งต้องเป็นหัวชั้นที่บอกไว้ · ③ Cues ทุกจุด ตำแหน่ง Cluster ต้องเป็นหัว Cluster
 //! ตรวจแบบเร็วตรวจทุกชั้นยกเว้น Cluster (อ่านไม่กี่ MB) · ตรวจละเอียดตรวจ CRC-32 ของ Cluster ด้วย บอกนาทีของ Cluster ที่ไม่ตรง
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::Read;
 use std::path::Path;
+
+use crate::media::ebml::read_at;
 
 pub const ID_SEGMENT: u32 = 0x1853_8067;
 pub const ID_SEEKHEAD: u32 = 0x114D_9B74;
@@ -116,21 +118,6 @@ impl Report {
         }
         (!why.is_empty()).then(|| why.join(" "))
     }
-}
-
-fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
-    f.seek(SeekFrom::Start(pos))?;
-    let mut b = vec![0u8; n];
-    let mut got = 0;
-    while got < n {
-        let k = f.read(&mut b[got..])?;
-        if k == 0 {
-            break;
-        }
-        got += k;
-    }
-    b.truncate(got);
-    Ok(b)
 }
 
 /// ID ของชั้นที่ตำแหน่งนี้ (นับจากต้นไฟล์) · อ่านดิสก์ไม่ได้เป็นข้อผิดพลาด ไม่ใช่ชี้ผิดที่

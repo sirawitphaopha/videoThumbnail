@@ -1,5 +1,7 @@
 //! ตัวอ่านเลขของ EBML (Matroska) ชุดเดียวของทั้งโปรแกรม (BUGS ข้อ 601.9.2 ④ · รายงาน docs/review/REVIEW-media-check.md ชุด 2 ข้อ 1)
 //! เดิมมีสามชุด mkvtree.rs (ต้นไม้โครง MKV) · check/mkvcheck.rs (ตรวจแบบ mkvalidator) · check/structure.rs (ตรวจขาดท้าย) อ่านรหัส ขนาด และเลขแบบเดียวกันคนละชุด
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 
 /// ความยาวของรหัสชั้นจากไบต์แรก (1 ถึง 4) · มากกว่า 4 ไม่ใช่รหัสที่ถูก
 pub(crate) fn id_len(first: u8) -> usize {
@@ -46,6 +48,14 @@ pub(crate) fn vint(b: &[u8], i: usize) -> Option<(u64, usize, bool)> {
 /// เลขไม่มีเครื่องหมาย ยาว 1 ถึง 8 ไบต์ (ส่วนเกิน 8 ไบต์ไม่นับ)
 pub(crate) fn uint(b: &[u8]) -> u64 {
     b.iter().take(8).fold(0u64, |v, x| (v << 8) | *x as u64)
+}
+
+/// อ่าน n ไบต์จากตำแหน่ง pos · ไฟล์จบก่อนได้เท่าที่มี
+pub(crate) fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
+    f.seek(SeekFrom::Start(pos))?;
+    let mut found = Vec::with_capacity(n);
+    f.by_ref().take(n as u64).read_to_end(&mut found)?;
+    Ok(found)
 }
 
 #[cfg(test)]

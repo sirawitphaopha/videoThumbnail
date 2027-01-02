@@ -18,6 +18,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
+use crate::app::last_words::{last_words, why};
 use crate::app::lock::LockExt;
 use crate::app::tools::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, tool_command, tools_dir};
 
@@ -46,21 +47,41 @@ pub struct TrickInfo {
 pub(crate) struct Jobs {
     pub running: HashSet<String>,
     pub dropped: HashSet<String>,
+    /// เปิดเรื่องเดิมกลับมาระหว่างที่งานเก่ากำลังเลิก จบแล้วต้องเริ่มใหม่
+    pub again: HashSet<String>,
+}
+
+/// งานถอดจบแล้วต้องทำอะไรต่อ
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum After {
+    Keep,
+    /// หนังถูกปิด ลบโฟลเดอร์
+    Clear,
+    /// หนังถูกปิดแล้วเปิดกลับมา ล้างของครึ่งทางแล้วถอดใหม่ งานยังนับว่ากำลังทำ
+    Again,
 }
 
 impl Jobs {
     /// เริ่มงานของหนังเรื่องนี้ · กำลังถอดอยู่แล้วคืน false · ล้างชื่อที่อาจค้างในรายการปิดจากรอบก่อน
     pub(crate) fn start(&mut self, movie: &str) -> bool {
         if !self.running.insert(movie.to_string()) {
+            if self.dropped.contains(movie) {
+                self.again.insert(movie.to_string());
+            }
             return false;
         }
         self.dropped.remove(movie);
+        self.again.remove(movie);
         true
     }
-    /// งานจบ · คืนว่าหนังถูกปิดระหว่างถอดไหม (ต้องลบโฟลเดอร์)
-    pub(crate) fn finish(&mut self, movie: &str) -> bool {
+    /// งานจบ
+    pub(crate) fn finish(&mut self, movie: &str) -> After {
+        let (dropped, again) = (self.dropped.remove(movie), self.again.remove(movie));
+        if dropped && again {
+            return After::Again;
+        }
         self.running.remove(movie);
-        self.dropped.remove(movie)
+        if dropped { After::Clear } else { After::Keep }
     }
     /// ปิดหนัง · กำลังถอดอยู่ บอกงานให้หยุดแล้วคืน true · ไม่ได้ถอดอยู่คืน false ให้ผู้เรียกลบโฟลเดอร์เอง
     pub(crate) fn drop_movie(&mut self, movie: &str) -> bool {
@@ -68,6 +89,7 @@ impl Jobs {
             return false;
         }
         self.dropped.insert(movie.to_string());
+        self.again.remove(movie);
         true
     }
 }
@@ -186,15 +208,25 @@ fn is_dropped(movie: &str) -> bool {
 }
 
 /// รัน ffmpeg จนจบ ระหว่างนั้นส่งความคืบหน้าทุกวินาที · Some(สำเร็จไหม) · None = ปิดหนังระหว่างถอด หยุด ffmpeg แล้ว
+/// ล้มแล้วจดเหตุลงบันทึกการใช้งาน ภาพตัวอย่างไม่มาแต่หน้าดูหนังยังใช้ได้ จึงไม่ขึ้นแถบ (BUGS ข้อ 1534)
 fn run_ff(mut cmd: Command, movie: &str, send: &dyn Fn()) -> Option<bool> {
-    let Ok(mut child) = cmd.spawn() else {
-        return Some(false);
+    let failed = |why: &str| {
+        crate::app::actlog::note("ถอดภาพตัวอย่างบนเส้นเวลาไม่สำเร็จ", &format!("{movie} {why}"));
+        Some(false)
+    };
+    let mut child = match cmd.stderr(std::process::Stdio::piped()).spawn() {
+        Ok(child) => child,
+        Err(e) => return failed(&e.to_string()),
     };
     // ผูก ffmpeg ให้ตายตามโปรแกรมแบบทุกจุดที่เปิดเครื่องมือ เดิมไม่ผูก ปิดโปรแกรมกลางการถอด ffmpeg ค้างทำงานต่อ ถือไฟล์หนังไว้ (BUGS ข้อ 334.1 รายงาน Gemini ข้อ 1)
     crate::app::winutil::kill_with_app(&child);
+    let said = child.stderr.take().map(last_words);
     loop {
         match child.try_wait() {
-            Ok(Some(st)) => return Some(st.success()),
+            Ok(Some(st)) if st.success() => return Some(true),
+            Ok(Some(st)) => {
+                return failed(&why(said, Some(&st)));
+            }
             Ok(None) => {
                 if is_dropped(movie) {
                     let _ = child.kill();
@@ -204,7 +236,7 @@ fn run_ff(mut cmd: Command, movie: &str, send: &dyn Fn()) -> Option<bool> {
                 send();
                 std::thread::sleep(Duration::from_secs(1));
             }
-            Err(_) => return Some(false),
+            Err(e) => return failed(&e.to_string()),
         }
     }
 }
@@ -215,6 +247,33 @@ fn clear_files(dir: &Path) {
         if e.path().is_file() {
             let _ = std::fs::remove_file(e.path());
         }
+    }
+}
+
+/// ถอดสองรอบของเรื่องหนึ่งจนจบหรือหนังถูกปิด · ของครึ่งทางจากรอบก่อนล้างทิ้งก่อน
+fn take_all(tools: &Path, film: &Path, movie: &str, dir: &Path, send: &dyn Fn()) {
+    let key_done = dir.join("done").is_file();
+    if !key_done {
+        clear_files(dir);
+    }
+    clear_files(&dir.join(EXACT));
+    let pre = &super::hdr::sdr_pre(&super::hdr::color_of(tools, film));
+    if !key_done {
+        let mut cmd = tool_command(tools, "ffmpeg", trick_args(film, dir, pre));
+        cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+        match run_ff(cmd, movie, send) {
+            Some(true) => {
+                let _ = std::fs::write(dir.join("done"), b"1");
+            }
+            Some(false) => {}
+            None => return,
+        }
+    }
+    send();
+    let mut cmd = tool_command(tools, "ffmpeg", exact_args(film, &dir.join(EXACT), pre));
+    cmd.creation_flags(CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS);
+    if run_ff(cmd, movie, send) == Some(true) {
+        let _ = std::fs::write(dir.join("xdone"), b"1");
     }
 }
 
@@ -236,42 +295,21 @@ pub async fn trick_start(app: AppHandle, movie: String) -> Result<TrickInfo, Str
         if !with_jobs(|j| j.start(&movie)) {
             return Ok(info_of(&movie, &dir));
         }
-        let key_done = dir.join("done").is_file();
-        if !key_done {
-            clear_files(&dir);
-        }
-        clear_files(&dir.join(EXACT));
-        let pre = &super::hdr::sdr_pre(&super::hdr::color_of(&tools, &p));
-        let mut key_cmd = tool_command(&tools, "ffmpeg", trick_args(&p, &dir, pre));
-        key_cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
-        let mut x_cmd = tool_command(&tools, "ffmpeg", exact_args(&p, &dir.join(EXACT), pre));
-        x_cmd.creation_flags(CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS);
         let (m2, d2, app2) = (movie.clone(), dir.clone(), app.clone());
         std::thread::spawn(move || {
             let send = || {
                 let _ = app2.emit("trick-progress", info_of(&m2, &d2));
             };
-            let mut res = if key_done {
-                Some(true)
-            } else {
-                run_ff(key_cmd, &m2, &send)
-            };
-            if res == Some(true) && !key_done {
-                let _ = std::fs::write(d2.join("done"), b"1");
-            }
-            if res.is_some() {
-                send();
-                res = run_ff(x_cmd, &m2, &send);
-                if res == Some(true) {
-                    let _ = std::fs::write(d2.join("xdone"), b"1");
+            loop {
+                take_all(&tools, &p, &m2, &d2, &send);
+                match with_jobs(|j| j.finish(&m2)) {
+                    After::Keep => break send(),
+                    After::Clear => {
+                        let _ = std::fs::remove_dir_all(&d2);
+                        break;
+                    }
+                    After::Again => {}
                 }
-            }
-            let dropped = with_jobs(|j| j.finish(&m2));
-            if dropped {
-                let _ = std::fs::remove_dir_all(&d2);
-            }
-            if !dropped {
-                send();
             }
         });
         Ok(info_of(&movie, &dir))

@@ -65,7 +65,20 @@ fn three_films_with_the_same_label() {
         ffmpeg(&format!("-f lavfi -i {source} -vf {light} {label}"), &path);
         let film = film(&path);
         assert!(film.color().hdr, "{name}");
-        let got = with_tool(|tool| measure(tool, &film)).unwrap();
+        let got = with_tool(|tool| measure(tool, &film)).unwrap().unwrap();
         assert_eq!(got, want, "{name}");
     }
+}
+
+/// ไดรฟ์เพิ่งตื่น ถอดไม่ได้สักจุด ต้องบอกว่าไม่รู้ ไม่ใช่บอกว่าจริงแล้วจำไว้จนปิดโปรแกรม (BUGS ข้อ 1534)
+#[test]
+fn unreadable_film_is_unknown() {
+    let dir = TempDir::new("cmp-glow-lost");
+    let path = dir.path().join("หาย.mkv");
+    let label = "-c:v libx265 -preset ultrafast -x265-params log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc";
+    let source = "testsrc2=s=320x180:r=24:d=1,format=yuv420p10le";
+    ffmpeg(&format!("-f lavfi -i {source} {label}"), &path);
+    let film = film(&path);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(with_tool(|tool| measure(tool, &film)).ok(), Some(None));
 }

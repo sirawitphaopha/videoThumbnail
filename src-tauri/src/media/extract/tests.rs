@@ -878,11 +878,10 @@ fn vobsub_extracts_as_idx_and_sub_pair() {
 /// BUGS ข้อ 150 กับไฟล์จริงของพี่กัน Shin Godzilla ซับ VobSub อังกฤษ (Text #1) กับญี่ปุ่น (Text #2) · ไฟล์ใหญ่ ไม่ขึ้น git รันเฉพาะตอนตั้งตัวแปร
 /// MOVIE_SHELF_GODZILLA ที่อยู่ไฟล์หนัง (อ่านอย่างเดียว) · ผลลง MOVIE_SHELF_GODZILLA_OUT ค่าตั้งต้น D:\dev\tmp\ocr-test\godzilla ซึ่งเป็นไฟล์เทส OCR ภาษาญี่ปุ่น
 #[test]
+#[ignore = "ใช้ไฟล์หนังจริงของเจ้าของเครื่อง ตั้ง MOVIE_SHELF_GODZILLA แล้วรันด้วย --ignored"]
 fn godzilla_vobsub_pair() {
-    let Ok(src) = std::env::var("MOVIE_SHELF_GODZILLA") else {
-        return;
-    };
-    let src = PathBuf::from(src);
+    let src =
+        PathBuf::from(std::env::var("MOVIE_SHELF_GODZILLA").expect("ตั้ง MOVIE_SHELF_GODZILLA"));
     let out = PathBuf::from(
         std::env::var("MOVIE_SHELF_GODZILLA_OUT")
             .unwrap_or_else(|_| r"D:\dev\tmp\ocr-test\godzilla".into()),

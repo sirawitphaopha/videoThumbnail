@@ -78,7 +78,8 @@ pub fn scenes(
         crate::app::outfile::Run::Cancelled => Ok(None),
         crate::app::outfile::Run::Done(st, err) => {
             if !tool_succeeded("ffmpeg", &st) {
-                return Err("หาจุดเปลี่ยนฉากไม่สำเร็จ ffmpeg ถอดภาพไม่จบ".into());
+                let why = explain_fail("ffmpeg", &tool_lines(&err), Some(&st));
+                return Err(format!("หาจุดเปลี่ยนฉากไม่สำเร็จ {}", why.line()));
             }
             let mut v: Vec<u32> = scene_times(&err)
                 .into_iter()

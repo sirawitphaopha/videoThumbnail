@@ -233,28 +233,10 @@ impl Notes {
             Ok(old) => note.gone = old.map(|old| old.gone).unwrap_or_default(),
             Err(why) => {
                 actlog::note("เก็บไฟล์ผลของ AI ที่อ่านไม่ได้ไว้ชื่ออื่น", &why);
-                self.set_aside(&note.key)?;
+                jsonfile::set_aside(&self.file(&note.key))?;
             }
         }
         self.write(&note)
-    }
-
-    fn set_aside(&self, key: &str) -> Result<(), String> {
-        let file = self.file(key);
-        let at = crate::grab::now_ms();
-        for (from, tail) in [
-            (file.clone(), "json"),
-            (file.with_extension("json.bak"), "bak"),
-        ] {
-            let to = file.with_extension(format!("broken-{at}.{tail}.txt"));
-            match std::fs::rename(&from, to) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(format!("เก็บไฟล์เดิมไว้ชื่ออื่นไม่ได้ {e}"));
-                }
-                _ => {}
-            }
-        }
-        Ok(())
     }
 
     /// กดทิ้งหรือกดรับ · back เอากลับมา

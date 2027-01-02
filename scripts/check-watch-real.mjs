@@ -12,6 +12,7 @@ const PARTS = [
   "check-watch-fit.mjs",
   "check-watch-keys.mjs",
   "check-watch-seek.mjs",
+  "check-watch-lost-sub.mjs",
 ];
 const from = Date.now(),
   c = await connect(),

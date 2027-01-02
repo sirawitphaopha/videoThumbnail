@@ -72,10 +72,10 @@ pub fn followed(app: &AppHandle, pairs: &[(String, String)]) {
 
 fn follow(app: &AppHandle, pairs: &[(String, String)]) -> Result<bool, String> {
     let desk = Desk::of(app)?;
-    // คีย์ของไฟล์แท็กถ้าหนังอยู่ที่ path
-    let key_at = |place: &Place, path: &str| -> Result<String, String> {
+    // คีย์ของไฟล์แท็กถ้าหนังอยู่ที่ path ด้วยเลขนี้
+    let key_of = |place: &Place, path: &str, id: Option<String>| -> Result<String, String> {
         let film = scene::Film {
-            id: place.movie.as_ref().map(|_| id_of(Path::new(path))),
+            id,
             path: path.into(),
             size: place.size,
             duration: place.duration,
@@ -85,20 +85,34 @@ fn follow(app: &AppHandle, pairs: &[(String, String)]) -> Result<bool, String> {
         };
         Ok(desk.keep.open(&film)?.book.key)
     };
+    let key_at = |place: &Place, path: &str| {
+        let id = place.movie.as_ref().map(|_| id_of(Path::new(path)));
+        key_of(place, path, id)
+    };
     for (before, after) in desk
         .hints
         .queue
         .follow(pairs, &|path| id_of(Path::new(path)))?
     {
         // ชิ้นที่ทำค้างเก็บตามคีย์ เรื่องที่ยังไม่เคยติดแท็กคีย์เปลี่ยนตามที่อยู่
-        let place = Place {
-            movie: before.movie,
-            ..Place::default()
-        };
-        let (old, new) = (key_at(&place, &before.path)?, key_at(&place, &after.path)?);
-        let _ = std::fs::rename(desk.hints.work.join(old), desk.hints.work.join(new));
+        // ไฟล์เดิมไม่อยู่แล้ว ถามเลขจากที่อยู่ไม่ได้ ใช้เลขที่คิวจำไว้ (BUGS ข้อ 1534)
+        let place = Place::default();
+        let old = key_of(&place, &before.path, before.movie)?;
+        let new = key_of(&place, &after.path, after.movie)?;
+        follow_work(&desk.hints.work, &old, &new);
     }
     desk.hints.notes.moved(pairs, &key_at)
+}
+
+/// โฟลเดอร์ของที่ทำค้างไปอยู่กับคีย์ใหม่ · ไม่มีของค้างไม่ใช่เรื่องผิด ย้ายไม่ได้จดไว้ รอบหน้าทำใหม่ทั้งเรื่อง
+fn follow_work(work: &Path, old: &str, new: &str) {
+    let from = work.join(old);
+    if old == new || !from.is_dir() {
+        return;
+    }
+    if let Err(e) = std::fs::rename(&from, work.join(new)) {
+        actlog::note("ย้ายของที่ AI ทำค้างไม่ได้", &e.to_string());
+    }
 }
 
 /// ผลของเรื่องหนึ่งเปลี่ยน
@@ -280,3 +294,7 @@ pub fn fetch_models(app: AppHandle, desk: Arc<Desk>, net: Net) {
         tell_models(&app, models);
     });
 }
+
+#[cfg(test)]
+#[path = "desk_tests.rs"]
+mod tests;

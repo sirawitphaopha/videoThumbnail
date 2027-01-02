@@ -90,10 +90,10 @@ pub(super) fn save_one(
             }
         }
     }
-    let ov_png = c
-        .bg
-        .and_then(|v| v.get(i).cloned().flatten())
-        .and_then(|s| crate::audio::audiograph::unb64(s.split(',').next_back().unwrap_or("")).ok());
+    let ov_png = match sub_picture(c.bg.and_then(|v| v.get(i)).and_then(Option::as_deref), it) {
+        Ok(png) => png,
+        Err(e) => return Ok(fail(e)),
+    };
     // HDR หรือ 10 บิต ถอดใหม่จากไฟล์หนังเป็น 16 bit (แคชเป็นภาพธรรมดาที่แปลงแสงแล้ว) วางซับแบบแปลงสี แล้วเป็น HEIC 10 bit (BUGS ข้อ 170.5 ④)
     if c.rich {
         return Ok(save_rich_one(c, it, ov_png.as_deref(), tag, found, saved));
@@ -154,6 +154,21 @@ pub(super) fn save_one(
         Ok(p) => saved_out(it, tag, &p, (w, h), found, saved),
         Err(e) => fail(e),
     })
+}
+
+/// ภาพซับรูปที่หน้าจอส่งมากับเฟรมนี้ · None คือเวลานั้นไม่มีซับขึ้น · มาไม่ครบคู่กับตำแหน่งหรือแกะไม่ออกเป็นข้อผิดพลาด
+/// เดิมบันทึกภาพเปล่าแล้วตั้งชื่อว่ามีซับ (BUGS ข้อ 1534)
+fn sub_picture(sent: Option<&str>, it: &SaveItem) -> Result<Option<Vec<u8>>, String> {
+    match (sent, it.ov) {
+        (None, None) => Ok(None),
+        (Some(data), Some(_)) => {
+            let raw = data.split(',').next_back().unwrap_or("");
+            crate::audio::audiograph::unb64(raw)
+                .map(Some)
+                .map_err(|e| format!("อ่านภาพซับของเฟรมนี้ไม่ได้ ยังไม่ได้บันทึก {e}"))
+        }
+        _ => Err("ภาพซับของเฟรมนี้มาไม่ครบ ยังไม่ได้บันทึก ลองใหม่อีกครั้ง".into()),
+    }
 }
 
 /// ภาพ HDR หรือ 10 บิต ถอดใหม่เป็น 16 bit วางซับแบบแปลงสี แล้วเขียนไฟล์
@@ -223,8 +238,10 @@ fn write_frame(
 ) -> Result<PathBuf, String> {
     std::fs::create_dir_all(c.dir).map_err(|e| format!("สร้างโฟลเดอร์เก็บภาพไม่ได้ {e}"))?;
     let p = c.dir.join(calc::frame_name(c.stem, it.ms, it.n, tag, ext));
-    write_new(&p, data)?;
-    Ok(p)
+    if write_new(&p, data)? {
+        return Ok(p);
+    }
+    Err("มีไฟล์ชื่อนี้อยู่แล้ว ไม่ได้เขียนทับ".into())
 }
 
 /// จดภาพที่บันทึกแล้วลงรายการของรอบนี้ คืนผลว่าบันทึกแล้ว
@@ -247,3 +264,7 @@ fn saved_out(
         error: None,
     }
 }
+
+#[cfg(test)]
+#[path = "save_one_tests.rs"]
+mod tests;

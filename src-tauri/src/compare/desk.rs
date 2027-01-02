@@ -219,9 +219,8 @@ impl Desk {
         if let Some(glow) = *seen {
             return Ok(glow);
         }
-        let glow = glow::measure(tool, film)?;
-        *seen = Some(glow);
-        Ok(glow)
+        *seen = glow::measure(tool, film)?;
+        Ok(seen.unwrap_or_default())
     }
 
     /// ดูแสงของไฟล์ HDR รอไว้ตั้งแต่เปิดไฟล์ ใช้หลายวินาที ภาพแรกจะได้ไม่ต้องรอ

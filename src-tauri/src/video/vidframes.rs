@@ -35,7 +35,10 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::jobs::Jobs;
-use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
+use crate::app::last_words::last_words;
+use crate::app::tools::{
+    explain_fail, output_fail, run_tool_timeout, tool_lines, tool_succeeded, tools_dir, torn,
+};
 use crate::video::seek::open_at;
 
 // ---------------------------------------------------------------- เก็บตารางไว้ ไม่อ่านซ้ำ
@@ -182,15 +185,16 @@ pub fn frames_jpg(
         "-".into(),
     ]);
     let o = run_tool_timeout(tools, "ffmpeg", &args, Duration::from_secs(60))?;
+    let why = || output_fail("ffmpeg", &o, true);
     if !tool_succeeded("ffmpeg", &o.status) {
-        return Err("ดึงภาพหนังไม่ได้".into());
+        return Err(format!("ดึงภาพหนังไม่ได้ {}", why()));
     }
     let v: Vec<Vec<u8>> = split_jpegs(&o.stdout)
         .into_iter()
         .map(<[u8]>::to_vec)
         .collect();
     if v.is_empty() {
-        return Err("ดึงภาพหนังไม่ได้".into());
+        return Err(format!("ดึงภาพหนังไม่ได้ {}", why()));
     }
     Ok(v)
 }
@@ -281,14 +285,25 @@ pub fn vid_scenes_stop() {
 
 // ---------------------------------------------------------------- ไฟล์ keyframe (keyframe.cpp)
 
-#[tauri::command]
+/// ไฟล์ keyframe ของหนังสามชั่วโมงราว 3 MB ใหญ่กว่านี้คือเลือกผิดไฟล์
+const KEYS_MAX: u64 = 16 << 20;
+
+/// เลือกไฟล์หนังผิดช่องได้ เดิมอ่านทั้งไฟล์เข้าแรมบนเธรดหน้าจอ (BUGS ข้อ 1534)
+#[tauri::command(async)]
 pub fn vid_keys_load(path: &str) -> Result<Vec<u32>, String> {
-    let b = std::fs::read(path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
-    load_keys(&String::from_utf8_lossy(&b))
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(|e| format!("เปิดไฟล์ไม่ได้ {e}"))?;
+    let mut raw = vec![];
+    let read = file.take(KEYS_MAX + 1).read_to_end(&mut raw);
+    read.map_err(|e| format!("อ่านไฟล์ไม่ได้ {e}"))?;
+    if raw.len() as u64 > KEYS_MAX {
+        return Err("ไฟล์นี้ใหญ่เกินกว่าจะเป็นไฟล์ keyframe อาจเลือกผิดไฟล์".into());
+    }
+    load_keys(&String::from_utf8_lossy(&raw))
 }
 
 /// บันทึกไฟล์ keyframe · ผู้ใช้เลือกชื่อที่มีอยู่แล้ว (หน้าต่างเลือกที่บันทึกถามยืนยันทับแล้ว) ไฟล์เดิมลงถังขยะ ไม่ลบทิ้ง
-#[tauri::command]
+#[tauri::command(async)]
 pub fn vid_keys_save(path: &str, keys: Vec<u32>) -> Result<String, String> {
     use std::io::Write;
     let target = PathBuf::from(&path);

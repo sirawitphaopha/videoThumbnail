@@ -326,7 +326,7 @@ fn bit_exact_after_lossless_and_reasons() {
         .unwrap(),
         encode::Done::Ok
     ));
-    let (same, note) = bit_exact(&tools(), &src, &f, &out, &spec);
+    let (same, note) = bit_exact(&tools(), (&src, &f), &out, &spec, &|| false);
     assert_eq!(same, Some(true), "FLAC เป็น WavPack เสียงตรงทุกบิต {note}");
     assert!(note.starts_with("MD5 ของเสียง "), "{note}");
     // ไฟล์คนละเสียง ต้องขึ้นไม่ตรง
@@ -354,19 +354,22 @@ fn bit_exact_after_lossless_and_reasons() {
     )
     .unwrap();
     assert!(o.status.success());
-    assert_eq!(bit_exact(&tools(), &src, &f, &other, &spec).0, Some(false));
+    assert_eq!(
+        bit_exact(&tools(), (&src, &f), &other, &spec, &|| false).0,
+        Some(false)
+    );
     // ตั้งให้เสียงเปลี่ยน ไม่เทียบ บอกเหตุผล
     let mut g = spec.clone();
     g.gain = 1.0;
     g.bits = Some(16);
-    let (s2, n2) = bit_exact(&tools(), &src, &f, &out, &g);
+    let (s2, n2) = bit_exact(&tools(), (&src, &f), &out, &g, &|| false);
     assert!(
         s2.is_none() && n2.contains("เปลี่ยนบิต") && n2.contains("ปรับความดัง"),
         "{n2}"
     );
     let mut lossy = f.clone();
     lossy.codec = "mp3".into();
-    let (s3, n3) = bit_exact(&tools(), &src, &lossy, &out, &spec);
+    let (s3, n3) = bit_exact(&tools(), (&src, &lossy), &out, &spec, &|| false);
     assert!(s3.is_none() && n3.contains("เสียคุณภาพ"), "{n3}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -818,7 +821,9 @@ fn float_sound_is_known_by_its_samples() {
         ..Default::default()
     };
     let none = Path::new("ไม่มีไฟล์นี้");
-    let (same, why) = bit_exact(none, none, &with("wavpack", "fltp"), none, &spec);
+    let (same, why) = bit_exact(none, (none, &with("wavpack", "fltp")), none, &spec, &|| {
+        false
+    });
     assert!(same.is_none() && why.contains("32 บิต float"), "{why}");
 }
 
@@ -835,7 +840,8 @@ fn a_wanted_change_is_not_a_failed_copy() {
         channels: Some(6),
         ..Default::default()
     };
-    let why = |f: &AudioFile, spec: &EncodeSpec| bit_exact(none, none, f, none, spec).1;
+    let why =
+        |f: &AudioFile, spec: &EncodeSpec| bit_exact(none, (none, f), none, spec, &|| false).1;
     assert!(
         why(&f, &spec).contains("เทียบเสียงไม่ได้"),
         "ไม่มีอะไรเปลี่ยน ต้องไปถึงขั้นเทียบ"
@@ -975,4 +981,34 @@ fn disc_surround_becomes_opus() {
         assert_eq!(probe(&tools(), &b).unwrap().channels, 6);
         std::fs::remove_file(&b).unwrap();
     }
+}
+
+/// ต้นฉบับมีปกแต่ดึงไม่ได้ ต้องมีหมายเหตุ ไม่ใช่เงียบเหมือนไม่มีปก (BUGS ข้อ 1534)
+#[test]
+fn a_cover_that_cannot_be_taken_out_is_told() {
+    let dir = crate::app::testkit::TempDir::new("conv-nocover");
+    let song = dir.path().join("เพลง.flac");
+    std::fs::write(&song, b"not a song").unwrap();
+    let inside = CoverInfo {
+        codec: "mjpeg".into(),
+        width: 1,
+        height: 1,
+        stream: 1,
+    };
+    let took = |cover| run::cover_for_tags((&tools(), &song), dir.path(), cover);
+    let (cover, _held, note) = took(Some(&inside));
+    assert!(cover.is_none() && note.is_some_and(|n| n.contains("ไม่มีรูปปก")));
+    assert!(took(None).2.is_none());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+/// เทียบเสียงทั้งไฟล์ใช้เวลานาน กดหยุดแล้วต้องหยุด ไม่ใช่รอจนจบ (BUGS ข้อ 1534)
+#[test]
+fn comparing_the_sound_can_be_stopped() {
+    let dir = crate::app::testkit::TempDir::new("conv-stop");
+    let song = dir.path().join("a.wav");
+    crate::scene::testkit::ffmpeg("-f lavfi -i sine=d=2", &song);
+    let md5 = |stop: bool| exact::pcm_md5(&tools(), &song, ("0:a:0", "pcm_s16le"), &|| stop);
+    assert!(md5(false).is_ok_and(|m| m.len() == 32));
+    assert_eq!(md5(true), Err("หยุดแล้ว".into()));
 }

@@ -150,6 +150,12 @@ pub fn restore(scenes: &mut Vec<Scene>, back: Vec<SavedScene>) {
     } in back
     {
         scene.movie = scene.movie.or(known);
+        // ช่วงที่กลับด้านทำให้ตัวตัดฉากลบเลขติดลบ ของที่แก้มือมาไม่รับเข้า (BUGS ข้อ 1534)
+        let span = &scene.span;
+        let ends = span.frames.map(|n| Some(f64::from(n)));
+        if Span::check(Some(span.from), Some(span.to), ends, 0.0).is_err() {
+            continue;
+        }
         if scenes.iter().any(|s| s.id == scene.id) {
             continue;
         }

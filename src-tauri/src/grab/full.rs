@@ -15,6 +15,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 use super::calc;
+use crate::app::last_words::{last_words, why};
 use crate::app::tools::tools_dir;
 use crate::video::vidframes::seek_args;
 
@@ -198,10 +199,11 @@ pub async fn grab_full(
             ),
         )
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
+        let said = child.stderr.take().map(last_words);
         let stdout = child.stdout.take().ok_or("อ่านความคืบหน้าจาก ffmpeg ไม่ได้")?;
         let mut done = 0u32;
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -218,16 +220,21 @@ pub async fn grab_full(
                 let _ = out.send(json!({ "done": done, "dir": dir.to_string_lossy() }));
             }
         }
-        let ok = child.wait().is_ok_and(|s| s.success());
+        let status = child.wait().ok();
+        let ok = status.is_some_and(|s| s.success());
         let _ = out.send(json!({ "end": true, "dir": dir.to_string_lossy() }));
         if done == 0 && !stopped(job) {
-            return Err("ถอดภาพเต็มจากไฟล์หนังไม่ได้".into());
+            return Err(format!(
+                "ถอดภาพเต็มจากไฟล์หนังไม่ได้ {}",
+                why(said, status.as_ref())
+            ));
         }
         // ffmpeg ล้มกลางทางหลังเขียนไปบางเฟรม เดิมทิ้งรหัสจบแล้วตอบว่าสำเร็จ เฟรมที่เหลือค้างวงหมุนบนจอไม่จบ (BUGS ข้อ 194.1 จากรายงาน Copilot ข้อ 1)
         // ถอดจนจบไฟล์ก่อนครบจำนวน ffmpeg จบแบบสำเร็จ ไม่นับว่าล้ม · ถูกสั่งหยุดแล้ว kill ไม่นับว่าล้ม
         if !ok && !stopped(job) {
             return Err(format!(
-                "ถอดภาพเต็มได้ {done} จาก {count} เฟรม แล้ว ffmpeg หยุดกลางทาง ไฟล์หนังช่วงนี้อาจเสีย"
+                "ถอดภาพเต็มได้ {done} จาก {count} เฟรม แล้ว ffmpeg หยุดกลางทาง {}",
+                why(said, status.as_ref())
             ));
         }
         Ok(done)
@@ -258,7 +265,7 @@ pub fn grab_full_stop(job: u64) {
 }
 
 /// ลบไฟล์แคชของรอบที่อยู่นอกช่วง keep (เลขเฟรมรวมสองปลาย) · ไม่ส่งช่วง = ลบทั้งรอบ · คืนจำนวนไฟล์ที่ลบ
-#[tauri::command]
+#[tauri::command(async)]
 pub fn grab_clean(app: AppHandle, run: &str, keep: Option<(u32, u32)>) -> Result<u32, String> {
     let dir = run_dir(&app, run)?;
     Ok(clean_dir(&dir, keep))

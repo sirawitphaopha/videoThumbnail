@@ -387,13 +387,15 @@ pub fn rename_movie(
             old_path.as_ref(),
             app.try_state::<crate::app::store::SettingsStore>(),
         ) {
-            let folder = crate::grab::names::folder_now(&settings);
-            let mv = |a: &Path, b: &Path| move_no_replace(a, b).map_err(|e| e.title);
-            if let Ok(r) =
-                crate::grab::names::rename_frames(old, Path::new(&m.path), folder.as_deref(), &mv)
-                && !r.moved.is_empty()
+            let folders = {
+                let set = settings.current.lock_or_recover();
+                crate::grab::names::folders_of(&set)
+            };
+            let (moved, left) = pictures_follow(old, Path::new(&m.path), &folders);
+            beside.left.extend(left);
+            if !moved.is_empty()
                 && let Some(up) = lib.update_movie(id, |x| {
-                    crate::grab::names::remap_saved(&mut x.frames_saved, &r.moved)
+                    crate::grab::names::remap_saved(&mut x.frames_saved, &moved);
                 })
             {
                 m = up;
@@ -410,6 +412,38 @@ pub fn rename_movie(
         followed: beside.moved.len(),
         left: beside.left,
     })
+}
+
+/// โฟลเดอร์ภาพเฟรมกับภาพเคลื่อนไหวเปลี่ยนชื่อตามหนัง · คืนคู่ที่อยู่เดิมกับใหม่ และที่ตามไปไม่ได้เพราะอะไร
+fn pictures_follow(
+    old: &Path,
+    new: &Path,
+    folders: &[Option<PathBuf>],
+) -> (Vec<(String, String)>, Vec<Left>) {
+    let mv = |a: &Path, b: &Path| move_no_replace(a, b).map_err(|e| e.title);
+    let (mut moved, mut left) = (vec![], vec![]);
+    for folder in folders {
+        match crate::grab::names::rename_frames(old, new, folder.as_deref(), &mv) {
+            Ok(done) => {
+                moved.extend(done.moved);
+                left.extend(done.kept.iter().map(|path| {
+                    Left {
+                        name: Path::new(path)
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into(),
+                        why: "เปลี่ยนชื่อตามหนังไม่ได้ ยังเป็นชื่อเดิม".into(),
+                    }
+                }));
+            }
+            Err(why) => left.push(Left {
+                name: "โฟลเดอร์ภาพจากหนัง".into(),
+                why,
+            }),
+        }
+    }
+    (moved, left)
 }
 
 /// ย้ายไฟล์ที่ตรวจแล้วเป็นชื่อจริงโดยไม่ทับของใคร · to ถูกถามใหม่ทุกครั้งที่ชื่อชน สองงานเสร็จพร้อมกันได้คนละชื่อ

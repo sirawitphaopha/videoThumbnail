@@ -55,7 +55,7 @@ fn commands_follow_cards() {
         "{:?}",
         p.steps[0].args
     );
-    // MP3 5.1 รวมเป็น 2 ช่อง · lame รับ 16 บิต
+    // MP3 5.1 รวมเป็น 2 ช่อง · ส่งให้ lame 24 บิต
     let m = build(
         &spec(
             "mp3",
@@ -73,6 +73,12 @@ fn commands_follow_cards() {
         m.steps[0].args.join(" ").contains("-ac 2"),
         "{:?}",
         m.steps[0].args
+    );
+    assert!(
+        m.steps[0]
+            .args
+            .join(" ")
+            .ends_with("-c:a pcm_s24le -f wav -")
     );
     assert_eq!(m.steps[1].args.join(" "), "--quiet -V 0 -q 2 -m j - O.mp3");
     // FLAC ลด 16 บิตพร้อม dither
@@ -796,4 +802,14 @@ fn bundled_problem_is_kept() {
     assert_eq!(problem_of(false, Some(&missing), &missing), None);
     assert_eq!(problem_of(false, None, &missing), None);
     assert_eq!(problem_of(true, Some(&itunes), &ok), None);
+}
+
+/// เปิดได้แต่จบด้วยรหัสผิดพลาดและไม่บอกรุ่น ไม่นับว่าพร้อมใช้ · บอกรุ่นมาแล้วใช้ได้ (BUGS ข้อ 1534)
+#[test]
+fn an_encoder_that_fails_without_a_version_is_not_ready() {
+    let said = |text: &str, good| encoders::answered("fdkaac", text.into(), good);
+    assert!(said("fdkaac 1.0.6\nUsage:", false).is_ok());
+    assert!(said("", true).is_ok());
+    let why = said("bad image", false).unwrap_err();
+    assert!(why.contains("ใช้ไม่ได้"), "{why}");
 }

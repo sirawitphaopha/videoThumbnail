@@ -46,7 +46,7 @@ pub struct Found {
     pub speed: Option<[f64; 2]>,
     /// เทียบตรง ๆ ไม่ยืด ตรงกันแค่ไหน (ช่วงกลาง)
     pub direct: f64,
-    /// ค่าสามช่วงต่างกันเกิน 40 ms ทั้งที่ไม่มีคู่ความเร็วที่ตรง (เสียงอาจถูกตัดต่อ หรือข้ามไปกลางไฟล์ได้ไม่เป๊ะ)
+    /// ค่าสามช่วงต่างกันเกิน 40 ms (เสียงอาจถูกตัดต่อ หรือข้ามไปกลางไฟล์ได้ไม่เป๊ะ)
     pub uneven: bool,
 }
 
@@ -81,13 +81,12 @@ pub(crate) fn decode(
     ];
     let o = run_tool_timeout(tools, "ffmpeg", args, Duration::from_secs(180))?;
     if !tool_succeeded("ffmpeg", &o.status) {
-        return Err(format!(
-            "ถอดเสียงไม่ได้  {}",
-            String::from_utf8_lossy(&o.stderr)
-                .lines()
-                .last()
-                .unwrap_or("")
-        ));
+        let why = crate::app::tools::output_fail("ffmpeg", &o, true);
+        return Err(format!("ถอดเสียงไม่ได้ {why}"));
+    }
+    // ไดรฟ์หลุดกลางทาง ffmpeg จบว่าสำเร็จ เดิมขึ้นว่าหาไม่เจอ เสียงอาจเป็นคนละรุ่น (BUGS ข้อ 1534)
+    if crate::app::tools::torn(String::from_utf8_lossy(&o.stderr).lines()) {
+        return Err("อ่านไฟล์ต่อไม่ได้กลางทาง ไดรฟ์อาจหลุดหรือถูกถอดออก".into());
     }
     Ok(o.stdout
         .as_chunks::<4>()
@@ -396,9 +395,9 @@ pub async fn delay_view(app: AppHandle, req: ViewReq) -> Result<View, String> {
             &tools,
             (&need(&req.movie)?, req.movie_stream),
             (&need(&req.file)?, req.file_stream),
-            (req.at, req.len),
+            (req.at, req.len.clamp(0.1, 600.0)),
             req.margin.clamp(0.5, 10.0),
-            req.speed,
+            req.speed.filter(|s| s.iter().all(|v| *v > 0.0)),
             req.cols,
         )
     })

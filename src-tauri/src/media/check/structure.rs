@@ -1,6 +1,7 @@
 //! โครงไฟล์ อ่านหัวไฟล์ MKV MP4 AVI FLV ว่าไฟล์ขาดท้ายไหม
 //! แยกจาก check/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use crate::media::ebml::read_at;
 
 // ---------- โครงไฟล์ ----------
 
@@ -121,21 +122,6 @@ pub fn structure_with(
         _ => Ok(Structure::Unknown(UNKNOWN_TS)),
     };
     r.map(Some).map_err(|e| format!("อ่านโครงไฟล์ไม่ได้: {e}"))
-}
-
-fn read_at(f: &mut File, pos: u64, n: usize) -> std::io::Result<Vec<u8>> {
-    f.seek(SeekFrom::Start(pos))?;
-    let mut b = vec![0u8; n];
-    let mut got = 0;
-    while got < n {
-        let k = f.read(&mut b[got..])?;
-        if k == 0 {
-            break;
-        }
-        got += k;
-    }
-    b.truncate(got);
-    Ok(b)
 }
 
 /// ตัวเลขยาวแปรผันของ EBML · ตัวอ่านกลาง media/ebml.rs (BUGS ข้อ 601.9.2 ④)

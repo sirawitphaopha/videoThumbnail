@@ -11,7 +11,6 @@ use std::f64::consts::PI;
 
 /// ตัวกรองขยาย 4 เท่าแบบ polyphase สำหรับ true peak (49 จุด sinc คูณ Hann แบบ libebur128)
 struct Interp {
-    factor: usize,
     /// สัมประสิทธิ์ของแต่ละเฟส
     phases: Vec<Vec<f64>>,
     /// ผลรวมค่าสัมบูรณ์ของสัมประสิทธิ์ที่มากที่สุดในทุกเฟส · ใช้ข้ามช่วงที่ผลขยายไม่มีทางเกินค่าสูงสุดที่เจอแล้ว
@@ -38,7 +37,6 @@ impl Interp {
             .map(|p| p.iter().map(|c| c.abs()).sum::<f64>())
             .fold(0.0, f64::max);
         Self {
-            factor,
             phases,
             gain,
             taps_per_phase,
@@ -210,7 +208,6 @@ impl R128 {
                             }
                         }
                     }
-                    let _ = ip.factor;
                 }
             }
         }

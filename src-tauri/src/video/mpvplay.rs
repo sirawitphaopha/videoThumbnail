@@ -52,7 +52,6 @@ pub(crate) static SUB_ID: Mutex<Option<i64>> = Mutex::new(None);
 /// คำสั่งเล่นทำทีละคำสั่ง (กดเล่นซ้ำเร็ว ๆ ไม่เปิดไฟล์ซ้อนกัน) · คำสั่งอื่นไม่รอกุญแจนี้
 pub(crate) static PLAY: Mutex<()> = Mutex::new(());
 
-/// วางหน้าต่างภาพ (จุดจริงของจอ เทียบมุมซ้ายบนของหน้าต่างโปรแกรม) · เรียกจากเธรดไหนก็ได้ ไม่รอเธรดหลัก
 /// กรอบล่าสุดที่สั่งวางหน้าต่างภาพ mpv กับเวลา · ตัวเฝ้าหน้าดูหนังจดลงบันทึก (BUGS ข้อ 271.2)
 /// x y กว้าง สูง แสดงไหม เวลาที่สั่ง
 pub(crate) type Placed = (i32, i32, i32, i32, bool, std::time::Instant);
@@ -63,6 +62,7 @@ static HOLES_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 /// ขนาดที่ตั้งรูมุมไว้ล่าสุด (กว้าง << 32 | สูง) · ตั้งใหม่เฉพาะตอนขนาดเปลี่ยน place ถูกเรียกทุกเฟรมตอนตามกรอบ · 0 = ต้องตั้งใหม่
 static CORNER_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// วางหน้าต่างภาพ (จุดจริงของจอ เทียบมุมซ้ายบนของหน้าต่างโปรแกรม) · เรียกจากเธรดไหนก็ได้ ไม่รอเธรดหลัก
 pub(crate) fn place(wnd: isize, x: i32, y: i32, w: i32, h: i32, show: bool) {
     if let Ok(mut l) = LAST_PLACE.lock() {
         *l = Some((x, y, w, h, show, std::time::Instant::now()));

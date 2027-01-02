@@ -226,7 +226,7 @@ pub fn toggle_like(list: &mut Vec<FrameLike>, n: u32, ms: i64, on: bool, at: i64
 }
 
 /// กดหรือเลิกหัวใจเฟรม n ของหนังเรื่อง id (ไม่เกิน 5,000 เฟรมต่อเรื่อง)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_frame_like(
     app: AppHandle,
     lib: State<'_, Arc<LibraryStore>>,
@@ -332,7 +332,7 @@ pub fn found_in(dir: &std::path::Path, stem: &str) -> Vec<(u32, String, String)>
 
 /// ภาพที่บันทึกแล้วของหนัง (แท็บเฟรมของเรื่อง 28.24.8) · id ว่าง = ไฟล์ที่ไม่อยู่บนชั้นวาง ดูจากโฟลเดอร์อย่างเดียว
 /// โฟลเดอร์ภาพอยู่นอกที่ที่หน้าจอเปิดได้ อนุญาตทีละไฟล์ที่ยังอยู่ ไม่งั้นภาพเคลื่อนไหวเล่นไม่ได้ (BUGS ข้อ 1113)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn grab_saved(
     app: AppHandle,
     settings: State<'_, SettingsStore>,

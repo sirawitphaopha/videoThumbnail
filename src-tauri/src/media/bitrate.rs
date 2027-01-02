@@ -315,8 +315,8 @@ fn info(tools: &Path, path: &Path, track: &str) -> Result<(BrInfo, String), Stri
 /// เริ่มอ่านไฟล์ · mode `pkt` หรือ `frm` · คืนข้อมูลไฟล์ทันที แล้วส่ง bitrate-progress ระหว่างอ่าน และ bitrate-done ตอนจบ
 /// run เลขรอบที่หน้าจอกำหนดเอง · หน้าจอรู้เลขก่อนข้อมูลก้อนแรกมาถึง ไฟล์สั้นมากอ่านจบก่อนคำสั่งนี้ตอบกลับ ข้อมูลก็ไม่ถูกทิ้ง
 /// (เจอ 10 พ.ย. 2569 กดดูบิตเรตไฟล์ทดสอบ 2 วินาทีจากชั้นวาง กราฟว่าง เพราะหน้าจอทิ้งข้อมูลที่เลขรอบยังไม่ตรง)
-#[tauri::command]
 /// track v หรือ a0 a1 … · ไม่ส่งหรือ auto = วิดีโอถ้ามี ไม่มีใช้เสียงแทร็กแรก
+#[tauri::command]
 pub async fn bitrate_start(
     app: AppHandle,
     path: String,

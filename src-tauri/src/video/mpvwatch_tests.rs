@@ -97,3 +97,46 @@ fn nothing_is_left_from_the_other_page() {
         "ความเร็วของหน้าดูหนังกลับมาเอง"
     );
 }
+
+/// ซับที่จับคู่ไว้หายหรือเสีย ต้องบอกชื่อ ไฟล์ที่ดียังใส่ได้ (BUGS ข้อ 1534)
+#[test]
+fn paired_subs_that_cannot_load_are_named() {
+    let dir = crate::app::testkit::TempDir::new("watch-subs");
+    let at = |name: &str| dir.path().join(name).to_string_lossy().to_string();
+    std::fs::write(at("ดี.srt"), b"1").unwrap();
+    std::fs::write(at("เสีย.srt"), b"1").unwrap();
+    let put = |path: &str| {
+        if path.contains("เสีย") {
+            return Err("loading failed".to_string());
+        }
+        Ok(())
+    };
+    let subs = ["ดี.srt", "เสีย.srt", "หาย.srt"].map(at);
+    assert_eq!(lost_subs(&subs, &put), ["เสีย.srt", "หาย.srt"]);
+}
+
+/// ภาพนิ่งที่เพิ่งถ่ายเป็นของคำขอที่ซ้อนกันได้ ลบเฉพาะรอบเก่า และไฟล์ที่ยังเขียนไม่ครบห้ามนับว่าเสร็จ (BUGS ข้อ 1534)
+#[test]
+fn stills_of_a_request_in_flight_stay() {
+    let dir = crate::app::testkit::TempDir::new("watch-still");
+    let put = |name: &str, body: &[u8]| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, body).unwrap();
+        path
+    };
+    let (new, old) = (
+        put("still-ใหม่.jpg", &[0xFF, 0xD8, 1, 2, 0xFF, 0xD9]),
+        put("still-เก่า.jpg", b"1"),
+    );
+    put("อื่น.jpg", b"1");
+    let long_ago = std::time::SystemTime::now() - STILL_LIFE * 2;
+    for path in [&old, &dir.path().join("อื่น.jpg")] {
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(long_ago).unwrap();
+    }
+    assert_eq!(old_stills(dir.path()), [old]);
+    assert!(jpg_whole(&new));
+    assert!(!jpg_whole(&put("ครึ่ง.jpg", &[0xFF, 0xD8, 1, 2, 3, 4])));
+    assert!(!jpg_whole(&put("ว่าง.jpg", b"")));
+    assert!(!jpg_whole(&dir.path().join("ไม่มี.jpg")));
+}

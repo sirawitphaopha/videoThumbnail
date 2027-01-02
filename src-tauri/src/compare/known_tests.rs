@@ -142,3 +142,18 @@ fn missing_or_broken_lists_mean_unknown() {
     assert!(Origins::read(&a, &b).0.is_empty());
     assert_eq!(std::fs::read_to_string(&b).unwrap(), "เสีย");
 }
+
+/// อ่านเวลาเฟรมของต้นฉบับไม่ได้ ต้องบอกว่าไม่รู้ ไม่ใช่เดาจากเวลาที่ตั้งแล้วขึ้นว่ารู้แน่ (BUGS ข้อ 1534)
+#[test]
+fn a_start_that_cannot_be_read_is_not_known() {
+    let dir = TempDir::new("cmp-unread");
+    let src = numbered(dir.path(), "ต้นฉบับ.mkv", "", X264);
+    let part = numbered(dir.path(), "ช่วง.mkv", "", X264);
+    let origins = Origins::of(
+        &[encoded(&src, &part, Some([19.5 * FILM, 3.0]))],
+        Scenes::default(),
+    );
+    let [base, made] = [&src, &part].map(|p| film(p));
+    std::fs::write(&src, b"lost").unwrap();
+    assert_eq!(origins.between(&tools(), &base, &made), None);
+}

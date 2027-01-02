@@ -1,32 +1,38 @@
 //! แท็กกับรูปปกของไฟล์เสียงที่แปลง ดึงปก อาร์กิวเมนต์แท็กของตัวแปลง และใส่ข้อมูลเพลงหลังแปลง
 //! แยกจาก run_steps.rs ตอนเกิน 450 บรรทัด (BUGS ข้อ 1268) · เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
+use crate::app::outfile::Run;
 
-/// รูปปกสำหรับ opusenc กับแท็ก APEv2 ดึงลงโฟลเดอร์ชั่วคราว · คืนไฟล์ ข้อมูล และตัวลบไฟล์
-pub(super) fn cover_for_tags(
-    c: &Ctx,
-    src: &Path,
+/// รูปปกที่ดึงออกมาแล้ว ไฟล์ชั่วคราวกับเนื้อรูป
+pub(in crate::audio::convert) type Cover = Option<(PathBuf, Vec<u8>)>;
+
+/// รูปปกสำหรับ opusenc กับแท็ก APEv2 ดึงลงโฟลเดอร์ชั่วคราว · คืนรูป ตัวลบไฟล์ และคำบอกเมื่อดึงไม่ได้
+/// เดิมดึงไม่ได้แล้วเงียบ จอบอกว่าไม่มีรูปปกทั้งที่ต้นฉบับมี (BUGS ข้อ 1534)
+pub(in crate::audio::convert) fn cover_for_tags(
+    (tools, src): (&Path, &Path),
     work: &Path,
-    f: &AudioFile,
-    want: bool,
-) -> (Option<(PathBuf, Vec<u8>)>, Option<TempFile>) {
-    let mut cover_file: Option<(PathBuf, Vec<u8>)> = None;
-    let mut g2 = None;
-    if let Some(cv) = &f.cover
-        && want
-        && let Ok(b) = cover_bytes(c.tools, src, cv.stream)
-    {
-        let p = work.join(format!(
-            "conv-cover-{}.{}",
-            crate::cover::poster_image::unique(),
-            cover_ext(&cv.codec)
-        ));
-        if std::fs::write(&p, &b).is_ok() {
-            g2 = Some(scopeguard(p.clone()));
-            cover_file = Some((p, b));
+    cover: Option<&CoverInfo>,
+) -> (Cover, Option<TempFile>, Option<String>) {
+    let Some(cover) = cover else {
+        return (None, None, None);
+    };
+    let file = work.join(format!(
+        "conv-cover-{}.{}",
+        crate::cover::poster_image::unique(),
+        cover_ext(&cover.codec)
+    ));
+    let held = scopeguard(file.clone());
+    let got = cover_bytes(tools, src, cover.stream).and_then(|bytes| {
+        std::fs::write(&file, &bytes).map_err(|e| e.to_string())?;
+        Ok(bytes)
+    });
+    match got {
+        Ok(bytes) => (Some((file, bytes)), Some(held), None),
+        Err(why) => {
+            let note = format!("ดึงรูปปกจากต้นฉบับไม่ได้ ไฟล์ใหม่ไม่มีรูปปก {why}");
+            (None, None, Some(note))
         }
     }
-    (cover_file, g2)
 }
 
 /// ค่าความดังที่วัดจากเสียงเดิม ใช้กับเสียงที่ดังเปลี่ยนไปแล้วไม่ได้ โปรแกรมเล่นจะปรับซ้ำ
@@ -170,13 +176,15 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
         ));
         _g3 = Some((
             scopeguard(p2.clone()),
-            crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp).ok(),
+            crate::app::inflight::track(&p2, None, crate::app::inflight::Kind::Temp)
+                .map_err(|why| crate::app::actlog::note("จดไฟล์ทำค้างไม่ได้", &why))
+                .ok(),
         ));
         let cover_fits = f
             .cover
             .as_ref()
             .is_some_and(|c| matches!(c.codec.as_str(), "mjpeg" | "png"));
-        let try_once = |with_cover: bool| -> bool {
+        let try_once = |with_cover: bool| -> Result<(), String> {
             let _ = std::fs::remove_file(&p2);
             let mut a = remux_args(
                 &partial.to_string_lossy(),
@@ -191,18 +199,28 @@ pub(super) fn add_meta(c: &Ctx, m: &Meta, notes: &mut Vec<String>) -> MetaOut {
             }
             // ฟังตัวหยุดระหว่างคัดลอกเสียงลงไฟล์ชั่วคราวที่สอง · ปิดโปรแกรมแล้วงานจบเอง ลบไฟล์ทำค้างได้ (ผู้ช่วยตรวจขั้น 10 ข้อ 10 · เดิมรอได้ถึง 600 วินาที)
             let a: Vec<std::ffi::OsString> = a.iter().map(std::ffi::OsString::from).collect();
-            matches!(crate::app::outfile::run_live(c.tools, "ffmpeg", &a, c.stop, &mut |_| {}), Ok(crate::app::outfile::Run::Done(st, _)) if tool_succeeded("ffmpeg", &st))
+            match crate::app::outfile::run_live(c.tools, "ffmpeg", &a, c.stop, &mut |_| {})? {
+                Run::Cancelled => Err("หยุดแล้ว".into()),
+                Run::Done(st, _) if tool_succeeded("ffmpeg", &st) => Ok(()),
+                Run::Done(st, said) => {
+                    let lines = crate::app::tools::tool_lines(&said);
+                    Err(crate::app::tools::explain_fail("ffmpeg", &lines, Some(&st)).line())
+                }
+            }
         };
-        if try_once(cover_fits) {
-            cover_ok = cover_fits;
-            tags_n = f.tags.len();
-            final_tmp.clone_from(&p2);
-        } else if cover_fits && try_once(false) {
-            tags_n = f.tags.len();
-            final_tmp.clone_from(&p2);
-            notes.push("ใส่รูปปกไม่ได้ ใส่แค่ข้อมูลเพลง".into());
-        } else {
-            notes.push("ใส่ข้อมูลเพลงกับรูปปกไม่ได้ ไฟล์ใหม่ไม่มีข้อมูลเพลง".into());
+        // บอกเหตุด้วย ไดรฟ์เต็มกับรูปเสียแก้คนละอย่าง (BUGS ข้อ 1534)
+        match try_once(cover_fits) {
+            Ok(()) => {
+                cover_ok = cover_fits;
+                tags_n = f.tags.len();
+                final_tmp.clone_from(&p2);
+            }
+            Err(why) if cover_fits && try_once(false).is_ok() => {
+                tags_n = f.tags.len();
+                final_tmp.clone_from(&p2);
+                notes.push(format!("ใส่รูปปกไม่ได้ ใส่แค่ข้อมูลเพลง {why}"));
+            }
+            Err(why) => notes.push(format!("ใส่ข้อมูลเพลงกับรูปปกไม่ได้ ไฟล์ใหม่ไม่มีข้อมูลเพลง {why}")),
         }
         if f.cover.is_some() && !cover_fits {
             notes.push(format!(

@@ -1,24 +1,21 @@
 //! อ่านภาพจากม้วนพักทีละเฟรมตามทิศที่เล่น (BUGS ข้อ 1113)
 //! เล่นย้อนอ่านทีละท่อนจากท้ายม้วนแล้วส่งกลับหลัง ไม่ใช้ตัวกรอง reverse ของ ffmpeg มันกางทุกเฟรมไว้ในแรม ภาพ 1080p หนึ่งนาทีราว 9 GB
-use std::collections::VecDeque;
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read};
+use std::io::Read;
 use std::ops::Range;
 use std::path::Path;
 use std::process::{Child, Stdio};
-use std::thread::JoinHandle;
 
 use super::roll::{Roll, os, raw_bytes};
 use super::sizing::Size;
 use super::spec::Play;
-use crate::app::tools::{explain_fail, tool_command, tool_lines};
+use crate::app::last_words::last_words;
+use crate::app::tools::{explain_fail, tool_command};
 use crate::vencode::args::words;
 use crate::vencode::timing::Rational;
 
 /// ภาพที่เก็บไว้ในแรมพร้อมกันตอนเล่นย้อน
 const HOLD: u64 = 256 << 20;
-/// บรรทัดท้ายสุดที่เครื่องมือพิมพ์ เก็บเท่านี้
-const TAIL: usize = 60;
 
 /// ภาพจากม้วนถูกแปลงเป็นแบบที่เครื่องมือปลายทางรับ
 #[derive(Clone, Debug, PartialEq)]
@@ -170,20 +167,6 @@ impl Drop for Kin {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
-}
-
-/// บรรทัดท้าย ๆ ที่เครื่องมือพิมพ์ · อ่านในเธรดของตัวเอง ท่อเต็มแล้วเครื่องมือค้าง
-pub fn last_words(pipe: impl Read + Send + 'static) -> JoinHandle<Vec<String>> {
-    std::thread::spawn(move || {
-        let mut kept: VecDeque<String> = VecDeque::with_capacity(TAIL);
-        for line in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
-            if kept.len() == TAIL {
-                kept.pop_front();
-            }
-            kept.push_back(String::from_utf8_lossy(&line).into_owned());
-        }
-        tool_lines(&Vec::from(kept).join("\n"))
-    })
 }
 
 /// หัวของภาพดิบแบบ y4m ที่ gifski รับทางท่อ

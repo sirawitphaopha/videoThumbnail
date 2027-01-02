@@ -131,10 +131,7 @@ pub fn scan(
     .spawn()
     .map_err(|e| format!("เรียก ffprobe ไม่ได้: {e}"))?;
     crate::app::winutil::kill_with_app(&child);
-    let said = child
-        .stderr
-        .take()
-        .map(|pipe| std::thread::spawn(move || was_torn(pipe)));
+    let said = child.stderr.take().map(last_words);
     let out = child.stdout.take().ok_or("อ่านผลของ ffprobe ไม่ได้")?;
     let mut pk: Vec<(i64, bool)> = Vec::new();
     let (mut read_to, mut last) = (0i64, Instant::now());
@@ -159,11 +156,17 @@ pub fn scan(
         }
     }
     // ไดรฟ์หลุดกลางทาง ffprobe ส่งเท่าที่อ่านได้แล้วจบว่าสำเร็จ · เดิมจำตารางครึ่งเรื่องเป็นของทั้งเรื่อง (BUGS ข้อ 1526)
-    let torn = said.is_some_and(|said| said.join().unwrap_or(true));
+    // อ่านข้อความไม่ได้เท่ากับไม่รู้ว่าครบไหม นับว่าไม่ครบไว้ก่อน
+    let said = said.map(std::thread::JoinHandle::join);
+    let lost = matches!(said, Some(Err(_)));
+    let said = said.and_then(Result::ok).unwrap_or_default();
+    let torn = lost || torn(said.iter().map(String::as_str));
     let short = length_of(st).is_some_and(|end| is_short(read_to as f64 / 1e6 - t.start, end));
-    t.partial = !child.wait().is_ok_and(|s| s.success()) || torn || short;
+    let status = child.wait().ok();
+    t.partial = !status.is_some_and(|s| s.success()) || torn || short;
     if pk.is_empty() {
-        return Err("อ่านเฟรมวิดีโอไม่ได้".into());
+        let why = explain_fail("ffprobe", &said, status.as_ref()).line();
+        return Err(format!("อ่านเฟรมวิดีโอไม่ได้ {why}"));
     }
     let (times, keys, base) = build(&mut pk);
     // Aegisub เฟรมน้อยกว่าสองเฟรม ใช้ 25 fps (video_provider_ffmpegsource.cpp)
@@ -195,12 +198,6 @@ fn is_short(read: f64, video: f64) -> bool {
 }
 
 /// อ่านข้อความของ ffprobe จนจบ ไม่เก็บ ไฟล์เสียพิมพ์ได้เป็นแสนบรรทัด
-fn was_torn(pipe: impl std::io::Read) -> bool {
-    let lines = BufReader::new(pipe).split(b'\n').map_while(Result::ok);
-    let torn = lines.filter(|l| crate::app::tools::torn([&*String::from_utf8_lossy(l)]));
-    torn.count() > 0
-}
-
 pub(crate) fn key_of(p: &Path) -> String {
     let m = std::fs::metadata(p).ok();
     let size = m.as_ref().map_or(0, std::fs::Metadata::len);
@@ -286,11 +283,6 @@ pub(super) fn disk_load(dir: &Path, key: &str) -> Option<VidTable> {
 }
 
 pub(super) fn disk_save(dir: &Path, t: &VidTable) {
-    if std::fs::create_dir_all(dir).is_err() {
-        return;
-    }
-    let f = crate::audio::audiograph::cache_file(dir, &t.key);
-    let tmp = f.with_extension("tmp");
     let Ok(bytes) = serde_json::to_vec(&Cached {
         ver: CACHE_VER,
         key: t.key.clone(),
@@ -298,9 +290,8 @@ pub(super) fn disk_save(dir: &Path, t: &VidTable) {
     }) else {
         return;
     };
-    if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, &f).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
+    let file = crate::audio::audiograph::cache_file(dir, &t.key);
+    crate::audio::audiograph::keep(&file, &bytes);
     crate::audio::audiograph::prune(dir, CACHE_LIMIT);
 }
 

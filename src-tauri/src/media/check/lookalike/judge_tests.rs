@@ -90,6 +90,8 @@ fn a_thousand_films_stay_small() {
             true
         },
     );
-    println!("พันเรื่องใช้ {:.1} วินาที", begun.elapsed().as_secs_f64());
     assert_eq!(judged.pairs.len(), 500);
+    // เพดานหลวม เครื่องที่ทำงานอื่นอยู่ก็ผ่าน จับเฉพาะตอนช้าลงเป็นเท่าตัวของเดิมหลายเท่า
+    let took = begun.elapsed();
+    assert!(took < std::time::Duration::from_secs(60), "{took:?}");
 }

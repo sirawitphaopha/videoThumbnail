@@ -5,6 +5,7 @@
    คำสั่งของหน้า ไปเวลา เล่นหยุด เดินทีละเฟรม อยู่ watchActions ท้ายไฟล์ (รวมกลับจากไฟล์แยก BUGS ข้อ 1288.1) */
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { refreshTracks } from "./tracks";
+import { useToast } from "../../components/Toasts";
 import { vidApi, type MpvRect } from "../../lib/api";
 import { claimMpv, mpvGeomOf, releaseMpv } from "../../lib/mpvView";
 import type { Framerate } from "../../lib/vidFrames";
@@ -38,6 +39,7 @@ export function useWatch(active: boolean) {
   const count = w.table?.times.length ?? 0;
   const frame = fr ? Math.max(0, Math.min(count - 1, fr.frameAt(w.posMs))) : 0;
   const { movies } = useLibrary();
+  const toast = useToast();
   const movieRec = w.id
     ? (movies.find((m) => m.id === w.id) ?? null)
     : (movies.find((m) => m.path === w.movie) ?? null);
@@ -84,7 +86,7 @@ export function useWatch(active: boolean) {
         const played = autoPlayNow,
           at = getWatch().startMs,
           t0 = fileSec(getWatch().table, at);
-        const tracks = await vidApi.watchOpen({
+        const { tracks, lost } = await vidApi.watchOpen({
           movie,
           t0,
           subs,
@@ -107,6 +109,8 @@ export function useWatch(active: boolean) {
         opened.current = movie;
         geo.current = g;
         setWatch({ tracks, mpvErr: "", playing: played });
+        if (lost.length)
+          toast({ kind: "bad", title: "ใส่ซับที่จับคู่ไว้ไม่ได้", detail: `ไฟล์อาจถูกย้าย ลบ หรือเสีย ${lost.join(" ")}` });
         if (autoPlayNow) clearAutoPlay();
         // ระหว่างเปิดมีคำสั่งไปเวลาอื่น ไปเวลานั้นทันทีที่เปิดเสร็จ เดิมคำสั่งหาย (BUGS ข้อ 682.2)
         // ตารางเฟรมมาระหว่างเปิด เวลาที่ส่งไปตอนแรกเป็นเวลาคร่าว ๆ หนังที่หยุดอยู่ปรับให้ตรงเฟรมด้วย (BUGS ข้อ 856)

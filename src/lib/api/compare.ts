@@ -68,7 +68,7 @@ export const compareApi = {
   /** คำขอใหม่ของไฟล์เดียวกันยกเลิกคำขอเก่า ตัวที่ถูกยกเลิกล้มด้วย kind เป็น cancelled */
   frame: (set: CompareSet, at: number, path: string) => call<CompareShot>("cmp_frame", { set, at, path }),
   /** เลขเฟรมของภาพที่ frame เป็น null · null คืออ่านตารางเฟรมของไฟล์ไม่ได้ */
-  number: (path: string, pts: number) => call<number | null>("cmp_number", { path, pts }),
+  number: (path: string, pts: number) => call<number>("cmp_number", { path, pts }),
   /** a b คือ file ของสองภาพ · คืนที่อยู่ภาพขยายจุดต่าง */
   diff: (a: string, b: string, gain: number) => call<string>("cmp_diff", { a, b, gain }),
   /** จำ offset ของคู่นี้ไว้ เปิดคู่เดิมครั้งหน้าไม่ต้องหาใหม่ */

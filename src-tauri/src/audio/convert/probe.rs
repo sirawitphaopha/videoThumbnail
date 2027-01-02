@@ -339,7 +339,10 @@ pub fn size_probe(
                 encode::Done::Cancelled => return Err("หยุดแล้ว".into()),
                 encode::Done::Failed(m) => return Err(m),
             }
-            bytes += std::fs::metadata(&out).map_or(0, |m| m.len());
+            let made = std::fs::metadata(&out);
+            bytes += made
+                .map_err(|e| format!("อ่านขนาดไฟล์ลองแปลงไม่ได้ {e}"))?
+                .len();
             secs += len;
         }
         let est = if whole || secs <= 0.0 {

@@ -21,7 +21,12 @@ fn a_table_that_stops_early_is_not_whole() {
     assert!(is_short(3600.0, 7200.0));
     assert!(!is_short(7190.0, 7200.0), "หัวไฟล์ปัดเศษไม่นับ");
     assert!(!is_short(8.0, 10.0), "ไฟล์สั้นเผื่อห้าวินาที");
-    let said = |text: &str| was_torn(text.as_bytes());
+    // ไฟล์เสียพิมพ์ข้อความยาวก่อนถึงบรรทัดนี้ได้ เก็บแค่ท้ายก็ต้องเห็น
+    let said = |text: &'static str| {
+        let long = [text.as_bytes(), &b"noise\n".repeat(20)].concat();
+        let kept = last_words(std::io::Cursor::new(long)).join().unwrap();
+        torn(kept.iter().map(String::as_str))
+    };
     assert!(said(
         "อื่น\n[in#0] Error during demuxing: Input/output error\n"
     ));

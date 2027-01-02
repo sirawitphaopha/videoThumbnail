@@ -202,27 +202,37 @@ pub async fn cmp_frame(
     .await
 }
 
-/// เลขเฟรมของภาพที่ cmp_frame ไม่ได้บอก ภาพขึ้นจอก่อนแล้วเลขตามมา · pts เวลาในไฟล์หนัง · None คืออ่านตารางเฟรมไม่ได้
+/// เลขเฟรมของภาพที่ cmp_frame ไม่ได้บอก ภาพขึ้นจอก่อนแล้วเลขตามมา · pts เวลาในไฟล์หนัง
+/// หน้าแก้ซับเปลี่ยนหนังระหว่างนี้ การอ่านตารางถูกหยุดไปด้วย ตอบว่าหยุดแล้ว หน้าจอขอใหม่เอง (BUGS ข้อ 1534)
 #[tauri::command]
-pub async fn cmp_number(app: AppHandle, path: String, pts: Num) -> Result<Option<u64>, Fault> {
+pub async fn cmp_number(app: AppHandle, path: String, pts: Num) -> Result<u64, Fault> {
     /// ถามหลายเฟรมของไฟล์เดียวกันพร้อมกัน ให้คนแรกอ่านตาราง ที่เหลือใช้ตารางนั้น ไม่อ่านไฟล์ซ้อนกัน
     static READING: Mutex<()> = Mutex::new(());
     blocking(app, move |app, desk| {
         let at = pts.ok_or_else(|| "เวลาที่ขอไม่ถูกต้อง".to_string())?;
         let film = desk.film(&path)?;
         let _one = READING.lock_or_recover();
-        Ok(counted(app, &film, at))
+        counted(app, &film, at)
     })
     .await
 }
 
 /// เลขเฟรมจากตารางเฟรมของทั้งไฟล์ อ่านครั้งแรกครั้งเดียวแล้วเก็บไว้ใช้ร่วมกับหน้าแก้ซับ (video/vidframes)
-fn counted(app: &AppHandle, film: &Film, at: f64) -> Option<u64> {
+fn counted(app: &AppHandle, film: &Film, at: f64) -> Result<u64, Fault> {
     let table = vid_table(app.clone(), film.info.path.clone());
-    let table = tauri::async_runtime::block_on(table).ok()?;
+    let table = tauri::async_runtime::block_on(table).map_err(table_lost)?;
     let ms = ((at + table.start) * 1000.0).round() as i64 - table.base;
     let shown = table.times.partition_point(|t| i64::from(*t) <= ms + 1);
-    Some(shown.saturating_sub(1) as u64)
+    Ok(shown.saturating_sub(1) as u64)
+}
+
+/// vid_table บอกว่าถูกหยุดด้วยคำนี้
+fn table_lost(why: String) -> Fault {
+    if why == "stopped" {
+        Miss::Stopped.into()
+    } else {
+        Fault::Why(why)
+    }
 }
 
 /// a กับ b คือช่อง file ของสองภาพจาก cmp_frame

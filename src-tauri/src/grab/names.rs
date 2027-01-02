@@ -11,7 +11,7 @@ use tauri::State;
 use super::moving::is_moving_name;
 use super::{SavedFrame, calc};
 use crate::app::library::LibraryStore;
-use crate::app::store::SettingsStore;
+use crate::app::store::{Settings, SettingsStore};
 
 /// เรื่องอื่นในคลังที่ภาพเฟรมลงโฟลเดอร์เดียวกับ movie (ที่อยู่ไฟล์หนังของเรื่องนั้น) · ตัวมันเองไม่นับ
 pub fn clashes<'a>(
@@ -160,13 +160,13 @@ pub fn remap_saved(list: &mut [SavedFrame], moved: &[(String, String)]) {
     }
 }
 
-/// ที่เก็บภาพของเรื่องตามค่าตั้งตอนนี้ (rename.rs ใช้)
-pub fn folder_now(settings: &SettingsStore) -> Option<PathBuf> {
-    settings
-        .current
-        .lock()
-        .ok()
-        .and_then(|s| s.frame_img.folder())
+/// ที่เก็บของจากหนังตามค่าตั้ง ภาพเฟรมก่อน แล้วภาพเคลื่อนไหวถ้าตั้งไว้คนละที่ (rename.rs ใช้)
+/// เดิมมีแต่ที่เก็บภาพเฟรม เปลี่ยนชื่อหนังแล้ว GIF ค้างอยู่ในโฟลเดอร์ชื่อเก่า (BUGS ข้อ 1534)
+pub fn folders_of(set: &Settings) -> Vec<Option<PathBuf>> {
+    let (frames, own) = (set.frame_img.folder(), set.anim.dir.trim());
+    let clips = (!own.is_empty()).then(|| PathBuf::from(own));
+    let apart = clips.filter(|dir| frames.as_deref().is_none_or(|f| !calc::same_path(f, dir)));
+    std::iter::once(frames).chain(apart.map(Some)).collect()
 }
 
 #[cfg(test)]

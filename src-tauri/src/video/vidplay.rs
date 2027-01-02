@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::AppHandle;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
+use crate::app::last_words::{last_words, why};
 use crate::app::tools::tools_dir;
 use crate::grab::calc::full_filter;
 use crate::grab::hdr::{ColorInfo, color_of, sdr_pre};
@@ -100,10 +101,11 @@ pub async fn vid_play(
             crate::app::tools::tool_command(&tools, "ffmpeg", play_args(&tools, &movie, ss, h))
                 .creation_flags(crate::app::tools::CREATE_NO_WINDOW)
                 .stdout(Stdio::piped())
-                .stderr(Stdio::null())
+                .stderr(Stdio::piped())
                 .spawn()
                 .map_err(|e| format!("เรียก ffmpeg ไม่ได้: {e}"))?;
         crate::app::winutil::kill_with_app(&child);
+        let said = child.stderr.take().map(last_words);
         let mut stdout = child.stdout.take().ok_or("อ่านภาพจาก ffmpeg ไม่ได้")?;
         let mut chunk = vec![0u8; 256 * 1024];
         let mut buf: Vec<u8> = Vec::new();
@@ -131,9 +133,10 @@ pub async fn vid_play(
                 sent += 1;
             }
         }
-        let _ = child.wait();
+        let status = child.wait().ok();
         if GEN.load(Ordering::SeqCst) == my && sent == 0 {
-            return Err("อ่านภาพจากไฟล์หนังไม่ได้".into());
+            let why = why(said, status.as_ref());
+            return Err(format!("อ่านภาพจากไฟล์หนังไม่ได้ {why}"));
         }
         Ok(())
     })

@@ -117,3 +117,33 @@ fn stranded_rows_find_their_film_by_code() {
     let gone = [film("parked", "ABC-004")];
     assert_eq!(orphans(&map, &movies, &gone), ids(&[["old1", "1"]]));
 }
+
+/// เลขเปลี่ยนต่อกันเป็นทอดหรือสลับกันในรอบเดียว ทุกแถวต้องไปถึงที่ของมัน · ปลายทางที่มีของอยู่ไม่ถูกทับ (BUGS ข้อ 1534)
+#[test]
+fn numbers_that_move_in_a_chain_all_arrive() {
+    let moved = |rows: &[&str], list: &[[&str; 2]]| {
+        let mut map: BTreeMap<String, JavMeta> = rows
+            .iter()
+            .map(|id| ((*id).into(), row(id, "A-1", id)))
+            .collect();
+        let n = carry_rows(&mut map, &ids(list));
+        assert!(map.iter().all(|(id, m)| m.movie_id == *id));
+        let now: Vec<_> = map
+            .iter()
+            .map(|(id, m)| (id.clone(), m.title_orig.clone()))
+            .collect();
+        (n, now)
+    };
+    let want = |list: &[[&str; 2]]| -> Vec<(String, String)> {
+        list.iter()
+            .map(|[a, b]| ((*a).into(), (*b).into()))
+            .collect()
+    };
+    let chain = moved(&["1", "2"], &[["1", "2"], ["2", "3"]]);
+    assert_eq!(chain, (2, want(&[["2", "1"], ["3", "2"]])));
+    let swap = moved(&["1", "2"], &[["1", "2"], ["2", "1"]]);
+    assert_eq!(swap, (2, want(&[["1", "2"], ["2", "1"]])));
+    // 3 มีของที่ไม่ได้ย้าย ทั้งทอดหยุดอยู่ที่เดิม ไม่มีแถวไหนหาย
+    let blocked = moved(&["1", "2", "3"], &[["1", "2"], ["2", "3"]]);
+    assert_eq!(blocked, (0, want(&[["1", "1"], ["2", "2"], ["3", "3"]])));
+}

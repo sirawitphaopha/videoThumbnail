@@ -59,21 +59,27 @@ pub fn hdr_name(hdr: &str) -> &str {
     }
 }
 
-/// วัดจากภาพ · ถอดไม่ได้เลยเชื่อตามป้าย
-pub fn measure(tool: &Tool, film: &Film) -> Result<Glow, Miss> {
+/// วัดจากภาพ · None คือถอดไม่ได้สักจุด เช่น ไดรฟ์เพิ่งตื่น ใช้ตามป้ายไปก่อนแต่ห้ามจำ (BUGS ข้อ 1534)
+pub fn measure(tool: &Tool, film: &Film) -> Result<Option<Glow>, Miss> {
     let hlg = match film.info.video.transfer.as_str() {
         "smpte2084" => false,
         "arib-std-b67" => true,
-        _ => return Ok(Glow::Real),
+        _ => return Ok(Some(Glow::Real)),
     };
     let one = |n: usize| {
         let at = film.duration() * (n as f64 + 0.5) / SPOTS as f64;
         brightest(tool, film, at)
     };
     match many(SPOTS, one) {
-        Ok(seen) => Ok(judge(&seen.into_iter().flatten().collect::<Vec<_>>(), hlg)),
+        Ok(seen) => {
+            let seen: Vec<_> = seen.into_iter().flatten().collect();
+            Ok((!seen.is_empty()).then(|| judge(&seen, hlg)))
+        }
         Err(Miss::Stopped) => Err(Miss::Stopped),
-        Err(Miss::Broken(_)) => Ok(Glow::Real),
+        Err(Miss::Broken(why)) => {
+            crate::app::actlog::note("ดูว่าไฟล์เป็น HDR จริงไหมไม่ได้", &why);
+            Ok(None)
+        }
     }
 }
 

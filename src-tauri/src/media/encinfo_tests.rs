@@ -93,3 +93,43 @@ fn a_repacked_file_does_not_name_an_encoder() {
         "{packed}"
     );
 }
+
+/// ข้อความที่ MediaInfo เขียนจริงจากไฟล์ที่ LAME 4.1 สร้าง กับแบบของ 3.100 ที่มี -V ติดมาในไฟล์ CBR (BUGS ข้อ 1534)
+#[test]
+fn lame_mode_comes_from_the_real_words() {
+    let said = |settings: &str, mode: &str| {
+        let track = json!({ "Format": "MPEG Audio", "Encoded_Library": "LAME4.1 ", "Encoded_Library_Settings": settings, "BitRate_Mode": mode });
+        enc_info(&json!({ "@type": "General" }), &track)
+            .hint
+            .unwrap()
+    };
+    for (settings, mode, want) in [
+        (
+            "-m j -q 4 --lowpass 20.5 -b 320",
+            "CBR",
+            "LAME โหมด CBR 320 kbps",
+        ),
+        (
+            "-m j -q 4 --lowpass 18.6 --abr 200",
+            "VBR",
+            "LAME โหมด ABR 200 kbps",
+        ),
+        (
+            "-m j -V 4 -q 3 -lowpass 20.5 -b 320",
+            "CBR",
+            "LAME โหมด CBR 320 kbps",
+        ),
+        (
+            "-m j -V 4 -q 3 -lowpass 18.6 --abr 200",
+            "VBR",
+            "LAME โหมด ABR 200 kbps",
+        ),
+        (
+            "-m j -V 0 -q 0 -lowpass 22.1 --vbr-new -b 32",
+            "VBR",
+            "LAME โหมด VBR ระดับ V0",
+        ),
+    ] {
+        assert_eq!(said(settings, mode), want, "{settings}");
+    }
+}

@@ -15,7 +15,7 @@ use serde_json::Value;
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EncodeSpec {
-    /// opus aac mp3 ac3 eac3 flac wv
+    /// opus aac mp3 ac3 eac3 flac wv alac ape tak
     pub codec: String,
     /// native (ตัวต้นฉบับ) · ffmpeg · qaac · fdkaac
     pub encoder: String,
@@ -173,8 +173,8 @@ pub mod loud;
 mod polish;
 pub use polish::Polish;
 mod runner;
-pub(in crate::audio) use runner::finished;
 pub use runner::{Done, run, run_heard};
+pub(in crate::audio) use runner::{finished, hear};
 
 #[cfg(test)]
 mod tests;

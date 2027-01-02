@@ -220,3 +220,26 @@ fn exact_frames_use_same_color_and_sar_as_thumbs() {
         "DVD ไม่ติดป้ายใช้ BT.601"
     );
 }
+
+/// เลือกไฟล์หนังผิดช่องในปุ่มเปิดไฟล์ keyframe ต้องบอกว่าผิดไฟล์ ไม่อ่านทั้งไฟล์ (BUGS ข้อ 1534)
+#[test]
+fn a_huge_file_is_not_a_keyframe_file() {
+    let dir = crate::app::testkit::TempDir::new("vid-keys-huge");
+    let path = dir.path().join("หนัง.mkv");
+    let file = std::fs::File::create(&path).unwrap();
+    file.set_len(KEYS_MAX + 1).unwrap();
+    let why = vid_keys_load(&path.to_string_lossy()).unwrap_err();
+    assert!(why.contains("ใหญ่เกิน"), "{why}");
+    std::fs::write(&path, "# keyframe format v1\r\nfps 0\r\n0\r\n96\r\n").unwrap();
+    assert_eq!(vid_keys_load(&path.to_string_lossy()).unwrap(), [0, 96]);
+}
+
+/// ดึงภาพไม่ได้ต้องบอกเหตุจากข้อความของ ffmpeg ไม่ใช่แค่ว่าไม่ได้ (BUGS ข้อ 1534)
+#[test]
+fn a_broken_film_says_why_no_picture() {
+    let dir = crate::app::testkit::TempDir::new("vid-why");
+    let path = dir.path().join("เสีย.mkv");
+    std::fs::write(&path, b"not a film at all").unwrap();
+    let why = frames_jpg(&crate::app::testkit::tools(), &path, 0.0, 1, 180).unwrap_err();
+    assert!(why.len() > "ดึงภาพหนังไม่ได้ ".len(), "{why}");
+}

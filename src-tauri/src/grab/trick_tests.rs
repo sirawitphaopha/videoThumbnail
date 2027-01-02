@@ -151,7 +151,7 @@ fn run_ff_binds_ffmpeg_to_app() {
     let src = include_str!("trick.rs");
     let at = src.find("fn run_ff(").expect("มีฟังก์ชัน run_ff");
     let body = &src[at..at + src[at..].find("\n}").expect("ท้ายฟังก์ชัน")];
-    let spawn = body.find("cmd.spawn()").expect("เปิด ffmpeg");
+    let spawn = body.find(".spawn()").expect("เปิด ffmpeg");
     let bind = body
         .find("kill_with_app(&child)")
         .expect("ต้องผูก ffmpeg เข้า Job Object");
@@ -165,7 +165,7 @@ fn jobs_drop_and_restart_do_not_leave_stale_names() {
     assert!(j.start("a.mkv"));
     assert!(!j.start("a.mkv"), "กำลังถอดอยู่ ไม่เริ่มซ้ำ");
     assert!(j.drop_movie("a.mkv"), "ปิดหนังระหว่างถอด บอกงานให้หยุด");
-    assert!(j.finish("a.mkv"), "งานเห็นว่าถูกปิด ลบโฟลเดอร์");
+    assert_eq!(j.finish("a.mkv"), After::Clear, "งานเห็นว่าถูกปิด ลบโฟลเดอร์");
     assert!(j.running.is_empty() && j.dropped.is_empty());
     assert!(
         !j.drop_movie("a.mkv"),
@@ -179,7 +179,24 @@ fn jobs_drop_and_restart_do_not_leave_stale_names() {
         !j.dropped.contains("a.mkv"),
         "เริ่มรอบใหม่ล้างชื่อค้าง ไม่หยุด ffmpeg ทันที"
     );
-    assert!(!j.finish("a.mkv"));
+    assert_eq!(j.finish("a.mkv"), After::Keep);
+}
+
+/// ปิดหนังแล้วเปิดเรื่องเดิมก่อนงานเก่าเลิก ต้องถอดใหม่ เดิมงานเก่าลบโฟลเดอร์แล้วไม่มีใครเริ่ม (BUGS ข้อ 1534)
+#[test]
+fn a_film_opened_again_while_stopping_is_taken_again() {
+    let mut j = Jobs::default();
+    assert!(j.start("a.mkv"));
+    assert!(j.drop_movie("a.mkv"));
+    assert!(!j.start("a.mkv"), "งานเก่ายังไม่เลิก");
+    assert_eq!(j.finish("a.mkv"), After::Again);
+    assert!(j.running.contains("a.mkv"), "งานเดิมทำต่อ ไม่มีใครเริ่มซ้อน");
+    assert!(j.dropped.is_empty() && j.again.is_empty());
+    assert_eq!(j.finish("a.mkv"), After::Keep);
+    // เปิดแล้วปิดอีก จบที่ปิด
+    assert!(j.start("a.mkv") && j.drop_movie("a.mkv"));
+    assert!(!j.start("a.mkv") && j.drop_movie("a.mkv"));
+    assert_eq!(j.finish("a.mkv"), After::Clear);
 }
 
 #[test]

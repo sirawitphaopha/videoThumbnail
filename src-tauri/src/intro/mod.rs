@@ -164,7 +164,7 @@ pub fn followed(app: &AppHandle, pairs: &[Pair]) {
     }
 }
 
-/// เพลงเปิดที่รู้แล้ว ไม่สั่งหา ไม่รู้คืน None · ตัวหาหนังซ้ำใช้ข้ามช่วงที่ทุกตอนเหมือนกัน
+/// เพลงเปิดที่รู้แล้ว ไม่สั่งหา ไม่รู้คืน None อ่านที่จำไว้ไม่ได้ก็เท่ากับไม่รู้ ผลคือเทียบช่วงเพลงไปด้วยเท่านั้น · ตัวหาหนังซ้ำใช้ข้ามช่วงที่ทุกตอนเหมือนกัน
 pub fn known_opening(app: &AppHandle, film: &Path) -> Option<[f64; 2]> {
     let local = app.path().app_local_data_dir().ok()?;
     let long = || length_of(&tools_dir(app).ok()?, film);

@@ -342,20 +342,22 @@ fn overlay_sub_scales_to_frame() {
 }
 
 #[test]
-fn existing_finds_any_extension() {
+fn saved_pictures_are_found_by_film_and_frame() {
     let d = std::env::temp_dir().join(format!("grab-exist-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join(calc::frame_name("หนัง", 5005, 120, "", "webp")), b"x").unwrap();
-    assert!(
-        save::existing(&d, "หนัง", 120, "").is_some(),
-        "บันทึกเป็นชนิดอื่นไว้แล้วก็นับว่าบันทึกแล้ว (28.28.3)"
-    );
-    assert!(save::existing(&d, "หนัง", 121, "").is_none());
+    let has = |film: &str, frame: u32| {
+        found_in(&d, film)
+            .iter()
+            .any(|(n, tag, _)| *n == frame && tag.is_empty())
+    };
+    assert!(has("หนัง", 120), "ภาพที่บันทึกไว้แล้ว");
+    assert!(!has("หนัง", 121));
     // เฟรมเลขเดียวกันของหนังอีกเรื่องที่อยู่โฟลเดอร์เดียวกัน ไม่นับว่าบันทึกแล้ว (ผู้ช่วยตรวจทาน ข้อ 4)
-    assert!(save::existing(&d, "หนังอื่น", 120, "").is_none());
+    assert!(!has("หนังอื่น", 120));
     std::fs::write(d.join(calc::frame_name("หนัง 2", 0, 7, "", "png")), b"x").unwrap();
-    assert!(save::existing(&d, "หนัง", 7, "").is_none(), "หนัง 2 ไม่ใช่ หนัง");
+    assert!(!has("หนัง", 7), "หนัง 2 ไม่ใช่ หนัง");
     let _ = std::fs::remove_dir_all(&d);
 }
 

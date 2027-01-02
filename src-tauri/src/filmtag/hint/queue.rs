@@ -151,20 +151,7 @@ impl Queue {
 
     fn save(&self, inner: &mut Inner) -> Result<(), String> {
         if inner.broken.is_some() {
-            // ไฟล์ที่อ่านไม่ได้เก็บไว้ชื่ออื่น วันหลังยังแกะได้
-            let at = crate::grab::now_ms();
-            for (from, tail) in [
-                (self.file.clone(), "json"),
-                (self.file.with_extension("json.bak"), "bak"),
-            ] {
-                let to = self.file.with_extension(format!("broken-{at}.{tail}.txt"));
-                match std::fs::rename(&from, to) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                        return Err(format!("เก็บไฟล์คิวเดิมไว้ชื่ออื่นไม่ได้ {e}"));
-                    }
-                    _ => {}
-                }
-            }
+            jsonfile::set_aside(&self.file)?;
             inner.broken = None;
         }
         let saved = Saved {

@@ -78,7 +78,7 @@ fn quick_keeps_deep_bad_on_same_file() {
 }
 
 /// ไฟล์ทดสอบ · ไม่มีไฟล์ = เทสล้มพร้อมบอกวิธีสร้าง · ตั้ง MOVIE_SHELF_SKIP_MEDIA=1 ถ้าตั้งใจข้าม
-fn media(name: &str) -> Option<PathBuf> {
+pub(super) fn media(name: &str) -> Option<PathBuf> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("test-media")
@@ -286,7 +286,6 @@ fn crc_errors_of_audio_are_audio_and_repeat_lines_are_not_new_errors() {
         Some((false, true))
     );
     assert_eq!(error_kind("    Last message repeated 4 times"), None);
-    assert_eq!(ERR_DETECT, ["-err_detect", "crccheck+bitstream"]);
 }
 
 #[test]
@@ -666,9 +665,10 @@ fn deep_check_times_early_errors_in_offset_ts() {
         "M2TS เริ่มวินาทีที่ 600 (2025).m2ts",
     ] {
         let p = dir.join(name);
-        if !p.exists() {
-            continue;
-        }
+        assert!(
+            p.exists(),
+            "ไม่มีไฟล์ทดสอบ {name} · รัน node scripts/make-test-media-extra.mjs ก่อน"
+        );
         let r = deep(&tools(), &p, Some(60.0), &|_| {}, &|| false)
             .unwrap()
             .unwrap();

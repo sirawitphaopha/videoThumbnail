@@ -92,20 +92,6 @@ pub struct SaveOut {
     pub error: Option<String>,
 }
 
-/// (ตอนบันทึกใช้ pick_tag ที่แยกแทร็กได้ด้วย ตัวนี้เหลือให้เทสกับเครื่องมืออื่นเรียก)
-/// ไฟล์ในโฟลเดอร์ที่เป็นภาพของเฟรม n แบบ tag ของหนังเรื่องนี้อยู่แล้ว (ชนิดไหนก็ได้) · ภาพไม่มีซับกับภาพซับแต่ละภาษาเป็นคนละภาพ
-#[cfg(test)]
-pub fn existing(dir: &Path, stem: &str, n: u32, tag: &str) -> Option<PathBuf> {
-    std::fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .find(|e| {
-            calc::parse_frame_tag_of(stem, &e.file_name().to_string_lossy())
-                .is_some_and(|(x, t)| x == n && t == tag)
-        })
-        .map(|e| e.path())
-}
-
 /// ไฟล์แคชที่หน้าจอส่งมา ใช้ได้เฉพาะไฟล์ในโฟลเดอร์แคชของโปรแกรม ไม่มีส่วน .. หรือรากไดรฟ์ซ้อนหลังโฟลเดอร์แคช (ผู้ช่วยตรวจทาน ข้อ 5)
 pub fn cache_ok(root: &Path, p: &Path) -> bool {
     p.strip_prefix(root).is_ok_and(|rest| {

@@ -31,6 +31,8 @@ export type MpvRect = {
   panY: number;
 };
 /** แทร็กของหนังที่หน้าดูหนังเปิด · id เลขของ mpv · image ซับภาพ (PGS VobSub) */
+/** หนังที่เปิดแล้ว · lost ชื่อไฟล์ซับที่จับคู่ไว้แต่ใส่ไม่ได้ (BUGS ข้อ 1534) */
+export type WatchOpened = { tracks: WatchTrack[]; lost: string[] };
 export type WatchTrack = {
   id: number;
   kind: "audio" | "sub";
@@ -125,7 +127,7 @@ export const vidApi = {
   /** หน้าดูหนัง (BUGS ข้อ 170 ขั้น 2 · mpvwatch.rs) */
   watchOpen: async (a: WatchOpenReq) => {
     await stopping;
-    return call<WatchTrack[]>("mpv_watch_open", { req: a });
+    return call<WatchOpened>("mpv_watch_open", { req: a });
   },
   watchTracks: () => call<WatchTrack[]>("mpv_watch_tracks"),
   watchTrack: (kind: "audio" | "sub", id: number) => call<void>("mpv_watch_track", { kind, id }),

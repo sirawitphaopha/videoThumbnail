@@ -123,7 +123,7 @@ pub async fn convert_size_probe(app: AppHandle, req: SizeReq) -> Result<SizeProb
         if !src.exists() {
             return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".into());
         }
-        let user = encode::user_dir(&app).unwrap_or_default();
+        let user = encode::user_dir(&app)?;
         let encs = encode::status(&tools, &user);
         let (bytes, whole) = size_probe(&work, &|n| encode::dir_for(&encs, &tools, n), &req)?;
         let cover = if req.with_cover {
@@ -175,7 +175,7 @@ pub struct CoverData {
 
 /// โฟลเดอร์ที่ลากมาเข้าคิวแปลง ขยายเป็นไฟล์เสียงข้างใน ลึกสองชั้น (แผ่น 1 แผ่น 2) เรียงตามที่อยู่ ไฟล์ตรง ๆ ส่งต่อตามเดิม
 /// (AUDIT ข้อ 115 · เดิมโฟลเดอร์เข้าคิวทั้งก้อน ได้แถวเดียวที่บอกว่าไฟล์เสียหรือไม่มีแทร็กเสียง) · ไม่เกิน 2,000 ไฟล์ต่อครั้ง
-#[tauri::command]
+#[tauri::command(async)]
 pub fn convert_expand(paths: Vec<String>, exts: Vec<String>) -> Vec<String> {
     expand_paths(&paths, &exts, 2000)
 }
@@ -204,7 +204,8 @@ pub(crate) fn expand_paths(paths: &[String], exts: &[String], max: usize) -> Vec
     let mut out = vec![];
     for p in paths {
         let pb = PathBuf::from(p);
-        if pb.is_dir() {
+        // โฟลเดอร์ที่อ่านไม่ได้เข้าคิวทั้งก้อน แถวนั้นบอกเหตุ เดิมหายไปเฉย ๆ (BUGS ข้อ 1534)
+        if pb.is_dir() && std::fs::read_dir(&pb).is_ok() {
             let mut got = vec![];
             walk(&pb, 1, exts, &mut got);
             out.extend(got.into_iter().map(|g| g.to_string_lossy().to_string()));

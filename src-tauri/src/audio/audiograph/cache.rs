@@ -51,11 +51,6 @@ pub(crate) fn disk_load(dir: &Path, key: &str) -> Option<Overview> {
 
 /// เขียนแบบไฟล์ชั่วคราวแล้วเปลี่ยนชื่อ ปิดโปรแกรมกลางทางไม่ได้ไฟล์ครึ่ง ๆ · แล้วตัดให้รวมไม่เกินขนาดที่กำหนด
 pub(crate) fn disk_save(dir: &Path, key: &str, o: &Overview, limit: u64) {
-    if std::fs::create_dir_all(dir).is_err() {
-        return;
-    }
-    let f = cache_file(dir, key);
-    let tmp = f.with_extension("tmp");
     let Ok(bytes) = serde_json::to_vec(&Cached {
         ver: CACHE_VER,
         key: key.to_string(),
@@ -63,10 +58,21 @@ pub(crate) fn disk_save(dir: &Path, key: &str, o: &Overview, limit: u64) {
     }) else {
         return;
     };
-    if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, &f).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
+    keep(&cache_file(dir, key), &bytes);
     prune(dir, limit);
+}
+
+/// เขียนของที่จำไว้ ไม่มีไฟล์ครึ่งเดียว · เก็บไม่ได้แค่คิดใหม่ครั้งหน้า จึงจดลงบันทึกการใช้งานอย่างเดียว (BUGS ข้อ 1534)
+pub(crate) fn keep(file: &Path, bytes: &[u8]) {
+    let tmp = file.with_extension("tmp");
+    let made = file.parent().map_or(Ok(()), std::fs::create_dir_all);
+    let kept = made
+        .and_then(|()| std::fs::write(&tmp, bytes))
+        .and_then(|()| std::fs::rename(&tmp, file));
+    if let Err(e) = kept {
+        let _ = std::fs::remove_file(&tmp);
+        crate::app::actlog::note("เก็บผลที่คิดไว้ไม่ได้", &format!("{} {e}", file.display()));
+    }
 }
 
 /// รวมเกินขนาด ลบไฟล์ที่ใช้ล่าสุดนานที่สุดก่อน · ลบเฉพาะไฟล์ .json ในโฟลเดอร์ของโปรแกรมเอง

@@ -17,6 +17,7 @@ pub mod inflight;
 /// ข้อมูลหนังผู้ใหญ่ตามรหัส (ROADMAP ข้อ 20 · แผน docs/PLAN-2026-12-11-ข้อมูลหนังผู้ใหญ่.md)
 pub mod javmeta;
 pub mod jobs;
+pub mod last_words;
 pub mod latest;
 pub mod library;
 pub mod lock;

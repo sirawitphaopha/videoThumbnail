@@ -139,11 +139,11 @@ pub(super) fn cmd_and_tool(
     (cmd, tool)
 }
 
-/// รันตัวแปลง เปอร์เซ็นต์เริ่มที่ base กว้าง span · หยุดหรือล้มคืนข้อผิดพลาด · คืนหมายเหตุเมื่อต้นฉบับมีจุดเสีย กับความยาวเสียงที่ถอดได้จริง
+/// รันตัวแปลง เปอร์เซ็นต์เริ่มที่ base กว้าง span · secs ความยาวหลังเปลี่ยนความเร็ว · หยุดหรือล้มคืนข้อผิดพลาด · คืนหมายเหตุเมื่อต้นฉบับมีจุดเสีย กับความยาวเสียงที่ถอดได้จริง
 pub(super) fn run_encode(
     c: &Ctx,
     plan: &encode::Plan,
-    f: &AudioFile,
+    secs: f64,
     codec: &str,
     (base, span): (f64, f64),
 ) -> Result<(Option<String>, f64), ApplyProblem> {
@@ -168,7 +168,7 @@ pub(super) fn run_encode(
     let r = encode::run_heard(
         &|n| encode::dir_for(c.encs, c.tools, n),
         plan,
-        (Some(f.duration), &heard),
+        (Some(secs), &heard),
         c.stop,
         &mut |p| (c.emit)(&phase, base + p * span / 100.0, eta(p)),
     )

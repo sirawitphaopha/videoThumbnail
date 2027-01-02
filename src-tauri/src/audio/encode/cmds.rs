@@ -6,7 +6,9 @@ pub async fn encoders_status(app: tauri::AppHandle) -> Result<Vec<EncoderInfo>, 
     tauri::async_runtime::spawn_blocking(move || {
         let tools = crate::app::tools::tools_dir(&app)?;
         let user = user_dir(&app)?;
-        let _ = std::fs::create_dir_all(&user);
+        if let Err(e) = std::fs::create_dir_all(&user) {
+            crate::app::actlog::note("สร้างโฟลเดอร์ตัวแปลงที่ใส่เองไม่ได้", &e.to_string());
+        }
         Ok(status(&tools, &user))
     })
     .await
@@ -20,7 +22,7 @@ pub fn encoders_user_dir(app: tauri::AppHandle) -> Result<String, String> {
 }
 
 /// เปิดโฟลเดอร์ตัวแปลงที่ใส่เองใน Explorer (หน้าตั้งค่า) · สร้างให้ก่อนถ้ายังไม่มี
-#[tauri::command]
+#[tauri::command(async)]
 pub fn encoders_open_dir(app: tauri::AppHandle) -> Result<String, String> {
     use tauri_plugin_opener::OpenerExt;
     let user = user_dir(&app)?;

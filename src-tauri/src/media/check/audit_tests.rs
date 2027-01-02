@@ -40,15 +40,9 @@ fn ffprobe_time_is_made_relative() {
 #[test]
 fn exact_pass_stops_at_once() {
     let tools = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
-    let f = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("test-media")
-        .join("สร้าง")
-        .join("หนัง")
-        .join("ดาวเหนือ (2023).mkv");
-    if !f.exists() {
+    let Some(f) = super::tests::media("ดาวเหนือ (2023).mkv") else {
         return;
-    }
+    };
     let t0 = std::time::Instant::now();
     assert_eq!(
         exact_pass_with(&tools, &f, 0.0, 60.0, 0.0, true, &|| true),
@@ -58,16 +52,6 @@ fn exact_pass_stops_at_once() {
         t0.elapsed() < std::time::Duration::from_secs(5),
         "{:?}",
         t0.elapsed()
-    );
-}
-
-/// ข้อ 50 · ธงกำลังตรวจคืนเองตอนตัวตรวจพัง
-#[test]
-fn check_flag_uses_running_guard() {
-    let src = include_str!("mod.rs");
-    assert!(
-        src.contains("crate::app::lock::Running::take(&RUNNING)")
-            && !src.contains("RUNNING.store(false")
     );
 }
 

@@ -65,17 +65,49 @@ pub fn has_ape_tag(p: &Path) -> bool {
 
 /// ต่อแท็กท้ายไฟล์
 pub fn append_tag(p: &Path, items: &[ApeItem]) -> Result<(), String> {
-    use std::io::Write;
     if items.is_empty() {
         return Ok(());
     }
-    let mut f = std::fs::OpenOptions::new()
-        .append(true)
-        .open(p)
-        .map_err(|e| format!("เขียนข้อมูลเพลงไม่ได้: {e}"))?;
-    f.write_all(&ape_tag(items))
+    at_end(p)
+        .and_then(|(mut f, size)| write_or_undo(&mut f, &ape_tag(items), size))
         .map_err(|e| format!("เขียนข้อมูลเพลงไม่ได้: {e}"))
 }
+
+/// เปิดไฟล์ไว้ที่ท้าย พร้อมขนาดก่อนเขียน · เปิดแบบต่อท้ายอย่างเดียวไม่ได้ Windows ไม่ให้ไฟล์แบบนั้นตัดกลับ
+fn at_end(p: &Path) -> std::io::Result<(std::fs::File, u64)> {
+    use std::io::{Seek, SeekFrom};
+    let mut f = std::fs::File::options().write(true).open(p)?;
+    let size = f.seek(SeekFrom::End(0))?;
+    Ok((f, size))
+}
+
+/// ล้มกลางทาง ตัดไฟล์กลับเป็นขนาดเดิม ไม่เหลือแท็กครึ่งก้อนท้ายเพลง (BUGS ข้อ 1534)
+fn write_or_undo(
+    f: &mut (impl std::io::Write + Cut),
+    tag: &[u8],
+    size: u64,
+) -> std::io::Result<()> {
+    f.write_all(tag).inspect_err(|_| {
+        if let Err(e) = f.cut(size) {
+            crate::app::actlog::note("ตัดข้อมูลเพลงที่เขียนไม่ครบทิ้งไม่ได้", &e.to_string());
+        }
+    })
+}
+
+/// ไฟล์ที่ตัดท้ายได้ · เทสใช้ของปลอมที่เขียนได้ครึ่งเดียว
+trait Cut {
+    fn cut(&self, size: u64) -> std::io::Result<()>;
+}
+
+impl Cut for std::fs::File {
+    fn cut(&self, size: u64) -> std::io::Result<()> {
+        self.set_len(size)
+    }
+}
+
+#[cfg(test)]
+#[path = "ape_tag_tests.rs"]
+mod tests;
 
 /// ระดับการบีบของการ์ด Compression level เป็นค่าของ SDK (1000 ถึง 5000)
 pub fn level_of(label: &str) -> i32 {

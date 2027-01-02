@@ -1,9 +1,9 @@
 //! หน้ากราฟเสียง (ROADMAP · มอคอัป docs/mockups/audio-graph.html · พี่กันสั่ง "ลงมือทำเลย" 7 พ.ย. 2569)
-//! ffmpeg ที่แนบอยู่ถอดแทร็กเสียงที่เลือกเป็นตัวเลข 16 บิต ส่งผ่านท่อ โปรแกรมคิดเองทั้งหมด ไม่แก้ไฟล์
-//! - ภาพรวมทั้งเรื่อง (graph_overview) อ่านทั้งไฟล์ครั้งเดียว ได้รูปคลื่น ความถี่ ความดังตามมาตรฐาน EBU R128 (ebur128 ของ ffmpeg)
+//! ffmpeg ที่แนบอยู่ถอดแทร็กเสียงที่เลือกเป็นตัวเลขทศนิยม 32 บิต ส่งผ่านท่อ โปรแกรมคิดเองทั้งหมด ไม่แก้ไฟล์
+//! - ภาพรวมทั้งเรื่อง (graph_overview) อ่านทั้งไฟล์ครั้งเดียว ได้รูปคลื่น ความถี่ ความดังตามมาตรฐาน EBU R128 (loudness.rs)
 //!   ยอดเสียง เสียงแตก และช่วงเงียบผิดปกติ · เก็บไว้ในหน่วยความจำ เปิดซ้ำไม่ต้องอ่านใหม่
 //! - ช่วงที่ซูม (graph_window) อ่านเฉพาะช่วงนั้น เร็ว · ความถี่เฉลี่ย (graph_psd) แบบ Plot Spectrum ของ Audacity
-//! - ความถี่คิดด้วย FFT ที่เขียนเอง ไม่เพิ่มห้องสมุด · หน้าต่าง Hann · เสียงเต็มสเกลเป็น 0 dB
+//! - ความถี่คิดด้วย FFT ของ realfft · หน้าต่าง Hann · เสียงเต็มสเกลเป็น 0 dB
 
 use crate::app::lock::LockExt;
 use std::collections::HashMap;
@@ -42,13 +42,13 @@ fn cache_key(path: &Path, track: usize) -> String {
     format!("{}|{track}|{size}|{mt}", path.display())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn graph_cache_info(app: AppHandle) -> CacheInfo {
     cache_dir(&app).map_or(CacheInfo { files: 0, bytes: 0 }, |d| cache_info_in(&d))
 }
 
 /// ล้างผลที่เก็บไว้ทั้งหมด ทั้งในเครื่องและในหน่วยความจำ · ไฟล์หนังไม่ถูกแตะ
-#[tauri::command]
+#[tauri::command(async)]
 pub fn graph_cache_clear(app: AppHandle) -> CacheInfo {
     OVERVIEWS
         .get_or_init(Default::default)
@@ -106,7 +106,8 @@ pub async fn graph_info(app: AppHandle, path: String) -> Result<GInfo, String> {
         if !p.exists() {
             return Err("หาไฟล์ไม่เจอ ไดรฟ์อาจถอดออกอยู่".to_string());
         }
-        info(&tools, p)
+        // ภาพรวมที่ตามมาทันทีใช้ก้อนเดียวกัน ไม่เรียก ffprobe ซ้ำ
+        known_info(&tools, p).map(Arc::unwrap_or_clone)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -133,7 +134,10 @@ pub async fn graph_overview(
     track: usize,
 ) -> Result<Option<Overview>, String> {
     let tools = tools_dir(&app)?;
-    let key = cache_key(Path::new(&path), track);
+    let at = path.clone();
+    let key = tauri::async_runtime::spawn_blocking(move || cache_key(Path::new(&at), track))
+        .await
+        .map_err(|e| e.to_string())?;
     if let Some(o) = OVERVIEWS
         .get_or_init(Default::default)
         .lock_or_recover()
@@ -192,7 +196,6 @@ pub fn graph_cancel() {
     WINDOW_GEN.fetch_add(1, Ordering::SeqCst);
 }
 
-/// ช่วงที่ซูม · คำขอใหม่ทำให้คำขอเก่าที่ยังอ่านอยู่หยุดเอง (เลื่อนซูมเร็ว ๆ ไม่ค้าง) · None = มีคำขอใหม่แทน
 /// คำขอช่วงซูมของ graph_window · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
 #[derive(Deserialize)]
 pub struct WindowReq {
@@ -207,6 +210,7 @@ pub struct WindowReq {
     pub nospec: Option<bool>,
 }
 
+/// ช่วงที่ซูม · คำขอใหม่ทำให้คำขอเก่าที่ยังอ่านอยู่หยุดเอง (เลื่อนซูมเร็ว ๆ ไม่ค้าง) · None = มีคำขอใหม่แทน
 #[tauri::command]
 pub async fn graph_window(app: AppHandle, req: WindowReq) -> Result<Option<Window>, String> {
     let tools = tools_dir(&app)?;
@@ -268,7 +272,7 @@ pub(crate) fn unb64(s: &str) -> Result<Vec<u8>, String> {
 
 /// บันทึกรูปกราฟ (PNG แบบ base64) หรือตาราง (ข้อความ) · ชื่อซ้ำไม่เขียนทับ ต่อท้าย (2) (3) · คืนที่อยู่ที่บันทึกจริง
 /// replace = ผ่านกล่องเลือกที่บันทึกของ Windows ซึ่งถามเขียนทับแล้ว เขียนตามชื่อที่เลือก (AUDIT ข้อ 112)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn graph_save(
     path: &str,
     b64: Option<String>,
