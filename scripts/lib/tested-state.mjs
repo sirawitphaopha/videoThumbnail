@@ -1,7 +1,7 @@
 // ลายนิ้วมือของโค้ดที่เทสผ่านแล้ว ใช้กันสร้างตัวติดตั้งก่อนเทสจบ (BUGS ข้อ 848) · เทสรุ่น (scripts/test/level.mjs) เป็นคนจด · ขั้นก่อนสร้าง (scripts/tested.mjs) เป็นคนเช็ก
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 // ทุกอย่างที่เข้าไปอยู่ในตัวโปรแกรม หรือทำให้ผลเทสเปลี่ยน
@@ -88,6 +88,27 @@ export function ordered(root, now = Date.now()) {
   } catch {
     return false;
   }
+}
+
+const builtFile = (root) => join(root, "src-tauri/target/installer-built.json");
+
+/** จดว่าตัวติดตั้งที่กำลังสร้างมาจากโค้ดชุดไหน · เรียกก่อนสร้างและก่อนห่อ ครั้งหลังสุดคือของจริง */
+export function markBuild(root, at = Date.now()) {
+  mkdirSync(dirname(builtFile(root)), { recursive: true });
+  writeFileSync(builtFile(root), JSON.stringify({ at, files: fingerprint(root) }));
+}
+
+/** ตัวติดตั้งของรุ่นนี้ตรงกับโค้ดตอนนี้ไหม · ตรงได้ข้อความว่าง ไม่ตรงได้เหตุผล (BUGS ข้อ 1535 เทสลึกเคยลองไฟล์เก่าแล้วขึ้นว่าผ่านได้) */
+export function staleInstaller(root) {
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const dir = join(root, "src-tauri/target/release/bundle/nsis");
+  const setup = existsSync(dir) && readdirSync(dir).find((f) => f.endsWith(`_${version}_x64-setup.exe`));
+  if (!setup) return `ยังไม่มีตัวติดตั้งรุ่น ${version}`;
+  if (!existsSync(builtFile(root))) return `ไม่รู้ว่า ${setup} สร้างจากโค้ดชุดไหน`;
+  const { at, files } = JSON.parse(readFileSync(builtFile(root), "utf8"));
+  if (statSync(join(dir, setup)).mtimeMs < at) return `${setup} เก่ากว่าการสร้างครั้งล่าสุดที่ยังไม่เสร็จ`;
+  const moved = changed(files, fingerprint(root));
+  return moved.length ? `${setup} สร้างก่อนแก้ ${moved.slice(0, 3).join(" ")} รวม ${moved.length} ไฟล์` : "";
 }
 
 /** สร้างตัวติดตั้งได้ไหม · ok กับเหตุผลที่ไม่ได้ · files คือไฟล์ที่เปลี่ยนหลังเทสผ่าน */

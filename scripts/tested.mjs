@@ -4,7 +4,7 @@
 // สร้างแบบ --debug ไม่กัน ใช้ลองในเครื่องและไม่ได้ตัวติดตั้งให้คนอื่น
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ordered, verdict } from "./lib/tested-state.mjs";
+import { markBuild, ordered, verdict } from "./lib/tested-state.mjs";
 
 if (process.argv[2] !== "check") {
   console.log("ใช้: node scripts/tested.mjs check · เทสให้ผ่านก่อนด้วย just test-release");
@@ -22,3 +22,4 @@ else {
   console.log("รันเทสรุ่น just test-release ให้ผ่านก่อน แล้วสร้างตัวติดตั้งใหม่\n");
   process.exit(1);
 }
+markBuild(root);

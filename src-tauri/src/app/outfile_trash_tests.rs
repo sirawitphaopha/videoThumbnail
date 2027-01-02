@@ -115,16 +115,26 @@ fn saving_over_leaves_one_whole_file() {
 }
 
 /// ไฟล์ของผู้ใช้ที่ OCR เขียนบ่อยต้องลงดิสก์ก่อนแทนที่ทุกไฟล์ ไฟดับแล้วไม่ได้ไฟล์ว่าง (BUGS ข้อ 1526)
+/// พจนานุกรมกับคู่แก้คำเขียนผ่าน userdict ที่เดียว ซึ่งตัวมันเองเรียก save_over (BUGS ข้อ 1535)
 #[test]
 fn ocr_files_are_written_through_one_safe_way() {
-    for (name, src) in [
-        ("userdict", include_str!("../ocr/userdict.rs")),
-        ("ocrfix_words", include_str!("../ocr/ocrfix_words.rs")),
-        ("pairs", include_str!("../ocr/ocrfix_list/pairs.rs")),
-        ("nocr", include_str!("../ocr/nocr/db.rs")),
-        ("binocr", include_str!("../ocr/binocr/db.rs")),
+    let (straight, by_dict) = ("outfile::save_over(", "ocr::userdict::write(");
+    for (name, src, way) in [
+        ("userdict", include_str!("../ocr/userdict.rs"), straight),
+        ("nocr", include_str!("../ocr/nocr/db.rs"), straight),
+        ("binocr", include_str!("../ocr/binocr/db.rs"), straight),
+        (
+            "ocrfix_words",
+            include_str!("../ocr/ocrfix_words.rs"),
+            by_dict,
+        ),
+        (
+            "pairs",
+            include_str!("../ocr/ocrfix_list/pairs.rs"),
+            by_dict,
+        ),
     ] {
-        assert!(src.contains("outfile::save_over("), "{name}");
+        assert!(src.contains(way), "{name} ไม่ได้เขียนผ่าน {way}");
         assert!(!src.contains("fs::write("), "{name} เขียนเองโดยไม่รอลงดิสก์");
     }
 }

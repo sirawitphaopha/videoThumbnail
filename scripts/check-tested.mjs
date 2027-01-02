@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { begin, finish } from "./lib/tested-state.mjs";
+import { begin, finish, staleInstaller } from "./lib/tested-state.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "check-tested-"));
 const put = (f, t) => {
@@ -83,6 +83,37 @@ try {
   check("หยุดกลางทาง สร้างไม่ได้ แม้รอบก่อนเคยผ่าน", build().code === 1);
   const moved = ready(true, () => put("src/a.ts", "แก้ระหว่างเทส"));
   check("แก้โค้ดระหว่างเทส ผลรอบนั้นใช้ไม่ได้ และบอกชื่อไฟล์", moved.includes("src/a.ts") && build().code === 1, moved.join(" "));
+
+  put("package.json", '{"version":"1.0.0"}');
+  put("src/a.ts", "ก่อนสร้าง");
+  ready();
+  check("ไม่มีตัวติดตั้งของรุ่นนี้ เทสลึกบอก", staleInstaller(dir).includes("ยังไม่มี"), staleInstaller(dir));
+  const setup = "src-tauri/target/release/bundle/nsis/App_1.0.0_x64-setup.exe";
+  put(setup, "เก่า");
+  rmSync(join(dir, "src-tauri/target/installer-built.json"), { force: true });
+  check("มีไฟล์แต่ไม่รู้ที่มา เทสลึกไม่เชื่อ", staleInstaller(dir).includes("ไม่รู้"), staleInstaller(dir));
+  check(
+    "สร้างค้างไม่เสร็จ ไฟล์เดิมใช้ไม่ได้",
+    build().code === 0 && staleInstaller(dir).includes("เก่ากว่า"),
+    staleInstaller(dir),
+  );
+  put(setup, "ใหม่");
+  check("ตัวติดตั้งตรงกับโค้ด ลองได้", staleInstaller(dir) === "", staleInstaller(dir));
+  put("src/a.ts", "แก้หลังสร้าง");
+  check("แก้โค้ดหลังสร้างโดยไม่ขยับรุ่น ไฟล์เดิมใช้ไม่ได้", staleInstaller(dir).includes("src/a.ts"), staleInstaller(dir));
+
+  // จำก่อนจัดบรรทัด ลืมจัดไฟล์เดียวก็เสียทั้งรอบ (BUGS ข้อ 1535) · LEVEL ชี้ไฟล์อื่นไว้ลองให้แดง
+  const release = /\n  release\(\) \{([\s\S]*?)\n  \},/.exec(
+    readFileSync(process.env.LEVEL ?? "scripts/test/level.mjs", "utf8").replaceAll("\r\n", "\n"),
+  )?.[1];
+  const at = ["tidySteps()", "begin(ROOT)", "checkSteps()", "auditSteps()", "finish(ROOT"].map((w) =>
+    release.indexOf(w),
+  );
+  check(
+    "เทสรุ่นจัดบรรทัดก่อนจำหน้าตาโค้ด แล้วค่อยตรวจ",
+    !at.includes(-1) && at.every((x, i) => !i || x > at[i - 1]),
+    at.join(" "),
+  );
 
   const conf = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).build;
   check(

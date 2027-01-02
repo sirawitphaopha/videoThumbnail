@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { ROOT, editedFiles, git, lastCommitTest } from "../lib/edited-files.mjs";
 import { takeTurn } from "../lib/heavy-turn.mjs";
-import { begin, finish } from "../lib/tested-state.mjs";
+import { begin, finish, staleInstaller } from "../lib/tested-state.mjs";
 import { OUT, backup, openApp, processOpen, resetSettings, settle } from "./app.mjs";
 import { MAP, checksOf, everyCheck, pick } from "./pick.mjs";
 import { estimate, kindOfCheck, readTimes, runChecks, saveTime, threeLines } from "./run.mjs";
@@ -70,12 +70,16 @@ const needClosed = () => {
   process.exit(3);
 };
 
-/** ครอบทุกอย่างในเทสไฟล์ สั่งเทสคอมมิตอย่างเดียวพอ · จัดบรรทัดให้เลยก่อนเทส ไม่ใช่แค่ฟ้อง (BUGS ข้อ 1199) */
-const commitSteps = () => {
+/** จัดบรรทัดให้เลยก่อนเทส ไม่ใช่แค่ฟ้อง (BUGS ข้อ 1199) */
+const tidySteps = () => {
   // ในสำเนาของ commit-copy.mjs ตรวจอย่างเดียว จัดในสำเนาแล้วไม่กลับมาที่ตัวจริง
   const fix = basename(ROOT) === "commit-copy" ? "" : "-fix";
   step("rustfmt ไฟล์ที่แก้", just(`fmt-edit${fix}`));
   step("Prettier ไฟล์หน้าจอกับสคริปต์ที่แก้", just(`fmt-ui${fix}`));
+};
+
+/** ตรวจอย่างเดียว ไม่แตะโค้ด */
+const checkSteps = () => {
   step("guard", node("scripts/check-rust-guard.mjs"));
   step("contract", node("scripts/check-contract.mjs"));
   step("clippy ต้องเป็น 0", node("scripts/check-clippy.mjs"));
@@ -84,6 +88,12 @@ const commitSteps = () => {
   step("ตัวนับโค้ดหน้าจอ", just("debt-ui"));
   step("tsc ชนิดข้อมูล", npx("typescript/bin/tsc", "--noEmit", "-p", "."));
   step("Vitest ทั้งชุด", npx("vitest/vitest.mjs", "run", "--reporter=dot"));
+};
+
+/** ครอบทุกอย่างในเทสไฟล์ สั่งเทสคอมมิตอย่างเดียวพอ */
+const commitSteps = () => {
+  tidySteps();
+  checkSteps();
 };
 
 /** ที่เทสรุ่นเพิ่มจากเทสคอมมิต */
@@ -200,8 +210,10 @@ const levels = {
   },
   release() {
     needClosed();
+    // จำหน้าตาโค้ดหลังจัดบรรทัด · เดิมจำก่อน ลืมจัดไฟล์เดียวก็ฟ้องว่าโค้ดเปลี่ยน เสียทั้งรอบ (BUGS ข้อ 1535)
+    tidySteps();
     const stamp = plan ? null : begin(ROOT);
-    commitSteps();
+    checkSteps();
     auditSteps();
     if (!plan) {
       const ok = steps.every((s) => s.ok),
@@ -235,7 +247,12 @@ const deep = {
     needClosed();
     await pages(MAP.built.checks, MAP.built.name, { built: true });
   },
-  install: checkInstall,
+  install() {
+    // เทสลึกไม่สร้างตัวติดตั้งเอง ไฟล์ที่มีอยู่ไม่ตรงกับโค้ด ให้ตก ไม่ลองของเก่าแล้วบอกว่าผ่าน
+    const why = plan ? "" : staleInstaller(ROOT);
+    if (why) note("check-install ติดตั้งจริง เปิด แล้วถอน", false, `${why} สั่งเทสตัวติดตั้งให้สร้างใหม่ก่อน`);
+    else checkInstall();
+  },
   code() {
     step("oxlint ทั้งโปรเจกต์", just("lint-ui-all"));
     step("knip โค้ดหน้าจอที่ไม่มีใครเรียก", just("dead-ui"));

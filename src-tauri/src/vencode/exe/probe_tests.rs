@@ -140,12 +140,13 @@ fn a_silent_program_does_not_hold_the_page() {
     assert_eq!(stopped, Err(No::Stopped));
 }
 
-/// ชี้ผิดไฟล์ไปเจอโปรแกรมที่พิมพ์ไม่หยุด เลิกเองก่อนครบหนึ่งนาที แรมไม่โตไปเรื่อย ๆ
+/// ชี้ผิดไฟล์ไปเจอโปรแกรมที่พิมพ์ไม่หยุด เลิกเองเมื่อครบจำนวนบรรทัด แรมไม่โตไปเรื่อย ๆ
+/// รอได้นานกว่าของจริง เครื่องที่รันเทสทั้งชุดอยู่ cmd พิมพ์ห้าพันบรรทัดไม่ทันหนึ่งนาที (BUGS ข้อ 1535)
 #[test]
 fn a_program_that_never_stops_talking_is_refused() {
     let cmd = std::path::PathBuf::from(std::env::var("ComSpec").unwrap());
     let endless = "/c,for,/l,%i,in,(0,0,1),do,@echo,x265";
-    let made = around(&|| false, |cx| ask(&cmd, endless, cx, PATIENCE));
+    let made = around(&|| false, |cx| ask(&cmd, endless, cx, PATIENCE * 10));
     assert!(
         matches!(&made, Err(No::Why(why)) if why.contains("พิมพ์ข้อความไม่หยุด")),
         "{made:?}"
