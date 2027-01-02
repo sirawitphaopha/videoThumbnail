@@ -656,3 +656,45 @@ fn opening_says_when_lines_were_left_out() {
     );
     assert_eq!(note("a.srt", bad), None);
 }
+
+/// ซับ PGS ที่เปิดข้อความทีละส่วน เห็นเฉพาะส่วนที่แผ่นสั่งให้เห็น · กรอบที่เลยขอบภาพตัดแค่ที่มี (AUDIT รอบ 2 ข้อ 44 · BUGS ข้อ 1533)
+#[test]
+fn a_cropped_pgs_object_shows_only_its_part() {
+    let seg = |t: u32, kind: u8, body: &[u8]| {
+        let mut v = b"PG".to_vec();
+        v.extend((t * 90_000).to_be_bytes());
+        v.extend([0; 4]);
+        v.push(kind);
+        v.extend((body.len() as u16).to_be_bytes());
+        v.extend(body);
+        v
+    };
+    let be = |n: &[u16]| n.iter().flat_map(|x| x.to_be_bytes()).collect::<Vec<u8>>();
+    let pcs = |crop: Option<[u16; 4]>| {
+        let mut v = be(&[1920, 1080]);
+        v.extend([0x10, 0, 1, 0x80, 0, 0, 1, 0, 0, 0]);
+        v.push(if crop.is_some() { 0x80 } else { 0 });
+        v.extend(be(&[100, 200]));
+        v.extend(crop.map(|c| be(&c)).unwrap_or_default());
+        v
+    };
+    // ภาพ 4 × 2 · สองช่องซ้ายสีที่ 1 สองช่องขวาสีที่ 2 ความทึบต่างกันให้แยกออก
+    let pal = [0, 0, 1, 235, 128, 128, 255, 2, 235, 128, 128, 100];
+    let row = [1, 1, 2, 2, 0, 0];
+    let mut obj = vec![0, 0, 0, 0xC0, 0, 0, 16];
+    obj.extend(be(&[4, 2]));
+    obj.extend(row.iter().chain(&row));
+    let shown = |crop| {
+        let mut file = seg(1, 0x16, &pcs(crop));
+        file.extend(seg(1, 0x14, &pal));
+        file.extend(seg(1, 0x15, &obj));
+        file.extend(seg(1, 0x80, &[]));
+        let got = parse_sup(&file);
+        got.first()
+            .map(|s| (s.img.dimensions(), s.img.get_pixel(0, 0)[3]))
+    };
+    assert_eq!(shown(None), Some(((4, 2), 255)));
+    assert_eq!(shown(Some([2, 0, 2, 1])), Some(((2, 1), 100)));
+    assert_eq!(shown(Some([3, 1, 50, 50])), Some(((1, 1), 100)));
+    assert_eq!(shown(Some([9, 0, 2, 2])), None);
+}

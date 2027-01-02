@@ -45,6 +45,51 @@ pub struct TrainDone {
     pub stopped: bool,
     /// ฟอนต์ที่ไม่มีอักษรไทย ไม่ได้ใช้ฝึก
     pub no_thai: Vec<String>,
+    /// ฟอนต์ที่ฝึกไม่สำเร็จ ผลของฟอนต์อื่นบันทึกแล้ว
+    pub failed: Vec<FontFail>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct FontFail {
+    pub font: String,
+    pub why: String,
+}
+
+/// ผลของการไล่ฝึกทีละฟอนต์
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Tally {
+    pub learned: usize,
+    pub skipped: usize,
+    pub failed: Vec<FontFail>,
+}
+
+/// ไล่ฝึกทีละฟอนต์ ฟอนต์ที่ล้มจดเหตุแล้วไปต่อ · เดิมล้มฟอนต์เดียวผลของฟอนต์ก่อนหน้าทิ้งทั้งหมด (AUDIT รอบ 2 ข้อ 60 · BUGS ข้อ 1533)
+/// one คืน (ที่เรียนได้ ที่ข้าม) ของฟอนต์นั้น · ไม่ได้สักตัวเพราะล้มหมดเป็นข้อผิดพลาด ไม่บันทึกฐานเปล่า
+pub(super) fn each_font<T>(
+    steps: impl IntoIterator<Item = (String, T)>,
+    stop: &dyn Fn() -> bool,
+    mut one: impl FnMut(&str, T, &Tally) -> Result<(usize, usize), String>,
+) -> Result<Tally, String> {
+    let mut all = Tally::default();
+    for (font, step) in steps {
+        if stop() {
+            break;
+        }
+        match one(&font, step, &all) {
+            Ok((learned, skipped)) => {
+                all.learned += learned;
+                all.skipped += skipped;
+            }
+            Err(why) if !all.failed.iter().any(|f| f.font == font) => {
+                all.failed.push(FontFail { font, why });
+            }
+            Err(_) => {}
+        }
+    }
+    match all.failed.first() {
+        Some(f) if all.learned == 0 && !stop() => Err(format!("ฝึกไม่ได้ {} {}", f.font, f.why)),
+        _ => Ok(all),
+    }
 }
 
 /// แยกฟอนต์ที่มีอักษรไทยกับไม่มี · ตัววาดหาฟอนต์อื่นมาแทนเองเงียบ ๆ ฐานที่ได้ไม่ตรงกับฟอนต์ที่เลือก (BUGS ข้อ 1526)
@@ -116,50 +161,50 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
     std::fs::create_dir_all(&d.work).map_err(|e| e.to_string())?;
     STOP.store(false, std::sync::atomic::Ordering::SeqCst);
     let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst);
-    let (mut learned, mut skipped) = (0usize, 0usize);
-    if r.kind == "own" {
+    let done = if r.kind == "own" {
         // ตัวปกติฝึกทุกครั้ง หนากับเอียงเพิ่มตามสวิตช์ แบบเดียวกับทาง nOCR (BUGS ข้อ 1525)
         let styles = crate::ocr::nocr_train::styles(r.bold, r.italic);
         let steps = (fonts.len() * r.sizes.len() * styles.len()).max(1);
         let mut rng = crate::ocr::nocr_lines::Rng::from_time();
         let mut done = 0;
-        'outer: for size in &r.sizes {
-            for (font, &(bold, italic)) in fonts
-                .iter()
-                .flat_map(|f| styles.iter().map(move |s| (f, s)))
-            {
-                if stop() {
-                    break 'outer;
-                }
-                tick(&TrainTick {
-                    percent: done as f64 * 100.0 / steps as f64,
-                    font: font.clone(),
-                    size: *size,
-                    text: String::new(),
-                    learned,
-                    skipped,
-                });
-                let (n, sk) = crate::ocr::ownocr::train_font(
-                    &d.tools,
-                    &d.work,
-                    &mut db,
-                    crate::ocr::ownocr::FontSpec {
-                        name: font,
-                        size: *size,
-                        bold,
-                        italic,
-                    },
-                    crate::ocr::ownocr::LineGen {
-                        lines: r.lines,
-                        algo: crate::ocr::nocr_lines::Algo::Random,
-                    },
-                    &mut rng,
-                )?;
-                learned += n;
-                skipped += sk.len();
-                done += 1;
-            }
-        }
+        let (fonts, styles) = (&fonts, &styles);
+        let work = r.sizes.iter().flat_map(|&size| {
+            let looks = move |f: &String| {
+                let name = f.clone();
+                styles
+                    .iter()
+                    .map(move |&style| (name.clone(), (size, style)))
+            };
+            fonts.iter().flat_map(looks)
+        });
+        each_font(work, &stop, |font, (size, (bold, italic)), so_far| {
+            tick(&TrainTick {
+                percent: done as f64 * 100.0 / steps as f64,
+                font: font.into(),
+                size,
+                text: String::new(),
+                learned: so_far.learned,
+                skipped: so_far.skipped,
+            });
+            done += 1;
+            let (n, skipped) = crate::ocr::ownocr::train_font(
+                &d.tools,
+                &d.work,
+                &mut db,
+                crate::ocr::ownocr::FontSpec {
+                    name: font,
+                    size,
+                    bold,
+                    italic,
+                },
+                crate::ocr::ownocr::LineGen {
+                    lines: r.lines,
+                    algo: crate::ocr::nocr_lines::Algo::Random,
+                },
+                &mut rng,
+            )?;
+            Ok((n, skipped.len()))
+        })?
     } else {
         let per = r.chars.chars().filter(|c| !c.is_whitespace()).count()
             + r.merged
@@ -168,13 +213,14 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
                 .count();
         let total = (per * fonts.len() * r.sizes.len()).max(1);
         let step = std::cell::Cell::new(0usize);
-        for size in &r.sizes {
-            if stop() {
-                break;
-            }
+        let work = r
+            .sizes
+            .iter()
+            .flat_map(|&size| fonts.iter().map(move |f| (f.clone(), size)));
+        each_font(work, &stop, |font, size, so_far| {
             let o = crate::ocr::nocr_train::TrainOpts {
-                fonts: fonts.clone(),
-                size: *size,
+                fonts: vec![font.into()],
+                size,
                 bold: r.bold,
                 italic: r.italic,
                 lines: r.lines,
@@ -182,7 +228,6 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
                 merged: r.merged.clone(),
                 ..Default::default()
             };
-            let (l0, s0) = (learned, skipped);
             let last = std::cell::Cell::new((0usize, 0usize));
             crate::ocr::nocr_train::train(&d.tools, &d.work, &o, &mut db, &stop, &|p| {
                 step.set(step.get() + 1);
@@ -190,26 +235,26 @@ pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainD
                 tick(&TrainTick {
                     percent: (step.get() as f64 * 100.0 / total as f64).min(100.0),
                     font: p.font.clone(),
-                    size: *size,
+                    size,
                     text: p.text.clone(),
-                    learned: l0 + p.learned,
-                    skipped: s0 + p.skipped,
+                    learned: so_far.learned + p.learned,
+                    skipped: so_far.skipped + p.skipped,
                 });
             })?;
-            learned = l0 + last.get().0;
-            skipped = s0 + last.get().1;
-        }
-    }
+            Ok(last.get())
+        })?
+    };
     ensure_parent(&user)?;
     db.save_whole()?;
     forget_db(&r.kind, name);
     Ok(TrainDone {
         name: name.into(),
-        learned,
-        skipped,
+        learned: done.learned,
+        skipped: done.skipped,
         total: db.total(),
         stopped: stop(),
         no_thai,
+        failed: done.failed,
     })
 }
 
@@ -254,11 +299,26 @@ pub fn train_preview(
     Ok(png_url(&crate::ocr::ocrprep::crop_transparent(&two).0))
 }
 
+const STOPPED: &str = "หยุดย่อฐานแล้ว ฐานไม่เปลี่ยน";
+
 /// ย่อฐาน nOCR · สำรองไฟล์เดิมเป็น .bak ชื่อที่ยังว่างก่อน แล้วเอาเส้นที่ไม่ช่วยแยกตัวคล้ายออก · ตาม OptimizeNOcrDb
 pub fn optimize(
     d: &Dirs,
     name: &str,
     max_wrong: i32,
+    tick: &(dyn Fn(usize, usize) + Sync),
+) -> Result<(crate::ocr::nocr_train::OptimizeResult, String), String> {
+    // ล้างก่อนเริ่มวาด · เดิมล้างหลังวาดเสร็จ กดหยุดตอนวาดแล้วหาย
+    STOP.store(false, std::sync::atomic::Ordering::SeqCst);
+    let stop = || STOP.load(std::sync::atomic::Ordering::SeqCst);
+    optimize_until(d, name, max_wrong, &stop, tick)
+}
+
+pub(super) fn optimize_until(
+    d: &Dirs,
+    name: &str,
+    max_wrong: i32,
+    stop: &(dyn Fn() -> bool + Sync),
     tick: &(dyn Fn(usize, usize) + Sync),
 ) -> Result<(crate::ocr::nocr_train::OptimizeResult, String), String> {
     check_name(name)?;
@@ -267,8 +327,6 @@ pub fn optimize(
         return Err(format!("ฐาน {name} ยังไม่มีไฟล์ ไม่มีอะไรให้ย่อ"));
     }
     ensure_parent(&user)?;
-    let backup = crate::ocr::nocr_train::free_backup_name(&user);
-    std::fs::copy(&from, &backup).map_err(|e| format!("สำรองฐานก่อนย่อไม่ได้ {e}"))?;
     let mut db = load_nocr(d, "nocr", name)?;
     let o = crate::ocr::nocr_train::OptimizeOpts {
         max_wrong: crate::ocr::nocr_train::OptimizeOpts::default()
@@ -277,18 +335,18 @@ pub fn optimize(
         ..Default::default()
     };
     std::fs::create_dir_all(&d.work).map_err(|e| e.to_string())?;
-    let (glyphs, fonts) = crate::ocr::nocr_train::validation_glyphs(&d.tools, &d.work, &db, &o)?;
-    STOP.store(false, std::sync::atomic::Ordering::SeqCst);
-    let res = crate::ocr::nocr_train::optimize(
-        &mut db,
-        &glyphs,
-        fonts,
-        &o,
-        &|| STOP.load(std::sync::atomic::Ordering::SeqCst),
-        tick,
-    )
-    .ok_or("หยุดย่อฐานแล้ว ฐานไม่เปลี่ยน")?;
-    db.save()?;
+    let (glyphs, fonts) =
+        crate::ocr::nocr_train::validation_glyphs(&d.tools, &d.work, &db, &o, stop)?
+            .ok_or(STOPPED)?;
+    let res =
+        crate::ocr::nocr_train::optimize(&mut db, &glyphs, fonts, &o, stop, tick).ok_or(STOPPED)?;
+    // สำรองเมื่อมีของใหม่จะเขียนทับแล้วเท่านั้น หยุดหรือล้มกลางทางไม่เหลือสำเนาเพิ่มทุกครั้ง (BUGS ข้อ 1533)
+    let backup = crate::ocr::nocr_train::free_backup_name(&user);
+    std::fs::copy(&from, &backup).map_err(|e| format!("สำรองฐานก่อนย่อไม่ได้ {e}"))?;
+    if let Err(why) = db.save() {
+        let _ = std::fs::remove_file(&backup);
+        return Err(why);
+    }
     forget_db("nocr", name);
     Ok((
         res,

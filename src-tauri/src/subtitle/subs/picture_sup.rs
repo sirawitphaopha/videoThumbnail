@@ -57,6 +57,28 @@ pub(super) fn pgs_rle(data: &[u8], w: usize, h: usize, pal: &[[u8; 4]; 256]) -> 
     img
 }
 
+/// ภาพหนึ่งชิ้นในชุดแสดง
+struct Shown {
+    id: u16,
+    x: u32,
+    y: u32,
+    /// เปิดให้เห็นแค่ส่วนนี้ของภาพ ซ้าย บน กว้าง สูง
+    part: Option<[u32; 4]>,
+}
+
+impl Shown {
+    /// แผ่นที่ค่อย ๆ เปิดข้อความใช้ภาพใหญ่ภาพเดียวแล้วเลื่อนกรอบ เดิมเห็นทั้งภาพทุกครั้ง OCR จึงได้ข้อความก่อนเวลา (AUDIT รอบ 2 ข้อ 44 · BUGS ข้อ 1533)
+    /// กรอบว่างหรืออยู่นอกภาพคือไม่เห็นอะไร
+    fn cut(&self, img: image::RgbaImage) -> Option<image::RgbaImage> {
+        let Some([x, y, w, h]) = self.part else {
+            return Some(img);
+        };
+        let wide = w.min(img.width().saturating_sub(x));
+        let tall = h.min(img.height().saturating_sub(y));
+        (wide > 0 && tall > 0).then(|| image::imageops::crop_imm(&img, x, y, wide, tall).to_image())
+    }
+}
+
 /// อ่านไฟล์ซับรูป PGS (.sup) ตรง ๆ ได้ภาพกับเวลาจากในไฟล์ · ไม่ต้องให้ ffmpeg วาดภาพเต็มจอทุกครั้งที่ซับเปลี่ยน
 /// เดิมเปิดดูซับ PGS ของหนังหนึ่งเรื่องนานมาก (พี่กันทัก 15 พ.ย. 2569 "เราเปิดดู PGS นานมากกก")
 /// ภาพที่เหมือนภาพก่อนหน้า (แสดงซ้ำ) รวมเป็นภาพเดียว · สีแปลงตาม BT.709 เมื่อจอสูงตั้งแต่ 720 นอกนั้น BT.601 แบบ pgs::rgb_of
@@ -69,7 +91,7 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
     let mut pals: std::collections::HashMap<u8, [[u8; 4]; 256]> = Default::default();
     let mut objs: std::collections::HashMap<u16, (usize, usize, Vec<u8>)> = Default::default();
     // องค์ประกอบของชุดแสดงที่กำลังอ่าน (เวลา จอ จานสี และวัตถุพร้อมตำแหน่ง)
-    type Pcs = (f64, (u32, u32), u8, Vec<(u16, u32, u32)>, bool);
+    type Pcs = (f64, (u32, u32), u8, Vec<Shown>, bool);
     let mut pcs: Option<Pcs> = None;
     let mut i = 0usize;
     while i + 13 <= data.len() {
@@ -97,7 +119,13 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                     let id = be16(p, o) as u16;
                     let cropped = p[o + 3] & 0x80 != 0;
                     forced |= p[o + 3] & 0x40 != 0;
-                    list.push((id, be16(p, o + 4) as u32, be16(p, o + 6) as u32));
+                    let at = |n: usize| be16(p, o + n) as u32;
+                    list.push(Shown {
+                        id,
+                        x: at(4),
+                        y: at(6),
+                        part: cropped.then(|| [at(8), at(10), at(12), at(14)]),
+                    });
                     o += if cropped { 16 } else { 8 };
                 }
                 pcs = Some((pts, (w, h), pal_id, list, forced));
@@ -141,9 +169,9 @@ pub fn parse_sup(data: &[u8]) -> Vec<SupShow> {
                 let pal = pals.get(&pal_id).copied().unwrap_or([[0; 4]; 256]);
                 let parts: Vec<(u32, u32, image::RgbaImage)> = list
                     .iter()
-                    .filter_map(|(id, x, y)| {
-                        objs.get(id)
-                            .map(|(w, h, d)| (*x, *y, pgs_rle(d, *w, *h, &pal)))
+                    .filter_map(|one| {
+                        let (w, h, d) = objs.get(&one.id)?;
+                        Some((one.x, one.y, one.cut(pgs_rle(d, *w, *h, &pal))?))
                     })
                     .collect();
                 let (Some(x0), Some(y0), Some(x1), Some(y1)) = (

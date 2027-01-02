@@ -46,7 +46,12 @@ pub fn from_profile<'a>(
     if k.is_empty() {
         return None;
     }
-    let main = profiles.values().find(|p| bare_kanji(&p.kanji) == k);
+    let mut mains = profiles.values().filter(|p| bare_kanji(&p.kanji) == k);
+    let main = mains.next();
+    // สองคนใช้คันจิเดียวกันแต่อ่านต่างกัน ไม่รู้ว่าคนไหน ไม่เดา แบบเดียวกับ names_seed.rs (BUGS ข้อ 1533)
+    if mains.any(|p| main.is_some_and(|m| m.roman.trim() != p.roman.trim())) {
+        return None;
+    }
     let p = main.or_else(|| {
         profiles
             .values()

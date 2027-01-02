@@ -93,7 +93,7 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
                         },
                         rng,
                     )
-                    .ok_or("สร้างตัวอักษรไม่ได้")?;
+                    .ok_or("สร้างตัวอักษรไม่ได้")??;
                     // add ใส่ตัวใหม่ไว้หน้าสุดของรายการตัวเดี่ยวหรือตัวขยายจับ
                     let added = if db.expanded.len() > ex {
                         db.expanded.first()
@@ -109,7 +109,7 @@ pub fn teach(s: &mut Session, cfg: &OcrCfg, ans: TeachAnswer) -> Result<(), Stri
                     let (name, db) = s.nocr.as_mut().ok_or("ยังไม่ได้โหลดฐาน nOCR")?;
                     let c = nocr_char(&p, n, (&text, italic), lines.as_ref(), cfg, rng)
                         .ok_or("สร้างตัวอักษรไม่ได้")?;
-                    db.add(c.clone());
+                    db.add(c.clone())?;
                     ensure_parent(&db.file)?;
                     db.save()?;
                     (name.clone(), HistKey::N(c))

@@ -234,7 +234,12 @@ fn an_adult_scene_stays_adult_when_its_film_leaves_the_shelf() {
 fn a_wrapped_film_keeps_its_scenes_before_and_after_the_next_scan() {
     let (old, new) = ("D:\\หนัง\\ก.mp4", "D:\\หนัง\\ก.mkv");
     let mut all = vec![of(Some("m1"), old)];
-    moved(&mut all, &[(old.into(), new.into())], |_| "m9".into());
+    moved(
+        &mut all,
+        &[(old.into(), new.into())],
+        |_| "m9".into(),
+        |_| Some(77),
+    );
     let here = answer(Away::No);
     let before = films(&[movie("m1", old, 500)], &[]);
     let scenes = all.clone();

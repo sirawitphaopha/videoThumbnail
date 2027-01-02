@@ -192,6 +192,17 @@ impl BinDb {
 
     /// เพิ่มภาพที่สอน · มีอยู่แล้วตอบผิดพลาด · ตาม Add
     pub fn add(&mut self, b: BBmp) -> Result<(), String> {
+        // ไฟล์ฐานเก็บเลขพวกนี้ช่องละสองไบต์ เกินแล้ววนเป็นเลขน้อย เปิดใหม่ไม่มีวันตรง (AUDIT รอบ 2 ข้อ 61 · BUGS ข้อ 1533)
+        let most = i32::from(u16::MAX);
+        if std::iter::once(&b)
+            .chain(&b.expanded)
+            .any(|x| x.w.max(x.h).max(x.colored) > most)
+        {
+            return Err(format!(
+                "ตัวนี้มีหมึก {} จุด ฐาน Binary OCR เก็บได้ไม่เกิน {most} จุด จึงยังไม่ได้จำ ลดจำนวนชิ้นที่รวมกันแล้วสอนใหม่ หรือใช้ nOCR",
+                b.colored
+            ));
+        }
         if b.expand > 0 {
             if b.expanded.len() as i32 != b.expand - 1 {
                 return Err(format!("ภาพขยายจับต้องมีภาพตามมา {} ภาพ", b.expand - 1));

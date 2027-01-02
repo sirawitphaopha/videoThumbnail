@@ -118,6 +118,10 @@ pub fn train(
         // วาดทุกตัวทุกแบบตัวก่อน · ชุดตัวเดียวเป็นตัวคล้ายที่ตัวใหม่ต้องไม่ตรง ชุดขนาด 1.5 กับ 2 เท่าใช้กับตัวเล็ก
         let mut per_style = vec![];
         for (bold, italic) in styles(o.bold, o.italic) {
+            // วาดครบทุกแบบใช้หลายวินาทีต่อฟอนต์ กดหยุดแล้วไม่ต้องรอ
+            if abort() {
+                return Ok(learned);
+            }
             let spec = |size| FontSpec {
                 name: font,
                 size,
@@ -246,8 +250,7 @@ fn train_one(o: &TrainOpts, db: &mut NOcrDb, g: &OneGlyph, rng: &mut Rng) -> boo
                 add_discriminative_lines(&mut c, b, ob, rng);
             }
         }
-        db.add(c);
-        return true;
+        return db.add(c).is_ok();
     }
     // ตัวที่มีหลายชิ้นโดยออกแบบ (" % ? สระกับพยัญชนะ) ฝึกเป็นตัวขยายจับ · คู่ตัวติดกันฝึกเฉพาะตอนวาดออกมาเป็นชิ้นเดียว
     let n = r.pieces.len();
@@ -272,8 +275,7 @@ fn train_one(o: &TrainOpts, db: &mut NOcrDb, g: &OneGlyph, rng: &mut Rng) -> boo
             o.algo,
             rng,
         );
-        db.add(c);
-        return true;
+        return db.add(c).is_ok();
     }
     false
 }

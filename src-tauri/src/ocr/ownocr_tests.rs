@@ -246,8 +246,12 @@ fn pieces_taught_together_are_read_together() {
         algo: Algo::Random,
     };
     let mut rng = Rng::from_time();
-    teach(&mut db, &pieces, &[0], "I", false, lg(), &mut rng).unwrap();
-    teach(&mut db, &pieces, &[1, 2, 3], "…", false, lg(), &mut rng).unwrap();
+    teach(&mut db, &pieces, &[0], "I", false, lg(), &mut rng)
+        .unwrap()
+        .unwrap();
+    teach(&mut db, &pieces, &[1, 2, 3], "…", false, lg(), &mut rng)
+        .unwrap()
+        .unwrap();
     let ReadOut::Done(read) = answer(&img, &db, &HashMap::new()) else {
         panic!("สอนครบแล้วต้องไม่ถามอีก")
     };
@@ -296,6 +300,7 @@ fn a_one_time_answer_comes_before_the_taught_shapes() {
         lg,
         &mut Rng::from_time(),
     )
+    .unwrap()
     .unwrap();
     let once = HashMap::from([(0, "K".to_string()), (1, String::new())]);
     let ReadOut::Done(read) = answer(&img, &db, &once) else {

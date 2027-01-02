@@ -142,6 +142,8 @@ pub struct LibraryStore {
     /// อ่านคลังเดิมไม่ได้ตอนเปิด บอกหน้าจอ (AUDIT-2026-12-12 ข้อ 16) · ไม่มีปัญหาเป็น None
     pub load_warning: Mutex<Option<String>>,
     unseen: Unseen,
+    /// เรื่องที่ออกจากชั้นฉบับที่รุ่นเก่าไม่แตะ
+    beside: other_version::Beside,
 }
 
 fn now() -> i64 {
@@ -231,7 +233,13 @@ impl LibraryStore {
     pub fn load(path: PathBuf) -> Self {
         let main = held::json(&path);
         let unseen = Unseen::new(matches!(main, Kept::Unread(_)));
-        let (lib, warn) = open_library(&path, main);
+        let (mut lib, mut warn) = open_library(&path, main);
+        let beside = other_version::Beside::of(&path);
+        if lib.version > other_version::VERSION {
+            warn = warn.or_else(|| Some(other_version::keep_newer(&path, lib.version)));
+        } else if lib.version < other_version::VERSION {
+            other_version::give_back(&mut lib.movies, &mut lib.parked, beside.read());
+        }
         Self {
             path,
             movies: Mutex::new(lib.movies),
@@ -243,6 +251,7 @@ impl LibraryStore {
             rescan: AtomicBool::new(false),
             load_warning: Mutex::new(warn),
             unseen,
+            beside,
         }
     }
 
@@ -256,8 +265,10 @@ impl LibraryStore {
         let parked = self.parked.lock_strict()?.clone();
         let adult_roots = self.adult_roots.lock_or_recover().clone();
         self.unseen.set_aside(&self.path)?;
+        // ก่อนไฟล์คลัง คลังเลขรุ่นนี้ต้องมีไฟล์นี้คู่กันเสมอ
+        self.beside.write(&parked);
         let bytes = serde_json::to_vec(&LibraryFile {
-            version: 1,
+            version: other_version::VERSION,
             movies,
             adult_roots,
             parked,
@@ -453,6 +464,8 @@ pub(crate) mod snapshots;
 #[cfg(test)]
 #[path = "snapshots_tests.rs"]
 mod snapshots_tests;
+
+mod other_version;
 
 /// เฝ้าโฟลเดอร์หนัง (BUGS ข้อ 312.1)
 pub mod watch;

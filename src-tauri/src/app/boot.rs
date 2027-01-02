@@ -57,6 +57,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     app.manage(Arc::new(library));
     // เฝ้าโฟลเดอร์หนัง หลังที่เก็บการตั้งค่ากับคลังพร้อม (BUGS ข้อ 312.1)
     app::library::watch::start(app.handle());
+    app::javmeta::webcookie::tidy(app.handle());
     let pending = cover::link::link_path(app.handle())?;
     app.manage(Arc::new(cover::link::LinkStore::load(pending)));
     let jav_path = app::javmeta::meta_path(app.handle())?;

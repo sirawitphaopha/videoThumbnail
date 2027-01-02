@@ -79,6 +79,10 @@ impl World for Arc<Fake> {
     fn length(&self, film: &Path) -> Option<f64> {
         self.here(film).then_some(1420.0)
     }
+    fn voice(&self, film: &Path, _: f64) -> Option<Vec<String>> {
+        let own = (0..20).map(|n| format!("{}-{n}", number(film))).collect();
+        self.here(film).then_some(own)
+    }
     fn here(&self, _: &Path) -> bool {
         !self.away.load(Ordering::SeqCst)
     }

@@ -396,3 +396,34 @@ fn a_noted_but_never_made_rename_is_not_an_error() {
     let (done, left) = super::rename::undo_all(&log, &|_, _| Err("ไม่ควรเรียก".into()));
     assert_eq!((done, left.len()), (0, 0));
 }
+
+/// แก้แค่ตัวพิมพ์เล็กใหญ่ได้ ซับตามไปด้วย และย้อนกลับได้ (AUDIT รอบ 1 ข้อ 113 · BUGS ข้อ 1533)
+#[test]
+fn only_the_case_of_a_name_can_change() {
+    use super::rename::{RenameApplyItem, apply_all, move_safe, undo_all};
+    let t = crate::app::testkit::TempDir::new("rename-case");
+    for name in ["abc-001.mkv", "abc-001.th.srt"] {
+        std::fs::write(t.path().join(name), name).unwrap();
+    }
+    let on_disk = || {
+        let files = std::fs::read_dir(t.path()).unwrap().flatten();
+        let mut names: Vec<String> = files
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        names
+    };
+    let item = RenameApplyItem {
+        movie_path: t.path().join("abc-001.mkv").to_string_lossy().to_string(),
+        new_stem: "ABC-001".into(),
+    };
+    let done = apply_all(&[item], &mut Notes::default());
+    assert_eq!((done.done, done.failed.len()), (1, 0));
+    assert_eq!(on_disk(), ["ABC-001.mkv", "ABC-001.th.srt"]);
+    assert_eq!(undo_all(&done.moved, &move_safe), (2, vec![]));
+    assert_eq!(on_disk(), ["abc-001.mkv", "abc-001.th.srt"]);
+    assert_eq!(
+        super::rename::clean_filename("ABC\u{200b}-001\u{feff}"),
+        "ABC-001"
+    );
+}

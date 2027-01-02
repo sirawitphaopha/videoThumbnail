@@ -52,6 +52,9 @@ pub struct Session {
     pub(crate) help_n: NOcrReader,
     pub(crate) help_b: Option<BinReader>,
     pub(crate) fix: Option<(String, FixEngine)>,
+    /// คำที่กดข้ามกับกดเปลี่ยนทั้งหมด พักไว้ระหว่างโหลดตัวแก้คำใหม่ · เป็นของซับที่เปิดอยู่เท่านั้น
+    /// เดิมอยู่กับตัวแก้ คำที่ข้ามในเรื่องก่อนไม่ถูกชี้ในเรื่องถัดไป และหายเองเมื่อเพิ่มคำในพจนานุกรม (AUDIT รอบ 2 ข้อ 70 · BUGS ข้อ 1533)
+    pub(crate) mine: Mine,
     pub(crate) skip: HashMap<usize, HashSet<usize>>,
     pub(crate) once: HashMap<usize, HashMap<usize, String>>,
     pub(crate) pending: Option<Pending>,
@@ -192,11 +195,7 @@ pub fn set_source(items: Vec<OcrItem>) {
     s.help_n = NOcrReader::default();
     s.breader = s.bin.as_ref().map(|b| BinReader::new(&b.0));
     s.help_b = s.bin.as_ref().map(|b| BinReader::new(&b.0));
-    s.skip.clear();
-    s.once.clear();
-    s.pending = None;
-    s.texts.clear();
-    s.history.clear();
+    s.forget_film();
     *g = Some(s);
 }
 
@@ -212,7 +211,23 @@ impl Session {
     }
     /// ปิดตัวแก้คำที่โหลดไว้ ให้ ensure โหลดใหม่ครั้งต่อไป
     pub(crate) fn forget_fix(&mut self) {
-        self.fix = None;
+        if let Some((_, fix)) = self.fix.take() {
+            self.mine = fix.mine;
+        }
+    }
+
+    /// ทิ้งทุกอย่างที่ผูกกับซับเรื่องเดิม
+    pub(crate) fn forget_film(&mut self) {
+        self.skip.clear();
+        self.once.clear();
+        self.pending = None;
+        self.insp = None;
+        self.texts.clear();
+        self.history.clear();
+        self.mine = Mine::default();
+        if let Some((_, fix)) = &mut self.fix {
+            fix.mine = Mine::default();
+        }
     }
 
     /// ภาพของงานตามลำดับบรรทัดในหน้า OCR (บันทึกภาพพร้อมหน้า HTML ขั้น 12)
@@ -275,6 +290,8 @@ impl Session {
                 fx.dictionary = false;
             }
             fx.thai = crate::ocr::thaiseg::ThaiEngine::from_cfg(&cfg.thai_seg);
+            self.forget_fix();
+            fx.mine = std::mem::take(&mut self.mine);
             self.fix = Some((key, fx));
         }
         if self.rng.is_none() {

@@ -536,3 +536,31 @@ fn originals_folder_never_swallows_a_film_folder() {
         assert_eq!(s.originals_to_skip(), good);
     }
 }
+
+/// ช่องที่รุ่นนี้ไม่รู้จัก รุ่นใหม่กว่าเขียนไว้ บันทึกแล้วต้องยังอยู่ · ช่องที่รู้จักใช้ค่าใหม่ (AUDIT รอบ 1 ข้อ 82 · BUGS ข้อ 1533)
+#[test]
+fn settings_of_a_newer_program_survive_a_save() {
+    let dir = tmp_dir("newer-keys");
+    let path = dir.join("settings.json");
+    let store = SettingsStore::load(path.clone());
+    let mut s = Settings::default();
+    store.save(&s).unwrap();
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    v["ของรุ่นหน้า"] = serde_json::json!({ "เปิด": true });
+    fs::write(&path, v.to_string()).unwrap();
+    s.old_cover_keep = 7;
+    for _ in 0..2 {
+        store.save(&s).unwrap();
+    }
+    let v: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(v["ของรุ่นหน้า"]["เปิด"], true);
+    assert_eq!(
+        SettingsStore::load(path)
+            .current
+            .lock()
+            .unwrap()
+            .old_cover_keep,
+        7
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -6,6 +6,9 @@ fn song(by: By) -> Option<Song> {
     Some(Song { span: SONG, by })
 }
 /// ไฟล์ไม่เปลี่ยนหรือไม่มีใครตั้งเอง ไม่ต้องอ่านความยาวหนัง
+fn unheard() -> Option<Vec<String>> {
+    panic!("ไม่ต้องฟังเสียงก็รู้")
+}
 fn unasked() -> Option<f64> {
     panic!("ไม่ควรถามความยาวหนัง")
 }
@@ -16,6 +19,7 @@ fn kept(stamp: &str, op: Option<Song>, ed: Option<Song>) -> Kept {
         ed,
         among: 3,
         long: 0.0,
+        voice: vec![],
     }
 }
 
@@ -32,14 +36,16 @@ fn each_folder_remembers_its_own_episodes() {
         .unwrap();
     // Windows ไม่แยกตัวใหญ่ตัวเล็ก
     assert_eq!(
-        shelf.get(Path::new("d:\\ก\\01.MKV"), "a", unasked).unwrap(),
+        shelf
+            .get(Path::new("d:\\ก\\01.MKV"), "a", unasked, unheard)
+            .unwrap(),
         mine
     );
     let files = std::fs::read_dir(&shelf.0).unwrap().flatten();
     let books = files.filter(|e| e.path().extension().is_some_and(|x| x == "json"));
     assert_eq!(books.count(), 2, "โฟลเดอร์ละไฟล์");
     // ไฟล์หนังเปลี่ยนแล้ว ที่จำไว้ใช้ไม่ได้
-    let fresh = shelf.get(one, "z", unasked).unwrap();
+    let fresh = shelf.get(one, "z", unasked, unheard).unwrap();
     assert_eq!(
         (fresh.op, fresh.ed, fresh.stamp.as_str()),
         (None, None, "z")
@@ -64,7 +70,7 @@ fn a_new_way_of_searching_keeps_what_people_set() {
         .unwrap()
         .replace(&format!("\"version\": {VERSION}"), "\"version\": 0");
     std::fs::write(&file, old).unwrap();
-    let now = shelf.get(film, "a", unasked).unwrap();
+    let now = shelf.get(film, "a", unasked, unheard).unwrap();
     assert_eq!((now.op, now.ed), (None, song(By::Hand)));
 }
 
@@ -119,11 +125,17 @@ fn songs_follow_a_file_the_program_moved() {
         (at("ไม่เคยจำ.mkv"), at("3.mkv")),
     ];
     shelf.follow(&pairs, stamp).unwrap();
-    let renamed = shelf.get(&at("หนึ่ง.mkv"), "หนึ่ง|10|a", unasked).unwrap();
+    let renamed = shelf
+        .get(&at("หนึ่ง.mkv"), "หนึ่ง|10|a", unasked, unheard)
+        .unwrap();
     assert_eq!((renamed.op, renamed.ed), (song(By::Sound), song(By::Hand)));
-    let wrapped = shelf.get(&at("2.mkv"), "ใหม่|25|c", unasked).unwrap();
+    let wrapped = shelf
+        .get(&at("2.mkv"), "ใหม่|25|c", unasked, unheard)
+        .unwrap();
     assert_eq!((wrapped.op, wrapped.ed), (None, song(By::Hand)));
-    let never = shelf.get(&at("3.mkv"), "ใหม่|25|c", unasked).unwrap();
+    let never = shelf
+        .get(&at("3.mkv"), "ใหม่|25|c", unasked, unheard)
+        .unwrap();
     assert_eq!((never.op, never.ed), (None, None));
 }
 
@@ -143,11 +155,11 @@ fn two_episodes_that_swap_names_keep_their_own_songs() {
     let pairs = [(one.clone(), two.clone()), (two.clone(), one.clone())];
     shelf.follow(&pairs, stamp).unwrap();
     assert_eq!(
-        shelf.get(&two, "2|10|a", unasked).unwrap().op,
+        shelf.get(&two, "2|10|a", unasked, unheard).unwrap().op,
         song(By::Hand)
     );
     assert_eq!(
-        shelf.get(&one, "1|20|b", unasked).unwrap().ed,
+        shelf.get(&one, "1|20|b", unasked, unheard).unwrap().ed,
         song(By::Hand)
     );
 }
@@ -163,10 +175,10 @@ fn what_people_set_survives_a_new_cover_from_another_program() {
         ..kept("a", song(By::Sound), song(By::Hand))
     };
     shelf.put(film, mine).unwrap();
-    let now = shelf.get(film, "b", || Some(1420.52)).unwrap();
+    let now = shelf.get(film, "b", || Some(1420.52), unheard).unwrap();
     assert_eq!((now.op, now.ed), (None, song(By::Hand)));
     assert_eq!(now.stamp, "b");
-    let other = shelf.get(film, "b", || Some(1390.0)).unwrap();
+    let other = shelf.get(film, "b", || Some(1390.0), unheard).unwrap();
     assert_eq!((other.op, other.ed), (None, None), "คนละตอนที่ชื่อเดียวกัน");
 }
 
@@ -180,8 +192,8 @@ fn an_unreadable_length_is_not_another_film() {
         ..kept("a", None, song(By::Hand))
     };
     shelf.put(film, mine).unwrap();
-    assert!(shelf.get(film, "b", || None).is_err());
-    let back = shelf.get(film, "a", unasked).unwrap();
+    assert!(shelf.get(film, "b", || None, unheard).is_err());
+    let back = shelf.get(film, "a", unasked, unheard).unwrap();
     assert_eq!(back.ed, song(By::Hand));
 }
 
@@ -196,14 +208,46 @@ fn a_broken_folder_file_does_not_lock_the_folder() {
     shelf.put(two, mine.clone()).unwrap();
     let (file, ..) = shelf.file(one).unwrap();
     std::fs::write(&file, "{ครึ่ง").unwrap();
-    assert_eq!(shelf.get(one, "a", unasked).unwrap(), mine, "จากฉบับสำรอง");
+    assert_eq!(
+        shelf.get(one, "a", unasked, unheard).unwrap(),
+        mine,
+        "จากฉบับสำรอง"
+    );
     std::fs::write(file.with_extension("json.bak"), "{ครึ่ง").unwrap();
     shelf.put(two, mine.clone()).unwrap();
-    assert_eq!(shelf.get(two, "a", unasked).unwrap(), mine);
+    assert_eq!(shelf.get(two, "a", unasked, unheard).unwrap(), mine);
     let names = std::fs::read_dir(dir.path()).unwrap().flatten();
     assert!(
         names
             .map(|e| e.file_name())
             .any(|n| n.to_string_lossy().contains("broken-"))
+    );
+}
+
+/// สลับชื่อสองตอนที่ยาวเท่ากันนอกโปรแกรม ช่วงที่ตั้งเองต้องไม่ไปติดอีกตอน · ฝังปกแล้วเสียงเดิมยังอยู่ · อ่านเสียงไม่ได้ไม่ทิ้ง (AUDIT รอบ 3 ข้อ 93 · BUGS ข้อ 1533)
+#[test]
+fn songs_do_not_stick_to_another_episode_of_the_same_length() {
+    let dir = TempDir::new("intro-swapped");
+    let shelf = Shelf(dir.path().to_path_buf());
+    let film = Path::new("D:\\ก\\01.mkv");
+    let codes = |who: &str| (0..20).map(|n| format!("{who}{n}")).collect::<Vec<_>>();
+    let mine = Kept {
+        long: 1420.5,
+        voice: codes("หนึ่ง"),
+        ..kept("a", song(By::Hand), None)
+    };
+    shelf.put(film, mine).unwrap();
+    let long = || Some(1420.5);
+    let other = shelf.get(film, "b", long, || Some(codes("สอง"))).unwrap();
+    assert_eq!(other.op, None, "คนละตอน");
+    let own = shelf.get(film, "b", long, || Some(codes("หนึ่ง"))).unwrap();
+    assert_eq!((own.op, own.stamp.as_str()), (song(By::Hand), "b"));
+    assert!(
+        shelf.get(film, "b", long, || None).is_err(),
+        "อ่านไม่ได้ไม่ใช่คนละตอน"
+    );
+    assert_eq!(
+        shelf.get(film, "a", unasked, unheard).unwrap().op,
+        song(By::Hand)
     );
 }

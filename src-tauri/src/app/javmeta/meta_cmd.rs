@@ -99,13 +99,12 @@ pub fn jav_nfo_export(
         meta.tags = tags::canon(&meta.tags, &meta.code, &g.jav_tags);
     }
     let mut xml = nfo::render_nfo(&meta);
-    // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนา .nfo.bak ครั้งแรก (ไม่ทับสำเนาเดิม) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
+    // มีไฟล์ .nfo อยู่แล้ว เก็บสำเนาก่อน (nfo_backup.rs) แล้วคงแท็กที่โปรแกรมไม่ได้ดูแลไว้
     // เดิมเขียนทับทันที แท็กที่โปรแกรมอื่นเขียนไว้หายหมด (AUDIT-2026-12-12 ข้อ 12 · BUGS ข้อ 441.3)
     if nfo_path.exists() {
         let old =
             fs::read(&nfo_path).map_err(|e| format!("อ่านไฟล์ .nfo เดิมไม่ได้ จึงยังไม่ส่งออกทับ {e}"))?;
-        let bak = crate::app::long_path::beside(&nfo_path, ".bak");
-        if !bak.exists() {
+        if let Some(bak) = nfo_backup::place(&nfo_path, &old, crate::grab::now_ms()) {
             // เขียนสำเนาพังกลางทาง ลบไฟล์ครึ่งเดียวทิ้ง รอบหน้าจะได้เขียนใหม่ (Gemini รอบสอง BUGS ข้อ 584.239)
             fs::write(&bak, &old).map_err(|e| {
                 let _ = fs::remove_file(&bak);
@@ -115,7 +114,7 @@ pub fn jav_nfo_export(
         xml = nfo::merge_nfo(&String::from_utf8_lossy(&old), &xml);
     }
     let part = crate::app::long_path::beside(&nfo_path, ".partial");
-    fs::write(&part, xml.as_bytes()).map_err(|e| {
+    fs::write(&part, nfo_backup::sealed(&xml)).map_err(|e| {
         let _ = fs::remove_file(&part);
         format!("เขียนไฟล์ {} ไม่ได้ {e}", part.display())
     })?;

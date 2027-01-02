@@ -54,7 +54,7 @@ pub struct Followed {
 pub fn is_sidecar_tail(tail: &str) -> bool {
     let low = tail.to_lowercase();
     // .nfo.bak มาจากปุ่มส่งออก .nfo ของโปรแกรมเอง
-    if low == ".nfo" || low == ".nfo.bak" {
+    if low == ".nfo" || low.starts_with(".nfo.") && low.ends_with(".bak") || low == ".nfo.bak" {
         return true;
     }
     // เดิมรับแค่ -poster -landscape ไฟล์อื่นไม่ย้ายตามตอนตั้งชื่อใหม่ (AUDIT-2026-12-12 ข้อ 30 · BUGS ข้อ 450.3)

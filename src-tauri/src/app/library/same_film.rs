@@ -43,7 +43,7 @@ fn has_history(m: &Movie) -> bool {
 }
 
 /// ผลตรวจกับค่า hash · เนื้อไฟล์เดิมได้สถานะเดิม ไฟล์ถูกแก้ระหว่างไม่อยู่บนชั้นขึ้นว่าเปลี่ยนหลังตรวจ
-fn take_history(to: &mut Movie, from: &Movie) {
+pub(super) fn take_history(to: &mut Movie, from: &Movie) {
     if has_history(to) || !has_history(from) {
         return;
     }

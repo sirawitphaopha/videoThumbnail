@@ -34,6 +34,11 @@ pub fn cut_words(s: &str, n: usize) -> String {
     chars[..n].iter().collect()
 }
 
+/// ตัวที่ไม่กินที่บนจอ ติดมากับชื่อเรื่องจากเว็บได้ สองชื่อจะดูเหมือนกันแต่เป็นคนละไฟล์ (BUGS ข้อ 1533)
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{feff}')
+}
+
 /// ตัดอักขระต้องห้ามของ Windows อย่างเดียว ไม่จำกัดความยาว · ตอนกดเปลี่ยนชื่อจริงใช้ตัวนี้
 /// เดิมตัด 150 ซ้ำตอนกดจริง ป้ายท้ายชื่อที่ต่อหลังตัดความยาว (-UC-1080p-cd2) หาย สองแผ่นชื่อชนกันทั้งที่หน้าตัวอย่างบอกไม่ชน (Gemini ชี้ BUGS ข้อ 525)
 pub fn clean_filename(raw: &str) -> String {
@@ -41,7 +46,7 @@ pub fn clean_filename(raw: &str) -> String {
     for ch in raw.chars() {
         if matches!(ch, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || ch.is_control() {
             out.push(' ');
-        } else {
+        } else if !is_invisible(ch) {
             out.push(ch);
         }
     }

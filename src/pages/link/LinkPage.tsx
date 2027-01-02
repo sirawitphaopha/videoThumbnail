@@ -339,6 +339,14 @@ export default function LinkPage() {
             </span>
           </div>
         </div>
+        {reply.warning && (
+          <div className="stat warn" data-link-warning>
+            <CardIcon kind="warn" />
+            <div>
+              <Phr>{reply.warning}</Phr>
+            </div>
+          </div>
+        )}
         {/* การ์ดสรุปอยู่ที่เดิมระหว่างอ่านใหม่ ไม่หายแล้วกลับมา หน้าจึงไม่ขยับ · ขึ้นการ์ดกำลังอ่านเฉพาะรอบแรก */}
         {reading && !summary && (
           <div className="stat info" data-link-reading>

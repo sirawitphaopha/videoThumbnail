@@ -157,6 +157,8 @@ export type OcrTrainDone = {
   stopped: boolean;
   /** ฟอนต์ที่ไม่มีอักษรไทย ไม่ได้ใช้ฝึก */
   noThai: string[];
+  /** ฟอนต์ที่ฝึกไม่สำเร็จ ผลของฟอนต์อื่นบันทึกแล้ว */
+  failed: { font: string; why: string }[];
 };
 export type OcrTrainReq = {
   kind: OcrDbKind;
@@ -302,6 +304,7 @@ export const ocrApi = {
   inspectReload: (cfg: OcrCfg) => call<OcrInspView>("ocr_inspect_reload", { cfg }),
   /** ฝึกฐานจากฟอนต์ · ความคืบหน้าส่งทาง ocr-train-progress */
   train: (req: OcrTrainReq) => call<OcrTrainDone>("ocr_train", { req }),
+  /** หยุดฝึก หรือหยุดย่อฐาน */
   trainCancel: () => call<void>("ocr_train_cancel"),
   trainPreview: (font: string, size: number, bold: boolean, italic: boolean, text: string) =>
     call<string>("ocr_train_preview", { font, size, bold, italic, text }),

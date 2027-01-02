@@ -71,6 +71,7 @@ mod names_split;
 pub mod net_country;
 mod net_seen;
 pub mod nfo;
+mod nfo_backup;
 pub mod nfo_import;
 pub mod pace;
 mod page_tap;

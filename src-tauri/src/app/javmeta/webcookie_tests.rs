@@ -21,16 +21,16 @@ fn only_saves_after_cloudflare_passed() {
 #[test]
 fn header_skips_values_that_break_http() {
     assert_eq!(
-        header_of(&kv(&[("a", "1"), ("cf_clearance", "x.y-z")])),
-        "a=1; cf_clearance=x.y-z"
+        header_of(&kv(&[("over18", "1"), ("cf_clearance", "x.y-z")])),
+        "over18=1; cf_clearance=x.y-z"
     );
     assert_eq!(
         header_of(&kv(&[
             ("bad;name", "1"),
-            ("ok", "2"),
-            ("evil", "v\r\nHost: x")
+            ("over18", "2"),
+            ("cf_clearance", "v\r\nHost: x")
         ])),
-        "ok=2",
+        "over18=2",
         "ชื่อหรือค่าที่มี ; หรือขึ้นบรรทัดทิ้ง"
     );
 }
@@ -67,8 +67,8 @@ fn cookie_host_dupes_and_clearance_kept() {
     assert_eq!(site_of(" www.javbus.com "), "javbus.com");
     let p = |n: &str, v: &str| (n.to_string(), v.to_string());
     assert_eq!(
-        header_of(&[p("a", "1"), p("cf_clearance", "x"), p("a", "2")]),
-        "a=2; cf_clearance=x"
+        header_of(&[p("over18", "1"), p("cf_clearance", "x"), p("over18", "2")]),
+        "over18=2; cf_clearance=x"
     );
     assert!(
         !should_replace(Some("cf_clearance=x; __cf_bm=old"), "__cf_bm=new"),
@@ -80,4 +80,45 @@ fn cookie_host_dupes_and_clearance_kept() {
     );
     assert!(should_replace(None, "__cf_bm=z"), "ยังไม่มีของเดิม จดได้");
     assert!(!should_replace(Some("cf_clearance=x"), ""), "หัวว่างไม่ทับ");
+}
+
+/// คุกกี้เข้าสู่ระบบกับเว็บที่ตัวดึงไม่ได้ใช้ ไม่อยู่ในไฟล์ ทั้งที่จดใหม่และที่รุ่นก่อนจดไว้ รวมไฟล์สำรอง (AUDIT รอบ 1 ข้อ 107 · BUGS ข้อ 1533)
+#[test]
+fn login_cookies_never_stay_in_the_file() {
+    let seen = [
+        ("cf_clearance", "ผ่าน"),
+        ("_session_id", "ลับ"),
+        ("over18", "1"),
+    ];
+    assert_eq!(header_of(&kv(&seen)), "cf_clearance=ผ่าน; over18=1");
+
+    let dir = crate::app::testkit::TempDir::new("cookie-tidy");
+    let file = dir.path().join("jav_web_cookies.json");
+    let saved = |cookie: &str| Saved {
+        cookie: cookie.into(),
+        at: "เมื่อวาน".into(),
+    };
+    let old = BTreeMap::from([
+        (
+            "javdb.com".to_string(),
+            saved("cf_clearance=ก; _jdb_session=ลับ1"),
+        ),
+        ("bank.example".to_string(), saved("__cf_bm=ข; login=ลับ2")),
+        ("javbus.com".to_string(), saved("PHPSESSID=ลับ3")),
+    ]);
+    let raw = serde_json::to_string(&old).unwrap();
+    std::fs::write(&file, &raw).unwrap();
+    std::fs::write(file.with_extension("json.bak"), &raw).unwrap();
+    for _ in 0..2 {
+        tidy_file(&file).unwrap();
+    }
+    let all: BTreeMap<String, Saved> = super::super::jsonfile::read_or_default(&file);
+    assert_eq!(
+        all,
+        [("javdb.com".to_string(), saved("cf_clearance=ก"))].into()
+    );
+    for left in std::fs::read_dir(dir.path()).unwrap().flatten() {
+        let text = std::fs::read_to_string(left.path()).unwrap();
+        assert!(!text.contains("ลับ"), "{:?}", left.file_name());
+    }
 }

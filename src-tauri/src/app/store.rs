@@ -256,7 +256,7 @@ impl Settings {
 #[path = "store_io.rs"]
 mod io;
 pub use io::write_atomic;
-use io::{read_settings, read_settings_lenient};
+use io::{read_settings, read_settings_lenient, with_unknown};
 
 impl SettingsStore {
     /// ลำดับอ่าน ไฟล์จริงครบทุกช่อง → ไฟล์จริงอ่านทีละช่อง → ไฟล์สำรองครบ → ไฟล์สำรองทีละช่อง → ค่าตั้งต้น
@@ -344,7 +344,7 @@ impl SettingsStore {
     }
 
     pub fn save(&self, s: &Settings) -> Result<(), String> {
-        let bytes = serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?;
+        let bytes = with_unknown(&self.path, s).map_err(|e| e.to_string())?;
         self.unseen.set_aside(&self.path)?;
         let current_ok = read_settings(&self.path).is_some();
         // ไดรฟ์เต็มบอกตรง ๆ ว่าไดรฟ์ไหนเต็ม ไม่ใช่ข้อความของ Windows ภาษาอังกฤษ (BUGS ข้อ 88 ① · พี่กัน "ต้องบอกด้วยว่าตอนนี้ไดรฟ์เต็ม")

@@ -111,6 +111,7 @@ pub(super) fn save(root: &Path, list: &[OldCover]) -> Result<(), String> {
         .map_err(|e| format!("บันทึกรายการปกเดิมไม่ได้ {e}"))
 }
 
+/// รายการเรียงตามลำดับที่เก็บเสมอ ตัวหน้าสุดเก่าสุด · เดิมเรียงตามเวลาเครื่อง นาฬิกาถอยหลังแล้วรูปที่เพิ่งเก็บถูกลบทันที (BUGS ข้อ 1533)
 /// เพิ่มรายการใหม่ · ซ้ำ (เรื่องเดียวกัน sha เดียวกัน) ไม่เพิ่ม · คืนรายการที่เกินโควตาของเรื่องนั้น ให้ผู้เรียกลบไฟล์รูป
 pub(crate) fn add_entry(
     list: &mut Vec<OldCover>,
@@ -125,19 +126,52 @@ pub(crate) fn add_entry(
         return (false, vec![]);
     }
     list.push(e);
-    let mut mine: Vec<(i64, String)> = list
+    let mine: Vec<String> = list
         .iter()
         .filter(|x| belongs(x, &path, movie.as_deref()))
-        .map(|x| (x.at, x.id.clone()))
+        .map(|x| x.id.clone())
         .collect();
-    mine.sort();
     let over = mine.len().saturating_sub(keep.max(1));
-    let gone: Vec<String> = mine.into_iter().take(over).map(|x| x.1).collect();
+    let gone: Vec<String> = mine.into_iter().take(over).collect();
     let (out, keep): (Vec<OldCover>, Vec<OldCover>) = std::mem::take(list)
         .into_iter()
         .partition(|x| gone.contains(&x.id));
     *list = keep;
     (true, out)
+}
+
+/// ผลของการส่งปกเดิมลงถังขยะ
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Binned {
+    pub sent: usize,
+    /// ส่งไม่ได้ ยังอยู่ในรายการ
+    pub left: usize,
+}
+
+/// ส่งรูปของกลุ่มที่เลือกลงถังขยะ เอาออกจากรายการเฉพาะรูปที่ไปแล้ว
+/// เดิมเอาออกจากรายการก่อน รูปที่ส่งไม่ได้ค้างอยู่ในโฟลเดอร์โดยไม่มีใครรู้ว่าเป็นของเรื่องไหน (AUDIT รอบ 1 ข้อ 92 · BUGS ข้อ 1533)
+pub(crate) fn bin(
+    root: &Path,
+    keys: &std::collections::HashSet<String>,
+    trash: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<Binned, String> {
+    let _one = LIST.lock_or_recover();
+    let mut list = load_strict(root)?;
+    let mut done = Binned { sent: 0, left: 0 };
+    list.retain(|x| {
+        let file = root.join(&x.file);
+        if !keys.contains(&group_key(x)) {
+            return true;
+        }
+        if !file.exists() {
+            return false;
+        }
+        let gone = trash(&file).is_ok();
+        *(if gone { &mut done.sent } else { &mut done.left }) += 1;
+        !gone
+    });
+    save(root, &list)?;
+    Ok(done)
 }
 
 /// กุญแจกลุ่ม · รหัสเรื่องถ้ามี ไม่งั้นที่อยู่ตัวเล็ก

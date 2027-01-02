@@ -49,3 +49,27 @@ fn r18dev_names_fall_back_and_stay_empty() {
     assert_eq!((m.label.as_str(), m.label_en.as_str()), ("", ""));
     assert_eq!((m.series.as_str(), m.series_en.as_str()), ("旅", "Tabi"));
 }
+
+/// สองคนที่ชื่อโรมันอ่านเหมือนกันต้องอยู่ครบ คนเดิมที่เว็บส่งมาซ้ำเหลือคนเดียว (AUDIT รอบ 1 ข้อ 103 · BUGS ข้อ 1533)
+#[test]
+fn two_people_with_the_same_roman_name_both_stay() {
+    let names = |list: &str| {
+        let t = format!(
+            r#"{{"content_id":"abc00001","dvd_id":"ABC-001","title_ja":"題名","actresses":[{list}]}}"#
+        );
+        let m = parse_r18dev_json(&t, "m1", "ABC-001").unwrap();
+        m.actresses.into_iter().map(|a| a.kanji).collect::<Vec<_>>()
+    };
+    let one = |id: u32, kanji: &str| {
+        format!(r#"{{"id":{id},"name_kanji":"{kanji}","name_romaji":"Mihon Hana"}}"#)
+    };
+    assert_eq!(
+        names(&[one(1, "見本花"), one(2, "見本華"), one(1, "見本花")].join(",")),
+        ["見本花", "見本華"]
+    );
+    assert_eq!(
+        names(&[one(0, "見本花"), one(0, "見本華")].join(",")).len(),
+        2
+    );
+    assert_eq!(names(&[one(0, ""), one(0, "")].join(",")).len(), 1);
+}

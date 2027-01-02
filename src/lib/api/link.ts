@@ -48,6 +48,8 @@ export type LinkReplyData = {
   waiting: number;
   /** คู่ที่พักไว้รอหนังกลับขึ้นชั้น */
   parked?: number;
+  /** อ่านคู่ที่ทำไว้ไม่ได้ตอนเปิดโปรแกรม */
+  warning?: string | null;
 };
 export type LinkImage = {
   path: string;

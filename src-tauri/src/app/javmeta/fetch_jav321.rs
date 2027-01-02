@@ -53,11 +53,7 @@ pub fn parse_jav321(html: &str, movie_id: &str, code: &str) -> Result<JavMeta, S
             }
         })
         .unwrap_or_default();
-    for n in names.iter().rev() {
-        if let Some(t) = title.strip_suffix(n.as_str()) {
-            title = t.trim_end().to_string();
-        }
-    }
+    title = super::fetch_extra::strip_names(&title, &names);
     // รูปนักแสดงจากแผงล่าง <img src=".../mono/actjpgs/xxx.jpg" onerror="...ลิงก์สำรอง...">ชื่อ</a> อ่านทีละแท็กรูป
     // (เดิมตัดข้อความตาม /mono/actjpgs/ ลิงก์สำรองใน onerror ทำให้ไม่เจอชื่อ ลองกับหน้าจริงแล้วรูปว่างทุกคน)
     let thumb_of = |name: &str| -> String {

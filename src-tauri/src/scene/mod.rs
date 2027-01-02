@@ -27,7 +27,7 @@ mod strip;
 mod tags;
 mod wave;
 
-pub use cmds::{followed, start};
+pub use cmds::{edited, followed, start};
 pub(crate) use desk::Desk;
 pub(crate) use films::{Film, Sides, Sought};
 pub use join::coded;

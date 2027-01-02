@@ -13,7 +13,7 @@ impl FixEngine {
             _ => no_dict_script(w),
         };
         script_ok
-            || self.skip.contains(w)
+            || self.mine.skip.contains(w)
             || self.spelled(w)
             || self.lists.has_name(w)
             || self.lists.has_user_word(w)
@@ -23,11 +23,11 @@ impl FixEngine {
     /// คำไทยที่ทุกชิ้นหลังตัดคำอยู่ในรายการคำไทย พจนานุกรม รายชื่อ คำที่ข้าม หรือคำของผู้ใช้ (BUGS ข้อ 236.11 242.4)
     /// คำทั้งวลีที่ผู้ใช้เพิ่มหรือข้ามไว้ก็นับว่ารู้จัก
     pub(super) fn thai_known(&self, e: thaiseg::ThaiEngine, w: &str) -> bool {
-        if self.skip.contains(w) || self.lists.has_user_word(w) || self.lists.has_name(w) {
+        if self.mine.skip.contains(w) || self.lists.has_user_word(w) || self.lists.has_name(w) {
             return true;
         }
         thaiseg::unknown_words(e, w, &|p| {
-            self.skip.contains(p)
+            self.mine.skip.contains(p)
                 || self.spell.correct(p)
                 || self.lists.has_name(p)
                 || self.lists.has_user_word(p)
@@ -51,7 +51,7 @@ impl FixEngine {
         let parts: Vec<&str> = word.split('-').filter(|p| !p.is_empty()).collect();
         parts.len() >= 2
             && parts.iter().all(|p| {
-                self.skip.contains(*p)
+                self.mine.skip.contains(*p)
                     || self.spell.correct(p)
                     || self.lists.has_name(p)
                     || self.lists.has_name_extended(p, line)
@@ -107,12 +107,12 @@ impl FixEngine {
 
     /// คู่ใหม่ของคำเดิมแทนคู่เก่า · ใช้ในงานนี้ก่อน แล้วค่อยบันทึกลงไฟล์ของผู้ใช้ เขียนไม่ได้คืนผิดพลาด (ผู้ช่วยตรวจทาน R13)
     pub fn change_all(&mut self, from: &str, to: &str) -> Result<(), String> {
-        self.change_all.insert(from.into(), to.into());
+        self.mine.change_all.insert(from.into(), to.into());
         self.replace.add_word_or_partial(from, to).map(|_| ())
     }
     pub fn skip_all(&mut self, w: &str) {
         if !w.trim().is_empty() {
-            self.skip.insert(w.into());
+            self.mine.skip.insert(w.into());
         }
     }
     pub fn add_name(&mut self, n: &str) -> Result<(), String> {

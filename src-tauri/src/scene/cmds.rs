@@ -40,9 +40,26 @@ pub fn start(app: &AppHandle) {
 
 /// ไฟล์ที่เปลี่ยนชื่อ ย้าย หรือห่อใหม่จากในโปรแกรม ฉากตามไป · คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
 pub fn followed(app: &AppHandle, pairs: &[(String, String)]) {
+    note_files(app, |all| {
+        edit::moved(all, pairs, |path| id_of(Path::new(path)), size_of);
+    });
+}
+
+/// โปรแกรมแก้ไฟล์นี้เองโดยอยู่ที่เดิม
+pub fn edited(app: &AppHandle, path: &str) {
+    if let Some(size) = size_of(path) {
+        note_files(app, |all| edit::resized(all, path, size));
+    }
+}
+
+fn size_of(path: &str) -> Option<u64> {
+    std::fs::metadata(path).ok().map(|facts| facts.len())
+}
+
+fn note_files(app: &AppHandle, change: impl FnOnce(&mut Vec<Scene>)) {
     let noted = Desk::of(app).and_then(|desk| {
         desk.scenes.edit(|all| {
-            edit::moved(all, pairs, |path| id_of(Path::new(path)));
+            change(all);
             Ok(())
         })
     });

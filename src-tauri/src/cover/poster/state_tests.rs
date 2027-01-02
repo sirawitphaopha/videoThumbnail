@@ -128,7 +128,9 @@ fn propedit_not_cut_and_flag_released() {
     );
     let apply = include_str!("apply_cover.rs");
     assert!(
-        apply.contains("run_tool_timeout(&d.tools, \"mkvpropedit\", &args, PROPEDIT_LIMIT)"),
+        apply.contains("propedit::edit(&d.tools, src, &args)")
+            && include_str!("propedit.rs")
+                .contains("run_tool_timeout(tools, \"mkvpropedit\", args, PROPEDIT_LIMIT)"),
         "mkvpropedit ใช้ PROPEDIT_LIMIT"
     );
     assert!(!apply.contains("Duration::from_secs(300)"), "ไม่มีตัวตัด 5 นาที");

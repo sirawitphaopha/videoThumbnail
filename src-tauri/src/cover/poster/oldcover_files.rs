@@ -33,13 +33,42 @@ pub(crate) fn keep_files(
     if ids.is_empty() {
         return Ok(0);
     }
-    let KeepAt { root, keep, movie } = at;
+    let root = &at.root;
     std::fs::create_dir_all(root).map_err(|e| format!("สร้างโฟลเดอร์เก็บปกเดิมไม่ได้ {e}"))?;
     let _one = LIST.lock_or_recover();
     let mut list = load_strict(root)?;
-    let mut added = 0;
-    // รูปที่เกินโควตา ลบหลังบันทึกรายการสำเร็จ (BUGS ข้อ 601.5 · เดิมลบก่อนบันทึก บันทึกไม่ได้รูปเก่าหายไปแล้ว)
-    let mut drop_after: Vec<String> = vec![];
+    let mut made: Vec<PathBuf> = vec![];
+    let from = (tools, file, atts);
+    let over = take_out(at, from, ids, skip_sha, (&mut list, &mut made))
+        .and_then(|over| save(root, &list).map(|()| over));
+    match over {
+        // รูปที่เกินโควตา ลบหลังบันทึกรายการสำเร็จ (BUGS ข้อ 601.5 · เดิมลบก่อนบันทึก บันทึกไม่ได้รูปเก่าหายไปแล้ว)
+        Ok(over) => {
+            for x in over {
+                let _ = std::fs::remove_file(root.join(x.file));
+            }
+            Ok(made.len())
+        }
+        // ไม่มีรายการไหนชี้ถึงรูปของรอบนี้ ทิ้งไว้แล้วค้างตลอดไป (BUGS ข้อ 1533)
+        Err(why) => {
+            for img in made {
+                let _ = std::fs::remove_file(img);
+            }
+            Err(why)
+        }
+    }
+}
+
+/// ดึงทีละรูปแล้วเติมลงรายการ · made รูปที่เขียนในรอบนี้ · คืนรายการที่เกินโควตา
+fn take_out(
+    at: &KeepAt,
+    (tools, file, atts): (&Path, &Path, &[(String, String, u64)]),
+    ids: &[u64],
+    skip_sha: &str,
+    (list, made): (&mut Vec<OldCover>, &mut Vec<PathBuf>),
+) -> Result<Vec<OldCover>, String> {
+    let KeepAt { root, keep, movie } = at;
+    let mut all_over = vec![];
     for id in ids {
         let Some((name, mime, _)) = atts.iter().find(|a| a.2 == *id) else {
             continue;
@@ -91,19 +120,16 @@ pub(crate) fn keep_files(
             size: bytes.len() as u64,
             movie: movie.clone(),
         };
-        let (fresh, over) = add_entry(&mut list, e, *keep);
+        // โควตาไม่ตัดรูปที่เพิ่งเก็บในรอบเดียวกัน กำลังจะถูกแทนในไฟล์หนัง ไม่มีที่อื่นแล้ว (BUGS ข้อ 1533)
+        let (fresh, over) = add_entry(list, e, (*keep).max(made.len() + 1));
         if fresh {
-            added += 1;
+            made.push(out);
         } else {
             let _ = std::fs::remove_file(&out);
         }
-        drop_after.extend(over.into_iter().map(|o| o.file));
+        all_over.extend(over);
     }
-    save(root, &list)?;
-    for f in drop_after {
-        let _ = std::fs::remove_file(root.join(f));
-    }
-    Ok(added)
+    Ok(all_over)
 }
 
 /// ใส่ปกเดิมกลับเข้าไฟล์ · คืน (ชื่อไฟล์แนบ ผลตรวจหลังใส่) · ไฟล์ถูกแก้แล้วเมื่อคืน Ok ผู้เรียกต้องจดข้อมูลไฟล์ใหม่ลงคลังทุกครั้ง
@@ -135,15 +161,14 @@ pub(super) fn put_back(
     // ปกที่อยู่ในไฟล์ตอนนี้ เก็บก่อน คืนแล้วไม่ชอบก็คืนกลับได้
     keep_files(at, &d.tools, file, &atts, &plan.lost(), &e.sha)?;
     let args = cover_plan::propedit_args(file, &plan, &name, &e.mime, &img);
-    let out = run_tool_timeout(&d.tools, "mkvpropedit", &args, PROPEDIT_LIMIT)
-        .map_err(|x| format!("{x} {PROPEDIT_CUT}"))?;
-    if !tool_succeeded("mkvpropedit", &out.status) {
-        // สาเหตุเป็นประโยคไทยจากตัวแปลกลาง ข้อผิดพลาดของ mkvpropedit ออกช่องปกติ (BUGS ข้อ 601.5)
-        let lines = crate::app::tools::tool_lines(&String::from_utf8_lossy(&out.stdout));
-        return Err(format!(
-            "คืนปกเดิมไม่สำเร็จ {}",
-            crate::app::tools::explain_fail("mkvpropedit", &lines, Some(&out.status)).line()
-        ));
+    if let Err(cut) = propedit::edit(&d.tools, file, &args) {
+        let why = format!("คืนปกเดิมไม่สำเร็จ {}", cut.lines().join(" "));
+        // ไฟล์เปลี่ยนไปแล้ว ผู้เรียกต้องจดลงคลังว่าต้องตรวจ
+        return if cut.touched {
+            Ok((name, Err(why)))
+        } else {
+            Err(why)
+        };
     }
     let checked = verify_cover(d, file, &name, &e.mime, &e.sha);
     Ok((name, checked))

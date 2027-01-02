@@ -143,7 +143,7 @@ fn fallbacks_fill_unknowns() {
             crate::ocr::nocr_lines::Algo::Random,
             &mut crate::ocr::nocr_lines::Rng::new(3),
         );
-        ndb.add(c);
+        ndb.add(c).unwrap();
     }
     let case = Mutex::new(crate::ocr::nocr_text::CaseFixer::default());
     let fb = nocr_fallback(&ndb, &case, 25, 0.0);
@@ -305,4 +305,24 @@ fn a_one_time_answer_comes_before_the_db() {
         panic!("ตอบครบแล้ว")
     };
     assert_eq!(d.text.trim(), "K");
+}
+
+/// ภาพที่หมึกเกินที่ไฟล์นับได้ ต้องบอกตอนสอน (AUDIT รอบ 2 ข้อ 61 · BUGS ข้อ 1533)
+#[test]
+fn a_glyph_with_too_much_ink_is_refused() {
+    let dir = crate::app::testkit::TempDir::new("binocr-large");
+    let mut db = BinDb::empty(&dir.path().join("ใหญ่.db"));
+    let of = |w: i32, h: i32| BBmp {
+        w,
+        h,
+        colored: w * h,
+        text: Some("ก".into()),
+        colors: vec![1; (w * h) as usize],
+        ..BBmp::default()
+    };
+    db.add(of(255, 257)).unwrap();
+    assert!(db.add(of(256, 256)).unwrap_err().contains("ยังไม่ได้จำ"));
+    db.save().unwrap();
+    let back = BinDb::load(&db.file).unwrap();
+    assert!(back.find_exact(&of(255, 257)).is_some());
 }

@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager};
 use crate::app::actlog;
 use crate::app::beside::{self, Followed, Left};
 use crate::app::javmeta::JavMetaStore;
+use crate::cover::link::same_file;
 
 mod names;
 pub use names::*;
@@ -167,13 +168,15 @@ fn preview(
             } else {
                 "ชื่อใหม่ว่าง".into()
             });
-        } else if new_stem.eq_ignore_ascii_case(&old_stem) {
+        } else if new_stem == old_stem {
             conflict = Some("ชื่อเหมือนเดิม".into());
         } else if let Some(dir) = p.parent() {
             let dst = dir.join(&new_name);
             let key = dst.to_string_lossy().to_lowercase();
-            if dst.exists() {
+            if dst.exists() && !same_file(p, &dst) {
                 conflict = Some("มีไฟล์ชื่อนี้อยู่แล้ว".into());
+            } else if let Err(bad) = crate::cover::rename::check_name(p, &new_stem) {
+                conflict = Some(bad.title);
             } else if !seen_targets.insert(key) {
                 conflict = Some("ชื่อใหม่ซ้ำกับเรื่องอื่นในรายการ".into());
             }
@@ -223,7 +226,8 @@ pub(crate) fn undo_all(
         if Path::new(from).exists() && !Path::new(to).exists() {
             continue;
         }
-        if Path::new(from).exists()
+        let only_case = same_file(Path::new(from), Path::new(to));
+        if Path::new(from).exists() && !only_case
             || !Path::new(to).exists()
             || mv(Path::new(to), Path::new(from)).is_err()
         {
@@ -299,7 +303,8 @@ fn rename_one(it: &RenameApplyItem, book: &mut dyn Book) -> Result<(Pair, Follow
     } else {
         format!("{stem}.{ext}")
     });
-    if dst.exists() {
+    // แก้แค่ตัวพิมพ์ Windows เห็นเป็นไฟล์เดิม (AUDIT รอบ 1 ข้อ 113)
+    if dst.exists() && !same_file(src, &dst) {
         return Err("มีไฟล์ชื่อใหม่อยู่แล้ว ไม่เขียนทับ".into());
     }
     let files = beside::find(src);

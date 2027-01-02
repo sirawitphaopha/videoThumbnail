@@ -18,6 +18,47 @@ use crate::app::lock::LockExt;
 
 static LOCK: Mutex<()> = Mutex::new(());
 
+/// เว็บที่ตัวดึงใช้คุกกี้จริง (fetch.rs) เว็บอื่นที่เปิดในหน้าต่างเดียวกันไม่จด
+const SITES: [&str; 3] = ["javdb.com", "javbus.com", "javlibrary.com"];
+/// จดเฉพาะคุกกี้ผ่านด่านของ Cloudflare กับคุกกี้ยืนยันอายุ คุกกี้เข้าสู่ระบบไม่ลงไฟล์ (AUDIT รอบ 1 ข้อ 107 · BUGS ข้อ 1533)
+const WANTED: [&str; 6] = ["cf_clearance", "__cf_bm", "over18", "existmag", "age", "dv"];
+
+/// ตัดของที่ไม่ใช้ออกจากที่จดไว้ก่อนมีรายชื่อนี้ · คืนว่ามีอะไรเปลี่ยนไหม
+fn slim(all: &mut BTreeMap<String, Saved>) -> bool {
+    let before = all.clone();
+    all.retain(|site, _| SITES.contains(&site.as_str()));
+    for saved in all.values_mut() {
+        saved.cookie = header_of(&pairs_of(&saved.cookie));
+    }
+    all.retain(|_, saved| !saved.cookie.is_empty());
+    *all != before
+}
+
+/// ล้างคุกกี้ของเว็บอื่นที่รุ่นก่อนจดไว้ ทั้งไฟล์หลักและไฟล์สำรอง · เรียกตอนเปิดโปรแกรม
+pub(crate) fn tidy(app: &AppHandle) {
+    let Some(file) = file_of(app).filter(|f| f.exists()) else {
+        return;
+    };
+    let _one = LOCK.lock_or_recover();
+    if let Err(why) = tidy_file(&file) {
+        crate::app::actlog::note("ล้างคุกกี้ของเว็บที่ไม่ได้ใช้ไม่ได้", &why);
+    }
+}
+
+fn tidy_file(file: &std::path::Path) -> Result<(), String> {
+    let mut changed = false;
+    super::jsonfile::update_if::<BTreeMap<String, Saved>>(file, |all| {
+        changed = slim(all);
+        changed
+    })?;
+    let bak = file.with_extension("json.bak");
+    if changed && bak.exists() {
+        // ไฟล์สำรองยังเป็นของก่อนตัด
+        std::fs::copy(file, &bak).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// คุกกี้ของเว็บหนึ่งเว็บ · cookie เป็นข้อความแบบหัว Cookie ของ HTTP (ชื่อ=ค่า; ชื่อ=ค่า)
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -56,13 +97,27 @@ pub(crate) fn has_cf(pairs: &[(String, String)]) -> bool {
         .any(|(n, v)| !v.is_empty() && (n == "cf_clearance" || n == "__cf_bm"))
 }
 
+/// แยกข้อความหัว Cookie เป็นคู่
+fn pairs_of(header: &str) -> Vec<(String, String)> {
+    header
+        .split(';')
+        .filter_map(|kv| {
+            let (k, v) = kv.split_once('=')?;
+            let k = k.trim();
+            (!k.is_empty()).then(|| (k.to_string(), v.trim().to_string()))
+        })
+        .collect()
+}
+
 /// ข้อความหัว Cookie · ค่าที่มีเครื่องหมาย ; หรือขึ้นบรรทัดทิ้ง (กันหัว HTTP เพี้ยน)
 pub(crate) fn header_of(pairs: &[(String, String)]) -> String {
     // ชื่อซ้ำ (.domain กับ www.domain) เก็บตัวล่าสุดตัวเดียว ตามลำดับที่เจอครั้งแรก (Gemini ชี้ BUGS ข้อ 537)
     let mut out: Vec<(&str, &str)> = vec![];
-    for (n, v) in pairs.iter().filter(|(n, v)| {
-        !n.is_empty() && !n.contains([';', '=', '\r', '\n', ' ']) && !v.contains([';', '\r', '\n'])
-    }) {
+    let fine = |v: &str| !v.contains([';', '\r', '\n']);
+    for (n, v) in pairs
+        .iter()
+        .filter(|(n, v)| WANTED.contains(&n.as_str()) && fine(v))
+    {
         match out.iter_mut().find(|(k, _)| *k == n.as_str()) {
             Some(slot) => slot.1 = v.as_str(),
             None => out.push((n.as_str(), v.as_str())),
@@ -88,21 +143,8 @@ pub(crate) fn should_replace(old: Option<&str>, new_header: &str) -> bool {
 
 /// รวมคุกกี้ตั้งต้นของตัวดึง (เช่น over18=18) กับคุกกี้ที่จดจากหน้าต่างเว็บ · ชื่อซ้ำใช้ของหน้าต่างเว็บ
 pub(crate) fn merge_header(base: &str, saved: &str) -> String {
-    let parse = |s: &str| -> Vec<(String, String)> {
-        s.split(';')
-            .filter_map(|kv| {
-                let (k, v) = kv.split_once('=')?;
-                let k = k.trim();
-                if k.is_empty() {
-                    None
-                } else {
-                    Some((k.to_string(), v.trim().to_string()))
-                }
-            })
-            .collect()
-    };
-    let mut out = parse(saved);
-    for (k, v) in parse(base) {
+    let mut out = pairs_of(saved);
+    for (k, v) in pairs_of(base) {
         if !out.iter().any(|(n, _)| n == &k) {
             out.insert(0, (k, v));
         }
@@ -127,7 +169,8 @@ pub(super) fn capture(app: &AppHandle, wv: Webview, url: Url) {
     if !matches!(url.scheme(), "http" | "https") {
         return;
     }
-    let Some(host) = url.host_str().map(site_of) else {
+    let used = |site: &String| SITES.contains(&site.as_str());
+    let Some(host) = url.host_str().map(site_of).filter(used) else {
         return;
     };
     let app = app.clone();
@@ -147,10 +190,13 @@ pub(super) fn capture(app: &AppHandle, wv: Webview, url: Url) {
         let Some(f) = file_of(&app) else { return };
         let _one = LOCK.lock_or_recover();
         let at = super::rename_history::now_text();
-        let _ = super::jsonfile::update::<BTreeMap<String, Saved>>(&f, |all| {
-            if should_replace(all.get(&host).map(|s| s.cookie.as_str()), &cookie) {
+        let _ = super::jsonfile::update_if::<BTreeMap<String, Saved>>(&f, |all| {
+            let old = all.get(&host).map(|s| s.cookie.as_str());
+            let new = old != Some(cookie.as_str()) && should_replace(old, &cookie);
+            if new {
                 all.insert(host.clone(), Saved { cookie, at });
             }
+            new
         });
     });
 }

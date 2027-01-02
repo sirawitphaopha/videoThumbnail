@@ -85,6 +85,13 @@ fn is_lod(c: char) -> bool {
 
 // ---------------------------------------------------------------- ตัวแก้
 
+/// คำที่ผู้ใช้สั่งไว้ระหว่างตรวจหนังเรื่องหนึ่ง
+#[derive(Default)]
+pub struct Mine {
+    pub(super) skip: HashSet<String>,
+    pub(super) change_all: HashMap<String, String>,
+}
+
 /// ตัวแก้คำหนึ่งงาน · ตาม OcrFixEngine
 pub struct FixEngine {
     pub lang3: String,
@@ -94,8 +101,8 @@ pub struct FixEngine {
     pub replace: ReplaceList,
     split_list: Vec<String>,
     abbreviations: HashSet<String>,
-    skip: HashSet<String>,
-    change_all: HashMap<String, String>,
+    /// คำที่ผู้ใช้กดข้ามกับกดเปลี่ยนทั้งหมด เป็นของงานที่เปิดอยู่ ไม่ใช่ของตัวแก้ (ocrjob/session.rs)
+    pub mine: Mine,
     /// เติม * ในคำเมื่อมีตัวอักษรเดียวที่ทำให้เป็นคำในพจนานุกรม (ใช้กับ nOCR Binary OCR)
     pub fill_unknown: bool,
     /// แก้ที่ตัวจับคู่ภาพพลาด # แทนอะพอสทรอฟี / แทน l ช่องหลังจุดพันในตัวเลข (ใช้กับ nOCR Binary OCR)
@@ -131,8 +138,7 @@ impl FixEngine {
             replace: ReplaceList::from_lang(dict_dir, user_dir, lang3),
             split_list,
             abbreviations: crate::ocr::ocrfix_words::load_abbreviations(dict_dir, five),
-            skip: HashSet::new(),
-            change_all: HashMap::new(),
+            mine: Mine::default(),
             fill_unknown: false,
             image_misreads: false,
             hardcoded: true,
@@ -184,6 +190,7 @@ impl FixEngine {
             if no_dict_script(&res.parts[i].word) {
                 let w = res.parts[i].word.clone();
                 let fixed = self
+                    .mine
                     .change_all
                     .get(&w)
                     .cloned()
@@ -232,7 +239,7 @@ impl FixEngine {
         let s = res.parts[idx].word.clone();
         let mut ok;
         let mut result;
-        if let Some(c) = self.change_all.get(&s) {
+        if let Some(c) = self.mine.change_all.get(&s) {
             result = c.clone();
             ok = true;
         } else {
@@ -247,8 +254,8 @@ impl FixEngine {
                 return;
             }
             if !ok
-                && (self.skip.contains(&s)
-                    || self.skip.contains(&result)
+                && (self.mine.skip.contains(&s)
+                    || self.mine.skip.contains(&result)
                     || self.lists.has_user_word(&result)
                     || self.lists.has_name(&result))
             {
@@ -260,7 +267,7 @@ impl FixEngine {
             }
             let mut w = result.trim_matches('-').to_string();
             let alt_ok = |w: &str| {
-                self.skip.contains(w)
+                self.mine.skip.contains(w)
                     || self.spell.correct(w)
                     || self.lists.has_name(w)
                     || self.lists.has_name_extended(w, &line)

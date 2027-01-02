@@ -75,8 +75,14 @@ function OldCoverClean({ open, onClose, onDone }: { open: boolean; onClose: () =
     if (busy || !pick.length) return;
     setBusy(true);
     try {
-      const n = await posterApi.oldCoverTrash(pick.map((g) => g.key));
-      toast({ kind: "ok", title: `ส่งปกเดิม ${n} รูปจาก ${pick.length} เรื่องลงถังขยะแล้ว` });
+      const { sent, left } = await posterApi.oldCoverTrash(pick.map((g) => g.key));
+      if (sent) toast({ kind: "ok", title: `ส่งปกเดิม ${sent} รูปจาก ${pick.length} เรื่องลงถังขยะแล้ว` });
+      if (left)
+        toast({
+          kind: "bad",
+          title: `ส่งปกเดิมลงถังขยะไม่ได้ ${left} รูป`,
+          detail: "รูปยังอยู่และยังอยู่ในรายการ โปรแกรมอื่นอาจเปิดรูปอยู่ ลองใหม่อีกครั้ง",
+        });
       onDone();
       onClose();
     } catch (e) {

@@ -614,7 +614,7 @@ fn a_library_held_at_start_is_never_lost() {
     let all = std::fs::read_dir(t.path()).unwrap().flatten();
     let stars: Vec<u8> = all
         .filter_map(|e| read_library(&e.path()))
-        .map(|l| l.movies[0].rating)
+        .filter_map(|l| l.movies.first().map(|m| m.rating))
         .collect();
     assert!(stars.contains(&5), "{stars:?}");
     // ปล่อยทันในสองวินาที ไม่ต้องใช้ชุดสำรองเลย

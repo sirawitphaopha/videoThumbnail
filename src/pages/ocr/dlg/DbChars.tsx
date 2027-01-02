@@ -7,7 +7,24 @@ import { GlyphView } from "./DbGlyph";
 
 /** ช่องตั้งชื่อฐาน คำถามก่อนลบ หรือแถวปุ่มของฐาน */
 function DbAsk({ pg }: { pg: DbDialogPg }) {
-  const { ask, nameBox, setAsk, submitName, name, kind, db, delDb, tbtn, why, fileWhy, setHist, setTrain, opt } = pg;
+  const {
+    ask,
+    nameBox,
+    setAsk,
+    submitName,
+    name,
+    kind,
+    db,
+    delDb,
+    tbtn,
+    why,
+    fileWhy,
+    setHist,
+    setTrain,
+    opt,
+    optStop,
+    stopOptimize,
+  } = pg;
   return (
     <>
       {ask && (ask.kind === "new" || ask.kind === "rename") ? (
@@ -74,6 +91,13 @@ function DbAsk({ pg }: { pg: DbDialogPg }) {
               () => setAsk({ kind: "optimize" }),
               why ?? (opt ? "กำลังย่อฐาน" : !db?.total ? "ฐานนี้ยังไม่มีตัวอักษร" : undefined),
               "optimize",
+            )}
+          {opt &&
+            tbtn(
+              optStop ? "กำลังหยุด…" : "หยุดย่อฐาน",
+              stopOptimize,
+              optStop ? "รอภาพที่วาดอยู่จบก่อน แล้วจะหยุดเอง ฐานไม่เปลี่ยน" : undefined,
+              "optimize-stop",
             )}
         </div>
       )}

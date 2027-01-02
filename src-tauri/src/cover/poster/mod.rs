@@ -226,6 +226,7 @@ use apply_cover::{ApplyJob, replace_cover};
 mod apply_new;
 mod attached;
 mod precheck;
+mod propedit;
 pub(crate) use precheck::{mp4_refusal, new_target, takes_cover, target_problem};
 /// แผนแก้ไฟล์แนบ (AUDIT-2026-12-12 ข้อ 81) กับปกเดิมที่เก็บไว้ (ข้อ 77)
 mod cover_plan;

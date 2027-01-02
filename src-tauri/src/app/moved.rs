@@ -113,6 +113,7 @@ pub fn file_edited(app: &AppHandle, path: &Path) {
     queue::edited(app, path);
     auto::edited(app, path);
     let place = path.to_string_lossy().to_string();
+    scene::edited(app, &place);
     let here = [(place.clone(), place)];
     intro::followed(app, &here);
     compare::cmds::followed(app, &here);

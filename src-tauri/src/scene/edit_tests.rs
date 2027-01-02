@@ -171,6 +171,7 @@ fn scenes_follow_a_file_the_program_renamed_or_wrapped() {
             pair("D:\\a.mkv", "D:\\ใหม่.mkv"),
         ],
         str::to_string,
+        |_| None,
     );
     let paths: Vec<_> = all.iter().map(|s| s.file.path.as_str()).collect();
     assert_eq!(paths, ["D:\\ใหม่.mkv", "D:\\b.mp4"]);
@@ -185,6 +186,7 @@ fn cut_files_follow_a_rename_and_leave_with_the_bin() {
         &mut all,
         &[("d:/คลิป/1.MKV".into(), "D:\\คลิป\\ใหม่.mkv".into())],
         str::to_string,
+        |_| None,
     );
     let paths =
         |all: &[Scene]| -> Vec<String> { all[0].files.iter().map(|f| f.path.clone()).collect() };
@@ -206,4 +208,26 @@ fn undoing_a_removal_remembers_the_film() {
     let mut all = vec![];
     restore(&mut all, vec![back]);
     assert_eq!(all[0].movie.as_deref(), Some("เลข"));
+}
+
+/// ใส่โปสเตอร์ให้คลิปหรือห่อหนังใหม่ ขนาดที่จดไว้ตามไป ไฟล์อื่นไม่โดน (AUDIT รอบ 3 ข้อ 82 · BUGS ข้อ 1533)
+#[test]
+fn sizes_follow_a_file_the_program_changed() {
+    let mut s = filled();
+    s.file.path = "D:\\หนัง.mp4".into();
+    s.files = vec![
+        cut_file("D:\\คลิป\\1.mkv", 10),
+        cut_file("D:\\คลิป\\2.mkv", 20),
+    ];
+    let mut all = vec![s];
+    resized(&mut all, "d:\\คลิป\\1.MKV", 15);
+    let bytes = |all: &[Scene]| all[0].files.iter().map(|f| f.bytes).collect::<Vec<_>>();
+    assert_eq!(bytes(&all), [15, 20]);
+    let wrapped = [("D:\\หนัง.mp4".to_string(), "D:\\หนัง.mkv".to_string())];
+    moved(&mut all, &wrapped, |_| "เลขใหม่".into(), |_| Some(640));
+    assert_eq!((all[0].file.size, bytes(&all)), (640, vec![15, 20]));
+    // ไดรฟ์หลุดพอดี อ่านขนาดไม่ได้คงของเดิม
+    let back = [("D:\\หนัง.mkv".to_string(), "D:\\ก.mkv".to_string())];
+    moved(&mut all, &back, |_| "เลขใหม่".into(), |_| None);
+    assert_eq!(all[0].file.size, 640);
 }

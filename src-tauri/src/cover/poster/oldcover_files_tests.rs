@@ -82,15 +82,64 @@ fn same_picture_as_the_new_one_is_not_kept() {
 #[test]
 fn over_the_limit_drops_the_oldest_picture_file_too() {
     let l = lab(1);
-    attach(&l.movie, "cover.jpg", "image/jpeg", &jpg(40, 60, [1, 2, 3]));
-    attach(
-        &l.movie,
-        "cover_land.jpg",
-        "image/jpeg",
-        &jpg(60, 40, [9, 9, 9]),
+    let (tall, wide, later) = (
+        jpg(40, 60, [1, 2, 3]),
+        jpg(60, 40, [9, 9, 9]),
+        jpg(40, 60, [200, 0, 0]),
     );
+    attach(&l.movie, "cover.jpg", "image/jpeg", &tall);
+    attach(&l.movie, "cover_land.jpg", "image/jpeg", &wide);
     assert_eq!(l.keep(""), Ok(2));
-    assert_eq!((l.list().len(), l.images()), (1, 1));
+    let shas = |l: &Lab| l.list().into_iter().map(|x| x.sha).collect::<Vec<_>>();
+    assert_eq!(shas(&l), [sha(&tall), sha(&wide)], "สองรูปของรอบเดียวกันอยู่ครบ");
+    // นาฬิกาเครื่องถอยหลัง รูปที่เก็บรอบก่อนมีเวลาใหม่กว่า รูปที่เพิ่งเก็บยังต้องอยู่
+    let mut list = l.list();
+    list.iter_mut().for_each(|x| x.at += 1_000_000);
+    save(&l.at.root, &list).unwrap();
+    let other = lab(1);
+    fs::copy(&other.movie, &l.movie).unwrap();
+    attach(&l.movie, "cover.jpg", "image/jpeg", &later);
+    assert_eq!(l.keep(""), Ok(1));
+    assert_eq!(shas(&l), [sha(&later)]);
+    assert_eq!(l.images(), 1);
+}
+
+/// รูปแรกดึงได้ รูปที่สองดึงไม่ได้ ต้องไม่มีรูปค้างที่ไม่มีใครรู้จัก (AUDIT รอบ 1 ข้อ 92 · BUGS ข้อ 1533)
+#[test]
+fn a_failure_halfway_leaves_no_orphan_picture() {
+    let l = lab(10);
+    attach(&l.movie, "cover.jpg", "image/jpeg", &jpg(40, 60, [1, 2, 3]));
+    let mut atts = mkv_attachments(&l.d.tools, &l.movie).unwrap();
+    atts.push(("cover_land.jpg".into(), "image/jpeg".into(), 99));
+    let ids: Vec<u64> = atts.iter().map(|a| a.2).collect();
+    let r = keep_files(&l.at, &l.d.tools, &l.movie, &atts, &ids, "");
+    assert!(r.is_err());
+    assert_eq!((l.list().len(), l.images()), (0, 0));
+}
+
+/// ส่งลงถังขยะไม่ได้รูปหนึ่ง รูปนั้นต้องยังอยู่ในรายการ และบอกจำนวนที่ค้าง
+#[test]
+fn a_picture_that_cannot_be_binned_stays_listed() {
+    let l = lab(10);
+    for (name, shade) in [("cover.jpg", 1), ("cover_land.jpg", 90)] {
+        attach(&l.movie, name, "image/jpeg", &jpg(40, 60, [shade, 2, 3]));
+    }
+    l.keep("").unwrap();
+    let stuck = l.list()[0].file.clone();
+    let keys = [group_key(&l.list()[0])].into();
+    let trash = |p: &Path| {
+        if p.ends_with(&stuck) {
+            return Err("ถูกจับอยู่".to_string());
+        }
+        fs::remove_file(p).map_err(|e| e.to_string())
+    };
+    assert_eq!(
+        bin(&l.at.root, &keys, &trash),
+        Ok(Binned { sent: 1, left: 1 })
+    );
+    let left: Vec<String> = l.list().into_iter().map(|x| x.file).collect();
+    assert_eq!(left, [stuck]);
+    assert_eq!(l.images(), 1);
 }
 
 #[test]

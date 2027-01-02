@@ -79,7 +79,7 @@ fn exact_and_scaled_match() {
         bg: vec![],
         ..Default::default()
     };
-    db.add(bar);
+    db.add(bar).unwrap();
     let img = RgbaImage::from_pixel(10, 20, Rgba([255, 255, 255, 255]));
     assert_eq!(
         db.match_single(
@@ -147,4 +147,24 @@ fn se_latin_db_roundtrip() {
     assert_eq!(back.chars, db.chars);
     assert_eq!(back.expanded, db.expanded);
     let _ = std::fs::remove_file(&tmp);
+}
+
+/// ตัวที่ไฟล์เก็บไม่ได้ต้องบอกตอนสอน ไม่ใช่หายตอนเปิดใหม่ · ตัวใหญ่สุดที่เก็บได้ต้องกลับมาครบ (AUDIT รอบ 2 ข้อ 61 · BUGS ข้อ 1533)
+#[test]
+fn what_is_added_is_there_after_reopening() {
+    let dir = crate::app::testkit::TempDir::new("nocr-large");
+    let file = dir.path().join("ใหญ่.nocr");
+    let mut db = NOcrDb::empty(&file);
+    let of = |width, height| NChar {
+        text: "ก".into(),
+        width,
+        height,
+        ..NChar::default()
+    };
+    db.add(of(1920, 1080)).unwrap();
+    for (w, h) in [(1921, 100), (100, 1081)] {
+        assert!(db.add(of(w, h)).unwrap_err().contains("ยังไม่ได้จำ"));
+    }
+    db.save().unwrap();
+    assert_eq!((db.total(), NOcrDb::load(&file).unwrap().total()), (1, 1));
 }

@@ -32,6 +32,18 @@ pub fn r18_checked(text: &str, movie_id: &str, code: &str) -> Result<JavMeta, St
     Ok(parse_r18dev_value(&v, movie_id, code))
 }
 
+/// คนเดียวกันในเรื่องเดียวไหม · เลข DMM ตัดสินก่อน แล้วคันจิ เหลือแค่ชื่อโรมันค่อยใช้ชื่อโรมัน
+/// เดิมดูชื่อโรมันอย่างเดียว สองคนที่อ่านเหมือนกันเหลือคนเดียว (AUDIT รอบ 1 ข้อ 103 · BUGS ข้อ 1533)
+fn same_person(a: &Actress, b: &Actress) -> bool {
+    if a.dmm_id > 0 && b.dmm_id > 0 {
+        return a.dmm_id == b.dmm_id;
+    }
+    if !a.kanji.is_empty() && !b.kanji.is_empty() {
+        return a.kanji == b.kanji;
+    }
+    a.name == b.name
+}
+
 /// ใช้ในเทส ตัวโปรแกรมเรียก r18_checked ที่อ่าน JSON ครั้งเดียว (BUGS ข้อ 558)
 #[cfg(test)]
 pub fn parse_r18dev_json(
@@ -138,21 +150,19 @@ fn parse_r18dev_value(v: &Value, movie_id: &str, fallback_code: &str) -> JavMeta
             };
             // รูปนักแสดงของ r18.dev เป็นชื่อไฟล์ใต้ pics.dmm.co.jp/mono/actjpgs/ หรือลิงก์เต็ม (AUDIT-2026-12-12 ข้อ 70)
             let thumb = r18_thumb(&jstr(a, "image_url"));
-            // ชื่อซ้ำไม่เพิ่ม (Gemini ชี้ BUGS ข้อ 558)
-            if !name.is_empty() && !actresses.iter().any(|x: &Actress| x.name == name) {
-                // เก็บคำอ่าน (name_kana) กับเลขนักแสดง DMM ด้วย เดิมทิ้งทั้งคู่ (BUGS ข้อ 966)
-                let kana = jstr(a, "name_kana");
-                let dmm_id = a.get("id").and_then(Value::as_u64).unwrap_or(0);
-                actresses.push(Actress {
-                    name,
-                    romaji,
-                    kanji,
-                    aliases: vec![],
-                    thumb,
-                    kana,
-                    dmm_id,
-                    ..Default::default()
-                });
+            // เก็บคำอ่าน (name_kana) กับเลขนักแสดง DMM ด้วย เดิมทิ้งทั้งคู่ (BUGS ข้อ 966)
+            let one = Actress {
+                name,
+                romaji,
+                kanji,
+                thumb,
+                kana: jstr(a, "name_kana"),
+                dmm_id: a.get("id").and_then(Value::as_u64).unwrap_or(0),
+                ..Default::default()
+            };
+            // คนเดิมซ้ำไม่เพิ่ม (Gemini ชี้ BUGS ข้อ 558)
+            if !one.name.is_empty() && !actresses.iter().any(|x| same_person(x, &one)) {
+                actresses.push(one);
             }
         }
     }

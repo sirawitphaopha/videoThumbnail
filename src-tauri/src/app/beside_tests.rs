@@ -41,13 +41,14 @@ fn everything_beside_the_film_follows() {
         "ก.th.srt",
         "ก.nfo",
         "ก.nfo.bak",
+        "ก.nfo.1798875167192.bak",
         "ก-poster.jpg",
         "ก-poster-2.png",
         "กข.srt",
         "อื่น.srt",
     ]);
     let done = rename(&t, "ก.mkv", "ใหม่.mkv");
-    assert_eq!((done.moved.len(), done.left.len()), (5, 0), "{done:?}");
+    assert_eq!((done.moved.len(), done.left.len()), (6, 0), "{done:?}");
     assert_eq!(
         names(&t),
         [
@@ -57,6 +58,7 @@ fn everything_beside_the_film_follows() {
             "ใหม่-poster.jpg",
             "ใหม่.mkv",
             "ใหม่.nfo",
+            "ใหม่.nfo.1798875167192.bak",
             "ใหม่.nfo.bak",
             "ใหม่.th.srt",
         ]

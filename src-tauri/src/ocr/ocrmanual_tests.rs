@@ -275,3 +275,64 @@ fn fonts_without_thai_are_left_out_of_thai_training() {
     assert_eq!(used, ["Tahoma", "ไม่มีฟอนต์นี้"]);
     assert_eq!(left, ["Consolas"]);
 }
+
+/// ฟอนต์หนึ่งล้ม ผลของฟอนต์อื่นต้องอยู่และบอกชื่อที่ล้มครั้งเดียว · ล้มหมดเป็นข้อผิดพลาด · กดหยุดแล้วไม่เริ่มฟอนต์ถัดไป (AUDIT รอบ 2 ข้อ 60 · BUGS ข้อ 1533)
+#[test]
+fn one_bad_font_does_not_throw_the_others_away() {
+    let steps = |names: &[&str]| {
+        names
+            .iter()
+            .map(|n| (n.to_string(), ()))
+            .collect::<Vec<_>>()
+    };
+    let one = |font: &str, (): (), _: &Tally| match font {
+        "เสีย" => Err("วาดไม่ได้".to_string()),
+        _ => Ok((10, 1)),
+    };
+    let got = each_font(steps(&["ก", "เสีย", "ข", "เสีย"]), &|| false, one).unwrap();
+    let bad = FontFail {
+        font: "เสีย".into(),
+        why: "วาดไม่ได้".into(),
+    };
+    let want = Tally {
+        learned: 20,
+        skipped: 2,
+        failed: vec![bad],
+    };
+    assert_eq!(got, want);
+    let all_bad = each_font(steps(&["เสีย"]), &|| false, one).unwrap_err();
+    assert!(all_bad.contains("เสีย") && all_bad.contains("วาดไม่ได้"));
+    let ran = std::cell::Cell::new(0);
+    let count = |_: &str, (): (), _: &Tally| {
+        ran.set(ran.get() + 1);
+        Ok((1, 0))
+    };
+    each_font(steps(&["ก", "ข", "ค"]), &|| ran.get() == 2, count).unwrap();
+    assert_eq!(ran.get(), 2);
+}
+
+/// กดหยุดตอนย่อฐานกำลังวาดตัวเทียบ ฐานเดิมไม่เปลี่ยน และไม่มีไฟล์สำรองค้าง
+#[test]
+fn stopping_an_optimize_leaves_no_backup() {
+    // ไม่มีเครื่องมือให้เรียก ถ้ายังไปวาดต่อจะได้ข้อผิดพลาดอื่นแทนคำว่าหยุด
+    let d = Dirs {
+        tools: std::env::temp_dir().join("movie-shelf-no-tools"),
+        ..dirs("opt-stop")
+    };
+    let mut db = crate::ocr::nocr::NOcrDb::empty(&d.user.join("nocr").join("หยุด.nocr"));
+    ensure_parent(&db.file).unwrap();
+    let one = crate::ocr::nocr::NChar {
+        text: "ก".into(),
+        width: 10,
+        height: 10,
+        ..Default::default()
+    };
+    db.add(one).unwrap();
+    db.save().unwrap();
+    let was = std::fs::read(&db.file).unwrap();
+    let why = optimize_until(&d, "หยุด", 0, &|| true, &|_, _| {}).unwrap_err();
+    assert!(why.contains("หยุด"), "{why}");
+    assert_eq!(std::fs::read(&db.file).unwrap(), was);
+    let files = std::fs::read_dir(db.file.parent().unwrap()).unwrap();
+    assert_eq!(files.count(), 1);
+}

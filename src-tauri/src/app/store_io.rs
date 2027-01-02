@@ -30,6 +30,21 @@ pub fn write_atomic(path: &Path, bytes: &[u8], backup_current: bool) -> std::io:
     fs::rename(&tmp, path)
 }
 
+/// ค่าตั้งที่จะเขียน พร้อมช่องในไฟล์เดิมที่รุ่นนี้ไม่รู้จัก · เดิมถอยมาเปิดรุ่นเก่าครั้งเดียว ค่าตั้งของรุ่นใหม่หาย (BUGS ข้อ 1533)
+pub(super) fn with_unknown(path: &Path, s: &Settings) -> serde_json::Result<Vec<u8>> {
+    let mut all = serde_json::to_value(s)?;
+    if let (Value::Object(all), Some(Value::Object(old))) = (&mut all, held::json(path).good()) {
+        let known = all.len();
+        for (key, value) in old {
+            all.entry(key).or_insert(value);
+        }
+        if all.len() == known {
+            return serde_json::to_vec_pretty(s);
+        }
+    }
+    serde_json::to_vec_pretty(&all)
+}
+
 pub(super) fn read_settings(path: &Path) -> Option<Settings> {
     let bytes = held::bytes(path).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;

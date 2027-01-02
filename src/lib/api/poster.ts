@@ -164,7 +164,8 @@ export const posterApi = {
   /** ปกเดิมแยกตามเรื่อง สถานะไฟล์หนัง lib offline missing (BUGS ข้อ 601.5.1) */
   oldCoverGroups: () => call<OldCoverGroup[]>("poster_old_cover_groups"),
   /** ส่งปกเดิมของเรื่องที่เลือกลงถังขยะ คืนจำนวนรูป */
-  oldCoverTrash: (keys: string[]) => call<number>("poster_old_cover_trash", { keys }),
+  /** left ส่งไม่ได้ ยังอยู่ในรายการ */
+  oldCoverTrash: (keys: string[]) => call<{ sent: number; left: number }>("poster_old_cover_trash", { keys }),
   /** ภาพรวมสำเนาคลังหนัง หน้าตั้งค่า (BUGS ข้อ 485.4) · newest oldest วินาที unix · file สำเนาใหม่สุด */
   librarySnapshots: () =>
     call<{ count: number; newest: number | null; oldest: number | null; bytes: number; file: string | null }>(

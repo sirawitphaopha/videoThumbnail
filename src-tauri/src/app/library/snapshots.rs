@@ -15,6 +15,8 @@ const DAY: i64 = 86_400;
 const KEEP_ALL: i64 = 48 * HOUR;
 /// ค่าตั้งต้น เก็บวันละหนึ่งสำเนาย้อนหลังถึงช่วงนี้
 const KEEP_DAILY: i64 = 30 * DAY;
+/// สำเนาใหม่สุดเท่านี้ไฟล์เก็บไว้เสมอไม่ว่าเก่าแค่ไหน · เดิมไม่ได้เปิดโปรแกรมเกินเดือนหรือนาฬิกาเครื่องเพี้ยน บันทึกครั้งเดียวสำเนาหายเกือบหมด (BUGS ข้อ 1533)
+const KEEP_LEAST: usize = 5;
 /// ค่าที่ใช้จริง ตั้งจากหน้าตั้งค่า โฟลเดอร์หนัง (BUGS ข้อ 487.2) ตอนเปิดโปรแกรมกับทุกครั้งที่เปลี่ยนค่าตั้ง
 static KEEP_HOURS: std::sync::atomic::AtomicI64 =
     std::sync::atomic::AtomicI64::new(KEEP_ALL / HOUR);
@@ -41,8 +43,10 @@ pub(crate) fn time_of(name: &str) -> Option<i64> {
 }
 
 /// ควรทำสำเนาใหม่ไหม · ไม่มีสำเนาเลย หรือสำเนาล่าสุดเก่ากว่าหนึ่งชั่วโมง
+/// สำเนาเวลาอนาคตมาจากตอนนาฬิกาเครื่องเพี้ยน ไม่นับ เดิมไม่ทำสำเนาใหม่จนถึงเวลานั้น
 pub(crate) fn due(times: &[i64], now: i64) -> bool {
-    times.iter().max().is_none_or(|t| now - t >= HOUR)
+    let past = times.iter().filter(|t| **t <= now);
+    past.max().is_none_or(|t| now - t >= HOUR)
 }
 
 /// สำเนาที่ต้องลบตามค่าตั้งตอนนี้
@@ -54,7 +58,7 @@ pub(crate) fn prune(times: &[i64], now: i64) -> Vec<i64> {
     prune_with(times, now, h * HOUR, d * DAY)
 }
 
-/// สำเนาที่ต้องลบ · ในช่วง keep_all เก็บทั้งหมด (ตั้งต้น 48 ชั่วโมง) · เก่ากว่านั้นถึง keep_daily เก็บไฟล์ใหม่สุดของแต่ละวัน (ตั้งต้น 30 วัน) · เก่ากว่านั้นลบ
+/// สำเนาที่ต้องลบ · ในช่วง keep_all เก็บทั้งหมด (ตั้งต้น 48 ชั่วโมง) · เก่ากว่านั้นถึง keep_daily เก็บไฟล์ใหม่สุดของแต่ละวัน (ตั้งต้น 30 วัน) · เก่ากว่านั้นลบ · ใหม่สุด KEEP_LEAST ไฟล์ไม่ลบ
 pub(crate) fn prune_with(times: &[i64], now: i64, keep_all: i64, keep_daily: i64) -> Vec<i64> {
     let keep_daily = keep_daily.max(keep_all);
     let mut sorted = times.to_vec();
@@ -62,6 +66,7 @@ pub(crate) fn prune_with(times: &[i64], now: i64, keep_all: i64, keep_daily: i64
     let mut seen_days = std::collections::HashSet::new();
     sorted
         .into_iter()
+        .skip(KEEP_LEAST)
         .filter(|&t| {
             let age = now - t;
             if age < keep_all {
@@ -99,22 +104,21 @@ pub(crate) fn after_save(path: &Path, prev_ok: bool, now: i64) {
     if !due(&times, now) || !bak.exists() {
         return;
     }
-    if fs::create_dir_all(&dir).is_err() {
-        return;
-    }
-    if fs::copy(&bak, dir.join(name_at(now))).is_err() {
-        return;
+    let made = fs::create_dir_all(&dir).and_then(|()| fs::copy(&bak, dir.join(name_at(now))));
+    if let Err(e) = made {
+        return crate::app::actlog::note("ทำสำเนาคลังหนังไม่ได้", &e.to_string());
     }
     for t in prune(&times, now) {
         let _ = fs::remove_file(dir.join(name_at(t)));
     }
 }
 
-/// สำเนาที่อ่านได้ใหม่สุด เรียงจากใหม่ไปเก่า ให้ตัวอ่านคลังลองทีละไฟล์
+/// สำเนาเรียงจากใหม่ไปเก่า ให้ตัวอ่านคลังลองทีละไฟล์ · เวลาอนาคตเชื่อไม่ได้ว่าใหม่จริง ไว้ท้ายสุด
 pub(crate) fn newest_first(path: &Path) -> Vec<PathBuf> {
     let dir = dir_of(path);
+    let now = super::now();
     let mut times = times_in(&dir);
-    times.sort_unstable_by(|a, b| b.cmp(a));
+    times.sort_unstable_by_key(|t| (*t > now, std::cmp::Reverse(*t)));
     times.into_iter().map(|t| dir.join(name_at(t))).collect()
 }
 

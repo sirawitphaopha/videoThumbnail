@@ -83,6 +83,9 @@ export function TrainFonts({ pg }: { pg: TrainDialogPg }) {
           <CardIcon kind="ok" />
           <Phr>{`${done.stopped ? "หยุดแล้ว " : ""}บันทึกฐาน ${done.name} แล้ว เพิ่ม ${done.learned} ตัว ข้าม ${done.skipped} ตัว ฐานมี ${done.total} รูปแบบ`}</Phr>
           {done.noThai.length > 0 && <Phr>{`ไม่ได้ใช้ ${done.noThai.join(" ")} เพราะฟอนต์นี้ไม่มีอักษรไทย`}</Phr>}
+          {done.failed.map((f) => (
+            <Phr key={f.font}>{`ฝึก ${f.font} ไม่สำเร็จ ${f.why}`}</Phr>
+          ))}
         </div>
       )}
       {err && (

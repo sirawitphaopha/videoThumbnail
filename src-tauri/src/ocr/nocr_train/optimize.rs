@@ -65,13 +65,18 @@ pub fn free_backup_name(file: &Path) -> std::path::PathBuf {
     p
 }
 
+/// ภาพตัวตรวจ กับชื่อฟอนต์ที่ใช้วาด
+type Drawn = (Vec<Glyph>, Vec<String>);
+
 /// วาดตัวตรวจทุกตัว (ชุดตั้งต้นกับข้อความตัวเดียวทุกตัวในฐาน) ทุกฟอนต์ ทุกขนาด สามแบบตัว · ตาม RenderGlyphs
+/// กดหยุดคืน None · แปดฟอนต์วาดราว 72 รอบ เดิมหยุดไม่ได้ (BUGS ข้อ 1533)
 pub fn validation_glyphs(
     tools: &Path,
     work: &Path,
     db: &NOcrDb,
     o: &OptimizeOpts,
-) -> Result<(Vec<Glyph>, Vec<String>), String> {
+    stop: &dyn Fn() -> bool,
+) -> Result<Option<Drawn>, String> {
     let fonts = installed_fonts(&o.fonts);
     let mut texts: Vec<String> = vec![];
     for t in DEFAULT_CHARS
@@ -91,6 +96,9 @@ pub fn validation_glyphs(
     for f in &fonts {
         for &s in &o.sizes {
             for (bold, italic) in [(false, false), (true, false), (false, true)] {
+                if stop() {
+                    return Ok(None);
+                }
                 for (t, r) in texts.iter().zip(render(
                     tools,
                     work,
@@ -118,7 +126,7 @@ pub fn validation_glyphs(
             }
         }
     }
-    Ok((out, fonts))
+    Ok(Some((out, fonts)))
 }
 
 /// ตัดเส้นของทุกตัว (ไม่รวมตัวขยายจับ) ที่ไม่ได้ช่วยแยกตัวนั้นจากตัวคล้าย · แบ่งงานหลายเธรด กดหยุดคืน None ฐานไม่เปลี่ยน

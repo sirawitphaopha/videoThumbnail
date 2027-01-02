@@ -245,25 +245,9 @@ pub fn poster_old_cover_groups(app: AppHandle) -> Result<Vec<OldCoverGroup>, Str
     Ok(out.into_iter().map(|x| x.1).collect())
 }
 
-/// ส่งปกเดิมของเรื่องที่เลือกลงถังขยะ · บันทึกรายการก่อน แล้วค่อยย้ายรูป บันทึกไม่ได้ไม่แตะรูป · คืนจำนวนรูปที่ย้ายลงถังขยะ
+/// ส่งปกเดิมของเรื่องที่เลือกลงถังขยะ
 #[tauri::command(async)]
-pub fn poster_old_cover_trash(app: AppHandle, keys: Vec<String>) -> Result<usize, String> {
-    let root = root(&app)?;
-    let _one = LIST.lock_or_recover();
-    let list = load_strict(&root)?;
-    let keys: std::collections::HashSet<String> = keys.into_iter().collect();
-    let (gone, keep): (Vec<OldCover>, Vec<OldCover>) =
-        list.into_iter().partition(|x| keys.contains(&group_key(x)));
-    if gone.is_empty() {
-        return Ok(0);
-    }
-    save(&root, &keep)?;
-    let mut n = 0;
-    for x in gone {
-        let f = root.join(&x.file);
-        if f.exists() && crate::app::trash::to_trash(&f).is_ok() {
-            n += 1;
-        }
-    }
-    Ok(n)
+pub fn poster_old_cover_trash(app: AppHandle, keys: Vec<String>) -> Result<Binned, String> {
+    let keys = keys.into_iter().collect();
+    bin(&root(&app)?, &keys, &crate::app::trash::to_trash)
 }

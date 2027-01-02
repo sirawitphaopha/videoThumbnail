@@ -147,3 +147,15 @@ fn nfo_export_over_jellyfin_file() {
     assert_eq!(out.matches("<runtime>").count(), 1, "ความยาวไม่ซ้ำ");
     assert!(parse_nfo(&out, "m").is_ok(), "ไฟล์ที่รวมแล้วยังอ่านกลับได้");
 }
+
+/// ชื่อโรมันที่มีขีดบนสระไม่ไปอยู่ช่องคันจิ (AUDIT รอบ 1 ข้อ 113 · BUGS ข้อ 1533)
+#[test]
+fn a_roman_name_with_a_macron_is_roman() {
+    let xml = "<movie><actor><name>Satō Rena</name><altname>佐藤れな</altname></actor></movie>";
+    let film = parse_nfo(xml, "m").unwrap();
+    let a = &film.actresses[0];
+    assert_eq!(
+        (a.romaji.as_str(), a.kanji.as_str()),
+        ("Satō Rena", "佐藤れな")
+    );
+}

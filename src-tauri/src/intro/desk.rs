@@ -35,6 +35,8 @@ pub trait World: Send + Sync + 'static {
     fn snap(&self, film: &Path, at: f64) -> f64;
     /// หนังยาวกี่วินาที ไม่มีคืออ่านไม่ได้
     fn length(&self, film: &Path) -> Option<f64>;
+    /// ลายเสียงกลางเรื่อง ไม่มีคืออ่านไม่ได้ (voice.rs)
+    fn voice(&self, film: &Path, long: f64) -> Option<Vec<String>>;
     /// ไฟล์เปิดได้ตอนนี้ไหม
     fn here(&self, film: &Path) -> bool;
     /// เรื่องนี้หาเสร็จหรือหาไม่ได้แล้ว
@@ -149,10 +151,12 @@ impl Desk {
         }
         let by = By::Hand;
         let long = self.world.length(film);
+        let voice = long.and_then(|long| self.world.voice(film, long));
         self.change(film, |kept| {
             *slot(kept, side) = Some(Song { span, by });
             // อ่านความยาวไม่ได้ ใช้ที่รู้จากครั้งก่อน ไม่ล้างเป็นไม่รู้
             kept.long = long.unwrap_or(kept.long);
+            kept.voice = voice.unwrap_or_default();
         })
     }
 
@@ -169,7 +173,8 @@ impl Desk {
 
     fn kept(&self, film: &Path) -> Result<Kept, String> {
         let long = || self.world.length(film);
-        self.shelf.get(film, &self.world.stamp(film), long)
+        let voice = || self.world.voice(film, long()?);
+        self.shelf.get(film, &self.world.stamp(film), long, voice)
     }
 
     fn change(&self, film: &Path, change: impl FnOnce(&mut Kept)) -> Result<(), String> {

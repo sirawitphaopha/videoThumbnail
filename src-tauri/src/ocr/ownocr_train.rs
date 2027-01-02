@@ -21,6 +21,7 @@ pub struct FontSpec<'a> {
 }
 
 /// สอนหนึ่งก้อน (หรือหลายก้อนเป็นกลุ่มเดียวเมื่อ group มีหลายตัว) ข้อความว่างคือก้อนที่ให้ข้ามตอนอ่าน (จุดของ i ที่สอนแยก)
+/// None คือสร้างภาพของตัวนี้ไม่ได้ · Err คือฐานไม่รับ
 /// pieces กับลำดับมาจาก ReadOut::Teach · top ของชิ้นคือตำแหน่งที่เก็บในฐานอยู่แล้ว
 pub fn teach(
     db: &mut NOcrDb,
@@ -30,7 +31,7 @@ pub fn teach(
     italic: bool,
     lg: LineGen,
     rng: &mut Rng,
-) -> Option<()> {
+) -> Option<Result<(), String>> {
     let LineGen { lines, algo } = lg;
     let ps: Vec<&Piece> = group
         .iter()
@@ -70,8 +71,7 @@ pub fn teach(
         ..Default::default()
     };
     generate(lines, false, &mut c, &bmp, algo, rng);
-    db.add(c);
-    Some(())
+    Some(db.add(c))
 }
 
 // ---------------------------------------------------------------- ฝึกจากฟอนต์
@@ -187,7 +187,9 @@ pub fn train_font(
                 };
                 generate(lines, false, &mut c, &b.bmp, algo, rng);
                 made.push((t.clone(), b.bmp.clone()));
-                db.add(c);
+                if db.add(c).is_err() {
+                    continue;
+                }
             } else {
                 // ตัวที่มีหลายก้อน (ะ ญ ฐ ที่หางแยก) สอนเป็นกลุ่ม
                 if match_group(db, &l, &parts, 25).is_some_and(|m| m.text == t) {
@@ -204,7 +206,9 @@ pub fn train_font(
                     ..Default::default()
                 };
                 generate(lines + 20, false, &mut c, &bmp, algo, rng);
-                db.add(c);
+                if db.add(c).is_err() {
+                    continue;
+                }
             }
             learned += 1;
         }

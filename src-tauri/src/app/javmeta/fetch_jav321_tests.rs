@@ -80,3 +80,13 @@ fn jav321_keeps_dmm_id() {
     let ids: Vec<u64> = m.actresses.iter().map(|a| a.dmm_id).collect();
     assert_eq!(ids, vec![1, 2]);
 }
+
+/// หนังที่ชื่อเรื่องเป็นชื่อนักแสดงล้วนต้องมีชื่อเรื่อง · ชื่อที่เว็บต่อท้ายยังตัด (AUDIT รอบ 1 ข้อ 103 · BUGS ข้อ 1533)
+#[test]
+fn a_title_that_is_only_a_name_is_not_emptied() {
+    use super::super::fetch_extra::strip_names;
+    let names = ["見本花".to_string(), "見本葉".to_string()];
+    assert_eq!(strip_names("見本花", &names), "見本花");
+    assert_eq!(strip_names("題名 見本花 見本葉", &names), "題名");
+    assert_eq!(strip_names("見本花 見本葉", &names), "見本花");
+}

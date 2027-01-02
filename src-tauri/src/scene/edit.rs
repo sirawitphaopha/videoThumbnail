@@ -183,7 +183,13 @@ pub fn follow(scene: &mut Scene, home: &Home) {
 /// โปรแกรมเปลี่ยนชื่อหรือห่อไฟล์ใหม่เอง คู่ละ (ที่เดิม ที่ใหม่) ตามลำดับที่ทำ
 /// ห่อ MP4 เป็น MKV แล้วทั้งเลขเรื่อง ชื่อ และขนาดเปลี่ยนพร้อมกัน ไม่บอกตรงนี้ฉากหลุดจากเรื่อง · ไฟล์ที่ตัดจากฉากก็ตามไปด้วย
 /// 🔴 เลขเรื่องต้องเปลี่ยนตาม id_of ด้วย คลังยังจำเลขเดิมคู่กับที่อยู่เดิม follow จะเขียนที่อยู่เดิมกลับมา
-pub fn moved(scenes: &mut [Scene], pairs: &[(String, String)], id_of: impl Fn(&str) -> String) {
+/// ขนาดจดใหม่ด้วย ห่อใหม่แล้วขนาดเปลี่ยน ฉากของหนังนอกชั้นเคยหลุด และลบคลิปลงถังขยะไม่ได้ (AUDIT รอบ 3 ข้อ 82 · BUGS ข้อ 1533)
+pub fn moved(
+    scenes: &mut [Scene],
+    pairs: &[(String, String)],
+    id_of: impl Fn(&str) -> String,
+    size_of: impl Fn(&str) -> Option<u64>,
+) {
     for (from, to) in pairs {
         let from = key(from);
         for scene in &mut *scenes {
@@ -194,6 +200,22 @@ pub fn moved(scenes: &mut [Scene], pairs: &[(String, String)], id_of: impl Fn(&s
             for cut in scene.files.iter_mut().filter(|f| key(&f.path) == from) {
                 cut.path.clone_from(to);
             }
+        }
+        if let Some(size) = size_of(to) {
+            resized(scenes, to, size);
+        }
+    }
+}
+
+/// โปรแกรมแก้ไฟล์นี้เองโดยอยู่ที่เดิม เช่นใส่โปสเตอร์ · ไฟล์เดิมแต่ขนาดใหม่
+pub fn resized(scenes: &mut [Scene], path: &str, size: u64) {
+    let place = key(path);
+    for scene in scenes {
+        if key(&scene.file.path) == place {
+            scene.file.size = size;
+        }
+        for cut in scene.files.iter_mut().filter(|f| key(&f.path) == place) {
+            cut.bytes = size;
         }
     }
 }

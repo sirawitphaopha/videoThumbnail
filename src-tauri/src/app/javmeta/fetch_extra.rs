@@ -40,12 +40,13 @@ fn anchor_texts(block: &str) -> Vec<String> {
     out
 }
 
-/// ชื่อเรื่องที่เว็บต่อชื่อนักแสดงไว้ท้าย ตัดออก
-fn strip_names(title: &str, names: &[String]) -> String {
+/// ชื่อเรื่องที่เว็บต่อชื่อนักแสดงไว้ท้าย ตัดออก · ชื่อเรื่องที่เป็นชื่อคนล้วนไม่ตัดจนว่าง (BUGS ข้อ 1533)
+pub(super) fn strip_names(title: &str, names: &[String]) -> String {
     let mut t = title.trim().to_string();
     for n in names.iter().rev() {
-        if let Some(x) = t.strip_suffix(n.as_str()) {
-            t = x.trim_end().to_string();
+        let rest = t.strip_suffix(n.as_str()).map(str::trim_end);
+        if let Some(rest) = rest.filter(|rest| !rest.is_empty()) {
+            t = rest.to_string();
         }
     }
     t

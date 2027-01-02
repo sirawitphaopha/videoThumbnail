@@ -138,3 +138,16 @@ fn v4_drops_long_vowels() {
     assert_eq!(read_one(4, &a, &p), "Oba Yui");
     assert_eq!(read_one(2, &a, &p), "Oba Yui");
 }
+
+/// สองคนใช้คันจิเดียวกันแต่อ่านต่างกัน ไม่เดาว่าเป็นใคร · อ่านเหมือนกันยังใช้ได้ (AUDIT รอบ 1 ข้อ 113 · BUGS ข้อ 1533)
+#[test]
+fn same_kanji_read_two_ways_is_not_guessed() {
+    let a = actress("川上奈々美", "", "");
+    let mut profiles = one_profile("川上奈々美", "かわかみななみ", "Kawakami Nanami");
+    let mut other = profiles["x"].clone();
+    profiles.insert("y".into(), other.clone());
+    assert!(from_profile(&a, &profiles).is_some());
+    other.roman = "Kawakami Namami".into();
+    profiles.insert("y".into(), other);
+    assert_eq!(from_profile(&a, &profiles), None);
+}

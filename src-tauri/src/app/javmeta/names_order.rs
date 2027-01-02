@@ -68,9 +68,10 @@ pub(crate) fn ordered(table: &Table, name: &str, kanji: &str) -> Option<String> 
 }
 
 /// เรียงชื่อนักแสดงทั้งรายการตามตาราง ช่องโรมัน ช่องชื่อ และคุนเร · คืน true เมื่อมีชื่อเปลี่ยน
+/// ชื่อที่ผู้ใช้แก้เองไม่แตะ เดิมกลับลำดับในคลัง ส่วนเรื่องที่ดึงใหม่กลับคืน คลังเดียวมีสองลำดับ (BUGS ข้อ 1533)
 pub(crate) fn apply(list: &mut [Actress], table: &Table) -> bool {
     let mut changed = false;
-    for a in list.iter_mut() {
+    for a in list.iter_mut().filter(|a| !a.fixed) {
         if let Some(r) = ordered(table, &a.romaji, &a.kanji) {
             a.romaji = r;
             a.kunrei = super::names_split::kunrei(&a.romaji);

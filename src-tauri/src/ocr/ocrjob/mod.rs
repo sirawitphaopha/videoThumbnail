@@ -10,7 +10,7 @@ use crate::ocr::binocr::{BinDb, BinOpts, BinReader};
 use crate::ocr::nocr::{Bmp, NChar, NLine, NOcrDb, Piece};
 use crate::ocr::nocr_lines::{Algo, Rng, generate};
 use crate::ocr::nocr_text::{LineRead, NOcrReader, ReadOpts, ReadOut};
-use crate::ocr::ocrfix::{Ctx, FixEngine, Hunspell, NoSpell, Spell};
+use crate::ocr::ocrfix::{Ctx, FixEngine, Hunspell, Mine, NoSpell, Spell};
 use crate::ocr::ocrprep::Prep;
 use crate::ocr::ocrsrc::OcrItem;
 use crate::ocr::ownocr::{OwnOpts, OwnReader};

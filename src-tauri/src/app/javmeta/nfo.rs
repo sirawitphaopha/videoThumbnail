@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::app::xml::{elements, escape};
 
+use super::names::is_latin;
 use super::{Actress, JavMeta};
 
 /// ที่อยู่ไฟล์ .nfo ข้างไฟล์หนัง เช่น E:\Adult\SSIS-001.mkv -> E:\Adult\SSIS-001.nfo
@@ -38,7 +39,7 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
                 let a = actors.entry(up).or_default();
                 if cur == "name" {
                     a.name = text.to_string();
-                    if text.is_ascii() {
+                    if is_latin(text) {
                         a.romaji = text.to_string();
                     } else {
                         a.kanji = text.to_string();
@@ -47,7 +48,7 @@ pub fn parse_nfo(xml: &str, movie_id: &str) -> Result<JavMeta, String> {
                     a.thumb = text.to_string();
                 } else if cur == "altname" {
                     // ชื่ออื่นไม่ทับชื่อหลักที่มีแล้ว เก็บเป็นชื่ออื่นแทน (Gemini ชี้ BUGS ข้อ 565)
-                    let slot = if text.is_ascii() {
+                    let slot = if is_latin(text) {
                         &mut a.romaji
                     } else {
                         &mut a.kanji
@@ -126,9 +127,6 @@ fn elem(tag: &str, val: &str) -> String {
     format!("  <{tag}>{}</{tag}>\n", escape(val.trim()))
 }
 
-/// แปลง JavMeta เป็นข้อความ XML มาตรฐาน Kodi / Jellyfin .nfo ครบช่องแบบ Javinizer
-/// (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1 · เดิมไม่มีเรื่องย่อ ความยาว คะแนน แนว รหัสอ้างอิง ปก และรูปนักแสดง Jellyfin ขึ้นไม่ครบ)
-/// ช่องที่ว่างไม่เขียน แท็กเดิมในไฟล์ชื่อเดียวกันจึงยังอยู่ (merge_nfo)
 /// ชื่อนักแสดงที่เขียนลง `<actor><name>` · ชื่อไฟล์รูปใน .actors ต้องตรงชื่อนี้ Kodi กับ Jellyfin จึงจับคู่ได้ (BUGS ข้อ 471.2)
 pub fn nfo_name(a: &Actress) -> &str {
     if !a.name.trim().is_empty() {
@@ -140,6 +138,9 @@ pub fn nfo_name(a: &Actress) -> &str {
     }
 }
 
+/// แปลง JavMeta เป็นข้อความ XML มาตรฐาน Kodi / Jellyfin .nfo ครบช่องแบบ Javinizer
+/// (AUDIT-2026-12-12 ข้อ 70 · BUGS ข้อ 464.1 · เดิมไม่มีเรื่องย่อ ความยาว คะแนน แนว รหัสอ้างอิง ปก และรูปนักแสดง Jellyfin ขึ้นไม่ครบ)
+/// ช่องที่ว่างไม่เขียน แท็กเดิมในไฟล์ชื่อเดียวกันจึงยังอยู่ (merge_nfo)
 pub fn render_nfo(m: &JavMeta) -> String {
     let mut out =
         String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<movie>\n");

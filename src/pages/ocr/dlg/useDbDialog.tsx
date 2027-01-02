@@ -29,6 +29,8 @@ function useDbBase({ open, onClose }: DbDialogProps) {
   const [hist, setHist] = useState(false);
   const [train, setTrain] = useState(false);
   const [opt, setOpt] = useState<[number, number] | null>(null);
+  /** กดหยุดย่อฐานแล้ว รอรอบที่วาดอยู่จบ */
+  const [optStop, setOptStop] = useState(false);
   const [dbList, setDbList] = useState<string[]>([]);
   useEffect(() => {
     if (open)
@@ -149,6 +151,8 @@ function useDbBase({ open, onClose }: DbDialogProps) {
     setHist,
     setTrain,
     opt,
+    optStop,
+    setOptStop,
     err,
     msg,
     canvas,
@@ -195,6 +199,8 @@ export function useDbActs(props: DbDialogProps) {
     setHist,
     setTrain,
     opt,
+    optStop,
+    setOptStop,
     err,
     msg,
     canvas,
@@ -274,6 +280,7 @@ export function useDbActs(props: DbDialogProps) {
     setErr(null);
     setMsg(null);
     setOpt([0, 0]);
+    setOptStop(false);
     try {
       const r = await ocrApi.dbOptimize(name, cfg.maxWrong);
       setMsg(
@@ -281,9 +288,16 @@ export function useDbActs(props: DbDialogProps) {
       );
       load(ch);
     } catch (e) {
-      setErr(String(e));
+      // กดหยุดเองไม่ใช่เรื่องผิดพลาด ไม่ขึ้นกล่องแดง
+      const why = String(e);
+      (why.startsWith("หยุดย่อฐาน") ? setMsg : setErr)(why);
     }
     setOpt(null);
+  };
+
+  const stopOptimize = () => {
+    setOptStop(true);
+    void ocrApi.trainCancel();
   };
 
   const fit = cur
@@ -338,6 +352,8 @@ export function useDbActs(props: DbDialogProps) {
     setTrain,
     opt,
     optimize,
+    optStop,
+    stopOptimize,
     err,
     msg,
     cur,

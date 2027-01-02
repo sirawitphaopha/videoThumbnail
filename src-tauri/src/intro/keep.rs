@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::voice;
 use crate::app::actlog;
 use crate::app::held;
 use crate::app::held::Kept as File;
@@ -41,6 +42,8 @@ pub struct Kept {
     pub stamp: String,
     /// ความยาวหนังตอนที่คนตั้งเพลงเอง วินาที · 0 คือยังไม่มีใครตั้ง
     pub long: f64,
+    /// ลายเสียงกลางเรื่องตอนที่คนตั้งเพลงเอง (voice.rs) ทั้งซีซันยาวเท่ากันได้ ความยาวอย่างเดียวบอกไม่ได้ว่าเป็นตอนไหน · ว่างคือรุ่นก่อนไม่ได้จด
+    pub voice: Vec<String>,
     /// ไม่มีคือยังไม่ได้หา
     pub op: Option<Song>,
     pub ed: Option<Song>,
@@ -107,6 +110,7 @@ impl Shelf {
         film: &Path,
         stamp: &str,
         long: impl Fn() -> Option<f64>,
+        voice: impl Fn() -> Option<Vec<String>>,
     ) -> Result<Kept, String> {
         let fresh = Kept {
             stamp: stamp.into(),
@@ -124,6 +128,12 @@ impl Shelf {
             }
             let now = long().ok_or(UNREADABLE)?;
             if (now - kept.long).abs() > SAME {
+                return Ok(fresh);
+            }
+            // สลับชื่อตอนนอกโปรแกรม ช่วงที่ตั้งเองต้องไม่ไปติดอีกตอน (AUDIT รอบ 3 ข้อ 93 · BUGS ข้อ 1533)
+            if !voice::told(&kept.voice) {
+                kept.voice.clear();
+            } else if !voice::same(&kept.voice, &voice().ok_or(UNREADABLE)?) {
                 return Ok(fresh);
             }
             kept.only_hand();
@@ -165,6 +175,8 @@ impl Shelf {
             let now = stamp(to);
             if body(&kept.stamp) != body(&now) {
                 kept.only_hand();
+                // โปรแกรมอาจเพิ่งเปลี่ยนเสียงเอง ลายเดิมใช้เทียบไม่ได้แล้ว
+                kept.voice.clear();
             }
             kept.stamp = now;
             if kept.op.is_some() || kept.ed.is_some() {

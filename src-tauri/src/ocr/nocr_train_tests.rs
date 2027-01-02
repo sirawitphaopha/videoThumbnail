@@ -136,7 +136,9 @@ fn train_from_arial_and_read_back() {
             min_lines: 20,
             ..Default::default()
         },
+        &|| false,
     )
+    .unwrap()
     .unwrap();
     let res = optimize(
         &mut db,

@@ -114,17 +114,12 @@ pub(crate) fn replace_cover(
         ));
     }
     // ขั้นนี้แก้ไฟล์ต้นฉบับตรง ๆ ไม่ตัดที่ 5 นาทีแบบเดิม (PROPEDIT_LIMIT) · โดนตัดแปลว่าไฟล์อาจถูกแก้บางส่วน บอกให้ตรวจไฟล์ (AUDIT 2026-12-12 ข้อ 38)
-    let out = run_tool_timeout(&d.tools, "mkvpropedit", &args, PROPEDIT_LIMIT)
-        .map_err(|e| fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", vec![e, PROPEDIT_CUT.into()]))?;
-    if !tool_succeeded("mkvpropedit", &out.status) {
-        // สาเหตุเป็นประโยคไทยจากตัวแปลกลาง ข้อผิดพลาดของ mkvpropedit ออกช่องปกติไม่ใช่ stderr (BUGS ข้อ 601.5 · เดิมเห็นข้อความอังกฤษ หรือว่างเมื่อโปรแกรมพัง)
-        let lines = crate::app::tools::tool_lines(&String::from_utf8_lossy(&out.stdout));
-        return Err(fail(
-            "tool",
-            "เปลี่ยนรูปแนบไม่สำเร็จ",
-            vec![crate::app::tools::explain_fail("mkvpropedit", &lines, Some(&out.status)).line()],
-        ));
-    }
+    propedit::edit(&d.tools, src, &args).map_err(|cut| {
+        if cut.touched {
+            (job.edited_but_bad)();
+        }
+        fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", cut.lines())
+    })?;
     // ตรวจ · ปกมีอันเดียว ชื่อ ชนิดถูก ดึงออกมาแล้ว hash ตรงกับรูปที่ทำ · แทร็กเท่าเดิม
     emit("กำลังตรวจไฟล์ใหม่", 80.0, None, None);
     let check = || -> Result<Counts, (String, String)> {

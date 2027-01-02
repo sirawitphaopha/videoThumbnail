@@ -35,6 +35,8 @@ pub struct LinkReply {
     pub waiting: usize,
     /// คู่ที่พักไว้รอหนังกลับขึ้นชั้น
     pub parked: usize,
+    /// อ่านของเดิมไม่ได้ตอนเปิดโปรแกรม
+    pub warning: Option<String>,
 }
 
 /// คู่ที่พักไว้เก็บได้เท่านี้ เกินแล้วตัวเก่าสุดหลุด ไฟล์คู่รอยืนยันไม่โตไม่มีที่สิ้นสุด
@@ -96,6 +98,7 @@ pub(crate) fn reply(store: &LinkStore, movies: &[Movie]) -> LinkReply {
         scope: d.scope.clone(),
         waiting,
         parked: d.parked.len(),
+        warning: store.warning.clone(),
     }
 }
 

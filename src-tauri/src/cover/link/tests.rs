@@ -1767,3 +1767,40 @@ fn covers_that_moved_with_the_film_are_still_ours() {
     assert!(apply_row(&l.env(), &stale, &row, "beside").is_err());
     assert_eq!(fs::read(&poster).unwrap(), b"mine");
 }
+
+/// ไฟล์คู่ปกที่รอยืนยันอ่านไม่ได้ ต้องบอก และของเดิมต้องอยู่ครบในอีกชื่อก่อนเขียนทับ (AUDIT รอบ 1 ข้อ 91 · BUGS ข้อ 1533)
+#[test]
+fn unreadable_pairs_are_kept_and_told() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = crate::app::testkit::TempDir::new("link-unread");
+    let path = dir.path().join("pending.json");
+    let kept = |start: &str| -> Vec<Vec<u8>> {
+        let files = fs::read_dir(dir.path()).unwrap().flatten();
+        files
+            .filter(|e| e.file_name().to_string_lossy().starts_with(start))
+            .map(|e| fs::read(e.path()).unwrap())
+            .collect()
+    };
+    assert!(LinkStore::load(path.clone()).warning.is_none(), "ยังไม่เคยใช้");
+    // เนื้อเสีย ไม่มีไฟล์สำรอง
+    fs::write(&path, "{ครึ่งไฟล์").unwrap();
+    let store = LinkStore::load(path.clone());
+    assert!(store.warning.as_ref().unwrap().contains("เริ่มใหม่"));
+    store.save().unwrap();
+    assert_eq!(kept("pending.broken-"), ["{ครึ่งไฟล์".as_bytes()]);
+    // โปรแกรมอื่นจับอยู่ตอนเปิด เนื้อดี
+    store.data.lock().unwrap().loose = vec!["D:\\รูป\\a.jpg".into()];
+    store.save().unwrap();
+    let good = fs::read(&path).unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&path)
+        .unwrap();
+    let blind = LinkStore::load(path.clone());
+    assert!(blind.warning.is_some());
+    assert!(blind.save().is_err(), "ยังถูกจับอยู่ ไม่เขียนทับ");
+    drop(held);
+    blind.save().unwrap();
+    assert_eq!(kept("pending.unread-"), [good]);
+}

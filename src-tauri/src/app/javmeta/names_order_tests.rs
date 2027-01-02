@@ -103,3 +103,19 @@ fn different_person_with_swapped_name_is_left_alone() {
         Some("Aoi Rena")
     );
 }
+
+/// ชื่อที่ผู้ใช้ตรึงไว้เอง ตารางลำดับไม่มีสิทธิ์กลับ (AUDIT รอบ 1 ข้อ 113 · BUGS ข้อ 1533)
+#[test]
+fn a_name_the_user_fixed_keeps_its_order() {
+    let alice = |fixed| Actress {
+        name: "Alice Nanase".into(),
+        romaji: "Alice Nanase".into(),
+        kanji: "七瀬アリス".into(),
+        fixed,
+        ..Default::default()
+    };
+    let mut list = vec![alice(true), alice(false)];
+    assert!(apply(&mut list, &table()));
+    assert_eq!(list[0], alice(true));
+    assert_eq!(list[1].name, "Nanase Alice");
+}

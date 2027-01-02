@@ -6,6 +6,7 @@ mod find;
 mod keep;
 mod listen;
 mod series;
+mod voice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -88,6 +89,9 @@ impl World for Live {
     fn length(&self, film: &Path) -> Option<f64> {
         length_of(&self.tools, film)
     }
+    fn voice(&self, film: &Path, long: f64) -> Option<Vec<String>> {
+        voice::of(&self.tools, film, long, listen::PATIENCE)
+    }
     fn here(&self, film: &Path) -> bool {
         std::fs::File::open(film).is_ok()
     }
@@ -164,7 +168,8 @@ pub fn followed(app: &AppHandle, pairs: &[Pair]) {
 pub fn known_opening(app: &AppHandle, film: &Path) -> Option<[f64; 2]> {
     let local = app.path().app_local_data_dir().ok()?;
     let long = || length_of(&tools_dir(app).ok()?, film);
-    let kept = keep::Shelf(local.join("intro")).get(film, &print_of(film), long);
+    let voice = || voice::of(&tools_dir(app).ok()?, film, long()?, listen::PATIENCE);
+    let kept = keep::Shelf(local.join("intro")).get(film, &print_of(film), long, voice);
     kept.ok()?.op?.span
 }
 

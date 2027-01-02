@@ -628,3 +628,33 @@ fn a_picture_with_a_lost_line_is_flagged() {
     assert!(lost_line(1, "บน").is_some());
     assert!(lost_line(0, "บน").is_none() && lost_line(1, " ").is_none());
 }
+
+/// คำที่กดข้ามกับกดเปลี่ยนทั้งหมด อยู่ต่อเมื่อแก้พจนานุกรม แต่ไม่ติดไปถึงซับเรื่องถัดไป (AUDIT รอบ 2 ข้อ 70 · BUGS ข้อ 1533)
+#[test]
+fn skipped_words_belong_to_one_film() {
+    let tmp = crate::app::testkit::TempDir::new("skip-words");
+    let loaded = || {
+        let none = Box::new(crate::ocr::ocrfix::NoSpell);
+        FixEngine::new(tmp.path(), tmp.path(), "eng", "", none)
+    };
+    let mut s = Session {
+        fix: Some(("eng||".into(), loaded())),
+        ..Default::default()
+    };
+    word(&mut s, "skipAll", "Gojira", None).unwrap();
+    word(&mut s, "changeAll", "teh", Some("the")).unwrap();
+    s.forget_fix();
+    assert!(s.fix.is_none() && s.mine.skip.contains("Gojira"));
+    assert_eq!(
+        s.mine.change_all.get("teh").map(String::as_str),
+        Some("the")
+    );
+    s.forget_film();
+    assert!(s.mine.skip.is_empty() && s.mine.change_all.is_empty());
+
+    s.fix = Some(("eng||".into(), loaded()));
+    word(&mut s, "skipAll", "Gojira", None).unwrap();
+    s.forget_film();
+    let mine = &s.fix.as_ref().unwrap().1.mine;
+    assert!(mine.skip.is_empty() && mine.change_all.is_empty());
+}

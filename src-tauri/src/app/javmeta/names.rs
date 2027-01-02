@@ -25,7 +25,7 @@ fn file_of(app: &AppHandle) -> Option<PathBuf> {
 }
 
 /// อักษรโรมัน รวมชื่อที่มีขีดเสียงยาว (Satō Shiori) · เดิมเช็กแค่ ASCII ชื่อมีขีดถูกนับเป็นคันจิแล้วโดนล้างช่องอักษรโรมัน (Gemini ชี้ BUGS ข้อ 524)
-fn is_latin(s: &str) -> bool {
+pub(super) fn is_latin(s: &str) -> bool {
     let f = super::names_split::fold_macrons(s);
     !f.trim().is_empty() && f.is_ascii()
 }

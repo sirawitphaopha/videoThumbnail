@@ -91,13 +91,21 @@ impl NOcrDb {
     }
 
     /// เพิ่มตัวอักษรไว้หน้าสุด (ตัวที่สอนล่าสุดชนะเมื่อดีเท่ากัน) · ตาม Add
-    pub fn add(&mut self, c: NChar) {
+    /// ตัวที่ไฟล์ฐานเก็บไม่ได้ไม่รับ เดิมรับไว้ในแรมแล้วทิ้งตอนบันทึก จอบอกว่าจำแล้วแต่เปิดใหม่หาย (AUDIT รอบ 2 ข้อ 61 · BUGS ข้อ 1533)
+    pub fn add(&mut self, c: NChar) -> Result<(), String> {
+        if !c.is_valid() {
+            return Err(format!(
+                "ตัวนี้ใหญ่ {} × {} จุด ฐาน nOCR เก็บได้ไม่เกิน 1920 × 1080 จึงยังไม่ได้จำ ลดจำนวนชิ้นที่รวมกันแล้วสอนใหม่",
+                c.width, c.height
+            ));
+        }
         if c.expand_count > 0 {
             self.expanded.insert(0, c);
         } else {
             self.chars.insert(0, c);
         }
         self.cache.lock_or_recover().clear();
+        Ok(())
     }
 
     pub fn clear_cache(&self) {
