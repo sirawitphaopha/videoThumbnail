@@ -1,5 +1,6 @@
 //! เทสตัวเช็กก่อนทำไฟล์ใหม่ ที่รวมไฟล์กับใส่โปสเตอร์ใช้ร่วมกัน (BUGS ข้อ 840.5)
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::testkit::{TempDir, movie, tools};
 use std::cell::RefCell;
 
@@ -22,7 +23,7 @@ fn opened_movie_is_refused() {
     std::fs::write(&f, b"x").unwrap();
     assert!(must_be_free(&f, "").is_ok());
     let _held = std::fs::File::open(&f).unwrap();
-    assert_eq!(must_be_free(&f, "").unwrap_err().kind, "inuse");
+    assert_eq!(must_be_free(&f, "").unwrap_err().kind, Trouble::InUse);
 }
 
 #[test]
@@ -30,7 +31,7 @@ fn space_is_compared_with_the_drive() {
     let d = TempDir::new("pre");
     assert!(must_have_space(d.path(), 0, "").is_ok());
     let p = must_have_space(d.path(), u64::MAX, "ไม่ถูกแตะ").unwrap_err();
-    assert_eq!(p.kind, "space");
+    assert_eq!(p.kind, Trouble::Space);
     assert_eq!(p.detail.last().map(String::as_str), Some("ไม่ถูกแตะ"));
 }
 
@@ -72,7 +73,7 @@ fn damaged_movie_is_refused_with_a_way_out() {
     b[a..z].fill(0xFF);
     std::fs::write(&f, &b).unwrap();
     let p = check(&f, false).0.unwrap_err();
-    assert_eq!(p.kind, "badsource");
+    assert_eq!(p.kind, Trouble::BadSource);
     assert_eq!(p.detail[1..], ["วิธีข้าม", "ไม่ถูกแตะ"]);
 }
 
@@ -81,7 +82,7 @@ fn stop_is_cancelled_not_damaged() {
     let d = TempDir::new("pre");
     assert_eq!(
         check(&movie(d.path(), "ดี.mkv"), true).0.unwrap_err().kind,
-        "cancelled"
+        Trouble::Cancelled
     );
 }
 

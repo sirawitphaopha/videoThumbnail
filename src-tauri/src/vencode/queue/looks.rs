@@ -1,5 +1,6 @@
 //! หาขอบดำกับภาพสลับเส้นของเรื่องในคิว เบื้องหลังทีละเรื่องหลังอ่านไฟล์เสร็จ (BUGS ข้อ 1074 · รายงานข้อ 18.2.4)
 //! ไม่ทำระหว่างเข้ารหัส กดเริ่มคิวระหว่างหาอยู่ก็เลิกทันที แล้วหาต่อเมื่อคิวจบ · ปิดโปรแกรมกลางทาง เรื่องที่ยังไม่มีผลหาใหม่ตอนเปิด
+use crate::app::finish::Trouble;
 use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -28,7 +29,7 @@ impl Queue {
             while let Some((id, path)) = queue.next_unseen(&failed) {
                 match queue.find(&id, &path) {
                     Ok(found) => queue.seen(&path, &found),
-                    Err(why) if why.kind == "cancelled" => {}
+                    Err(why) if why.kind == Trouble::Cancelled => {}
                     Err(why) => {
                         actlog::note("หาขอบดำของไฟล์ในคิว encode ไม่ได้", &why.detail.join(" "));
                         failed.insert(path);
@@ -79,7 +80,7 @@ impl Queue {
         };
         catch_unwind(AssertUnwindSafe(|| self.host.look(path, &unwanted))).unwrap_or_else(|_| {
             Err(fail(
-                "other",
+                Trouble::Other,
                 "โปรแกรมทำงานผิดพลาดตอนดูไฟล์นี้",
                 vec![path.into()],
             ))

@@ -3,6 +3,7 @@
 use super::attached::{old_covers, verify_cover};
 use super::cover_plan::{plan_cover, propedit_args};
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::precheck::{EmitFn, ReadAll, read_all};
 use crate::app::reading;
 
@@ -20,7 +21,7 @@ pub(crate) struct ApplyJob<'a> {
     pub target: &'a Path,
     pub partial: &'a Path,
     /// cover แก้รูปแนบในไฟล์เดิม · wrap ห่อเป็น MKV · mp4 ส่งออกเป็น MP4
-    pub mode: &'a str,
+    pub mode: super::precheck::Way,
     pub land: bool,
     pub cover_name: &'a str,
     pub mime: &'a str,
@@ -64,8 +65,13 @@ pub(crate) fn replace_cover(
         None,
         check_output.then_some("ตรวจไฟล์ใหม่"),
     );
-    let atts = mkv_attachments(&d.tools, src)
-        .map_err(|e| fail("tool", "อ่านไฟล์แนบเดิมไม่ได้", vec![e, untouched.to_string()]))?;
+    let atts = mkv_attachments(&d.tools, src).map_err(|e| {
+        fail(
+            Trouble::Tool,
+            "อ่านไฟล์แนบเดิมไม่ได้",
+            vec![e, untouched.to_string()],
+        )
+    })?;
     let olds = old_covers(d, src, &atts);
     // แทนที่ปกแนวเดียวกันอันแรกด้วย --replace-attachment คง UID ลบที่เกินด้วยเลข (AUDIT-2026-12-12 ข้อ 81 · cover_plan.rs)
     let plan = plan_cover(&olds, land);
@@ -91,7 +97,7 @@ pub(crate) fn replace_cover(
     // ปกเดิมที่จะถูกแทนที่หรือลบ ดึงออกมาเก็บก่อนแก้ไฟล์ เก็บไม่ได้ไม่แก้ (AUDIT-2026-12-12 ข้อ 77 · oldcover.rs)
     let kept = (job.keep_old)(&atts, &plan.lost(), poster_sha).map_err(|e| {
         fail(
-            "tool",
+            Trouble::Tool,
             "เก็บปกเดิมไว้ก่อนไม่สำเร็จ",
             vec![e, untouched.to_string()],
         )
@@ -105,7 +111,7 @@ pub(crate) fn replace_cover(
     if !reading::is_free(src) {
         let (title, advice) = reading::held(src);
         return Err(fail(
-            "inuse",
+            Trouble::InUse,
             title,
             vec![
                 format!("ถูกเปิดระหว่างตรวจไฟล์ต้นทาง ยังไม่ได้แก้ไฟล์ {advice}"),
@@ -118,7 +124,7 @@ pub(crate) fn replace_cover(
         if cut.touched {
             (job.edited_but_bad)();
         }
-        fail("tool", "เปลี่ยนรูปแนบไม่สำเร็จ", cut.lines())
+        fail(Trouble::Tool, "เปลี่ยนรูปแนบไม่สำเร็จ", cut.lines())
     })?;
     // ตรวจ · ปกมีอันเดียว ชื่อ ชนิดถูก ดึงออกมาแล้ว hash ตรงกับรูปที่ทำ · แทร็กเท่าเดิม
     emit("กำลังตรวจไฟล์ใหม่", 80.0, None, None);
@@ -191,7 +197,7 @@ pub(crate) fn replace_cover(
             // ไฟล์ถูกแก้ไปแล้ว จดขนาดกับปกใหม่ลงคลัง · บอกตรง ๆ ว่าแนบปกใหม่ไปแล้ว
             (job.edited_but_bad)();
             Err(fail(
-                "verify",
+                Trouble::Verify,
                 title,
                 vec![
                     why,

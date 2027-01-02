@@ -24,6 +24,12 @@ pub const ACCEPTED: [&str; 9] = [
     "jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "heic", "heif",
 ];
 
+/// กว้าง สูง จากหัวรูป · ดูชนิดจากเนื้อไฟล์ ไฟล์แนบที่ดึงออกมาไม่มีนามสกุล
+pub fn size_of(p: &Path) -> Option<(u32, u32)> {
+    let read = image::ImageReader::open(p).ok()?;
+    read.with_guessed_format().ok()?.into_dimensions().ok()
+}
+
 pub fn ext_of(p: &Path) -> String {
     p.extension()
         .map(|e| e.to_string_lossy().to_lowercase())

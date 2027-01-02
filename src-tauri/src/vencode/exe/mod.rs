@@ -6,6 +6,7 @@
 //! tongue.rs ตารางว่าแต่ละตัวเรียกค่าว่าอะไร ที่เดียวของทั้งโปรแกรม · params.rs ค่าละเอียด · feed.rs คำสั่งของ ffmpeg encode.rs คำสั่งของ exe
 //! stage.rs เดินหนึ่งรอบ · pipe.rs สองโปรแกรมต่อท่อกัน said.rs อ่านที่มันพิมพ์ · wrap.rs ห่อไฟล์ดิบ
 //! probe.rs รู้ว่าไฟล์เป็นตัวไหนรุ่นไหน · trial.rs ลองก่อนรับ · list.rs รายชื่อ · check.rs ข้อที่ขัดกัน · cmds.rs คำสั่งของหน้าจอ
+use crate::app::finish::Trouble;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -162,7 +163,7 @@ pub fn confirm(v: &VideoJob, cx: &Ctx, untouched: &str) -> Result<(), ApplyProbl
     };
     let bad = |why: String| {
         let title = "ตัวเข้ารหัสที่เลือกใช้ไม่ได้";
-        fail("settings", title, vec![why, untouched.into()])
+        fail(Trouble::Settings, title, vec![why, untouched.into()])
     };
     if let Some(why) = exe.trouble() {
         return Err(bad(why));

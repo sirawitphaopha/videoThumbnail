@@ -15,11 +15,6 @@ pub fn stamp(path: &Path) -> Option<(u64, u64)> {
 }
 
 /// Windows ไม่แยกตัวใหญ่ตัวเล็กในที่อยู่
-fn same_path(a: &str, b: &str) -> bool {
-    let clean = |s: &str| s.replace('/', "\\").to_lowercase();
-    clean(a) == clean(b)
-}
-
 /// ลงรายชื่อ · ที่อยู่เดิมแก้แถวเดิม · ตัวเดียวกันที่ไฟล์เก่าหายไปแล้วคือย้ายไฟล์ ใช้เลขเดิม เรื่องในคิวที่เลือกไว้ใช้ต่อได้
 pub fn put(set: &mut EncodeSet, path: &str, who: Identity, now: u64) -> Result<EncoderExe, String> {
     let (bytes, modified) = stamp(path.as_ref()).ok_or("ไฟล์หายไประหว่างลอง")?;
@@ -27,7 +22,10 @@ pub fn put(set: &mut EncodeSet, path: &str, who: Identity, now: u64) -> Result<E
         (e.codec.as_str(), e.version.as_str(), e.bytes) == (who.codec, who.version.as_str(), bytes)
             && stamp(e.path.as_ref()).is_none()
     };
-    let here = set.exes.iter().position(|e| same_path(&e.path, path));
+    let here = set
+        .exes
+        .iter()
+        .position(|e| crate::app::long_path::same_place(&e.path, path));
     let at = here.or_else(|| set.exes.iter().position(moved));
     let kept = at.and_then(|i| set.exes.get(i)).map(|e| e.id.clone());
     let made = EncoderExe {

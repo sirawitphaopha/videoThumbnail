@@ -9,6 +9,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::app::outfile::write_synced;
+
 pub const OLD_ID: &str = "com.pkh.movieshelf";
 pub const NEW_ID: &str = "com.pkh.medikammer";
 pub const OLD_NAME: &str = "ชั้นหนัง";
@@ -25,16 +27,45 @@ pub enum Moved {
     Done(usize),
 }
 
+/// อยู่ในโฟลเดอร์ที่ย้ายจนกว่าแก้ที่อยู่ในไฟล์ครบ · ล้มกลางทางเปิดครั้งหน้าทำต่อ
+/// เดิมเห็นว่าโฟลเดอร์ใหม่มีแล้วก็ข้าม ที่อยู่ปกในคลังชี้โฟลเดอร์ที่ไม่มีแล้วตลอดไป (BUGS ข้อ 1534)
+const UNFINISHED: &str = "rename-unfinished";
+
 /// ย้ายโฟลเดอร์เดียว แล้วแก้ข้อความ old เป็น new ในไฟล์ .json ชั้นบนสุด
 fn move_dir(old: &Path, new: &Path, fix: &[(&str, &str)]) -> Result<Moved, String> {
+    if new.join(UNFINISHED).exists() {
+        return fix_all(new, fix).map(Moved::Done);
+    }
     if !old.is_dir() || new.exists() {
         return Ok(Moved::Skip);
     }
+    let stays = |e: String| format!("{e} ของเดิมยังอยู่ที่เดิม");
     if let Some(p) = new.parent() {
-        fs::create_dir_all(p).map_err(|e| format!("สร้างโฟลเดอร์ {} ไม่ได้ {e}", p.display()))?;
+        fs::create_dir_all(p)
+            .map_err(|e| stays(format!("สร้างโฟลเดอร์ {} ไม่ได้ {e}", p.display())))?;
     }
-    fs::rename(old, new)
-        .map_err(|e| format!("ย้าย {} ไป {} ไม่ได้ {e}", old.display(), new.display()))?;
+    let mark = old.join(UNFINISHED);
+    fs::write(&mark, "").map_err(|e| stays(format!("เขียน {} ไม่ได้ {e}", mark.display())))?;
+    fs::rename(old, new).map_err(|e| {
+        let _ = fs::remove_file(&mark);
+        stays(format!(
+            "ย้าย {} ไป {} ไม่ได้ {e}",
+            old.display(),
+            new.display()
+        ))
+    })?;
+    fix_all(new, fix).map(Moved::Done)
+}
+
+/// แก้ทุกไฟล์ในโฟลเดอร์ที่ย้ายมาแล้ว ทำซ้ำได้ · ครบแล้วเอาป้ายค้างออก
+fn fix_all(new: &Path, fix: &[(&str, &str)]) -> Result<usize, String> {
+    let fixed = fix_paths(new, fix)
+        .map_err(|e| format!("{e} ข้อมูลย้ายมาแล้ว เปิดโปรแกรมครั้งหน้าแก้ที่อยู่ที่เหลือต่อ"))?;
+    let _ = fs::remove_file(new.join(UNFINISHED));
+    Ok(fixed)
+}
+
+fn fix_paths(new: &Path, fix: &[(&str, &str)]) -> Result<usize, String> {
     let mut fixed = 0;
     for entry in fs::read_dir(new).map_err(|e| e.to_string())?.flatten() {
         let p = entry.path();
@@ -43,8 +74,10 @@ fn move_dir(old: &Path, new: &Path, fix: &[(&str, &str)]) -> Result<Moved, Strin
         {
             continue;
         }
-        let Ok(text) = fs::read_to_string(&p) else {
-            continue;
+        let text = match fs::read_to_string(&p) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => continue,
+            Err(e) => return Err(format!("อ่าน {} ไม่ได้ {e}", p.display())),
         };
         let mut out = text.clone();
         for (a, b) in fix {
@@ -53,12 +86,13 @@ fn move_dir(old: &Path, new: &Path, fix: &[(&str, &str)]) -> Result<Moved, Strin
         if out != text {
             // เขียนไฟล์ข้าง ๆ ก่อนแล้วสลับ ไฟล์ไม่ขาดกลางทางถ้าไฟดับ
             let tmp = p.with_extension("rename-tmp");
-            fs::write(&tmp, &out).map_err(|e| format!("เขียน {} ไม่ได้ {e}", tmp.display()))?;
+            write_synced(&tmp, out.as_bytes())
+                .map_err(|e| format!("เขียน {} ไม่ได้ {e}", tmp.display()))?;
             fs::rename(&tmp, &p).map_err(|e| format!("แทน {} ไม่ได้ {e}", p.display()))?;
             fixed += 1;
         }
     }
-    Ok(Moved::Done(fixed))
+    Ok(fixed)
 }
 
 /// ย้ายข้อมูลทั้งชุด roaming คือ %APPDATA% local คือ %LOCALAPPDATA% (แยกเป็นพารามิเตอร์ให้เทสใช้โฟลเดอร์ชั่วคราวได้)
@@ -110,11 +144,11 @@ pub fn migrate_from_env() -> Vec<String> {
                 "ย้ายข้อมูลจากชื่อเดิมไป {} แล้ว แก้ที่อยู่ในไฟล์ {n} ไฟล์",
                 dir.display()
             )),
-            Err(e) => Some(format!("ย้ายข้อมูลจากชื่อเดิมไม่สำเร็จ {e} ของเดิมยังอยู่ที่เดิม")),
+            Err(e) => Some(format!("ย้ายข้อมูลจากชื่อเดิมไม่ครบ {e}")),
         })
         .collect()
 }
 
 #[cfg(test)]
-#[path = "rename_tests.rs"]
+#[path = "old_name_tests.rs"]
 mod tests;

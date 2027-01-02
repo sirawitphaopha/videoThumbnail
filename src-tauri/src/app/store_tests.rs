@@ -564,3 +564,35 @@ fn settings_of_a_newer_program_survive_a_save() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// ค่าที่ผู้ใช้เติมเองในรายการคู่ชื่อกับค่า เสียตัวเดียวหายตัวเดียว และต้องจดว่าตัวไหน (BUGS ข้อ 1534)
+#[test]
+fn one_bad_entry_in_a_user_list_loses_only_itself() {
+    let d = tmp_dir("bad-entry");
+    let p = d.join("settings.json");
+    std::fs::write(
+        &p,
+        r#"{"javActressAliases":{"ดาว":["Dao"],"เดือน":7,"ฟ้า":["Fah"]},"rescanOnStart":"x"}"#,
+    )
+    .unwrap();
+    let (s, mut bad) = read_settings_lenient(&p).unwrap();
+    bad.sort();
+    assert_eq!(bad, ["javActressAliases.เดือน", "rescanOnStart"]);
+    let mut names: Vec<&String> = s.jav_actress_aliases.keys().collect();
+    names.sort();
+    assert_eq!(names, ["ดาว", "ฟ้า"]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// เขียนไม่จบต้องไม่เหลือไฟล์ครึ่งใบ (BUGS ข้อ 1534)
+#[test]
+fn a_failed_write_leaves_the_old_file_alone() {
+    let d = tmp_dir("atomic-fail");
+    let p = d.join("settings.json");
+    std::fs::write(&p, "เดิม").unwrap();
+    // โฟลเดอร์ชื่อเดียวกับไฟล์ชั่วคราว เขียนไม่ได้แน่
+    std::fs::create_dir(p.with_extension("json.tmp")).unwrap();
+    assert!(write_atomic(&p, b"new", false).is_err());
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "เดิม");
+    let _ = std::fs::remove_dir_all(&d);
+}

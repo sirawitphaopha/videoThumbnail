@@ -48,17 +48,12 @@ pub const SHORT_TIMEOUT: Duration = Duration::from_secs(30);
 /// ชื่อไฟล์ชั่วคราวในโฟลเดอร์ tmp ที่กวาดทิ้งตอนเปิดโปรแกรม (งานที่โดนปิดกลางทางหรือไฟดับ) · lib.rs ใช้
 /// att- ไฟล์แนบที่หน้า MediaInfo แยกออกมาอ่าน (AUDIT ข้อ 134 · เดิมไม่อยู่ในรายการ ปิดโปรแกรมกลางทางแล้วค้าง)
 /// play- เสียงที่ lame กับ Takc ถอดทั้งไฟล์ไว้เล่นในหน้ากราฟ (BUGS ข้อ 164.3) ใช้ถึงปิดโปรแกรม เปิดใหม่กวาดทิ้ง
-/// merge-cover รูปปกใหม่ของงานรวม (merge-cover- กับ merge-cover_land-) · merge-verify- ปกที่ดึงออกมาเทียบตอนตรวจ · sizeprobe- ตัวลองแปลงหาขนาด
+/// merge- ของงานรวมไฟล์ทุกชนิด เสียง ซับ บท รูปปก และปกที่ดึงออกมาเทียบตอนตรวจ · sizeprobe- ตัวลองแปลงหาขนาด
 /// delay-preview- ไฟล์ลองฟังดีเลย์ (AUDIT 2026-12-12 ข้อ 54 · เดิมไม่อยู่ในรายการ ปิดโปรแกรมกลางงานแล้วค้างในไดรฟ์ C)
 /// poster- ไฟล์ทำค้างของหน้าใส่โปสเตอร์ · verify- ปกที่ดึงออกมาเทียบตอนตรวจ · decode- ภาพที่ ffmpeg ถอดให้ตัวอ่านรูป (AUDIT 2026-12-12 ข้อ 44)
 /// ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่อยู่ในรายการนี้
 pub const TMP_SWEEP: &[&str] = &[
-    "merge-conv-",
-    "merge-vtt-",
-    "merge-chap-",
-    "merge-oldcover-",
-    "merge-cover",
-    "merge-verify-",
+    "merge-",
     "sizeprobe-",
     "delay-preview-",
     "poster-",
@@ -68,7 +63,23 @@ pub const TMP_SWEEP: &[&str] = &[
     "sub-",
     "att-",
     "play-",
+    "cover-raw-",
+    "tess-",
+    "fontscan-",
+    "ocrexp-",
+    "imgconv-in-",
+    "pgs-prev-",
+    "pgs-super-",
+    "seconv-",
+    "fonts-making-",
 ];
+
+/// ของค้างจากงานที่โดนปิดกลางทาง · ไฟล์ที่เขียนไม่จบของแคชมีคำว่า .partial · -ปก. คือชื่อเดิมของรูปปกที่ดึงออกมา (BUGS ข้อ 1534)
+pub fn is_leftover(name: &str) -> bool {
+    TMP_SWEEP.iter().any(|p| name.starts_with(p))
+        || name.contains(".partial")
+        || name.contains("-ปก.")
+}
 
 /// ที่อยู่โฟลเดอร์เครื่องมือของโปรแกรมที่กำลังรัน
 pub fn tools_dir(app: &AppHandle) -> Result<PathBuf, String> {

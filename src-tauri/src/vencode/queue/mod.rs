@@ -76,7 +76,7 @@ impl QueueProblem {
 
 impl From<ApplyProblem> for QueueProblem {
     fn from(p: ApplyProblem) -> Self {
-        Self::new(&p.kind, p.title, p.detail)
+        Self::new(p.kind.as_str(), p.title, p.detail)
     }
 }
 

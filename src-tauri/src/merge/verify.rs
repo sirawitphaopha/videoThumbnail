@@ -1,7 +1,7 @@
 //! งานรวมไฟล์ ตรวจไฟล์ใหม่หลังรวม
 //! แยกจาก merge/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
-use crate::app::streams::tracks_differ;
+use crate::app::streams::{pull_attachment, tracks_differ};
 
 // ---------------------------------------------------------------- ตรวจไฟล์ใหม่
 
@@ -104,7 +104,7 @@ pub fn verify_mkv(
     {
         why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
     }
-    why.extend(cut_short(tools, file, &kept, &ff));
+    why.extend(cut_short(tools, file, &kept, &ff, movie_duration));
     if why.is_empty() {
         Ok(count(&got))
     } else {
@@ -132,17 +132,10 @@ fn cover_matches(
         "merge-verify-{}",
         crate::cover::poster_image::unique()
     ));
-    let mut target = OsString::from(format!("{}:", att.id));
-    target.push(out.as_os_str());
-    let r = run_tool_timeout(
-        tools,
-        "mkvextract",
-        [file.as_os_str(), OsStr::new("attachments"), &target],
-        Duration::from_secs(120),
-    )?;
+    let _clean = scopeguard(out.clone());
+    pull_attachment(tools, file, att.id, &out, Duration::from_secs(120))?;
     let got = std::fs::read(&out).map(|b| crate::media::probe::hex(&Sha256::digest(&b)));
-    let _ = std::fs::remove_file(&out);
-    if !tool_succeeded("mkvextract", &r.status) || got.as_deref().ok() != Some(c.sha.as_str()) {
+    if got.as_deref().ok() != Some(c.sha.as_str()) {
         return Err(format!("{} ที่ดึงออกมาไม่ตรงกับรูปที่ใส่", c.name));
     }
     Ok(())
@@ -163,18 +156,7 @@ pub fn verify_mp4(
     if let Some(said) = tracks_differ(true, &wanted(&kept), &got) {
         why.push(format!("แทร็กไม่ตรงที่สั่ง ที่สั่ง {said}"));
     }
-    let empty = vec![];
-    let fs: Vec<&Value> = ff["streams"]
-        .as_array()
-        .unwrap_or(&empty)
-        .iter()
-        .filter(|s| {
-            matches!(
-                s["codec_type"].as_str(),
-                Some("video" | "audio" | "subtitle")
-            ) && s["disposition"]["attached_pic"].as_i64() != Some(1)
-        })
-        .collect();
+    let fs = film_streams(&ff);
     let no_main = |k: &str| !kept.iter().any(|t| t.kind == k && t.default);
     for (i, t) in kept.iter().enumerate() {
         let Some(s) = fs.get(i) else { break };
@@ -211,7 +193,7 @@ pub fn verify_mp4(
     {
         why.push(format!("ไฟล์ใหม่สั้นกว่าหนัง {:.2} กับ {:.2} วินาที", b, a));
     }
-    why.extend(cut_short(tools, file, &kept, &ff));
+    why.extend(cut_short(tools, file, &kept, &ff, movie_duration));
     if why.is_empty() {
         Ok(count(&got))
     } else {

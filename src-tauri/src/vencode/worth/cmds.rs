@@ -1,4 +1,5 @@
 //! คำสั่งหาเรื่องที่คุ้มของหน้า encode (BUGS ข้อ 1160 · แผน encode ชั้น 4.3 · สัญญากับหน้าจอ src/lib/api/vencode.ts) · อ่านอย่างเดียว ไม่ใส่คิวให้
+use crate::app::finish::Trouble;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
@@ -15,7 +16,7 @@ use crate::scene::Sides;
 /// adult คือคลังหนังผู้ใหญ่ ไม่งั้นคลังหนังทั่วไป
 #[tauri::command]
 pub async fn venc_worth(app: AppHandle, adult: bool) -> Result<Worth, ApplyProblem> {
-    let bad = |why: String| fail("other", "หาเรื่องที่คุ้มไม่ได้", vec![why]);
+    let bad = |why: String| fail(Trouble::Other, "หาเรื่องที่คุ้มไม่ได้", vec![why]);
     light(move || look(&app, adult).map_err(bad)).await
 }
 

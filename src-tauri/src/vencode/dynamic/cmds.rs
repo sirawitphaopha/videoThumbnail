@@ -1,4 +1,5 @@
 //! คำสั่งที่หน้าจอเรียก (BUGS ข้อ 1169)
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use tauri::AppHandle;
@@ -31,7 +32,7 @@ pub async fn venc_light(app: AppHandle, id: String, path: String) -> Result<Ligh
     };
     start(app, id, job, |job, cx| {
         let src = source::read(cx.tools, Path::new(&job.src))
-            .map_err(|e| fail("badsource", "อ่านไฟล์นี้ไม่ได้", vec![e]))?;
+            .map_err(|e| fail(Trouble::BadSource, "อ่านไฟล์นี้ไม่ได้", vec![e]))?;
         light::read(&src, cx)
     })
     .await

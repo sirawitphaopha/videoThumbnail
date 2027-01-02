@@ -44,3 +44,20 @@ fn adult_film_folders_open_too() {
     assert!(is_film_folder(&set, "E:/ผู้ใหญ่"));
     assert!(!is_film_folder(&set, r"C:\Windows"));
 }
+
+/// บันทึกไม่ได้ต้องบอกเหตุเป็นภาษาไทย ไดรฟ์เต็มบอกว่าไดรฟ์ไหน (BUGS ข้อ 1534)
+#[test]
+fn a_failed_save_says_why_in_thai() {
+    let file = Path::new("C:\\ข้อมูล\\library.json");
+    let said = |code: i32| {
+        write_failed(
+            "บันทึกไม่สำเร็จ",
+            file,
+            &std::io::Error::from_raw_os_error(code),
+        )
+    };
+    assert!(said(112).contains("ไดรฟ์ C เต็ม"), "{}", said(112));
+    assert!(said(5).contains("Windows ไม่อนุญาต"), "{}", said(5));
+    let full = std::io::Error::from_raw_os_error(39);
+    assert_eq!(write_failed_code("x", file, &full), "DISK_FULL:C");
+}

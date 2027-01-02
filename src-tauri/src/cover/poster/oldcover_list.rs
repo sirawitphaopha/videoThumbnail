@@ -3,6 +3,7 @@
 use super::*;
 use crate::app::library::Movie;
 use crate::app::lock::LockExt;
+use crate::app::long_path::same_place;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -26,15 +27,11 @@ pub struct OldCover {
 }
 
 /// ที่อยู่เดียวกันไหม ไม่สนตัวเล็กตัวใหญ่ และ / กับ \ (BUGS ข้อ 601.5)
-pub(super) fn same_path(a: &str, b: &str) -> bool {
-    a.replace('/', "\\").to_lowercase() == b.replace('/', "\\").to_lowercase()
-}
-
 /// ปกเดิมรายการนี้เป็นของเรื่องนี้ไหม · มีรหัสเรื่องทั้งคู่เทียบรหัส ไม่งั้นเทียบที่อยู่
 pub(crate) fn belongs(x: &OldCover, path: &str, movie: Option<&str>) -> bool {
     match (x.movie.as_deref(), movie) {
         (Some(a), Some(b)) => a == b,
-        _ => same_path(&x.path, path),
+        _ => same_place(&x.path, path),
     }
 }
 
@@ -61,7 +58,7 @@ pub(crate) fn adopt(list: &mut [OldCover], films: &[Movie]) -> bool {
         if x.movie.as_deref().is_none_or(|id| known.contains(id)) {
             continue;
         }
-        if let Some(m) = films.iter().find(|m| same_path(&m.path, &x.path)) {
+        if let Some(m) = films.iter().find(|m| same_place(&m.path, &x.path)) {
             x.movie = Some(m.id.clone());
             any = true;
         }

@@ -5,6 +5,7 @@
 //! ข้อมูลเพลงกับรูปปกติดไป · FLAC MP3 M4A ให้ ffmpeg ใส่หลังแปลง · Opus ส่งให้ opusenc ตอนแปลง
 //! WavPack Monkey's Audio TAK เขียนแท็ก APEv2 เอง (ape.rs) · AC-3 ไม่มีที่เก็บ บอกในผล
 
+use crate::app::finish::Trouble;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -335,7 +336,11 @@ pub async fn convert_one(app: AppHandle, req: ConvReq) -> Result<ConvResult, App
     tauri::async_runtime::spawn_blocking(move || {
         let st = app.state::<ConvertState>();
         let Some(_running) = Running::take(&st.running) else {
-            return Err(fail("other", "กำลังแปลงไฟล์อื่นอยู่", vec!["รอให้เสร็จก่อน".into()]));
+            return Err(fail(
+                Trouble::Other,
+                "กำลังแปลงไฟล์อื่นอยู่",
+                vec!["รอให้เสร็จก่อน".into()],
+            ));
         };
         st.cancel.store(false, Ordering::SeqCst);
         let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
@@ -343,7 +348,7 @@ pub async fn convert_one(app: AppHandle, req: ConvReq) -> Result<ConvResult, App
         convert(&app, &req, &jobs)
     })
     .await
-    .map_err(|e| fail("other", "แปลงไม่สำเร็จ", vec![e.to_string()]))?
+    .map_err(|e| fail(Trouble::Other, "แปลงไม่สำเร็จ", vec![e.to_string()]))?
 }
 
 /// ย้ายเสียงโดยไม่แปลง (แยกไฟล์ BUGS ข้อ 977.7)

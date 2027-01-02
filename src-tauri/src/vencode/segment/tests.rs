@@ -1,3 +1,4 @@
+use crate::app::finish::Trouble;
 use std::cell::RefCell;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -95,7 +96,7 @@ fn stop_in_the_second(job: &EncodeJob) -> SegmentsNow {
         },
     )
     .unwrap_err();
-    assert_eq!(p.kind, "cancelled", "{p:?}");
+    assert_eq!(p.kind, Trouble::Cancelled, "{p:?}");
     assert!(p.detail[0].contains("เก็บท่อนที่เสร็จไว้ 1 จาก 5 ท่อน"), "{p:?}");
     last.into_inner().unwrap()
 }
@@ -217,7 +218,7 @@ fn no_room_because_of_old_pieces_asks_first() {
     other.spec.video.rate.crf = 30.0;
     let expect = free / 100 * 45;
     let p = run_expecting(&other, &two_seconds(), Some(expect)).unwrap_err();
-    assert_eq!(p.kind, "space", "{p:?}");
+    assert_eq!(p.kind, Trouble::Space, "{p:?}");
     assert!(p.detail[1].contains("กดลบท่อน"), "{p:?}");
     assert_eq!(kept(dir.path(), ID).unwrap().done, 5);
 }

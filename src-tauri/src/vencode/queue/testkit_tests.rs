@@ -1,4 +1,5 @@
 //! ของปลอมแทน Tauri กับเครื่องยนต์ ให้เทสสั่งได้ว่าเรื่องไหนเสร็จ พัง หรือค้างรอ (BUGS ข้อ 1069)
+use crate::app::finish::Trouble;
 use std::any::Any;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -167,7 +168,7 @@ impl Host for Fake {
         let made = match () {
             () if stop() => Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
             () if name.contains("ดูไม่ได้") => {
-                Err(fail("other", "ดูไฟล์นี้ไม่สำเร็จ", vec![]))
+                Err(fail(Trouble::Other, "ดูไฟล์นี้ไม่สำเร็จ", vec![]))
             }
             () => Ok(found()),
         };
@@ -185,7 +186,7 @@ impl Host for Fake {
             return Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None));
         }
         if self.act_of(&name) == Act::Fail {
-            return Err(fail("tool", "ลองเข้ารหัสไม่สำเร็จ", vec![]));
+            return Err(fail(Trouble::Tool, "ลองเข้ารหัสไม่สำเร็จ", vec![]));
         }
         let high = self.estimate_high.load(Ordering::SeqCst) as u64;
         Ok(Estimate {
@@ -244,7 +245,11 @@ impl Host for Fake {
             }
             match self.act_of(&name) {
                 _ if stop() => Err(cancelled("ไฟล์ต้นฉบับไม่ถูกแตะ", None)),
-                Act::Fail => Err(fail("tool", "เข้ารหัสภาพไม่สำเร็จ", vec!["เหตุผล".into()])),
+                Act::Fail => Err(fail(
+                    Trouble::Tool,
+                    "เข้ารหัสภาพไม่สำเร็จ",
+                    vec!["เหตุผล".into()],
+                )),
                 Act::Panic => {
                     self.working.fetch_sub(1, Ordering::SeqCst);
                     panic!("ล้มกลางงาน (ตั้งใจในเทส)")

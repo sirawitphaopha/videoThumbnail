@@ -1,4 +1,5 @@
 //! หาเลขคุณภาพกับหนังที่ทำเอง ลองจริง วัดจริง แล้วแปลงทั้งเรื่องมาวัดซ้ำ
+use crate::app::finish::Trouble;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -106,7 +107,7 @@ fn an_impossible_score_is_told() {
     assert_eq!(found.notes[0], "เรื่องสั้นกว่า 12 วินาที จึงลองทั้งเรื่อง");
     assert_eq!(found.aimed(), None);
     let problem = found.cannot(&job.src);
-    assert_eq!(problem.kind, "score");
+    assert_eq!(problem.kind, Trouble::Score);
     assert_eq!(problem.detail, [why, "ไฟล์ต้นฉบับ a.mkv ไม่ถูกแตะ".to_string()]);
 }
 
@@ -189,7 +190,7 @@ fn stopping_leaves_nothing_behind() {
         };
         assert_eq!(
             bench.hunt_until(&job, &stopped).unwrap_err().kind,
-            "cancelled"
+            crate::app::finish::Trouble::Cancelled
         );
         assert_eq!(kit::listing(bench.dir.path()), ["a.mkv"]);
     }
@@ -308,7 +309,7 @@ fn a_hunt_that_cannot_start_says_why() {
     let broken = bench.dir.path().join("เสีย.mkv");
     std::fs::write(&broken, "ไม่ใช่หนัง").unwrap();
     let job = aimed(&broken, bench.dir.path(), "x264", ScoreKind::Vmaf, 95.0);
-    assert_eq!(bench.hunt(&job).unwrap_err().kind, "badsource");
+    assert_eq!(bench.hunt(&job).unwrap_err().kind, Trouble::BadSource);
 }
 
 /// 84.96 ต้องไม่อ่านว่า 85.0 ต่ำกว่า 85 · ชื่อเลขคุณภาพเป็นของตัวเข้ารหัสนั้น

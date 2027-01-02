@@ -398,16 +398,13 @@ pub fn link_cover_pick(
     id: &str,
     pick: &str,
 ) -> Result<Movie, String> {
-    let m = lib
-        .update_movie(id, |m| {
-            m.cover_pick = if pick == "file" {
-                "file".into()
-            } else {
-                String::new()
-            }
-        })
-        .ok_or("หาหนังในคลังไม่เจอ")?;
-    lib.save()?;
+    let m = lib.change_movie(id, |m| {
+        m.cover_pick = if pick == "file" {
+            "file".into()
+        } else {
+            String::new()
+        }
+    })?;
     let _ = app.emit("movie-updated", &m);
     Ok(m)
 }

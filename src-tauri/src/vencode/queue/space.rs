@@ -1,5 +1,6 @@
 //! ที่ว่างของไดรฟ์ที่เก็บไฟล์ใหม่ คิดทั้งคิวก่อนเริ่ม กันไดรฟ์เต็มกลางทาง (BUGS ข้อ 1069 · รายงานข้อ 1.33 7.14.5 18.7.6)
 //! ว่างมากพอเริ่มเลย ไม่เสียเวลาลอง · ตึงกว่านั้นลองเข้ารหัสจริงเฉพาะเรื่องที่ยังไม่ได้คาด แล้วค่อยเทียบ
+use crate::app::finish::Trouble;
 use crate::vencode::choice::RateMode;
 use std::collections::HashMap;
 use std::path::Path;
@@ -239,7 +240,7 @@ impl Queue {
             // คาดด้วยเลขที่ค้างอยู่ไม่ได้ ไม่เกี่ยวกับคะแนนที่ตั้ง · หาแล้วจำไว้ ถึงคิวไม่ต้องหาอีก
             return match self.aim(&item.id, &job, Before::default(), &stop) {
                 Ok(found) => Ok(found.estimate),
-                Err(why) if why.kind == "cancelled" => Err(why.into()),
+                Err(why) if why.kind == Trouble::Cancelled => Err(why.into()),
                 Err(_) => Ok(None),
             };
         }
@@ -248,7 +249,7 @@ impl Queue {
                 self.estimated(&item.id, &item.job, &made);
                 Ok(Some(made))
             }
-            Err(why) if why.kind == "cancelled" => Err(why.into()),
+            Err(why) if why.kind == Trouble::Cancelled => Err(why.into()),
             Err(_) => Ok(None),
         }
     }

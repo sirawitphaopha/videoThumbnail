@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::testkit::TempDir;
 use crate::vencode::dynamic::testkit::{Sample, film};
 use crate::vencode::exe::testkit::around;
@@ -65,7 +66,7 @@ fn a_real_file_gives_both_curves() {
     assert!(dv.points.windows(2).all(|p| p[0].max < p[1].max), "{dv:?}");
     assert!((dv.points[1].at - 0.5).abs() < 0.01);
     let stopped = around(&|| true, |cx| read(&src, cx)).unwrap_err();
-    assert_eq!(stopped.kind, "cancelled");
+    assert_eq!(stopped.kind, Trouble::Cancelled);
 }
 
 #[test]

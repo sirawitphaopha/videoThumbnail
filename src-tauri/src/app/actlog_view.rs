@@ -8,7 +8,7 @@ use std::fs;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use super::actlog::{KINDS, dir, is_log_name, note_kind};
+use super::actlog::{KINDS, dir, is_log_name, note_kind, text_of};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -89,7 +89,7 @@ pub fn actlog_days() -> Result<Vec<DayLog>, String> {
                 return None;
             }
             let bytes = e.metadata().map_or(0, |m| m.len());
-            let lines = fs::read_to_string(e.path()).map_or(0, |s| s.lines().count());
+            let lines = text_of(&e.path()).map_or(0, |s| s.lines().count());
             Some(DayLog { name, lines, bytes })
         })
         .collect();
@@ -101,7 +101,7 @@ pub fn actlog_days() -> Result<Vec<DayLog>, String> {
 /// skip จำนวนบรรทัดที่หน้าจอมีแล้ว คืนเฉพาะบรรทัดที่เพิ่มหลังจากนั้น ไฟล์ของวันนี้ยาวขึ้นทุกครั้งที่กด (BUGS ข้อ 693.2)
 #[tauri::command]
 pub fn actlog_read(name: &str, skip: Option<usize>) -> Result<Vec<LogRow>, String> {
-    let text = fs::read_to_string(path_of(name)?).map_err(|e| format!("อ่านไฟล์บันทึกไม่ได้: {e}"))?;
+    let text = text_of(&path_of(name)?).map_err(|e| format!("อ่านไฟล์บันทึกไม่ได้: {e}"))?;
     Ok(rows_after(&text, skip.unwrap_or(0)))
 }
 

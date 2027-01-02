@@ -1,5 +1,7 @@
 //! เทสตัวเช็กก่อนรวมไฟล์ (BUGS ข้อ 840.5)
 use super::*;
+use crate::app::finish::Trouble;
+use crate::app::long_path::with_tail;
 use crate::app::testkit::TempDir;
 
 const MB: u64 = 1024 * 1024;
@@ -24,8 +26,8 @@ fn req(movie: &Path, mut tracks: Vec<Track>) -> MergeReq {
         movie: movie.to_string_lossy().to_string(),
         tracks,
         covers: CoverPlan::default(),
-        output: "mkv".into(),
-        original: "keep".into(),
+        output: Output::Mkv,
+        original: Original::Keep,
         check_source: false,
         check_output: true,
         fonts: vec![],
@@ -84,8 +86,14 @@ fn mp4_counts_only_kept_tracks_that_do_not_fit() {
 #[test]
 fn target_keeps_folder_and_stem() {
     let src = Path::new("D:\\หนัง\\ชื่อ.มีจุด.avi");
-    assert_eq!(target_of(src, "mkv"), Path::new("D:\\หนัง\\ชื่อ.มีจุด.mkv"));
-    assert_eq!(target_of(src, "mp4"), Path::new("D:\\หนัง\\ชื่อ.มีจุด.mp4"));
+    assert_eq!(
+        with_tail(src, Output::Mkv.tail()),
+        Path::new("D:\\หนัง\\ชื่อ.มีจุด.mkv")
+    );
+    assert_eq!(
+        with_tail(src, Output::Mp4.tail()),
+        Path::new("D:\\หนัง\\ชื่อ.มีจุด.mp4")
+    );
 }
 
 #[test]
@@ -94,7 +102,10 @@ fn other_movie_with_the_same_name_is_not_overwritten() {
     let (src, other) = (d.path().join("a.avi"), d.path().join("a.mkv"));
     assert!(target_ready(&src, &other, "").is_ok(), "ยังไม่มีไฟล์ปลายทาง");
     std::fs::write(&other, b"x").unwrap();
-    assert_eq!(target_ready(&src, &other, "").unwrap_err().kind, "exists");
+    assert_eq!(
+        target_ready(&src, &other, "").unwrap_err().kind,
+        Trouble::Exists
+    );
     let same = d.path().join("A.MKV");
     assert!(
         target_ready(&same, &other, "").is_ok(),

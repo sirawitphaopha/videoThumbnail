@@ -5,6 +5,7 @@
 //! 🔴 ไฟล์เดิมไม่ถูกแตะจนกว่าไฟล์ใหม่ตรวจผ่าน · ไม่เขียนทับไฟล์ใด · กดหยุด ไฟล์ทำค้างถูกลบ · ffmpeg ใช้ -n ไม่ใช้ -y
 //! 🔴 ดีเลย์ติดลบ = เสียงหรือซับมาเร็วขึ้น (ชื่อไฟล์แบบ eac3to "DELAY -120ms" = ต้องเลื่อน −120 ms) · mkvmerge --sync ใช้เครื่องหมายเดียวกัน
 
+use crate::app::finish::Trouble;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::app::finish::{Fate, Original, Output, name_taken};
 use crate::app::mux_log::{MuxLog, original_after};
 use crate::app::outfile::{
     ApplyProblem, Counts, Run, cancelled, count, duration_of, eta, fail, ffprobe_json, kind_word,
@@ -48,22 +50,21 @@ pub fn merge_cancel(st: State<'_, MergeState>) {
 pub async fn merge_apply(app: AppHandle, req: MergeReq) -> Result<MergeResult, ApplyProblem> {
     tauri::async_runtime::spawn_blocking(move || {
         let st = app.state::<MergeState>();
-        if st.running.swap(true, Ordering::SeqCst) {
+        // คืนธงเองแม้งานล้มกลางทาง เดิมล้มครั้งเดียวแล้วปุ่มรวมใช้ไม่ได้จนปิดโปรแกรม (BUGS ข้อ 1534)
+        let Some(_running) = crate::app::lock::Running::take(&st.running) else {
             return Err(fail(
-                "other",
+                Trouble::Other,
                 "กำลังรวมไฟล์อีกเรื่องอยู่",
                 vec!["รอให้เสร็จก่อน".into()],
             ));
-        }
+        };
         st.cancel.store(false, Ordering::SeqCst);
         let jobs = app.state::<Arc<crate::app::jobs::Jobs>>().inner().clone();
         let _guard = jobs.start();
-        let r = apply(&app, &req, &jobs);
-        st.running.store(false, Ordering::SeqCst);
-        r
+        apply(&app, &req, &jobs)
     })
     .await
-    .map_err(|e| fail("other", "รวมไฟล์ไม่สำเร็จ", vec![e.to_string()]))?
+    .map_err(|e| fail(Trouble::Other, "รวมไฟล์ไม่สำเร็จ", vec![e.to_string()]))?
 }
 
 mod apply;
@@ -97,7 +98,9 @@ pub mod film_fonts;
 use film_fonts::missing_fonts;
 
 mod verify_length;
-use verify_length::{cut_short, should_last};
+use verify_length::{cut_short, film_streams, should_last};
+
+mod verify_lost;
 
 mod tracks;
 pub use tracks::*;

@@ -1,5 +1,6 @@
 //! ความสว่างของหนังทีละฉากที่ Dolby Vision กับ HDR10+ จดไว้ ให้หน้า MediaInfo วาดกราฟ (BUGS ข้อ 1169 · รายงานข้อ 18.6.2)
 //! เป็นค่าที่คนทำหนังจดไว้ในไฟล์ ไม่ได้วัดจากภาพ · อ่านอย่างเดียว ไม่ถอดภาพ
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use dolby_vision::rpu::dovi_rpu::DoviRpu;
@@ -140,7 +141,7 @@ pub(super) fn curve(kind: &'static str, frames: &[FrameLight], end: f64) -> Opti
 
 /// อ่านทั้งเรื่อง · ไม่มีข้อมูลทั้งสองแบบได้ curves ว่าง
 pub fn read(src: &SourceInfo, cx: &Ctx) -> Result<Light, ApplyProblem> {
-    let bad = |e: String| fail("tool", "อ่านความสว่างรายฉากไม่ได้", vec![e]);
+    let bad = |e: String| fail(Trouble::Tool, "อ่านความสว่างรายฉากไม่ได้", vec![e]);
     let v = &src.video;
     let mut light = Light {
         seconds: src.duration,

@@ -1,6 +1,7 @@
 //! เตรียมของที่กราฟตัวกรองต้องใช้ก่อนสร้างคำสั่ง วัดเวลาจริงของเฟรมแรกกับเฟรมสุดท้าย แล้วดึงซับกับฟอนต์ (BUGS ข้อ 1074)
 //! มีช่วงเวลาที่ตั้งคุณภาพแยก นับเฟรมจริงของต้นฉบับตอนแปลง (zones.rs · BUGS ข้อ 1075)
 //! ใช้ร่วมกันสามทาง แปลงจริง ลองคาดขนาด และภาพตัวอย่าง ทั้งสามจึงได้ภาพเดียวกัน · ปิดตัวกรองหมดแล้วไม่ทำอะไรเลย
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use super::args::VideoJob;
@@ -46,7 +47,7 @@ pub fn needs_clock(v: &VideoJob) -> bool {
 
 /// เวลาแสดงของทุกเฟรมตั้งแต่ต้นไฟล์จนพ้นช่วงสุดท้ายที่ตั้งไว้ · อ่านหัวแพ็กเก็ตทั้งช่วง หนังใหญ่บนฮาร์ดดิสก์ใช้เป็นนาที จึงหยุดได้
 fn count_frames(v: &VideoJob, cx: &Ctx, scratch: &Scratch) -> Result<Vec<f64>, ApplyProblem> {
-    let bad = |why: String| fail("tool", "นับเฟรมของต้นฉบับไม่ได้", vec![why]);
+    let bad = |why: String| fail(Trouble::Tool, "นับเฟรมของต้นฉบับไม่ได้", vec![why]);
     let last = v.zones.iter().map(|z| z.to).fold(0.0, f64::max);
     // เฟรมเก็บสลับลำดับได้ อ่านเลยไปอีกนิดให้ได้ครบ
     let spot = format!("%{:.3}", v.src.start + last + 2.0);
@@ -87,12 +88,12 @@ pub fn ready(
     // ป้อนเฉพาะช่วงของงานที่ตัดช่วง ต้องรู้เฟรมแรกจริงถึงจะจบที่เฟรมเดียวกับทั้งงาน
     if needs_clock(v) || (window.is_some() && job.cut.is_some()) {
         v.clock = measure(cx.tools, v.src, job.cut)
-            .map_err(|e| fail("tool", "วัดเวลาของภาพไม่ได้", vec![e]))?;
+            .map_err(|e| fail(Trouble::Tool, "วัดเวลาของภาพไม่ได้", vec![e]))?;
     }
     // ลองคาดขนาดใช้ที่คิดจากเวลาพอ คลาดเฟรมเดียวไม่ทำให้ขนาดเปลี่ยน
     if window == job.cut && v.must_count() {
         v.frame_times = count_frames(v, cx, scratch)?;
     }
     v.art = burn::prepare(v, job, cx, scratch, window)?;
-    grain::prepare(v, scratch.cwd()).map_err(|e| fail("tool", "เตรียมเกรนฟิล์มไม่ได้", vec![e]))
+    grain::prepare(v, scratch.cwd()).map_err(|e| fail(Trouble::Tool, "เตรียมเกรนฟิล์มไม่ได้", vec![e]))
 }

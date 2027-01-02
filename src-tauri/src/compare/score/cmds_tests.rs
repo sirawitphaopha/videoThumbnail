@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::finish::fail;
 use crate::app::testkit::TempDir;
 use crate::vencode::spec::EncodeResult;
@@ -63,7 +64,7 @@ fn stopping_is_not_a_failure() {
         (problem.kind.as_str(), problem.title.as_str()),
         ("cancelled", "หยุดแล้ว")
     );
-    let broken = fault(fail("tool", "วัดไม่สำเร็จ", vec!["ถอดภาพไม่ได้".into()]));
+    let broken = fault(fail(Trouble::Tool, "วัดไม่สำเร็จ", vec!["ถอดภาพไม่ได้".into()]));
     let said = serde_json::to_value(&broken).unwrap();
     assert_eq!(said, "ถอดภาพไม่ได้");
 }

@@ -1,6 +1,7 @@
 //! รวมฉากแบบเข้ารหัสใหม่ งานในคิว encode เรียกแทนการแปลงทั้งเรื่อง (BUGS ข้อ 1112 · แผน encode ชั้น 2.5 · รายงานข้อ 14.13.4)
 //! เข้ารหัสภาพทีละฉากด้วยระบบ encode เดิม ต่อภาพโดยไม่บีบซ้ำ ใส่เสียงที่ต่อแล้ว แล้วให้ระบบ encode รวมลงกล่องที่เลือกพร้อมตรวจ
 //! ไม่ถอดทุกฉากมาพักเป็นไฟล์เดียวก่อน ภาพที่ไม่บีบของฉากรวมสิบนาทีใหญ่ราว 27 GB
+use crate::app::finish::Trouble;
 use crate::vencode::args::words;
 use crate::vencode::choice::SoundMode;
 use std::cell::RefCell;
@@ -56,7 +57,11 @@ fn room_to_join(pictures: u64, sound: u64) -> u64 {
 }
 
 fn bad(why: impl Into<String>) -> ApplyProblem {
-    fail("tool", "รวมฉากไม่สำเร็จ", vec![why.into(), UNTOUCHED.into()])
+    fail(
+        Trouble::Tool,
+        "รวมฉากไม่สำเร็จ",
+        vec![why.into(), UNTOUCHED.into()],
+    )
 }
 
 fn missed(miss: Miss) -> ApplyProblem {
@@ -71,7 +76,7 @@ fn films(join: &JoinJob, cx: &Ctx) -> Result<Vec<Arc<SourceInfo>>, ApplyProblem>
     let read = |part: &Part| {
         if !Path::new(&part.src).is_file() {
             return Err(fail(
-                "missing",
+                Trouble::Missing,
                 "หาไฟล์หนังไม่เจอ",
                 vec![part.src.clone(), "ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()],
             ));
@@ -181,7 +186,7 @@ fn refuse(job: &EncodeJob, first: &SourceInfo) -> Result<(), ApplyProblem> {
         return Ok(());
     }
     stop.push(UNTOUCHED.into());
-    Err(fail("settings", "ค่าที่ตั้งใช้ด้วยกันไม่ได้", stop))
+    Err(fail(Trouble::Settings, "ค่าที่ตั้งใช้ด้วยกันไม่ได้", stop))
 }
 
 /// ชนิดเสียงของไฟล์ที่ต่อแล้ว ไม่เสียคุณภาพทั้งสองแบบ · FLAC ก่อนเพราะเล็กกว่า
@@ -284,7 +289,7 @@ impl Desk<'_> {
             return Ok(());
         }
         Err(fail(
-            "space",
+            Trouble::Space,
             format!("ที่ว่างในไดรฟ์ {} ไม่พอต่อฉาก", drive_letter(self.scratch.dir())),
             vec![
                 format!("ต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),

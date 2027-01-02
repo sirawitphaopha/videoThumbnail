@@ -1,6 +1,7 @@
 //! เทสของ merge/mod.rs · แยกออกจากท้ายไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
 use super::precheck::movie_path;
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::outfile::mkv_attachments;
 
 fn tools() -> PathBuf {
@@ -66,8 +67,12 @@ fn req(movie: &Path, tracks: Vec<Track>, output: &str) -> MergeReq {
         movie: movie.to_string_lossy().to_string(),
         tracks,
         covers: CoverPlan::default(),
-        output: output.into(),
-        original: "keep".into(),
+        output: if output == "mp4" {
+            Output::Mp4
+        } else {
+            Output::Mkv
+        },
+        original: Original::Keep,
         check_source: false,
         check_output: true,
         fonts: vec![],
@@ -998,7 +1003,7 @@ fn merge_to_mkv_real_files() {
     // ลำดับใหม่ ภาพ พากย์ไทย อังกฤษ ซับไทย ซับไทยเก่า ซับอังกฤษ
     let order = vec![tracks[0].clone(), dub, tracks[1].clone(), th, tis, vtt];
     let mut r = req(&movie, order, "mkv");
-    r.covers.portrait = "new".into();
+    r.covers.portrait = SlotPlan::New;
     let poster = std::fs::read(av("รูป/poster.jpg").unwrap()).unwrap();
     let covers = HashMap::from([("cover".to_string(), (poster.clone(), "jpg".to_string()))]);
     let out = dir.0.join("ดาวตก (2024).mkv.partial");
@@ -1177,7 +1182,7 @@ fn merge_to_mp4_real_files() {
     let mut eng = m.tracks[1].clone();
     eng.default = false;
     let mut r = req(&movie, vec![m.tracks[0].clone(), dub, eng, th], "mp4");
-    r.covers.portrait = "new".into();
+    r.covers.portrait = SlotPlan::New;
     let poster = std::fs::read(av("รูป/poster.jpg").unwrap()).unwrap();
     let covers = HashMap::from([("cover".to_string(), (poster, "jpg".to_string()))]);
     let out = dir.0.join("ดาวตก (2024).mp4.partial");
@@ -1423,7 +1428,7 @@ fn remove_cover_and_image_sub() {
     let m = inspect(&tl, &harbor).unwrap();
     assert_eq!(m.attachments[0].name, "cover.jpg");
     let mut r = req(&harbor, m.tracks.clone(), "mkv");
-    r.covers.portrait = "remove".into();
+    r.covers.portrait = SlotPlan::Remove;
     let out = dir.0.join("h.mkv.partial");
     let (res, notes) = run(&r, &HashMap::new(), &out, &dir.0);
     res.unwrap_or_else(|p| panic!("{} {:?}", p.title, p.detail));
@@ -1612,7 +1617,7 @@ fn cancel_removes_partial() {
         &mut notes,
     );
     let p = r.err().expect("ต้องหยุด");
-    assert_eq!(p.kind, "cancelled");
+    assert_eq!(p.kind, Trouble::Cancelled);
     assert!(!out.exists(), "ไฟล์ทำค้างต้องถูกลบ");
 }
 
@@ -1735,7 +1740,7 @@ fn a_damaged_source_is_told_about() {
 #[test]
 fn only_covers_this_job_used_are_let_go() {
     let plan = CoverPlan {
-        portrait: "new".into(),
+        portrait: SlotPlan::New,
         ..CoverPlan::default()
     };
     assert!(plan.takes_new("portrait") && !plan.takes_new("land"));

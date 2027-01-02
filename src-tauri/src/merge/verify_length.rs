@@ -4,6 +4,18 @@ use super::*;
 use crate::app::streams::stated;
 use crate::media::check::start_time;
 
+/// ภาพ เสียง ซับ ตามลำดับในไฟล์ ไม่นับรูปปกที่ฝังเป็นสตรีม
+pub(super) fn film_streams(ff: &Value) -> Vec<&Value> {
+    let all = ff["streams"].as_array().into_iter().flatten();
+    all.filter(|s| {
+        matches!(
+            s["codec_type"].as_str(),
+            Some("video" | "audio" | "subtitle")
+        ) && s["disposition"]["attached_pic"].as_i64() != Some(1)
+    })
+    .collect()
+}
+
 /// ขาดเกินนี้ถึงนับ เฟรมสุดท้ายของเสียงแต่ละชนิดยาวไม่เท่ากัน
 const SLACK: f64 = 1.0;
 /// ย้อนจากท้ายที่จดไว้เท่านี้แล้วอ่านถึงท้ายไฟล์
@@ -11,27 +23,24 @@ const LOOK_BACK: f64 = 30.0;
 
 /// แทร็กที่จบก่อนต้นทาง ข้อความละแทร็ก
 /// ความยาวที่จดในหัวไฟล์อาจค้างจากไฟล์ก่อนตัด จึงใช้แค่หาตัวที่น่าสงสัย แล้วดูเวลาจบจริงของทั้งสองไฟล์
-/// ซับไม่ตรวจ บรรทัดสุดท้ายจบก่อนหนังเป็นปกติ
-pub(super) fn cut_short(tools: &Path, file: &Path, kept: &[&Track], ff: &Value) -> Vec<String> {
-    let made: Vec<&Value> = ff["streams"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|s| {
-            matches!(
-                s["codec_type"].as_str(),
-                Some("video" | "audio" | "subtitle")
-            ) && s["disposition"]["attached_pic"].as_i64() != Some(1)
-        })
-        .collect();
+/// ซับไม่ตรวจ บรรทัดสุดท้ายจบก่อนหนังเป็นปกติ (verify_lost.rs นับบรรทัดแทน)
+/// whole ความยาวหนัง ใช้แทนเมื่อต้นทางไม่ได้จดความยาวรายแทร็ก เช่น TS VOB · เดิมข้ามเงียบ จอบอกว่าตรวจแล้ว (BUGS ข้อ 1534)
+pub(super) fn cut_short(
+    tools: &Path,
+    file: &Path,
+    kept: &[&Track],
+    ff: &Value,
+    whole: Option<f64>,
+) -> Vec<String> {
+    let made = film_streams(ff);
     let mut why = vec![];
     for (i, t) in kept
         .iter()
         .enumerate()
         .filter(|(_, t)| t.kind != "subtitle")
     {
-        let Some((new, want, from)) = made.get(i).and_then(|s| Some((*s, t.duration?, t.ff?)))
-        else {
+        let lasts = t.duration.or(whole.filter(|_| t.in_movie));
+        let Some((new, want, from)) = made.get(i).and_then(|s| Some((*s, lasts?, t.ff?))) else {
             continue;
         };
         if stated(new).is_none_or(|got| got + SLACK >= want) {

@@ -1,6 +1,7 @@
 //! ขั้นรวมไฟล์ของงาน encode ภาพที่เพิ่งเข้ารหัสกับเสียง ซับ บท ฟอนต์ ปกจากต้นทาง (BUGS ข้อ 1068)
 //! MKV ใช้ mkvmerge ของจากต้นทางติดมาครบเองทั้งชื่อแทร็ก ภาษา ป้าย และแท็ก · กล่องอื่นใช้ ffmpeg แบบคัดลอก
 //! 🔴 เวลาเริ่มของภาพเทียบเสียงต้องเท่าต้นฉบับ ไฟล์ที่ภาพเริ่มช้ากว่าเสียงมีจริง · ทุกไฟล์ที่เอามารวมมีระยะเลื่อนของตัวเอง คิดจากเวลาที่วัดได้
+use crate::app::finish::Trouble;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -120,7 +121,7 @@ fn lacking_fonts(w: &Work, own: &MkvIds) -> Vec<PathBuf> {
 
 fn bad(w: &Work, why: impl Into<String>) -> ApplyProblem {
     fail(
-        "tool",
+        Trouble::Tool,
         "รวมไฟล์ไม่สำเร็จ",
         vec![why.into(), w.untouched.into()],
     )

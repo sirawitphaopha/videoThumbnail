@@ -1,4 +1,5 @@
 //! คาดขนาดกับเวลาจากการลองเข้ารหัสจริงหลายช่วง แล้วคูณขยายตามความยาว (BUGS ข้อ 1068 1162)
+use crate::app::finish::Trouble;
 use crate::vencode::choice::RateMode;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -178,7 +179,7 @@ pub fn estimate(job: &EncodeJob, cx: &Ctx) -> Result<Estimate, ApplyProblem> {
         return coded::estimate(job, join, cx);
     }
     let job = &side_files::for_trial(job);
-    let tool = |e: String| fail("other", "คาดขนาดไม่ได้", vec![e]);
+    let tool = |e: String| fail(Trouble::Other, "คาดขนาดไม่ได้", vec![e]);
     let mut src = source::read(cx.tools, std::path::Path::new(&job.src)).map_err(tool)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);
     let secs = out_secs(&src, job.cut);
@@ -238,7 +239,7 @@ fn copied(src: &SourceInfo, secs: f64, other: u64) -> Estimate {
 
 /// เวลาทั้งงานที่คาดจากการลองช่วงเดียวกลางเรื่อง วินาที · บอกได้แค่ว่างานยาวหรือสั้น ใช้เวลาหนึ่งในแปดของการคาดขนาด
 pub fn quick_seconds(w: &Work, job: &EncodeJob) -> Result<f64, ApplyProblem> {
-    let tool = |e: String| fail("other", "คาดเวลาไม่ได้", vec![e]);
+    let tool = |e: String| fail(Trouble::Other, "คาดเวลาไม่ได้", vec![e]);
     let start = job.cut.map_or(0.0, |c| c[0]);
     let middle = start + (w.secs - SPOT).max(0.0) / 2.0;
     let spot = [middle, middle + SPOT.min(w.secs)];
@@ -263,7 +264,7 @@ fn try_spot(
     spot: [f64; 2],
     kbps: u32,
 ) -> Result<Tried, ApplyProblem> {
-    let tool = |e: String| fail("tool", "ลองเข้ารหัสไม่สำเร็จ", vec![e]);
+    let tool = |e: String| fail(Trouble::Tool, "ลองเข้ารหัสไม่สำเร็จ", vec![e]);
     // ช่วงที่ลองอยู่กลางเรื่อง ซับ เวลา และการเข้าออกจอดำต้องเหมือนตอนแปลงจริง
     let mut part = v.clone();
     setup::ready(&mut part, job, cx, scratch, Some(spot))?;

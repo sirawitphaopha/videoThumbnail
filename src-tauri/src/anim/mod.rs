@@ -5,6 +5,7 @@
 //! ก่อนเริ่ม limits.rs เพดาน spec.rs ค่าที่ตั้ง pace.rs เฟรมเรตกับจำนวนเฟรม sizing.rs ขนาดภาพ plan.rs รวมเป็นงาน
 //! ตอนทำ roll.rs ม้วนพัก feed.rs อ่านม้วนตามทิศที่เล่น press.rs ต่อท่อเข้าเครื่องมือ makers.rs คำสั่งของแต่ละชนิด squeeze.rs ลดให้พอดีขนาด measure.rs นับเฟรมจากไฟล์ที่ได้
 //! make.rs ทำไฟล์หนึ่งไฟล์จนตรวจผ่าน desk.rs ม้วนกับไฟล์ลองที่จำไว้ cmds.rs คำสั่งของหน้าจอ
+use crate::app::finish::Trouble;
 use serde::{Deserialize, Serialize};
 
 use crate::app::finish::ApplyProblem;
@@ -56,7 +57,7 @@ impl From<String> for Miss {
 
 impl From<ApplyProblem> for Miss {
     fn from(p: ApplyProblem) -> Self {
-        if p.kind == "cancelled" {
+        if p.kind == Trouble::Cancelled {
             return Self::Stopped;
         }
         let all: Vec<String> = std::iter::once(p.title).chain(p.detail).collect();

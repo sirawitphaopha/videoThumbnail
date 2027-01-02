@@ -1,6 +1,7 @@
 //! คำสั่งของหน้าเทียบเฟรม (แผน encode ชั้น 4.1 · สัญญากับหน้าจอ src/lib/api/compare.ts)
 //! ทุกคำสั่งทำในเธรดของงาน · ข้อผิดพลาดเป็นข้อความไทย ยกเว้นคำขอที่ถูกคำขอใหม่แทนได้ก้อน kind cancelled หน้าจอไม่ขึ้นว่าผิดพลาด
 //! 🔴 ไม่มีคำสั่งไหนเขียนไฟล์หนัง
+use crate::app::finish::Trouble;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -43,7 +44,7 @@ pub enum Fault {
 impl From<Miss> for Fault {
     fn from(miss: Miss) -> Self {
         match miss {
-            Miss::Stopped => Self::Replaced(fail("cancelled", "หยุดแล้ว", vec![])),
+            Miss::Stopped => Self::Replaced(fail(Trouble::Cancelled, "หยุดแล้ว", vec![])),
             Miss::Broken(why) => Self::Why(why),
         }
     }

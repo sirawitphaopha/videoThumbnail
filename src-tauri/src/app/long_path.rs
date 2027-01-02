@@ -42,6 +42,16 @@ pub fn same(a: &str, b: &str) -> bool {
     plain(a) == plain(b)
 }
 
+/// กุญแจของที่อยู่ไฟล์หรือโฟลเดอร์ ไว้เทียบแบบ Windows · ตัวพิมพ์ / กับ \ ท้าย และคำนำหน้าไม่นับ
+/// ที่เดียวทั้งโปรแกรม เดิมเขียนแยกกันหกที่ กติกาไม่เท่ากัน (BUGS ข้อ 1534) · ห้ามเก็บลงไฟล์ ใช้เทียบอย่างเดียว
+pub fn place_key(p: &str) -> String {
+    plain(p).trim_end_matches('\\').to_lowercase()
+}
+
+pub fn same_place(a: &str, b: &str) -> bool {
+    place_key(a) == place_key(b)
+}
+
 /// ชื่อไฟล์หนึ่งชื่อยาวได้เท่านี้ เกินแล้ว Windows ไม่ให้สร้าง ใส่คำนำหน้าก็ไม่ช่วย
 const NAME_MAX: usize = 255;
 

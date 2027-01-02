@@ -102,8 +102,8 @@ pub fn user_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         .path()
         .local_data_dir()
         .map_err(|e| e.to_string())?
-        .join(crate::app::rename::NEW_NAME)
-        .join(crate::app::rename::ENC_DIR))
+        .join(crate::app::old_name::NEW_NAME)
+        .join(crate::app::old_name::ENC_DIR))
 }
 
 /// เลขรุ่นจากข้อความที่ตัวแปลงตอบ · opusenc บอกรุ่นของ libopus ข้างใน

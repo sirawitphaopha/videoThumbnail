@@ -263,28 +263,9 @@ fn attachments(tools: &Path, file: &Path) -> Vec<(String, String, u64, u64)> {
 fn attachment_size(tools: &Path, file: &Path, id: u64, work: &Path) -> Option<(u32, u32)> {
     std::fs::create_dir_all(work).ok()?;
     let out = work.join(format!("att-{}-{id}", crate::cover::poster_image::unique()));
-    let mut t = std::ffi::OsString::from(format!("{id}:"));
-    t.push(out.as_os_str());
-    let r = run_tool_timeout(
-        tools,
-        "mkvextract",
-        [file.as_os_str(), OsStr::new("attachments"), &t],
-        Duration::from_secs(60),
-    )
-    .ok();
-    // ไฟล์ที่ดึงออกมาไม่มีนามสกุล ต้องเดาชนิดจากเนื้อไฟล์ (image_dimensions เดาจากนามสกุล อ่านไม่ได้)
-    let dims = r
-        .filter(|r| tool_succeeded("mkvextract", &r.status))
-        .and_then(|_| {
-            image::ImageReader::open(&out)
-                .ok()?
-                .with_guessed_format()
-                .ok()?
-                .into_dimensions()
-                .ok()
-        });
-    let _ = std::fs::remove_file(&out);
-    dims
+    let _clean = crate::app::outfile::scopeguard(out.clone());
+    crate::app::streams::pull_attachment(tools, file, id, &out, Duration::from_secs(60)).ok()?;
+    crate::cover::poster_image::size_of(&out)
 }
 
 // ---------------------------------------------------------------- ค่า hash

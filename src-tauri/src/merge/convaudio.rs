@@ -1,6 +1,7 @@
 //! งานรวมไฟล์ แปลงชนิดเสียงก่อนรวม (ช่วงที่นานสุด) · ไฟล์ที่แปลงอยู่โฟลเดอร์ชั่วคราว รวมเสร็จแล้วลบเอง (guards)
 //! แยกจาก merge/run.rs produce ตอนแก้ AUDIT 2026-12-12 ข้อ 52 (BUGS ข้อ 453.2 · produce ยาวเกิน 200 บรรทัด) เนื้อโค้ดยกมาทั้งก้อน
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::outfile::TempFile;
 /// ตัวบอกความคืบหน้า (ขั้น เปอร์เซ็นต์ เวลาที่เหลือ ขั้นถัดไป) · ตั้งชื่อชนิดให้ clippy type_complexity (BUGS ข้อ 500)
 pub(crate) type EmitFn<'a> = &'a dyn Fn(&str, f64, Option<f64>, Option<&str>);
@@ -128,149 +129,161 @@ pub(crate) fn convert_audio(
     if total_conv == 0 {
         return Ok(tracks);
     }
-    {
-        // ตัวแปลงที่ใส่เองในโฟลเดอร์ตัวแปลง (qaac fdkaac หรือรุ่นใหม่กว่า) · ไม่มีโฟลเดอร์ก็ใช้ตัวที่แนบมา
-        let user = std::env::var_os("LOCALAPPDATA")
-            .map(|d| {
-                PathBuf::from(d)
-                    .join(crate::app::rename::NEW_NAME)
-                    .join(crate::app::rename::ENC_DIR)
-            })
-            .unwrap_or_default();
-        let encs = crate::audio::encode::status(tools, &user);
-        let mut n = 0;
-        let mut list = vec![];
-        let origins = origins(tools, &tracks, mp4_out)
-            .map_err(|e| fail("tool", "อ่านเวลาเริ่มของเสียงไม่ได้", vec![e, untouched.into()]))?;
-        for t in tracks {
-            let Some(spec) = t.convert.clone().filter(|_| t.keep && t.kind == "audio") else {
-                list.push(t);
-                continue;
-            };
-            n += 1;
-            let out = work.join(format!(
-                "merge-conv-{}.{}",
-                crate::cover::poster_image::unique(),
-                spec.ext()
-            ));
-            let mut spec = spec;
-            spec.src_rate = t.rate.map(|r| r as u32);
-            spec.src_float = t.codec.starts_with("pcm_f");
-            // ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงปรับแบบเส้นตรง (BUGS ข้อ 438.4)
-            if spec.loudnorm {
-                let ph = format!("กำลังวัดความดังเสียง {} จาก {total_conv}", n);
-                emit(&ph, 0.0, None, Some("แปลงเสียง"));
-                let sk = spec
-                    .speed
-                    .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
-                let r = crate::audio::encode::loud::measure(
-                    &crate::audio::encode::dir_for(&encs, tools, "ffmpeg"),
-                    &spec,
-                    crate::audio::encode::loud::Heard {
-                        src: &t.src,
-                        stream: t.ff.unwrap_or(t.tid),
-                        channels: t.channels.map(|c| c as u32),
-                    },
-                    t.duration.or(movie_duration).map(|d| d * sk),
-                    stop,
-                    &mut |p| emit(&ph, p, None, Some("แปลงเสียง")),
-                )
-                .map_err(|e| fail("tool", "วัดความดังไม่สำเร็จ", vec![e, untouched.into()]))?;
-                match r {
-                    crate::audio::encode::loud::Measure::Cancelled => {
-                        return Err(cancelled(untouched, None));
-                    }
-                    crate::audio::encode::loud::Measure::Silent => {
-                        spec.loudnorm = false;
-                        notes.push(format!("เสียง {n} เงียบทั้งแทร็ก จึงไม่ได้ปรับความดัง"));
-                    }
-                    crate::audio::encode::loud::Measure::Done(None) => {
-                        notes.push(format!("เสียง {n} วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน"))
-                    }
-                    crate::audio::encode::loud::Measure::Done(m) => spec.loud_measured = m,
-                }
-            }
-            let plan = crate::audio::encode::build(
-                &spec,
-                &t.src,
-                t.ff.unwrap_or(t.tid),
-                &out.to_string_lossy(),
-                t.channels.map(|c| c as u32),
-                t.bits.map(|b| b as u32),
-            )
-            .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.into()]))?;
-            let ft = spec.codec.to_uppercase();
-            let phase = format!("กำลังแปลงเสียง {n} จาก {total_conv} เป็น {ft}");
-            let next = if n < total_conv {
-                "แปลงเสียงถัดไป"
-            } else {
-                "รวมเข้าไฟล์ใหม่"
-            };
-            emit(&phase, 0.0, None, Some(next));
-            let t0 = Instant::now();
-            guards.push(scopeguard(out.clone()));
-            let r = crate::audio::encode::run(
-                &|name| crate::audio::encode::dir_for(&encs, tools, name),
-                &plan,
-                t.duration.or(movie_duration),
-                stop,
-                &mut |p| emit(&phase, p, eta(t0, p), Some(next)),
-            )
-            .map_err(|e| fail("tool", "แปลงเสียงไม่สำเร็จ", vec![e, untouched.into()]))?;
-            match r {
-                crate::audio::encode::Done::Ok => {}
-                crate::audio::encode::Done::Flawed(flaws) => notes.push(format!(
-                    "เสียง {n} ของต้นฉบับมีจุดที่ถอดไม่ได้ {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
-                    flaws.count, flaws.first
-                )),
-                crate::audio::encode::Done::Cancelled => return Err(cancelled(untouched, None)),
-                crate::audio::encode::Done::Failed(m) => {
-                    return Err(fail("tool", "แปลงเสียงไม่สำเร็จ", vec![m, untouched.into()]));
-                }
-            }
-            // ไฟล์ที่แปลงแล้วไม่มีเวลาเริ่มของแทร็กเดิมติดมา เดิมเสียงที่เริ่มช้ากว่าภาพมาเริ่มพร้อมภาพ เหลื่อมทั้งเรื่องโดยตัวตรวจไม่เห็น (BUGS ข้อ 1518)
-            let stretch = spec
+    // ตัวแปลงที่ใส่เองในโฟลเดอร์ตัวแปลง (qaac fdkaac หรือรุ่นใหม่กว่า) · ไม่มีโฟลเดอร์ก็ใช้ตัวที่แนบมา
+    let user = std::env::var_os("LOCALAPPDATA")
+        .map(|d| {
+            PathBuf::from(d)
+                .join(crate::app::old_name::NEW_NAME)
+                .join(crate::app::old_name::ENC_DIR)
+        })
+        .unwrap_or_default();
+    let encs = crate::audio::encode::status(tools, &user);
+    let mut n = 0;
+    let mut list = vec![];
+    let origins = origins(tools, &tracks, mp4_out).map_err(|e| {
+        fail(
+            Trouble::Tool,
+            "อ่านเวลาเริ่มของเสียงไม่ได้",
+            vec![e, untouched.into()],
+        )
+    })?;
+    for t in tracks {
+        let Some(spec) = t.convert.clone().filter(|_| t.keep && t.kind == "audio") else {
+            list.push(t);
+            continue;
+        };
+        n += 1;
+        let out = work.join(format!(
+            "merge-conv-{}.{}",
+            crate::cover::poster_image::unique(),
+            spec.ext()
+        ));
+        let mut spec = spec;
+        spec.src_rate = t.rate.map(|r| r as u32);
+        spec.src_float = t.codec.starts_with("pcm_f");
+        // ความดังมาตรฐาน วัดทั้งแทร็กก่อนหนึ่งรอบ รอบแปลงปรับแบบเส้นตรง (BUGS ข้อ 438.4)
+        if spec.loudnorm {
+            let ph = format!("กำลังวัดความดังเสียง {} จาก {total_conv}", n);
+            emit(&ph, 0.0, None, Some("แปลงเสียง"));
+            let sk = spec
                 .speed
                 .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
-            let gap = origins.get(&t.src).map_or(0.0, |(probe, o)| {
-                start_of(probe, t.ff.unwrap_or(t.tid)).map_or(0.0, |own| own - o.base)
-            });
-            let kept = start_kept(tools, &out, mp4_out)
-                .map_err(|e| fail("tool", "อ่านเวลาเริ่มของเสียงไม่ได้", vec![e, untouched.into()]))?;
-            let shift = gap * stretch - kept;
-            let mut nt = t.clone();
-            nt.delay += (shift * 1000.0).round() as i64;
-            nt.src = out.to_string_lossy().to_string();
-            nt.tid = 0;
-            nt.ff = Some(0);
-            nt.codec = spec.probe_codec().to_string();
-            let (fit, why) = mp4_fit("audio", &nt.codec);
-            nt.mp4 = fit.into();
-            nt.why = why;
-            nt.in_movie = false;
-            nt.convert = None;
-            nt.charset = None;
-            if t.in_movie && t.pair {
-                nt.default = false;
-                nt.name = if t.conv_name.trim().is_empty() {
-                    format!("{} {ft}", t.name).trim().to_string()
-                } else {
-                    t.conv_name.clone()
-                };
-                let mut old = t;
-                old.convert = None;
-                list.push(old);
-                notes.push(format!("แปลงเสียงเป็น {ft} เพิ่มคู่กับแทร็กเดิม"));
+            let r = crate::audio::encode::loud::measure(
+                &crate::audio::encode::dir_for(&encs, tools, "ffmpeg"),
+                &spec,
+                crate::audio::encode::loud::Heard {
+                    src: &t.src,
+                    stream: t.ff.unwrap_or(t.tid),
+                    channels: t.channels.map(|c| c as u32),
+                },
+                t.duration.or(movie_duration).map(|d| d * sk),
+                stop,
+                &mut |p| emit(&ph, p, None, Some("แปลงเสียง")),
+            )
+            .map_err(|e| fail(Trouble::Tool, "วัดความดังไม่สำเร็จ", vec![e, untouched.into()]))?;
+            match r {
+                crate::audio::encode::loud::Measure::Cancelled => {
+                    return Err(cancelled(untouched, None));
+                }
+                crate::audio::encode::loud::Measure::Silent => {
+                    spec.loudnorm = false;
+                    notes.push(format!("เสียง {n} เงียบทั้งแทร็ก จึงไม่ได้ปรับความดัง"));
+                }
+                crate::audio::encode::loud::Measure::Done(None) => {
+                    notes.push(format!("เสียง {n} วัดความดังไม่ได้ ใช้ loudnorm แบบผ่านเดียวแทน"))
+                }
+                crate::audio::encode::loud::Measure::Done(m) => spec.loud_measured = m,
+            }
+        }
+        let plan = crate::audio::encode::build(
+            &spec,
+            &t.src,
+            t.ff.unwrap_or(t.tid),
+            &out.to_string_lossy(),
+            t.channels.map(|c| c as u32),
+            t.bits.map(|b| b as u32),
+        )
+        .map_err(|e| fail(Trouble::Tool, "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.into()]))?;
+        let ft = spec.codec.to_uppercase();
+        let phase = format!("กำลังแปลงเสียง {n} จาก {total_conv} เป็น {ft}");
+        let next = if n < total_conv {
+            "แปลงเสียงถัดไป"
+        } else {
+            "รวมเข้าไฟล์ใหม่"
+        };
+        emit(&phase, 0.0, None, Some(next));
+        let t0 = Instant::now();
+        guards.push(scopeguard(out.clone()));
+        let r = crate::audio::encode::run(
+            &|name| crate::audio::encode::dir_for(&encs, tools, name),
+            &plan,
+            t.duration.or(movie_duration),
+            stop,
+            &mut |p| emit(&phase, p, eta(t0, p), Some(next)),
+        )
+        .map_err(|e| fail(Trouble::Tool, "แปลงเสียงไม่สำเร็จ", vec![e, untouched.into()]))?;
+        match r {
+            crate::audio::encode::Done::Ok => {}
+            crate::audio::encode::Done::Flawed(flaws) => notes.push(format!(
+                "เสียง {n} ของต้นฉบับมีจุดที่ถอดไม่ได้ {} จุด ช่วงนั้นอาจเงียบหรือเพี้ยน จุดแรกคือ {}",
+                flaws.count, flaws.first
+            )),
+            crate::audio::encode::Done::Cancelled => return Err(cancelled(untouched, None)),
+            crate::audio::encode::Done::Failed(m) => {
+                return Err(fail(
+                    Trouble::Tool,
+                    "แปลงเสียงไม่สำเร็จ",
+                    vec![m, untouched.into()],
+                ));
+            }
+        }
+        // ไฟล์ที่แปลงแล้วไม่มีเวลาเริ่มของแทร็กเดิมติดมา เดิมเสียงที่เริ่มช้ากว่าภาพมาเริ่มพร้อมภาพ เหลื่อมทั้งเรื่องโดยตัวตรวจไม่เห็น (BUGS ข้อ 1518)
+        let stretch = spec
+            .speed
+            .map_or(1.0, |[a, b]| if a > 0.0 && b > 0.0 { a / b } else { 1.0 });
+        let gap = origins.get(&t.src).map_or(0.0, |(probe, o)| {
+            start_of(probe, t.ff.unwrap_or(t.tid)).map_or(0.0, |own| own - o.base)
+        });
+        let kept = start_kept(tools, &out, mp4_out).map_err(|e| {
+            fail(
+                Trouble::Tool,
+                "อ่านเวลาเริ่มของเสียงไม่ได้",
+                vec![e, untouched.into()],
+            )
+        })?;
+        let shift = gap * stretch - kept;
+        let mut nt = t.clone();
+        nt.delay += (shift * 1000.0).round() as i64;
+        nt.src = out.to_string_lossy().to_string();
+        nt.tid = 0;
+        nt.ff = Some(0);
+        nt.codec = spec.probe_codec().to_string();
+        let (fit, why) = mp4_fit("audio", &nt.codec);
+        nt.mp4 = fit.into();
+        nt.why = why;
+        nt.in_movie = false;
+        nt.convert = None;
+        nt.charset = None;
+        if t.in_movie && t.pair {
+            nt.default = false;
+            nt.name = if t.conv_name.trim().is_empty() {
+                format!("{} {ft}", t.name).trim().to_string()
             } else {
-                notes.push(format!("แปลงเสียงเป็น {ft}"));
-            }
-            list.push(nt);
+                t.conv_name.clone()
+            };
+            let mut old = t;
+            old.convert = None;
+            list.push(old);
+            notes.push(format!("แปลงเสียงเป็น {ft} เพิ่มคู่กับแทร็กเดิม"));
+        } else {
+            notes.push(format!("แปลงเสียงเป็น {ft}"));
         }
-        for t in &mut list {
-            if let Some((_, o)) = origins.get(&t.src) {
-                t.hold = (o.pulled * 1000.0).round() as i64;
-            }
-        }
-        Ok(list)
+        list.push(nt);
     }
+    for t in &mut list {
+        if let Some((_, o)) = origins.get(&t.src) {
+            t.hold = (o.pulled * 1000.0).round() as i64;
+        }
+    }
+    Ok(list)
 }

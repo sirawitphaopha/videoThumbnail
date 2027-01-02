@@ -10,6 +10,7 @@ use super::super::scratch::Scratch;
 use super::super::source::{SourceInfo, VideoTrack};
 use super::super::spec::EncodeJob;
 use super::super::{Ctx, look, setup};
+use crate::app::finish::Trouble;
 use crate::compare::Size;
 use crate::compare::score::{Miss, Paint, Side};
 
@@ -191,7 +192,7 @@ pub fn of_encoded(
         return Ok(None);
     }
     if let Err(problem) = setup::ready(&mut v, &job, cx, scratch, job.cut) {
-        return if problem.kind == "cancelled" {
+        return if problem.kind == Trouble::Cancelled {
             Err(Miss::Stopped)
         } else {
             Ok(None)

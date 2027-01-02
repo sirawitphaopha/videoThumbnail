@@ -1,7 +1,8 @@
 //! คุมขั้นตอนรวมไฟล์ · เช็กก่อนทำ (precheck.rs) ทำไฟล์ใหม่ (run.rs produce) ย้ายไฟล์เดิม จดลงคลัง
 //! แยกจาก mod.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) ส่วนที่ไม่พึ่งหน้าต่างโปรแกรมอยู่ precheck.rs กับ run.rs เทสเรียกตรงได้
-use super::precheck::{Space, movie_path, mp4_ready, target_of, target_ready, tracks_ready};
+use super::precheck::{Space, movie_path, mp4_ready, target_ready, tracks_ready};
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::lock::LockExt;
 use crate::app::outfile::finish_output;
 use crate::app::precheck::{
@@ -14,7 +15,8 @@ pub(super) fn apply(
     jobs: &Arc<crate::app::jobs::Jobs>,
 ) -> Result<MergeResult, ApplyProblem> {
     let st = app.state::<MergeState>();
-    let (tools, work) = tools_of(app).map_err(|e| fail("other", "รวมไฟล์ไม่สำเร็จ", vec![e]))?;
+    let (tools, work) =
+        tools_of(app).map_err(|e| fail(Trouble::Other, "รวมไฟล์ไม่สำเร็จ", vec![e]))?;
     let stop = || st.cancel.load(Ordering::SeqCst) || jobs.cancelled();
     let emit = |phase: &str, percent: f64, eta: Option<f64>, next: Option<&str>| {
         let _ = app.emit(
@@ -51,10 +53,10 @@ pub(super) fn apply(
     let seen = movie_seen(&src)?;
     tracks_ready(req, &untouched)?;
     must_be_free(&src, &untouched)?;
-    if req.output == "mp4" {
+    if req.output == Output::Mp4 {
         mp4_ready(&req.tracks, &untouched)?;
     }
-    let target = target_of(&src, &req.output);
+    let target = crate::app::long_path::with_tail(&src, req.output.tail());
     target_ready(&src, &target, &untouched)?;
     // ตัวเฝ้าโฟลเดอร์ข้ามไฟล์ต้นทางกับปลายทางของงานนี้จนงานจบ (BUGS ข้อ 312.1)
     let _own = crate::app::library::watch::own(&[&src, &target]);
@@ -90,7 +92,7 @@ pub(super) fn apply(
     // เดิมงานรวมไฟล์ไม่จด ไฟล์ขนาดเท่าหนังค้างข้างหนังตลอดไป (AUDIT-2026-12-12 ข้อ 14 · BUGS ข้อ 438.1)
     let tracked =
         crate::app::inflight::track(&partial, Some(&target), crate::app::inflight::Kind::Temp)
-            .map_err(|e| fail("other", e, vec![untouched.clone()]))?;
+            .map_err(|e| fail(Trouble::Other, e, vec![untouched.clone()]))?;
     let made = produce(
         &ConvJob {
             tools: &tools,
@@ -116,20 +118,20 @@ pub(super) fn apply(
     // เช็กซ้ำก่อนย้ายไฟล์เดิม · ระหว่างรวมผู้ใช้อาจเปิดหนังเรื่องนี้ดู
     tracked.ready().map_err(|e| {
         let _ = std::fs::remove_file(&partial);
-        fail("other", e, vec![untouched.clone()])
+        fail(Trouble::Other, e, vec![untouched.clone()])
     })?;
     let (original, original_to) = finish_output(
         app,
         &src,
         &target,
         &partial,
-        (original_after(&req.original, made.warned), made.verified),
+        (original_after(req.original, made.warned), made.verified),
         &untouched,
         &mut notes,
     )?;
     // ไฟล์เดิมย้ายออกแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ ดาว ปก คู่เสียงกับซับตามมาครบแม้ชื่อหรือนามสกุลต่างจากเดิม (moved.rs · BUGS ข้อ 1518)
     // จดขนาดกับค่า hash ใหม่เป็นงานของโปรแกรมเอง ไม่ให้ชั้นวางขึ้นว่าไฟล์ถูกเปลี่ยนหลังตรวจ (ข้อ 14 · แบบหน้าใส่โปสเตอร์)
-    if original != "none" {
+    if original != Fate::None {
         emit_final("กำลังจดข้อมูลไฟล์ใหม่", 100.0);
         crate::app::library::refresh_own_edit(app, &target, false, &|pct| {
             emit_final("กำลังจดค่า hash ใหม่", pct)
@@ -142,7 +144,7 @@ pub(super) fn apply(
     let lib = app.state::<Arc<crate::app::library::LibraryStore>>();
     let _ = crate::app::library::scan_library(app.clone(), lib);
     Ok(MergeResult {
-        mode: req.output.clone(),
+        mode: req.output,
         output: target.to_string_lossy().to_string(),
         counts: made.counts,
         verified: made.verified,

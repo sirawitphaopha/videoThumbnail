@@ -1,4 +1,5 @@
 //! คำสั่งของการเปิดหนังจากแผ่น (BUGS ข้อ 1170) · ความคืบหน้าส่งทาง venc-progress หยุดด้วย venc_stop เหมือนงานแปลง
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -24,7 +25,7 @@ fn open(path: &Path) -> Result<(Opened, Place), String> {
 }
 
 fn unopened(why: String) -> ApplyProblem {
-    fail("other", why, vec![])
+    fail(Trouble::Other, why, vec![])
 }
 
 /// ที่อยู่ไหนในรายการเป็นแผ่น หน้าจอถามก่อนใส่คิว · ISO ดูแค่นามสกุล ยังไม่เปิด
@@ -72,7 +73,7 @@ pub struct DiscPick {
 /// คัดลอกเรื่องที่เลือก คืนที่อยู่ของไฟล์ MKV กับเรื่องที่ควรรู้
 #[tauri::command]
 pub async fn disc_copy(app: AppHandle, id: String, pick: DiscPick) -> Result<Copied, ApplyProblem> {
-    let other = |why: String| fail("other", "คัดลอกจากแผ่นไม่สำเร็จ", vec![why]);
+    let other = |why: String| fail(Trouble::Other, "คัดลอกจากแผ่นไม่สำเร็จ", vec![why]);
     let work = move |cx: &Ctx| {
         let (_opened, place) = open(&pick.path).map_err(other)?;
         let film = Pick {

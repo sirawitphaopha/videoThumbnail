@@ -121,13 +121,7 @@ pub fn parse_frame_tag_of(stem: &str, name: &str) -> Option<(u32, String)> {
 
 /// สองที่อยู่เป็นที่เดียวกันบน Windows (ไม่สนตัวพิมพ์เล็กใหญ่ / กับ \ เท่ากัน ไม่สนทับท้าย)
 pub fn same_path(a: &Path, b: &Path) -> bool {
-    let k = |p: &Path| {
-        p.to_string_lossy()
-            .replace('/', "\\")
-            .trim_end_matches('\\')
-            .to_lowercase()
-    };
-    k(a) == k(b)
+    crate::app::long_path::same_place(&a.to_string_lossy(), &b.to_string_lossy())
 }
 
 /// ยาวสุดของส่วนที่ต่อท้ายชื่อหนัง เช่น ` 01-23-10.417 frame 1195830 sub tha (12).heic`

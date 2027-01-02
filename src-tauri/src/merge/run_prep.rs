@@ -1,6 +1,7 @@
 //! ขั้นย่อยของการทำไฟล์ใหม่ (produce) ไฟล์บทที่แก้ รูปปกใหม่ ไฟล์แนบที่เก็บ ปกของ MP4 ข้อความเตือนของ MP4 ความคืบหน้า และข้อความเมื่อเครื่องมือล้ม
 //! แยกจาก merge/run.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) · เนื้อโค้ดแต่ละขั้นเดิมทุกบรรทัด ต่างแค่รับค่าทางพารามิเตอร์
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::outfile::TempFile;
 
 /// บทที่แก้ในหน้าต่างดูและแก้บท เขียนเป็นไฟล์บทในโฟลเดอร์ชั่วคราว · ไม่ได้แก้บทคืน None
@@ -11,7 +12,7 @@ pub(super) fn chapter_file(
     guards: &mut Vec<TempFile>,
     untouched: &str,
 ) -> Result<Option<PathBuf>, ApplyProblem> {
-    let mp4 = req.output == "mp4";
+    let mp4 = req.output == Output::Mp4;
     Ok(match &req.chapters {
         Some(chs) if !chs.is_empty() => {
             let f = work.join(format!(
@@ -25,7 +26,7 @@ pub(super) fn chapter_file(
             };
             std::fs::write(&f, text).map_err(|e| {
                 fail(
-                    "other",
+                    Trouble::Other,
                     "เขียนไฟล์บทที่แก้ไม่ได้",
                     vec![e.to_string(), untouched.into()],
                 )
@@ -47,15 +48,15 @@ pub(super) fn write_new_covers(
 ) -> Result<Vec<NewCover>, ApplyProblem> {
     let mut covers: Vec<NewCover> = vec![];
     for (slot, plan) in [
-        ("cover", &req.covers.portrait),
-        ("cover_land", &req.covers.land),
+        ("cover", req.covers.portrait),
+        ("cover_land", req.covers.land),
     ] {
-        if plan != "new" {
+        if plan != SlotPlan::New {
             continue;
         }
         let Some((bytes, fmt)) = new_covers.get(slot) else {
             return Err(fail(
-                "nocover",
+                Trouble::NoCover,
                 "ยังไม่ได้ใส่รูปปก",
                 vec![
                     format!(
@@ -76,7 +77,7 @@ pub(super) fn write_new_covers(
             crate::cover::poster_image::unique()
         ));
         std::fs::write(&file, bytes)
-            .map_err(|e| fail("other", "เขียนรูปปกไม่ได้", vec![e.to_string()]))?;
+            .map_err(|e| fail(Trouble::Other, "เขียนรูปปกไม่ได้", vec![e.to_string()]))?;
         guards.push(scopeguard(file.clone()));
         covers.push(NewCover {
             name: format!("{slot}.{fmt}"),
@@ -101,9 +102,9 @@ pub(super) fn kept_attachments<'a>(
 ) -> Vec<&'a Attachment> {
     let drop_slot = |slot: &str| {
         if slot == "cover" {
-            req.covers.portrait != "keep"
+            req.covers.portrait != SlotPlan::Keep
         } else {
-            req.covers.land != "keep"
+            req.covers.land != SlotPlan::Keep
         }
     };
     let kept_atts: Vec<&Attachment> = movie_atts
@@ -171,7 +172,7 @@ pub(super) fn mp4_cover(
     Ok(
         if let Some(c) = covers.iter().find(|c| c.name.starts_with("cover.")) {
             Some(Mp4Cover::File(c.file.clone()))
-        } else if req.covers.portrait == "keep" {
+        } else if req.covers.portrait == SlotPlan::Keep {
             // mkvmerge รายงานปกที่ฝังใน MP4 เป็นไฟล์แนบชื่อ cover.jpg ด้วย แต่ mkvextract เปิดได้เฉพาะ Matroska
             // (ผู้ช่วยตรวจขั้น 10 ข้อ 1 · ลองแล้ว mkvextract กับ MP4 ตอบ Not a valid Matroska file รหัส 2 · เดิมปกหายเงียบ ตรวจไฟล์ใหม่ผ่าน)
             let had_cover = kept_atts
@@ -190,15 +191,9 @@ pub(super) fn mp4_cover(
                         .extension()
                         .map_or_else(|| "jpg".into(), |e| e.to_string_lossy().to_string())
                 ));
-                let mut target = OsString::from(format!("{}:", a.id));
-                target.push(out.as_os_str());
-                let ok = run_tool_timeout(
-                    tools,
-                    "mkvextract",
-                    [movie.as_os_str(), OsStr::new("attachments"), &target],
-                    Duration::from_secs(120),
-                )
-                .is_ok_and(|r| tool_succeeded("mkvextract", &r.status));
+                let wait = Duration::from_secs(120);
+                let ok =
+                    crate::app::streams::pull_attachment(tools, movie, a.id, &out, wait).is_ok();
                 guards.push(scopeguard(out.clone()));
                 ok.then(|| mp4_picture(tools, out, guards))
                     .flatten()
@@ -210,7 +205,7 @@ pub(super) fn mp4_cover(
             // หนังมีปกแต่ดึงไม่ได้ ไม่ทำต่อเงียบ ๆ ให้ปกหายจากไฟล์ใหม่
             if had_cover && found.is_none() {
                 return Err(fail(
-                    "tool",
+                    Trouble::Tool,
                     "ดึงรูปปกเดิมของหนังไม่ได้",
                     vec![
                         "ไม่ได้รวม เพื่อไม่ให้ปกหายจากไฟล์ใหม่".into(),
@@ -266,7 +261,7 @@ pub(super) fn mp4_notes(
     {
         notes.push("MP4 เก็บรูปปกได้รูปเดียว ใช้ปกตั้ง ปกนอนไม่ได้ใส่".into());
     }
-    if req.covers.portrait == "keep"
+    if req.covers.portrait == SlotPlan::Keep
         && let Some(a) = kept_atts
             .iter()
             .find(|a| cover_slot(&a.name) == Some("cover") && !mp4_takes(&a.name))
@@ -299,7 +294,7 @@ pub(super) fn mp4_notes(
 /// ข้อความเมื่อเครื่องมือรวมไฟล์ล้ม
 pub(super) fn tool_failed(why: &str, mp4: bool, untouched: &str) -> ApplyProblem {
     fail(
-        "tool",
+        Trouble::Tool,
         if mp4 {
             "รวมเป็น MP4 ไม่สำเร็จ"
         } else {

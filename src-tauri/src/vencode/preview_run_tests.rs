@@ -138,7 +138,7 @@ fn pictures_do_not_pile_up() {
     let stop = || stopped.swap(true, Ordering::SeqCst);
     assert_eq!(
         booth.try_shoot(&j, 3.9, &stop).unwrap_err().kind,
-        "cancelled"
+        crate::app::finish::Trouble::Cancelled
     );
     assert_eq!(
         listing(&booth.dir.path().join("รูป")),

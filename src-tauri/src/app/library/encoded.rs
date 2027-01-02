@@ -36,10 +36,7 @@ pub struct Encodes {
 }
 
 fn low(p: &Path) -> String {
-    p.to_string_lossy()
-        .replace('/', "\\")
-        .trim_end_matches('\\')
-        .to_lowercase()
+    crate::app::long_path::place_key(&p.to_string_lossy())
 }
 /// p อยู่ในโฟลเดอร์ dir หรือเป็นโฟลเดอร์นั้นเอง · เทียบทีละชั้น D:\หนัง ไม่ครอบ D:\หนังเก่า
 fn inside(p: &str, dir: &str) -> bool {

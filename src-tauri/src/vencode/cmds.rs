@@ -1,5 +1,6 @@
 //! คำสั่งที่หน้าจอเรียกของระบบ encode (BUGS ข้อ 1068) · ความคืบหน้าส่งทางเหตุการณ์ venc-progress พร้อมเลขงาน
 //! ทุกคำสั่งที่อ่านหรือเขียนไฟล์ทำในเธรดของงาน หน้าจอไม่ค้าง · รันพร้อมกันได้หลายงาน แต่ละงานหยุดแยกกันได้
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -280,7 +281,7 @@ pub(super) fn aside<T>(
 }
 
 fn failed(why: impl Into<String>) -> ApplyProblem {
-    fail("other", "เข้ารหัสไม่สำเร็จ", vec![why.into()])
+    fail(Trouble::Other, "เข้ารหัสไม่สำเร็จ", vec![why.into()])
 }
 fn taken() -> ApplyProblem {
     failed("งานนี้กำลังทำอยู่")

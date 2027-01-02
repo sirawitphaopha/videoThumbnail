@@ -4,6 +4,7 @@
 //!
 //! scenes.rs เลือกฉาก · vary.rs ใส่ค่าที่ลองลงงาน · run.rs เดินทีละระดับ trial.rs ลองหนึ่งฉาก reference.rs ภาพที่เอามาเทียบ
 //! home.rs ที่เก็บไฟล์ลองกับภาพ และบอกหน้าเทียบว่าไฟล์ไหนมาจากไหน · cmds.rs คำสั่งของหน้าจอ
+use crate::app::finish::Trouble;
 use serde::{Deserialize, Serialize};
 
 use super::spec::{EncodeJob, EncodeSpec};
@@ -111,7 +112,7 @@ pub struct LabCell {
 pub(crate) fn stumbled(miss: Miss) -> ApplyProblem {
     match miss {
         Miss::Stopped => cancelled(UNTOUCHED, None),
-        Miss::Broken(why) => fail("tool", "วัดคะแนนไม่สำเร็จ", vec![why]),
+        Miss::Broken(why) => fail(Trouble::Tool, "วัดคะแนนไม่สำเร็จ", vec![why]),
     }
 }
 

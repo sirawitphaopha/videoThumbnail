@@ -1,4 +1,5 @@
 //! ผลของตัวเข้ารหัสแต่ละตัว ไฟล์จริงทุกคู่ lossless HDR หลายรอบ และการแบ่งบิต (BUGS ข้อ 1068)
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -135,7 +136,7 @@ fn lossless_that_would_drop_bits_does_not_start() {
     let mut j = job(&src, out.path(), "h264_nvenc", "mkv");
     j.spec.video.rate.mode = "lossless".into();
     let p = run(&j).unwrap_err();
-    assert_eq!(p.kind, "settings", "{p:?}");
+    assert_eq!(p.kind, Trouble::Settings, "{p:?}");
     assert!(p.detail[0].contains("10 บิต"), "{p:?}");
     assert_eq!(listing(out.path()), Vec::<String>::new());
 }

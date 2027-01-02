@@ -6,6 +6,7 @@
 //! เรื่องละไม่เกิน 10 รูป รูปเดียวกันเป๊ะ (sha256) ของเรื่องเดียวกันไม่เก็บซ้ำ · คืนปกก็เก็บปกที่อยู่ในไฟล์ตอนนั้นก่อน คืนกลับได้อีกทาง
 use super::*;
 use crate::app::lock::LockExt;
+use crate::app::long_path::same_place;
 
 /// เรื่องละไม่เกินเท่านี้ เก่าสุดถูกลบก่อน · ค่าตั้ง old_cover_keep ในหน้าตั้งค่า ใส่โปสเตอร์ ตั้งต้น 10 (BUGS ข้อ 484.4 485.1)
 fn per_file(app: &AppHandle) -> usize {
@@ -65,7 +66,7 @@ fn movie_id(app: &AppHandle, path: &str) -> Option<String> {
     let lib = app.state::<std::sync::Arc<crate::app::library::LibraryStore>>();
     let g = lib.movies.lock_peek();
     g.iter()
-        .find(|m| same_path(&m.path, path))
+        .find(|m| same_place(&m.path, path))
         .map(|m| m.id.clone())
 }
 

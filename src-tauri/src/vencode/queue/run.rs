@@ -1,5 +1,6 @@
 //! เดินคิว (BUGS ข้อ 1069 · รายงานข้อ 18.2.7 18.7.4) · เธรดเดียวคอยหยิบ เรื่องละหนึ่งเธรดคอยทำ พร้อมกันตามค่าตั้ง
 //! เรื่องที่พังไม่หยุดคิว · ปิดโปรแกรมกลางทาง เรื่องที่ทำอยู่กลับเป็นรอ · ผู้ใช้สั่งหยุดเองเป็นหยุด
+use crate::app::finish::Trouble;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::Arc;
@@ -276,7 +277,7 @@ impl Queue {
         }))
         .unwrap_or_else(|_| {
             Err(fail(
-                "other",
+                Trouble::Other,
                 "โปรแกรมทำงานผิดพลาดระหว่างแปลงเรื่องนี้",
                 vec!["ไฟล์ต้นฉบับไม่ถูกแตะ กดลองใหม่ได้".into()],
             ))
@@ -357,7 +358,7 @@ impl Queue {
                 kept.state = EncodeState::Fail;
                 kept.finished = Some(crate::grab::now_ms());
                 let detail = vec!["ไฟล์ต้นฉบับไม่ถูกแตะ กดลองใหม่ได้".into()];
-                kept.problem = Some(fail("other", title, detail).into());
+                kept.problem = Some(fail(Trouble::Other, title, detail).into());
                 g.tally.failed += 1;
             }
             g.halt_after(id);
@@ -368,7 +369,7 @@ impl Queue {
     }
 
     fn not_done(&self, item: &EncodeItem, why: ApplyProblem, asked: bool) {
-        let cancelled = why.kind == "cancelled";
+        let cancelled = why.kind == Trouble::Cancelled;
         let closing = cancelled && !asked && self.host.closing();
         let state = match (closing, cancelled) {
             (true, _) => EncodeState::Wait,

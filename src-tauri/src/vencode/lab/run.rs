@@ -1,6 +1,7 @@
 //! เดินห้องลองค่าทีละระดับ เข้ารหัสทุกฉาก คาดขนาดทั้งเรื่อง ถอดภาพ แล้ววัดคะแนน (แผน encode ชั้น 4.2)
 //! ส่งผลของระดับที่ทำทุกครั้งที่เปลี่ยนสภาพ · ระดับหนึ่งล้มทำระดับถัดไปต่อ · หยุดแล้วระดับที่เสร็จยังเปิดดูได้
 //! 🔴 ขนาดทั้งเรื่องใช้ตัวคาดเดิมที่ลองหลายช่วงทั่วเรื่อง ไม่คูณขยายจากฉากที่เลือก ฉากมืดกับฉากเร็วไม่ใช่ตัวแทนของทั้งเรื่อง
+use crate::app::finish::Trouble;
 use std::path::Path;
 use std::time::Instant;
 
@@ -31,7 +32,7 @@ pub type Tell<'a> = &'a dyn Fn(&LabCell);
 
 /// คืนทุกช่องตามลำดับ · Err คือเริ่มไม่ได้หรือถูกสั่งหยุด
 pub fn run(ask: &LabAsk, home: &Home, cx: &Ctx, tell: Tell) -> Result<Vec<LabCell>, ApplyProblem> {
-    let other = |why: String| fail("other", "ลองค่าไม่ได้", vec![why]);
+    let other = |why: String| fail(Trouble::Other, "ลองค่าไม่ได้", vec![why]);
     let rungs = rungs(&ask.spec, &ask.vary).map_err(other)?;
     let scenes = usable(&ask.scenes);
     if scenes.is_empty() {
@@ -44,7 +45,7 @@ pub fn run(ask: &LabAsk, home: &Home, cx: &Ctx, tell: Tell) -> Result<Vec<LabCel
         )));
     }
     let src = source::read(cx.tools, Path::new(&ask.path))
-        .map_err(|e| fail("badsource", "อ่านไฟล์นี้ไม่ได้", vec![e, UNTOUCHED.into()]))?;
+        .map_err(|e| fail(Trouble::BadSource, "อ่านไฟล์นี้ไม่ได้", vec![e, UNTOUCHED.into()]))?;
     let room = Room {
         ask,
         home,
@@ -123,7 +124,7 @@ impl Room<'_> {
     fn refuse(&self, rungs: &[Rung]) -> Result<(), ApplyProblem> {
         let settings = |mut why: Vec<String>| {
             why.push(UNTOUCHED.into());
-            Err(fail("settings", "ค่าที่ตั้งใช้ด้วยกันไม่ได้", why))
+            Err(fail(Trouble::Settings, "ค่าที่ตั้งใช้ด้วยกันไม่ได้", why))
         };
         if known(&self.ask.spec).is_ok_and(|(codec, _)| codec.is_copy()) {
             return settings(vec!["คัดลอกภาพมาทั้งดุ้น ไม่มีค่าให้ลอง".into()]);
@@ -165,7 +166,7 @@ impl Room<'_> {
             return Ok(());
         }
         Err(fail(
-            "space",
+            Trouble::Space,
             format!("ที่ว่างในไดรฟ์ {} ไม่พอ", drive_letter(self.cx.work)),
             vec![
                 format!("ไฟล์ลองต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),
@@ -199,7 +200,7 @@ impl Room<'_> {
                 cell.state = CellState::Done;
                 None
             }
-            Err(problem) if problem.kind == "cancelled" => {
+            Err(problem) if problem.kind == Trouble::Cancelled => {
                 cell.state = CellState::Stop;
                 Some(problem)
             }
@@ -218,7 +219,7 @@ impl Room<'_> {
     }
 
     fn fill(&self, n: usize, rung: &Rung, cell: &mut LabCell) -> Result<(), ApplyProblem> {
-        let bad = |why: String| fail("settings", "ลองค่านี้ไม่ได้", vec![why]);
+        let bad = |why: String| fail(Trouble::Settings, "ลองค่านี้ไม่ได้", vec![why]);
         let spec = rung.spec.as_ref().map_err(|why| bad(why.clone()))?;
         if let Some(problem) = self.blocks(spec).into_iter().next() {
             return Err(bad(problem.text));
@@ -266,7 +267,7 @@ impl Room<'_> {
     }
 
     fn encode(&self, n: usize, rung: &Rung, job: &EncodeJob) -> Result<Vec<Trial>, ApplyProblem> {
-        let bad = |why: String| fail("tool", "ลองเข้ารหัสไม่สำเร็จ", vec![why]);
+        let bad = |why: String| fail(Trouble::Tool, "ลองเข้ารหัสไม่สำเร็จ", vec![why]);
         // ไฟล์ลองเป็น MKV เสมอ เก็บได้ทุกชนิดภาพและหน้าเทียบเปิดได้ · บิตเรตของโหมดตั้งขนาดคิดจากทั้งเรื่อง
         let mut trying = side_files::for_trial(job);
         trying.spec.container = "mkv".into();

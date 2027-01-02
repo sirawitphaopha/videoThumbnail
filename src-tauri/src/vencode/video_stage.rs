@@ -1,5 +1,6 @@
 //! ขั้นเข้ารหัสภาพของงานหนึ่งงาน ทุกรอบที่ต้องทำ ลดบิตเรตเมื่อเกินขนาด และทำใหม่เมื่อเฟรมหาย (BUGS ข้อ 1068 1074)
 //! แยกจาก run.rs ที่เรียงลำดับทั้งงาน · ใช้ ffmpeg หรือตัวต้นฉบับ order.rs เป็นคนแยก ที่นี่ไม่ต้องรู้
+use crate::app::finish::Trouble;
 use crate::vencode::choice::RateMode;
 use std::path::{Path, PathBuf};
 
@@ -59,7 +60,7 @@ pub fn encode(
     };
     picture(w, &again, job, other, commands)?.ok_or_else(|| {
         fail(
-            "tool",
+            Trouble::Tool,
             "เข้ารหัสภาพไม่สำเร็จ",
             vec!["เฟรมหายระหว่างเข้ารหัส".into(), w.untouched.into()],
         )
@@ -74,7 +75,13 @@ fn picture(
     other: u64,
     commands: &mut Vec<String>,
 ) -> Result<Option<Picture>, ApplyProblem> {
-    let bad = |e: String| fail("tool", "เข้ารหัสภาพไม่สำเร็จ", vec![e, w.untouched.into()]);
+    let bad = |e: String| {
+        fail(
+            Trouble::Tool,
+            "เข้ารหัสภาพไม่สำเร็จ",
+            vec![e, w.untouched.into()],
+        )
+    };
     let sized = w.spec.video.rate.mode == RateMode::Size;
     let mut kbps = if sized {
         size::video_kbps(job, w.src, other).map_err(bad)?
@@ -153,7 +160,7 @@ fn one_pass(
     kbps: u32,
     (out, commands): (&Path, &mut Vec<String>),
 ) -> Result<(Progress, Log), ApplyProblem> {
-    let bad = |why: Vec<String>| fail("tool", "เข้ารหัสภาพไม่สำเร็จ", why);
+    let bad = |why: Vec<String>| fail(Trouble::Tool, "เข้ารหัสภาพไม่สำเร็จ", why);
     let to = out.to_string_lossy();
     let order = v.order(pass, kbps, &to);
     commands.push(w.scratch.readable(&order.text()));
@@ -204,7 +211,7 @@ fn source_notes(w: &Work, log: &Log, p: &Progress) -> Result<bool, ApplyProblem>
     let short = w.secs - p.secs;
     if log.error_count > 0 && short > (w.secs * 0.02).max(2.0) {
         return Err(fail(
-            "badsource",
+            Trouble::BadSource,
             "ต้นฉบับเสียกลางเรื่อง",
             vec![
                 format!("ถอดภาพได้แค่ {:.0} จาก {:.0} วินาที", p.secs, w.secs),

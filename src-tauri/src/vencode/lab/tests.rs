@@ -1,4 +1,5 @@
 //! ห้องลองค่าทั้งห้องกับหนังที่ทำเอง
+use crate::app::finish::Trouble;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -222,14 +223,14 @@ fn a_broken_setup_never_starts() {
         .video
         .params
         .insert("aq-mode".into(), "77".into());
-    assert_eq!(kind(&order), "settings");
+    assert_eq!(kind(&order), Trouble::Settings);
     order.spec.video.encoder = "copy".into();
-    assert_eq!(kind(&order), "settings");
+    assert_eq!(kind(&order), Trouble::Settings);
     let mut order = ask("lab-setup", &path, &["20", "30"], &[]);
     order.scenes = vec![scene(3.0, 1.0), scene(f64::NAN, 2.0)];
-    assert_eq!(kind(&order), "other");
+    assert_eq!(kind(&order), Trouble::Other);
     order = ask("lab-setup", Path::new("D:\\ไม่มี.mkv"), &["20"], &[]);
-    assert_eq!(kind(&order), "badsource");
+    assert_eq!(kind(&order), Trouble::BadSource);
     assert!(bench.told.lock().unwrap().is_empty(), "ยังไม่ได้เริ่มต้องไม่มีช่อง");
 }
 

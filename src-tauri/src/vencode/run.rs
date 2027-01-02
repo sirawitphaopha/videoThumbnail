@@ -2,6 +2,7 @@
 //! ลำดับ อ่านและไล่ค่า → แยกเสียงกับซับ (เฉพาะที่ต้องแยก) → แปลงเสียง → เข้ารหัสภาพ → รวมไฟล์ → ตรวจ → ตั้งชื่อจริง
 //! ภาพกับการรวมไฟล์แยกขั้นกัน ชั้นหลังเปลี่ยนตัวเข้ารหัสเป็น exe ต้นฉบับหรือแบ่งท่อนได้โดยไม่แตะขั้นอื่น
 //! 🔴 ต้นทางอ่านอย่างเดียว · ไม่เขียนทับไฟล์ใด · หยุดหรือล้มตรงไหนก็ไม่เหลือไฟล์ทำค้าง (scratch.rs)
+use crate::app::finish::Trouble;
 use crate::vencode::choice::RateMode;
 use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
@@ -102,16 +103,21 @@ fn encode_as(
     let path = Path::new(&job.src);
     let file = path.file_name().unwrap_or_default().to_string_lossy();
     let untouched = format!("ไฟล์ต้นฉบับ {file} ไม่ถูกแตะ");
-    let other = |e: String| fail("other", "เข้ารหัสไม่สำเร็จ", vec![e, untouched.clone()]);
+    let other = |e: String| fail(Trouble::Other, "เข้ารหัสไม่สำเร็จ", vec![e, untouched.clone()]);
     if !path.is_file() {
         return Err(fail(
-            "missing",
+            Trouble::Missing,
             "หาไฟล์ไม่เจอ",
             vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()],
         ));
     }
-    let mut src = source::read(cx.tools, path)
-        .map_err(|e| fail("badsource", "อ่านไฟล์นี้ไม่ได้", vec![e, untouched.clone()]))?;
+    let mut src = source::read(cx.tools, path).map_err(|e| {
+        fail(
+            Trouble::BadSource,
+            "อ่านไฟล์นี้ไม่ได้",
+            vec![e, untouched.clone()],
+        )
+    })?;
     refuse(job, &src, &untouched)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);
     let mut video = VideoJob::new(job, &src).map_err(other)?;
@@ -147,7 +153,7 @@ fn encode_as(
     };
     let done = stages(&w, job, &mut commands).inspect_err(|why| {
         // ไฟล์ที่ต่อจากท่อนตรวจไม่ผ่าน ครั้งหน้าต้องไม่ใช้ท่อนเดิมโดยไม่ดู
-        if let Some(split) = split.filter(|_| why.kind == "verify") {
+        if let Some(split) = split.filter(|_| why.kind == Trouble::Verify) {
             segment::doubt(&dir, split.id);
         }
     })?;
@@ -214,7 +220,7 @@ fn refuse(job: &EncodeJob, src: &SourceInfo, untouched: &str) -> Result<(), Appl
         return Ok(());
     }
     stop.push(untouched.into());
-    Err(fail("settings", "ค่าที่ตั้งใช้ด้วยกันไม่ได้", stop))
+    Err(fail(Trouble::Settings, "ค่าที่ตั้งใช้ด้วยกันไม่ได้", stop))
 }
 
 /// โฟลเดอร์กับชื่อของไฟล์ใหม่ · ไม่ได้ตั้งชื่อใช้ชื่อต้นทาง
@@ -254,7 +260,7 @@ pub(super) fn check_space(need: u64, dir: &Path, untouched: &str) -> Result<(), 
         return Ok(());
     }
     Err(fail(
-        "space",
+        Trouble::Space,
         format!("ที่ว่างในไดรฟ์ {} ไม่พอ", drive_letter(dir)),
         vec![
             format!("ต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),

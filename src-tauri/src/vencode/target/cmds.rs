@@ -1,5 +1,6 @@
 //! คำสั่งหาเลขคุณภาพให้ได้คะแนนที่ตั้ง (BUGS ข้อ 1160 · แผน encode ชั้น 4.3 · สัญญากับหน้าจอ src/lib/api/vencode.ts) · หยุดด้วย venc_stop เลขงานเดียวกัน
 //! ผลทีละรอบส่งทาง crf-round ทั้งรายการทุกครั้ง ความคืบหน้าทาง venc-progress · เลขงานตรงกับเรื่องในคิว คิวจำผลไว้ให้ ไม่หาซ้ำตอนแปลง
+use crate::app::finish::Trouble;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -39,7 +40,7 @@ pub async fn venc_find_crf(
 ) -> Result<CrfFound, ApplyProblem> {
     if id.trim().is_empty() {
         return Err(fail(
-            "other",
+            Trouble::Other,
             "หาค่าคุณภาพไม่ได้",
             vec!["ไม่มีเลขงาน จึงหยุดกลางทางไม่ได้".into()],
         ));

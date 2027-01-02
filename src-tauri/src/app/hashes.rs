@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 use md5::Digest as _;
 use serde::{Deserialize, Serialize};
 
+use crate::app::long_path::{beside, named};
+
 #[cfg(test)]
 pub const ALGOS: [&str; 5] = ["md5", "sha1", "sha256", "crc32", "sha512"];
 
@@ -197,9 +199,17 @@ pub struct HashSaved {
     pub status: &'static str,
 }
 
+/// ค่าแรกของไฟล์ .sha256 อยู่ในนี้เสมอ
+const HASH_HEAD: u64 = 4096;
+
 /// ค่า hash ตัวแรกในไฟล์ .sha256 · รูปแบบ "<ค่า> *<ชื่อไฟล์>" หรือค่าเดี่ยว ๆ
-fn first_hash(body: &str) -> Option<String> {
-    body.split_whitespace()
+/// อ่านแค่หัวไฟล์ ที่บันทึกที่เลือกผิดไปโดนไฟล์หนังได้ เดิมอ่านหนังทั้งไฟล์เข้าแรม (BUGS ข้อ 1534)
+fn first_hash(file: &Path) -> Option<String> {
+    let mut head = vec![];
+    let file = std::fs::File::open(file).ok()?;
+    file.take(HASH_HEAD).read_to_end(&mut head).ok()?;
+    String::from_utf8_lossy(&head)
+        .split_whitespace()
         .next()
         .map(|t| t.trim_start_matches('\u{feff}').to_ascii_lowercase())
 }
@@ -219,16 +229,10 @@ pub fn save_sha256(
         .unwrap_or_default();
     let first = match target {
         Some(t) => t.to_path_buf(),
-        None => movie
-            .parent()
-            .unwrap_or(Path::new(""))
-            .join(format!("{name}.sha256")),
+        None => beside(movie, ".sha256"),
     };
     if first.exists() && !new_name {
-        let same = std::fs::read_to_string(&first)
-            .ok()
-            .and_then(|b| first_hash(&b))
-            .is_some_and(|h| h == sha256.to_ascii_lowercase());
+        let same = first_hash(&first).is_some_and(|h| h == sha256.to_ascii_lowercase());
         return Ok(HashSaved {
             path: first.to_string_lossy().to_string(),
             status: if same { "exists" } else { "conflict" },
@@ -243,7 +247,7 @@ pub fn save_sha256(
     let mut out = first.clone();
     let mut n = 2;
     while out.exists() {
-        out = dir.join(format!("{base} ({n}).sha256"));
+        out = named(&dir, &base, &format!(" ({n}).sha256"));
         n += 1;
     }
     let body = format!("{sha256} *{name}\n");
@@ -253,7 +257,13 @@ pub fn save_sha256(
         .create_new(true)
         .open(&out)
         .map_err(|e| format!("บันทึกไฟล์ .sha256 ไม่ได้: {e}"))?;
-    std::io::Write::write_all(&mut f, body.as_bytes()).map_err(|e| e.to_string())?;
+    let written = std::io::Write::write_all(&mut f, body.as_bytes()).and_then(|()| f.sync_all());
+    drop(f);
+    written.map_err(|e| {
+        // ไฟล์ว่างที่ค้างไว้ทำให้กดครั้งหน้าขึ้นว่าค่าไม่ตรง
+        let _ = std::fs::remove_file(&out);
+        format!("บันทึกไฟล์ .sha256 ไม่ได้: {e}")
+    })?;
     Ok(HashSaved {
         path: out.to_string_lossy().to_string(),
         status: "saved",

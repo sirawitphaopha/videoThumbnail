@@ -67,3 +67,18 @@ fn rejects_paths_outside_log_names() {
         assert!(path_of(bad).is_err(), "{bad}");
     }
 }
+
+/// ไดรฟ์เต็มหรือไฟดับระหว่างจด ตัวไทยขาดกลางตัว บรรทัดอื่นของวันนั้นต้องยังอ่านได้ (BUGS ข้อ 1534)
+#[test]
+fn one_torn_letter_does_not_hide_the_whole_day() {
+    let dir = crate::app::testkit::TempDir::new("actlog-torn");
+    let file = dir.path().join("2026-12-07.log");
+    let mut raw = "2026-12-07 10:00:00  งาน  ให้ดาว  a\n2026-12-07 10:00:01  งาน  ลบ"
+        .as_bytes()
+        .to_vec();
+    raw.truncate(raw.len() - 1);
+    std::fs::write(&file, raw).unwrap();
+    let rows = rows_after(&text_of(&file).unwrap(), 0);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1].what, "ให้ดาว");
+}

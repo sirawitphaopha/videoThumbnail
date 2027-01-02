@@ -1,3 +1,4 @@
+use crate::app::finish::Trouble;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
@@ -61,7 +62,7 @@ fn stopping_leaves_nothing() {
     let place = find(&bluray(&dir)).unwrap();
     let out = TempDir::new("disc-stop-out");
     let p = take(&place, out.path(), &|| true).unwrap_err();
-    assert_eq!(p.kind, "cancelled", "{p:?}");
+    assert_eq!(p.kind, Trouble::Cancelled, "{p:?}");
     assert!(listing(out.path()).is_empty(), "{:?}", listing(out.path()));
 }
 

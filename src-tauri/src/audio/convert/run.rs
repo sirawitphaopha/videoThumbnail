@@ -1,6 +1,7 @@
 //! แปลงหนึ่งไฟล์ของคิวแปลง ตรวจผล เทียบเสียงทุกบิต · แยกจาก convert.rs ตอนแปลงเป็นโฟลเดอร์ (AUDIT ข้อ 24 114 116 ไฟล์เดิม 589 บรรทัด ใกล้เพดาน 600) ย้ายมาทั้งก้อน
 //! ขั้นย่อยแยกไป run_steps.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980)
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::outfile::TempFile;
 use crate::cover::rename::fit_stem;
 
@@ -32,7 +33,7 @@ pub(super) fn convert(
         );
     };
     let t_start = Instant::now();
-    let (tools, work) = tools_of(app).map_err(|e| fail("other", "แปลงไม่สำเร็จ", vec![e]))?;
+    let (tools, work) = tools_of(app).map_err(|e| fail(Trouble::Other, "แปลงไม่สำเร็จ", vec![e]))?;
     let src = PathBuf::from(&req.path);
     let name = src
         .file_name()
@@ -41,13 +42,18 @@ pub(super) fn convert(
     let untouched = format!("ไฟล์เดิม {name} ไม่ถูกแตะ");
     if !src.exists() {
         return Err(fail(
-            "missing",
+            Trouble::Missing,
             "หาไฟล์ไม่เจอ",
             vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()],
         ));
     }
-    let mut f = probe_track(&tools, &src, req.track)
-        .map_err(|e| fail("badsource", "อ่านไฟล์เสียงไม่ได้", vec![e, untouched.clone()]))?;
+    let mut f = probe_track(&tools, &src, req.track).map_err(|e| {
+        fail(
+            Trouble::BadSource,
+            "อ่านไฟล์เสียงไม่ได้",
+            vec![e, untouched.clone()],
+        )
+    })?;
     let spec = &req.spec;
     let codec = spec.codec.as_str();
     let louder = louder(&encode::settled(spec, Some(f.channels)));
@@ -58,7 +64,7 @@ pub(super) fn convert(
     };
     if !dir.is_dir() {
         return Err(fail(
-            "other",
+            Trouble::Other,
             "หาโฟลเดอร์ที่เก็บไม่เจอ",
             vec![dir.to_string_lossy().to_string(), untouched],
         ));
@@ -92,7 +98,7 @@ pub(super) fn convert(
     let _g1 = scopeguard(partial.clone());
     // จดไว้ ไฟดับกลางทางแล้วตอนเปิดครั้งหน้าลบให้ (BUGS ข้อ 162.4)
     let _t1 = crate::app::inflight::track(&partial, None, crate::app::inflight::Kind::Temp)
-        .map_err(|e| fail("other", "แปลงไม่สำเร็จ", vec![e, untouched.clone()]))?;
+        .map_err(|e| fail(Trouble::Other, "แปลงไม่สำเร็จ", vec![e, untouched.clone()]))?;
     let opus_native = codec == "opus" && (spec.encoder.is_empty() || spec.encoder == "native");
     let own_tag = matches!(codec, "wv" | "ape" | "tak");
     let ctx = Ctx {
@@ -126,7 +132,13 @@ pub(super) fn convert(
         Some(f.channels),
         f.bits,
     )
-    .map_err(|e| fail("tool", "ตั้งค่าแปลงเสียงไม่ถูก", vec![e, untouched.clone()]))?;
+    .map_err(|e| {
+        fail(
+            Trouble::Tool,
+            "ตั้งค่าแปลงเสียงไม่ถูก",
+            vec![e, untouched.clone()],
+        )
+    })?;
     if louder && codec == "opus" && !opus_native {
         forget_gain(&mut plan.steps[0].args);
     }
@@ -187,7 +199,7 @@ pub(super) fn convert(
     // กดหยุดระหว่างใส่ข้อมูลเพลงหรือตรวจ ไม่ตั้งชื่อไฟล์ใหม่ (ผู้ช่วยตรวจขั้น 10 ข้อ 9)
     if stop() {
         return Err(fail(
-            "cancelled",
+            Trouble::Cancelled,
             "หยุดแปลงแล้ว",
             vec!["ไฟล์ที่ทำค้างถูกลบ".into(), untouched.clone()],
         ));

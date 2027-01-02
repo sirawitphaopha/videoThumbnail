@@ -3,26 +3,113 @@
 //! แยกจาก outfile.rs ตอนแบ่งไฟล์ (BUGS ข้อ 840.5) · outfile.rs ส่งต่อชื่อเดิมให้ ผู้เรียกไม่ต้องแก้
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::app::lock::LockExt;
+use crate::app::long_path::{named, same_place};
 use crate::app::outfile::{drive_is_fixed, drive_letter};
 use crate::app::reading;
 use crate::app::trash::to_trash;
 
+/// งานไม่สำเร็จเพราะเรื่องไหน หน้าจอเลือกแถบแจ้งกับปุ่มจากค่านี้ · เดิมเป็นข้อความลอย พิมพ์ผิดตัวเดียวไม่มีใครรู้ (BUGS ข้อ 1534)
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Trouble {
+    Space,
+    InUse,
+    Exists,
+    BadSource,
+    Verify,
+    Cancelled,
+    Mp4,
+    Tool,
+    NoCover,
+    /// ไฟล์หนังถูกแก้ระหว่างทำ
+    Changed,
+    Name,
+    Missing,
+    Settings,
+    Score,
+    Other,
+}
+
+impl Trouble {
+    /// ชื่อเดียวกับที่หน้าจอได้ · คิวแปลงวิดีโอเก็บชื่อนี้ลงไฟล์ ปนกับเหตุของคิวเอง
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Space => "space",
+            Self::InUse => "inuse",
+            Self::Exists => "exists",
+            Self::BadSource => "badsource",
+            Self::Verify => "verify",
+            Self::Cancelled => "cancelled",
+            Self::Mp4 => "mp4",
+            Self::Tool => "tool",
+            Self::NoCover => "nocover",
+            Self::Changed => "changed",
+            Self::Name => "name",
+            Self::Missing => "missing",
+            Self::Settings => "settings",
+            Self::Score => "score",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// ทำไฟล์ใหม่เสร็จแล้วให้จัดการไฟล์เดิมยังไง
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Original {
+    /// ย้ายไปโฟลเดอร์ไฟล์เดิม
+    Keep,
+    Trash,
+}
+
+/// ไฟล์เดิมไปอยู่ไหนแล้ว
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Fate {
+    /// อยู่ที่เดิม
+    None,
+    Kept,
+    Trash,
+}
+
+/// ชนิดไฟล์ใหม่ที่เลือก
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Output {
+    Mkv,
+    Mp4,
+}
+
+impl Output {
+    /// จุดกับนามสกุล
+    pub fn tail(self) -> &'static str {
+        match self {
+            Self::Mkv => ".mkv",
+            Self::Mp4 => ".mp4",
+        }
+    }
+}
+
+/// ไฟล์ใหม่ชื่อชนกับไฟล์อื่นไหม · ชื่อเดียวกับไฟล์เดิมไม่นับ ไฟล์เดิมย้ายออกตอนจบ
+pub fn name_taken(src: &Path, target: &Path) -> bool {
+    !same_place(&src.to_string_lossy(), &target.to_string_lossy()) && target.exists()
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyProblem {
-    /// space inuse exists badsource verify cancelled mp4 tool nocover other
-    pub kind: String,
+    pub kind: Trouble,
     pub title: String,
     pub detail: Vec<String>,
 }
 
-pub fn fail(kind: &str, title: impl Into<String>, detail: Vec<String>) -> ApplyProblem {
+pub fn fail(kind: Trouble, title: impl Into<String>, detail: Vec<String>) -> ApplyProblem {
     ApplyProblem {
-        kind: kind.into(),
+        kind,
         title: title.into(),
         detail,
     }
@@ -34,7 +121,7 @@ pub fn cancelled(untouched: &str, partial: Option<&Path>) -> ApplyProblem {
         d.push("ไฟล์ใหม่ที่ทำค้างถูกลบแล้ว".to_string());
     }
     d.push(untouched.to_string());
-    fail("cancelled", "หยุดแล้ว", d)
+    fail(Trouble::Cancelled, "หยุดแล้ว", d)
 }
 
 /// เหตุที่ไม่ส่งไฟล์เดิมลงถังขยะ บอกตามเหตุจริง · None ส่งลงถังได้
@@ -55,7 +142,7 @@ pub(crate) fn trash_block(
     }
 }
 
-/// ไฟล์ใหม่ที่ทำเสร็จ (.partial) เป็นชื่อจริง แล้วจัดการไฟล์เดิม · คืน (kept | trash, ที่ย้ายไป)
+/// ไฟล์ใหม่ที่ทำเสร็จ (.partial) เป็นชื่อจริง แล้วจัดการไฟล์เดิม · คืน (ไฟล์เดิมไปไหน, ที่ย้ายไป)
 /// ย้ายไปโฟลเดอร์ไฟล์เดิม หรือลงถังขยะเฉพาะหลังตรวจผ่าน บนไดรฟ์ที่มีถังขยะ · ไฟล์เดิมถูกเปิดอยู่ ไม่ย้าย ไม่ลบ
 /// ชื่อเดียวกัน (MKV เป็น MKV · MP4 เป็น MP4) ต้องย้ายไฟล์เดิมออกก่อน แล้วค่อยเปลี่ยน .partial เป็นชื่อจริง · เปลี่ยนไม่สำเร็จ ย้ายไฟล์เดิมกลับที่เดิม
 /// ย้ายมาจาก poster.rs apply() ทั้งก้อนตอนทำหน้าเสียงและซับ (แผนเสียงและซับ ขั้น 1) ไม่ได้แก้พฤติกรรม
@@ -64,10 +151,10 @@ pub fn finish_output(
     src: &Path,
     target: &Path,
     partial: &Path,
-    (original_mode, verified): (&str, bool),
+    (original_mode, verified): (Original, bool),
     untouched: &str,
     notes: &mut Vec<String>,
-) -> Result<(String, Option<String>), ApplyProblem> {
+) -> Result<(Fate, Option<String>), ApplyProblem> {
     let keep_dir = originals_dir(app, src.parent().unwrap_or(Path::new("")));
     let done = place_output(
         &keep_dir,
@@ -79,7 +166,7 @@ pub fn finish_output(
         notes,
     )?;
     // ไฟล์เดิมออกจากที่เดิมแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ (BUGS ข้อ 1105)
-    if done.0 != "none" {
+    if done.0 != Fate::None {
         let text = |p: &Path| p.to_string_lossy().to_string();
         crate::app::moved::files_moved(app, &[(text(src), text(target))]);
     }
@@ -92,19 +179,19 @@ pub(crate) fn place_output(
     src: &Path,
     target: &Path,
     partial: &Path,
-    (original_mode, verified): (&str, bool),
+    (original_mode, verified): (Original, bool),
     untouched: &str,
     notes: &mut Vec<String>,
-) -> Result<(String, Option<String>), ApplyProblem> {
+) -> Result<(Fate, Option<String>), ApplyProblem> {
     use crate::cover::rename::move_no_replace;
     let dir = src.parent().map(Path::to_path_buf).unwrap_or_default();
-    let same_name = target.to_string_lossy().to_lowercase() == src.to_string_lossy().to_lowercase();
-    let mut original = "none".to_string();
+    let same_name = same_place(&target.to_string_lossy(), &src.to_string_lossy());
+    let mut original = Fate::None;
     let mut original_to = None;
     let finish_partial = || -> Result<(), ApplyProblem> {
         move_no_replace(partial, target).map_err(|p| {
             fail(
-                "other",
+                Trouble::Other,
                 "เปลี่ยนไฟล์ใหม่เป็นชื่อจริงไม่สำเร็จ",
                 vec![p.title, format!("ไฟล์ใหม่อยู่ที่ {}", partial.display())],
             )
@@ -113,7 +200,7 @@ pub(crate) fn place_output(
     if !same_name {
         finish_partial()?;
     }
-    let block = if original_mode == "trash" {
+    let block = if original_mode == Original::Trash {
         trash_block(
             verified,
             || drive_is_fixed(&dir),
@@ -122,7 +209,7 @@ pub(crate) fn place_output(
     } else {
         None
     };
-    let trash = original_mode == "trash" && block.is_none();
+    let trash = original_mode == Original::Trash && block.is_none();
     if let Some(b) = block {
         notes.push(b.into());
     }
@@ -134,7 +221,7 @@ pub(crate) fn place_output(
         ))
     } else if trash {
         to_trash(src).map(|_| {
-            original = "trash".into();
+            original = Fate::Trash;
         })
     } else {
         std::fs::create_dir_all(keep_dir)
@@ -144,7 +231,7 @@ pub(crate) fn place_output(
                 move_no_replace(src, &to).map_err(|p| p.title).map(|_| to)
             })
             .map(|to| {
-                original = "kept".into();
+                original = Fate::Kept;
                 original_to = Some(to.to_string_lossy().to_string());
             })
     };
@@ -152,7 +239,7 @@ pub(crate) fn place_output(
         if same_name {
             // ชื่อเดียวกัน ย้ายไฟล์เดิมไม่ได้ ไฟล์ใหม่จึงยังเป็น .partial · ไฟล์เดิมอยู่ที่เดิมครบ
             return Err(fail(
-                "other",
+                Trouble::Other,
                 "ย้ายไฟล์เดิมไม่สำเร็จ",
                 vec![
                     e,
@@ -174,7 +261,7 @@ pub(crate) fn place_output(
                     p.detail
                         .push(format!("ย้ายไฟล์เดิมกลับที่เดิมไม่สำเร็จ ไฟล์เดิมอยู่ที่ {to}"));
                 }
-            } else if original == "trash" {
+            } else if original == Fate::Trash {
                 // ส่งลงถังขยะแล้วย้ายกลับเองไม่ได้ · บอกให้รู้ว่าไฟล์เดิมอยู่ไหน (ผู้ช่วยตรวจขั้น 10 ข้อ 23)
                 p.detail.push("ไฟล์เดิมอยู่ในถังขยะของ Windows อย่าเพิ่งล้างถังขยะ  กู้คืนจากถังขยะ หรือเปลี่ยนชื่อไฟล์ .partial ที่ตรวจผ่านแล้วเป็นชื่อจริงเอง".into());
             }
@@ -209,10 +296,10 @@ pub fn free_name(dir: &Path, file: &Path) -> PathBuf {
         .extension()
         .map(|e| format!(".{}", e.to_string_lossy()))
         .unwrap_or_default();
-    let mut to = dir.join(format!("{stem}{ext}"));
+    let mut to = named(dir, &stem, &ext);
     let mut n = 2;
     while to.exists() {
-        to = dir.join(format!("{stem} ({n}){ext}"));
+        to = named(dir, &stem, &format!(" ({n}){ext}"));
         n += 1;
     }
     to

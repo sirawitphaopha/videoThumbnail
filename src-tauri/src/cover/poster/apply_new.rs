@@ -1,7 +1,9 @@
 //! ใส่โปสเตอร์แบบทำไฟล์ใหม่ ② ห่อเป็น MKV ③ ส่งออกเป็น MP4 · ทำเป็น .partial ในโฟลเดอร์เดียวกัน แล้วตรวจเทียบต้นทาง
 //! แยกจาก apply.rs ตอนแก้ AUDIT 2026-12-12 ข้อ 38 (BUGS ข้อ 456.1 · ฟังก์ชัน apply ยาว 327 บรรทัด) เนื้อโค้ดยกมาทั้งก้อน
 use super::attached::verify_cover;
+use super::precheck::Way;
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::mux_log::MuxLog;
 use crate::app::streams::{film_end, tracks_differ};
 
@@ -34,9 +36,9 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
     let _ = std::fs::remove_file(partial); // .partial ของรอบก่อนที่ค้าง เป็นของโปรแกรมเอง ไม่ใช่ไฟล์หนัง
     let tracked =
         crate::app::inflight::track(partial, Some(target), crate::app::inflight::Kind::Temp)
-            .map_err(|e| fail("other", e, vec![]))?;
+            .map_err(|e| fail(Trouble::Other, e, vec![]))?;
     let mut verified = false;
-    let phase = if mode == "mp4" {
+    let phase = if mode == Way::Mp4 {
         "กำลังส่งออกเป็น MP4"
     } else {
         "กำลังห่อเป็น MKV"
@@ -51,7 +53,7 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
         .iter()
         .filter(|s| !drop.contains(&s.index))
         .collect();
-    let args = if mode == "mp4" {
+    let args = if mode == Way::Mp4 {
         mp4_args(job, &kept)
     } else {
         mkv_args(job, notes)
@@ -59,7 +61,11 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
     let t0 = Instant::now();
     let mut last = Instant::now() - Duration::from_secs(1);
     let total = src_duration.unwrap_or(0.0);
-    let tool = if mode == "mp4" { "ffmpeg" } else { "mkvmerge" };
+    let tool = if mode == Way::Mp4 {
+        "ffmpeg"
+    } else {
+        "mkvmerge"
+    };
     let mut log = MuxLog::default();
     let r = run_live(&d.tools, tool, &args, stop, &mut |l| {
         let pct = log.read(l, total);
@@ -72,7 +78,11 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
     });
     let r = r.map_err(|e| {
         let _ = std::fs::remove_file(partial);
-        fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.to_string()])
+        fail(
+            Trouble::Tool,
+            "เรียกเครื่องมือไม่ได้",
+            vec![e, untouched.to_string()],
+        )
     })?;
     let warned;
     match r {
@@ -84,13 +94,16 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
             if !tool_succeeded(tool, &status) || !partial.exists() {
                 let _ = std::fs::remove_file(partial);
                 return Err(fail(
-                    "tool",
-                    if mode == "mp4" {
+                    Trouble::Tool,
+                    if mode == Way::Mp4 {
                         "ส่งออก MP4 ไม่สำเร็จ"
                     } else {
                         "ห่อเป็น MKV ไม่สำเร็จ"
                     },
-                    vec![log.why_failed(&stderr), untouched.to_string()],
+                    vec![
+                        log.why_failed(tool, &stderr, &status),
+                        untouched.to_string(),
+                    ],
                 ));
             }
             let said = log.warned(&stderr);
@@ -103,7 +116,11 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
     // ตรวจไฟล์ใหม่เทียบต้นทาง · ภาพ เสียง ซับ ชนิดเดิม จำนวนเท่าเดิม ความยาวต่างไม่เกิน 0.1 วินาที · มีปก
     let new_json = ffprobe_json(&d.tools, partial).map_err(|e| {
         let _ = std::fs::remove_file(partial);
-        fail("verify", "อ่านไฟล์ใหม่ไม่ได้", vec![e, untouched.to_string()])
+        fail(
+            Trouble::Verify,
+            "อ่านไฟล์ใหม่ไม่ได้",
+            vec![e, untouched.to_string()],
+        )
     })?;
     let new_streams = streams_of(&new_json);
     let result_counts = count(&new_streams);
@@ -112,7 +129,7 @@ pub(crate) fn make_new(job: &ApplyJob, notes: &mut Vec<String>) -> Result<Made, 
         check_new(job, &kept, &new_json, &new_streams)?;
         verified = true;
     }
-    if mode == "mp4" {
+    if mode == Way::Mp4 {
         for s in src_streams.iter().filter(|s| drop.contains(&s.index)) {
             notes.push(format!(
                 "ทิ้ง{} {} ตามที่เลือก",
@@ -260,7 +277,7 @@ fn check_new(
         .iter()
         .map(|s| (s.kind.as_str(), s.codec.as_str()))
         .collect();
-    let wrong = tracks_differ(mode == "mp4", &want, new_streams);
+    let wrong = tracks_differ(mode == Way::Mp4, &want, new_streams);
     // ส่งออก MP4 แล้วทิ้งแทร็กที่ยาวกว่าภาพ ไฟล์ใหม่สั้นลงเป็นเรื่องถูก (BUGS ข้อ 1526)
     let dropped = kept.len() < job.src_streams.len();
     let should = if dropped {
@@ -273,7 +290,7 @@ fn check_new(
         (Some(a), Some(b)) => (a - b).abs() <= 0.1,
         _ => true,
     };
-    let cover_ok = if mode == "mp4" {
+    let cover_ok = if mode == Way::Mp4 {
         has_attached_pic(new_json)
     } else {
         verify_cover(d, partial, cover_name, mime, poster_sha).is_ok()
@@ -296,7 +313,7 @@ fn check_new(
         }
         why.push("ลบไฟล์ใหม่ที่ไม่ผ่านแล้ว".into());
         why.push(untouched.to_string());
-        return Err(fail("verify", "ไฟล์ใหม่ตรวจไม่ผ่าน", why));
+        return Err(fail(Trouble::Verify, "ไฟล์ใหม่ตรวจไม่ผ่าน", why));
     }
     Ok(())
 }

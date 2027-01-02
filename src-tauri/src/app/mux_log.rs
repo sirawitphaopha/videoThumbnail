@@ -1,6 +1,10 @@
 //! บรรทัดที่ mkvmerge กับ ffmpeg พิมพ์ระหว่างทำไฟล์ใหม่ ความคืบหน้า ข้อผิดพลาด และคำเตือน · ใช้ทั้งงานรวมกับงานใส่โปสเตอร์ (BUGS ข้อ 1526)
 //! เดิมคำเตือนถูกทิ้ง ต้นทางมีจุดเสียแล้วตัวรวมข้ามช่วงนั้นไป จอยังบอกว่าสำเร็จ และไฟล์เดิมลงถังขยะได้
-use super::tool_reason::{is_time_note, short_paths};
+use std::process::ExitStatus;
+
+use super::finish::Original;
+use super::tool_reason::{explain_fail, is_time_note, short_paths, tool_lines};
+use super::tools::tool_succeeded;
 
 /// เก็บคำเตือนไว้เท่านี้ ไฟล์เสียมาก ๆ เตือนได้เป็นพันบรรทัด
 const KEEP: usize = 20;
@@ -45,11 +49,16 @@ impl MuxLog {
         }
     }
 
-    /// สาเหตุที่ล้ม บรรทัดผิดพลาดแรก หรือบรรทัดแรกของช่องข้อผิดพลาด
-    pub fn why_failed(&self, stderr: &str) -> String {
-        let first = || stderr.lines().find(|l| !l.trim().is_empty());
-        let why = self.errors.first().map(String::as_str).or_else(first);
-        why.unwrap_or_default().chars().take(160).collect()
+    /// สาเหตุที่ล้มเป็นประโยคไทย จากบรรทัดผิดพลาด หรือช่องข้อผิดพลาดเมื่อไม่มี · แปลไม่ได้ต่อท้ายด้วยข้อความของเครื่องมือ
+    /// เดิมขึ้นบรรทัดดิบ เช่น #GUI#error ไม่รู้ว่าต้องทำอะไร (BUGS ข้อ 1534)
+    pub fn why_failed(&self, tool: &str, stderr: &str, status: &ExitStatus) -> String {
+        let said = if self.errors.is_empty() {
+            stderr
+        } else {
+            &self.errors.join("\n")
+        };
+        let status = (!tool_succeeded(tool, status)).then_some(status);
+        explain_fail(tool, &tool_lines(said), status).line()
     }
 
     /// จบแล้วแต่มีคำเตือน ประโยคเดียวไว้ขึ้นจอ · ffmpeg ไม่มีรหัสจบแบบมีคำเตือน ดูจากช่องข้อผิดพลาดแทน
@@ -68,12 +77,8 @@ impl MuxLog {
 }
 
 /// มีคำเตือนแล้วไฟล์เดิมไม่ลงถังขยะ เก็บเข้าโฟลเดอร์ไฟล์เดิมแทน
-pub fn original_after(asked: &str, warned: bool) -> &str {
-    if warned && asked == "trash" {
-        "keep"
-    } else {
-        asked
-    }
+pub fn original_after(asked: Original, warned: bool) -> Original {
+    if warned { Original::Keep } else { asked }
 }
 
 #[cfg(test)]

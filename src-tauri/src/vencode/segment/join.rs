@@ -1,6 +1,7 @@
 //! นับเฟรมของท่อน แล้วต่อทุกท่อนเป็นไฟล์ภาพไฟล์เดียว (BUGS ข้อ 1164)
 //! 🔴 ต่อด้วย concat ของ ffmpeg ที่บอกความยาวของทุกท่อนเอง ไม่ใช้ mkvmerge ซึ่งนับต่อจากเวลาที่ปัดเป็นมิลลิวินาทีของท่อนก่อน
 //! ความคลาดจึงสะสม ลอง 26 ท่อนเสียงเลื่อนไปแล้ว 3.7 มิลลิวินาที แบบนี้คลาดไม่ถึงหนึ่งไม่ว่ากี่ท่อน MP4 ตรงทุกเฟรม
+use crate::app::finish::Trouble;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +17,7 @@ use crate::vencode::text::count_text;
 use crate::vencode::timing::Rational;
 
 fn bad(w: &Work, why: String) -> ApplyProblem {
-    fail("tool", "ต่อท่อนไม่สำเร็จ", vec![why, w.untouched.into()])
+    fail(Trouble::Tool, "ต่อท่อนไม่สำเร็จ", vec![why, w.untouched.into()])
 }
 
 /// ท่อนที่เก็บไว้ยังใช้ได้ไหม ท่อนที่เสียกลับไปทำใหม่ · ปกติดูแค่ว่าไฟล์อยู่และขนาดตรง ถอดดูทุกท่อนเฉพาะเมื่อรอบก่อนรวมแล้วตรวจไม่ผ่าน
@@ -137,7 +138,7 @@ fn miscounted(w: &Work, parts: &Parts, out: &Path) -> Result<Option<ApplyProblem
     if frames != want {
         let [got, all] = [frames, want].map(count_text);
         return Ok(Some(fail(
-            "verify",
+            Trouble::Verify,
             "จำนวนเฟรมไม่ครบ",
             vec![
                 format!("ต่อท่อนแล้วได้ {got} เฟรม ต้นฉบับมี {all} เฟรม"),
@@ -150,7 +151,7 @@ fn miscounted(w: &Work, parts: &Parts, out: &Path) -> Result<Option<ApplyProblem
         let [got, all] = [times, want].map(count_text);
         let why = format!("ต่อท่อนแล้วเหลือเวลาของเฟรม {got} จาก {all} เฟรม ภาพจะไม่ตรงเสียง");
         return Ok(Some(fail(
-            "verify",
+            Trouble::Verify,
             "เวลาของเฟรมไม่ครบ",
             vec![why, w.untouched.into()],
         )));

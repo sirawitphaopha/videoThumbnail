@@ -1,6 +1,7 @@
 //! เช็กก่อนรวมไฟล์ · แทร็กครบไหม MP4 รับได้ไหม ชื่อไฟล์ใหม่ ที่ว่างในไดรฟ์ · ไม่เขียนไฟล์ใดทั้งนั้น
 //! แยกจาก apply ตอนแบ่งไฟล์ (BUGS ข้อ 840.1) เทสเรียกตรงได้ (ข้อ 840.5)
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::outfile::{drive_letter, fmt_gb, free_space};
 use crate::app::precheck::must_have_space;
 
@@ -17,7 +18,7 @@ pub(super) fn movie_path(p: &str) -> PathBuf {
 pub(super) fn tracks_ready(req: &MergeReq, untouched: &str) -> Result<(), ApplyProblem> {
     if !req.tracks.iter().any(|t| t.keep && t.kind == "video") {
         return Err(fail(
-            "other",
+            Trouble::Other,
             "ไฟล์ใหม่ต้องมีภาพ",
             vec!["เอาแทร็กภาพกลับมาก่อน".into(), untouched.into()],
         ));
@@ -29,7 +30,7 @@ pub(super) fn tracks_ready(req: &MergeReq, untouched: &str) -> Result<(), ApplyP
     match gone {
         None => Ok(()),
         Some(file) => Err(fail(
-            "other",
+            Trouble::Other,
             "หาไฟล์ที่เพิ่มไม่เจอ",
             vec![file, "ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้าย".into(), untouched.into()],
         )),
@@ -51,20 +52,14 @@ pub(super) fn mp4_ready(tracks: &[Track], untouched: &str) -> Result<(), ApplyPr
     }
     let title = format!("มีแทร็กที่ใส่ใน MP4 ไม่ได้ {} อัน", bad.len());
     bad.push(untouched.into());
-    Err(fail("mp4", title, bad))
-}
-
-/// ที่อยู่ไฟล์ใหม่ · โฟลเดอร์กับชื่อเดิม นามสกุลตามที่เลือก
-pub(super) fn target_of(src: &Path, output: &str) -> PathBuf {
-    crate::app::long_path::with_tail(src, if output == "mp4" { ".mp4" } else { ".mkv" })
+    Err(fail(Trouble::Mp4, title, bad))
 }
 
 /// ปลายทางใช้ได้ไหม · ชื่อซ้ำกับไฟล์อื่นไม่เขียนทับ ชื่อเดียวกับต้นทางไม่นับ (ไฟล์เดิมย้ายออกตอนจบ)
 pub(super) fn target_ready(src: &Path, target: &Path, untouched: &str) -> Result<(), ApplyProblem> {
-    let same = target.to_string_lossy().to_lowercase() == src.to_string_lossy().to_lowercase();
-    if !same && target.exists() {
+    if name_taken(src, target) {
         return Err(fail(
-            "exists",
+            Trouble::Exists,
             "มีไฟล์ชื่อนี้อยู่แล้ว ไม่เขียนทับ",
             vec![target.to_string_lossy().to_string(), untouched.into()],
         ));
@@ -149,7 +144,7 @@ impl Space {
                 format!("ต้องการ {} แต่เหลือ {}", fmt_gb(need), fmt_gb(work_free)),
             )
         };
-        Err(fail("space", title, vec![line, untouched.into()]))
+        Err(fail(Trouble::Space, title, vec![line, untouched.into()]))
     }
 }
 

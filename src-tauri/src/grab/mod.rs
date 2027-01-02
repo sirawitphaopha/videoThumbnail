@@ -236,19 +236,16 @@ pub fn set_frame_like(
     on: bool,
 ) -> Result<Movie, String> {
     let mut full = false;
-    let m = lib
-        .update_movie(id, |m| {
-            if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) {
-                full = true;
-                return;
-            }
-            toggle_like(&mut m.likes, n, ms, on, now_ms());
-        })
-        .ok_or("หาหนังในคลังไม่เจอ")?;
+    let m = lib.change_movie(id, |m| {
+        if on && m.likes.len() >= 5000 && !m.likes.iter().any(|l| l.n == n) {
+            full = true;
+            return;
+        }
+        toggle_like(&mut m.likes, n, ms, on, now_ms());
+    })?;
     if full {
         return Err("กดหัวใจได้ไม่เกิน 5,000 เฟรมต่อเรื่อง".into());
     }
-    lib.save()?;
     let _ = app.emit("movie-updated", &m);
     Ok(m)
 }

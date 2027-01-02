@@ -1,6 +1,7 @@
 //! งานรวมไฟล์ แทร็กหนึ่งแทร็ก อ่านจาก mkvmerge กับ ffprobe ดีเลย์กับภาษาจากชื่อไฟล์ รหัสอักษรของซับ
 //! แยกจาก merge/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use crate::app::streams::hms;
 
 // ---------------------------------------------------------------- แทร็ก
 
@@ -173,15 +174,6 @@ fn kind_of_mkv(t: &str) -> &'static str {
         "subtitles" => "subtitle",
         _ => "",
     }
-}
-
-/// เวลาแบบ 00:01:00.021000000 เป็นวินาที
-fn hms(s: &str) -> Option<f64> {
-    let mut parts = s.split(':').rev();
-    let sec: f64 = parts.next()?.parse().ok()?;
-    let min: f64 = parts.next().and_then(|m| m.parse().ok()).unwrap_or(0.0);
-    let hr: f64 = parts.next().and_then(|h| h.parse().ok()).unwrap_or(0.0);
-    Some(hr * 3600.0 + min * 60.0 + sec)
 }
 
 fn num(v: &Value) -> Option<u64> {

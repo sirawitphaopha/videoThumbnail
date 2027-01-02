@@ -4,6 +4,7 @@
 //! 🔴 ทำคะแนนที่ตั้งไม่ได้ต้องบอก ไม่เริ่มแปลงเงียบ ๆ ด้วยเลขที่ไม่เกี่ยวกับคะแนน · ไฟล์หนังอ่านอย่างเดียว
 //!
 //! search.rs เลือกว่าจะลองเลขไหนต่อ scenes.rs เลือกฉาก hunt.rs ลองกับวัดจนได้คำตอบ cmds.rs คำสั่งของหน้าจอ · ในคิวเป็นขั้นแรกของเรื่องนั้น (queue/aim.rs)
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -88,7 +89,7 @@ impl CrfFound {
         let name = Path::new(src).file_name().unwrap_or_default();
         let untouched = format!("ไฟล์ต้นฉบับ {} ไม่ถูกแตะ", name.to_string_lossy());
         fail(
-            "score",
+            Trouble::Score,
             "ทำคะแนนที่ตั้งไว้ไม่ได้",
             vec![self.why.clone(), untouched],
         )

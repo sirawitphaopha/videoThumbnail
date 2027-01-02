@@ -2,6 +2,7 @@
 //! ถอดทั้งเรื่อง นับเฟรม นับแทร็ก ดูความยาว ป้ายสี และเวลาเริ่มของภาพเทียบเสียง · lossless เทียบลายนิ้วมือของภาพทุกเฟรมกับต้นฉบับ
 //! แล้วเทียบเสียงกับซับทุกแทร็กกับต้นฉบับ ได้เป็นใบตรวจ (proof.rs)
 //! ไม่ผ่านแล้วไฟล์ใหม่ถูกลบพร้อมโฟลเดอร์ชั่วคราว ไม่มีไฟล์เสียหลุดออกไปเป็นชื่อจริง · ต้นฉบับอ่านอย่างเดียว
+use crate::app::finish::Trouble;
 use crate::vencode::choice::{Hdr, RateMode};
 use std::io::{BufRead, BufReader};
 use std::ops::RangeInclusive;
@@ -44,7 +45,7 @@ fn bad(w: &Work, title: &str, why: Vec<String>) -> ApplyProblem {
     let mut lines = why;
     lines.push("ลบไฟล์ใหม่แล้ว".into());
     lines.push(w.untouched.into());
-    fail("verify", title, lines)
+    fail(Trouble::Verify, title, lines)
 }
 
 pub fn run(w: &Work, file: &Path, want: &Expected) -> Result<Checked, ApplyProblem> {

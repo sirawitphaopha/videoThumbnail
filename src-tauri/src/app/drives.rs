@@ -188,6 +188,27 @@ pub fn is_disk_full(e: &std::io::Error) -> bool {
     matches!(e.raw_os_error(), Some(112) | Some(39)) || e.kind() == std::io::ErrorKind::StorageFull
 }
 
+/// เขียนไฟล์ข้อมูลของโปรแกรมไม่ได้ ประโยคไทยที่บอกเหตุ · what บอกว่ากำลังทำอะไร เช่น บันทึกคลังหนังไม่สำเร็จ
+pub fn write_failed(what: &str, file: &Path, e: &std::io::Error) -> String {
+    if is_disk_full(e) {
+        let drive = crate::app::outfile::drive_letter(file);
+        return format!("{what} พื้นที่ในไดรฟ์ {drive} เต็ม ลบไฟล์ที่ไม่ใช้แล้วลองใหม่");
+    }
+    let why = e
+        .raw_os_error()
+        .map_or_else(|| e.to_string(), crate::app::tools::win_reason);
+    format!("{what} {why}")
+}
+
+/// แบบเดียวกัน แต่ไดรฟ์เต็มได้รหัส DISK_FULL:<ไดรฟ์> ให้หน้าจอขึ้นแถบไดรฟ์เต็ม (BUGS ข้อ 88 ①)
+pub fn write_failed_code(what: &str, file: &Path, e: &std::io::Error) -> String {
+    if is_disk_full(e) {
+        format!("DISK_FULL:{}", crate::app::outfile::drive_letter(file))
+    } else {
+        write_failed(what, file, e)
+    }
+}
+
 #[cfg(test)]
 #[path = "drives_tests.rs"]
 mod tests;

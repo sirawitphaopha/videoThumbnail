@@ -206,3 +206,30 @@ fn non_hex_paste_is_not_a_hash() {
         (Some("CRC32"), false, Some("ต่างกันที่ 1 ตัวท้าย"))
     );
 }
+
+/// เลือกที่บันทึกผิดไปโดนไฟล์หนัง ไฟล์ไม่ถูกแตะ และอ่านแค่หัวไฟล์ (BUGS ข้อ 1534)
+#[test]
+fn a_film_picked_as_the_target_is_not_read_whole() {
+    let dir = crate::app::testkit::TempDir::new("hash-film");
+    let film = dir.path().join("หนัง.mkv");
+    let mut body = vec![b'a'; 9000];
+    body.extend([b' ', 0xff, 0xfe]);
+    std::fs::write(&film, &body).unwrap();
+    assert_eq!(first_hash(&film).unwrap().len() as u64, HASH_HEAD);
+    let r = save_sha256(&film, "aa", Some(&film), false).unwrap();
+    assert_eq!(r.status, "conflict");
+    assert_eq!(std::fs::read(&film).unwrap(), body);
+}
+
+/// ชื่อหนังยาวเกือบสุด ไฟล์ .sha256 ยังบันทึกได้ และข้างในเป็นชื่อเต็ม (BUGS ข้อ 1534)
+#[test]
+fn a_long_film_name_still_gets_its_hash_file() {
+    let dir = crate::app::testkit::TempDir::new("hash-long");
+    let name = format!("{}.mkv", "ก".repeat(250));
+    let film = dir.path().join(&name);
+    for new_name in [false, true] {
+        let r = save_sha256(&film, "aa", None, new_name).unwrap();
+        assert_eq!(r.status, "saved");
+        assert!(std::fs::read_to_string(&r.path).unwrap().contains(&name));
+    }
+}

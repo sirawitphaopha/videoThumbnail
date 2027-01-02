@@ -4,6 +4,7 @@
 //!
 //! able.rs แบ่งได้ไหม ควรแบ่งไหม พร้อมกันกี่ท่อน · cuts.rs วางจุดตัด · keep.rs โฟลเดอร์กับสมุดจดที่อยู่ข้ามการปิดเครื่อง
 //! crew.rs ทำพร้อมกันหลายท่อน room.rs แรมที่เหลือ · join.rs นับเฟรมกับต่อท่อน · cmds.rs คำสั่งของหน้าจอ · คิวดูแลท่อนที่เก็บไว้ที่ queue/parts.rs
+use crate::app::finish::Trouble;
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -194,7 +195,11 @@ fn ready(w: &Work, job: &EncodeJob, split: &Split) -> Result<Option<Parts>, Halt
     let old = Parts::open(out, split.id).map_err(|why| {
         let title = "เปิดท่อนที่ทำค้างไว้ไม่ได้";
         let next = "ท่อนที่ทำไว้ยังอยู่ ลองใหม่อีกครั้งเมื่อโปรแกรมอื่นเลิกใช้ไฟล์นี้";
-        fail("other", title, vec![why, next.into(), w.untouched.into()])
+        fail(
+            Trouble::Other,
+            title,
+            vec![why, next.into(), w.untouched.into()],
+        )
     })?;
     if let Some(old) = usable(w, old, &basis, (split.id, out))? {
         return go_on(w, job, old, out).map(Some);
@@ -305,7 +310,7 @@ fn room_to_go_on(w: &Work, job: &EncodeJob, parts: &Parts, out: &Path) -> Result
         format!("ท่อนที่เสร็จแล้ว {} ท่อนยังอยู่ เพิ่มที่ว่างแล้วทำต่อได้", kept.done),
         w.untouched.into(),
     ];
-    Err(fail("space", "ที่ว่างไม่พอสำหรับทำต่อ", why).into())
+    Err(fail(Trouble::Space, "ที่ว่างไม่พอสำหรับทำต่อ", why).into())
 }
 
 /// ที่ไม่พอเพราะท่อนเก่ายังอยู่ ถามผู้ใช้ ไม่ลบเอง
@@ -315,7 +320,7 @@ fn held_back(w: &Work, need: u64, free: u64, held: u64) -> ApplyProblem {
         let_go(held),
         w.untouched.into(),
     ];
-    fail("space", "ที่ว่างไม่พอ ท่อนเก่าของเรื่องนี้ยังเก็บไว้", why)
+    fail(Trouble::Space, "ที่ว่างไม่พอ ท่อนเก่าของเรื่องนี้ยังเก็บไว้", why)
 }
 
 fn let_go(held: u64) -> String {

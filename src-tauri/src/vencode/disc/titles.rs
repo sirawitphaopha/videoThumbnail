@@ -1,5 +1,6 @@
 //! ในแผ่นมีเรื่องอะไรบ้าง ยาวเท่าไร มีเสียงกับซับภาษาอะไร (BUGS ข้อ 1170)
 //! Blu-ray ถาม mkvmerge ซึ่งอ่านรายการเล่นได้เอง · DVD ถาม ffprobe ทีละเลขเรื่อง
+use crate::app::finish::Trouble;
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -59,7 +60,7 @@ pub fn look(cx: &Ctx, place: &Place, name: String) -> Result<Disc, ApplyProblem>
         DiscKind::Bluray => bluray(&ask),
         DiscKind::Dvd => dvd(&ask),
     }
-    .map_err(|why| fail("other", why, vec![]))?;
+    .map_err(|why| fail(Trouble::Other, why, vec![]))?;
     if (cx.stop)() {
         return Err(cancelled("แผ่นไม่ถูกแตะ อ่านอย่างเดียว", None));
     }

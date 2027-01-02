@@ -4,30 +4,33 @@ use super::*;
 
 // ---------------------------------------------------------------- คำสั่งรวม
 
-/// ปกตั้ง ปกนอน · keep ใช้ของเดิมในหนัง (ถ้ามี) · remove เอาออก · new ใช้รูปที่ครอปไว้ในช่องนั้น
-#[derive(Deserialize, Clone, Debug)]
+/// ปกหนึ่งช่องในไฟล์ใหม่
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SlotPlan {
+    /// ใช้ของเดิมในหนัง ถ้ามี
+    #[default]
+    Keep,
+    Remove,
+    /// ใช้รูปที่ครอปไว้ในช่องนั้น
+    New,
+}
+
+/// ปกตั้ง ปกนอน
+#[derive(Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CoverPlan {
-    pub portrait: String,
-    pub land: String,
+    pub portrait: SlotPlan,
+    pub land: SlotPlan,
 }
 
 impl CoverPlan {
     /// งานนี้ใส่รูปที่ครอปไว้ในช่องนี้ไหม
     pub fn takes_new(&self, slot: &str) -> bool {
         match slot {
-            "portrait" => self.portrait == "new",
-            "land" => self.land == "new",
+            "portrait" => self.portrait == SlotPlan::New,
+            "land" => self.land == SlotPlan::New,
             _ => false,
-        }
-    }
-}
-
-impl Default for CoverPlan {
-    fn default() -> Self {
-        CoverPlan {
-            portrait: "keep".into(),
-            land: "keep".into(),
         }
     }
 }
@@ -40,10 +43,8 @@ pub struct MergeReq {
     pub tracks: Vec<Track>,
     #[serde(default)]
     pub covers: CoverPlan,
-    /// mkv | mp4
-    pub output: String,
-    /// keep | trash
-    pub original: String,
+    pub output: Output,
+    pub original: Original,
     #[serde(default)]
     pub check_source: bool,
     #[serde(default = "yes")]
@@ -441,13 +442,11 @@ pub fn mp4_args(
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeResult {
-    /// mkv | mp4
-    pub(super) mode: String,
+    pub(super) mode: Output,
     pub(super) output: String,
     pub(super) counts: Counts,
     pub(super) verified: bool,
-    /// kept | trash | none
-    pub(super) original: String,
+    pub(super) original: Fate,
     pub(super) original_to: Option<String>,
     pub(super) notes: Vec<String>,
 }

@@ -1,4 +1,5 @@
 //! หาขอบดำ ภาพสลับเส้น และจอดำกับหนังสั้นที่สร้างเอง (BUGS ข้อ 1074)
+use crate::app::finish::Trouble;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -311,7 +312,7 @@ fn asking_to_stop_ends_quickly_and_leaves_nothing() {
         },
         |cx| look(&job, cx),
     );
-    assert_eq!(made.unwrap_err().kind, "cancelled");
+    assert_eq!(made.unwrap_err().kind, Trouble::Cancelled);
     let start = asked.lock().unwrap().unwrap();
     assert!(start.elapsed().as_secs_f64() < 3.0, "{:?}", start.elapsed());
     assert_eq!(listing(dir.path()), ["a.mkv"]);

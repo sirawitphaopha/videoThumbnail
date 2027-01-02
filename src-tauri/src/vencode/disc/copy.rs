@@ -1,6 +1,7 @@
 //! คัดลอกเรื่องที่เลือกจากแผ่นเป็น MKV ไม่เข้ารหัสใหม่ ภาษา บท และซับมาครบ (BUGS ข้อ 1170)
 //! Blu-ray ใช้ mkvmerge กับรายการเล่น · DVD ใช้ ffmpeg เสียง PCM ของแผ่นเก็บเรียงแบบที่ MKV ไม่รับ เปลี่ยนการเรียงโดยไม่เสียคุณภาพ
 //! 🔴 หยุดหรือล้มกลางทางไม่เหลือไฟล์ทำค้าง ไม่ทับไฟล์ที่มีอยู่
+use crate::app::finish::Trouble;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -64,7 +65,11 @@ impl Scars {
 }
 
 fn bad(why: String) -> ApplyProblem {
-    fail("tool", "คัดลอกจากแผ่นไม่สำเร็จ", vec![why, UNTOUCHED.into()])
+    fail(
+        Trouble::Tool,
+        "คัดลอกจากแผ่นไม่สำเร็จ",
+        vec![why, UNTOUCHED.into()],
+    )
 }
 
 pub fn copy(cx: &Ctx, place: &Place, pick: &Pick) -> Result<Copied, ApplyProblem> {

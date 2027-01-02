@@ -2,6 +2,7 @@
 //! ทำหลังไฟล์เต็มตรวจผ่านแล้ว แล้วนับเฟรมของทุกไฟล์รวมกันต้องเท่าไฟล์เต็ม · ไม่ครบไม่ปล่อยออกไป
 //! 🔴 แบ่งหรือตั้งชื่อไม่สำเร็จ ส่งไฟล์เต็มออกไปแทนพร้อมบอกเหตุ งานที่แปลงมาทั้งคืนต้องไม่หายเพราะขั้นสุดท้าย (BUGS ข้อ 1217)
 //! ชื่อลงท้าย -001 -002 แบบเดียวกับ MKVToolNix เปิดไฟล์แรกแล้วต่อกลับให้เองได้
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 
 use super::args::words;
@@ -31,7 +32,7 @@ pub fn deliver(
         let made = cut(w, whole, (each, frames), commands)
             .and_then(|files| settle(&files, dir, stem, ext).map_err(|why| bad(w, why)));
         match made {
-            Err(why) if why.kind != "cancelled" => {
+            Err(why) if why.kind != Trouble::Cancelled => {
                 commands.truncate(before);
                 let why = why.detail.into_iter().next().unwrap_or(why.title);
                 w.note(format!("ได้ไฟล์เต็มไฟล์เดียว ยังไม่ได้แบ่งตามขนาด เพราะ{why}"));
@@ -40,9 +41,13 @@ pub fn deliver(
         }
     }
     let named = run::settle(whole, dir, stem, ext);
-    named
-        .map(|to| vec![to])
-        .map_err(|why| fail("other", "เข้ารหัสไม่สำเร็จ", vec![why, w.untouched.into()]))
+    named.map(|to| vec![to]).map_err(|why| {
+        fail(
+            Trouble::Other,
+            "เข้ารหัสไม่สำเร็จ",
+            vec![why, w.untouched.into()],
+        )
+    })
 }
 
 /// ไฟล์พักที่แบ่งแล้วเรียงตามเรื่อง ไฟล์เต็มยังอยู่
@@ -94,7 +99,11 @@ fn cut(
 }
 
 fn bad(w: &Work, why: String) -> ApplyProblem {
-    fail("tool", "แบ่งไฟล์ไม่สำเร็จ", vec![why, w.untouched.into()])
+    fail(
+        Trouble::Tool,
+        "แบ่งไฟล์ไม่สำเร็จ",
+        vec![why, w.untouched.into()],
+    )
 }
 
 /// ตัดหนึ่งรอบ ask คือขนาดที่บอก mkvmerge · คืนไฟล์ที่ได้กับคำสั่งที่ใช้

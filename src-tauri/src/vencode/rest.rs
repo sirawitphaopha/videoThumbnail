@@ -2,6 +2,7 @@
 //! ปกติอ่านจากไฟล์ต้นทางตรง ๆ · สามกรณีต้องแยกออกมาเป็นไฟล์พักก่อน ให้ ffmpeg เป็นคนนับเวลาทั้งภาพและเสียง
 //! ① ตัดช่วง ② ไฟล์ทีวีที่เวลากระโดดกลางเรื่อง ③ ปลายทางเป็น MKV แต่ต้นทางไม่ใช่
 //! ข้อ ③ mkvmerge อ่าน MP4 แล้วเสียง AAC ช้าไป 21 มิลลิวินาที (ลองแล้ว) เพราะไม่ได้จดช่วงเงียบหัวไฟล์
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 
 use super::args::{head, words};
@@ -127,7 +128,13 @@ impl Rest {
         if c.id == "raw" || !need || list.is_empty() {
             return Ok(Self::direct(w));
         }
-        let bad = |why: String| fail("tool", "แยกเสียงกับซับไม่สำเร็จ", vec![why, w.untouched.into()]);
+        let bad = |why: String| {
+            fail(
+                Trouble::Tool,
+                "แยกเสียงกับซับไม่สำเร็จ",
+                vec![why, w.untouched.into()],
+            )
+        };
         let out = w.scratch.file("partial-rest.mkv").map_err(bad)?;
         let args = prepare_args(w, &list, &out);
         commands.push(w.readable("ffmpeg", &args));

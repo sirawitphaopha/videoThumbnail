@@ -2,10 +2,12 @@
 //! แยกจากฟังก์ชัน run ใน lib.rs ที่ยาว 216 บรรทัด (BUGS ข้อ 342 กฎแบ่งไฟล์ข้อ 173) ย้ายมาทั้งก้อน เนื้อโค้ดไม่เปลี่ยน
 //! ยกเว้นอ่านรายชื่อโฟลเดอร์จากคลังหนังใช้ lock_or_recover แทน lock().unwrap() ตอนนี้คลังเพิ่งโหลด ล็อกเป็นพิษไม่ได้ ผลเท่าเดิม
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 use tauri::{Manager, WindowEvent};
 
-use crate::app::lock::LockExt;
+use crate::app::lock::{LockExt, Running};
 
 /// โฟลเดอร์ภาพตัวอย่างที่ล้างทุกครั้งที่เปิดโปรแกรม (AUDIT 2026-12-12 ข้อ 44)
 pub const PREVIEWS_SWEEP: &str = "previews";
@@ -107,16 +109,7 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     // กวาดไฟล์ชั่วคราวที่ค้างจากงานที่โดนปิดกลางทางหรือไฟดับ (โปรแกรมเปิดได้ทีละตัว ตอนนี้ยังไม่มีงานไหนถือไฟล์)
     // ไดรฟ์ C ที่ว่างน้อย เสียงที่แปลงตอนรวมค้างได้หลาย GB (ผู้ช่วยตรวจขั้น 10 ข้อ 11) · ภาพซับรูป subimg- เป็นของที่เก็บไว้ใช้ซ้ำ ไม่ลบ
     if let Ok(tmp) = app.path().app_local_data_dir().map(|d| d.join("tmp")) {
-        for e in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            if crate::app::tools::TMP_SWEEP
-                .iter()
-                .any(|p| n.starts_with(p))
-                && e.path().is_file()
-            {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
+        sweep_tmp(&tmp);
     }
     // ไฟล์ลองกับภาพของห้องลองค่าที่ไม่ได้ปิดก่อนปิดโปรแกรม (แผน encode ชั้น 4.2)
     crate::vencode::lab::cmds::sweep(app.handle());
@@ -201,18 +194,36 @@ pub fn setup(app: &mut tauri::App, renamed: &[String]) -> Result<(), Box<dyn std
     Ok(())
 }
 
+/// ไฟล์กับโฟลเดอร์ชั่วคราวที่ค้าง · ทางเชื่อมไปที่อื่นไม่แตะ
+fn sweep_tmp(tmp: &std::path::Path) {
+    for e in std::fs::read_dir(tmp).into_iter().flatten().flatten() {
+        if !app::tools::is_leftover(&e.file_name().to_string_lossy()) {
+            continue;
+        }
+        let _ = match e.file_type() {
+            Ok(t) if t.is_dir() => std::fs::remove_dir_all(e.path()),
+            Ok(t) if t.is_file() => std::fs::remove_file(e.path()),
+            _ => Ok(()),
+        };
+    }
+}
+
 /// เหตุการณ์ของหน้าต่าง (Builder::on_window_event)
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     // ลากหน้าต่างไปจอที่เล็กกว่า ย่อให้พอดีพื้นที่ใช้ได้ของจอนั้น · รอหยุดลาก 0.4 วินาทีก่อน ไม่สู้มือคนที่ลากอยู่
     if let WindowEvent::Moved(_) = event {
-        static MOVES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = MOVES.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-        if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+        static MOVES: AtomicU64 = AtomicU64::new(0);
+        static WAITING: AtomicBool = AtomicBool::new(false);
+        MOVES.fetch_add(1, Ordering::SeqCst);
+        // เธรดเดียวรอทั้งการลาก เดิมเปิดเธรดใหม่ทุกครั้งที่หน้าต่างขยับ (BUGS ข้อ 1534)
+        if let Some(w) = window.app_handle().get_webview_window(window.label())
+            && let Some(waiting) = Running::take(&WAITING)
+        {
             std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(400));
-                if MOVES.load(std::sync::atomic::Ordering::SeqCst) == n {
+                let _waiting = waiting;
+                settled(&MOVES, Duration::from_millis(400), || {
                     app::winfit::fit_monitor(&w);
-                }
+                });
             });
         }
     }
@@ -236,6 +247,22 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             // (AUDIT-2026-12-12 ข้อ 1 · BUGS ข้อ 436.1) · ใช้ destroy ไม่ผ่านตัวถามปิดโปรแกรมซ้ำอีกรอบ
             app::javmeta::browser::destroy(window.app_handle());
         }
+    }
+}
+
+/// รอจนตัวนับหยุดขยับครบ quiet แล้วทำงาน · ขยับอีกระหว่างทำงาน รอแล้วทำใหม่
+fn settled(moves: &AtomicU64, quiet: Duration, work: impl Fn()) {
+    let mut seen = None;
+    loop {
+        let now = moves.load(Ordering::SeqCst);
+        if seen == Some(now) {
+            work();
+            if moves.load(Ordering::SeqCst) == now {
+                return;
+            }
+        }
+        seen = Some(now);
+        std::thread::sleep(quiet);
     }
 }
 

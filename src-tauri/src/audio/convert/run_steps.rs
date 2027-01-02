@@ -1,5 +1,6 @@
 //! ขั้นย่อยของการแปลงหนึ่งไฟล์ ที่ว่าง วัดความดัง คำสั่งกับชื่อตัวแปลง รันตัวแปลง ตรวจไฟล์ใหม่ และย้ายชื่อ · แท็กกับรูปปกอยู่ run_tags.rs
 //! แยกจาก convert ใน run.rs ตอนแยกฟังก์ชันที่ยาวเกิน 200 บรรทัด (BUGS ข้อ 980) · เนื้อโค้ดแต่ละขั้นเดิมทุกบรรทัด ต่างแค่รับค่าทาง Ctx กับพารามิเตอร์
+use crate::app::finish::Trouble;
 use std::cell::Cell;
 
 use super::*;
@@ -38,7 +39,7 @@ pub(super) fn check_space(
     let free = free_space(dir);
     if free < need {
         return Err(fail(
-            "space",
+            Trouble::Space,
             format!("ที่ว่างในไดรฟ์ {} ไม่พอ", drive_letter(dir)),
             vec![
                 format!("ต้องใช้ราว {} มีว่าง {}", fmt_gb(need), fmt_gb(free)),
@@ -76,11 +77,17 @@ pub(super) fn measure_loud(
         c.stop,
         &mut |p| (c.emit)(ph, p * 0.25, None),
     )
-    .map_err(|e| fail("tool", "วัดความดังไม่สำเร็จ", vec![e, c.untouched.into()]))?;
+    .map_err(|e| {
+        fail(
+            Trouble::Tool,
+            "วัดความดังไม่สำเร็จ",
+            vec![e, c.untouched.into()],
+        )
+    })?;
     match r {
         encode::loud::Measure::Cancelled => {
             return Err(fail(
-                "cancelled",
+                Trouble::Cancelled,
                 "หยุดแปลงแล้ว",
                 vec!["ยังไม่ได้เขียนไฟล์ใหม่".into(), c.untouched.into()],
             ));
@@ -165,7 +172,7 @@ pub(super) fn run_encode(
         c.stop,
         &mut |p| (c.emit)(&phase, base + p * span / 100.0, eta(p)),
     )
-    .map_err(|e| fail("tool", "แปลงไม่สำเร็จ", vec![e, c.untouched.into()]))?;
+    .map_err(|e| fail(Trouble::Tool, "แปลงไม่สำเร็จ", vec![e, c.untouched.into()]))?;
     let note = match r {
         encode::Done::Ok => None,
         encode::Done::Flawed(flaws) => Some(format!(
@@ -174,18 +181,22 @@ pub(super) fn run_encode(
         )),
         encode::Done::Cancelled => {
             return Err(fail(
-                "cancelled",
+                Trouble::Cancelled,
                 "หยุดแปลงแล้ว",
                 vec!["ไฟล์ที่ทำค้างถูกลบ".into(), c.untouched.into()],
             ));
         }
         encode::Done::Failed(m) => {
-            return Err(fail("tool", "แปลงไม่สำเร็จ", vec![m, c.untouched.into()]));
+            return Err(fail(
+                Trouble::Tool,
+                "แปลงไม่สำเร็จ",
+                vec![m, c.untouched.into()],
+            ));
         }
     };
     if (c.stop)() {
         return Err(fail(
-            "cancelled",
+            Trouble::Cancelled,
             "หยุดแปลงแล้ว",
             vec!["ไฟล์ที่ทำค้างถูกลบ".into(), c.untouched.into()],
         ));
@@ -226,14 +237,14 @@ pub(super) fn verify_new(
     (c.emit)("กำลังตรวจไฟล์ใหม่", 99.0, None);
     let g = probe(c.tools, final_tmp).map_err(|e| {
         fail(
-            "verify",
+            Trouble::Verify,
             "ไฟล์ใหม่อ่านไม่ได้",
             vec![e, "ลบไฟล์ใหม่แล้ว".into(), c.untouched.into()],
         )
     })?;
     if g.codec != spec.probe_codec() {
         return Err(fail(
-            "verify",
+            Trouble::Verify,
             "ไฟล์ใหม่ไม่ใช่ชนิดที่ตั้ง",
             vec![
                 format!("ได้ {} แทน {}", g.codec, spec.probe_codec()),
@@ -244,7 +255,7 @@ pub(super) fn verify_new(
     }
     if want > 0.0 && (g.duration - want).abs() > (want * 0.01).max(1.0) {
         return Err(fail(
-            "verify",
+            Trouble::Verify,
             "ไฟล์ใหม่ยาวไม่เท่าต้นฉบับ",
             vec![
                 format!("ได้ {:.1} วินาที ควรได้ {:.1} วินาที", g.duration, want),
@@ -268,11 +279,16 @@ pub(super) fn move_into(
     if let Err(p) = crate::cover::rename::move_no_replace(final_tmp, &dest) {
         if p.kind == "duplicate" {
             dest = free_name(dir, Path::new(&format!("{stem}.{ext}")));
-            crate::cover::rename::move_no_replace(final_tmp, &dest)
-                .map_err(|p| fail("other", "ตั้งชื่อไฟล์ใหม่ไม่ได้", vec![p.title, untouched.into()]))?;
+            crate::cover::rename::move_no_replace(final_tmp, &dest).map_err(|p| {
+                fail(
+                    Trouble::Other,
+                    "ตั้งชื่อไฟล์ใหม่ไม่ได้",
+                    vec![p.title, untouched.into()],
+                )
+            })?;
         } else {
             return Err(fail(
-                "other",
+                Trouble::Other,
                 "ตั้งชื่อไฟล์ใหม่ไม่ได้",
                 vec![p.title, untouched.into()],
             ));

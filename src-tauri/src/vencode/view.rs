@@ -1,6 +1,7 @@
 //! ป้ายหนังสามมิติกับวิดีโอ 360 องศา เครื่องเล่นใช้ป้ายนี้รู้ว่าต้องแยกภาพสองตาหรือให้หันดูรอบตัว (BUGS ข้อ 1170 · รายงานข้อ 8.2.8)
 //! ตามต้นฉบับเป็นค่าตั้งต้น ผู้ใช้ตั้งเองหรือเอาออกได้ · เปลี่ยนแค่ป้าย ไม่แตะภาพ
 //! MKV ใส่ด้วย mkvmerge เก็บได้ครบ · MP4 กับ MOV เก็บลำดับตาขวาก่อนไม่ได้ · กล่องอื่นไม่มีที่จดที่เชื่อได้
+use crate::app::finish::Trouble;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
@@ -237,7 +238,7 @@ pub fn pin(w: &Work, picture: Picture) -> Result<Picture, ApplyProblem> {
     }
     let bad = |e: String| {
         let title = "ใส่ป้ายสามมิติหรือ 360 องศาไม่สำเร็จ";
-        fail("tool", title, vec![e, w.untouched.into()])
+        fail(Trouble::Tool, title, vec![e, w.untouched.into()])
     };
     let to = w.scratch.file("partial-view.mp4").map_err(bad)?;
     let badge = Badge {

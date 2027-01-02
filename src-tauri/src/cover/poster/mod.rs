@@ -6,9 +6,10 @@
 //! 🔴 กดหยุดกลางทาง ไฟล์ที่ทำค้างถูกลบ ไฟล์เดิมไม่ถูกแตะ · เครื่องมือตายตามโปรแกรมด้วย Job Object
 //! 🔴 MKVToolNix ตอบรหัส 1 = สำเร็จแต่มีคำเตือน · ffmpeg ใช้ -n ไม่ใช้ -y (TECH-REVIEW ข้อ 2 ข้อ 3)
 
+use crate::app::finish::{Output, Trouble};
 use crate::app::lock::LockExt;
 use std::collections::HashMap;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -25,7 +26,7 @@ use crate::app::outfile::{
     ffprobe_json, finish_output, free_space, has_attached_pic, kind_word, mkv_attachments,
     run_live, scopeguard, streams_of,
 };
-use crate::app::tools::{run_tool_timeout, tool_succeeded};
+use crate::app::tools::tool_succeeded;
 use crate::cover::poster_image::{self as pi, Geometry};
 use crate::cover::rename::{self, RenameProblem};
 
@@ -178,7 +179,7 @@ pub fn dev_fake_free(bytes: u64) {
 /// เช็กชื่อไฟล์ใหม่ตอนพิมพ์ในหน้าใส่โปสเตอร์ · ไม่มีปัญหาคืนค่าว่าง · ตอนกดเริ่มเช็กซ้ำอีกรอบใน apply
 /// ทำนอกเธรดหน้าจอ ไดรฟ์หนังหลับแล้วพิมพ์ไม่ค้าง (BUGS ข้อ 601.5)
 #[tauri::command(async)]
-pub fn poster_check_name(path: &str, output: &str, name: &str) -> Option<RenameProblem> {
+pub fn poster_check_name(path: &str, output: Output, name: &str) -> Option<RenameProblem> {
     let src = PathBuf::from(&path);
     match new_target(&src, output, Some(name)) {
         Err(p) => Some(p),
@@ -199,7 +200,7 @@ pub async fn poster_apply(app: AppHandle, req: ApplyReq) -> Result<ApplyResult, 
         // ธงคืนเองตอนออกจากขอบเขต รวมตอนงานใส่ปกพังกลางทาง (AUDIT 2026-12-12 ข้อ 39 · เดิมคืนหลังบรรทัด apply พังครั้งเดียวปุ่มค้างจนปิดโปรแกรม)
         let Some(_running) = crate::app::lock::Running::take(&st.running) else {
             return Err(fail(
-                "other",
+                Trouble::Other,
                 "กำลังใส่โปสเตอร์อีกเรื่องอยู่",
                 vec!["รอให้เสร็จก่อน".into()],
             ));
@@ -210,7 +211,7 @@ pub async fn poster_apply(app: AppHandle, req: ApplyReq) -> Result<ApplyResult, 
         apply(&app, &req, &jobs)
     })
     .await
-    .map_err(|e| fail("other", "ใส่โปสเตอร์ไม่สำเร็จ", vec![e.to_string()]))?
+    .map_err(|e| fail(Trouble::Other, "ใส่โปสเตอร์ไม่สำเร็จ", vec![e.to_string()]))?
 }
 
 /// เวลารอ mkvpropedit ตอนแก้ไฟล์ต้นฉบับตรง ๆ · MKVToolNix GUI ไม่ตัดเลย ตั้ง 6 ชั่วโมงกันค้างตลอดไป (AUDIT 2026-12-12 ข้อ 38 · เดิม 5 นาที ไดรฟ์ช้าโดนตัดกลางคัน)

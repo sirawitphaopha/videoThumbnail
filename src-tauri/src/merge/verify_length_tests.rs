@@ -35,6 +35,10 @@ fn check(src: &Path, made: &Path, edit: impl Fn(&mut Track)) -> Vec<String> {
         made,
         &kept,
         &ffprobe_json(&tools(), made).unwrap(),
+        ffprobe_json(&tools(), src)
+            .ok()
+            .as_ref()
+            .and_then(duration_of),
     )
 }
 
@@ -135,4 +139,17 @@ fn a_film_that_starts_late_is_measured_from_its_start() {
         let why = check(&source, &short, |_| {});
         assert_eq!(why.len(), 1, "{name} {why:?}");
     }
+}
+
+/// ต้นทางที่ไม่ได้จดความยาวรายแทร็ก เสียงที่ขาดก็ต้องเห็น เดิมข้ามเงียบ (BUGS ข้อ 1534)
+#[test]
+fn a_source_without_track_lengths_is_still_checked() {
+    let dir = TempDir::new("verify-length-blind");
+    let (whole, short) = (film(&dir, "ครบ.mkv", "6"), film(&dir, "ขาด.mkv", "2"));
+    let blind = |t: &mut Track| t.duration = None;
+    let why = check(&whole, &short, blind);
+    assert_eq!(why.len(), 1, "{why:?}");
+    assert!(why[0].starts_with("แทร็กที่ 2 "), "{why:?}");
+    // เสียงที่สั้นมาตั้งแต่ต้นทางไม่ใช่ขาด
+    assert!(check(&short, &short, blind).is_empty());
 }

@@ -2,6 +2,7 @@
 //! ลองกับวัดด้วยของห้องลองค่า (lab/trial.rs compare/score) กราฟตัวกรองกับคำสั่งเดียวกับตอนแปลงจริง คะแนนจึงเป็นของภาพที่จะได้
 //! 🔴 ขนาดทั้งเรื่องใช้ตัวคาดเดิม (size.rs) ไม่คูณขยายจากฉากที่ลอง ฉากสองวินาทีมีเฟรมหลักถี่กว่าหนังจริงจะได้ขนาดเกิน
 //! ไฟล์ลองลบทันทีที่วัดเสร็จ หกรอบของหนัง 4K ที่เลขชัดสุดรวมกันได้หลายสิบ GB
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -36,7 +37,7 @@ pub type Tell<'a> = &'a dyn Fn(&[CrfRound]);
 /// หาเลขคุณภาพของงานที่ตั้งคะแนน · ทำคะแนนไม่ได้ไม่ใช่ข้อผิดพลาด บอกใน why · Err คือเริ่มไม่ได้ ล้ม หรือถูกสั่งหยุด
 pub(crate) fn hunt(job: &EncodeJob, cx: &Ctx, tell: Tell) -> Result<CrfFound, ApplyProblem> {
     let mut src = source::read(cx.tools, Path::new(&job.src))
-        .map_err(|e| fail("badsource", "อ่านไฟล์นี้ไม่ได้", vec![e, UNTOUCHED.into()]))?;
+        .map_err(|e| fail(Trouble::BadSource, "อ่านไฟล์นี้ไม่ได้", vec![e, UNTOUCHED.into()]))?;
     let (aim, codec) = refuse(job, &src)?;
     look::settle_field(&mut src, &job.spec.picture.filters, cx);
     check_space(cx.work)?;
@@ -99,7 +100,11 @@ pub(crate) fn hunt(job: &EncodeJob, cx: &Ctx, tell: Tell) -> Result<CrfFound, Ap
 }
 
 fn bad(why: String) -> ApplyProblem {
-    fail("tool", "หาค่าคุณภาพไม่สำเร็จ", vec![why, UNTOUCHED.into()])
+    fail(
+        Trouble::Tool,
+        "หาค่าคุณภาพไม่สำเร็จ",
+        vec![why, UNTOUCHED.into()],
+    )
 }
 
 /// ค่าที่ใช้ด้วยกันไม่ได้ ไม่เริ่ม
@@ -118,7 +123,7 @@ fn refuse(job: &EncodeJob, src: &SourceInfo) -> Result<(ScoreAim, &'static Codec
         _ => {}
     }
     why.push(UNTOUCHED.into());
-    Err(fail("settings", "ค่าที่ตั้งใช้ด้วยกันไม่ได้", why))
+    Err(fail(Trouble::Settings, "ค่าที่ตั้งใช้ด้วยกันไม่ได้", why))
 }
 
 fn check_space(work: &Path) -> Result<(), ApplyProblem> {
@@ -127,7 +132,7 @@ fn check_space(work: &Path) -> Result<(), ApplyProblem> {
         return Ok(());
     }
     Err(fail(
-        "space",
+        Trouble::Space,
         format!("ที่ว่างในไดรฟ์ {} ไม่พอ", drive_letter(work)),
         vec![
             format!("ไฟล์ลองต้องใช้ราว {} มีว่าง {}", fmt_gb(ROOM), fmt_gb(free)),

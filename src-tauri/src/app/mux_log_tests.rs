@@ -43,16 +43,34 @@ fn ffmpeg_grumbling_counts_but_time_notes_do_not() {
 
 #[test]
 fn a_warned_job_never_trashes_the_original() {
-    assert_eq!(original_after("trash", true), "keep");
-    assert_eq!(original_after("trash", false), "trash");
-    assert_eq!(original_after("keep", true), "keep");
+    use Original::{Keep, Trash};
+    assert_eq!(original_after(Trash, true), Keep);
+    assert_eq!(original_after(Trash, false), Trash);
+    assert_eq!(original_after(Keep, true), Keep);
 }
 
 #[test]
 fn a_failure_names_the_first_error() {
+    use std::os::windows::process::ExitStatusExt;
+    let (bad, good) = (ExitStatus::from_raw(2), ExitStatus::from_raw(0));
     let mut log = MuxLog::default();
-    log.read("Error: เปิดไฟล์ไม่ได้", 0.0);
-    log.read("Error: เรื่องที่สอง", 0.0);
-    assert_eq!(log.why_failed("อื่น"), "Error: เปิดไฟล์ไม่ได้");
-    assert_eq!(MuxLog::default().why_failed("\n  บรรทัดแรก\n"), "  บรรทัดแรก");
+    log.read(
+        "#GUI#error The file could not be written: No space left on device",
+        0.0,
+    );
+    let said = log.why_failed("mkvmerge", "", &bad);
+    assert!(said.starts_with("พื้นที่ในไดรฟ์ที่เก็บเต็ม"), "{said}");
+    // ffmpeg บอกทางช่องข้อผิดพลาด · เรื่องที่แปลไม่ได้ต้องมีข้อความของเครื่องมือ แต่ไม่มีป้าย #GUI#
+    let said = MuxLog::default().why_failed("ffmpeg", "\nD:\\a.mp4: Permission denied\n", &bad);
+    assert!(said.starts_with("Windows ไม่ให้เขียน"), "{said}");
+    let mut log = MuxLog::default();
+    log.read("#GUI#error Something new", 0.0);
+    let said = log.why_failed("mkvmerge", "", &bad);
+    assert!(
+        said.contains("Something new") && !said.contains("#GUI#"),
+        "{said}"
+    );
+    // จบปกติแต่ไม่ได้ไฟล์
+    let said = MuxLog::default().why_failed("ffmpeg", "", &good);
+    assert!(said.contains("ไม่ได้ไฟล์ออกมา"), "{said}");
 }

@@ -23,6 +23,15 @@ pub(super) fn fail_line(tool: &str, out: &std::process::Output, made: bool) -> S
     crate::app::tools::output_fail(tool, out, made)
 }
 
+/// ที่พักของรูปปกที่ดึงออกมา · ชื่อไม่ซ้ำต่อครั้ง อ่านพร้อมกันหลายเรื่อง
+/// เดิมใช้เลขเรื่องที่ตัวไทยกลายเป็น _ สองเรื่องชื่อยาวเท่ากันได้ไฟล์เดียวกันแล้วปกสลับเรื่อง (BUGS ข้อ 1534)
+fn raw_cover(work: &Path, ext: &str) -> PathBuf {
+    work.join(format!(
+        "cover-raw-{}.{ext}",
+        crate::cover::poster_image::unique()
+    ))
+}
+
 /// ดึงปกออกจากไฟล์หนัง แล้วย่อเป็น 300 × 450 (คมพอสำหรับปกใหญ่ 150 × 225 บนจอขยาย 200%)
 /// ชื่อภาพเล็กมีค่า hash ของปก เปลี่ยนปกแล้วได้ชื่อใหม่ หน้าจอไม่ได้ภาพเก่าค้าง (TECH-REVIEW ข้อ 5)
 pub fn make_thumb(
@@ -43,28 +52,14 @@ pub fn make_thumb(
                 .and_then(OsStr::to_str)
                 .unwrap_or("img")
                 .to_lowercase();
-            let raw = work.join(format!("{id}-ปก.{ext}"));
-            let _ = std::fs::remove_file(&raw);
-            let mut target = std::ffi::OsString::from(format!("{id_num}:"));
-            target.push(raw.as_os_str());
-            let out = run_tool_timeout(
-                tools,
-                "mkvextract",
-                [file.as_os_str(), OsStr::new("attachments"), &target],
-                PROBE_TIMEOUT,
-            )?;
-            if !tool_succeeded("mkvextract", &out.status) || !raw.exists() {
-                return Err(format!(
-                    "ดึงปกออกจากไฟล์ไม่ได้ {}",
-                    fail_line("mkvextract", &out, raw.exists())
-                ));
-            }
+            let raw = raw_cover(work, &ext);
+            crate::app::streams::pull_attachment(tools, file, id_num, &raw, PROBE_TIMEOUT)
+                .map_err(|why| format!("ดึงปกออกจากไฟล์ไม่ได้ {why}"))?;
             (raw, name.clone())
         }
         CoverSource::AttachedPic { index, codec } => {
             let ext = if codec == "png" { "png" } else { "jpg" };
-            let raw = work.join(format!("{id}-ปก.{ext}"));
-            let _ = std::fs::remove_file(&raw);
+            let raw = raw_cover(work, ext);
             let out = run_tool_timeout(
                 tools,
                 "ffmpeg",

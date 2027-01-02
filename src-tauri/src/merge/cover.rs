@@ -37,15 +37,8 @@ pub async fn merge_cover_preview(
         ));
         let src = Path::new(&path);
         let ok = if is_matroska(src) {
-            let mut target = OsString::from(format!("{id}:"));
-            target.push(out.as_os_str());
-            let r = run_tool_timeout(
-                &tools,
-                "mkvextract",
-                [OsStr::new(&path), OsStr::new("attachments"), &target],
-                Duration::from_secs(120),
-            )?;
-            tool_succeeded("mkvextract", &r.status)
+            let wait = Duration::from_secs(120);
+            crate::app::streams::pull_attachment(&tools, src, id, &out, wait).is_ok()
         } else {
             // ปกที่ฝังใน MP4 MOV mkvextract เปิดไม่ได้ ดึงสตรีมรูปปกด้วย ffmpeg ไม่แปลง
             match attached_pic_index(&tools, src) {

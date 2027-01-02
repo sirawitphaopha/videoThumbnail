@@ -1,6 +1,7 @@
 //! ดูหนังก่อนตั้งค่า หาขอบดำ ภาพสลับเส้น และจอดำหัวท้าย (BUGS ข้อ 1074 · รายงานข้อ 7.4.1 7.4.4 8.2.7 18.2.4)
 //! edges.rs ขอบดำ · scan.rs ภาพสลับเส้น · black.rs จอดำ · บอกผลอย่างเดียว ไม่แก้ค่าของงาน
 //! อ่านหลายช่วงทั่วเรื่องพร้อมกันสี่ช่วง ไม่ถอดทั้งเรื่อง หนังสองชั่วโมงจึงเสร็จในไม่กี่วินาที · ไฟล์หนังอ่านอย่างเดียว
+use crate::app::finish::Trouble;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -206,14 +207,14 @@ fn luma(v: &source::VideoTrack) -> String {
 }
 
 pub fn look(job: &EncodeJob, cx: &Ctx) -> Result<EncodeLook, ApplyProblem> {
-    let bad = |e: String| fail("other", "ดูไฟล์นี้ไม่สำเร็จ", vec![e]);
+    let bad = |e: String| fail(Trouble::Other, "ดูไฟล์นี้ไม่สำเร็จ", vec![e]);
     let src = source::read(cx.tools, Path::new(&job.src)).map_err(bad)?;
     look_at(&src, cx)
 }
 
 /// ดูไฟล์ที่อ่านข้อมูลไว้แล้ว
 pub fn look_at(src: &SourceInfo, cx: &Ctx) -> Result<EncodeLook, ApplyProblem> {
-    let bad = |e: String| fail("other", "ดูไฟล์นี้ไม่สำเร็จ", vec![e]);
+    let bad = |e: String| fail(Trouble::Other, "ดูไฟล์นี้ไม่สำเร็จ", vec![e]);
     let scratch = Scratch::new(cx.work, "look", cx.work).map_err(bad)?;
     let search = Search {
         cx,

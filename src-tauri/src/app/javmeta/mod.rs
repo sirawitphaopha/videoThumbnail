@@ -315,14 +315,7 @@ impl JavMetaStore {
         let bytes = serde_json::to_vec_pretty(&rows).map_err(|e| format!("แปลงข้อมูลไม่สำเร็จ {e}"))?;
         // ไดรฟ์เต็มส่งรหัส DISK_FULL ให้หน้าจอขึ้นแถบไดรฟ์เต็มแบบชั้นวางหนัง (Gemini รอบสอง BUGS ข้อ 584.239)
         write_atomic(&self.path, &bytes, g.main_ok).map_err(|e| {
-            if crate::app::drives::is_disk_full(&e) {
-                format!(
-                    "DISK_FULL:{}",
-                    crate::app::outfile::drive_letter(&self.path)
-                )
-            } else {
-                format!("บันทึกข้อมูลหนังไม่สำเร็จ {e}")
-            }
+            crate::app::drives::write_failed_code("บันทึกข้อมูลหนังไม่สำเร็จ", &self.path, &e)
         })?;
         g.main_ok = true;
         Ok(())

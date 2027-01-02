@@ -78,28 +78,16 @@ fn take_out(
             .map_or_else(|| "bin".into(), |e| e.to_string_lossy().to_lowercase());
         let key = format!("{}-{}", now(), pi::unique());
         let out = root.join(format!("{key}.{ext}"));
-        let mut target = OsString::from(format!("{id}:"));
-        target.push(out.as_os_str());
-        // ดึงไม่ทันหรือเรียกไม่ได้ ไม่ทิ้งไฟล์ค้างในโฟลเดอร์ปกเดิม (BUGS ข้อ 601.5)
-        let r = match run_tool_timeout(
-            tools,
-            "mkvextract",
-            [file.as_os_str(), OsStr::new("attachments"), &target],
-            Duration::from_secs(300),
-        ) {
-            Ok(r) => r,
-            Err(e) => {
-                let _ = std::fs::remove_file(&out);
-                return Err(e);
-            }
-        };
-        let bytes = std::fs::read(&out)
-            .ok()
-            .filter(|_| tool_succeeded("mkvextract", &r.status));
-        let Some(bytes) = bytes else {
-            let _ = std::fs::remove_file(&out);
-            return Err(format!("ดึงปกเดิม {name} ออกมาเก็บไม่ได้ ยังไม่ได้แก้ไฟล์"));
-        };
+        // ดึงไม่ได้ไม่ทิ้งไฟล์ค้างในโฟลเดอร์ปกเดิม (BUGS ข้อ 601.5)
+        let bytes =
+            crate::app::streams::pull_attachment(tools, file, *id, &out, Duration::from_secs(300))
+                .and_then(|()| {
+                    std::fs::read(&out).map_err(|e| {
+                        let _ = std::fs::remove_file(&out);
+                        e.to_string()
+                    })
+                })
+                .map_err(|why| format!("ดึงปกเดิม {name} ออกมาเก็บไม่ได้ ยังไม่ได้แก้ไฟล์ {why}"))?;
         let sha = crate::media::probe::hex(&Sha256::digest(&bytes));
         // รูปใหม่ที่จะใส่เหมือนรูปเดิมเป๊ะ ไม่มีอะไรหาย ไม่ต้องเก็บ
         if sha == skip_sha {

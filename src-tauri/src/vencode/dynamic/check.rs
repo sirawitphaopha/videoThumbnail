@@ -1,5 +1,6 @@
 //! อ่านข้อมูลรายเฟรมจากไฟล์ที่เสร็จแล้วกลับมาเทียบกับที่ใส่ไปทุกเฟรม (BUGS ข้อ 1169)
 //! จำนวนหรือเนื้อไม่ตรงแม้เฟรมเดียวไม่ปล่อยไฟล์ออก · เครื่องเล่นที่ได้ข้อมูลผิดเฟรมทำภาพสว่างวูบวาบ
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use super::Pulled;
@@ -12,7 +13,7 @@ pub fn check(w: &Work, file: &Path, pulled: &Pulled, from: &[usize]) -> Result<(
     let bad = |e: String| {
         let title = "ข้อมูล Dolby Vision กับ HDR10+ ในไฟล์ใหม่ไม่ครบ";
         fail(
-            "verify",
+            Trouble::Verify,
             title,
             vec![e, "ลบไฟล์ใหม่แล้ว".into(), w.untouched.into()],
         )

@@ -1,6 +1,7 @@
 //! อ่านข้อมูลรายเฟรมออกจากไฟล์ โดยไม่ถอดภาพ (BUGS ข้อ 1169)
 //! ffmpeg คัดเฉพาะส่วนที่ต้องใช้ลงไฟล์พักสองไฟล์ เนื้อกับรายการเวลาและขนาดของแต่ละเฟรม · หนัง 60 GB เหลือไม่กี่สิบ MB
 //! แก้ให้ตรงกับไฟล์ใหม่ตั้งแต่ตรงนี้ ข้อมูลที่เก็บไว้จึงใส่ได้เลย · ไม่โหลดทั้งก้อนเข้าแรม จำแค่ที่อยู่ของแต่ละเฟรม
+use crate::app::finish::Trouble;
 use std::ffi::OsString;
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
@@ -340,7 +341,7 @@ pub fn pull(w: &Work) -> Result<Option<Pulled>, ApplyProblem> {
     }
     let bad = |e: String| {
         let title = "อ่านข้อมูล Dolby Vision กับ HDR10+ ไม่ได้";
-        fail("tool", title, vec![e, w.untouched.into()])
+        fail(Trouble::Tool, title, vec![e, w.untouched.into()])
     };
     let reach = Reach {
         path: Path::new(&w.src.path),

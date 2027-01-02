@@ -3,6 +3,7 @@
 use super::same_film::{park, still_here, take_people};
 use super::*;
 use crate::app::lock::LockExt;
+use crate::app::long_path::same_place;
 use crate::app::tools::timed_out;
 
 /// ไฟล์ที่เจอในโฟลเดอร์
@@ -35,7 +36,7 @@ pub(crate) fn is_skipped_dir(name: &str) -> bool {
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
-    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    same_place(&a.to_string_lossy(), &b.to_string_lossy())
 }
 
 /// เดินหาไฟล์หนังใต้โฟลเดอร์หนึ่งของชั้น

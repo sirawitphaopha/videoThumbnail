@@ -65,13 +65,7 @@ pub(super) fn why(what: &str, p: &Path, e: &std::io::Error) -> String {
 }
 
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
-    let key = |p: &Path| {
-        p.to_string_lossy()
-            .trim_start_matches(r"\\?\")
-            .trim_end_matches('\\')
-            .to_lowercase()
-    };
-    key(a) == key(b)
+    crate::app::long_path::same_place(&a.to_string_lossy(), &b.to_string_lossy())
 }
 
 /// ไฟล์ทุกไฟล์ในโฟลเดอร์ เป็นที่อยู่นับจากโฟลเดอร์นั้น กับขนาด

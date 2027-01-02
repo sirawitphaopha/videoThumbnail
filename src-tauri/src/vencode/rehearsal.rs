@@ -1,5 +1,6 @@
 //! ซ้อมสองวินาทีก่อนแปลงทั้งเรื่อง เดินครบทุกขั้นเหมือนของจริง เข้ารหัส แยกเสียง รวมไฟล์ และตรวจ (BUGS ข้อ 1212 · AUDIT encode ข้อ 104)
 //! ของที่จะล้มตอนรวมไฟล์หรือตอนตรวจ รู้ในไม่กี่วินาที ไม่ใช่หลังเข้ารหัสไปหกชั่วโมง · ไฟล์ที่ซ้อมอยู่โฟลเดอร์ชั่วคราว ลบทุกครั้ง
+use crate::app::finish::Trouble;
 use crate::vencode::choice::RateMode;
 use std::path::Path;
 
@@ -32,14 +33,14 @@ pub fn pass(job: &EncodeJob, cx: &Ctx) -> Result<(), ApplyProblem> {
     for (n, trial) in trials.iter().enumerate() {
         match play(trial, n + 1, cx) {
             Ok(()) => return Ok(()),
-            Err(why) if why.kind == "cancelled" => return Err(why),
+            Err(why) if why.kind == Trouble::Cancelled => return Err(why),
             Err(why) => first = first.or(Some(why)),
         }
     }
     first.map_or(Ok(()), |why| {
         let mut detail = vec![why.title];
         detail.extend(why.detail);
-        Err(fail(&why.kind, "ซ้อมสองวินาทีแล้วไม่ผ่าน จึงไม่แปลงทั้งเรื่อง", detail))
+        Err(fail(why.kind, "ซ้อมสองวินาทีแล้วไม่ผ่าน จึงไม่แปลงทั้งเรื่อง", detail))
     })
 }
 
@@ -68,7 +69,7 @@ fn trial(job: &EncodeJob, src: &SourceInfo, at: f64) -> Option<EncodeJob> {
 }
 
 fn play(trial: &EncodeJob, round: usize, cx: &Ctx) -> Result<(), ApplyProblem> {
-    let other = |why: String| fail("other", "ซ้อมไม่ได้", vec![why]);
+    let other = |why: String| fail(Trouble::Other, "ซ้อมไม่ได้", vec![why]);
     let room = Scratch::new(cx.work, "rehearsal", cx.work).map_err(other)?;
     let phase = if round > 1 {
         "กำลังซ้อมอีกจุดหนึ่ง"

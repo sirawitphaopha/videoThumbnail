@@ -4,6 +4,7 @@
 
 pub mod actlog;
 pub mod actlog_view;
+mod actlog_words;
 pub mod beside;
 pub mod boot;
 pub mod drives;
@@ -22,10 +23,10 @@ pub mod lock;
 pub mod long_path;
 pub mod moved;
 pub mod mux_log;
+pub mod old_name;
 pub mod outfile;
 pub mod precheck;
 pub mod reading;
-pub mod rename;
 pub mod store;
 pub mod streams;
 /// ของใช้ในเทส สร้างหนังสั้น แนบไฟล์ ดึงไฟล์แนบ

@@ -1,5 +1,6 @@
 //! รวมแบบเข้ารหัสใหม่ผ่านเครื่องยนต์ encode จริง (แผน encode ชั้น 2.5)
 use super::*;
+use crate::app::finish::Trouble;
 use crate::app::testkit::{TempDir, movie, tools};
 use crate::scene::testkit::{WITH_B, ctx, ffmpeg, numbered, numbers, packets};
 
@@ -165,13 +166,13 @@ fn says_no_before_the_long_work_starts() {
         part(Path::new("D:\\ไม่มี.mkv"), 1.0, 2.0),
     ]);
     let why = encode(&job(&film, &out, "mkv"), &lost, &cx).unwrap_err();
-    assert_eq!(why.kind, "missing");
+    assert_eq!(why.kind, Trouble::Missing);
     let stop = Ctx {
         stop: &|| true,
         ..cx
     };
     let why = encode(&job(&film, &out, "mkv"), &two, &stop).unwrap_err();
-    assert_eq!(why.kind, "cancelled");
+    assert_eq!(why.kind, Trouble::Cancelled);
     assert!(!out.exists() || std::fs::read_dir(&out).unwrap().count() == 0);
 }
 

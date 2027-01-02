@@ -2,6 +2,7 @@
 //! ท่อนเสร็จเมื่อเฟรมครบทั้งที่ตัวเข้ารหัสบอกและที่นับจากไฟล์ แล้วลงดิสก์ เปลี่ยนชื่อ และจดลงสมุด
 //! ต้นฉบับมีจุดเสียแต่เฟรมครบ รับท่อนนั้นแล้วจดจำนวนจุดไว้บอก เหมือนตอนทำรวดเดียว (BUGS ข้อ 1217)
 //! ท่อนหนึ่งล้ม ทุกช่องหยุด ท่อนที่เสร็จแล้วยังอยู่ให้ทำต่อ · ไม่เหลือเครื่องมือค้างเพราะรอทุกช่องจบก่อนออกเสมอ
+use crate::app::finish::Trouble;
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -118,7 +119,7 @@ fn shift(w: &Work, parts: &mut Parts, board: &mut Board, lanes: usize) -> Result
     });
     let bad = |why: String| {
         let title = "เข้ารหัสภาพไม่สำเร็จ";
-        Halt::Problem(fail("tool", title, vec![why, w.untouched.into()]))
+        Halt::Problem(fail(Trouble::Tool, title, vec![why, w.untouched.into()]))
     };
     match ended {
         Some(Fault::Unfit(why)) => Err(Halt::Unfit(why)),
@@ -139,7 +140,7 @@ fn stopped(w: &Work, parts: &Parts) -> ApplyProblem {
         "เก็บท่อนที่เสร็จไว้ {} จาก {} ท่อน เริ่มเรื่องนี้อีกครั้งแล้วทำต่อจากท่อนที่เหลือ",
         kept.done, kept.total
     );
-    fail("cancelled", "หยุดแล้ว", vec![told, w.untouched.into()])
+    fail(Trouble::Cancelled, "หยุดแล้ว", vec![told, w.untouched.into()])
 }
 
 impl<'a> Bench<'a> {

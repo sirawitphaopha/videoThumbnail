@@ -1,5 +1,6 @@
 //! คำสั่งวัดคะแนนทั้งไฟล์ของหน้าเทียบกับชั้นไฟล์ที่แปลง (แผน encode ชั้น 4.2) · หยุดด้วย lab_stop เลขงานเดียวกัน
 //! วัดแล้วจดลงรายการไฟล์ที่แปลงเอง เมื่อสองไฟล์นี้เป็นต้นฉบับกับไฟล์ที่แปลงจากมัน
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use tauri::{AppHandle, Manager};
@@ -47,7 +48,7 @@ pub async fn score(app: AppHandle, ask: Ask) -> Result<ScoreRun, Fault> {
 
 /// หยุดเองได้ก้อน cancelled ที่เหลือเป็นข้อความแบบคำสั่งอื่นของหน้าเทียบ
 fn fault(problem: ApplyProblem) -> Fault {
-    if problem.kind == "cancelled" {
+    if problem.kind == Trouble::Cancelled {
         Fault::Replaced(problem)
     } else {
         Fault::Why(problem.detail.join(" "))

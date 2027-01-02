@@ -105,10 +105,43 @@ pub fn short_paths(line: &str) -> String {
         .join(" ")
 }
 
+/// ข้อความของเครื่องมือที่ไม่มีที่อยู่ไฟล์ปน ไว้หาคำ · หนังชื่อ Corrupt.mkv ที่หาไม่เจอเคยถูกบอกว่าไฟล์เสีย (BUGS ข้อ 1534)
+/// ชื่อไฟล์ใน Windows มี : ไม่ได้ ที่อยู่นอกเครื่องหมายคำพูดจึงจบที่ : ตัวถัดไปหรือท้ายบรรทัด
+fn without_paths(line: &str) -> String {
+    let line = line.replace(r"\\?\", "");
+    let b = line.as_bytes();
+    let starts = |i: usize| {
+        let fresh = i == 0 || !b[i - 1].is_ascii_alphanumeric();
+        let drive = b[i].is_ascii_alphabetic()
+            && b.get(i + 1) == Some(&b':')
+            && matches!(b.get(i + 2), Some(b'/' | b'\\'));
+        fresh && (drive || b[i..].starts_with(br"\\"))
+    };
+    let Some(at) = (0..b.len()).find(|&i| starts(i)) else {
+        return line;
+    };
+    let quote = at
+        .checked_sub(1)
+        .map(|i| b[i])
+        .filter(|q| matches!(q, b'\'' | b'"'));
+    // เครื่องหมายปิดคือตัวที่ไม่มีตัวอักษรตามติด ชื่อแบบ It's จะได้ไม่ตัดกลางชื่อ
+    let closes = |i: usize| match quote {
+        Some(q) => b[i] == q && b.get(i + 1).is_none_or(|c| !c.is_ascii_alphanumeric()),
+        None => b[i] == b':',
+    };
+    let end = (at + 2..b.len()).find(|&i| closes(i)).unwrap_or(b.len());
+    format!("{} {}", &line[..at], without_paths(&line[end..]))
+}
+
 /// แปลสาเหตุที่ mkvextract mkvmerge ffmpeg ffprobe ทำไม่สำเร็จเป็นประโยคไทย จากข้อความที่มันพิมพ์ (BUGS ข้อ 150)
 /// status None = เครื่องมือจบปกติแต่ไม่ได้ไฟล์ที่ควรได้ · เดิมขึ้นแค่รหัส เช่น "แยกไม่สำเร็จ (รหัส 0)" ซึ่งขัดกันเอง เพราะรหัส 0 แปลว่าจบปกติ
 pub fn explain_fail(tool: &str, lines: &[String], status: Option<&ExitStatus>) -> ToolFail {
-    let all = lines.join("\n").to_lowercase();
+    let all = lines
+        .iter()
+        .map(|l| without_paths(l))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_lowercase();
     let has = |keys: &[&str]| keys.iter().any(|k| all.contains(k));
     let detail = lines
         .last()
@@ -275,3 +308,7 @@ pub fn dll_reason(name: &str) -> String {
         c => format!("{} ลองติดตั้งโปรแกรมใหม่", win_reason(c)),
     }
 }
+
+#[cfg(test)]
+#[path = "tool_reason_tests.rs"]
+mod tests;

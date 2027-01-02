@@ -1,13 +1,13 @@
 //! อ่านกับเขียนไฟล์ตั้งค่าแบบปลอดภัย · แยกจาก store.rs 12 ธ.ค. 2569 ไฟล์นั้นเกิน 450 บรรทัดตอนเติมค่าตั้งลำดับเว็บต่อช่องข้อมูล
 //! (AUDIT-2026-12-12 ข้อ 72 · BUGS ข้อ 464.3) เนื้อโค้ดย้ายมาตรง ๆ ไม่ได้แก้ · ที่อยู่ crate::app::store::write_atomic เหมือนเดิม
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use serde_json::Value;
 
 use super::Settings;
 use crate::app::held;
+use crate::app::outfile::write_synced;
 
 /// เขียนไฟล์แบบปลอดภัย ไฟล์ชั่วคราว → ลงดิสก์ → เก็บของเดิมเป็น .bak → เปลี่ยนชื่อ
 /// `backup_current` = ไฟล์ปัจจุบันอ่านได้ถูกต้องไหม · ไฟล์ปัจจุบันเสียอยู่ ห้ามคัดลอกไปทับ .bak ที่ดี
@@ -17,11 +17,10 @@ pub fn write_atomic(path: &Path, bytes: &[u8], backup_current: bool) -> std::io:
         fs::create_dir_all(dir)?;
     }
     let tmp = path.with_extension("json.tmp");
-    {
-        let mut f = fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-    }
+    write_synced(&tmp, bytes).inspect_err(|_| {
+        // เขียนไม่จบเพราะไดรฟ์เต็ม ไฟล์ครึ่งใบกินที่ที่เหลืออยู่น้อยอยู่แล้ว (BUGS ข้อ 1534)
+        let _ = fs::remove_file(&tmp);
+    })?;
     if backup_current && path.exists() {
         let bak = path.with_extension("json.bak");
         // ไฟล์ของโปรแกรมเอง ทับ .bak เดิมได้ (คนละเรื่องกับไฟล์หนังของพี่กันที่ห้ามทับเด็ดขาด)
@@ -79,12 +78,16 @@ pub(super) fn read_settings_lenient(path: &Path) -> Option<(Settings, Vec<String
         match (v, dflt) {
             (Value::Object(sub), Value::Object(_)) => {
                 for (k2, v2) in sub {
-                    let Some(d2) = cand[&k].get(&k2).cloned() else {
-                        continue;
-                    };
+                    // ค่าตั้งต้นไม่มีช่องนี้ เช่น คีย์ลัดหรือชื่ออื่นของนักแสดงที่ผู้ใช้เติมเอง ก็ต้องลองใส่
+                    // เดิมข้ามไปเงียบ ๆ ค่าเดียวเสียหายทั้งรายการ (BUGS ข้อ 1534)
+                    let before = cand[&k].get(&k2).cloned();
                     cand[&k][&k2] = v2;
                     if !ok(&cand) {
-                        cand[&k][&k2] = d2;
+                        if let (None, Value::Object(all)) = (&before, &mut cand[&k]) {
+                            all.remove(&k2);
+                        } else {
+                            cand[&k][&k2] = before.unwrap_or_default();
+                        }
                         bad.push(format!("{k}.{k2}"));
                     }
                 }

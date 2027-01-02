@@ -1,6 +1,7 @@
 //! ไล่ทุกแถวของตารางตัวเข้ารหัสด้วยการแปลงจริง (AUDIT encode ข้อ 111) · อยู่ในเทสลึก สั่งเองด้วย
 //! `cargo test --lib vencode::rows_tests -- --ignored --nocapture --test-threads 1` · VENC_ONLY=คำในชื่อแถว เลือกบางแถว
 //! ผลทุกแถวลงไฟล์ใน test-media/ผลเทส/encode-ทุกแถว ทีละแถว ปิดเครื่องกลางทางแล้วยังมีผลที่ทำไป
+use crate::app::finish::Trouble;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -104,7 +105,9 @@ fn every_encoder_box_and_kind_of_film() {
 fn one(j: &EncodeJob, c: &Codec) -> Result<String, String> {
     let r = match run(j) {
         Ok(r) => r,
-        Err(p) if p.kind == "settings" => return Ok(format!("ไม่เริ่ม {}", p.detail.join(" "))),
+        Err(p) if p.kind == Trouble::Settings => {
+            return Ok(format!("ไม่เริ่ม {}", p.detail.join(" ")));
+        }
         // การ์ดบางรุ่นทำ 10 บิตไม่ได้ทั้งที่ทำ 8 บิตได้
         Err(p) if !c.hardware.is_empty() && p.detail[0].contains("การ์ดจอ") => {
             return Ok(format!("การ์ดทำไม่ได้ {}", p.detail[0]));
@@ -178,7 +181,7 @@ fn every_preset_on_a_4k_hdr_film() {
         j.spec = p.spec.clone();
         let began = Instant::now();
         let said = match run(&j) {
-            Err(e) if e.kind == "settings" && e.detail.iter().any(|d| d.contains("HDR")) => {
+            Err(e) if e.kind == Trouble::Settings && e.detail.iter().any(|d| d.contains("HDR")) => {
                 Ok(format!("ไม่เริ่ม {}", e.detail[0]))
             }
             Err(e) => Err(format!("🔴 {} {}", e.title, e.detail.join(" "))),

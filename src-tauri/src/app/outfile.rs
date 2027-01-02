@@ -1,5 +1,4 @@
-//! เครื่องช่วยของงานที่ทำไฟล์ใหม่ข้างไฟล์หนัง ใช้ร่วมกันระหว่างหน้าใส่โปสเตอร์ (poster.rs) กับหน้าเสียงและซับ (merge.rs)
-//! ย้ายมาจาก poster.rs ทั้งก้อนตอนเริ่มงานเสียงและซับ (แผนขั้น 0) ไม่ได้แก้พฤติกรรม
+//! เครื่องช่วยของงานที่ทำไฟล์ใหม่ ใช้ทั้งโปรแกรม ใส่โปสเตอร์ รวมไฟล์ แปลงเสียง แปลงวิดีโอ ฉาก OCR
 //! ที่ว่างในไดรฟ์ · ไฟล์ถูกเปิดอยู่ไหม · ถังขยะ · เรียกเครื่องมือพร้อมความคืบหน้าและตัวหยุด
 //! อ่านแทร็กอยู่ streams.rs · จบงานกับจัดการไฟล์เดิมอยู่ finish.rs (BUGS ข้อ 840.5)
 #![allow(
@@ -30,11 +29,20 @@ pub fn wide(p: &Path) -> Vec<u16> {
         .collect()
 }
 
+/// ที่ว่างในไดรฟ์ของโฟลเดอร์นี้ · โฟลเดอร์ที่ยังไม่ได้สร้างถามจากโฟลเดอร์แม่ เดิมถามไม่ได้แล้วถือว่าว่างไม่จำกัด (BUGS ข้อ 1534)
+/// ไม่มีโฟลเดอร์ไหนตอบเลยคือไดรฟ์หลุด ได้ u64::MAX งานจะล้มตั้งแต่เขียนไบต์แรกพร้อมเหตุของ Windows
 pub fn free_space(dir: &Path) -> u64 {
     let fake = FAKE_FREE.load(Ordering::SeqCst);
     if fake > 0 {
         return fake;
     }
+    dir.ancestors().find_map(free_at).unwrap_or(u64::MAX)
+}
+
+/// ไม่มีคือ Windows ตอบไม่ได้ · คำสั่งนี้ไม่รับที่อยู่ยาวที่ไม่มีคำนำหน้า
+fn free_at(dir: &Path) -> Option<u64> {
+    let long = dir.to_str().and_then(crate::app::long_path::prefixed);
+    let dir = long.as_ref().map_or(dir, Path::new);
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let mut free: u64 = 0;
     let ok = unsafe {
@@ -45,7 +53,7 @@ pub fn free_space(dir: &Path) -> u64 {
             std::ptr::null_mut(),
         )
     };
-    if ok == 0 { u64::MAX } else { free }
+    (ok != 0).then_some(free)
 }
 
 /// ไดรฟ์หรือเครื่องที่แชร์โฟลเดอร์ไม่ได้ต่ออยู่
@@ -113,6 +121,10 @@ mod trash_tests;
 #[cfg(test)]
 #[path = "outfile_lock_tests.rs"]
 mod lock_tests;
+
+#[cfg(test)]
+#[path = "outfile_space_tests.rs"]
+mod space_tests;
 
 /// เขียนทั้งไฟล์แล้วรอให้ลงดิสก์จริง · เปลี่ยนชื่อก่อนเนื้อลงดิสก์ ไฟดับแล้วได้ไฟล์ว่าง (BUGS ข้อ 1526)
 pub fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {

@@ -1,5 +1,6 @@
 //! ใส่ข้อมูลรายเฟรมกลับในภาพที่เพิ่งเข้ารหัส (BUGS ข้อ 1169) · เฟรมเท่ากันจับคู่ตามลำดับที่ขึ้นจอ
 //! เฟรมไม่เท่ากันเพราะเปลี่ยนเฟรมเรตหรือต้นฉบับมีจุดเสีย จับคู่ด้วยกติกาเดียวกับตัวกรองเฟรมเรต เฟรมที่ซ้ำได้ข้อมูลชุดเดียวกัน
+use crate::app::finish::Trouble;
 use std::path::PathBuf;
 
 use super::boxes::{Badge, Film};
@@ -127,7 +128,7 @@ pub fn put(
 ) -> Result<(Picture, Option<Vec<usize>>), ApplyProblem> {
     let bad = |e: String| {
         let title = "ใส่ข้อมูล Dolby Vision กับ HDR10+ ไม่สำเร็จ";
-        fail("tool", title, vec![e, w.untouched.into()])
+        fail(Trouble::Tool, title, vec![e, w.untouched.into()])
     };
     let film = Film::open(&picture.path).map_err(bad)?;
     let source: Vec<f64> = (0..pulled.len())

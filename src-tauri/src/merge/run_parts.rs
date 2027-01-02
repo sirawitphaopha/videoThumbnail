@@ -1,8 +1,8 @@
 //! ตัวช่วยของการทำไฟล์ใหม่ ไฟล์ Matroska ไหม ช่องปก ปกแนบใน MP4 แทร็กที่ MP4 ใส่ไม่ได้ ฝังฟอนต์ของซับ และแปลง VTT เป็น SRT
 //! แยกจาก merge/run.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R4 (BUGS ข้อ 977.4) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
+use crate::app::finish::Trouble;
 
-/// ปกตั้ง (cover) หรือปกนอน (cover_land) ของไฟล์แนบชื่อนี้
 /// ไฟล์ Matroska ไหม (mkvextract ใช้ได้เฉพาะ Matroska) · ดูหัวไฟล์ EBML ไม่เชื่อนามสกุล
 pub(crate) fn is_matroska(p: &Path) -> bool {
     use std::io::Read;
@@ -36,6 +36,7 @@ pub fn mp4_unfit(t: &Track) -> bool {
     }
 }
 
+/// ปกตั้ง (cover) หรือปกนอน (cover_land) ของไฟล์แนบชื่อนี้
 pub(super) fn cover_slot(name: &str) -> Option<&'static str> {
     match crate::media::probe::att_stem(name).as_str() {
         "cover" => Some("cover"),
@@ -61,7 +62,7 @@ pub(super) fn embed_fonts(
         });
         if !is_font || !p.is_file() {
             return Err(fail(
-                "other",
+                Trouble::Other,
                 "หาไฟล์ฟอนต์ไม่เจอ",
                 vec![
                     f.clone(),
@@ -137,7 +138,7 @@ pub(super) fn vtt_to_srt(
             .is_ok_and(|o| o.status.success());
         if !ok || !srt.exists() {
             return Err(fail(
-                "tool",
+                Trouble::Tool,
                 "แปลงซับ VTT เป็น SRT ไม่สำเร็จ",
                 vec![t.src.clone(), untouched.into()],
             ));

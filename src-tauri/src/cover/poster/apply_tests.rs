@@ -1,8 +1,10 @@
 //! เทสใส่โปสเตอร์กับไฟล์หนังจริงที่สร้างเอง · เปลี่ยนปกในไฟล์เดิม ห่อเป็น MKV ส่งออก MP4 (BUGS ข้อ 840.5)
 //! ไฟล์แนบอื่นต้องไม่หาย ทำไม่สำเร็จไฟล์เดิมต้องเหมือนเดิมทุกไบต์
-use super::precheck::{chosen_problem, cover_name, mode_of, output_problem, space_need};
+use super::precheck::{Way, chosen_problem, cover_name, mode_of, output_problem, space_need};
 use super::*;
+use crate::app::finish::{Output, Trouble};
 use crate::app::testkit::{TempDir, attach, attached, jpg, movie, tools};
+use crate::app::tools::run_tool_timeout;
 use std::cell::{Cell, RefCell};
 use std::fs;
 
@@ -45,10 +47,10 @@ impl Lab {
     }
 
     /// ทำงานใส่ปกหนึ่งรอบแบบเดียวกับ apply แต่ไม่ต้องเปิดโปรแกรม
-    fn run(&self, src: &Path, output: &str, dropped: &[u64], seen: &Seen) -> (Outcome, PathBuf) {
+    fn run(&self, src: &Path, output: Output, dropped: &[u64], seen: &Seen) -> (Outcome, PathBuf) {
         let mode = mode_of(output, src);
         let target = match mode {
-            "cover" => src.to_path_buf(),
+            Way::Cover => src.to_path_buf(),
             _ => new_target(src, output, Some("ไฟล์ใหม่")).unwrap(),
         };
         let partial = PathBuf::from(format!("{}.partial", target.display()));
@@ -88,7 +90,7 @@ impl Lab {
             stop: &|| seen.stop,
         };
         let mut notes = vec![];
-        let r = if mode == "cover" {
+        let r = if mode == Way::Cover {
             replace_cover(&job, &mut notes).map(|c| (c, true))
         } else {
             apply_new::make_new(&job, &mut notes).map(|made| (made.counts, made.verified))
@@ -120,7 +122,7 @@ fn replacing_a_cover_keeps_font_and_other_cover() {
         .unwrap()
         .2;
     let seen = Seen::default();
-    let (r, _) = lab.run(&m, "mkv", &[], &seen);
+    let (r, _) = lab.run(&m, Output::Mkv, &[], &seen);
     assert_eq!(r.unwrap().0, counts(1));
     assert_eq!(attached(&m, "cover.jpg"), Some(lab.poster.clone()));
     assert_eq!(attached(&m, "cover_land.jpg"), Some(wide), "ปกนอนเดิมยังอยู่");
@@ -143,7 +145,7 @@ fn cover_is_not_touched_when_the_old_one_cannot_be_kept() {
         keep_fails: true,
         ..Default::default()
     };
-    let p = lab.run(&m, "mkv", &[], &seen).0.unwrap_err();
+    let p = lab.run(&m, Output::Mkv, &[], &seen).0.unwrap_err();
     assert_eq!(p.title, "เก็บปกเดิมไว้ก่อนไม่สำเร็จ");
     assert!(fs::read(&m).unwrap() == before, "ไฟล์หนังต้องเหมือนเดิมทุกไบต์");
 }
@@ -153,7 +155,7 @@ fn first_cover_goes_into_a_movie_without_one() {
     let lab = Lab::new(jpg(90, 50, RED));
     let m = movie(lab.dir.path(), "a.mkv");
     let seen = Seen::default();
-    assert!(lab.run(&m, "mkv", &[], &seen).0.is_ok());
+    assert!(lab.run(&m, Output::Mkv, &[], &seen).0.is_ok());
     assert_eq!(
         attached(&m, "cover_land.jpg"),
         Some(lab.poster.clone()),
@@ -170,8 +172,8 @@ fn stopping_before_the_check_reports_an_edited_file() {
         stop: true,
         ..Default::default()
     };
-    let p = lab.run(&m, "mkv", &[], &seen).0.unwrap_err();
-    assert_eq!(p.kind, "verify");
+    let p = lab.run(&m, Output::Mkv, &[], &seen).0.unwrap_err();
+    assert_eq!(p.kind, Trouble::Verify);
     assert!(seen.bad.get(), "คลังต้องรู้ว่าไฟล์เปลี่ยนแล้ว");
 }
 
@@ -180,7 +182,7 @@ fn wrapping_makes_an_mkv_and_leaves_the_source() {
     let lab = Lab::new(jpg(60, 90, RED));
     let m = movie(lab.dir.path(), "a.mp4");
     let before = fs::read(&m).unwrap();
-    let (r, partial) = lab.run(&m, "mkv", &[], &Seen::default());
+    let (r, partial) = lab.run(&m, Output::Mkv, &[], &Seen::default());
     assert_eq!(r.unwrap(), (counts(1), true));
     assert_eq!(attached(&partial, "cover.jpg"), Some(lab.poster.clone()));
     assert!(fs::read(&m).unwrap() == before, "ไฟล์เดิมไม่ถูกแตะ");
@@ -190,12 +192,12 @@ fn wrapping_makes_an_mkv_and_leaves_the_source() {
 fn mp4_export_has_a_cover_and_drops_only_what_was_allowed() {
     let lab = Lab::new(jpg(60, 90, RED));
     let m = movie(lab.dir.path(), "a.mkv");
-    let (r, partial) = lab.run(&m, "mp4", &[], &Seen::default());
+    let (r, partial) = lab.run(&m, Output::Mp4, &[], &Seen::default());
     assert_eq!(r.unwrap(), (counts(1), true));
     assert!(has_attached_pic(
         &ffprobe_json(&lab.d.tools, &partial).unwrap()
     ));
-    let (r, _) = lab.run(&m, "mp4", &[2], &Seen::default());
+    let (r, _) = lab.run(&m, Output::Mp4, &[2], &Seen::default());
     assert_eq!(r.unwrap(), (counts(0), true), "ทิ้งซับตามที่อนุญาต ภาพกับเสียงยังอยู่");
 }
 
@@ -207,8 +209,8 @@ fn stopping_removes_the_unfinished_file() {
         stop: true,
         ..Default::default()
     };
-    let (r, partial) = lab.run(&m, "mkv", &[], &seen);
-    assert_eq!(r.unwrap_err().kind, "cancelled");
+    let (r, partial) = lab.run(&m, Output::Mkv, &[], &seen);
+    assert_eq!(r.unwrap_err().kind, Trouble::Cancelled);
     assert!(!partial.exists());
     assert!(m.exists());
 }
@@ -223,18 +225,22 @@ fn mode_follows_output_and_source() {
     };
     let real = film("จริง.MKV", &[0x1A, 0x45, 0xDF, 0xA3, 0]);
     let fake = film("ข้างในเป็น MP4.mkv", b"\0\0\0\x20ftypisom");
-    assert_eq!(mode_of("mkv", &real), "cover");
-    assert_eq!(mode_of("mkv", &fake), "wrap", "นามสกุล mkv แต่ไม่ใช่ Matroska");
-    assert_eq!(mode_of("mkv", &film("หนัง.avi", b"RIFF")), "wrap");
-    assert_eq!(mode_of("mp4", &real), "mp4");
-    assert_eq!(mode_of("mp4", &fake), "mp4");
+    assert_eq!(mode_of(Output::Mkv, &real), Way::Cover);
+    assert_eq!(
+        mode_of(Output::Mkv, &fake),
+        Way::Wrap,
+        "นามสกุล mkv แต่ไม่ใช่ Matroska"
+    );
+    assert_eq!(mode_of(Output::Mkv, &film("หนัง.avi", b"RIFF")), Way::Wrap);
+    assert_eq!(mode_of(Output::Mp4, &real), Way::Mp4);
+    assert_eq!(mode_of(Output::Mp4, &fake), Way::Mp4);
 }
 
 #[test]
 fn editing_in_place_needs_little_space() {
     const MB: u64 = 1024 * 1024;
-    assert_eq!(space_need("cover", 9_000 * MB, MB), 18 * MB);
-    assert_eq!(space_need("wrap", 9_000 * MB, MB), 9_065 * MB);
+    assert_eq!(space_need(Way::Cover, 9_000 * MB, MB), 18 * MB);
+    assert_eq!(space_need(Way::Wrap, 9_000 * MB, MB), 9_065 * MB);
 }
 
 #[test]
@@ -254,19 +260,19 @@ fn another_image_than_the_one_on_screen_is_refused() {
 fn output_never_overwrites_and_takes_any_length() {
     let d = TempDir::new("pout");
     let (src, other) = (d.path().join("a.mp4"), d.path().join("b.mkv"));
-    assert!(output_problem("wrap", &src, &other, "").is_none());
+    assert!(output_problem(Way::Wrap, &src, &other, "").is_none());
     fs::write(&other, b"x").unwrap();
     assert_eq!(
-        output_problem("wrap", &src, &other, "").unwrap().kind,
-        "exists"
+        output_problem(Way::Wrap, &src, &other, "").unwrap().kind,
+        Trouble::Exists
     );
     let long = Path::new("D:\\").join(format!("{}.mkv", "a".repeat(251)));
     assert!(
-        output_problem("cover", &long, &long, "").is_none(),
+        output_problem(Way::Cover, &long, &long, "").is_none(),
         "แก้ในไฟล์เดิม"
     );
     assert!(
-        output_problem("wrap", &src, &long, "").is_none(),
+        output_problem(Way::Wrap, &src, &long, "").is_none(),
         "ชื่อยาวสุดก็ทำไฟล์ใหม่ได้ (BUGS ข้อ 1413.1)"
     );
 }
@@ -295,6 +301,6 @@ fn dropping_the_longest_track_is_not_a_failure() {
     args.push(m.clone().into());
     let made = run_tool_timeout(&lab.d.tools, "ffmpeg", &args, Duration::from_secs(60)).unwrap();
     assert!(tool_succeeded("ffmpeg", &made.status));
-    let (r, _) = lab.run(&m, "mp4", &[2], &Seen::default());
+    let (r, _) = lab.run(&m, Output::Mp4, &[2], &Seen::default());
     assert_eq!(r.unwrap(), (counts(0), true));
 }

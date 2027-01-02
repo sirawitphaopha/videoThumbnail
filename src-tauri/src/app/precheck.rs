@@ -1,5 +1,6 @@
 //! เช็กก่อนทำไฟล์ใหม่ข้างไฟล์หนัง · ไฟล์ยังอยู่ ไม่ถูกเปิดอยู่ ที่ว่างพอ อ่านได้จนจบ · ไม่แตะไฟล์หนัง · และเช็กก่อนวางไฟล์ใหม่ว่าหนังไม่ถูกแก้ระหว่างทำ
 //! หน้าใส่โปสเตอร์กับหน้าเสียงและซับใช้ชุดเดียวกัน เดิมเขียนแยกกันสองที่ เนื้อเหมือนกัน แก้ที่หนึ่งแล้วลืมอีกที่ได้ (BUGS ข้อ 840.1)
+use crate::app::finish::Trouble;
 use std::ffi::OsString;
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
@@ -24,7 +25,7 @@ pub struct MovieSeen {
 pub fn movie_seen(src: &Path) -> Result<MovieSeen, ApplyProblem> {
     let facts = std::fs::metadata(src).map_err(|_| {
         fail(
-            "other",
+            Trouble::Other,
             "หาไฟล์หนังไม่เจอ",
             vec!["ไดรฟ์อาจถอดออกอยู่ หรือไฟล์ถูกย้ายไปแล้ว".into()],
         )
@@ -43,7 +44,7 @@ pub fn must_be_unchanged(src: &Path, seen: MovieSeen, partial: &Path) -> Result<
     }
     let _ = std::fs::remove_file(partial);
     Err(fail(
-        "changed",
+        Trouble::Changed,
         "ไฟล์หนังถูกแก้ระหว่างทำ",
         vec![
             "ไฟล์ใหม่ไม่มีของที่เพิ่งแก้ จึงลบไฟล์ใหม่แล้ว กดทำอีกครั้งจะได้ของล่าสุด".into(),
@@ -58,7 +59,7 @@ pub fn must_be_free(src: &Path, untouched: &str) -> Result<(), ApplyProblem> {
         return Ok(());
     }
     let (title, advice) = reading::held(src);
-    Err(fail("inuse", title, vec![advice, untouched.into()]))
+    Err(fail(Trouble::InUse, title, vec![advice, untouched.into()]))
 }
 
 /// ที่ว่างในไดรฟ์ของโฟลเดอร์นี้ต้องพอ
@@ -68,7 +69,7 @@ pub fn must_have_space(dir: &Path, need: u64, untouched: &str) -> Result<(), App
         return Ok(());
     }
     Err(fail(
-        "space",
+        Trouble::Space,
         format!("พื้นที่ในไดรฟ์ {} ไม่พอ", drive_letter(dir)),
         vec![
             format!("ต้องการ {} แต่เหลือ {}", fmt_gb(need), fmt_gb(free)),
@@ -102,12 +103,18 @@ pub fn must_read_to_end(
     let read = read_all(c.tools, c.src, c.seconds, stop, &mut |pct| {
         emit(PHASE, pct, eta(t0, pct), Some(c.next))
     })
-    .map_err(|e| fail("tool", "ตรวจไฟล์ต้นทางไม่สำเร็จ", vec![e, c.untouched.into()]))?;
+    .map_err(|e| {
+        fail(
+            Trouble::Tool,
+            "ตรวจไฟล์ต้นทางไม่สำเร็จ",
+            vec![e, c.untouched.into()],
+        )
+    })?;
     match read {
         ReadAll::Clean => Ok(()),
         ReadAll::Cancelled => Err(cancelled(c.untouched, None)),
         ReadAll::Bad(first) => Err(fail(
-            "badsource",
+            Trouble::BadSource,
             "ไฟล์ต้นทางมีที่เสียอยู่แล้ว",
             vec![first, c.skip_hint.into(), c.untouched.into()],
         )),

@@ -1,4 +1,5 @@
 //! ตอนจบที่ไม่ใช่ความสำเร็จ ล้ม หยุด รุ่นไม่ตรง และโปรแกรมถูกปิดกลางทาง กับการลองคาดขนาด (BUGS ข้อ 1154)
+use crate::app::finish::Trouble;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -44,7 +45,7 @@ fn failing_and_stopping_leave_nothing() {
             halt.store(true, std::sync::atomic::Ordering::SeqCst);
         }
     });
-    assert_eq!(end.unwrap_err().kind, "cancelled");
+    assert_eq!(end.unwrap_err().kind, Trouble::Cancelled);
     assert_eq!(listing(&out), Vec::<String>::new());
     assert!(std::fs::remove_file(&copy).is_ok(), "ตัวเข้ารหัสยังรันอยู่");
 }

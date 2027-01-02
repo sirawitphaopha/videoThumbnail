@@ -93,3 +93,20 @@ pub fn own_edit_status(old: &Movie, suspect: bool) -> (String, bool) {
         false,
     )
 }
+
+/// ค่า hash ใหม่หลังโปรแกรมแก้ไฟล์เอง · คิดไม่สำเร็จคงค่าเดิมไว้แล้วขึ้นว่าไฟล์เปลี่ยน การตรวจครั้งหน้ายังมีอะไรให้เทียบ
+/// เดิมค่าเดิมหายไปเงียบ ๆ (BUGS ข้อ 1534)
+pub(super) fn rehashed(m: &mut Movie, made: Result<String, String>) {
+    match made {
+        Ok(sha) => m.sha256 = Some(sha),
+        Err(why) => {
+            if m.status != "bad" {
+                m.status = "changed".into();
+            }
+            crate::app::actlog::note(
+                "คิดค่า hash ใหม่ไม่สำเร็จ เก็บค่าเดิมไว้",
+                &format!("{} {why}", m.path),
+            );
+        }
+    }
+}

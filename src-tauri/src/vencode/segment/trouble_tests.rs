@@ -1,4 +1,5 @@
 //! ท่อนที่มีเรื่องผิดปกติ ต้นฉบับเสีย ท่อนเสีย ต่อไม่ผ่าน สมุดเปิดไม่ได้ (BUGS ข้อ 1164 1217) · แยกจาก tests.rs
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use super::testkit::*;
@@ -27,7 +28,7 @@ fn a_broken_piece_is_made_again() {
     spoiled[middle..middle + 400].fill(0x55);
     std::fs::write(piece(3), &spoiled).unwrap();
     let p = run_split(&j, &two_seconds(), &|| false, &|_| {}).unwrap_err();
-    assert_eq!(p.kind, "verify", "ไฟล์เสียต้องไม่หลุดออกไป {p:?}");
+    assert_eq!(p.kind, Trouble::Verify, "ไฟล์เสียต้องไม่หลุดออกไป {p:?}");
     let (again, from) = went_on(&j);
     assert_eq!(from, Some(3));
     assert_every_number(Path::new(&again.path), 240, "ท่อนเนื้อเสีย");
@@ -89,7 +90,7 @@ fn pieces_that_never_join_end_in_one_go() {
         .replacen("-frames:v 48", "-frames:v 47", 1);
     std::fs::write(&book, wrong).unwrap();
     let p = run_split(&j, &two_seconds(), &|| false, &|_| {}).unwrap_err();
-    assert_eq!(p.kind, "verify");
+    assert_eq!(p.kind, Trouble::Verify);
     assert!(p.detail[1].contains("จะทำรวดเดียวให้"), "{p:?}");
     let text = std::fs::read_to_string(&book).unwrap();
     assert!(text.contains("\"stumbled\": true") && text.contains("\"doubt\": true"));
@@ -146,7 +147,7 @@ fn going_on_without_room_stops_before_the_work() {
     // ทำรวดเดียวพอ แต่ต่อท่อนไม่พอ
     let expect = free_space(dir.path()) / 100 * 45;
     let p = run_expecting(&j, &two_seconds(), Some(expect)).unwrap_err();
-    assert_eq!(p.kind, "space", "{p:?}");
+    assert_eq!(p.kind, Trouble::Space, "{p:?}");
     assert!(p.detail[1].contains("4 ท่อนยังอยู่"), "{p:?}");
     let after = crate::vencode::testkit::listing(&folder_of(dir.path()));
     assert_eq!(after, before);

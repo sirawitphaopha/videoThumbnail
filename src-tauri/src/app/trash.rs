@@ -31,7 +31,7 @@ pub fn takes(p: &Path) -> bool {
 }
 
 /// ส่งไฟล์ลงถังขยะของ Windows ด้วยห้องสมุด trash (IFileOperation ได้ที่อยู่ยาวเกิน 260 ตัว แทน SHFileOperationW เดิม BUGS ข้อ 309)
-/// ไฟล์ที่ใหญ่เกินถังรับ Windows ถามก่อนลบถาวร trash ตั้ง FOF_WANTNUKEWARNING ให้เหมือนของเดิม ไม่ลบถาวรเงียบ ๆ
+/// ไฟล์ที่ใหญ่เกินถังรับไม่ถูกลบ ห้องสมุด trash ตั้ง FOF_NO_UI คู่กับ FOF_WANTNUKEWARNING Windows จึงข้ามไฟล์นั้นโดยไม่ถาม แล้ว real_bin บอกว่าไฟล์ยังอยู่
 /// 🔴 ที่อยู่ยาวตั้งแต่ 260 ตัว Windows ตอบว่าสำเร็จแต่ลบถาวรโดยไม่ถาม ไม่มีในถัง ต้องไม่ส่งให้เลย (BUGS ข้อ 1416)
 pub fn to_trash(p: &Path) -> Result<(), String> {
     let sent = if takes(p) {

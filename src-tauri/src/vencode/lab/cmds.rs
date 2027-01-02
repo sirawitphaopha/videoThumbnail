@@ -1,5 +1,6 @@
 //! คำสั่งของห้องลองค่า (แผน encode ชั้น 4.2 · สัญญากับหน้าจอ src/lib/api/lab.ts) · ผลทีละช่องส่งทาง lab-cell ความคืบหน้าทาง venc-progress
 //! ห้องเปิดได้ทีละห้อง ลองงานใหม่แล้วงานก่อนถูกหยุดและไฟล์ของมันถูกลบ · เลขงานเดียวกับที่วัดทั้งไฟล์ lab_stop หยุดได้ทั้งคู่
+use crate::app::finish::Trouble;
 use std::sync::atomic::Ordering;
 
 use serde::Serialize;
@@ -22,7 +23,7 @@ const ROOM: &str = "#lab";
 const SCENES: &str = "#lab-scenes";
 
 fn other(why: impl Into<String>) -> ApplyProblem {
-    fail("other", "ลองค่าไม่ได้", vec![why.into()])
+    fail(Trouble::Other, "ลองค่าไม่ได้", vec![why.into()])
 }
 
 /// เลขงานที่หน้าจอส่งมา พร้อมตัวโปรแกรม · lab_run รับเจ็ดช่องแล้ว แยกตัวโปรแกรมเป็นอีกช่องจะเกินที่ clippy ยอม
@@ -78,7 +79,7 @@ pub async fn lab_scenes(
         let slot = turn.take().ok_or_else(|| cancelled(UNTOUCHED, None))?;
         let stop = || slot.stop.load(Ordering::SeqCst);
         aside(&app, "normal", &stop, &|_| {}, |cx| {
-            let bad = |why| fail("badsource", "อ่านไฟล์นี้ไม่ได้", vec![why]);
+            let bad = |why| fail(Trouble::BadSource, "อ่านไฟล์นี้ไม่ได้", vec![why]);
             let info = source::read(cx.tools, path.as_ref()).map_err(bad)?;
             let tool = Tool {
                 dir: cx.tools,

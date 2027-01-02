@@ -209,3 +209,19 @@ fn mkv_tools_handle_long_paths() {
     let text = std::fs::read_to_string(&out).expect("ต้องได้ซับที่แยก");
     assert!(text.contains("สวัสดี"));
 }
+
+/// ที่อยู่เดียวกันเขียนต่างกันได้ห้าแบบ · โฟลเดอร์ชื่อขึ้นต้นเหมือนกันไม่ใช่ที่เดียวกัน (BUGS ข้อ 1534)
+#[test]
+fn one_place_written_many_ways_is_the_same_place() {
+    for other in [
+        r"D:\หนัง\A",
+        "D:/หนัง/A",
+        r"d:\หนัง\a\",
+        r"\\?\D:\หนัง\A",
+        "d:/หนัง/A/",
+    ] {
+        assert!(same_place(r"D:\หนัง\A", other), "{other}");
+    }
+    assert!(!same_place(r"D:\หนัง\A", r"D:\หนัง\AB"));
+    assert!(same_place(r"\\nas\หนัง", r"\\?\UNC\nas\หนัง\"));
+}

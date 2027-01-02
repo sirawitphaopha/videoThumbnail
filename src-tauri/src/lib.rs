@@ -27,7 +27,7 @@ use app::jobs::Jobs;
 // ส่วนตอนเปิดโปรแกรมกับเหตุการณ์หน้าต่างอยู่ app/boot.rs (BUGS ข้อ 342) · ป้าย allow unwrap เดิมเอาออก ไม่มี unwrap เหลือในฟังก์ชันนี้
 pub fn run() {
     // ย้ายข้อมูลจากชื่อเดิม ชั้นหนัง ก่อน Tauri สร้างโฟลเดอร์ของชื่อใหม่ (BUGS ข้อ 297) ข้อความจดลงบันทึกหลังตั้งบันทึกแล้ว
-    let renamed = app::rename::migrate_from_env();
+    let renamed = app::old_name::migrate_from_env();
     let builder = tauri::Builder::default()
         // เปิดได้ทีละหน้าต่าง สองหน้าต่างจะเขียนทับคลังหนังของกันและกัน (TECH-REVIEW ข้อ 12)
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {

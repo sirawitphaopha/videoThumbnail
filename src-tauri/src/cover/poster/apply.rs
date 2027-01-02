@@ -1,8 +1,10 @@
 //! ใส่โปสเตอร์ลงไฟล์ ตั้งชื่อไฟล์ใหม่ สั่ง mkvmerge หรือ ffmpeg ตรวจปกที่ใส่แล้ว
 //! แยกจาก poster/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::apply_new::make_new;
-use super::precheck::{chosen_problem, cover_name, mode_of, output_problem, space_need};
+use super::precheck::{Way, chosen_problem, cover_name, mode_of, output_problem, space_need};
 use super::*;
+use crate::app::finish::Trouble;
+use crate::app::finish::{Fate, Original, Output};
 use crate::app::lock::LockExt;
 use crate::app::mux_log::original_after;
 use crate::app::precheck::{
@@ -15,12 +17,10 @@ use crate::app::precheck::{
 #[serde(rename_all = "camelCase")]
 pub struct ApplyReq {
     path: String,
-    /// mkv | mp4
-    output: String,
+    output: Output,
     check_source: bool,
     check_output: bool,
-    /// keep | trash
-    original: String,
+    original: Original,
     /// เลขแทร็ก (ffprobe) ที่ยอมทิ้งตอนส่งออก MP4
     #[serde(default)]
     drop: Vec<u64>,
@@ -43,13 +43,12 @@ pub(crate) fn chosen_sha(bytes: &[u8]) -> String {
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplyResult {
-    /// cover เปลี่ยนแค่รูปแนบ · wrap ห่อเป็น MKV · mp4 ส่งออก MP4
-    mode: String,
+    mode: Way,
     output: String,
     counts: Counts,
     verified: bool,
-    /// kept ย้ายไปไฟล์เดิม · trash ลงถังขยะ · none ไม่มีไฟล์เดิม (แก้ในไฟล์เดียวกัน)
-    original: String,
+    /// แก้ในไฟล์เดียวกันไม่มีไฟล์เดิม ได้ None
+    original: Fate,
     original_to: Option<String>,
     notes: Vec<String>,
 }
@@ -69,7 +68,7 @@ pub(crate) fn apply(
     jobs: &Arc<crate::app::jobs::Jobs>,
 ) -> Result<ApplyResult, ApplyProblem> {
     let st = app.state::<PosterState>();
-    let d = dirs(app).map_err(|e| fail("other", "ใส่โปสเตอร์ไม่สำเร็จ", vec![e]))?;
+    let d = dirs(app).map_err(|e| fail(Trouble::Other, "ใส่โปสเตอร์ไม่สำเร็จ", vec![e]))?;
     let stop = || st.cancel.load(Ordering::SeqCst) || jobs.cancelled();
     let emit = |phase: &str, percent: f64, eta: Option<f64>, next: Option<&str>| {
         let _ = app.emit(
@@ -94,10 +93,10 @@ pub(crate) fn apply(
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
     crate::app::library::can_mux(&ext)
-        .map_err(|e| fail("badsource", e, vec![untouched.clone()]))?;
+        .map_err(|e| fail(Trouble::BadSource, e, vec![untouched.clone()]))?;
     let Some((poster, pformat)) = st.chosen.lock_or_recover().clone() else {
         return Err(fail(
-            "nocover",
+            Trouble::NoCover,
             "ยังไม่ได้ใส่รูปโปสเตอร์",
             vec!["ใส่รูปแล้วกด ใช้รูปนี้ ในหน้าต่างครอปก่อน".into()],
         ));
@@ -106,22 +105,27 @@ pub(crate) fn apply(
         return Err(p);
     }
     let seen = movie_seen(&src)?;
-    let mode = mode_of(&req.output, &src);
+    let mode = mode_of(req.output, &src);
 
     // ไฟล์ถูกเปิดอยู่ · แก้ในไฟล์เดิม (cover) ต้องเช็กก่อนเสมอ · ห่อเป็น MKV ใหม่ก็เช็ก เพราะตอนจบต้องย้ายไฟล์เดิม
     must_be_free(&src, &untouched)?;
-    let src_json = ffprobe_json(&d.tools, &src)
-        .map_err(|e| fail("badsource", "อ่านไฟล์ต้นทางไม่ได้", vec![e, untouched.clone()]))?;
+    let src_json = ffprobe_json(&d.tools, &src).map_err(|e| {
+        fail(
+            Trouble::BadSource,
+            "อ่านไฟล์ต้นทางไม่ได้",
+            vec![e, untouched.clone()],
+        )
+    })?;
     let src_streams = streams_of(&src_json);
     let src_duration = duration_of(&src_json);
 
     // ที่อยู่ไฟล์ใหม่ · ชื่อซ้ำไม่เขียนทับ
     let target = match mode {
-        "cover" => src.clone(),
-        _ => new_target(&src, &req.output, req.name.as_deref()).map_err(|p| {
+        Way::Cover => src.clone(),
+        _ => new_target(&src, req.output, req.name.as_deref()).map_err(|p| {
             let mut detail: Vec<String> = p.detail.into_iter().collect();
             detail.push(untouched.clone());
-            fail("name", p.title, detail)
+            fail(Trouble::Name, p.title, detail)
         })?,
     };
     if let Some(p) = output_problem(mode, &src, &target, &untouched) {
@@ -140,11 +144,11 @@ pub(crate) fn apply(
     )?;
 
     // MP4 · แทร็กที่ใส่ไม่ได้ต้องได้รับอนุญาตให้ทิ้งก่อน
-    if mode == "mp4"
+    if mode == Way::Mp4
         && let Some((title, mut detail)) = mp4_refusal(&src_streams, &req.drop)
     {
         detail.push(untouched);
-        return Err(fail("mp4", title, detail));
+        return Err(fail(Trouble::Mp4, title, detail));
     }
 
     // ตรวจไฟล์ต้นทางก่อน · อ่านทุกแพ็กเก็ตโดยไม่ถอดภาพ
@@ -154,9 +158,9 @@ pub(crate) fn apply(
             src: &src,
             seconds: src_duration.unwrap_or(0.0),
             next: match mode {
-                "cover" => "เปลี่ยนรูปแนบ",
-                "mp4" => "ส่งออกเป็น MP4",
-                _ => "ห่อเป็น MKV",
+                Way::Cover => "เปลี่ยนรูปแนบ",
+                Way::Mp4 => "ส่งออกเป็น MP4",
+                Way::Wrap => "ห่อเป็น MKV",
             },
             skip_hint: "ปิดตัวเลือก ตรวจไฟล์ต้นทางก่อนห่อเป็น MKV ถ้าต้องการทำต่อ",
             untouched: &untouched,
@@ -166,11 +170,11 @@ pub(crate) fn apply(
 
     // เขียนรูปโปสเตอร์ลงโฟลเดอร์ชั่วคราวของโปรแกรม
     std::fs::create_dir_all(&d.work)
-        .map_err(|e| fail("other", "สร้างโฟลเดอร์ชั่วคราวไม่ได้", vec![e.to_string()]))?;
+        .map_err(|e| fail(Trouble::Other, "สร้างโฟลเดอร์ชั่วคราวไม่ได้", vec![e.to_string()]))?;
     let (land, cover_name, mime) = cover_name(&poster, &pformat);
     let cover_file = d.work.join(format!("poster-{}.{pformat}", pi::unique()));
     std::fs::write(&cover_file, &poster)
-        .map_err(|e| fail("other", "เขียนรูปโปสเตอร์ไม่ได้", vec![e.to_string()]))?;
+        .map_err(|e| fail(Trouble::Other, "เขียนรูปโปสเตอร์ไม่ได้", vec![e.to_string()]))?;
     let poster_sha = crate::media::probe::hex(&Sha256::digest(&poster));
     let cleanup_cover = scopeguard(cover_file.clone());
 
@@ -210,7 +214,7 @@ pub(crate) fn apply(
         emit: &emit,
         stop: &stop,
     };
-    if mode == "cover" {
+    if mode == Way::Cover {
         // ① MKV อยู่แล้ว แก้รูปแนบในไฟล์เดิม (apply_cover.rs)
         result_counts = replace_cover(&job, &mut notes)?;
         verified = true;
@@ -225,14 +229,14 @@ pub(crate) fn apply(
 
     // ไฟล์เดิม · ย้ายไปโฟลเดอร์ไฟล์เดิม หรือลงถังขยะ (เฉพาะหลังตรวจผ่าน) · แก้ในไฟล์เดียวกันไม่มีไฟล์เดิม
     // ตัวจัดการอยู่ outfile.rs finish_output ใช้ร่วมกับหน้าเสียงและซับ
-    let mut original = "none".to_string();
+    let mut original = Fate::None;
     let mut original_to = None;
-    if mode != "cover" {
+    if mode != Way::Cover {
         must_be_unchanged(&src, seen, &partial)?;
         if let Some(t) = &tracked {
             t.ready().map_err(|e| {
                 let _ = std::fs::remove_file(&partial);
-                fail("other", e, vec![untouched.clone()])
+                fail(Trouble::Other, e, vec![untouched.clone()])
             })?;
         }
         (original, original_to) = finish_output(
@@ -240,7 +244,7 @@ pub(crate) fn apply(
             &src,
             &target,
             &partial,
-            (original_after(&req.original, warned), verified),
+            (original_after(req.original, warned), verified),
             &untouched,
             &mut notes,
         )?;
@@ -248,14 +252,14 @@ pub(crate) fn apply(
     drop(cleanup_cover);
 
     // คลังหนัง · แก้ในไฟล์เดิม จดขนาดใหม่ไม่ให้ขึ้นว่าไฟล์ถูกเปลี่ยน · ไฟล์ใหม่ อ่านโฟลเดอร์ใหม่ให้ขึ้นชั้น
-    if mode == "cover" {
+    if mode == Way::Cover {
         emit("กำลังจดข้อมูลไฟล์ใหม่", 100.0, None, None);
         crate::app::library::refresh_own_edit(app, &target, false, &|pct| {
             emit("กำลังจดค่า hash ใหม่", pct, None, None)
         });
     } else {
         // ไฟล์เดิมย้ายออกแล้ว ไฟล์ใหม่คือเรื่องนั้นต่อ (moved.rs) จดขนาดกับค่า hash ใหม่ ไม่ให้ขึ้นว่าไฟล์ถูกเปลี่ยนหลังตรวจ (BUGS ข้อ 1518)
-        if original != "none" {
+        if original != Fate::None {
             emit("กำลังจดข้อมูลไฟล์ใหม่", 100.0, None, None);
             crate::app::library::refresh_own_edit(app, &target, false, &|pct| {
                 emit("กำลังจดค่า hash ใหม่", pct, None, None)
@@ -265,7 +269,7 @@ pub(crate) fn apply(
         let _ = crate::app::library::scan_library(app.clone(), lib);
     }
     Ok(ApplyResult {
-        mode: mode.into(),
+        mode,
         output: target.to_string_lossy().to_string(),
         counts: result_counts,
         verified,

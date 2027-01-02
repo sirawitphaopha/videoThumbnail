@@ -1,5 +1,6 @@
 //! คำสั่งของหน้าตั้งค่า หัวข้อ ตัวเข้ารหัสวิดีโอ (BUGS ข้อ 1154) · ระหว่างลองส่งเหตุการณ์ venc-progress เลขงาน exe หยุดได้ด้วย venc_stop เลขเดียวกัน
 //! Rust เป็นคนเขียนรายชื่อคนเดียว บันทึกลงไฟล์ก่อนแล้วค่อยเปลี่ยนในหน่วยความจำ บันทึกไม่ได้คือไม่ได้เพิ่ม
+use crate::app::finish::Trouble;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
@@ -115,7 +116,7 @@ pub async fn venc_exe_add(app: AppHandle, path: String) -> Result<Added, ApplyPr
         let store: State<SettingsStore> = app.state();
         let now = crate::grab::now_ms().unsigned_abs();
         let exe = relist(&store, |set| list::put(set, &path, who, now))
-            .map_err(|why| fail("other", "เพิ่มตัวเข้ารหัสไม่ได้", vec![why]))?;
+            .map_err(|why| fail(Trouble::Other, "เพิ่มตัวเข้ารหัสไม่ได้", vec![why]))?;
         Ok(Added {
             exe: Some(exe),
             why: String::new(),
@@ -126,7 +127,7 @@ pub async fn venc_exe_add(app: AppHandle, path: String) -> Result<Added, ApplyPr
 
 fn busy() -> ApplyProblem {
     fail(
-        "other",
+        Trouble::Other,
         "กำลังลองตัวเข้ารหัสอยู่",
         vec!["รอให้ตัวก่อนหน้าลองเสร็จ หรือยกเลิกก่อน".into()],
     )

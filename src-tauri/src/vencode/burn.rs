@@ -1,6 +1,7 @@
 //! ซับกับข้อความที่จะวาดลงภาพ ดึงออกมาเป็นไฟล์ .ass ในโฟลเดอร์ชั่วคราวของงาน (BUGS ข้อ 1074 · รายงานข้อ 18.6.6)
 //! ไม่ให้ตัวกรอง subtitles เปิดหนังเอง มันอ่านทั้งเรื่องก่อนเริ่มโดยไม่บอกความคืบหน้า และชื่อไฟล์หนังแปลก ๆ ต้องผ่านการถอดสองชั้น
 //! ซับ ASS ขึ้นตามสไตล์เดิมทุกอย่าง สีใช้วิธีเดียวกับ mpv และ VSFilter ซึ่งตัวกรองทำให้เองจากบรรทัด YCbCr Matrix · ซับ SRT ใช้หน้าตาเดียวกับที่หน้าแก้ซับแปลงเป็น ASS
+use crate::app::finish::Trouble;
 use std::path::Path;
 
 use super::args::{VideoJob, head, words};
@@ -26,7 +27,7 @@ const BURN: &str = "partial-burn.ass";
 const TEXT: &str = "partial-text.ass";
 
 fn bad(why: impl Into<String>) -> ApplyProblem {
-    fail("tool", "เตรียมซับที่จะฝังไม่สำเร็จ", vec![why.into()])
+    fail(Trouble::Tool, "เตรียมซับที่จะฝังไม่สำเร็จ", vec![why.into()])
 }
 
 pub fn prepare(

@@ -18,6 +18,8 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::AppHandle;
 
+use super::actlog_words::{NOISY, WATCH};
+
 /// โฟลเดอร์บันทึก · ตั้งตอนเปิดโปรแกรม ยังไม่ตั้ง (เช่นใน cargo test) ไม่จดอะไร · ถือล็อกตลอดตอนเขียน บรรทัดไม่ปนกัน
 static DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
 
@@ -28,158 +30,8 @@ const KEEP_MONTHS: u16 = 12;
 /// ผิดพลาด คำสั่งที่พังกับข้อผิดพลาดของหน้าจอ · ระบบ เหตุการณ์ที่โค้ดจดเอง (เปิดโปรแกรม เก็บกวาด ล็อกเป็นพิษ)
 pub const KINDS: [&str; 6] = ["งาน", "คำสั่ง", "กด", "หน้า", "ผิดพลาด", "ระบบ"];
 
-/// คำสั่งที่เรียกถี่มากหรือเป็นตัวอ่านข้อมูลทีละชิ้น ไม่จด (ส่วนของชื่อ) · คำสั่งอื่นที่ซ้ำตัวเดิมภายใน 2 วินาทีจดครั้งเดียว
-const NOISY: &[&str] = &[
-    "actlog_",
-    "running",
-    "_peek",
-    "_peaks",
-    "_frame",
-    "frames",
-    "_wave",
-    "_window",
-    "_overview",
-    "_pcm",
-    "mpv_state",
-    "scene_strip",
-    "filmtag_open",
-    "pose_book",
-    "filmtag_all",
-    "filmtag_map",
-    "filmhint_open",
-    "filmhint_guess",
-    "filmhint_queue",
-    "filmhint_models",
-    "anim_try",
-    "cmp_diff",
-    "scene_list",
-    "scene_lists",
-    "scene_lines_find",
-    "scene_lines_state",
-    "scene_cut_plan",
-    "scene_join_plan",
-    "mpv_rect",
-    "mpv_holes",
-    "mpv_still",
-    "mpv_watch_seek",
-    "mpv_dev_",
-    "vid_table",
-    "poster_view",
-    "link_image",
-    "_status",
-    "_progress",
-    "thai_check",
-    "venc_check",
-    "venc_dynamic",
-    "venc_look",
-    "venc_preview",
-    "venc_command_parts",
-    "venc_gpu",
-    "venc_exe_list",
-    "venc_segments",
-    "venc_auto_shown",
-    "venc_name_check",
-];
-
 /// คำสั่งล่าสุดที่จด กับเวลา · กันคำสั่งตัวเดิมที่เรียกรัว ๆ จดซ้ำ
 static LAST: Mutex<Option<(String, Instant)>> = Mutex::new(None);
-
-/// คำสั่งจากหน้าจอที่จด กับชื่องานที่คนอ่านรู้เรื่อง · คำสั่งอ่านอย่างเดียว คำสั่งดูตัวอย่าง และงานในหน่วยความจำไม่จด
-const WATCH: &[(&str, &str)] = &[
-    ("set_settings", "เปลี่ยนค่าตั้ง"),
-    ("tips_save", "แก้ข้อความหมายเหตุในทะเบียน (โหมดพัฒนา)"),
-    ("ctx_labels_save", "แก้ชื่อข้อเมนูคลิกขวา (โหมดพัฒนา)"),
-    ("set_rating", "ให้ดาว"),
-    ("rename_movie", "เปลี่ยนชื่อไฟล์หนัง"),
-    ("poster_apply", "ใส่โปสเตอร์เข้าไฟล์หนัง"),
-    ("merge_apply", "รวมไฟล์ในหน้าเสียงและซับ"),
-    ("extract_start", "แยกแทร็กออกจากหนัง"),
-    ("convert_one", "แปลงเสียง"),
-    ("hash_save", "บันทึกไฟล์ .sha256"),
-    ("graph_save", "บันทึกกราฟเสียง"),
-    ("subdoc_save", "บันทึกไฟล์ซับในหน้าแก้ซับ"),
-    ("vid_keys_save", "บันทึกไฟล์ keyframe ในหน้าแก้ซับ"),
-    ("sub_audio_save", "บันทึกเสียงของบรรทัดซับเป็นไฟล์"),
-    ("ocr_tess_download", "โหลดชุดภาษา Tesseract"),
-    ("ocr_paddle_download", "โหลดโมเดลภาษา PaddleOCR"),
-    ("ocr_teach", "สอนตัวอักษร OCR บันทึกลงฐาน"),
-    ("ocr_word", "เพิ่มคำของ OCR ลงพจนานุกรม รายชื่อ หรือรายการแก้คำ"),
-    ("ocr_db_delete", "ลบฐานตัวอักษร OCR ลงถังขยะ"),
-    ("ocr_image_out", "คัดลอกหรือบันทึกภาพซับจากหน้า OCR"),
-    ("ocr_db_new", "สร้างฐานตัวอักษร OCR ใหม่"),
-    ("ocr_db_rename", "เปลี่ยนชื่อฐานตัวอักษร OCR"),
-    ("ocr_db_char_update", "แก้ตัวอักษรในฐาน OCR"),
-    ("ocr_db_char_delete", "ลบตัวอักษรออกจากฐาน OCR"),
-    ("ocr_history_update", "แก้ตัวอักษรที่สอนไปแล้วในฐาน OCR"),
-    ("ocr_history_delete", "ลบตัวอักษรที่สอนไปแล้วออกจากฐาน OCR"),
-    ("ocr_train", "ฝึกฐานตัวอักษร OCR จากฟอนต์"),
-    ("ocr_db_optimize", "ย่อฐานตัวอักษร OCR สำรองไฟล์เดิมเป็น .bak"),
-    ("ocr_export", "ส่งออกซับจาก OCR เป็นไฟล์ซับตัวหนังสือ"),
-    ("ocr_save_html", "บันทึกภาพซับพร้อมหน้า HTML จาก OCR"),
-    ("ocr_inspect_update", "แก้ตัวอักษรในฐาน OCR จากหน้าต่างตรวจบรรทัด"),
-    (
-        "ocr_inspect_delete",
-        "ลบตัวอักษรออกจากฐาน OCR จากหน้าต่างตรวจบรรทัด",
-    ),
-    ("pgs_export", "ส่งออกซับเป็น PGS"),
-    ("imgsub_convert", "แปลงซับภาพเป็นซับภาพ"),
-    ("vid_snapshot", "บันทึกหรือคัดลอกภาพจากหน้าแก้ซับ"),
-    ("grab_save", "บันทึกหรือคัดลอกเฟรมจากหน้าเฟรม"),
-    ("set_frame_like", "กดหรือเลิกหัวใจของเฟรม"),
-    ("graph_save_image", "บันทึกรูปกราฟ"),
-    ("graph_cache_clear", "ล้างกราฟที่เก็บไว้"),
-    ("check_start", "ตรวจไฟล์"),
-    ("venc_run", "แปลงไฟล์วิดีโอ (encode)"),
-    ("lab_run", "ลองค่าเข้ารหัสในห้องลองค่า"),
-    ("disc_copy", "คัดลอกหนังจากแผ่น"),
-    ("venc_find_crf", "หา crf ให้ได้คะแนนที่ตั้ง"),
-    ("cmp_score", "วัดคะแนนภาพเทียบกับต้นฉบับ"),
-    ("venc_light", "อ่านความสว่างรายฉากของหนัง"),
-    ("venc_queue_start", "เริ่มคิวแปลงวิดีโอ"),
-    ("venc_queue_at", "ตั้งหรือยกเลิกเวลาเริ่มคิวแปลงวิดีโอ"),
-    ("venc_auto_folder_remove", "เลิกเฝ้าโฟลเดอร์ของคิวแปลงวิดีโอ"),
-    ("venc_auto_folder", "ตั้งโฟลเดอร์ที่คิวแปลงวิดีโอเฝ้า"),
-    ("venc_auto_command", "ตั้งคำสั่งเมื่อแปลงวิดีโอเสร็จ"),
-    ("venc_segments_drop", "ลบท่อนที่เก็บไว้ทำต่อของเรื่องในคิว"),
-    ("venc_trash_source", "ส่งต้นฉบับลงถังขยะหลังแปลงวิดีโอ"),
-    ("venc_power", "ให้เครื่องหลับหรือปิดหลังแปลงวิดีโอ"),
-    ("venc_my_preset_save", "บันทึกชุดค่า encode"),
-    ("venc_my_preset_delete", "ลบชุดค่า encode"),
-    ("venc_my_preset_import", "นำเข้าชุดค่า encode"),
-    ("venc_my_preset_export", "ส่งออกชุดค่า encode"),
-    ("venc_exe_add", "เพิ่มตัวเข้ารหัสวิดีโอและลองก่อนรับ"),
-    ("venc_exe_remove", "เอาตัวเข้ารหัสวิดีโอออกจากรายชื่อ ไม่ลบไฟล์"),
-    ("venc_shelf_put", "ขึ้นชั้นหรือเอาไฟล์ที่แปลงลงจากชั้นของคลังหนัง"),
-    ("venc_shelf_forget", "เอารายการไฟล์ที่แปลงออก ไม่ลบไฟล์"),
-    ("venc_shelf_trash", "ส่งไฟล์ที่แปลงลงถังขยะ"),
-    ("filmhint_run", "เริ่มหรือพักคิวให้ AI ดูหนัง"),
-    ("filmhint_get", "โหลดโมเดลของ AI แนะนำช่วง"),
-    ("filmhint_forget", "ลบโมเดลของ AI แนะนำช่วง"),
-    ("filmtag_save", "บันทึกแท็กบนเวลาของหนัง ไม่แตะไฟล์หนัง"),
-    ("pose_edit", "แก้ป้าย ภาพวาด หรือท่าที่เพิ่มเองในเมนูท่า"),
-    ("scene_add", "จำฉากจากหนัง"),
-    ("scene_set", "แก้ฉากที่จำไว้"),
-    ("scene_remove", "ลบฉากที่จำไว้ ไม่แตะไฟล์หนัง"),
-    ("scene_restore", "เลิกทำการลบฉาก"),
-    ("scene_choose_film", "เลือกไฟล์หนังให้ฉาก"),
-    ("anim_make", "ทำภาพเคลื่อนไหวจากหนัง"),
-    ("cmp_set_save", "บันทึกชุดเทียบเฟรม"),
-    ("cmp_set_remove", "เอาชุดเทียบเฟรมออก ไม่แตะไฟล์หนัง"),
-    ("cmp_keep", "จำการจับคู่เฟรมที่เลื่อนเอง"),
-    ("scene_cut", "ตัดฉากเป็นไฟล์"),
-    ("scene_join", "รวมฉากเป็นไฟล์เดียว"),
-    ("scene_list_save", "บันทึกรายการฉากที่เล่นต่อกัน"),
-    ("scene_list_remove", "ลบรายการฉากที่เล่นต่อกัน ฉากไม่หาย"),
-    ("venc_covers_full_clear", "ลบปกขนาดเต็มที่เก็บไว้"),
-    ("venc_covers_full_run", "เปิดหรือปิดการเก็บปกขนาดเต็ม"),
-    ("pair_set", "จับคู่เสียงหรือซับกับหนัง"),
-    ("link_confirm", "ยืนยันปกจับคู่"),
-    ("link_migrate", "ย้ายที่เก็บรูปจับคู่"),
-    ("link_remove", "เอาปกจับคู่ออก"),
-    ("link_unsave", "ยกเลิกปกจับคู่ที่ยืนยันแล้ว"),
-    ("link_cover_pick", "เลือกปกที่แสดง"),
-    ("force_close", "ปิดโปรแกรมทั้งที่มีงานค้าง"),
-];
 
 /// วันเวลาตามนาฬิกาเครื่อง
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -403,6 +255,12 @@ pub(crate) fn dir() -> Option<PathBuf> {
         .clone()
 }
 
+/// เนื้อไฟล์บันทึก · ไดรฟ์เต็มหรือไฟดับระหว่างจด ตัวไทยขาดกลางตัวได้ ตัวนั้นขึ้นเป็น � บรรทัดอื่นยังอ่านได้
+/// เดิมไบต์เสียจุดเดียวเปิดดูทั้งวันไม่ได้ ซึ่งเป็นวันที่มีปัญหาพอดี (BUGS ข้อ 1534)
+pub(crate) fn text_of(file: &Path) -> std::io::Result<String> {
+    Ok(String::from_utf8_lossy(&fs::read(file)?).into_owned())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LogInfo {
@@ -419,8 +277,7 @@ pub fn actlog_info() -> Result<LogInfo, String> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .clone()
         .ok_or("ยังไม่ได้ตั้งโฟลเดอร์บันทึก")?;
-    let month_lines =
-        fs::read_to_string(dir.join(now_local().file())).map_or(0, |s| s.lines().count());
+    let month_lines = text_of(&dir.join(now_local().file())).map_or(0, |s| s.lines().count());
     Ok(LogInfo {
         dir: dir.to_string_lossy().to_string(),
         month_lines,

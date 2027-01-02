@@ -1,5 +1,6 @@
 //! เทสของ poster.rs (mod name_tests) · แยกออกจากไฟล์ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 11) เนื้อเทสไม่เปลี่ยน
 use super::*;
+use crate::app::finish::Output;
 use std::fs;
 
 fn folder(tag: &str) -> PathBuf {
@@ -13,11 +14,11 @@ fn folder(tag: &str) -> PathBuf {
 fn no_name_uses_source_stem() {
     let src = Path::new("D:/หนัง/UX2gc.mp4");
     assert_eq!(
-        new_target(src, "mkv", None).unwrap(),
+        new_target(src, Output::Mkv, None).unwrap(),
         Path::new("D:/หนัง/UX2gc.mkv")
     );
     assert_eq!(
-        new_target(src, "mp4", Some("UX2gc")).unwrap(),
+        new_target(src, Output::Mp4, Some("UX2gc")).unwrap(),
         Path::new("D:/หนัง/UX2gc.mp4")
     );
 }
@@ -28,11 +29,11 @@ fn typed_name_keeps_folder_and_output_extension() {
     let src = d.join("UX2gc.mp4");
     fs::write(&src, b"x").unwrap();
     assert_eq!(
-        new_target(&src, "mkv", Some("ดาวเหนือ (2023)")).unwrap(),
+        new_target(&src, Output::Mkv, Some("ดาวเหนือ (2023)")).unwrap(),
         d.join("ดาวเหนือ (2023).mkv")
     );
     assert_eq!(
-        poster_check_name(&src.to_string_lossy(), "mkv", "ดาวเหนือ (2023)"),
+        poster_check_name(&src.to_string_lossy(), Output::Mkv, "ดาวเหนือ (2023)"),
         None
     );
 }
@@ -42,7 +43,7 @@ fn bad_names_refused() {
     let d = folder("bad");
     let src = d.join("a.mp4");
     fs::write(&src, b"x").unwrap();
-    let kind = |n: &str| poster_check_name(&src.to_string_lossy(), "mkv", n).map(|p| p.kind);
+    let kind = |n: &str| poster_check_name(&src.to_string_lossy(), Output::Mkv, n).map(|p| p.kind);
     assert_eq!(kind(""), Some("empty"));
     assert_eq!(kind("a/b"), Some("chars"));
     assert_eq!(kind("..\\ออกนอกโฟลเดอร์"), Some("chars"));
@@ -95,7 +96,7 @@ fn existing_file_is_duplicate_and_untouched() {
     fs::write(&src, b"x").unwrap();
     fs::write(d.join("ชื่อซ้ำ.mkv"), b"keep").unwrap();
     fs::write(d.join("a.mkv"), b"keep").unwrap();
-    let kind = |n: &str| poster_check_name(&src.to_string_lossy(), "mkv", n).map(|p| p.kind);
+    let kind = |n: &str| poster_check_name(&src.to_string_lossy(), Output::Mkv, n).map(|p| p.kind);
     assert_eq!(kind("ชื่อซ้ำ"), Some("duplicate"));
     // ชื่อเดิมก็ชนได้ ต้องบอกตั้งแต่ก่อนกดเริ่ม
     assert_eq!(kind("a"), Some("duplicate"));
@@ -108,7 +109,10 @@ fn same_file_as_source_is_not_duplicate() {
     let d = folder("same");
     let src = d.join("a.mp4");
     fs::write(&src, b"x").unwrap();
-    assert_eq!(poster_check_name(&src.to_string_lossy(), "mp4", "a"), None);
+    assert_eq!(
+        poster_check_name(&src.to_string_lossy(), Output::Mp4, "a"),
+        None
+    );
 }
 
 #[test]
@@ -120,7 +124,7 @@ fn longest_names_are_accepted() {
     assert_eq!(target_problem(&src, &long), None);
     // หนัง .ts ชื่อยาวเต็ม 255 ตัว ทำเป็น .mkv ยาวขึ้นหนึ่งตัว ยังตั้งชื่อได้
     let ts = d.join(format!("{}.ts", "ก".repeat(252)));
-    let mkv = new_target(&ts, "mkv", None).unwrap();
+    let mkv = new_target(&ts, Output::Mkv, None).unwrap();
     fs::write(&mkv, b"x").expect("สร้างไฟล์ปลายทางได้จริง");
 }
 

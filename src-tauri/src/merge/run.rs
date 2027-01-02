@@ -1,6 +1,7 @@
 //! งานรวมไฟล์ ทำไฟล์ใหม่ เรียก mkvmerge หรือ ffmpeg แปลงเสียง ย้ายไฟล์เดิม ความคืบหน้า
 //! แยกจาก merge/mod.rs ตอนแบ่งไฟล์ทั้งโปรเจกต์ (BUGS ข้อ 153 ขั้น 12) ย้ายมาทั้งก้อน · ของที่ mod.rs กับไฟล์ข้างกันใช้ร่วม เติม pub(crate) เท่าที่ตัวคอมไพล์ต้องการ
 use super::*;
+use crate::app::finish::Trouble;
 
 // ---------------------------------------------------------------- ทำไฟล์ใหม่
 
@@ -39,18 +40,23 @@ pub(crate) fn produce(
         untouched,
     } = *job;
     let movie = Path::new(&req.movie);
-    let mk = mkv_json(tools, movie)
-        .map_err(|e| fail("badsource", "อ่านไฟล์หนังไม่ได้", vec![e, untouched.into()]))?;
+    let mk = mkv_json(tools, movie).map_err(|e| {
+        fail(
+            Trouble::BadSource,
+            "อ่านไฟล์หนังไม่ได้",
+            vec![e, untouched.into()],
+        )
+    })?;
     let movie_atts = attachments_of(&mk);
     let movie_duration = ffprobe_json(tools, movie)
         .ok()
         .as_ref()
         .and_then(duration_of);
-    let mp4 = req.output == "mp4";
+    let mp4 = req.output == Output::Mp4;
     let mut tracks = req.tracks.clone();
 
     std::fs::create_dir_all(work)
-        .map_err(|e| fail("other", "สร้างโฟลเดอร์ชั่วคราวไม่ได้", vec![e.to_string()]))?;
+        .map_err(|e| fail(Trouble::Other, "สร้างโฟลเดอร์ชั่วคราวไม่ได้", vec![e.to_string()]))?;
     let mut guards = vec![];
     // บทที่แก้ในหน้าต่างดูและแก้บท เขียนเป็นไฟล์บทในโฟลเดอร์ชั่วคราว ลบเองเมื่อจบงาน (BUGS ข้อ 99)
     // MKV ใช้ไฟล์บทแบบง่ายของ mkvmerge · MP4 ใช้ไฟล์ข้อมูลของ ffmpeg · รายการว่าง = ไม่มีบท ไม่ต้องเขียนไฟล์
@@ -132,7 +138,7 @@ pub(crate) fn produce(
     })
     .map_err(|e| {
         let _ = std::fs::remove_file(partial);
-        fail("tool", "เรียกเครื่องมือไม่ได้", vec![e, untouched.into()])
+        fail(Trouble::Tool, "เรียกเครื่องมือไม่ได้", vec![e, untouched.into()])
     })?;
     let warned;
     match r {
@@ -143,7 +149,11 @@ pub(crate) fn produce(
         Run::Done(status, stderr) => {
             if !tool_succeeded(tool, &status) || !partial.exists() {
                 let _ = std::fs::remove_file(partial);
-                return Err(tool_failed(&log.why_failed(&stderr), mp4, untouched));
+                return Err(tool_failed(
+                    &log.why_failed(tool, &stderr, &status),
+                    mp4,
+                    untouched,
+                ));
             }
             let said = log.warned(&stderr);
             warned = said.is_some();
@@ -170,6 +180,16 @@ pub(crate) fn produce(
                 movie_duration,
             )
         };
+        let r = r.and_then(|counts| {
+            let lost = verify_lost::lost(tools, partial, req, &tracks);
+            // MP4 เก็บบทกับจุดเริ่มได้ไม่ครบเท่าที่สั่งเสมอ ไฟล์ยังใช้ได้ จึงบอกแทนการลบทิ้ง
+            if mp4 || lost.is_empty() {
+                notes.extend(lost);
+                Ok(counts)
+            } else {
+                Err(lost)
+            }
+        });
         match r {
             Ok(counts) => Ok(Produced {
                 counts,
@@ -180,7 +200,7 @@ pub(crate) fn produce(
                 let _ = std::fs::remove_file(partial);
                 why.push("ลบไฟล์ใหม่ที่ไม่ผ่านแล้ว".into());
                 why.push(untouched.into());
-                Err(fail("verify", "ไฟล์ใหม่ตรวจไม่ผ่าน", why))
+                Err(fail(Trouble::Verify, "ไฟล์ใหม่ตรวจไม่ผ่าน", why))
             }
         }
     } else {

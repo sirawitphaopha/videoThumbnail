@@ -8,6 +8,7 @@ use super::run::Work;
 use super::source::{AudioTrack, SourceInfo};
 use super::spec::EncodeJob;
 use super::tracks::{Tracks, converted_codec};
+use crate::app::finish::Trouble;
 use crate::app::finish::{ApplyProblem, fail};
 use crate::vencode::choice::RateMode;
 
@@ -132,7 +133,7 @@ pub fn video_kbps(job: &EncodeJob, src: &SourceInfo, other: u64) -> Result<u32, 
 
 /// ไบต์จริงของเสียงกับซับที่คัดลอก ใช้เฉพาะโหมดตั้งขนาด · บิตเรตในหัวไฟล์ไม่มีหรือไม่ตรงได้ จึงอ่านผ่านทั้งแทร็กหนึ่งรอบ
 pub fn copied_bytes(w: &Work, rest: &Rest) -> Result<u64, ApplyProblem> {
-    let bad = |e: String| fail("tool", "คิดขนาดไม่ได้", vec![e, w.untouched.into()]);
+    let bad = |e: String| fail(Trouble::Tool, "คิดขนาดไม่ได้", vec![e, w.untouched.into()]);
     let audio = w.tracks.audio.iter().filter(|a| a.convert.is_none());
     let picks: Vec<u64> = audio
         .map(|a| a.src.stream)

@@ -264,10 +264,7 @@ pub fn pair_set(
         .find(|m| m.path.to_lowercase() == key)
         .map(|m| m.id.clone())
         .ok_or("หนังเรื่องนี้ไม่ได้อยู่บนชั้น เพิ่มโฟลเดอร์ของหนังในหน้าตั้งค่าก่อน")?;
-    let m = lib
-        .update_movie(&id, |m| m.pairs = pairs)
-        .ok_or("หาหนังในคลังไม่เจอ")?;
-    lib.save()?;
+    let m = lib.change_movie(&id, |m| m.pairs = pairs)?;
     let _ = app.emit("movie-updated", &m);
     Ok(m)
 }

@@ -1,4 +1,5 @@
 //! แปลงหนังตัวอย่างที่มี Dolby Vision กับ HDR10+ จริงทั้งทาง แล้วให้ ffmpeg เป็นคนถอดอ่านกลับทีละเฟรม (BUGS ข้อ 1169)
+use crate::app::finish::Trouble;
 use std::path::{Path, PathBuf};
 
 use dolby_vision::rpu::dovi_rpu::DoviRpu;
@@ -391,7 +392,7 @@ fn stopping_midway_leaves_nothing() {
             }
         })
         .unwrap_err();
-        assert_eq!(e.kind, "cancelled", "{word} {e:?}");
+        assert_eq!(e.kind, Trouble::Cancelled, "{word} {e:?}");
         assert!(
             listing(out.path()).is_empty(),
             "{word} {:?}",
@@ -484,7 +485,7 @@ fn an_uneven_film_keeps_data_with_its_picture() {
 #[test]
 fn frames_without_a_partner_never_pass() {
     let dir = TempDir::new("venc-dyn-lost");
-    for (dv, kind) in [("5", "tool"), ("81", "verify")] {
+    for (dv, kind) in [("5", Trouble::Tool), ("81", Trouble::Verify)] {
         let sample = Sample {
             dv,
             plus: false,

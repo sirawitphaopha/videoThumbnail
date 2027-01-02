@@ -112,13 +112,15 @@ pub fn film_end(j: &Value, picked: impl Fn(u64) -> bool) -> Option<f64> {
         .reduce(f64::max)
 }
 
+/// เวลาแบบ 00:01:00.021000000 เป็นวินาที
+pub fn hms(t: &str) -> Option<f64> {
+    t.split(':').try_fold(0.0, |sum, part| {
+        Some(sum * 60.0 + part.parse::<f64>().ok()?)
+    })
+}
+
 /// ความยาวที่ไฟล์จดไว้ให้แทร็กนี้
 pub fn stated(s: &Value) -> Option<f64> {
-    let hms = |t: &str| {
-        t.split(':').try_fold(0.0, |sum, part| {
-            Some(sum * 60.0 + part.parse::<f64>().ok()?)
-        })
-    };
     s["duration"]
         .as_str()
         .and_then(|d| d.parse().ok())
@@ -253,6 +255,34 @@ pub fn mkv_attachments(tools: &Path, file: &Path) -> Result<Vec<(String, String,
                 .collect()
         })
         .unwrap_or_default())
+}
+
+/// ดึงไฟล์แนบเลข id ของ MKV ออกเป็นไฟล์ out · ไม่สำเร็จไม่เหลือไฟล์ค้าง และบอกเหตุเป็นประโยคไทย
+/// ที่เดียวทั้งโปรแกรม เดิมเขียนแยกกันหกที่ แก้เรื่องไฟล์ค้างที่หนึ่งแล้วอีกที่ยังค้าง (BUGS ข้อ 1534)
+pub fn pull_attachment(
+    tools: &Path,
+    file: &Path,
+    id: u64,
+    out: &Path,
+    wait: Duration,
+) -> Result<(), String> {
+    let mut target = std::ffi::OsString::from(format!("{id}:"));
+    target.push(out.as_os_str());
+    let args = [file.as_os_str(), OsStr::new("attachments"), &target];
+    let pulled = run_tool_timeout(tools, "mkvextract", args, wait).and_then(|r| {
+        if tool_succeeded("mkvextract", &r.status) && out.is_file() {
+            Ok(())
+        } else {
+            Err(crate::app::tools::output_fail(
+                "mkvextract",
+                &r,
+                out.is_file(),
+            ))
+        }
+    });
+    pulled.inspect_err(|_| {
+        let _ = std::fs::remove_file(out);
+    })
 }
 
 pub fn has_attached_pic(j: &Value) -> bool {

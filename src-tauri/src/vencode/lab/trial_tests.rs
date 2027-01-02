@@ -1,3 +1,4 @@
+use crate::app::finish::Trouble;
 use std::cell::RefCell;
 
 use super::super::testkit::{film, scene};
@@ -71,7 +72,7 @@ fn an_amd_card_is_waited_for() {
     let Err(problem) = ended else {
         panic!("ต้องรอจนถูกหยุด");
     };
-    assert_eq!(problem.kind, "cancelled");
+    assert_eq!(problem.kind, Trouble::Cancelled);
     assert!(said.borrow()[0].contains("รอการ์ดจอ AMD"), "{said:?}");
     assert!(!to.exists());
 }

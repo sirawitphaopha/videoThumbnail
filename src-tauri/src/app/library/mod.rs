@@ -144,86 +144,15 @@ pub struct LibraryStore {
     unseen: Unseen,
     /// เรื่องที่ออกจากชั้นฉบับที่รุ่นเก่าไม่แตะ
     beside: other_version::Beside,
+    /// ขนาดกับเวลาของไฟล์ที่โปรแกรมเขียนเองครั้งล่าสุด ตรงกันแปลว่าไฟล์ยังดี ไม่ต้องอ่านทั้งไฟล์ก่อนบันทึก
+    /// เดิมกดดาวครั้งเดียวอ่านและแปลงคลังทั้งไฟล์ก่อนเขียน (BUGS ข้อ 1534)
+    wrote: Mutex<Option<(u64, SystemTime)>>,
 }
 
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64)
-}
-
-/// คัดลอกไฟล์คลังที่อ่านไม่ได้ไว้ข้างกัน ชื่อ library.broken-<เวลา>.json หรือ .bak
-fn copy_broken(src: &Path, tail: &str) -> Option<String> {
-    let to = src.with_file_name(format!("library.broken-{}.{tail}", now()));
-    fs::copy(src, &to).ok()?;
-    Some(to.display().to_string())
-}
-
-/// เก็บไฟล์เสียทั้งคู่ไว้ก่อนเริ่มคลังว่าง · คืนข้อความบอกผู้ใช้
-pub(crate) fn keep_broken(path: &Path, bak: &Path) -> String {
-    let both = [(path, "json"), (bak, "json.bak")];
-    let kept: Vec<String> = both
-        .iter()
-        .filter_map(|(src, tail)| copy_broken(src, tail))
-        .collect();
-    let at = if kept.is_empty() {
-        "คัดลอกเก็บไม่สำเร็จ".to_string()
-    } else {
-        format!("เก็บไฟล์เดิมไว้ที่ {}", kept.join(" กับ "))
-    };
-    format!(
-        "อ่านคลังหนังเดิมไม่ได้ทั้งไฟล์หลักและไฟล์สำรอง ชั้นวางจึงเริ่มใหม่ หนังจะกลับมาเมื่ออ่านโฟลเดอร์ แต่ประวัติตรวจ ดาว และปกจับคู่ยังไม่กลับ  {at}"
-    )
-}
-
-fn read_library(path: &Path) -> Option<LibraryFile> {
-    held::json(path).good()
-}
-
-/// ไฟล์หลักใช้ไม่ได้เพราะอะไร ใช้ในแถบแจ้ง
-fn what_happened(main: &Kept<LibraryFile>) -> &'static str {
-    match main {
-        Kept::Gone => "ไฟล์คลังหนังหายไป",
-        Kept::Unread(_) => "โปรแกรมอื่นจับไฟล์คลังหนังอยู่ตอนเปิดโปรแกรม",
-        _ => "ไฟล์คลังหนังอ่านไม่ได้",
-    }
-}
-
-fn newest_copy(path: &Path) -> Option<(LibraryFile, String)> {
-    let named = |file: &PathBuf| {
-        let name = file.file_name()?.to_string_lossy().to_string();
-        Some((read_library(file)?, name))
-    };
-    snapshots::newest_first(path).iter().find_map(named)
-}
-
-/// คลังที่ใช้ได้ กับข้อความบอกเมื่อไม่ใช่ไฟล์หลัก
-fn open_library(path: &Path, main: Kept<LibraryFile>) -> (LibraryFile, Option<String>) {
-    const LOST: &str = "งานที่ทำหลังสำรองครั้งล่าสุดอาจหายบางส่วน";
-    let bak = path.with_extension("json.bak");
-    let why = what_happened(&main);
-    let keep = match main {
-        Kept::Good(lib) => return (lib, None),
-        // ไฟล์ที่ถูกจับอยู่เก็บสำเนาก่อนเขียนทับครั้งแรก (held::Unseen) ตอนนี้ยังคัดลอกไม่ได้
-        Kept::Unread(_) => "  ไฟล์เดิมยังอยู่ จะเก็บสำเนาไว้ในโฟลเดอร์ข้อมูล ชื่อขึ้นต้นด้วย library.unread",
-        _ => "",
-    };
-    if let Some(lib) = read_library(&bak) {
-        copy_broken(path, "json");
-        return (lib, Some(format!("{why} จึงใช้ไฟล์สำรองล่าสุดแทน {LOST}{keep}")));
-    }
-    let had = path.exists() || bak.exists();
-    let kept = had.then(|| keep_broken(path, &bak));
-    // ไฟล์จริงกับ .bak อ่านไม่ได้ทั้งคู่ ลองสำเนารายชั่วโมงรายวันจากใหม่ไปเก่า (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
-    match newest_copy(path) {
-        Some((lib, name)) => {
-            let said = format!(
-                "{why} และไฟล์สำรองล่าสุดก็ใช้ไม่ได้ จึงใช้สำเนา {name} แทน งานที่ทำหลังสำเนานั้นไม่กลับ{keep}"
-            );
-            (lib, Some(said))
-        }
-        None => (LibraryFile::default(), kept),
-    }
 }
 
 impl LibraryStore {
@@ -252,6 +181,7 @@ impl LibraryStore {
             load_warning: Mutex::new(warn),
             unseen,
             beside,
+            wrote: Mutex::default(),
         }
     }
 
@@ -274,12 +204,22 @@ impl LibraryStore {
             parked,
         })
         .map_err(|e| e.to_string())?;
-        let current_ok = read_library(&self.path).is_some();
+        let current_ok = self.still_good();
+        if !current_ok && self.path.exists() {
+            crate::app::actlog::note("ไฟล์คลังหนังบนไดรฟ์เสีย", "เขียนชุดที่โปรแกรมถืออยู่ทับ ไฟล์สำรองคงเดิม");
+        }
         write_atomic(&self.path, &bytes, current_ok)
-            .map_err(|e| format!("บันทึกคลังหนังไม่สำเร็จ: {e}"))?;
+            .map_err(|e| crate::app::drives::write_failed("บันทึกคลังหนังไม่สำเร็จ", &self.path, &e))?;
+        *self.wrote.lock_or_recover() = stamp(&self.path);
         // สำเนาหลายชั้น รายชั่วโมงใน 48 ชั่วโมง วันละไฟล์ 30 วัน (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
         snapshots::after_save(&self.path, current_ok, now());
         Ok(())
+    }
+
+    /// ไฟล์บนไดรฟ์อ่านได้ดีไหม · มีใครแก้หลังเราเขียนค่อยอ่านทั้งไฟล์
+    fn still_good(&self) -> bool {
+        let now = stamp(&self.path);
+        now.is_some() && now == *self.wrote.lock_or_recover() || read_library(&self.path).is_some()
     }
 
     /// ที่อยู่ไฟล์คลัง (สำเนาคลัง snapshots.rs ใช้หาโฟลเดอร์ข้างกัน)
@@ -319,6 +259,33 @@ impl LibraryStore {
         f(m);
         Some(m.clone())
     }
+
+    /// แก้หนังหนึ่งเรื่องแล้วบันทึก · บันทึกไม่ได้คืนของเดิม จอกับไฟล์จะได้ตรงกัน
+    /// เดิมไดรฟ์เต็มแล้วดาวที่จอบอกว่าไม่สำเร็จยังค้างในโปรแกรม ไปลงไฟล์พร้อมงานถัดไป (BUGS ข้อ 1534)
+    pub fn change_movie(&self, id: &str, f: impl FnOnce(&mut Movie)) -> Result<Movie, String> {
+        let mut before = None;
+        let after = self
+            .update_movie(id, |m| {
+                before = Some(m.clone());
+                f(m);
+            })
+            .ok_or("หาหนังในคลังไม่เจอ")?;
+        if let Err(why) = self.save() {
+            self.update_movie(id, |m| {
+                if let Some(old) = before.filter(|_| *m == after) {
+                    *m = old;
+                }
+            });
+            return Err(why);
+        }
+        Ok(after)
+    }
+}
+
+/// ขนาดกับเวลาแก้ของไฟล์
+fn stamp(file: &Path) -> Option<(u64, SystemTime)> {
+    let facts = fs::metadata(file).ok()?;
+    Some((facts.len(), facts.modified().ok()?))
 }
 
 /// ตั้งสถานะตรวจกับค่า hash ให้หนังหนึ่งเรื่อง ใช้ในเทสหน้าจอขั้น 4 (ยังไม่มีหน้าตรวจไฟล์) · ตัวติดตั้งจริงไม่มีคำสั่งนี้
@@ -420,11 +387,10 @@ pub fn refresh_own_edit(app: &AppHandle, path: &Path, suspect: bool, on_hash: &d
     let (status, rehash) = own_edit_status(&old, suspect);
     m.status = status;
     m.check = crate::media::check::carried(old.check.as_ref(), (old.size, old.mtime), path);
-    m.sha256 = if rehash && old.sha256.is_some() {
-        crate::app::outfile::sha256_file(path, on_hash).ok()
-    } else {
-        old.sha256.clone()
-    };
+    m.sha256.clone_from(&old.sha256);
+    if rehash && old.sha256.is_some() {
+        rehashed(&mut m, crate::app::outfile::sha256_file(path, on_hash));
+    }
     let Some(m) = lib.update_movie(&old.id, |x| *x = with_edits_since(m, x, &old)) else {
         return;
     };
@@ -458,6 +424,10 @@ pub use carry_over::*;
 /// เรื่องเดิมไหม แล้วพาของตามไป (BUGS ข้อ 1518)
 mod same_film;
 pub use same_film::*;
+
+/// เปิดไฟล์คลัง เสียตรงไหนใช้อะไรแทน
+mod open_file;
+use open_file::*;
 
 /// สำเนาคลังหลายชั้น (AUDIT-2026-12-12 ข้อ 80 · BUGS ข้อ 482.5)
 pub(crate) mod snapshots;

@@ -1,3 +1,4 @@
+use crate::app::finish::Trouble;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -37,7 +38,7 @@ fn stopping_at_any_stage_leaves_nothing() {
             }
         });
         let p = r.unwrap_err();
-        assert_eq!(p.kind, "cancelled", "{phase} {p:?}");
+        assert_eq!(p.kind, Trouble::Cancelled, "{phase} {p:?}");
         let took = asked
             .borrow()
             .unwrap_or_else(|| panic!("ไม่เคยถึงขั้น {phase}"))
@@ -112,9 +113,9 @@ fn broken_sources_are_refused_with_a_reason() {
     let fake = dir.path().join("ปลอม.mkv");
     std::fs::write(&fake, "ไม่ใช่หนัง").unwrap();
     let p = run(&job(&fake, dir.path(), "x264", "mkv")).unwrap_err();
-    assert_eq!(p.kind, "badsource", "{p:?}");
+    assert_eq!(p.kind, Trouble::BadSource, "{p:?}");
     let gone = run(&job(&dir.path().join("ไม่มี.mkv"), dir.path(), "x264", "mkv")).unwrap_err();
-    assert_eq!(gone.kind, "missing");
+    assert_eq!(gone.kind, Trouble::Missing);
     let sound = dir.path().join("เสียง.mka");
     ffmpeg("-f lavfi -i sine=f=440:d=1 -c:a flac", &[], &sound);
     let p = run(&job(&sound, dir.path(), "x264", "mkv")).unwrap_err();
