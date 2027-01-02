@@ -108,6 +108,14 @@ pub fn encode(job: &EncodeJob, join: &JoinJob, cx: &Ctx) -> Result<EncodeResult,
     if job.spec.subs && films.iter().any(|film| !film.subs.is_empty()) {
         notes.push("ไฟล์รวมแบบเข้ารหัสใหม่ไม่มีซับ ซับของแต่ละเรื่องต่อเป็นแทร็กเดียวกันไม่ได้เสมอไป".into());
     }
+    // รูปที่เลือกไว้ตอนส่งเข้าคิวอาจถูกลบไปแล้ว (BUGS ข้อ 1534)
+    if join
+        .cover
+        .as_deref()
+        .is_some_and(|file| !Path::new(file).is_file())
+    {
+        notes.push("หารูปหน้าปกที่เลือกไว้ไม่เจอ ไฟล์รวมจึงไม่มีปก".into());
+    }
     let dir = PathBuf::from(job.out_dir.trim());
     if !dir.is_absolute() {
         return Err(bad("ยังไม่ได้เลือกโฟลเดอร์เก็บไฟล์"));

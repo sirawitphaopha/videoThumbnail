@@ -14,6 +14,8 @@ fn episodes_of_one_show_are_recognised_by_name() {
         ("01.mkv", "02.mkv"),
         ("ชิโรบาโกะ ตอนที่ 3.mkv", "ชิโรบาโกะ ตอนที่ 14.mkv"),
         ("[A] Show_-_05.mkv", "[B] Show - 06 (BD).mkv"),
+        ("09 - The Gate.mkv", "10 - The Road.mkv"),
+        ("9.mkv", "10.mkv"),
     ] {
         assert!(same_show(a, b), "{a} กับ {b}");
     }
@@ -21,6 +23,11 @@ fn episodes_of_one_show_are_recognised_by_name() {
         ("Shin Godzilla (2016).mkv", "Your Name (2016).mkv"),
         ("ACCA - 01.mkv", "Shirobako - 01.mkv"),
         ("ACCA - 01.mkv", "ACCA - 01.mkv"),
+        // หนังคนละเรื่องที่ชื่อขึ้นต้นด้วยเลข (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 94)
+        ("12 Rivers (1999).mkv", "21 Roads (2008).mkv"),
+        ("2046.mkv", "300.mkv"),
+        // เลขเติมศูนย์หน้าแต่ยาวไม่เท่ากัน ไม่ใช่ชุดเดียวกัน
+        ("007 - The Spy.mkv", "09 - The Gate.mkv"),
         // ไม่มีเลขตอน
         ("Menu.mkv", "Menu [x].mkv"),
     ] {

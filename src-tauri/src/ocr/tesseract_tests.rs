@@ -125,14 +125,16 @@ fn reads_thai_test_sub() {
 /// AUDIT 2026-12-12 ข้อ 69 · จำกัดเธรดของ Tesseract ไม่เกิน 4 · กดหยุดแล้วไม่ลองซ้ำ
 #[test]
 fn tesseract_threads_capped_and_stop_checked() {
-    let n = omp_threads();
+    let n = crate::ocr::reader_threads();
     assert!((1..=4).contains(&n), "{n}");
     // ยุบช่องว่างก่อนค้น rustfmt แตกบล็อกเป็นหลายบรรทัด (BUGS ข้อ 979)
     let src = include_str!("tesseract.rs")
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(src.contains("cmd.env(\"OMP_THREAD_LIMIT\", omp_threads().to_string());"));
+    assert!(
+        src.contains("cmd.env(\"OMP_THREAD_LIMIT\", crate::ocr::reader_threads().to_string());")
+    );
     assert!(
         src.contains("if stopped() { return Err(STOPPED.into()); }"),
         "อ่านทีละบรรทัดเช็กก่อนเรียกบรรทัดถัดไป"

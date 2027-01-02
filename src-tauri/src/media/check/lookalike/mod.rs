@@ -16,7 +16,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::app::actlog;
 use crate::app::javmeta::home_cmd::moving;
 use crate::app::jobs::Jobs;
-use crate::app::library::LibraryStore;
+use crate::app::library::{LibraryStore, Movie};
 use crate::app::lock::LockExt;
 use crate::app::store::SettingsStore;
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, tools_dir};
@@ -49,6 +49,13 @@ impl World for Live {
             Some(Film { id, path, duration })
         })
         .collect()
+    }
+    fn paths(&self) -> Vec<String> {
+        let library = self.app.state::<Arc<LibraryStore>>();
+        let of = |movies: &[Movie]| movies.iter().map(|m| m.path.clone()).collect();
+        let mut all: Vec<String> = of(&library.movies.lock_peek());
+        all.extend::<Vec<String>>(of(&library.parked.lock_peek()));
+        all
     }
     fn stamp(&self, film: &Film) -> String {
         print_of(Path::new(&film.path))
@@ -91,6 +98,14 @@ fn desk_of(app: &AppHandle) -> Result<Arc<Desk>, String> {
 pub fn renumbered(app: &AppHandle, new_ids: &HashMap<String, String>) {
     if let Err(why) = desk_of(app).and_then(|desk| desk.renumber(new_ids)) {
         actlog::note("จดเลขใหม่ของคู่ที่ไม่ใช่เรื่องเดียวกันไม่ได้", &why);
+    }
+}
+
+/// ไฟล์ที่ย้ายหรือเปลี่ยนชื่อจากในโปรแกรม ลายที่จำไว้ตามไป ไม่ต้องอ่านหนังใหม่ (BUGS ข้อ 1534) · app/moved.rs เป็นคนบอก
+pub fn followed(app: &AppHandle, pairs: &[(String, String)]) {
+    match desk_of(app) {
+        Ok(desk) => desk.follow(pairs),
+        Err(why) => actlog::note("ย้ายลายของหนังตามไฟล์ไม่ได้", &why),
     }
 }
 

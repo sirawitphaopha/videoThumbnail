@@ -99,6 +99,11 @@ impl Change {
         )
     }
 
+    /// ผู้ใช้สั่งให้โปรแกรมเลือกหน้าปกใหม่
+    pub fn new_cover(&self) -> bool {
+        self.cover_at == Some(None)
+    }
+
     /// cover คือหน้าปกที่ผู้ใช้เลือกเฟรมเอง ถ่ายเสร็จแล้ว
     pub fn apply(&self, scene: &mut Scene, cover: Option<Cover>) -> Result<(), String> {
         let span = self.span(scene)?;
@@ -122,7 +127,7 @@ impl Change {
         if cover.is_some() {
             scene.cover = cover;
         }
-        let again = self.cover_at == Some(None);
+        let again = self.new_cover();
         if let Some(cover) = &mut scene.cover {
             // หน้าปกที่ผู้ใช้เลือกอยู่ต่อถ้ายังอยู่ในช่วง
             // ให้โปรแกรมเลือกแทน ไม่ถ่ายเฟรมเดิมซ้ำ

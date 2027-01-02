@@ -164,7 +164,8 @@ pub fn parse(raw: &str, kind: &str) -> Vec<Cue> {
 
 // ---------------------------------------------------------------- ดึงซับ
 
-fn is_mkv(p: &Path) -> bool {
+/// ไฟล์ในตระกูล Matroska ที่ mkvextract ดึงแทร็กได้ ดูจากนามสกุล
+pub(crate) fn is_mkv(p: &Path) -> bool {
     matches!(
         p.extension()
             .map(|e| e.to_string_lossy().to_lowercase())
@@ -173,6 +174,7 @@ fn is_mkv(p: &Path) -> bool {
     )
 }
 
+/// โฟลเดอร์ชั่วคราวของโปรแกรม ล้างเองตอนเปิดครั้งหน้า
 pub(crate) fn work_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let d = app
         .path()
@@ -204,7 +206,6 @@ pub fn text_of(
     })
 }
 
-/// ไบต์ของซับตามที่อยู่ในไฟล์ กับนามสกุลที่ใช้ช่วยเดาชนิด (ว่าง = ดูจากเนื้อ) · ตัวแก้ซับ (subdoc.rs) ใช้ร่วม
 /// ซับข้อความชนิดที่ ffmpeg อ่านได้แต่ตัวอ่านของโปรแกรมไม่รู้จัก · เปิดแล้วแปลงเป็น ASS ด้วย ffmpeg สีกับตัวเอียงตามแท็กเดิมไม่หาย
 /// (พี่กันสั่ง 15 พ.ย. 2569 "เราอยากให้มันแปลงจาก text sub ตัวอื่นมา PGS ได้") · .sub ที่เป็นซับภาพของ DVD ไปตัวดูซับภาพ ไม่มาถึงตรงนี้
 pub const FF_TEXT: &[&str] = &[
@@ -213,6 +214,7 @@ pub const FF_TEXT: &[&str] = &[
 /// ซับข้อความที่ ffmpeg ไม่มีตัวอ่าน โปรแกรมแปลงเป็น SRT เอง (subconv.rs)
 pub const OWN_TEXT: &[&str] = &["sbv", "ttml", "dfxp"];
 
+/// ไบต์ของซับตามที่อยู่ในไฟล์ กับนามสกุลที่ใช้ช่วยเดาชนิด (ว่าง = ดูจากเนื้อ) · ตัวแก้ซับ (subdoc.rs) ใช้ร่วม
 pub fn bytes_of(
     tools: &Path,
     work: &Path,

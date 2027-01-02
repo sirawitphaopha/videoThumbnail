@@ -12,9 +12,8 @@ pub struct Enc {
     pub bom: bool,
 }
 
-/// ไบต์เป็นข้อความ พร้อมรหัสอักษรที่ใช้ · เดาแบบเดียวกับตัวดูซับ (subs::guess_charset) แต่แยก UTF-16 สองแบบและจำ BOM
 /// ไบต์ UTF-16 ไม่มี BOM เป็นข้อความ · le = ไบต์ต่ำก่อน
-pub(super) fn u16s(r: &[u8], le: bool) -> String {
+pub(crate) fn u16s(r: &[u8], le: bool) -> String {
     let v: Vec<u16> = r
         .as_chunks::<2>()
         .0

@@ -1,6 +1,6 @@
 //! ไล่ทำลายทีละเรื่องแล้วจับคู่ (แผน encode ชั้น 6.2 · BUGS ข้อ 1186) เริ่มเมื่อผู้ใช้กด หยุดได้ กดใหม่ทำต่อจากเดิม
 //! สองคลังแยกกัน ไม่จับคู่ข้ามคลัง · มีหนังกำลังแปลงอยู่รอให้จบก่อน ไม่แย่งกัน
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -30,14 +30,27 @@ pub struct Film {
 
 impl Film {
     fn key(&self) -> String {
-        self.path.to_lowercase()
+        key_of(&self.path)
     }
+}
+
+/// กุญแจของลายคือที่อยู่ไฟล์
+fn key_of(path: &str) -> String {
+    path.to_lowercase()
+}
+
+/// ไฟล์เดิมแค่ย้ายที่ ลายนิ้วมือของไฟล์ขึ้นต้นด้วยที่อยู่ ที่เหลือคือขนาดกับเวลาแก้ไข
+fn same_file(was: &str, now: &str) -> bool {
+    let facts = |stamp: &str| stamp.split_once('|').map(|(_, facts)| facts.to_string());
+    facts(was).is_some_and(|was| facts(now) == Some(was))
 }
 
 /// ของนอกที่ใช้ เทสใส่ของปลอม
 pub trait World: Send + Sync + 'static {
     /// หนังที่ไฟล์ยังอยู่ของคลังหนึ่ง ไม่รวมไฟล์ที่โปรแกรมแปลงเอง
     fn films(&self, adult: bool) -> Vec<Film>;
+    /// ที่อยู่ของทุกเรื่องที่คลังรู้จัก ทั้งสองคลัง รวมเรื่องที่ไดรฟ์ถอดอยู่
+    fn paths(&self) -> Vec<String>;
     fn stamp(&self, film: &Film) -> String;
     fn read(&self, film: &Film) -> Result<Vec<Look>, Unread>;
     /// เพลงเปิดที่รู้แล้ว วินาที
@@ -219,9 +232,49 @@ impl Desk {
                 told = Instant::now();
             }
         }
+        self.forget_gone();
         self.save();
         self.state.lock_or_recover().running = None;
         self.world.tell();
+    }
+
+    /// ลายของเรื่องที่ออกจากคลังไปแล้ว เดิมค้างในที่จำตลอด (BUGS ข้อ 1534) · คลังว่างอาจเป็นคลังที่อ่านไม่ได้ ไม่ลบ
+    fn forget_gone(&self) {
+        let here: HashSet<String> = self.world.paths().iter().map(|p| key_of(p)).collect();
+        if !here.is_empty() {
+            let mut g = self.state.lock_or_recover();
+            g.prints.retain(|key, _| here.contains(key));
+        }
+    }
+
+    /// ไฟล์ย้ายหรือเปลี่ยนชื่อ (ที่เดิม ที่ใหม่) เนื้อไม่เปลี่ยนลายตามไป
+    pub fn follow(&self, pairs: &[(String, String)]) {
+        let place = |path: &String| Film {
+            id: String::new(),
+            path: path.clone(),
+            duration: 0.0,
+        };
+        let moved = pairs.iter().map(|(from, to)| (key_of(from), place(to)));
+        // ถามดิสก์ก่อนถือล็อก
+        let moved: Vec<_> = moved
+            .map(|(from, to)| (from, to.key(), self.world.stamp(&to)))
+            .collect();
+        let mut g = self.state.lock_or_recover();
+        // หยิบออกครบก่อนค่อยวาง สองไฟล์สลับชื่อกันไม่ทับกัน
+        let taken: Vec<_> = moved
+            .into_iter()
+            .filter_map(|(from, to, stamp)| Some((to, stamp, g.prints.remove(&from)?)))
+            .filter(|(_, stamp, print)| same_file(&print.stamp, stamp))
+            .collect();
+        if taken.is_empty() {
+            return;
+        }
+        for (to, stamp, mut print) in taken {
+            print.stamp = stamp;
+            g.prints.insert(to, print);
+        }
+        drop(g);
+        self.save();
     }
 
     /// จำผลของเรื่องที่เพิ่งอ่าน แล้วเทียบกับเรื่องที่รู้จักทันที

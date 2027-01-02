@@ -131,7 +131,7 @@ pub fn parse(j: &Value) -> Probe {
                     st["height"].as_u64().unwrap_or(0),
                 );
                 let (long, short) = video_names(codec);
-                let hdr = matches!(s(st, "color_transfer"), "smpte2084" | "arib-std-b67");
+                let hdr = is_hdr(st);
                 p.video = Some(format!("{w} × {h} {long}"));
                 p.video_short = Some(format!(
                     "{short} {}{}",
@@ -142,7 +142,9 @@ pub fn parse(j: &Value) -> Probe {
             "audio" => p.audio.push(Track {
                 lang,
                 codec: audio_name(codec, s(st, "profile")),
-                layout: st["channels"].as_u64().map(layout),
+                layout: st["channels"]
+                    .as_u64()
+                    .map(|n| layout(s(st, "channel_layout"), n)),
             }),
             "subtitle" => p.subs.push(Track {
                 lang,
@@ -239,6 +241,15 @@ pub(crate) fn audio_name(codec: &str, profile: &str) -> String {
     }
 }
 
+/// ภาพแบบ HDR ไหม · Dolby Vision โปรไฟล์ 5 ไม่เขียน color_transfer ดูจากข้อมูลที่แนบมากับแทร็ก (BUGS ข้อ 1534)
+fn is_hdr(st: &Value) -> bool {
+    let dovi = |d: &Value| s(d, "side_data_type").starts_with("DOVI");
+    matches!(s(st, "color_transfer"), "smpte2084" | "arib-std-b67")
+        || st["side_data_list"]
+            .as_array()
+            .is_some_and(|all| all.iter().any(dovi))
+}
+
 fn sub_name(codec: &str) -> String {
     match codec {
         "subrip" => "SRT".into(),
@@ -268,7 +279,17 @@ pub(crate) fn usual_layout(channels: u64) -> Option<&'static str> {
     })
 }
 
-pub(crate) fn layout(ch: u64) -> String {
+/// ป้ายช่องเสียงแบบสั้น · named ผังที่ไฟล์บอก เช่น 3.0 หรือ 5.1(side) · ไม่บอกค่อยเดาจากจำนวน
+/// เดิมเดาจากจำนวนเสมอ เสียง 3.0 ขึ้นป้าย 2.1 (BUGS ข้อ 1534)
+pub(crate) fn layout(named: &str, ch: u64) -> String {
+    let short = named.split('(').next().unwrap_or(named).trim();
+    match short {
+        "mono" => return "1.0".into(),
+        "stereo" | "downmix" => return "2.0".into(),
+        "quad" => return "4.0".into(),
+        n if n.contains('.') && n.starts_with(|c: char| c.is_ascii_digit()) => return n.into(),
+        _ => {}
+    }
     match ch {
         1 => "1.0".into(),
         2 => "2.0".into(),

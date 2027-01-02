@@ -49,8 +49,12 @@ impl World for Arc<Fake> {
             .cloned()
             .collect()
     }
+    fn paths(&self) -> Vec<String> {
+        let all = self.films.lock().unwrap();
+        all.iter().map(|f| f.path.clone()).collect()
+    }
     fn stamp(&self, film: &Film) -> String {
-        format!("{}-{}", film.id, self.edits.load(Ordering::SeqCst))
+        format!("{}|{}", film.path, self.edits.load(Ordering::SeqCst))
     }
     fn read(&self, film: &Film) -> Result<Vec<Look>, Unread> {
         self.reads.fetch_add(1, Ordering::SeqCst);
@@ -264,4 +268,27 @@ fn what_people_said_follows_a_rewrapped_film() {
     let said = desk.files.apart().unwrap();
     let want = [pair_key(&a, "0ใหม่"), pair_key("อื่น", "อีกเรื่อง")];
     assert_eq!(said, Apart::from(want));
+}
+
+/// เปลี่ยนชื่อแล้วลายตามไป ไม่อ่านหนังซ้ำ · เรื่องที่ออกจากคลังไปแล้วไม่ค้าง (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 77)
+#[test]
+fn a_renamed_film_is_not_read_again() {
+    let dir = TempDir::new("lookalike-follow");
+    let (desk, fake) = desk(&dir, &[11, 12, 21], false);
+    finish(&desk, false);
+    let reads = fake.reads.load(Ordering::SeqCst);
+    let old = film(11).path;
+    let new = "D:\\หนัง\\001 ชื่อใหม่.mkv".to_string();
+    fake.films.lock().unwrap()[0].path.clone_from(&new);
+    desk.follow(&[(old.clone(), new.clone())]);
+    assert_eq!(desk.files.prints().len(), 3, "เขียนลงดิสก์แล้ว");
+    assert_eq!(ids(&finish(&desk, false)), [two(11, 12)]);
+    assert_eq!(fake.reads.load(Ordering::SeqCst), reads);
+    // ไฟล์ที่ไปอยู่ที่ใหม่เนื้อไม่เหมือนเดิม ลายเดิมใช้ไม่ได้
+    fake.edits.store(1, Ordering::SeqCst);
+    desk.follow(&[(new, old)]);
+    assert_eq!(desk.state.lock().unwrap().prints.len(), 2);
+    fake.films.lock().unwrap().truncate(1);
+    finish(&desk, false);
+    assert_eq!(desk.files.prints().len(), 1, "เหลือเฉพาะเรื่องในคลัง");
 }

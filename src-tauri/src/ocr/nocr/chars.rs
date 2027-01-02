@@ -15,7 +15,8 @@ pub struct NLine {
     pub end: Pt,
 }
 
-pub(super) fn round_away(v: f64) -> i32 {
+/// ปัดครึ่งออกจากศูนย์ · ตาม Math.Round แบบ AwayFromZero
+pub(crate) fn round_away(v: f64) -> i32 {
     if v >= 0.0 {
         (v + 0.5).floor() as i32
     } else {

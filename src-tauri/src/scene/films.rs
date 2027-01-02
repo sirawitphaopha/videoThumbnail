@@ -118,15 +118,14 @@ fn look_of(path: &str, size: u64) -> (String, u64) {
 }
 
 impl Films {
-    pub fn of(movies: &[Movie], parked: &[Movie], set: &Settings) -> Self {
+    pub fn of(movies: &[Movie], set: &Settings) -> Self {
         let sides = Sides::of(set);
-        let gone = parked.iter().map(|p| (p.id.clone(), p.path.clone()));
         let mut films = Self {
             list: Vec::with_capacity(movies.len() + 1),
             by_id: HashMap::new(),
             by_path: HashMap::new(),
             by_look: HashMap::new(),
-            gone: gone.collect(),
+            gone: HashMap::new(),
             sides,
         };
         for m in movies {
@@ -141,6 +140,15 @@ impl Films {
             });
         }
         films
+    }
+
+    /// เรื่องที่หายจากชั้นแล้ว รู้แค่ที่อยู่ล่าสุด
+    pub fn with_gone(mut self, parked: &[Movie]) -> Self {
+        self.gone = parked
+            .iter()
+            .map(|p| (p.id.clone(), p.path.clone()))
+            .collect();
+        self
     }
 
     fn put(&mut self, film: Film) {
@@ -177,6 +185,15 @@ impl Films {
                 missing: false,
             });
         }
+    }
+
+    /// ทุกเรื่องบนชั้น เรื่องที่เลขหรือที่อยู่ซ้ำกันเหลือตัวหลัง
+    pub fn shelf(self) -> Vec<Film> {
+        let kept = |(at, film): &(usize, Film)| {
+            film.id.as_ref().and_then(|id| self.by_id.get(id)) == Some(at)
+        };
+        let all = self.list.into_iter().enumerate();
+        all.filter(kept).map(|(_, film)| film).collect()
     }
 
     fn at(&self, path: &str) -> Option<&Film> {

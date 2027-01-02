@@ -62,3 +62,27 @@ fn mediainfo_ext_matches_content() {
     assert_eq!(text_ext("DVB Subtitle", ""), "mks");
     assert_eq!(text_ext("UTF-8", "S_TEXT/UTF8"), "srt");
 }
+
+/// อ่านรายการไฟล์แนบไม่ได้ต้องบอก ไม่เหมือนหนังที่ไม่มีไฟล์แนบ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 76)
+#[test]
+fn unread_attachments_are_not_no_attachments() {
+    let dir = crate::app::testkit::TempDir::new("attach-lost");
+    let tools = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools");
+    let film = dir.path().join("a.mkv");
+    let got = attachment_sections(&tools, &film, dir.path());
+    assert_eq!(got.len(), 1);
+    assert!(got[0].rows[0].1.contains("อ่านรายการไฟล์แนบไม่ได้"));
+    crate::vencode::testkit::ffmpeg(
+        "-f lavfi -i testsrc=s=64x48:r=5:d=1 -c:v libx264",
+        &[],
+        &film,
+    );
+    assert!(attachment_sections(&tools, &film, dir.path()).is_empty());
+}
+
+/// เขียนลงไดรฟ์ที่หลับต้องไม่อยู่บนเธรดหน้าจอ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 80)
+#[test]
+fn saving_hashes_does_not_freeze_the_window() {
+    let src = include_str!("fileinfo.rs").replace('\r', "");
+    assert!(src.contains("#[tauri::command(async)]\npub fn hash_save("));
+}

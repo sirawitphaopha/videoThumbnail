@@ -838,3 +838,61 @@ fn an_avi_that_was_never_closed_is_not_called_complete() {
     assert_eq!(told.result, "partial", "{}", told.summary);
     assert!(told.summary.contains("ตรวจละเอียด"), "{}", told.summary);
 }
+
+/// ไฟล์ศูนย์ไบต์เสียแน่ ไม่ว่านามสกุลไหน (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 68)
+#[test]
+fn an_empty_file_is_broken_whatever_its_name() {
+    let dir = crate::app::testkit::TempDir::new("empty-film");
+    for ext in ["wmv", "ts", "m2ts", "mpg", "vob", "mkv", "mp4"] {
+        let file = dir.path().join(format!("a.{ext}"));
+        std::fs::write(&file, b"").unwrap();
+        assert!(
+            matches!(structure(&file), Ok(Structure::Broken(why)) if why.contains("ศูนย์ไบต์")),
+            "{ext}"
+        );
+    }
+}
+
+/// เสียงแบบเก่าหรือไม่เสียคุณภาพเสีย ต้องบอกว่าเสียง · ชื่อที่ไม่รู้จักไม่เดาว่าเป็นภาพ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 70)
+#[test]
+fn old_sound_formats_are_sound_and_strangers_are_not_guessed() {
+    for name in [
+        "wavpack",
+        "wmav1",
+        "wmalossless",
+        "tta",
+        "ape",
+        "aac_latm",
+        "cook",
+    ] {
+        let line = format!("[{name} @ 0x1] Invalid data");
+        assert_eq!(error_kind(&line), Some((false, true)), "{name}");
+    }
+    for name in [
+        "hevc",
+        "mpeg2video",
+        "vc1",
+        "libdav1d",
+        "h264_cuvid",
+        "msmpeg4v3",
+    ] {
+        let line = format!("[{name} @ 0x1] Invalid data");
+        assert_eq!(error_kind(&line), Some((true, false)), "{name}");
+    }
+    assert_eq!(error_kind("[xyzzy @ 0x1] Invalid data"), Some((true, true)));
+}
+
+/// ถามเวลาเริ่มไม่ได้ต้องต่างจากเริ่มที่ศูนย์ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 76)
+#[test]
+fn a_start_time_that_cannot_be_read_is_not_zero() {
+    let dir = crate::app::testkit::TempDir::new("start-time");
+    let film = dir.path().join("a.ts");
+    std::fs::write(&film, b"not a film").unwrap();
+    assert_eq!(start_time(&tools(), &film), None);
+    crate::vencode::testkit::ffmpeg(
+        "-f lavfi -i testsrc=s=64x48:r=5:d=1 -c:v libx264 -output_ts_offset 30",
+        &[],
+        &film,
+    );
+    assert!(start_time(&tools(), &film).is_some_and(|t| t > 25.0));
+}

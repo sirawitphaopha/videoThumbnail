@@ -58,6 +58,7 @@ fn tell_places(app: &AppHandle, pairs: &[Pair], ends: &[Pair]) {
     intro::followed(app, ends);
     ocrwork::followed(app, ends);
     compare::cmds::followed(app, ends);
+    lookalike::followed(app, ends);
 }
 
 /// ระบบที่จำเลขเรื่อง

@@ -47,7 +47,7 @@ pub fn pgs_cancel() {
 pub async fn pgs_export(app: AppHandle, doc: SubDoc, req: PgsReq) -> Result<PgsOut, String> {
     STOP.store(false, Ordering::SeqCst);
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     // นับเป็นงาน ปิดโปรแกรมกลางทางต้องถามก่อน (BUGS ข้อ 1526)
     let job = app
         .state::<std::sync::Arc<crate::app::jobs::Jobs>>()
@@ -121,7 +121,7 @@ pub async fn pgs_fonts_lost(
     movie: Option<String>,
 ) -> Result<Vec<String>, String> {
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         use crate::subtitle::subshot::{lost_fonts, paint_fonts};
         let film = movie.as_deref().map(Path::new);
@@ -139,7 +139,7 @@ static EST_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 #[tauri::command]
 pub async fn pgs_estimate(app: AppHandle, doc: SubDoc, req: PgsReq) -> Result<PgsEstimate, String> {
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     let my = EST_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         estimate(&tools, &work, &doc, &req, &|| {
@@ -162,7 +162,7 @@ pub async fn pgs_preview(
     sample: Option<String>,
 ) -> Result<PgsPreview, String> {
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     let my = PREVIEW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         preview(&tools, &work, &doc, &req, at, sample.as_deref(), &|| {

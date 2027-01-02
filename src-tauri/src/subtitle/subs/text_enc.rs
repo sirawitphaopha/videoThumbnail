@@ -22,7 +22,6 @@ pub(crate) fn cp874(b: u8) -> char {
     }
 }
 
-/// ไบต์ของไฟล์ซับเป็นข้อความ · BOM ก่อน · UTF-8 ที่ถูกต้อง · ไม่ใช่ = ไทยแบบเก่า
 /// เดาชุดอักษรของซับที่ไม่มี BOM · UTF-8 (ยอมเศษตัวอักษรที่ขาดท้ายบัฟเฟอร์) · CP874 เฉพาะเมื่อไบต์สูงเกือบทั้งหมดเป็นอักษรไทยจริง
 /// และมีพยัญชนะไทยพอ · นอกนั้นถือเป็น Windows-1252 (ซับฝรั่งเศส สเปน เยอรมันแบบเก่า)
 /// (ผู้ช่วยตรวจขั้น 10 ข้อ 4 · เดิมไม่ใช่ UTF-8 และมีไบต์ 0xA1–0xFB สักตัว = TIS-620 ซับฝรั่งเศส é กลายเป็นวรรณยุกต์ไทย)
@@ -123,21 +122,7 @@ pub fn decode_text(b: &[u8]) -> (String, String) {
     if let Some(r) = b.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return (String::from_utf8_lossy(r).into_owned(), "UTF-8".into());
     }
-    let u16s = |r: &[u8], le: bool| -> String {
-        let v: Vec<u16> = r
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|c| {
-                if le {
-                    u16::from_le_bytes([c[0], c[1]])
-                } else {
-                    u16::from_be_bytes([c[0], c[1]])
-                }
-            })
-            .collect();
-        String::from_utf16_lossy(&v)
-    };
+    use crate::subtitle::subdoc::u16s;
     if let Some(r) = b.strip_prefix(&[0xFF, 0xFE]) {
         return (u16s(r, true), "UTF-16".into());
     }

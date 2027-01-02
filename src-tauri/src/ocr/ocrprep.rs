@@ -11,7 +11,6 @@
 //! BitmapInkBounds.cs NikseBitmap2.cs NikseBitmapImageSplitter2.cs) สัญญา MIT
 //!   Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวหาเส้นฐาน (ImageBaselineFinder.cs) ใช้ตัวแยกตัวอักษรของ nOCR จึงทำในขั้น 5 พร้อมตัวแยกตัวอักษร
-// ตัวอ่านทุกตัว (ขั้น 3 ถึง 7) กับตัวคุมงาน (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
 
 use image::{Rgba, RgbaImage};
 

@@ -8,8 +8,6 @@
 //! เลือกตัวที่สัดส่วนจุดผิดต่ำสุดในชั้น ตัวพิมพ์ใหญ่เล็กที่หน้าตาเหมือนกันตัดสินด้วยตำแหน่งบน ตัวเอียงลองบิดภาพตั้งตรงแล้วจับคู่ใหม่
 //! ตัวอักษรสองตัวที่เขียนติดกัน ตัดตามคอลัมน์ที่บางที่สุดแล้วจับคู่ทีละครึ่ง · จุด จุลภาค เครื่องหมายคำพูด ตัดสินด้วยเส้นฐานของบรรทัด
 
-// ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียก ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
-
 use crate::app::lock::LockExt;
 use image::RgbaImage;
 use sha2::{Digest, Sha256};
@@ -61,6 +59,7 @@ const ITALIC_CHALLENGE_MIN: f64 = 0.02;
 const ITALIC_CHALLENGE_RATIO: f64 = 1.5;
 const ITALIC_STEEPER: f64 = 1.5;
 const MATCH_CACHE_MAX: usize = 5000;
+/// ซีริลลิกที่ตัวเล็กเป็นตัวใหญ่ย่อส่วนในฟอนต์ซับทั่วไป คู่ตัวเล็กกับตัวใหญ่ · ตาม NOcrCaseFixer.CyrillicCaseTwins
 pub const CYRILLIC_CASE_TWINS: &str =
     "вВгГдДжЖзЗиИкКлЛмМнНоОпПсСтТуУхХцЦчЧшШщЩъЪыЫьЬэЭюЮяЯєЄѕЅљЉњЊџЏ";
 const SAME_SHAPE_CAPITALS: &str = "CKOPSUVWXZ";
@@ -92,6 +91,9 @@ pub struct NOcrDb {
     cache: Mutex<HashMap<CacheKey, CachePair>>,
 }
 
+/// ผลที่จำไว้ของแต่ละภาพ ตัวที่ตรงที่สุดกับตัวที่ตรงรองลงมา (clippy type_complexity BUGS ข้อ 500.7)
+type CachePair = (Option<NChar>, Option<NChar>);
+
 #[derive(Hash, PartialEq, Eq)]
 struct CacheKey {
     /// SHA-256 ของจุดสีทั้งภาพ 32 ไบต์ไม่ว่าภาพใหญ่แค่ไหน เดิมเก็บภาพทั้งภาพ ซับ 4K กินได้ราว 200 MB (BUGS ข้อ 1534)
@@ -106,8 +108,6 @@ struct CacheKey {
 }
 
 impl NOcrDb {
-    // ------------------------------------------------------------ จับคู่ตัวอักษรหลายชิ้น
-
     // ------------------------------------------------------------ จับคู่หลัก
 
     /// จับคู่ชิ้นหนึ่งในบรรทัด · italic มากกว่าศูนย์ ลองบิดภาพตั้งตรงเมื่อจับคู่ตัวตรงไม่ได้หรือได้แบบหลวม · ตาม GetMatch
@@ -309,6 +309,3 @@ mod pairs;
 
 #[cfg(test)]
 mod tests;
-
-/// ผลที่จำไว้ของแต่ละภาพ ตัวที่ตรงที่สุดกับตัวที่ตรงรองลงมา (clippy type_complexity BUGS ข้อ 500.7)
-type CachePair = (Option<NChar>, Option<NChar>);

@@ -103,7 +103,7 @@ impl ReplaceList {
             };
             insert_in(&mut doc, root, &format!("<{section}>{item}</{section}>"))?;
         }
-        crate::app::outfile::save_over(&self.user_file, doc.as_bytes(), false)?;
+        crate::ocr::userdict::write(&self.user_file, &doc)?;
         // ลงไฟล์ได้แล้วค่อยใช้ในงาน
         let list = if from.contains(' ') {
             &mut self.partial_lines

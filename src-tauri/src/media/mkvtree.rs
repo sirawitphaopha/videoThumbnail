@@ -32,8 +32,10 @@ struct Reader {
     len: u64,
     nodes: usize,
     scale: u64,
-    /// ชื่อของชั้นตามรหัส ใช้กับ SeekID
+    /// ชั้นเยอะเกิน แสดงไม่หมด
     cut: bool,
+    /// ไบต์แรกที่อ่านต่อไม่ได้
+    lost: Option<u64>,
 }
 
 impl Reader {
@@ -92,12 +94,18 @@ fn parse(r: &mut Reader, start: u64, end: u64, parent: &str, depth: usize) -> (V
         if r.at(pos).is_none() {
             break;
         }
-        let Some((id, il)) = r.id() else { break };
+        let Some((id, il)) = r.id() else {
+            r.lost.get_or_insert(pos);
+            break;
+        };
         // ก้อนที่ไม่รู้ขนาดจบเมื่อเจอชั้นระดับหนึ่งชั้นถัดไป
         if parent == "Cluster" && level1(id) {
             return (finish(out, clusters, cues, blocks, cluster_bytes), pos);
         }
-        let Some((size, sl)) = r.size() else { break };
+        let Some((size, sl)) = r.size() else {
+            r.lost.get_or_insert(pos);
+            break;
+        };
         let data = pos + il + sl;
         let (name, t) = element(id).map_or_else(
             || (format!("ไม่รู้จัก 0x{id:X}"), T::B),
@@ -209,11 +217,15 @@ fn skip_unknown(r: &mut Reader, start: u64, end: u64) -> u64 {
         if r.at(pos).is_none() {
             break;
         }
-        let Some((id, il)) = r.id() else { break };
+        let Some((id, il)) = r.id() else {
+            r.lost.get_or_insert(pos);
+            break;
+        };
         if level1(id) {
             return pos;
         }
         let Some((Some(size), sl)) = r.size() else {
+            r.lost.get_or_insert(pos);
             break;
         };
         pos += il + sl + size;
@@ -231,6 +243,7 @@ pub fn tree(path: &Path) -> Result<Node, String> {
         nodes: 0,
         scale: 1_000_000,
         cut: false,
+        lost: None,
     };
     r.at(0).ok_or("อ่านไฟล์ไม่ได้")?;
     if r.id().map(|x| x.0) != Some(0x1A45DFA3) {
@@ -254,6 +267,18 @@ pub fn tree(path: &Path) -> Result<Node, String> {
             value: Some(format!(
                 "ไฟล์นี้มีชั้นเกิน {} ชั้น โปรแกรมแสดงแค่ส่วนแรก",
                 n_text(MAX_NODES as u64)
+            )),
+            ..Default::default()
+        });
+    }
+    // เดิมหยุดเฉย ๆ ดูเหมือนไฟล์ไม่มี Cues ไม่มี Tags (BUGS ข้อ 1534)
+    if let Some(at) = r.lost {
+        root.kids.push(Node {
+            name: "อ่านต่อไม่ได้".into(),
+            pos: at,
+            value: Some(format!(
+                "ข้อมูลที่ไบต์ {} ไม่ใช่ชั้นของ Matroska ไฟล์อาจเสีย ของที่อยู่หลังจากนั้นอาจไม่ได้แสดง",
+                n_text(at)
             )),
             ..Default::default()
         });

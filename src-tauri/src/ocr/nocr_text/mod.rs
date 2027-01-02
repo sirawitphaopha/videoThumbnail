@@ -8,30 +8,15 @@
 //! Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 
 use crate::app::lock::LockExt;
-use crate::ocr::nocr::{Bmp, NOcrDb, Piece};
+use crate::ocr::nocr::{
+    Bmp, CYRILLIC_CASE_TWINS, NOcrDb, Piece, alpha_or_clear as alpha, round_away,
+};
 use crate::ocr::nocr_split::split_letters;
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-fn round_away(v: f64) -> i32 {
-    if v >= 0.0 {
-        (v + 0.5).floor() as i32
-    } else {
-        -((-v + 0.5).floor() as i32)
-    }
-}
-
 fn is_space(p: &Piece) -> bool {
     p.bmp.is_none() && p.special.as_deref() == Some(" ")
-}
-
-#[inline]
-fn alpha(b: &Bmp, x: i32, y: i32) -> u8 {
-    if x < 0 || y < 0 || x >= b.width() as i32 || y >= b.height() as i32 {
-        0
-    } else {
-        b.get_pixel(x as u32, y as u32)[3]
-    }
 }
 
 /// ตัวเลขฐานสิบทุกระบบที่พบบ่อย แทน char.IsDigit ของ .NET (Unicode Nd)

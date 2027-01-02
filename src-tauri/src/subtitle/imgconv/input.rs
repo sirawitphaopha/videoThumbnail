@@ -64,15 +64,6 @@ impl Drop for TmpDir {
     }
 }
 
-pub(super) fn is_mkv(p: &Path) -> bool {
-    matches!(
-        p.extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .as_deref(),
-        Some("mkv" | "mka" | "mks" | "mk3d" | "webm")
-    )
-}
-
 /// อ่านหนังทั้งไฟล์ หนังใหญ่ใช้หลายนาที กดหยุดแล้วเครื่องมือหยุดทันที (BUGS ข้อ 1526)
 fn pull(
     tools: &Path,
@@ -129,7 +120,7 @@ pub(super) fn input_file(
         crate::cover::poster_image::unique()
     )));
     std::fs::create_dir_all(&dir.0).map_err(|e| e.to_string())?;
-    if is_mkv(&src) {
+    if crate::subtitle::subs::is_mkv(&src) {
         let out = dir.0.join(if vob { "in.sub" } else { "in.sup" });
         let mut t = OsString::from(format!("{}:", req.tid));
         t.push(out.as_os_str());

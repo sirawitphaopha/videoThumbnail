@@ -104,6 +104,9 @@ pub struct SavedScene {
     /// ไฟล์ที่ชื่อกับขนาดตรงกันมากกว่าหนึ่งไฟล์ ไม่รู้ว่าไฟล์ไหน จึงไม่ต่อให้
     #[serde(default)]
     pub unsure: Vec<String>,
+    /// ทำหน้าปกไม่ได้เพราะอะไร
+    #[serde(default)]
+    pub flaw: Option<String>,
 }
 
 /// ตัวเลขที่หน้าจอส่งมา · JSON ไม่มีค่าที่ไม่ใช่ตัวเลข มาถึงเป็น null

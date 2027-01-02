@@ -131,6 +131,9 @@ pub async fn scene_set(app: AppHandle, id: String, change: Change) -> Result<Sav
         })?;
         if edited.changed {
             tell(app);
+        }
+        // ฉากที่ยังไม่มีหน้าปก สั่งเลือกใหม่ไม่เปลี่ยนอะไรในรายการ แต่ต้องได้ลองอีก (BUGS ข้อ 1534)
+        if edited.changed || change.new_cover() {
             desk.covers.forgive(&id);
         }
         only(desk.show(vec![edited.made]))

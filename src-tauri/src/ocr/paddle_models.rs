@@ -87,14 +87,6 @@ pub(crate) fn ensure_env(ocr: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// จำนวนเธรดของตัวอ่านต่อโมเดล · เครื่องพี่กันแรม 8 GB 12 เธรด ใช้ไม่เกินครึ่งแบบ dev.ps1 และไม่เกิน 4
-fn threads() -> usize {
-    std::thread::available_parallelism()
-        .map_or(4, std::num::NonZero::get)
-        .div_ceil(2)
-        .clamp(1, 4)
-}
-
 pub(super) fn open_session(model: &Path) -> Result<Session, String> {
     let file = model.join("inference.onnx");
     if !file.is_file() {
@@ -121,7 +113,7 @@ pub(super) fn open_session(model: &Path) -> Result<Session, String> {
         .map_err(|e| fail(e.to_string()))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
         .map_err(|e| fail(e.to_string()))?
-        .with_intra_threads(threads())
+        .with_intra_threads(crate::ocr::reader_threads())
         .map_err(|e| fail(e.to_string()))?
         .commit_from_file(&file)
         .map_err(|e| fail(e.to_string()))

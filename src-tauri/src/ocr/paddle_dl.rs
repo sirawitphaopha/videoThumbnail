@@ -4,11 +4,8 @@
 //! ที่อยู่ล็อกที่ commit เดียวกับที่เคยแนบ (vendor/ocr/manifest.json) ตรวจค่า SHA-256 ทุกไฟล์หลังโหลด
 //! โหลดลงโฟลเดอร์ชั่วคราวข้างที่เก็บ ครบและตรงแล้วจึงย้ายเข้าชื่อจริง · แบบชุดภาษาของ Tesseract (tesseract.rs download)
 
-use crate::app::tools::tool_command;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
 pub struct DlFile {
     pub name: &'static str,
@@ -283,59 +280,14 @@ fn download_model(
         let _ = std::fs::remove_dir_all(&stage);
         Err(msg)
     };
-    let sys = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()))
-        .join("System32");
     let total = m.bytes().max(1) as f64;
     let mut done = 0u64;
     for f in m.files {
         let part = stage.join(f.name);
-        let mut child = match tool_command(
-            &sys,
-            "curl",
-            [
-                OsString::from("-sSLf"),
-                "--max-time".into(),
-                "900".into(),
-                "-o".into(),
-                part.clone().into(),
-                f.url.into(),
-            ],
-        )
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        {
-            Ok(c) => c,
-            Err(e) => return fail(format!("เรียก curl ไม่ได้ {e}")),
-        };
-        crate::app::winutil::kill_with_app(&child);
-        let st = loop {
-            if stop() {
-                let _ = child.kill();
-                let _ = child.wait();
-                return fail("หยุดโหลดแล้ว".into());
-            }
-            match child.try_wait() {
-                Ok(Some(st)) => break st,
-                Ok(None) => {}
-                Err(e) => return fail(e.to_string()),
-            }
-            let now = std::fs::metadata(&part).map_or(0, |x| x.len());
-            on(((done + now) as f64 / total * 100.0).min(99.0));
-            std::thread::sleep(Duration::from_millis(250));
-        };
-        let mut err = String::new();
-        if let Some(mut e) = child.stderr.take() {
-            let _ = std::io::Read::read_to_string(&mut e, &mut err);
-        }
-        if !st.success() || !part.is_file() {
-            return fail(match st.code() {
-                Some(6) | Some(7) | Some(28) => "ต่อเน็ตไม่ได้ หรือเว็บไม่ตอบ ลองใหม่อีกครั้ง".into(),
-                Some(22) => format!("เว็บไม่มีโมเดลภาษา{} ({})", m.name, err.trim()),
-                Some(23) => "เขียนไฟล์โมเดลไม่ได้ ไดรฟ์อาจเต็ม".into(),
-                _ => format!("โหลดโมเดลภาษา{}ไม่สำเร็จ ({})", m.name, err.trim()),
-            });
+        let got = |n: u64| on(((done + n) as f64 / total * 100.0).min(99.0));
+        let what = format!("โมเดลภาษา{}", m.name);
+        if let Err(why) = crate::ocr::fetch_file::fetch((f.url, &part), &what, &got, stop) {
+            return fail(why);
         }
         // ไฟล์ต้องตรงกับที่เคยแนบทุกไบต์ ไม่ตรงแปลว่าโหลดไม่ครบหรือเว็บเปลี่ยนไฟล์ ไม่ใช้
         match sha256_of(&part) {

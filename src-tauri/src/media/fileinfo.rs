@@ -181,37 +181,11 @@ pub async fn media_info(app: AppHandle, path: String) -> Result<MediaInfoReply, 
                 .app_local_data_dir()
                 .map_err(|e| e.to_string())?
                 .join("tmp");
-            for (i, a) in attachments(&tools, &p).into_iter().enumerate() {
-                let title = format!("Attachment #{}", i + 1);
-                let ext = Path::new(&a.0)
-                    .extension()
-                    .map(|e| e.to_string_lossy().to_lowercase());
-                let mut rows = vec![
-                    ("File name".into(), a.0.clone()),
-                    ("MIME type".into(), a.1.clone()),
-                    ("Size".into(), human(a.2)),
-                ];
-                // ขนาดรูป · ดึงไฟล์แนบออกมาไว้ในโฟลเดอร์ชั่วคราวของโปรแกรม อ่านแค่หัวรูป แล้วลบทิ้ง (สเปก Dimensions)
-                if a.1.starts_with("image/")
-                    && let Some((w, h)) = attachment_size(&tools, &p, a.3, &work)
-                {
-                    rows.push(("Dimensions".into(), format!("{w} × {h} pixels")));
-                }
-                let _ = write!(
-                    text,
-                    "\n\n{title}\n{}",
-                    rows.iter()
-                        .map(|(k, v)| format!("{k:<41}: {v}"))
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                );
-                sections.push(Section {
-                    title,
-                    kind: "attachment".into(),
-                    rows,
-                    ext,
-                    lang: None,
-                });
+            for s in attachment_sections(&tools, &p, &work) {
+                let rows = s.rows.iter().map(|(k, v)| format!("{k:<41}: {v}"));
+                let rows = rows.collect::<Vec<_>>().join("\n");
+                let _ = write!(text, "\n\n{}\n{rows}", s.title);
+                sections.push(s);
             }
         }
         Ok(MediaInfoReply { text, sections })
@@ -228,21 +202,55 @@ fn human(b: u64) -> String {
     }
 }
 
+/// หัวข้อไฟล์แนบ หนึ่งหัวข้อต่อหนึ่งไฟล์ · อ่านรายการไม่ได้ได้หัวข้อเดียวที่บอกเหตุ เดิมเหมือนหนังไม่มีปก (BUGS ข้อ 1534)
+fn attachment_sections(tools: &Path, file: &Path, work: &Path) -> Vec<Section> {
+    let section = |title: String, rows, ext| Section {
+        title,
+        kind: "attachment".into(),
+        rows,
+        ext,
+        lang: None,
+    };
+    let all = match attachments(tools, file) {
+        Ok(all) => all,
+        Err(why) => {
+            let rows = vec![("Error".into(), format!("อ่านรายการไฟล์แนบไม่ได้ {why}"))];
+            return vec![section("Attachments".into(), rows, None)];
+        }
+    };
+    let one = |(i, (name, mime, size, id)): (usize, (String, String, u64, u64))| {
+        let ext = Path::new(&name).extension();
+        let ext = ext.map(|e| e.to_string_lossy().to_lowercase());
+        // ขนาดรูป · ดึงไฟล์แนบออกมาไว้ในโฟลเดอร์ชั่วคราวของโปรแกรม อ่านแค่หัวรูป แล้วลบทิ้ง (สเปก Dimensions)
+        let picture = mime
+            .starts_with("image/")
+            .then(|| attachment_size(tools, file, id, work));
+        let mut rows = vec![
+            ("File name".into(), name),
+            ("MIME type".into(), mime),
+            ("Size".into(), human(size)),
+        ];
+        if let Some((w, h)) = picture.flatten() {
+            rows.push(("Dimensions".into(), format!("{w} × {h} pixels")));
+        }
+        section(format!("Attachment #{}", i + 1), rows, ext)
+    };
+    all.into_iter().enumerate().map(one).collect()
+}
+
 /// ไฟล์แนบใน MKV (ชื่อ ชนิด ขนาด เลขของ mkvmerge)
-fn attachments(tools: &Path, file: &Path) -> Vec<(String, String, u64, u64)> {
-    let Ok(out) = run_tool_timeout(
+fn attachments(tools: &Path, file: &Path) -> Result<Vec<(String, String, u64, u64)>, String> {
+    let out = run_tool_timeout(
         tools,
         "mkvmerge",
         [OsStr::new("-J"), file.as_os_str()],
         Duration::from_secs(60),
-    ) else {
-        return vec![];
-    };
+    )?;
     if !tool_succeeded("mkvmerge", &out.status) {
-        return vec![];
+        return Err(crate::app::tools::output_fail("mkvmerge", &out, false));
     }
-    let j: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
-    j["attachments"]
+    let j: Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
+    let all = j["attachments"]
         .as_array()
         .map(|a| {
             a.iter()
@@ -256,7 +264,8 @@ fn attachments(tools: &Path, file: &Path) -> Vec<(String, String, u64, u64)> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    Ok(all)
 }
 
 /// กว้าง สูง ของรูปที่แนบ · ดึงออกมาไว้ในโฟลเดอร์ชั่วคราวของโปรแกรม อ่านหัวรูป แล้วลบ
@@ -367,7 +376,7 @@ pub fn hash_compare(pasted: &str, hashes: Hashes) -> hashes::Compare {
     hashes::compare(pasted, &hashes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn hash_save(
     path: &str,
     sha256: &str,

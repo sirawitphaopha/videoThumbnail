@@ -144,7 +144,6 @@ impl FixEngine {
             text = out;
         }
         let snapshot = text.clone();
-        let cs: Vec<char> = snapshot.chars().collect();
         replace_tokens_at(
             &snapshot,
             |c, i| !(i > 0 && (is_lod(c[i - 1]) || matches!(c[i - 1], '/' | '\'' | '’' | '<'))),
@@ -159,11 +158,11 @@ impl FixEngine {
                                     && c.get(k + 2).is_some_and(|x| is_letter(*x)))))
                 })
             },
-            |token, at| self.slash_token(token, &cs, &snapshot, at),
+            |token, at| self.slash_token(token, &snapshot, at),
         )
     }
 
-    pub(super) fn slash_token(&self, token: &str, _cs: &[char], text: &str, at: usize) -> String {
+    pub(super) fn slash_token(&self, token: &str, text: &str, at: usize) -> String {
         // ตำแหน่งไบต์ของชิ้นนี้จริง ไม่ใช่ของคำแรกที่หน้าตาเหมือนกัน (ผู้ช่วยตรวจทาน R22)
         let idx = text.char_indices().nth(at).map_or(text.len(), |(b, _)| b);
         if token.starts_with("//") || (idx > 0 && text[..idx].ends_with(':')) {

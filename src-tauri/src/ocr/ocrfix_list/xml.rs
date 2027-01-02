@@ -22,7 +22,6 @@ pub(super) fn has_section(doc: &str, section: &str) -> bool {
     doc.contains(&format!("<{section}>")) || doc.contains(&format!("<{section} "))
 }
 
-/// รายการคู่ from to ไม่ซ้ำคีย์ ตามลำดับในไฟล์ · from กับ to ต้องต่างกัน · ตาม LoadReplaceList
 /// เอาแท็กที่ from ตรงกับคำนี้ออกจากหมวดในไฟล์ของผู้ใช้ (ก่อนใส่คู่ใหม่ของคำเดียวกัน)
 pub(super) fn remove_items(doc: &mut String, section: &str, from: &str) {
     let (open, close) = (format!("<{section}>"), format!("</{section}>"));
@@ -50,6 +49,7 @@ pub(super) fn remove_items(doc: &mut String, section: &str, from: &str) {
     }
 }
 
+/// รายการคู่ from to ไม่ซ้ำคีย์ ตามลำดับในไฟล์ · from กับ to ต้องต่างกัน · ตาม LoadReplaceList
 pub(super) fn load_pairs(doc: &str, section: &str, unique_key: bool) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = vec![];
     if !has_section(doc, section) {

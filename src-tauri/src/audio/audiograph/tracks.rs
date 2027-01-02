@@ -94,12 +94,6 @@ pub fn parse_info(j: &Value) -> GInfo {
                     "" => crate::media::probe::usual_layout(ch as u64).unwrap_or(""),
                     told => told,
                 };
-                let short = match lay {
-                    "mono" => "1.0".to_string(),
-                    "stereo" => "2.0".to_string(),
-                    "" => crate::media::probe::layout(ch as u64),
-                    l => l.split('(').next().unwrap_or(l).to_string(),
-                };
                 let bits = num::<u32>(st, "bits_per_raw_sample")
                     .filter(|b| *b > 0)
                     .or(num::<u32>(st, "bits_per_sample").filter(|b| *b > 0));
@@ -109,7 +103,7 @@ pub fn parse_info(j: &Value) -> GInfo {
                         st["codec_name"].as_str().unwrap_or(""),
                         st["profile"].as_str().unwrap_or(""),
                     ),
-                    layout: short,
+                    layout: crate::media::probe::layout(lay, ch as u64),
                     names: layout_names(named, ch),
                     lang: crate::media::probe::lang_th(
                         st["tags"]["language"].as_str().unwrap_or(""),

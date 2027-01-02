@@ -2,10 +2,6 @@
 
 use super::*;
 
-/// ซีริลลิกที่ตัวเล็กเป็นตัวใหญ่ย่อส่วนในฟอนต์ซับทั่วไป คู่ตัวเล็กกับตัวใหญ่ · ตาม NOcrCaseFixer.CyrillicCaseTwins
-pub const CYRILLIC_CASE_TWINS: &str =
-    "вВгГдДжЖзЗиИкКлЛмМнНоОпПсСтТуУхХцЦчЧшШщЩъЪыЫьЬэЭюЮяЯєЄѕЅљЉњЊџЏ";
-
 pub(super) const UPPER_LIKE_LOWER: &[&str] = &["V", "W", "U", "S", "Z", "O", "X", "Ø", "C"];
 
 pub(super) const LOWER_LIKE_UPPER: &[&str] = &["v", "w", "u", "s", "z", "o", "x", "ø", "c"];

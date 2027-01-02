@@ -26,19 +26,45 @@ fn plain(name: &str) -> String {
         .join(" ")
 }
 
-/// ส่วนก่อนเลขตัวแรก กับมีเลขไหม
-fn lead(name: &str) -> (String, bool) {
-    let plain = plain(name);
-    match plain.find(|c: char| c.is_ascii_digit()) {
-        Some(at) => (plain[..at].trim().to_string(), true),
-        None => (plain, false),
+/// ชื่อไฟล์แบ่งที่เลขตัวแรก
+#[derive(PartialEq)]
+struct Parts {
+    lead: String,
+    number: String,
+    rest: String,
+}
+
+impl Parts {
+    /// ไม่มีเลขได้ None
+    fn of(name: &str) -> Option<Self> {
+        let plain = plain(name);
+        let from = plain.find(|c: char| c.is_ascii_digit())?;
+        let (lead, tail) = plain.split_at(from);
+        let to = tail.find(|c: char| !c.is_ascii_digit());
+        let (number, rest) = tail.split_at(to.unwrap_or(tail.len()));
+        Some(Self {
+            lead: lead.trim().into(),
+            number: number.into(),
+            rest: rest.trim().into(),
+        })
     }
+}
+
+/// ชื่อขึ้นต้นด้วยเลขทั้งคู่ เป็นเลขตอนเมื่อมีแต่เลข หรือเลขเติมศูนย์กว้างเท่ากัน เช่น 01 กับ 12
+/// หนังคนละเรื่องที่ชื่อขึ้นต้นด้วยเลขเคยถูกนับเป็นเรื่องเดียวกัน อ่านดิสก์หลายสิบเรื่องเปล่า ๆ (BUGS ข้อ 1534)
+fn counted(a: &Parts, b: &Parts) -> bool {
+    let bare = a.rest.is_empty() && b.rest.is_empty();
+    let padded =
+        a.number.len() == b.number.len() && [a, b].iter().any(|p| p.number.starts_with('0'));
+    bare && a.number.len().max(b.number.len()) <= 3 || padded
 }
 
 /// สองไฟล์นี้น่าจะเป็นคนละตอนของเรื่องเดียวกัน
 pub fn same_show(a: &str, b: &str) -> bool {
-    let ((a_lead, a_number), (b_lead, b_number)) = (lead(a), lead(b));
-    a_number && b_number && a_lead == b_lead && a != b
+    let (Some(one), Some(two)) = (Parts::of(a), Parts::of(b)) else {
+        return false;
+    };
+    a != b && one.lead == two.lead && (!one.lead.is_empty() || counted(&one, &two))
 }
 
 /// ตอน 2 มาก่อนตอน 10

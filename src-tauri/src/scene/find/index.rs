@@ -162,8 +162,13 @@ impl Index {
                 }
             });
             index.library_changed();
+            let mut synced = Instant::now();
             while !index.world.closing() {
-                index.sync();
+                // อ่านทีละเรื่องติดกันเป็นพันเรื่อง ไม่ไล่คลังใหม่ทุกเรื่อง (BUGS ข้อ 1534)
+                if synced.elapsed() >= REST || index.state.lock_or_recover().doubts.any() {
+                    index.sync();
+                    synced = Instant::now();
+                }
                 index.settle_doubts();
                 std::thread::sleep(index.step(false).min(REST));
                 index.save_memory(IDLE);

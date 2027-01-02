@@ -5,8 +5,8 @@ import { thumbUrl, type SavedScene } from "../../lib/api";
 import { faceAt } from "../../lib/poses/asScene";
 import { useFace, useShown } from "../../lib/poses/faces";
 
-const Lost = () => (
-  <span className="sp-cover lost">
+const Lost = ({ why }: { why?: string }) => (
+  <span className="sp-cover lost" title={why} role={why && "img"} aria-label={why}>
     <IcFrames size={16} />
   </span>
 );
@@ -26,6 +26,8 @@ export default function SceneCover({ s }: { s: SavedScene }) {
 function KeptCover({ s }: { s: SavedScene }) {
   const [bad, setBad] = useState<string | null>(null),
     url = thumbUrl(s.cover?.path ?? null);
+  // ทำไม่ได้ต้องไม่เป็นโครงจางค้างเหมือนยังทำอยู่ (BUGS ข้อ 1534)
+  if (!url && s.flaw) return <Lost why={"ทำหน้าปกไม่ได้ กดเลือกให้เพื่อลองใหม่ " + s.flaw} />;
   if (!url) return <span className="sp-cover skel" aria-label="กำลังทำหน้าปก" />;
   if (url === bad) return <Lost />;
   return <img className="sp-cover" src={url} alt="" draggable={false} onError={() => setBad(url)} />;

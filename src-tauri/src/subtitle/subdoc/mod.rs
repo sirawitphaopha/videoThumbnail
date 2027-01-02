@@ -43,7 +43,7 @@
 //! (ไฟล์ ass_parser.cpp กับ time.cpp ของ Thomas Goyne ใช้สัญญาแบบ ISC ข้างบนนี้)
 
 use crate::app::lock::LockExt;
-use crate::subtitle::subs::{cp874, cp1252, guess_charset};
+use crate::subtitle::subs::{cp874, cp1252, guess_charset, work_dir};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -119,23 +119,13 @@ pub fn parse_doc(bytes: &[u8], hint: &str, charset: Option<&str>) -> SubDoc {
 
 // ---------------------------------------------------------------- คำสั่ง
 
-fn work_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let d = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("tmp");
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    Ok(d)
-}
-
-/// เปิดซับเป็นเอกสาร · ไฟล์ซับ หรือแทร็กในหนัง (tid ของ mkvmerge ff ของ ffprobe) · charset ว่าง = เดาเอง
 /// ขนาดกับเวลาแก้ของไฟล์ (หน้าแก้ซับเทียบหนังก่อนใส่ซับกลับเข้าหนัง · R3) · หาไฟล์ไม่เจอ = (0, 0)
 #[tauri::command]
 pub fn subdoc_stamp(path: &str) -> (u64, u64) {
     stamp(Path::new(&path))
 }
 
+/// เปิดซับเป็นเอกสาร · ไฟล์ซับ หรือแทร็กในหนัง (tid ของ mkvmerge ff ของ ffprobe) · charset ว่าง = เดาเอง
 #[tauri::command]
 pub async fn subdoc_open(
     app: AppHandle,

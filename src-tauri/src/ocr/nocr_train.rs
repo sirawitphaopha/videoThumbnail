@@ -381,23 +381,9 @@ pub fn add_discriminative_lines(c: &mut NChar, own: &Bmp, other: &Bmp, rng: &mut
     }
 }
 
-/// จุดผิดกับจุดที่ตรวจทั้งหมดของตัวในฐานเทียบภาพ · ตาม CountErrors
+/// จุดผิดกับจุดที่ตรวจทั้งหมดของตัวในฐานเทียบภาพ นับจนครบไม่มีงบ · ตาม CountErrors
 fn count_errors(c: &NChar, b: &Bmp) -> (i32, i32) {
-    let (w, h) = (b.width() as i32, b.height() as i32);
-    let (mut e, mut n) = (0, 0);
-    for (lines, fg) in [(&c.fg, true), (&c.bg, false)] {
-        for l in lines {
-            for p in l.scaled_points(c, w, h) {
-                if p.x >= 0 && p.y >= 0 && p.x < w && p.y < h {
-                    n += 1;
-                    if (b.get_pixel(p.x as u32, p.y as u32)[3] > 150) != fg {
-                        e += 1;
-                    }
-                }
-            }
-        }
-    }
-    (e, n)
+    crate::ocr::nocr::count_errors(b, c, i32::MAX).unwrap_or_default()
 }
 
 /// ตัวที่ออกแบบให้มีหลายชิ้น ฝึกเป็นตัวขยายจับได้ · ตัวอักษรธรรมดาที่แตกเพราะฟอนต์บาง ห้าม ไม่งั้นไปจับคู่ตัวธรรมดาสองตัว ("t." อ่านเป็น f) · ตาม CanBeMultiPart

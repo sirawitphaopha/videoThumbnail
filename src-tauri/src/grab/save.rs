@@ -96,7 +96,7 @@ pub async fn grab_save(
     bg: Option<Vec<Option<String>>>,
 ) -> Result<Vec<SaveOut>, String> {
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     let cache_root = super::full::cache_root(&app)?;
     let fi: FrameImg = app
         .state::<SettingsStore>()

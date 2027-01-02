@@ -13,7 +13,6 @@
 //!      รับผลซ้ำเมื่อคำที่ไม่รู้จักน้อยลง คำที่ถูกไม่น้อยลง และไม่มีตัวเลขที่ผลแรกไม่มี · ไม่งั้นเอาเฉพาะคำที่ไม่รู้จักจากผลซ้ำมาแทนทีละคำ
 //!      ตัวนับคำมาจากตัวแก้คำในขั้น 8 ส่งเข้ามาเป็นฟังก์ชัน ไม่มีตัวนับ (ไม่ใช้พจนานุกรม) ลองซ้ำเฉพาะผลที่ว่าง แบบ Subtitle Edit
 //! ซับญี่ปุ่นแนวตั้งใช้ชุดภาษา jpn_vert กับการแบ่งหน้าแบบข้อความแนวตั้ง (psm 5)
-// ตัวคุมงาน OCR (ขั้น 10) เป็นคนเรียกตัวอ่าน ระหว่างนี้ยังไม่มีผู้ใช้นอกเทส
 
 use crate::app::tools::tool_command;
 use image::{Rgba, RgbaImage};
@@ -96,7 +95,7 @@ pub fn ocr_once(
     // tesseract.exe อยู่โฟลเดอร์ของตัวเองพร้อม DLL ที่ต้องใช้ · เรียกด้วยที่อยู่เต็ม ไม่ผ่านโฟลเดอร์เครื่องมือหลัก
     // จำกัดเธรดของ OpenMP เท่าที่ PaddleOCR ใช้ ไม่กินทุกเธรดของเครื่อง (AUDIT 2026-12-12 ข้อ 69)
     let mut cmd = tool_command(exe.parent().unwrap_or(Path::new(".")), "tesseract", &args);
-    cmd.env("OMP_THREAD_LIMIT", omp_threads().to_string());
+    cmd.env("OMP_THREAD_LIMIT", crate::ocr::reader_threads().to_string());
     let r = crate::app::tools::run_command_timeout(cmd, "tesseract", Duration::from_secs(120));
     let _ = std::fs::remove_file(&png);
     let o = r?;
@@ -281,14 +280,6 @@ pub fn read(
         (o.oem, if vertical { PSM_VERTICAL } else { PSM_BLOCK }),
         score,
     )
-}
-
-/// จำนวนเธรดที่ให้ Tesseract ใช้ เท่ากับ PaddleOCR ครึ่งหนึ่งของเครื่อง ไม่เกิน 4
-pub fn omp_threads() -> usize {
-    std::thread::available_parallelism()
-        .map_or(4, std::num::NonZero::get)
-        .div_ceil(2)
-        .clamp(1, 4)
 }
 
 /// กดหยุดงานอ่าน · ตั้งโดย ocr_stop ก่อนรอล็อกของงาน ล้างตอนเริ่มอ่านภาพใหม่ (ocr_read)

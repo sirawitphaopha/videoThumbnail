@@ -92,6 +92,13 @@ pub fn split_cid(cid: &str) -> Option<(String, String)> {
     Some((prefix.to_string(), num.to_string()))
 }
 
+/// ตัวท้ายที่เป็นส่วนของรหัส Z E ZE · ตัวท้ายอื่นคือแผ่นหรือป้าย ไม่นับ
+fn edition(code: &str) -> &str {
+    let tail = code.rsplit(|c: char| c.is_ascii_digit()).next();
+    tail.filter(|t| matches!(*t, "Z" | "E" | "ZE"))
+        .unwrap_or("")
+}
+
 /// รหัสสองตัวเป็นเรื่องเดียวกันไหม เทียบคำนำหน้ากับค่าตัวเลข ไม่สนขีดกับศูนย์นำหน้า · SSIS-001 = ssis00001 = SSIS001
 /// ใช้กันเว็บส่งเรื่องอื่นมา (BUGS ข้อ 370.7 r18.dev ขอ CAWB-040 ได้ cawb00004)
 pub fn same_code(a: &str, b: &str) -> bool {
@@ -109,6 +116,10 @@ pub fn same_code(a: &str, b: &str) -> bool {
     }
     // S-Cute-453 เป็นเลขของเว็บค่ายเอง SCUTE-453 เป็นเลขของร้าน คนละเรื่องกัน (BUGS ข้อ 1396.9 libredmm ส่งคนละคนมาแล้วเทียบผ่าน)
     if a2.starts_with("S-CUTE-") != b2.starts_with("S-CUTE-") {
+        return false;
+    }
+    // IBW-123Z คนละฉบับกับ IBW-123 (id_tail ใน javcode_tail.rs · BUGS ข้อ 1534)
+    if edition(&a2) != edition(&b2) {
         return false;
     }
     match (key(&a2), key(&b2)) {

@@ -49,7 +49,7 @@ fn audio(tracks: &[Value]) -> String {
         return "ไม่มีเสียง".into();
     };
     let word = |key: &str| first[key].as_str().unwrap_or("");
-    let mut channels = layout(first["channels"].as_u64().unwrap_or(0));
+    let mut channels = layout(word("layout"), first["channels"].as_u64().unwrap_or(0));
     if channels.contains('.') {
         channels.push_str(" ch");
     }

@@ -13,7 +13,7 @@ fn every_layout_the_library_writes_is_counted() {
         (8, 8.0),
         (16, 16.0),
     ] {
-        let text = crate::media::probe::layout(count);
+        let text = crate::media::probe::layout("", count);
         assert_eq!(channels(&text), Some(want), "{text}");
     }
     assert_eq!(kbps("AC-3", Some("5.1")), 540.0);

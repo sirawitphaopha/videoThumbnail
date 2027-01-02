@@ -142,12 +142,16 @@ impl Desk {
 
     pub fn films(&self) -> Films {
         let library = self.library();
+        let set = self
+            .app
+            .state::<SettingsStore>()
+            .current
+            .lock_or_recover()
+            .clone();
         // ตัวอ่านโฟลเดอร์จดเรื่องที่หายก่อนเปลี่ยนคลัง อ่านตามลำดับนี้แล้วไม่มีจังหวะที่เรื่องหนึ่งไม่อยู่ทั้งสองที่
-        let movies = library.movies.lock_peek().clone();
-        let parked = library.parked.lock_peek().clone();
-        let settings = self.app.state::<SettingsStore>();
-        let set = settings.current.lock_or_recover();
-        Films::of(&movies, &parked, &set)
+        // ถือทีละล็อก และไม่คัดลอกคลังทั้งก้อน (BUGS ข้อ 1534)
+        let films = Films::of(&library.movies.lock_peek(), &set);
+        films.with_gone(&library.parked.lock_peek())
     }
 
     fn look(&self, places: HashSet<PathBuf>) -> HashMap<PathBuf, Away> {
@@ -278,7 +282,11 @@ impl Desk {
         let away = self.look(places.collect());
         let shown = |(scene, home): (Scene, Home)| {
             let here = is_here(&away, &home);
-            view(scene, home, here, self.covers.dir())
+            let flaw = self.covers.flaw(&scene);
+            SavedScene {
+                flaw,
+                ..view(scene, home, here, self.covers.dir())
+            }
         };
         pairs.into_iter().map(shown).collect()
     }
@@ -336,6 +344,7 @@ pub fn view(mut scene: Scene, home: Home, here: bool, covers: &Path) -> SavedSce
         known,
         here,
         unsure: home.unsure,
+        flaw: None,
     }
 }
 

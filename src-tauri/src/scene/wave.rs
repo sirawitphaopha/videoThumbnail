@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::head::{head_of, print_of};
 use super::shots::{Miss, drain};
+use crate::app::actlog;
 use crate::app::lock::LockExt;
 use crate::app::tools::{
     CREATE_NO_WINDOW, explain_fail, tool_command, tool_lines, tool_succeeded, torn, words,
@@ -267,11 +268,16 @@ impl Waves {
                 return;
             }
             Err(Miss::Broken(why)) => Err(why),
-            Ok(()) => Ok(()),
+            Ok(Heard::All) => {
+                self.save(print, &whole.lock_or_recover().peaks);
+                Ok(())
+            }
+            // ใช้ได้จนปิดโปรแกรม ไม่เก็บลงดิสก์ เดิมครึ่งหลังเป็นเส้นเรียบตลอดไป (BUGS ข้อ 1534)
+            Ok(Heard::Part) => {
+                actlog::note("อ่านเสียงได้ไม่จบเรื่อง ไม่เก็บคลื่นไว้", &film.display().to_string());
+                Ok(())
+            }
         };
-        if end.is_ok() {
-            self.save(print, &whole.lock_or_recover().peaks);
-        }
         // ล้มแล้วไม่บอกหน้าจอ บอกแล้วหน้าจอถามใหม่ ได้คำตอบเดิมวนไป
         let fine = end.is_ok();
         whole.lock_or_recover().end = Some(end);
@@ -342,7 +348,7 @@ fn listen(
     span: Option<(f64, f64)>,
     hear: &mut dyn FnMut(&[u8]),
     over: &dyn Fn() -> bool,
-) -> Result<(), Miss> {
+) -> Result<Heard, Miss> {
     let zero = head_of(tools, film, PATIENCE)?.start;
     let mut args = words("-nostdin -v error -copyts");
     let (mut first, mut cut) = (zero, String::new());
@@ -388,12 +394,27 @@ fn listen(
     if torn(log.lines()) {
         return Err(Miss::Slow);
     }
-    if !any && !tool_succeeded("ffmpeg", &status) {
-        return Err(broken(
-            explain_fail("ffmpeg", &tool_lines(&log), Some(&status)).line(),
-        ));
+    Heard::of(any, tool_succeeded("ffmpeg", &status))
+        .ok_or_else(|| broken(explain_fail("ffmpeg", &tool_lines(&log), Some(&status)).line()))
+}
+
+/// ได้เสียงมาแค่ไหน
+#[derive(Debug, PartialEq)]
+enum Heard {
+    All,
+    /// ตัวถอดล้มกลางทาง เช่นถูกปิดจาก Task Manager
+    Part,
+}
+
+impl Heard {
+    /// any ได้เสียงมาบ้าง · ไม่ได้เลยและล้มได้ None
+    fn of(any: bool, succeeded: bool) -> Option<Self> {
+        match (succeeded, any) {
+            (true, _) => Some(Self::All),
+            (false, true) => Some(Self::Part),
+            (false, false) => None,
+        }
     }
-    Ok(())
 }
 
 /// รับเสียงจากท่อจนหมด คืนว่าได้เสียงมาไหม · ท่อเงียบนานเกิน patience คือไดรฟ์ไม่ตอบ

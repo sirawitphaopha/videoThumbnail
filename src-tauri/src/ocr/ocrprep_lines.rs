@@ -13,76 +13,12 @@ pub struct Line {
     pub img: RgbaImage,
 }
 
-/// ต่อแถบบางเข้าบรรทัดของมัน · แถบที่สูงไม่ถึง 45% ของแถบที่สูงที่สุด (เกณฑ์เดียวกับเครื่องหมายลอยในตัวหาเส้นฐานของ Subtitle Edit)
-/// คือสระบน วรรณยุกต์ สระล่าง จุด หรือเครื่องหมายเหนือตัวอักษร · ต่อเข้าบรรทัดหลักที่ช่องว่างใกล้กว่า เท่ากันเลือกบรรทัดล่าง (ของที่ลอยเหนือบรรทัดพบบ่อยกว่า)
-/// ช่องว่างไกลเกินครึ่งความสูงของบรรทัดหลักนั้น ไม่ต่อ เป็นบรรทัดของตัวเอง (บรรทัดที่มีแต่จุดสามจุด ขีด)
-#[cfg(test)]
-pub fn merge_marks(runs: &[(u32, u32)]) -> Vec<(u32, u32)> {
-    if runs.len() < 2 {
-        return runs.to_vec();
-    }
-    let tallest = runs.iter().map(|r| r.1 - r.0).max().unwrap_or(0);
-    let main: Vec<bool> = runs
-        .iter()
-        .map(|r| (r.1 - r.0) * 100 >= tallest * 45)
-        .collect();
-    let mut groups: Vec<(u32, u32)> = runs
-        .iter()
-        .zip(&main)
-        .filter(|(_, m)| **m)
-        .map(|(r, _)| *r)
-        .collect();
-    if groups.is_empty() {
-        return runs.to_vec();
-    }
-    let mut alone: Vec<(u32, u32)> = vec![];
-    for (r, m) in runs.iter().zip(&main) {
-        if *m {
-            continue;
-        }
-        // บรรทัดหลักที่อยู่ใต้กับเหนือแถบนี้
-        let below = groups
-            .iter()
-            .enumerate()
-            .filter(|(_, g)| g.0 >= r.1)
-            .min_by_key(|(_, g)| g.0 - r.1)
-            .map(|(i, g)| (i, g.0 - r.1, g.1 - g.0));
-        let above = groups
-            .iter()
-            .enumerate()
-            .filter(|(_, g)| g.1 <= r.0)
-            .min_by_key(|(_, g)| r.0 - g.1)
-            .map(|(i, g)| (i, r.0 - g.1, g.1 - g.0));
-        let pick = match (below, above) {
-            (Some(b), Some(a)) => {
-                if b.1 <= a.1 {
-                    Some(b)
-                } else {
-                    Some(a)
-                }
-            }
-            (b, a) => b.or(a),
-        };
-        match pick {
-            Some((i, gap, h)) if gap * 2 <= h.max(4) => {
-                let g = &mut groups[i];
-                g.0 = g.0.min(r.0);
-                g.1 = g.1.max(r.1);
-            }
-            _ => alone.push(*r),
-        }
-    }
-    groups.extend(alone);
-    groups.sort();
-    groups
-}
-
-/// แบ่งภาพเป็นบรรทัดจากแถวที่ใส แล้วต่อแถบบางเข้าบรรทัดของมัน (merge_marks) · ใช้ก่อนส่งให้ PaddleOCR กับ Tesseract
+/// แบ่งภาพเป็นบรรทัดทีละก้อนหมึก (ocrprep_blobs.rs) · ใช้ก่อนส่งให้ PaddleOCR กับ Tesseract
 pub fn split_lines(img: &RgbaImage) -> Vec<Line> {
     split_lines_alpha(img, 40)
 }
 
-/// แบ่งทีละก้อนหมึกทั้งภาพ แทนการแบ่งทีละแถวแบบเดิม (merge_marks) · สระล่างของบรรทัดบนกับสระบนวรรณยุกต์ของบรรทัดล่างอยู่แถวเดียวกันได้
+/// แบ่งทีละก้อนหมึกทั้งภาพ แทนการแบ่งทีละแถวแบบเดิม · สระล่างของบรรทัดบนกับสระบนวรรณยุกต์ของบรรทัดล่างอยู่แถวเดียวกันได้
 /// โดยไม่มีแถวใสคั่น แบ่งทีละแถวแล้วสระบนของบรรทัดล่างไปติดบรรทัดบน · ภาพของแต่ละบรรทัดลบหมึกของบรรทัดอื่นออกแล้ว
 /// (เจอตอนเทส 16 พ.ย. 2569 ซับไทย "ปู่ของฉันเล่าว่า" ได้สระบนของบรรทัดล่างติดมา PaddleOCR อ่านเป็นขีดสองข้าง)
 pub fn split_lines_alpha(img: &RgbaImage, min_alpha: u8) -> Vec<Line> {

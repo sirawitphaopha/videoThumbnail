@@ -49,10 +49,14 @@ pub(super) fn cut_short(
         let delay = t.delay as f64 / 1000.0;
         // เวลาในไฟล์อัดจากทีวีเริ่มที่หลักพันวินาทีได้ ตัวรวมเลื่อนให้เริ่มใกล้ศูนย์ เทียบเป็นเวลานับจากต้นเรื่อง
         // เดิมเทียบเวลาดิบ ไฟล์ใหม่ที่ครบถูกลบทิ้ง (BUGS ข้อ 1526)
-        let (old_start, new_start) = (
+        let starts = (
             start_time(tools, Path::new(&t.src)),
             start_time(tools, file),
         );
+        // ถามเวลาเริ่มไม่ได้ เทียบไม่ได้ ไม่เอามาตัดสินว่าไฟล์ใหม่ขาด
+        let (Some(old_start), Some(new_start)) = starts else {
+            continue;
+        };
         let Some(raw) = real_end(tools, Path::new(&t.src), from, old_start + want) else {
             continue;
         };

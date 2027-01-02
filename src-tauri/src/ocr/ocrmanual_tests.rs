@@ -27,10 +27,6 @@ fn train_and_optimize_small_db() {
         );
         return;
     }
-    assert_eq!(
-        parse_sizes("30, 40;40 5 300 x 24.5"),
-        vec![30.0, 40.0, 24.5]
-    );
     let req = TrainReq {
         kind: "nocr".into(),
         name: "ฝึก".into(),

@@ -6,6 +6,11 @@ use super::*;
 pub(crate) fn alpha(b: &Bmp, x: i32, y: i32) -> u8 {
     b.get_pixel(x as u32, y as u32)[3]
 }
+/// แบบเดียวกัน นอกภาพถือว่าใส
+#[inline]
+pub(crate) fn alpha_or_clear(b: &Bmp, x: i32, y: i32) -> u8 {
+    if inside(b, x, y) { alpha(b, x, y) } else { 0 }
+}
 #[inline]
 pub(crate) fn inside(b: &Bmp, x: i32, y: i32) -> bool {
     x >= 0 && y >= 0 && x < b.width() as i32 && y < b.height() as i32

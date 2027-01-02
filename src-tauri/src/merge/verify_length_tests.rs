@@ -126,7 +126,10 @@ fn a_film_that_starts_late_is_measured_from_its_start() {
     let doubtful = |t: &mut Track| t.duration = Some(900.0);
     for name in ["ทีวี.ts", "เริ่มช้า.mkv"] {
         let source = late(name, &whole);
-        assert!(start_time(&tools(), &source) > 900.0, "{name}");
+        assert!(
+            start_time(&tools(), &source).is_some_and(|s| s > 900.0),
+            "{name}"
+        );
         let remade = dir.path().join(format!("{name} ใหม่.mkv"));
         let args: Vec<OsString> = vec!["-o".into(), remade.clone().into(), source.clone().into()];
         let made = run_tool_timeout(&tools(), "mkvmerge", &args, Duration::from_secs(60)).unwrap();

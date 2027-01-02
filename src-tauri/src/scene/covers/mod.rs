@@ -16,6 +16,8 @@ use crate::app::lock::LockExt;
 pub mod pick;
 
 const PART: &str = "part";
+/// ไฟล์หนังไม่อยู่ เว้นเท่านี้ค่อยถามดิสก์อีก คลังเปลี่ยนหรือมีฉากใหม่ถามทันที
+const AWAY: Duration = Duration::from_secs(600);
 
 /// ฉากที่ต้องมีหน้าปกใหม่
 #[derive(Clone, Debug, PartialEq)]
@@ -59,8 +61,17 @@ pub trait World: Send + Sync + 'static {
 /// ฉากที่รอบนี้ยังไม่ทำ
 struct Held {
     span: Span,
-    /// None คือถอดภาพช่วงนี้ไม่ได้ ไม่ลองซ้ำจนกว่าช่วงเปลี่ยน ผู้ใช้สั่ง หรือเปิดโปรแกรมใหม่
-    again: Option<Instant>,
+    until: Until,
+}
+
+/// ฉากที่พักไว้ลองใหม่เมื่อไหร่
+enum Until {
+    /// เครื่องแน่นหรือไดรฟ์ช้า
+    Time(Instant),
+    /// ไฟล์หนังไม่อยู่ ถามดิสก์ซ้ำทุกนาทีทำให้ฮาร์ดดิสก์ที่ตั้งให้หลับไม่ได้หลับ (BUGS ข้อ 1534)
+    News(Instant),
+    /// ถอดภาพช่วงนี้ไม่ได้เพราะอะไร ไม่ลองซ้ำจนกว่าช่วงเปลี่ยน ผู้ใช้สั่ง หรือเปิดโปรแกรมใหม่
+    Asked(String),
 }
 
 pub struct Covers {
@@ -107,8 +118,10 @@ impl Covers {
         &self.dir
     }
 
-    /// มีฉากใหม่หรือช่วงเปลี่ยน
+    /// มีฉากใหม่ ช่วงเปลี่ยน หรือคลังเปลี่ยน · ไฟล์ที่ไม่อยู่อาจกลับมาแล้ว
     pub fn ring(&self) {
+        let waits = |held: &mut Held| !matches!(held.until, Until::News(_));
+        self.held.lock_or_recover().retain(|_, held| waits(held));
         *self.rung.lock_or_recover() = true;
         self.bell.notify_all();
     }
@@ -117,6 +130,16 @@ impl Covers {
     pub fn forgive(&self, scene: &str) {
         self.held.lock_or_recover().remove(scene);
         self.ring();
+    }
+
+    /// ทำหน้าปกของฉากนี้ไม่ได้เพราะอะไร
+    pub fn flaw(&self, scene: &Scene) -> Option<String> {
+        let held = self.held.lock_or_recover();
+        let held = held.get(&scene.id).filter(|held| held.span == scene.span);
+        match held.map(|held| &held.until) {
+            Some(Until::Asked(why)) => Some(why.clone()),
+            _ => None,
+        }
     }
 
     /// ทำตลอดที่เปิดโปรแกรม เรียกในเธรดของตัวเอง
@@ -149,32 +172,40 @@ impl Covers {
                     Ok(false) => {}
                     Err(why) => {
                         actlog::note("เก็บหน้าปกของฉากไม่ได้", &why);
-                        self.hold(&job, Some(self.pause));
+                        self.hold(&job, self.later());
                     }
                 },
                 Err(Miss::Stopped) => {}
-                Err(Miss::Slow) => self.hold(&job, Some(self.pause)),
+                Err(Miss::Slow) => self.hold(&job, self.later()),
+                // ไฟล์หายไประหว่างอ่านก็ขึ้นว่าอ่านไม่ได้เหมือนกัน
+                Err(Miss::Broken(_)) if !job.film.is_file() => self.hold(&job, self.later()),
                 Err(Miss::Broken(why)) => {
                     actlog::note("ทำหน้าปกของฉากไม่ได้", &why);
-                    // ไฟล์หายไประหว่างอ่านก็ขึ้นว่าอ่านไม่ได้เหมือนกัน
-                    self.hold(&job, (!job.film.is_file()).then_some(self.pause));
+                    self.hold(&job, Until::Asked(why));
+                    world.changed();
                 }
             }
         }
     }
 
-    fn hold(&self, job: &Job, wait: Option<Duration>) {
+    fn later(&self) -> Until {
+        Until::Time(Instant::now() + self.pause)
+    }
+
+    fn hold(&self, job: &Job, until: Until) {
         let held = Held {
             span: job.span,
-            again: wait.map(|wait| Instant::now() + wait),
+            until,
         };
         self.held.lock_or_recover().insert(job.scene.clone(), held);
     }
 
     fn is_held(&self, scene: &Scene) -> bool {
         let held = self.held.lock_or_recover();
-        held.get(&scene.id).is_some_and(|held| {
-            held.span == scene.span && held.again.is_none_or(|again| Instant::now() < again)
+        let held = held.get(&scene.id).filter(|held| held.span == scene.span);
+        held.is_some_and(|held| match &held.until {
+            Until::Time(again) | Until::News(again) => Instant::now() < *again,
+            Until::Asked(_) => true,
         })
     }
 
@@ -183,19 +214,25 @@ impl Covers {
             let waiting = all.iter().filter(|s| needs(s) && !self.is_held(s));
             waiting.cloned().collect::<Vec<Scene>>()
         });
-        let mut waiting = waiting.ok()?;
+        // ไม่มีฉากรอก็ไม่ต้องไล่คลังทั้งคลัง
+        let mut waiting = waiting.ok().filter(|all| !all.is_empty())?;
         waiting.sort_by_key(|s| std::cmp::Reverse(s.made));
         let films = world.films(&waiting);
-        let mut waiting = waiting.into_iter().zip(films);
         // ถามดิสก์ทีละไฟล์จนเจอไฟล์ที่อยู่ ไม่ไล่ถามครบทุกฉากทุกรอบ
-        let (scene, film) = waiting.find(|(_, film)| film.is_file())?;
-        Some(Job {
-            at: picked(&scene),
-            scene: scene.id,
-            film,
-            span: scene.span,
-            measure: scene.file.duration <= 0.0,
-        })
+        for (scene, film) in waiting.into_iter().zip(films) {
+            let job = Job {
+                at: picked(&scene),
+                scene: scene.id,
+                film,
+                span: scene.span,
+                measure: scene.file.duration <= 0.0,
+            };
+            if job.film.is_file() {
+                return Some(job);
+            }
+            self.hold(&job, Until::News(Instant::now() + AWAY));
+        }
+        None
     }
 
     /// วางรูปแล้วจดลงรายการ · คืนว่าจดแล้วไหม ช่วงเปลี่ยนไประหว่างถ่ายไม่ใช้ภาพนี้

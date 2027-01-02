@@ -103,11 +103,13 @@ fn the_page_gets_flat_fields_and_can_send_them_back() {
         here: true,
         known: None,
         unsure: vec![],
+        flaw: None,
     };
     let sent = serde_json::to_value(&shown).unwrap();
     let mut want = from_the_future();
     want["here"] = json!(true);
     want["unsure"] = json!([]);
+    want["flaw"] = json!(null);
     want["known"] = json!(null);
     assert_eq!(sent, want);
     assert_eq!(serde_json::from_value::<SavedScene>(sent).unwrap(), shown);

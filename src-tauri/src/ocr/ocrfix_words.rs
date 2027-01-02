@@ -214,7 +214,7 @@ impl NameList {
         if !xml_tags(&doc, "name").iter().any(|x| x == name) {
             let item = format!("<name>{}</name>", xml_escape(name));
             insert_in(&mut doc, "names", &item)?;
-            write_user(&self.user_file, &doc)?;
+            crate::ocr::userdict::write(&self.user_file, &doc)?;
         }
         self.black.remove(name);
         if name.contains(' ') {
@@ -224,10 +224,6 @@ impl NameList {
         }
         Ok(())
     }
-}
-
-fn write_user(file: &Path, doc: &str) -> Result<(), String> {
-    crate::app::outfile::save_over(file, doc.as_bytes(), false)
 }
 
 // ---------------------------------------------------------------- รายชื่อกับคำของผู้ใช้
@@ -430,7 +426,7 @@ impl WordLists {
             .to_string();
         let item = format!("<word>{}</word>", xml_escape(w));
         insert_in(&mut doc, "words", &item)?;
-        write_user(&self.user_file, &doc)
+        crate::ocr::userdict::write(&self.user_file, &doc)
     }
 }
 

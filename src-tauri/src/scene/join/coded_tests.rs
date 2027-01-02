@@ -310,3 +310,26 @@ fn room_covers_both_heavy_moments() {
     assert!(need >= pasting && need >= boxing, "{need}");
     assert!(need < boxing + GB, "ไม่เผื่อจนงานที่ทำได้ถูกปฏิเสธ");
 }
+
+/// รูปหน้าปกถูกลบไปก่อนถึงคิว ต้องบอกว่าไฟล์รวมไม่มีปก (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 83)
+#[test]
+fn a_lost_cover_is_told() {
+    let room = TempDir::new("scene-nocover");
+    let film = movie(room.path(), "a.mkv");
+    let tools = tools();
+    let join = |cover: Option<String>| JoinJob {
+        parts: vec![part(&film, 0.0, 0.4), part(&film, 1.0, 1.4)],
+        joins: vec![Seam {
+            fade: 0.0,
+            curve: "tri".into(),
+        }],
+        cover,
+    };
+    let told = |cover| {
+        let asked = job(&film, &room.path().join("ออก"), "mkv");
+        let made = encode(&asked, &join(cover), &ctx(&tools, room.path())).unwrap();
+        made.notes.iter().any(|note| note.contains("ไม่มีปก"))
+    };
+    assert!(told(Some(text(&room.path().join("หาย.jpg")))));
+    assert!(!told(None));
+}

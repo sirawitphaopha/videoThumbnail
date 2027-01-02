@@ -98,6 +98,9 @@ pub fn structure_with(
         .metadata()
         .map_err(|e| format!("อ่านขนาดไฟล์ไม่ได้: {e}"))?
         .len();
+    if size == 0 {
+        return Ok(Some(Structure::Broken("ไฟล์ว่าง ขนาดศูนย์ไบต์".into())));
+    }
     let r = match kind_of(path).as_str() {
         // โครงครบแล้วตรวจต่อแบบ mkvalidator CRC-32 ของชั้นที่ไม่ใช่ Cluster SeekHead Cues (AUDIT-2026-12-12 ข้อ 87 · mkvcheck.rs) ตรวจไม่ได้คงผลเดิม
         "mkv" => match ebml(&mut f, size) {

@@ -88,7 +88,8 @@ pub fn thai_entries(dir: &Path) -> Vec<String> {
     out
 }
 
-fn write(file: &Path, doc: &str) -> Result<(), String> {
+/// เขียนไฟล์คำของผู้ใช้ ทุกตัวที่แก้ไฟล์พวกนี้ใช้ตัวนี้
+pub(crate) fn write(file: &Path, doc: &str) -> Result<(), String> {
     crate::app::outfile::save_over(file, doc.as_bytes(), false)
 }
 

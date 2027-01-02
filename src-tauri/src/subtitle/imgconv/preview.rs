@@ -149,76 +149,21 @@ fn preview_one(
         r.target = format!("x.{kind}");
         // v2 เลือกภาพจากเวลา ผลของรุ่นแรกที่นับชุดแสดงผิดใช้ไม่ได้
         let s = format!("v2|{r:?}|{}|{i}", source_key(req));
-        let mut h: u64 = 0xcbf29ce484222325;
-        for b in s.bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        format!("{h:016x}")
+        short_hash(&s)
     };
     let dir = work.join(format!("imgconv-one-{key}"));
-    let xml = dir.join("bdn").join("prev.xml");
-    let log_file = dir.join("warnings.txt");
-    if !dir.join(".ok").exists() {
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("bdn")).map_err(|e| e.to_string())?;
-        let input = dir.join("one.sup");
-        std::fs::write(&input, &one).map_err(|e| e.to_string())?;
-        let cfg = work.join("bdsup2sub-cfg");
-        let _ = std::fs::create_dir_all(&cfg);
-        let out = dir.join(format!("t.{kind}"));
-        let args = if req.engine == "seconv" {
-            seconv_args(req, &input, &out, kind)
-        } else {
-            bdsup_args(req, &input, &out, kind)?
+    let made = Shown::at(dir.clone());
+    if !made.ready() {
+        let input = |dir: &Path| {
+            let input = dir.join("one.sup");
+            std::fs::write(&input, &one).map_err(|e| e.to_string())?;
+            Ok(input)
         };
-        let log = run(tools, &cfg, &req.engine, &args, &|_, _| {}, cancel)?;
-        if req.engine == "seconv" {
-            seconv_settle(kind, &out)?;
-        }
-        let warns: Vec<String> = log
-            .iter()
-            .map(|l| l.trim())
-            .filter(|l| l.starts_with("WARNING"))
-            .map(|l| l.trim_start_matches("WARNING:").trim().to_string())
-            .collect();
-        let _ = std::fs::write(&log_file, warns.join("\n"));
-        let back: Vec<OsString> = vec![
-            "--resolution".into(),
-            "keep".into(),
-            "--palette-mode".into(),
-            "keep".into(),
-            "--no-export-palette".into(),
-            "--output".into(),
-            xml.clone().into(),
-            out.into(),
-        ];
-        run(tools, &cfg, "bdsup", &back, &|_, _| {}, cancel)?;
-        std::fs::write(dir.join(".ok"), b"").map_err(|e| e.to_string())?;
-        // เก็บภาพตัวอย่างทีละภาพไว้ 60 ภาพล่าสุด กดย้อนกลับไปภาพเดิมได้ทันที
-        let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| {
-                e.file_name().to_string_lossy().starts_with("imgconv-one-") && e.path() != dir
-            })
-            .map(|e| {
-                (
-                    e.metadata()
-                        .and_then(|m| m.modified())
-                        .unwrap_or(std::time::UNIX_EPOCH),
-                    e.path(),
-                )
-            })
-            .collect();
-        v.sort_by_key(|x| std::cmp::Reverse(x.0));
-        for (_, p) in v.into_iter().skip(59) {
-            let _ = std::fs::remove_dir_all(p);
-        }
+        made.make((tools, work), req, kind, input, cancel)?;
+        // กดย้อนกลับไปภาพเดิมได้ทันที
+        keep_latest(work, "imgconv-one-", &dir, 60);
     }
-    let s = std::fs::read_to_string(&xml).map_err(|_| "ทำภาพตัวอย่างไม่ได้")?;
-    let ((w, h), evs) = parse_bdn(&s);
+    let ((w, h), evs) = made.events()?;
     let Some(ev) = evs.iter().min_by_key(|e| (e.start - want).abs()) else {
         return Ok(Some(ImgPreview {
             w,
@@ -228,38 +173,7 @@ fn preview_one(
             ..Default::default()
         }));
     };
-    let mut graphics = vec![];
-    for (f, x, y, gw, gh) in &ev.graphics {
-        let b =
-            std::fs::read(dir.join("bdn").join(f)).map_err(|e| format!("อ่านภาพตัวอย่างไม่ได้ {e}"))?;
-        graphics.push(PrevGraphic {
-            png: format!(
-                "data:image/png;base64,{}",
-                crate::audio::audiograph::b64(&b)
-            ),
-            x: *x,
-            y: *y,
-            w: *gw,
-            h: *gh,
-        });
-    }
-    let warnings = std::fs::read_to_string(&log_file)
-        .unwrap_or_default()
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(str::to_string)
-        .collect();
-    Ok(Some(ImgPreview {
-        total,
-        index: i,
-        w,
-        h,
-        start: ev.start,
-        end: ev.end,
-        forced: ev.forced,
-        graphics,
-        warnings,
-    }))
+    made.answer((w, h), ev, (i, total)).map(Some)
 }
 
 /// ภาพตัวอย่างของผลที่จะได้ ภาพที่ index · แปลงทั้งไฟล์ด้วยตัวเลือกเดียวกับตอนแปลงจริงลงโฟลเดอร์ชั่วคราว แล้วให้ BDSup2Sub++ แปลงผลนั้นต่อเป็น BDN XML กับ PNG
@@ -302,117 +216,23 @@ pub(crate) fn preview_full(
         let mut r = req.clone();
         r.target = format!("x.{kind}");
         let s = format!("{r:?}|{}", source_key(req));
-        let mut h: u64 = 0xcbf29ce484222325;
-        for b in s.bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        format!("{h:016x}")
+        short_hash(&s)
     };
     let dir = work.join(format!("imgconv-prev-{key}"));
-    let xml = dir.join("bdn").join("prev.xml");
-    let log_file = dir.join("warnings.txt");
-    if !dir.join(".ok").exists() {
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("bdn")).map_err(|e| e.to_string())?;
+    let made = Shown::at(dir.clone());
+    if !made.ready() {
         let (input, _in_dir) = input_file(tools, work, req, cancel)?;
-        let cfg = work.join("bdsup2sub-cfg");
-        let _ = std::fs::create_dir_all(&cfg);
-        let out = dir.join(format!("t.{kind}"));
-        let args = if req.engine == "seconv" {
-            seconv_args(req, &input, &out, kind)
-        } else {
-            bdsup_args(req, &input, &out, kind)?
-        };
-        let log = run(tools, &cfg, &req.engine, &args, &|_, _| {}, cancel)?;
-        if req.engine == "seconv" {
-            seconv_settle(kind, &out)?;
-        }
-        if req.align_base {
-            baseline::align(kind, &out)?;
-        }
-        let warns: Vec<String> = log
-            .iter()
-            .map(|l| l.trim())
-            .filter(|l| l.starts_with("WARNING"))
-            .map(|l| l.trim_start_matches("WARNING:").trim().to_string())
-            .collect();
-        let _ = std::fs::write(&log_file, warns.join("\n"));
-        let back: Vec<OsString> = vec![
-            "--resolution".into(),
-            "keep".into(),
-            "--palette-mode".into(),
-            "keep".into(),
-            "--no-export-palette".into(),
-            "--output".into(),
-            xml.clone().into(),
-            out.into(),
-        ];
-        run(tools, &cfg, "bdsup", &back, &|_, _| {}, cancel)?;
-        std::fs::write(dir.join(".ok"), b"").map_err(|e| e.to_string())?;
-        // เก็บผลภาพตัวอย่างไว้ 3 ชุดล่าสุด
-        let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| {
-                e.file_name().to_string_lossy().starts_with("imgconv-prev-") && e.path() != dir
-            })
-            .map(|e| {
-                (
-                    e.metadata()
-                        .and_then(|m| m.modified())
-                        .unwrap_or(std::time::UNIX_EPOCH),
-                    e.path(),
-                )
-            })
-            .collect();
-        v.sort_by_key(|x| std::cmp::Reverse(x.0));
-        for (_, p) in v.into_iter().skip(2) {
-            let _ = std::fs::remove_dir_all(p);
-        }
+        made.make((tools, work), req, kind, |_| Ok(input), cancel)?;
+        keep_latest(work, "imgconv-prev-", &dir, 3);
     }
-    let s = std::fs::read_to_string(&xml).map_err(|_| "ทำภาพตัวอย่างไม่ได้")?;
-    let ((w, h), evs) = parse_bdn(&s);
-    if evs.is_empty() {
+    let ((w, h), evs) = made.events()?;
+    let i = index.min(evs.len().saturating_sub(1));
+    let Some(ev) = evs.get(i) else {
         return Ok(ImgPreview {
             w,
             h,
             ..Default::default()
         });
-    }
-    let i = index.min(evs.len() - 1);
-    let ev = &evs[i];
-    let mut graphics = vec![];
-    for (f, x, y, gw, gh) in &ev.graphics {
-        let b =
-            std::fs::read(dir.join("bdn").join(f)).map_err(|e| format!("อ่านภาพตัวอย่างไม่ได้ {e}"))?;
-        graphics.push(PrevGraphic {
-            png: format!(
-                "data:image/png;base64,{}",
-                crate::audio::audiograph::b64(&b)
-            ),
-            x: *x,
-            y: *y,
-            w: *gw,
-            h: *gh,
-        });
-    }
-    let warnings = std::fs::read_to_string(&log_file)
-        .unwrap_or_default()
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(str::to_string)
-        .collect();
-    Ok(ImgPreview {
-        total: evs.len(),
-        index: i,
-        w,
-        h,
-        start: ev.start,
-        end: ev.end,
-        forced: ev.forced,
-        graphics,
-        warnings,
-    })
+    };
+    made.answer((w, h), ev, (i, evs.len()))
 }

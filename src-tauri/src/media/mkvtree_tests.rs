@@ -153,3 +153,37 @@ fn unknown_sizes() {
     );
     let _ = std::fs::remove_file(&d);
 }
+
+/// ไฟล์เพี้ยนกลางทางต้องบอกว่าอ่านต่อไม่ได้ ไม่หยุดเงียบ · เลขยาวเกิน 8 ไบต์ไม่ล้ม (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 73 74)
+#[test]
+fn a_torn_file_says_where_it_stops() {
+    let dir = crate::app::testkit::TempDir::new("mkvtree-torn");
+    let film = dir.path().join("a.mkv");
+    let head: Vec<u8> = vec![0x1A, 0x45, 0xDF, 0xA3, 0x84, 0x42, 0x82, 0x81, b'x'];
+    // Segment มี Info ที่ DateUTC ยาวผิดเป็น 9 ไบต์ ตามด้วยไบต์ที่ไม่ใช่ชั้นไหนเลย
+    let date = [&[0x44, 0x61, 0x89][..], &[1; 9]].concat();
+    let info = [
+        &[0x15, 0x49, 0xA9, 0x66, 0x80 | date.len() as u8][..],
+        &date,
+    ]
+    .concat();
+    let whole = [&info[..], &[0; 20]].concat();
+    let seg = [
+        &[0x18, 0x53, 0x80, 0x67, 0x80 | whole.len() as u8][..],
+        &whole,
+    ]
+    .concat();
+    std::fs::write(&film, [&head[..], &seg].concat()).unwrap();
+    let root = tree(&film).unwrap();
+    assert_eq!(
+        find(&root, "DateUTC").and_then(|n| n.value.as_deref()),
+        Some("9 ไบต์")
+    );
+    let end = root.kids.last().unwrap();
+    assert_eq!(
+        (end.name.as_str(), end.pos),
+        ("อ่านต่อไม่ได้", (head.len() + 5 + info.len()) as u64)
+    );
+    std::fs::write(&film, &head).unwrap();
+    assert!(find(&tree(&film).unwrap(), "อ่านต่อไม่ได้").is_none());
+}

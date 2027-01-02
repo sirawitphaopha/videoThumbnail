@@ -7,17 +7,9 @@
 //! ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวแบ่งบรรทัดตามแถวใส (SplitToLines) อยู่ใน ocrprep::split_lines_se
 
-use crate::ocr::nocr::{Bmp, Piece, copy_rect};
+use crate::ocr::nocr::{Bmp, Piece, alpha_or_clear as a, copy_rect};
 use image::{Rgba, RgbaImage};
 
-#[inline]
-fn a(b: &Bmp, x: i32, y: i32) -> u8 {
-    if x < 0 || y < 0 || x >= b.width() as i32 || y >= b.height() as i32 {
-        0
-    } else {
-        b.get_pixel(x as u32, y as u32)[3]
-    }
-}
 fn clear_px(b: &mut Bmp, x: i32, y: i32) {
     if x >= 0 && y >= 0 && x < b.width() as i32 && y < b.height() as i32 {
         b.put_pixel(x as u32, y as u32, Rgba([0, 0, 0, 0]));

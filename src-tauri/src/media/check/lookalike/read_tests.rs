@@ -94,3 +94,22 @@ fn short_films_are_read_almost_whole() {
     let [from, long] = window(100.0);
     assert!(from + long <= 100.0 && long >= 80.0);
 }
+
+/// โปรแกรมอื่นจับไฟล์อยู่ไม่ใช่ไฟล์เสีย · ไฟล์ที่ทุกเฟรมเป็นคีย์เฟรมได้ไม่เกินวินาทีละภาพ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 78 79)
+#[test]
+fn a_busy_file_is_tried_again_and_all_key_frames_stay_small() {
+    let dir = TempDir::new("lookalike-busy");
+    let path = dir.path().join("ทุกเฟรม.mkv");
+    ffmpeg(
+        "-f lavfi -i testsrc=s=192x108:r=24:d=30 -c:v mjpeg -q:v 5",
+        &[],
+        &path,
+    );
+    let got = frames(&tools(), &path, [0.0, 30.0], true).unwrap();
+    assert!((28..=31).contains(&got.len()), "{}", got.len());
+    assert!(got.windows(2).all(|w| w[1].0 - w[0].0 >= 0.99));
+    let grip = crate::app::testkit::hold_shut(&path);
+    let why = read(&tools(), &path, 30.0).unwrap_err();
+    drop(grip);
+    assert!(why.again, "{}", why.why);
+}

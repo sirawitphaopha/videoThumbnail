@@ -108,22 +108,6 @@ pub(super) fn with_thai(fonts: &[String]) -> (Vec<String>, Vec<String>) {
     })
 }
 
-/// ขนาดฟอนต์จากข้อความ "30, 40" · 10 ถึง 200 ไม่ซ้ำ · ตาม ParseFontSizes
-/// หน้าต่างฝึกจากฟอนต์ (OcrTrainDialog.tsx) แยกขนาดด้วยกติกาเดียวกันแล้วส่งเป็นตัวเลข ตัวนี้เหลือไว้เป็นต้นแบบให้เทสเทียบ จึงสร้างเฉพาะตอนเทส (ตัวจริงเตือนว่าไม่ถูกเรียก)
-#[cfg(test)]
-pub fn parse_sizes(s: &str) -> Vec<f32> {
-    let mut v: Vec<f32> = vec![];
-    for t in s.split([',', ';', ' ']) {
-        if let Ok(x) = t.trim().parse::<f32>()
-            && (10.0..=200.0).contains(&x)
-            && !v.contains(&x)
-        {
-            v.push(x);
-        }
-    }
-    v
-}
-
 /// ฝึกฐานจากฟอนต์ในเครื่อง ทุกขนาดที่ตั้ง แล้วบันทึกฐาน (หยุดกลางทางบันทึกเท่าที่ได้ แบบ Subtitle Edit) · ตาม StartOrAbortTraining
 pub fn train(d: &Dirs, r: &TrainReq, tick: &dyn Fn(&TrainTick)) -> Result<TrainDone, String> {
     if !matches!(r.kind.as_str(), "nocr" | "own") {

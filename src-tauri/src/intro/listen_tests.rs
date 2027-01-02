@@ -221,3 +221,21 @@ fn chapter_names_win_and_lookalikes_do_not() {
     let long = chapters(&[(0.0, "Opening"), (240.0, "Part A")]);
     assert_eq!(from_chapters(&long, 1420.0), [None, None], "ยาวกว่าเพลง");
 }
+
+/// ภาพเริ่มช้ากว่าเสียงครึ่งวินาที ภาพตัดใกล้ต้นไฟล์ต้องได้เวลาในไฟล์จริง (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 92)
+#[test]
+fn a_late_picture_does_not_shift_the_cut() {
+    let dir = TempDir::new("intro-late-picture");
+    for name in ["late.ts", "late.mkv"] {
+        let film = dir.path().join(name);
+        ffmpeg(
+            "-f lavfi -i sine=d=6 -itsoffset 0.5 -f lavfi -i color=red:s=64x64:r=24:d=5,drawbox=c=white:t=fill:enable='gte(n\\,12)' -map 1:v -map 0:a -c:v libx264 -preset ultrafast -c:a aac",
+            &[],
+            &film,
+        );
+        // ภาพเริ่มที่ 0.5 ตัดที่เฟรม 12 คือครึ่งวินาทีต่อมา
+        let cut = head_of(&tools(), &film, PATIENCE).unwrap().start + 1.0;
+        let near = snap(&tools(), &film, cut + 0.2);
+        assert!((near - cut).abs() < 0.05, "{name} ภาพตัดที่ {cut} ได้ {near}");
+    }
+}

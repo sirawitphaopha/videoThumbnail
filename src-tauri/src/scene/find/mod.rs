@@ -46,12 +46,15 @@ struct Live {
 
 impl World for Live {
     fn films(&self) -> Vec<Film> {
+        let set = self
+            .app
+            .state::<SettingsStore>()
+            .current
+            .lock_or_recover()
+            .clone();
         let library = self.app.state::<Arc<LibraryStore>>();
-        let movies = library.movies.lock_peek().clone();
-        let settings = self.app.state::<SettingsStore>();
-        let films = Films::of(&movies, &[], &settings.current.lock_or_recover());
-        let film = |m: &crate::app::library::Movie| films.of_file(Some(&m.id), &m.path).cloned();
-        movies.iter().filter_map(film).collect()
+        // ไม่คัดลอกคลังทั้งก้อน เรียกทุกครั้งที่ค้นและทุกเรื่องที่อ่าน (BUGS ข้อ 1534)
+        Films::of(&library.movies.lock_peek(), &set).shelf()
     }
 
     fn read(&self, film: &Path, print: &Print) -> Result<Told, String> {

@@ -179,8 +179,14 @@ impl Camera<'_> {
         let (status, out, log) = self.wait(args)?;
         let log = String::from_utf8_lossy(&log);
         let pictures = split_jpegs(&out).into_iter().map(<[u8]>::to_vec);
-        let shots = times_of(&log).zip(pictures);
-        let shots: Vec<Shot> = shots.map(|(at, jpg)| Shot { at: at - zero, jpg }).collect();
+        let timed = times_of(&log).zip(pictures);
+        let shot = |(at, jpg): (Option<f64>, _)| {
+            Some(Shot {
+                at: at? - zero,
+                jpg,
+            })
+        };
+        let shots: Vec<Shot> = timed.filter_map(shot).collect();
         if shots.is_empty() && !tool_succeeded("ffmpeg", &status) {
             let why = explain_fail("ffmpeg", &tool_lines(&log), Some(&status));
             return Err(Miss::Broken(why.line()));
@@ -233,11 +239,16 @@ pub fn drain(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<Ve
     })
 }
 
-/// เวลาของทุกเฟรมที่ผ่านตัวกรอง showinfo
-fn times_of(log: &str) -> impl Iterator<Item = f64> + '_ {
+/// เวลาของทุกเฟรมที่ผ่านตัวกรอง showinfo หนึ่งค่าต่อหนึ่งภาพ · เฟรมที่ไฟล์ไม่บอกเวลาได้ None
+/// เดิมข้ามเฟรมนั้นไป ภาพที่เหลือทั้งหมดได้เวลาของเฟรมถัดไป (BUGS ข้อ 1534)
+pub(crate) fn times_of(log: &str) -> impl Iterator<Item = Option<f64>> + '_ {
     log.lines().filter_map(|line| {
         let (_, rest) = line.split_once(" pts_time:")?;
-        rest.split_whitespace().next()?.parse().ok()
+        let at = rest
+            .split_whitespace()
+            .next()
+            .and_then(|t| t.parse::<f64>().ok());
+        Some(at.filter(|t| t.is_finite()))
     })
 }
 

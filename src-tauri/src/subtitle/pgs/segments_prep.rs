@@ -61,7 +61,6 @@ pub fn mangle601(c: [u8; 3]) -> [u8; 3] {
     rgb_of(y, cr, cb, true)
 }
 
-/// ซับบอกตารางสีเป็น TV.601 ไหม · ไม่มีบรรทัด YCbCr Matrix นับเป็น TV.601 แบบ libass กับ mpv (ค่าเดิมของ VSFilter)
 /// PlayResY ของซับ ASS · ไม่มีใช้ 288 แบบ libass
 pub fn script_play_res_y(doc: &SubDoc) -> f64 {
     use crate::subtitle::subdoc::Item;

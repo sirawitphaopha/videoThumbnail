@@ -3,6 +3,8 @@
 //! ไม่ได้แปลจากโปรแกรมอื่น เป็นของที่ชั้นหนังเพิ่มเอง
 
 use serde::Serialize;
+
+use crate::ocr::ocrfix::remove_tags;
 use std::collections::HashMap;
 
 /// เหตุที่บรรทัดนี้น่าสงสัย
@@ -31,20 +33,6 @@ pub enum Reason {
 /// ACCA ภาพผิด 9 ภาพได้ 0.977 ถึง 0.9999 · ซับไทยภาพผิด 6 ภาพได้ 0.878 ถึง 0.994 ภาพถูก 11 ภาพได้ 0.898 ถึง 0.994
 /// เกณฑ์จึงเป็นตาข่ายชั้นสุดท้ายสำหรับภาพที่ต่ำผิดปกติเท่านั้น (ACCA ต่ำกว่าเกณฑ์ 1 ภาพ ไทย 2 ภาพ) ตัวจับหลักคือตัวช่วยอ่านไม่ตรงกับคำที่ไม่รู้จัก
 pub const CONF_MIN: f32 = 0.90;
-
-fn remove_tags(s: &str) -> String {
-    let mut out = String::new();
-    let mut tag = false;
-    for c in s.chars() {
-        match c {
-            '<' => tag = true,
-            '>' if tag => tag = false,
-            _ if !tag => out.push(c),
-            _ => {}
-        }
-    }
-    out
-}
 
 /// ข้อความสำหรับเทียบ ไม่นับแท็ก ช่องว่าง (ไทยไม่เว้นวรรคระหว่างคำ ตัวอ่านเว้นไม่เท่ากัน) และรูปเครื่องหมายคำพูด
 pub fn norm(s: &str) -> String {

@@ -7,12 +7,15 @@ use std::time::Duration;
 use super::looks::kinds;
 use super::looks::{H, Look, PIXELS, W, looks_of};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, torn};
+use crate::scene::shots::times_of;
 
 /// พ้นโลโก้ค่ายกับคำเตือนหน้าแผ่น วินาที
 const FROM: f64 = 180.0;
 const LONG: f64 = 240.0;
 /// ภาพห่างกันเกินนี้เทียบไม่ได้
 const SPARSE: f64 = 8.0;
+/// คีย์เฟรมที่ถี่กว่านี้ข้ามไป วินาที
+const APART: f64 = 1.0;
 /// เฟรมจากไฟล์ที่ถอดทุกเฟรม
 const EVERY: f64 = 2.0;
 /// ไฟล์ปกติไม่กี่วินาที ฮาร์ดดิสก์ที่กำลังหมุนขึ้นหรือไฟล์ 4K ช้ากว่านั้นมาก
@@ -77,7 +80,8 @@ fn frames(
     args.extend(["-ss", &at, "-t", &span, "-i"].iter().map(Into::into));
     args.push(film.into());
     let every = if keys {
-        String::new()
+        // ไฟล์ที่ทุกเฟรมเป็นคีย์เฟรม (MJPEG DV ProRes) ไม่งั้นได้เป็นหมื่นภาพ กินแรมหลายร้อย MB (BUGS ข้อ 1534)
+        format!("select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,{APART})',")
     } else {
         format!("fps=1/{EVERY},")
     };
@@ -104,16 +108,15 @@ fn frames(
     if !tool_succeeded("ffmpeg", &out.status) && out.stdout.is_empty() {
         return Err(Unread {
             why: output_fail("ffmpeg", &out, true),
-            again: !film.is_file(),
+            // กำลังคัดลอกเข้าคลังอยู่ก็เปิดไม่ได้ ไม่ใช่ไฟล์เสีย (BUGS ข้อ 1534)
+            again: said.contains("Permission denied") || std::fs::File::open(film).is_err(),
         });
     }
-    let times = said.lines().filter_map(|l| {
-        let t = l.split("pts_time:").nth(1)?.split_whitespace().next()?;
-        t.parse::<f64>().ok()
-    });
     let pictures = out.stdout.as_chunks::<PIXELS>().0.iter();
-    let pictures = pictures.map(|p| p.to_vec());
-    Ok(times.map(|t| from + t).zip(pictures).collect())
+    let timed = times_of(&said).zip(pictures);
+    Ok(timed
+        .filter_map(|(at, picture)| Some((from + at?, picture.to_vec())))
+        .collect())
 }
 
 #[cfg(test)]

@@ -24,7 +24,7 @@ fn parked(id: &str, path: &str) -> Movie {
 }
 
 fn films(movies: &[Movie], parked: &[Movie]) -> Films {
-    Films::of(movies, parked, &Settings::default())
+    Films::of(movies, &Settings::default()).with_gone(parked)
 }
 
 /// ฉากของไฟล์ขนาด 500
@@ -195,7 +195,7 @@ fn libraries() -> Settings {
 #[test]
 fn each_film_is_on_the_same_side_as_on_the_shelf() {
     let set = libraries();
-    let side = |m: &Movie| Films::of(std::slice::from_ref(m), &[], &set).list[0].adult;
+    let side = |m: &Movie| Films::of(std::slice::from_ref(m), &set).list[0].adult;
     for (id, path, adult) in [
         ("1", "D:\\หนัง\\a.mkv", false),
         ("2", "d:\\หนัง\\ผู้ใหญ่\\a.mkv", true),
@@ -225,7 +225,7 @@ fn an_adult_scene_stays_adult_when_its_film_leaves_the_shelf() {
     follow(&mut s, &homes[0]);
     assert!(s.adult);
     // ไฟล์ในโฟลเดอร์ผู้ใหญ่ที่ยังไม่ได้อ่านโฟลเดอร์
-    let fresh = Films::of(&[], &[], &libraries()).with_guest("D:\\หนัง\\ผู้ใหญ่\\b.mkv", 1);
+    let fresh = Films::of(&[], &libraries()).with_guest("D:\\หนัง\\ผู้ใหญ่\\b.mkv", 1);
     assert!(fresh.at("D:\\หนัง\\ผู้ใหญ่\\b.mkv").unwrap().adult);
 }
 
@@ -268,7 +268,7 @@ fn a_reused_file_number_is_not_the_same_film() {
         duration: 60.0,
     };
     let home = |now: Movie| {
-        let films = Films::of(&[now], &[], &Settings::default());
+        let films = Films::of(&[now], &Settings::default());
         films.find(&[Sought { ..old }], &gone)[0].film.is_some()
     };
     assert!(!home(movie("E:\\หนัง\\ใหม่.mkv", 20)));

@@ -193,13 +193,7 @@ pub fn extract_pair(
         }
         Ok(())
     };
-    let is_mkv = matches!(
-        file.extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .as_deref(),
-        Some("mkv" | "mks" | "mka" | "mk3d" | "webm")
-    );
-    if is_mkv && mkv_tid(file, ff) {
+    if crate::subtitle::subs::is_mkv(file) && mkv_tid(file, ff) {
         mkvx(file, ff, on)?;
         return Ok((idx, sub));
     }

@@ -174,6 +174,12 @@ fn split_cid_and_same_code() {
     assert!(!same_code("fway00015", "FWAY-105"));
     assert!(!same_code("snos00024", "SNOS-240"));
     assert!(!same_code("SSIS-001", "SSNI-001"));
+    // Z กับ E เป็นส่วนของรหัส ตัวท้ายอื่นคือแผ่นหรือป้าย (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 72)
+    assert!(!same_code("IBW-123Z", "IBW-123"));
+    assert!(!same_code("ibw00123", "IBW-123Z"));
+    assert!(same_code("ibw00123z", "IBW-123Z"));
+    assert!(same_code("h_286ibw00123ze", "IBW-123ZE"));
+    assert!(same_code("ssis00001a", "SSIS-001"));
 }
 
 /// ชื่อไฟล์แบบที่ตัวแกะของ Javinizer (Convert-JVTitle.ps1) รับได้ แต่ของเราเคยแกะไม่ออก (BUGS ข้อ 471.4)

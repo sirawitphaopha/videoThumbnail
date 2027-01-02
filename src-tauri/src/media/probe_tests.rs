@@ -121,3 +121,28 @@ fn cover_fail_does_not_blame_the_movie() {
         "ย่อปกไม่ได้ เปิดไฟล์ปลายทางเพื่อเขียนไม่ได้"
     );
 }
+
+/// ป้ายช่องเสียงมาจากที่ไฟล์บอก ไม่บอกค่อยเดา · Dolby Vision ที่ไม่เขียน color_transfer ยังได้ป้าย HDR (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 75)
+#[test]
+fn labels_say_what_the_file_says() {
+    for (named, count, want) in [
+        ("3.0", 3, "3.0"),
+        ("5.1(side)", 6, "5.1"),
+        ("6.0", 6, "6.0"),
+        ("quad(side)", 4, "4.0"),
+        ("stereo", 2, "2.0"),
+        ("", 3, "2.1"),
+        ("3 channels (FL+FR+BC)", 3, "2.1"),
+        ("", 5, "5 ช่อง"),
+    ] {
+        assert_eq!(layout(named, count), want, "{named} {count}");
+    }
+    let j = serde_json::json!({ "format": {}, "streams": [
+        { "codec_type": "video", "codec_name": "hevc", "width": 3840, "height": 2160,
+          "side_data_list": [{ "side_data_type": "DOVI configuration record", "dv_profile": 5 }] },
+        { "codec_type": "audio", "codec_name": "flac", "channels": 3, "channel_layout": "3.0" }
+    ] });
+    let p = parse(&j);
+    assert_eq!(p.video_short.as_deref(), Some("HEVC 2160p HDR"));
+    assert_eq!(p.audio[0].layout.as_deref(), Some("3.0"));
+}

@@ -227,7 +227,7 @@ pub async fn imgsub_preview(
     index: usize,
 ) -> Result<ImgPreview, String> {
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     let my = PREVIEW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     tauri::async_runtime::spawn_blocking(move || {
         preview(&tools, &work, &req, index, &|| {
@@ -248,7 +248,7 @@ struct Progress {
 pub async fn imgsub_convert(app: AppHandle, req: ImgReq) -> Result<ImgOut, String> {
     STOP.store(false, Ordering::SeqCst);
     let tools = tools_dir(&app)?;
-    let work = crate::subtitle::subshot::work_dir(&app)?;
+    let work = crate::subtitle::subs::work_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let r = convert(
             &tools,
@@ -294,6 +294,9 @@ pub fn imgsub_tools(app: AppHandle) -> Result<ImgTools, String> {
 mod preview;
 pub use preview::*;
 /// ภาพตัวอย่างจากไฟล์ .sup (แยกไฟล์ BUGS ข้อ 977.6)
+mod preview_kept;
+use preview_kept::*;
+
 mod preview_sup;
 pub(crate) use preview_sup::*;
 

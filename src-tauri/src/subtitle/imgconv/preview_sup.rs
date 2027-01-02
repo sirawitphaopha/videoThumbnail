@@ -63,12 +63,7 @@ pub(super) fn sup_shows(work: &Path, src: &Path, data: &[u8]) -> Vec<(f64, Optio
         meta.as_ref().map(std::fs::Metadata::len),
         meta.and_then(|m| m.modified().ok())
     );
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in stamp.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    let keep = work.join(format!("imgconv-shows-{h:016x}.txt"));
+    let keep = work.join(format!("imgconv-shows-{}.txt", short_hash(&stamp)));
     if let Ok(s) = std::fs::read_to_string(&keep) {
         return s
             .lines()
@@ -125,12 +120,7 @@ pub(super) fn sup_source(
         meta.len(),
         meta.modified().ok()
     );
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in stamp.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    let keep = work.join(format!("imgconv-src-{h:016x}.sup"));
+    let keep = work.join(format!("imgconv-src-{}.sup", short_hash(&stamp)));
     // ปรับตัวเลือกระหว่างดึงครั้งแรก คำขอใหม่รอผลของงานแรก ไม่อ่านหนังซ้อนกัน (BUGS ข้อ 1526)
     let Some(_turn) = crate::app::turn::take(&keep.to_string_lossy(), cancel) else {
         return Err("stopped".into());
@@ -142,24 +132,7 @@ pub(super) fn sup_source(
     let (input, _tmp) = input_file(tools, work, req, &|| false)?;
     keep_copy(&input, &keep)?;
     // เก็บไว้ 3 แทร็กล่าสุด
-    let mut v: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(work)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with("imgconv-src-") && e.path() != keep)
-        .map(|e| {
-            (
-                e.metadata()
-                    .and_then(|m| m.modified())
-                    .unwrap_or(std::time::UNIX_EPOCH),
-                e.path(),
-            )
-        })
-        .collect();
-    v.sort_by_key(|x| std::cmp::Reverse(x.0));
-    for (_, p) in v.into_iter().skip(2) {
-        let _ = std::fs::remove_file(p);
-    }
+    keep_latest(work, "imgconv-src-", &keep, 3);
     Ok(keep)
 }
 

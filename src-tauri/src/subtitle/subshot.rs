@@ -16,16 +16,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::tools::{run_tool_timeout, tool_succeeded, tools_dir};
 use crate::subtitle::subdoc::SubDoc;
-
-pub(crate) fn work_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let d = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("tmp");
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    Ok(d)
-}
+use crate::subtitle::subs::work_dir;
 
 /// ที่อยู่ไฟล์ในคำสั่งตัวกรองของ ffmpeg ซึ่งถอดสองชั้น ชั้นคำสั่งตัวกรอง (เครื่องหมายคำพูดเดี่ยว) กับชั้นค่าของตัวเลือก (\: แทน :)
 /// ใช้ / แทน \ · เครื่องหมาย ' ในที่อยู่ ปิดคำพูดแล้วใส่ \' ข้างนอก แล้วเปิดคำพูดใหม่
@@ -173,8 +164,6 @@ fn png_rgba(px: Vec<u8>, w: u32, h: u32) -> Result<Vec<u8>, String> {
     Ok(v.into_inner())
 }
 
-/// ภาพเฉพาะซับที่วางทับภาพหนังบนจอ · ได้ PNG เป็น data URL
-/// t เวลาของซับ ms (เวลาของเฟรมลบดีเลย์ของซับ) · w h ขนาดที่วาด (ขนาดภาพบนจอ) · ow oh ขนาดจริงของภาพหนัง
 /// คำขอภาพซับทับภาพของ sub_overlay · รวมค่าของคำขอเป็นก้อนเดียว หน้าจอส่ง { req: {...} } (clippy too_many_arguments BUGS ข้อ 500.5)
 #[derive(Deserialize)]
 pub struct OverlayReq {
@@ -187,6 +176,8 @@ pub struct OverlayReq {
     pub movie: Option<String>,
 }
 
+/// ภาพเฉพาะซับที่วางทับภาพหนังบนจอ · ได้ PNG เป็น data URL
+/// t เวลาของซับ ms (เวลาของเฟรมลบดีเลย์ของซับ) · w h ขนาดที่วาด (ขนาดภาพบนจอ) · ow oh ขนาดจริงของภาพหนัง
 #[tauri::command]
 pub async fn sub_overlay(app: AppHandle, req: OverlayReq) -> Result<String, String> {
     let OverlayReq {

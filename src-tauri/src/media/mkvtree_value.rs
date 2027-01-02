@@ -83,7 +83,8 @@ pub(super) fn value_of(r: &mut Reader, name: &str, t: T, size: u64) -> Option<St
             _ => format!("{} ไบต์", n_text(size)),
         });
     }
-    if size > 4096 {
+    // ตัวเลขกับวันที่ยาวไม่เกิน 8 ไบต์ตามมาตรฐาน ยาวกว่านั้นคือไฟล์เพี้ยน คิดค่าไม่ได้ (BUGS ข้อ 1534)
+    if size > 4096 || size > 8 && !matches!(t, S) {
         return Some(format!("{} ไบต์", n_text(size)));
     }
     let b = r.bytes(size)?;

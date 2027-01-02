@@ -376,3 +376,15 @@ fn each_slot_keeps_its_loudest() {
     );
     assert_eq!(fine, [1.0; 50]);
 }
+
+/// ตัวถอดล้มทั้งที่ได้เสียงมาบ้าง ไม่ใช่ทั้งเรื่อง (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 84)
+#[test]
+fn a_decoder_that_fell_has_not_heard_it_all() {
+    assert_eq!(Heard::of(true, true), Some(Heard::All));
+    assert_eq!(Heard::of(false, true), Some(Heard::All), "หนังไม่มีเสียง");
+    assert_eq!(Heard::of(true, false), Some(Heard::Part));
+    assert_eq!(Heard::of(false, false), None);
+    let src = include_str!("wave.rs").replace('\r', "");
+    let kept = src.split("Ok(Heard::Part) =>").nth(1).unwrap();
+    assert!(!kept[..kept.find("};").unwrap()].contains("self.save("));
+}

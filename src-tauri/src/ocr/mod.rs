@@ -4,6 +4,7 @@
 
 pub mod binocr;
 mod dbseen;
+mod fetch_file;
 pub mod nocr;
 pub mod nocr_lines;
 pub mod nocr_split;
@@ -28,6 +29,14 @@ pub mod suspect;
 pub mod tesseract;
 pub mod thaiseg;
 pub mod userdict;
+
+/// จำนวนเธรดของตัวอ่านหนึ่งตัว PaddleOCR กับ Tesseract ใช้เท่ากัน ครึ่งหนึ่งของเครื่องแบบ dev.ps1 ไม่เกิน 4
+fn reader_threads() -> usize {
+    std::thread::available_parallelism()
+        .map_or(4, std::num::NonZero::get)
+        .div_ceil(2)
+        .clamp(1, 4)
+}
 
 /// ข้อความของตัวหนึ่งในไฟล์ฐาน เก็บความยาวหนึ่งไบต์ · ยาวเกิน 255 ไบต์ตัดที่ขอบอักษร ไม่ผ่ากลางตัวไทย
 /// ใช้ทั้งฐาน nOCR และ Binary OCR (ผู้ช่วยตรวจทาน R12 · BUGS ข้อ 1534)

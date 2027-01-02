@@ -87,7 +87,9 @@ impl Folder {
     pub fn open(dir: &Path) -> Option<Self> {
         let file = |entry: std::fs::DirEntry| {
             let facts = entry.metadata().ok().filter(std::fs::Metadata::is_file)?;
-            let changed = facts.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+            // ไฟล์ที่เวลาเพี้ยนเป็นปี 1601 ยังค้นได้ ขนาดยังใช้เทียบได้ (BUGS ข้อ 1534)
+            let changed = facts.modified().ok()?.duration_since(UNIX_EPOCH);
+            let changed = changed.unwrap_or_default();
             let stamp = Stamp {
                 size: facts.len(),
                 changed: u64::try_from(changed.as_nanos()).unwrap_or_default(),

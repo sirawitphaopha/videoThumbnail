@@ -148,6 +148,7 @@ fn removed_scenes_come_back_whole() {
         here: false,
         known: None,
         unsure: vec!["D:\\x.mkv".into()],
+        flaw: None,
     };
     restore(&mut all, vec![back()]);
     assert_eq!(all[1], newer);
@@ -204,6 +205,7 @@ fn undoing_a_removal_remembers_the_film() {
         known: Some("เลข".into()),
         here: false,
         unsure: vec![],
+        flaw: None,
     };
     let mut all = vec![];
     restore(&mut all, vec![back]);

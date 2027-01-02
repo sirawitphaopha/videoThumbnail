@@ -9,7 +9,7 @@
 //! ใน NOcrChar.cs ของ Subtitle Edit สัญญา MIT · Copyright (c) 2001-2026 Nikolaj Lynge Olsson and contributors · ประกาศสัญญาเต็มอยู่หัวไฟล์ vobsub.rs
 //! ตัวสุ่มเป็น xorshift ใส่เมล็ดได้ ผลซ้ำได้ในเทส (Subtitle Edit ใช้ Random.Shared)
 
-use crate::ocr::nocr::{Bmp, NChar, NLine, Pt};
+use crate::ocr::nocr::{Bmp, NChar, NLine, Pt, alpha};
 
 const FG: u8 = 150;
 
@@ -44,11 +44,6 @@ impl Rng {
         self.0 ^= self.0 >> 27;
         ((self.0.wrapping_mul(0x2545F4914F6CDD1D) >> 33) % n as u64) as i32
     }
-}
-
-#[inline]
-fn alpha(b: &Bmp, x: i32, y: i32) -> u8 {
-    b.get_pixel(x as u32, y as u32)[3]
 }
 
 /// สร้างเส้นให้ตัวอักษรตามวิธีที่เลือก · max เส้นหน้าและเส้นหลังอย่างละไม่เกินค่านี้โดยประมาณ · ตาม GenerateLineSegments

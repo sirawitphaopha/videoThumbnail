@@ -2,8 +2,8 @@
 //! แยกจาก media/check/scan.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R5 (BUGS ข้อ 977.5) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
 
-/// เวลาเริ่มของไฟล์ (format.start_time) · TS M2TS มักไม่เริ่มที่ศูนย์ · อ่านไม่ได้ได้ 0
-pub(crate) fn start_time(tools: &Path, path: &Path) -> f64 {
+/// เวลาเริ่มของไฟล์ (format.start_time) · TS M2TS มักไม่เริ่มที่ศูนย์ · ไฟล์ไม่บอกได้ 0 · ถามเครื่องมือไม่ได้ได้ None
+pub(crate) fn start_time(tools: &Path, path: &Path) -> Option<f64> {
     let args: Vec<OsString> = vec![
         "-v".into(),
         "error".into(),
@@ -13,16 +13,17 @@ pub(crate) fn start_time(tools: &Path, path: &Path) -> f64 {
         "default=nw=1:nk=1".into(),
         path.into(),
     ];
-    crate::app::tools::run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(30))
+    let asked =
+        crate::app::tools::run_tool_timeout(tools, "ffprobe", &args, Duration::from_secs(30));
+    let out = asked
         .ok()
-        .and_then(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .trim()
-                .parse::<f64>()
-                .ok()
-        })
-        .filter(|t| t.is_finite() && *t > 0.0)
-        .unwrap_or(0.0)
+        .filter(|o| crate::app::tools::tool_succeeded("ffprobe", &o.status))?;
+    let said = String::from_utf8_lossy(&out.stdout).trim().parse::<f64>();
+    Some(
+        said.ok()
+            .filter(|t| t.is_finite() && *t > 0.0)
+            .unwrap_or(0.0),
+    )
 }
 
 /// เวลาของ ffprobe (นับรวมเวลาเริ่มของไฟล์) เป็นเวลาที่นับจากต้นเรื่องแบบที่รอบแรกกับโปรแกรมเล่นใช้
@@ -105,11 +106,12 @@ fn deep_core(
         "และไฟล์ขาดท้าย"
     };
     let rough_spots = merge_hits(&rough.hits, MERGE_GAP);
-    let offset = if rough_spots.is_empty() {
+    // ทั้งจุดเสียจากตัวถอดและ CRC ของ Cluster ใช้ค่าเดียวกัน (BUGS ข้อ 1534)
+    let offset = start_time(tools, path).unwrap_or_else(|| {
+        let film = path.display().to_string();
+        crate::app::actlog::note("อ่านเวลาเริ่มของไฟล์ไม่ได้ นาทีที่เสียอาจคลาด", &film);
         0.0
-    } else {
-        start_time(tools, path)
-    };
+    });
     let mut hits = Vec::new();
     for (k, sp) in rough_spots.iter().enumerate() {
         if stop() {
@@ -176,7 +178,10 @@ fn deep_core(
     let crc_at: Vec<f64> = crc_bad
         .iter()
         .map(|c| {
-            c.2.unwrap_or_else(|| total.map_or(0.0, |d| c.1 as f64 / fsize as f64 * d))
+            c.2.map_or_else(
+                || total.map_or(0.0, |d| c.1 as f64 / fsize as f64 * d),
+                |t| rel_time(t, offset),
+            )
         })
         .collect();
     for t in &crc_at {

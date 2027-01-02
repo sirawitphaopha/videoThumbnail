@@ -188,3 +188,20 @@ fn the_film_is_only_read() {
     assert!(look() == before);
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
+
+/// เฟรมที่ไม่มีเวลาต้องนับที่ไว้ ภาพหลังจากนั้นไม่เลื่อน (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 89)
+#[test]
+fn a_frame_without_a_time_keeps_its_place() {
+    let line =
+        |t: &str| format!("[Parsed_showinfo_2 @ 0x1] n:   0 pts:  10 pts_time:{t} duration:1");
+    let log = [
+        &line("1.5"),
+        "อย่างอื่น",
+        &line("NOPTS"),
+        &line("nan"),
+        &line("2"),
+    ]
+    .join("\n");
+    let times: Vec<_> = times_of(&log).collect();
+    assert_eq!(times, [Some(1.5), None, None, Some(2.0)]);
+}

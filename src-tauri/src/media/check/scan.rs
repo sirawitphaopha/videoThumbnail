@@ -175,7 +175,7 @@ pub(crate) fn parse_frame(line: &str) -> (bool, Option<f64>, bool, usize) {
 }
 
 /// ตัวถอดรหัสเสียงที่ ffmpeg ใช้ · ชื่อในวงเล็บหน้าข้อความผิดพลาดตรงกับรายการนี้ = เสียที่เสียง
-const AUDIO_DECODERS: [&str; 22] = [
+const AUDIO_DECODERS: [&str; 34] = [
     "aac",
     "aac_fixed",
     "ac3",
@@ -198,6 +198,50 @@ const AUDIO_DECODERS: [&str; 22] = [
     "wmav2",
     "wmapro",
     "amrnb",
+    "wmav1",
+    "wmalossless",
+    "wavpack",
+    "tta",
+    "ape",
+    "tak",
+    "aac_latm",
+    "cook",
+    "atrac3",
+    "sipr",
+    "dolby_e",
+    "nellymoser",
+];
+
+/// ตัวถอดรหัสภาพ ดูจากต้นชื่อ รุ่นที่ใช้การ์ดจอต่อท้ายด้วยชื่ออื่น เช่น h264_cuvid
+const VIDEO_DECODERS: [&str; 28] = [
+    "h261",
+    "h263",
+    "h264",
+    "hevc",
+    "vvc",
+    "av1",
+    "libdav1d",
+    "libaom",
+    "vp6",
+    "vp7",
+    "vp8",
+    "vp9",
+    "libvpx",
+    "mpeg1",
+    "mpeg2",
+    "mpeg4",
+    "mpegvideo",
+    "msmpeg4",
+    "vc1",
+    "wmv",
+    "mjpeg",
+    "prores",
+    "dv",
+    "dnxhd",
+    "ffv1",
+    "theora",
+    "flv",
+    "rv",
 ];
 
 /// ข้อความผิดพลาดของ ffmpeg หนึ่งบรรทัด เสียที่ไหน · (ภาพ, เสียง) · None = ไม่ใช่ข้อความผิดพลาด (บรรทัดความคืบหน้า key=value)
@@ -237,9 +281,12 @@ pub(crate) fn error_kind(line: &str) -> Option<(bool, bool)> {
     if ctx.starts_with("in#") || name.contains(',') {
         return Some((true, true));
     }
-    let audio =
-        AUDIO_DECODERS.contains(&name) || name.starts_with("pcm_") || name.starts_with("adpcm_");
-    Some((!audio, audio))
+    if AUDIO_DECODERS.contains(&name) || name.starts_with("pcm_") || name.starts_with("adpcm_") {
+        return Some((false, true));
+    }
+    // ชื่อที่ไม่รู้จักบอกไม่ได้ว่าเสียที่ไหน เดิมเดาว่าภาพ เสียง WavPack เสียขึ้นว่าภาพแตก (BUGS ข้อ 1534)
+    let video = VIDEO_DECODERS.iter().any(|v| name.starts_with(v));
+    Some((true, !video))
 }
 
 /// ตรวจ CRC กับโครงข้อมูลตอนถอด ทั้งรอบหยาบ (ffmpeg) และรอบหาเวลาแม่น (ffprobe) (AUDIT-2026-12-12 ข้อ 83 · BUGS ข้อ 482.8)

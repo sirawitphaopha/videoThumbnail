@@ -7,7 +7,7 @@ use super::find::{LONGEST, STEP};
 use crate::app::tools::{output_fail, run_tool_timeout, tool_succeeded, torn, words};
 use crate::media::chapters::Chapter;
 use crate::scene::head::head_of;
-use crate::scene::shots::Miss;
+use crate::scene::shots::{Miss, times_of};
 
 /// ฟังต้นเรื่องกับท้ายเรื่องข้างละเท่านี้ วินาที
 const WINDOW: f64 = 600.0;
@@ -120,30 +120,20 @@ fn cut_near(tools: &Path, film: &Path, at: f64) -> Option<f64> {
     let start = head_of(tools, film, PATIENCE).ok()?.start;
     // เผื่อหนึ่งเฟรมก่อนหน้าให้ตัวเทียบมีภาพก่อน
     let from = (at - start - SNAP - 0.2).max(0.0);
-    let (from_text, long) = (format!("{from:.3}"), format!("{:.3}", 2.0 * SNAP + 0.4));
-    let mut args: Vec<std::ffi::OsString> = [
-        "-hide_banner",
-        "-nostdin",
-        "-ss",
-        &from_text,
-        "-t",
-        &long,
-        "-i",
-    ]
-    .iter()
-    .map(Into::into)
-    .collect();
+    let long = 2.0 * SNAP + 0.4;
+    // ใช้เวลาในไฟล์ตรง ๆ แบบ hear · ไฟล์ .ts ที่ภาพเริ่มช้ากว่าเสียง ffmpeg นับศูนย์จากภาพ เพลงติดต้นไฟล์จึงคลาด (BUGS ข้อ 1534)
+    let mut args = words(&format!(
+        "-hide_banner -nostdin -copyts -ss {from:.3} -t {long:.3} -i"
+    ));
     args.push(film.into());
-    let rest = "-map 0:V:0 -an -sn -vf scale=160:-2,select='gt(scene\\,0.3)',showinfo -f null -";
-    args.extend(rest.split(' ').map(Into::into));
+    args.extend(words(
+        "-map 0:V:0 -an -sn -vf scale=160:-2,select='gt(scene\\,0.3)',showinfo -f null -",
+    ));
     let out = run_tool_timeout(tools, "ffmpeg", &args, PATIENCE).ok()?;
-    let said = String::from_utf8_lossy(&out.stderr).to_string();
-    let cuts = said.lines().filter_map(|l| {
-        let after = l.split("pts_time:").nth(1)?;
-        let t: f64 = after.split_whitespace().next()?.parse().ok()?;
-        Some(start + from + t)
-    });
-    cuts.filter(|t| (t - at).abs() <= SNAP)
+    let said = String::from_utf8_lossy(&out.stderr);
+    times_of(&said)
+        .flatten()
+        .filter(|t| (t - at).abs() <= SNAP)
         .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
 }
 

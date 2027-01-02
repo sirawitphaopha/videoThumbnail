@@ -25,6 +25,8 @@ struct Fake {
     paused: AtomicBool,
     closing: AtomicBool,
     changed: AtomicUsize,
+    /// ถามคลังว่าหนังอยู่ไหนกี่ครั้ง
+    asked: AtomicUsize,
 }
 
 impl Fake {
@@ -41,6 +43,7 @@ impl Fake {
 
 impl World for Fake {
     fn films(&self, scenes: &[Scene]) -> Vec<PathBuf> {
+        self.asked.fetch_add(1, Ordering::SeqCst);
         let paths = scenes.iter().map(|s| PathBuf::from(&s.file.path));
         paths.collect()
     }
@@ -224,9 +227,33 @@ fn a_film_that_is_away_waits_for_its_drive() {
     let world = Fake::default();
     b.round(&world);
     assert!(world.shot().is_empty());
+    // ถามครั้งเดียว ไม่ปลุกไดรฟ์ทุกรอบ · คลังเปลี่ยนแล้วค่อยถามใหม่ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 87)
+    b.round(&world);
+    assert_eq!(world.asked.load(Ordering::SeqCst), 1);
     std::fs::rename(&away, &film).unwrap();
+    b.covers.ring();
     b.round(&world);
     assert!(b.cover("a").is_some());
+    let asked = world.asked.load(Ordering::SeqCst);
+    b.round(&world);
+    assert_eq!(world.asked.load(Ordering::SeqCst), asked, "ครบแล้วไม่ไล่คลัง");
+}
+
+/// ทำไม่ได้ต้องบอกหน้าจอว่าเพราะอะไร สั่งใหม่แล้วเลิกบอก (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 81)
+#[test]
+fn a_cover_that_cannot_be_made_says_why() {
+    let b = bench(&["bad"], LONG);
+    let world = Fake::will(vec![Take::Miss(Miss::Broken("ภาพเสีย".into()))]);
+    b.round(&world);
+    let scene = || b.scenes.read(|all| all[0].clone()).unwrap();
+    assert_eq!(b.covers.flaw(&scene()).as_deref(), Some("ภาพเสีย"));
+    assert_eq!(world.changed.load(Ordering::SeqCst), 1);
+    let again: Change = serde_json::from_value(serde_json::json!({ "coverAt": null })).unwrap();
+    assert!(again.new_cover());
+    b.covers.forgive("bad");
+    assert_eq!(b.covers.flaw(&scene()), None);
+    b.round(&world);
+    assert!(b.cover("bad").is_some());
 }
 
 #[test]
@@ -236,6 +263,8 @@ fn a_file_that_vanished_while_reading_is_not_called_broken() {
     b.round(&world);
     assert_eq!(world.shot(), ["a"]);
     std::fs::write(b.dir.path().join("a.mkv"), "กลับมาแล้ว").unwrap();
+    // ไดรฟ์กลับมาแล้วอ่านโฟลเดอร์จบ คลังบอก ไม่รอจนหมดเวลาพัก
+    b.covers.ring();
     b.round(&world);
     assert!(b.cover("a").is_some());
 }

@@ -2,15 +2,6 @@
 //! แยกจาก subtitle/subshot.rs ตอนจัดบรรทัดทั้งโปรเจกต์รอบ R6 (BUGS ข้อ 977.6) ย้ายมาทั้งก้อน เนื้อโค้ดเดิมทุกบรรทัด
 use super::*;
 
-pub(super) fn is_mkv(p: &Path) -> bool {
-    matches!(
-        p.extension()
-            .map(|e| e.to_string_lossy().to_lowercase())
-            .as_deref(),
-        Some("mkv" | "mka" | "mks" | "mk3d" | "webm")
-    )
-}
-
 /// ไฟล์แนบที่เป็นฟอนต์ (ชนิดไฟล์หรือนามสกุล)
 pub(super) fn is_font(name: &str, mime: &str) -> bool {
     let m = mime.to_lowercase();
@@ -114,7 +105,7 @@ pub(crate) fn movie_fonts(
     work: &Path,
     movie: &Path,
 ) -> Result<Option<PathBuf>, String> {
-    if !is_mkv(movie) {
+    if !crate::subtitle::subs::is_mkv(movie) {
         return Ok(None);
     }
     kept(work, &stamp(movie), &|dir| pull(tools, movie, dir))

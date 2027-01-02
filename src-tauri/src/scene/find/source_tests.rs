@@ -123,3 +123,18 @@ fn only_films_and_subtitles_matter() {
         assert!(!matters(Path::new(name)), "{name}");
     }
 }
+
+/// ไฟล์ที่วันที่แก้ไขเก่ากว่าปี 1970 ต้องยังอยู่ในรายชื่อ (BUGS ข้อ 1534 รายงานตรวจรอบ 3 ข้อ 86)
+#[test]
+fn a_file_older_than_1970_is_still_there() {
+    let (dir, _) = folder(&["Harbor.mkv", "Harbor.th.srt"]);
+    let old = UNIX_EPOCH - Duration::from_secs(86_400 * 365 * 300);
+    for name in ["Harbor.mkv", "Harbor.th.srt"] {
+        let file = std::fs::File::options()
+            .write(true)
+            .open(dir.path().join(name));
+        file.and_then(|f| f.set_modified(old)).unwrap();
+    }
+    let all = Folder::open(dir.path()).unwrap();
+    assert_eq!(tails(&all, "Harbor.mkv"), [".th.srt"]);
+}
